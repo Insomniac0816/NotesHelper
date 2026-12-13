@@ -702,7 +702,7 @@ def _extract_page(
                 width=width,
                 height=height,
                 rotation=view.rotation,
-                items=_in_reading_order(lines, images, config),
+                items=in_reading_order(lines, images, config),
                 scanned=scanned,
             ),
             removed,
@@ -735,7 +735,7 @@ def _is_picture_page(
     )
 
 
-def _in_reading_order(
+def in_reading_order(
     lines: list[Line], images: list[Image], config: ExtractConfig
 ) -> tuple[Item, ...]:
     """Lines and images in reading order. An image with visible text drawn on it is a

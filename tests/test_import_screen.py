@@ -1,4 +1,7 @@
-"""The import screen and its worker thread (ui/library/import_screen.py, import_worker.py)."""
+"""The import screen and its worker thread (ui/library/import_screen.py, import_worker.py).
+
+Reading a PDF ends in a draft handed on for review; saving it is tested with the review
+screen (test_review_screen.py)."""
 
 from __future__ import annotations
 
@@ -25,21 +28,30 @@ from notes_helper.core.model import Note
 from notes_helper.db import Repository, connect
 from notes_helper.importer.items import SCANNED_MESSAGE
 from notes_helper.importer.pipeline import (
+    ImportCancelledError,
+    ImportDraft,
     ImportOutcome,
     ImportProgress,
-    import_pdf,
+    read_pdf,
 )
 from notes_helper.ui.library.import_screen import (
     CANCELLED_MESSAGE,
     NEW_NOTEBOOK_LABEL,
     NOT_A_PDF_MESSAGE,
+    NOT_SAVED_MESSAGE,
     ImportScreen,
     outcome_text,
     pdf_from_mime,
     progress_percent,
     progress_text,
 )
-from notes_helper.ui.library.import_worker import UNEXPECTED_MESSAGE, ImportFunction
+from notes_helper.ui.library.import_worker import (
+    UNEXPECTED_MESSAGE,
+    PendingImport,
+    ReadFunction,
+    WorkerRunner,
+    read_task,
+)
 from notes_helper.ui.main_window import MainWindow
 
 WAIT_MS = 30_000
@@ -70,8 +82,8 @@ def pdf(tmp_path: Path) -> Path:
 def make_screen(qtbot: QtBot, library: Library) -> Iterator[Callable[..., ImportScreen]]:
     screens: list[ImportScreen] = []
 
-    def make(import_fn: ImportFunction = import_pdf) -> ImportScreen:
-        screen = ImportScreen(library.repo, library.db_path, library.folder, import_fn=import_fn)
+    def make(read_fn: ReadFunction = read_pdf) -> ImportScreen:
+        screen = ImportScreen(library.repo, library.db_path, library.folder, read_fn=read_fn)
         qtbot.addWidget(screen)
         screens.append(screen)
         return screen
@@ -86,8 +98,8 @@ def _wait_idle(qtbot: QtBot, screen: ImportScreen) -> None:
 
 
 class Gate:
-    """An import function that reports one page, then waits until it is let go (or
-    cancelled), then runs the real import. Records the thread it ran on."""
+    """A read function that reports one page, then waits until it is let go (or
+    cancelled), then reads the PDF for real. Records the thread it ran on."""
 
     def __init__(self) -> None:
         self.release = threading.Event()
@@ -96,27 +108,18 @@ class Gate:
     def __call__(
         self,
         pdf_path: Path,
-        repo: Repository,
-        notebook: int | str,
         library_dir: Path,
         *,
         progress: ImportProgress | None = None,
         is_cancelled: Callable[[], bool] | None = None,
-    ) -> ImportOutcome:
+    ) -> ImportDraft:
         self.thread_id = threading.get_ident()
         assert progress is not None and is_cancelled is not None
         progress("reading", 1, 4)
         deadline = time.monotonic() + WAIT_MS / 1000
         while not (self.release.is_set() or is_cancelled()) and time.monotonic() < deadline:
             time.sleep(0.01)
-        return import_pdf(
-            pdf_path,
-            repo,
-            notebook,
-            library_dir,
-            progress=progress,
-            is_cancelled=is_cancelled,
-        )
+        return read_pdf(pdf_path, library_dir, progress=progress, is_cancelled=is_cancelled)
 
 
 # Pure helpers
@@ -231,29 +234,72 @@ def test_a_file_that_is_not_a_pdf_is_refused(
 # Importing
 
 
-def test_import_saves_the_note_and_selects_its_notebook(
+def test_import_reads_a_draft_for_review_and_saves_nothing(
     qtbot: QtBot, make_screen: Callable[..., ImportScreen], library: Library, pdf: Path
 ) -> None:
     screen = make_screen()
     screen.set_pdf(pdf)
     screen.notebook_name.setText("Computer")
 
-    with qtbot.waitSignal(screen.imported, timeout=WAIT_MS) as signal:
+    with qtbot.waitSignal(screen.drafted, timeout=WAIT_MS) as signal:
         screen.import_button.click()
     _wait_idle(qtbot, screen)
 
-    outcome: ImportOutcome = signal.args[0]
-    (book,) = library.repo.list_notebooks()
-    assert library.repo.list_notes(book.id) == [outcome.note]
-    assert outcome.note.title == LECTURE_TITLE
-    assert sum(1 for top in library.repo.load_tree(outcome.note.id) for _ in top.walk()) == (
-        LECTURE_NODES
-    )
+    pending: PendingImport = signal.args[0]
+    try:
+        assert pending.notebook == pending.notebook_name == "Computer"
+        assert pending.draft.title == LECTURE_TITLE
+        assert sum(1 for top in pending.draft.review.nodes for _ in top.walk()) == LECTURE_NODES
+        assert is_empty(library.repo)
+        assert screen.file_label.text() == "lecture.pdf"  # kept, should the student go back
+        assert not screen.progress_bar.isVisibleTo(screen)
+    finally:
+        pending.draft.discard()
+    assert files_in(library.folder) == []
+
+
+def test_an_existing_notebook_is_handed_on_by_id_and_name(
+    qtbot: QtBot, make_screen: Callable[..., ImportScreen], library: Library, pdf: Path
+) -> None:
+    book = library.repo.create_notebook("Databases")
+    screen = make_screen()
+    screen.set_pdf(pdf)
+    with qtbot.waitSignal(screen.drafted, timeout=WAIT_MS) as signal:
+        screen.start_import()
+    pending: PendingImport = signal.args[0]
+    pending.draft.discard()
+    assert (pending.notebook, pending.notebook_name) == (book.id, "Databases")
+
+
+def test_after_the_review_is_saved_the_screen_is_ready_for_the_next_file(
+    make_screen: Callable[..., ImportScreen], library: Library, pdf: Path
+) -> None:
+    screen = make_screen()
+    screen.set_pdf(pdf)
+    book = library.repo.create_notebook("Computer")
+    note = library.repo.create_note(book.id, LECTURE_TITLE)
+    outcome = ImportOutcome(note, "Computer", pages=4, nodes=10, removed=4)
+
+    seen: list[object] = []
+    screen.imported.connect(seen.append)
+    screen.show_saved(outcome)
+
+    assert seen == [outcome]
     assert screen.status_label.text().startswith(f"Imported “{LECTURE_TITLE}” into Computer")
     assert screen.notebook_combo.currentText() == "Computer"
     assert screen.file_label.text() == "No file chosen"
-    assert not screen.import_button.isEnabled()  # ready for the next file
-    assert not screen.progress_bar.isVisibleTo(screen)
+    assert not screen.import_button.isEnabled()
+
+
+def test_after_going_back_the_file_stays_chosen(
+    make_screen: Callable[..., ImportScreen], pdf: Path
+) -> None:
+    screen = make_screen()
+    screen.set_pdf(pdf)
+    screen.show_not_saved()
+    assert screen.status_label.text() == NOT_SAVED_MESSAGE
+    assert screen.file_label.text() == "lecture.pdf"
+    assert screen.import_button.isEnabled()
 
 
 def test_the_window_keeps_responding_while_importing(
@@ -279,10 +325,11 @@ def test_the_window_keeps_responding_while_importing(
     assert not screen.import_button.isEnabled() and not screen.choose_button.isEnabled()
     assert gate.thread_id is not None and gate.thread_id != threading.get_ident()
 
-    with qtbot.waitSignal(screen.imported, timeout=WAIT_MS):
+    with qtbot.waitSignal(screen.drafted, timeout=WAIT_MS) as signal:
         gate.release.set()
     _wait_idle(qtbot, screen)
-    assert len(library.repo.list_notebooks()) == 1
+    signal.args[0].draft.discard()
+    assert is_empty(library.repo)
 
 
 def test_cancel_leaves_no_partial_note(
@@ -307,46 +354,39 @@ def test_cancel_leaves_no_partial_note(
     assert screen.import_button.isEnabled()  # the same file can be imported again
 
 
-def test_cancel_while_saving_rolls_the_note_back(
-    qtbot: QtBot, make_screen: Callable[..., ImportScreen], library: Library, pdf: Path
+def test_a_cancel_just_as_reading_ends_keeps_no_draft(tmp_path: Path, pdf: Path) -> None:
+    library_dir = tmp_path / "library"
+    task = read_task(pdf, library_dir)
+    with pytest.raises(ImportCancelledError):
+        task(lambda stage, done, total: None, lambda: True)
+    assert files_in(library_dir) == []
+
+
+def test_a_draft_read_as_the_window_closes_is_thrown_away(
+    qtbot: QtBot, tmp_path: Path, pdf: Path
 ) -> None:
-    def cancel_while_saving(
-        pdf_path: Path,
-        repo: Repository,
-        notebook: int | str,
-        library_dir: Path,
-        *,
-        progress: ImportProgress | None = None,
-        is_cancelled: Callable[[], bool] | None = None,
-    ) -> ImportOutcome:
-        assert progress is not None and is_cancelled is not None
+    draft = read_pdf(pdf, tmp_path / "library")
+    abandoned: list[object] = []
 
-        def wait_in_save(stage: str, done: int, total: int) -> None:
-            progress(stage, done, total)  # type: ignore[arg-type]
-            if stage == "saving":
-                deadline = time.monotonic() + WAIT_MS / 1000
-                while not is_cancelled() and time.monotonic() < deadline:
-                    time.sleep(0.01)
+    def abandon(result: object) -> None:
+        abandoned.append(result)
+        draft.discard()
 
-        return import_pdf(
-            pdf_path, repo, notebook, library_dir, progress=wait_in_save, is_cancelled=is_cancelled
-        )
+    runner = WorkerRunner(abandon=abandon)
+    delivered: list[object] = []
+    runner.succeeded.connect(delivered.append)
 
-    screen = make_screen(cancel_while_saving)
-    screen.set_pdf(pdf)
-    screen.start_import()
-    qtbot.waitUntil(lambda: screen.stage_label.text().startswith("Saving"), timeout=WAIT_MS)
-    screen.cancel_import()
-    _wait_idle(qtbot, screen)
+    runner.start(lambda progress, is_cancelled: draft)
+    runner.shutdown()  # before the UI thread could take the result
+    qtbot.wait(50)
 
-    assert screen.status_label.text() == CANCELLED_MESSAGE
-    assert is_empty(library.repo)  # not even the new notebook
-    assert files_in(library.folder) == []
+    assert abandoned == [draft] and delivered == []
+    assert files_in(tmp_path / "library") == []
 
 
 def test_closing_the_window_cancels_the_import(qtbot: QtBot, library: Library, pdf: Path) -> None:
     gate = Gate()
-    screen = ImportScreen(library.repo, library.db_path, library.folder, import_fn=gate)
+    screen = ImportScreen(library.repo, library.db_path, library.folder, read_fn=gate)
     window = MainWindow(screen)
     qtbot.addWidget(window)
     window.show()
@@ -369,7 +409,7 @@ def test_errors_are_shown_and_nothing_is_saved(
     tmp_path: Path,
     pdf: Path,
 ) -> None:
-    def broken(*args: object, **kwargs: object) -> ImportOutcome:
+    def broken(*args: object, **kwargs: object) -> ImportDraft:
         raise RuntimeError("boom")
 
     if kind == "scanned":
@@ -434,7 +474,7 @@ def test_dropping_a_pdf_on_the_window_chooses_it(
 
 def test_drops_are_refused_while_importing(qtbot: QtBot, library: Library, pdf: Path) -> None:
     gate = Gate()
-    screen = ImportScreen(library.repo, library.db_path, library.folder, import_fn=gate)
+    screen = ImportScreen(library.repo, library.db_path, library.folder, read_fn=gate)
     window = MainWindow(screen)
     qtbot.addWidget(window)
     screen.set_pdf(pdf)

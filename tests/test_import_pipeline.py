@@ -37,7 +37,7 @@ from notes_helper.importer.pipeline import (
     import_pdf,
     library_path,
 )
-from pdf_builder import encrypted_pdf
+from pdf_builder import PageSpec, build_pdf, encrypted_pdf
 
 
 @pytest.fixture
@@ -316,3 +316,137 @@ def test_fixture_imports_with_every_node_and_image_or_says_scanned(
     for node in nodes:
         if node.image_path is not None:
             assert library_path(library, node.image_path).is_file()
+
+
+# Reading into a draft, reviewing it, then saving (task 2.6)
+
+
+def _logo_pdf(folder: Path) -> Path:
+    """The lecture's text, with the same logo in the corner of every page (removed as a
+    repeated image) and a diagram on page 2."""
+    pages = []
+    for n in range(1, 5):
+        page = PageSpec()
+        page.image(520, 20, 50, 50, colour=(20, 120, 200), mark=True)
+        if n == 1:
+            page.text(LECTURE_TITLE, 50, 100, 28)
+        page.text(f"Topic {n}", 50, 160, 20)
+        page.text(f"First point about topic {n}", 70, 200)
+        if n == 2:
+            page.image(50, 260, 300, 200, px=(60, 40), mark=True)
+        pages.append(page)
+    folder.mkdir(parents=True, exist_ok=True)
+    return build_pdf(folder / "logo.pdf", pages)
+
+
+def test_reading_saves_nothing_until_the_draft_is_saved(
+    pdf: Path, repo: Repository, library: Path
+) -> None:
+    draft = pipeline.read_pdf(pdf, library)
+
+    assert is_empty(repo)
+    assert draft.title == LECTURE_TITLE and draft.pages == LECTURE_PAGES
+    assert len(draft.review.left_out) == LECTURE_REMOVED
+    # Only the draft's own staging folder holds files.
+    assert all(pipeline.STAGING_DIR in p.relative_to(library).parts for p in files_in(library))
+    assert not (library / pipeline.NOTES_DIR).exists()
+
+    outcome = pipeline.save_draft(draft, repo, "Computer", library)
+    draft.discard()
+
+    assert outcome.nodes == LECTURE_NODES
+    assert files_in(library / pipeline.STAGING_DIR) == []
+    assert len(repo.list_notebooks()) == 1
+
+
+def test_a_discarded_draft_leaves_nothing(pdf: Path, repo: Repository, library: Path) -> None:
+    draft = pipeline.read_pdf(pdf, library)
+    draft.discard()
+    draft.discard()  # twice is fine
+
+    assert is_empty(repo)
+    assert files_in(library) == []  # not even the staging folder
+
+
+def test_a_restored_item_is_saved_where_it_was_on_the_page(
+    pdf: Path, repo: Repository, library: Path
+) -> None:
+    draft = pipeline.read_pdf(pdf, library)
+    number = next(r for r in draft.review.left_out if r.page == 3)  # the "3" in the corner
+    draft.review.restore(number)
+
+    outcome = pipeline.save_draft(draft, repo, "Computer", library)
+    draft.discard()
+
+    assert (outcome.nodes, outcome.removed) == (LECTURE_NODES + 1, LECTURE_REMOVED - 1)
+    (chapter,) = repo.load_tree(outcome.note.id)
+    saved = [(t.node.content, t.node.source_page) for t in chapter.walk()]
+    at = saved.index(("3", 3))
+    assert saved[at - 1] == ("First point about topic 3 Second point about topic 3", 3)
+    assert saved[at + 1] == ("Topic 4", 4)
+
+
+def test_only_pictures_the_note_uses_are_copied(
+    tmp_path: Path, repo: Repository, library: Path
+) -> None:
+    draft = pipeline.read_pdf(_logo_pdf(tmp_path / "in"), library)
+    logos = [r for r in draft.review.left_out if r.reason == "repeated_image"]
+    assert len(logos) == 4
+
+    first = pipeline.save_draft(draft, repo, "Computer", library)
+    (images,) = {p.parent for p in files_in(library / pipeline.NOTES_DIR) if p.suffix == ".png"}
+    assert len(list(images.iterdir())) == 1  # the diagram, not the logo
+
+    draft.review.restore(logos[0])
+    second = pipeline.save_draft(draft, repo, "Computer", library)
+    draft.discard()
+
+    stored = [
+        t.node.image_path
+        for t in repo.load_tree(second.note.id)[0].walk()
+        if t.node.image_path is not None
+    ]
+    assert len(stored) == 2
+    assert {library_path(library, s).parent for s in stored} == {
+        library / pipeline.NOTES_DIR / str(second.note.id) / pipeline.IMAGES_DIR_NAME
+    }
+    assert all(library_path(library, s).is_file() for s in stored)
+    assert first.note.id != second.note.id
+
+
+def test_a_cancelled_save_keeps_the_draft_so_it_can_be_saved_again(
+    pdf: Path, repo: Repository, library: Path
+) -> None:
+    draft = pipeline.read_pdf(pdf, library)
+    staged = files_in(draft.staging)
+
+    with pytest.raises(ImportCancelledError):
+        pipeline.save_draft(draft, repo, "Computer", library, is_cancelled=lambda: True)
+
+    assert is_empty(repo)
+    assert (
+        not (library / pipeline.NOTES_DIR).exists() or files_in(library / pipeline.NOTES_DIR) == []
+    )
+    assert files_in(draft.staging) == staged
+    outcome = pipeline.save_draft(draft, repo, "Computer", library)
+    draft.discard()
+    image = next(
+        t.node.image_path
+        for t in repo.load_tree(outcome.note.id)[0].walk()
+        if t.node.image_path is not None
+    )
+    assert library_path(library, image).is_file()
+
+
+def test_a_save_into_a_deleted_notebook_fails_and_keeps_the_draft(
+    pdf: Path, repo: Repository, library: Path
+) -> None:
+    book = repo.create_notebook("Gone soon")
+    draft = pipeline.read_pdf(pdf, library)
+    repo.delete_notebook(book.id)
+
+    with pytest.raises(PdfImportError, match="no longer exists"):
+        pipeline.save_draft(draft, repo, book.id, library)
+
+    assert draft.staging.is_dir()
+    draft.discard()

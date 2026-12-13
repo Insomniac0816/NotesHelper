@@ -1,11 +1,13 @@
-"""Import screen: choose or drop a PDF, choose the notebook, watch the import run."""
+"""Import screen: choose or drop a PDF, choose the notebook, watch the PDF being read.
+
+Reading ends in a draft for the review screen (``drafted``); nothing is saved here."""
 
 from __future__ import annotations
 
 from pathlib import Path
 from typing import Final
 
-from PySide6.QtCore import QMimeData, Qt, QThread, Signal, Slot
+from PySide6.QtCore import QMimeData, Signal, Slot
 from PySide6.QtWidgets import (
     QComboBox,
     QFileDialog,
@@ -20,12 +22,18 @@ from PySide6.QtWidgets import (
 )
 
 from notes_helper.db import Repository
-from notes_helper.importer.pipeline import ImportOutcome, import_pdf
-from notes_helper.ui.library.import_worker import ImportFunction, ImportJob, ImportWorker
+from notes_helper.importer.pipeline import ImportDraft, ImportOutcome, read_pdf
+from notes_helper.ui.library.import_worker import (
+    PendingImport,
+    ReadFunction,
+    WorkerRunner,
+    read_task,
+)
 
 NEW_NOTEBOOK_LABEL: Final = "New notebook…"
 NOT_A_PDF_MESSAGE: Final = "Only PDF files can be imported. Choose a file that ends in .pdf."
 CANCELLED_MESSAGE: Final = "Import cancelled. Nothing was saved."
+NOT_SAVED_MESSAGE: Final = "The note was not saved. Import the PDF again to review it again."
 # Share of the progress bar for each stage: reading pages takes nearly all of the time.
 _READ_END: Final = 80
 _CLEAN_AT: Final = 82
@@ -76,15 +84,23 @@ def outcome_text(outcome: ImportOutcome) -> str:
     return text
 
 
-class ImportScreen(QWidget):
-    """Choose a PDF (button or drop), choose a notebook, import with progress and Cancel.
+def _discard_draft(result: object) -> None:
+    if isinstance(result, ImportDraft):
+        result.discard()
 
-    The import runs on its own thread (``ImportWorker``), so the window never waits on it.
-    Call ``shutdown()`` before the screen goes away: it cancels a running import and waits
-    for its thread to end.
+
+class ImportScreen(QWidget):
+    """Choose a PDF (button or drop), choose a notebook, read it with progress and Cancel.
+
+    Reading runs on its own thread (``WorkerRunner``), so the window never waits on it.
+    When it ends, ``drafted`` hands a ``PendingImport`` on for review; the review screen
+    then saves it, or throws it away, and the window calls ``show_saved()`` or
+    ``show_not_saved()``. Call ``shutdown()`` before the screen goes away: it cancels a
+    running import and waits for its thread to end.
     """
 
-    imported = Signal(object)  # ImportOutcome, after a successful import
+    drafted = Signal(object)  # PendingImport, once the PDF is read
+    imported = Signal(object)  # ImportOutcome, once the reviewed note is saved
 
     def __init__(
         self,
@@ -93,18 +109,24 @@ class ImportScreen(QWidget):
         library_dir: Path,
         parent: QWidget | None = None,
         *,
-        import_fn: ImportFunction = import_pdf,
+        read_fn: ReadFunction = read_pdf,
     ) -> None:
         super().__init__(parent)
         self.setObjectName("importScreen")
         self._repo = repo
         self._db_path = db_path
         self._library_dir = library_dir
-        self._import_fn = import_fn
+        self._read_fn = read_fn
         self._pdf: Path | None = None
         self._auto_name = ""  # the notebook name filled in from the PDF, until edited
-        self._thread: QThread | None = None
-        self._worker: ImportWorker | None = None
+        self._notebook: int | str = ""  # what the running import was started with
+        self._notebook_label = ""
+        self._runner = WorkerRunner(self, abandon=_discard_draft)
+        self._runner.progressed.connect(self._on_progress)
+        self._runner.succeeded.connect(self._on_succeeded)
+        self._runner.failed.connect(self._on_failed)
+        self._runner.cancelled.connect(self._on_cancelled)
+        self._runner.finished.connect(self._on_thread_finished)
 
         title = QLabel("Import a lecture PDF")
         title.setProperty("role", "title")
@@ -194,8 +216,32 @@ class ImportScreen(QWidget):
 
     # Public API
 
+    @property
+    def db_path(self) -> Path:
+        return self._db_path
+
+    @property
+    def library_dir(self) -> Path:
+        return self._library_dir
+
     def is_importing(self) -> bool:
-        return self._thread is not None
+        return self._runner.busy
+
+    def show_saved(self, outcome: ImportOutcome) -> None:
+        """The reviewed note was saved: say so, and get ready for the next file."""
+        self._pdf = None
+        self.file_label.setText("No file chosen")
+        self.file_label.setToolTip("")
+        self._auto_name = ""
+        self.notebook_name.clear()
+        self.refresh_notebooks(select_id=outcome.note.notebook_id)
+        self._set_status(outcome_text(outcome), error=False)
+        self.imported.emit(outcome)
+
+    def show_not_saved(self) -> None:
+        """The student left the review without saving. The file and notebook stay chosen."""
+        self.refresh_notebooks()
+        self._set_status(NOT_SAVED_MESSAGE, error=False)
 
     def refresh_notebooks(self, select_id: int | None = None) -> None:
         """Reload the notebook list; keep the selection, or select ``select_id``."""
@@ -237,63 +283,44 @@ class ImportScreen(QWidget):
         notebook = self._chosen_notebook()
         if self.is_importing() or self._pdf is None or notebook is None:
             return
-        job = ImportJob(self._pdf, notebook, self._db_path, self._library_dir)
-        thread = QThread(self)
-        worker = ImportWorker(job, self._import_fn)
-        worker.moveToThread(thread)
-        thread.started.connect(worker.run)
-        worker.progressed.connect(self._on_progress)
-        worker.succeeded.connect(self._on_succeeded)
-        worker.failed.connect(self._on_failed)
-        worker.cancelled.connect(self._on_cancelled)
-        # Direct: quit() is thread-safe, and shutdown() blocks the UI thread in wait().
-        worker.done.connect(thread.quit, Qt.ConnectionType.DirectConnection)
-        thread.finished.connect(self._on_thread_finished)
-        self._thread, self._worker = thread, worker
-
+        self._notebook = notebook
+        self._notebook_label = (
+            notebook if isinstance(notebook, str) else self.notebook_combo.currentText()
+        )
         self._set_status("", error=False)
         self.progress_bar.setValue(0)
         self.stage_label.setText("Opening the PDF")
         self.cancel_button.setEnabled(True)
         self._show_progress(True)
+        self._runner.start(read_task(self._pdf, self._library_dir, self._read_fn))
         self._update_controls()
-        thread.start()
 
     @Slot()
     def cancel_import(self) -> None:
-        if self._worker is None:
+        if not self.is_importing():
             return
-        self._worker.cancel()
+        self._runner.cancel()
         self.cancel_button.setEnabled(False)
         self.stage_label.setText("Cancelling…")
 
     def shutdown(self) -> None:
-        """Cancel a running import and wait for its thread to end."""
-        if self._worker is not None:
-            self._worker.cancel()
-        if self._thread is not None:
-            self._thread.wait()
+        """Cancel a running import and wait for its thread to end. A draft read just
+        before is thrown away."""
+        self._runner.shutdown()
 
     # Worker signals (queued onto the UI thread)
 
     @Slot(str, int, int)
     def _on_progress(self, stage: str, done: int, total: int) -> None:
-        if self._worker is not None and self._worker.cancel_requested:
+        if self._runner.cancel_requested:
             return  # keep showing "Cancelling…"
         self.progress_bar.setValue(progress_percent(stage, done, total))
         self.stage_label.setText(progress_text(stage, done, total))
 
     @Slot(object)
-    def _on_succeeded(self, outcome: ImportOutcome) -> None:
+    def _on_succeeded(self, draft: ImportDraft) -> None:
         self.progress_bar.setValue(100)
-        self._pdf = None
-        self.file_label.setText("No file chosen")
-        self.file_label.setToolTip("")
-        self._auto_name = ""
-        self.notebook_name.clear()
-        self.refresh_notebooks(select_id=outcome.note.notebook_id)
-        self._set_status(outcome_text(outcome), error=False)
-        self.imported.emit(outcome)
+        self.drafted.emit(PendingImport(draft, self._notebook, self._notebook_label))
 
     @Slot(str)
     def _on_failed(self, message: str) -> None:
@@ -305,11 +332,6 @@ class ImportScreen(QWidget):
 
     @Slot()
     def _on_thread_finished(self) -> None:
-        if self._worker is not None:
-            self._worker.deleteLater()
-        if self._thread is not None:
-            self._thread.deleteLater()
-        self._thread = self._worker = None
         self._show_progress(False)
         self._update_controls()
 

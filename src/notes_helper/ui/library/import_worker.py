@@ -1,4 +1,8 @@
-"""Run a PDF import off the UI thread and report it with signals."""
+"""Run the steps of a PDF import off the UI thread and report them with signals.
+
+Reading the PDF (``read_pdf``) and saving the reviewed draft (``save_draft``) are each one
+``Task``. ``WorkerRunner`` runs one task at a time on its own thread.
+"""
 
 from __future__ import annotations
 
@@ -8,24 +12,49 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Protocol
 
-from PySide6.QtCore import QObject, Signal, Slot
+from PySide6.QtCore import QObject, Qt, QThread, Signal, Slot
 
 from notes_helper.db import Repository, connect
 from notes_helper.importer.pipeline import (
     ImportCancelledError,
+    ImportDraft,
     ImportOutcome,
     ImportProgress,
     PdfImportError,
-    import_pdf,
+    read_pdf,
+    save_draft,
 )
 
 UNEXPECTED_MESSAGE = "Something went wrong while importing this PDF: {error}"
 
+Task = Callable[[ImportProgress, Callable[[], bool]], object]
+"""``task(progress, is_cancelled)``: runs on the worker thread and returns the result."""
 
-class ImportFunction(Protocol):
+
+@dataclass(frozen=True)
+class PendingImport:
+    """A PDF read into a draft, waiting for the student's review."""
+
+    draft: ImportDraft
+    notebook: int | str  # an existing notebook's id, or the name of a new one
+    notebook_name: str
+
+
+class ReadFunction(Protocol):
     def __call__(
         self,
         pdf_path: Path,
+        library_dir: Path,
+        *,
+        progress: ImportProgress | None = None,
+        is_cancelled: Callable[[], bool] | None = None,
+    ) -> ImportDraft: ...
+
+
+class SaveFunction(Protocol):
+    def __call__(
+        self,
+        draft: ImportDraft,
         repo: Repository,
         notebook: int | str,
         library_dir: Path,
@@ -35,35 +64,63 @@ class ImportFunction(Protocol):
     ) -> ImportOutcome: ...
 
 
-@dataclass(frozen=True)
-class ImportJob:
-    pdf_path: Path
-    notebook: int | str  # an existing notebook's id, or the name of a new one
-    db_path: Path
-    library_dir: Path
+def read_task(pdf_path: Path, library_dir: Path, read_fn: ReadFunction = read_pdf) -> Task:
+    """Read ``pdf_path`` into an ``ImportDraft``."""
+
+    def run(progress: ImportProgress, is_cancelled: Callable[[], bool]) -> object:
+        draft = read_fn(pdf_path, library_dir, progress=progress, is_cancelled=is_cancelled)
+        if is_cancelled():  # cancelled just as reading ended: keep nothing
+            draft.discard()
+            raise ImportCancelledError()
+        return draft
+
+    return run
+
+
+def save_task(
+    draft: ImportDraft,
+    notebook: int | str,
+    db_path: Path,
+    library_dir: Path,
+    save_fn: SaveFunction = save_draft,
+) -> Task:
+    """Save ``draft`` into ``notebook``, over a database connection of the worker's own."""
+
+    def run(progress: ImportProgress, is_cancelled: Callable[[], bool]) -> object:
+        conn = connect(db_path)
+        try:
+            return save_fn(
+                draft,
+                Repository(conn),
+                notebook,
+                library_dir,
+                progress=progress,
+                is_cancelled=is_cancelled,
+            )
+        finally:
+            conn.close()
+
+    return run
 
 
 class ImportWorker(QObject):
-    """Imports one PDF when ``run()`` is called on its thread.
-
-    It opens its own database connection there. Exactly one of ``succeeded``, ``failed``
-    or ``cancelled`` is emitted, then ``done``.
-    """
+    """Runs one task when ``run()`` is called on its thread. Exactly one of ``succeeded``,
+    ``failed`` or ``cancelled`` is emitted, then ``done``."""
 
     progressed = Signal(str, int, int)  # stage, done, total (see pipeline.Stage)
-    succeeded = Signal(object)  # ImportOutcome
+    succeeded = Signal(object)  # what the task returned
     failed = Signal(str)  # a message for the student
     cancelled = Signal()
     done = Signal()
 
-    def __init__(self, job: ImportJob, import_fn: ImportFunction = import_pdf) -> None:
+    def __init__(self, task: Task) -> None:
         super().__init__()
-        self._job = job
-        self._import = import_fn
+        self._task = task
         self._cancel = threading.Event()
+        self.result: object = None  # what the task returned, once it has
 
     def cancel(self) -> None:
-        """Ask the import to stop. Safe to call from any thread; it stops at the next page
+        """Ask the task to stop. Safe to call from any thread; it stops at the next page
         or node, and rolls back what it did."""
         self._cancel.set()
 
@@ -74,18 +131,7 @@ class ImportWorker(QObject):
     @Slot()
     def run(self) -> None:
         try:
-            conn = connect(self._job.db_path)
-            try:
-                outcome = self._import(
-                    self._job.pdf_path,
-                    Repository(conn),
-                    self._job.notebook,
-                    self._job.library_dir,
-                    progress=self.progressed.emit,
-                    is_cancelled=self._cancel.is_set,
-                )
-            finally:
-                conn.close()
+            result = self._task(self.progressed.emit, self._cancel.is_set)
         except ImportCancelledError:
             self.cancelled.emit()
         except PdfImportError as error:
@@ -93,6 +139,88 @@ class ImportWorker(QObject):
         except Exception as error:  # report it rather than end the thread silently
             self.failed.emit(UNEXPECTED_MESSAGE.format(error=error))
         else:
-            self.succeeded.emit(outcome)
+            self.result = result
+            self.succeeded.emit(result)
         finally:
             self.done.emit()
+
+
+class WorkerRunner(QObject):
+    """Runs one ``Task`` at a time on its own thread and passes its signals on, queued onto
+    the UI thread. ``finished`` comes last, once the thread has ended.
+
+    Call ``shutdown()`` before the owner goes away: it cancels the task and waits for the
+    thread. A result that was never delivered then (the window closed as the task ended)
+    is handed to ``abandon``, so a draft's files can be deleted.
+    """
+
+    progressed = Signal(str, int, int)
+    succeeded = Signal(object)
+    failed = Signal(str)
+    cancelled = Signal()
+    finished = Signal()
+
+    def __init__(
+        self, parent: QObject | None = None, *, abandon: Callable[[object], None] | None = None
+    ) -> None:
+        super().__init__(parent)
+        self._abandon = abandon
+        self._thread: QThread | None = None
+        self._worker: ImportWorker | None = None
+        self._delivered = False
+
+    @property
+    def busy(self) -> bool:
+        return self._thread is not None
+
+    @property
+    def cancel_requested(self) -> bool:
+        return self._worker is not None and self._worker.cancel_requested
+
+    def start(self, task: Task) -> None:
+        if self.busy:
+            raise RuntimeError("A task is already running")
+        thread = QThread(self)
+        worker = ImportWorker(task)
+        worker.moveToThread(thread)
+        thread.started.connect(worker.run)
+        worker.progressed.connect(self.progressed)
+        worker.succeeded.connect(self._on_succeeded)
+        worker.failed.connect(self.failed)
+        worker.cancelled.connect(self.cancelled)
+        # Direct: quit() is thread-safe, and shutdown() blocks the UI thread in wait().
+        worker.done.connect(thread.quit, Qt.ConnectionType.DirectConnection)
+        thread.finished.connect(self._on_thread_finished)
+        self._thread, self._worker, self._delivered = thread, worker, False
+        thread.start()
+
+    def cancel(self) -> None:
+        if self._worker is not None:
+            self._worker.cancel()
+
+    def shutdown(self) -> None:
+        """Cancel the task, wait for its thread, and abandon an undelivered result."""
+        worker, thread = self._worker, self._thread
+        if worker is None or thread is None:
+            return
+        worker.cancel()
+        thread.wait()
+        if not self._delivered and worker.result is not None and self._abandon is not None:
+            self._abandon(worker.result)
+        self._delivered = True  # a queued delivery after this must not use it
+
+    @Slot(object)
+    def _on_succeeded(self, result: object) -> None:
+        if self._delivered:
+            return
+        self._delivered = True
+        self.succeeded.emit(result)
+
+    @Slot()
+    def _on_thread_finished(self) -> None:
+        if self._worker is not None:
+            self._worker.deleteLater()
+        if self._thread is not None:
+            self._thread.deleteLater()
+        self._thread = self._worker = None
+        self.finished.emit()

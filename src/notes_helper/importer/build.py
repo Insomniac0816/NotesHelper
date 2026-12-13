@@ -39,7 +39,7 @@ from __future__ import annotations
 
 import re
 from collections import Counter
-from collections.abc import Iterator, Sequence
+from collections.abc import Collection, Iterator, Sequence
 from dataclasses import dataclass, field
 from functools import cache
 from itertools import pairwise
@@ -108,18 +108,25 @@ class BuildResult:
     removed: tuple[Removed, ...]  # what earlier steps removed, plus this step's
 
 
-def build_tree(result: ExtractResult, config: BuildConfig | None = None) -> BuildResult:
+def build_tree(
+    result: ExtractResult,
+    config: BuildConfig | None = None,
+    *,
+    keep: Collection[Item] = (),
+) -> BuildResult:
     """Turn cleaned pages into a tree under one chapter node.
 
     Badges and card panels behind text are added to ``removed`` (``decorative_image``),
-    after what earlier steps removed on the same page.
+    after what earlier steps removed on the same page. Images in ``keep`` (compared by
+    identity) never are: the student restored them in review.
     """
     config = config or BuildConfig()
+    kept = {id(item) for item in keep}
     backgrounds: list[Removed] = []
     stream: list[_Para | Image] = []
     body_size = _body_size(result.pages)
     for page in result.pages:
-        behind = _backdrops(page, config)
+        behind = _backdrops(page, config) - kept
         backgrounds += [Removed(im, "decorative_image") for im in page.images if id(im) in behind]
         _add_page(stream, [i for i in page.items if id(i) not in behind], body_size, config)
     removed = tuple(sorted([*result.removed, *backgrounds], key=lambda r: r.page))

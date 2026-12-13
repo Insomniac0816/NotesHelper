@@ -19,7 +19,7 @@
 - [x] 2.3 Build hierarchy from font size, numbering, bullets and indentation.
 - [x] 2.4 Merge headings repeated across slides ("Memory", "Memory (cont.)").
 - [x] 2.5 Import screen: pick or drop file, progress, errors.
-- [ ] 2.6 Review screen: original page beside the tree, restore removed items, confirm.
+- [x] 2.6 Review screen: original page beside the tree, restore removed items, confirm.
 
 ## 3. Library and reader
 - [ ] 3.1 Notebooks grid: create, rename, cover, duplicate, delete, search, filter.
