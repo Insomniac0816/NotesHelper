@@ -22,6 +22,14 @@ deployment/
 *.app/
 pysidedeploy.spec
 
+# Sample lecture PDFs and their expected files: copyrighted course material that can name
+# lecturers, universities and courses, kept on each developer's machine only.
+# Only the format docs and the _example*.json files are committed. See fixtures/README.md.
+fixtures/**/*.pdf
+fixtures/**/*.PDF
+fixtures/expected/*.json
+!fixtures/expected/_example*.json
+
 # Local app data written during development
 *.sqlite3
 *.db

@@ -1,0 +1,111 @@
+# Expected-file format
+
+Each PDF in `fixtures/` has a matching file here with the same name:
+`fixtures/lecture-slides-memory.pdf` goes with `fixtures/expected/lecture-slides-memory.json`.
+
+The file describes what Notes Helper **should** produce from that PDF: the final node tree the
+student sees after import (after slide headings are merged), and the items the import should
+remove. `_example.json` is a complete worked example; copy it to start a new file. Files whose
+name starts with `_` are examples and are not treated as fixtures.
+
+## Top level
+
+| Key          | Required | Meaning |
+|--------------|----------|---------|
+| `categories` | yes      | List of one or more of: `slide_export`, `word_export`, `watermarked`, `page_numbers`, `two_column`, `images`, `scanned`, `hidden_text`. See the table in `fixtures/README.md`. |
+| `pages`      | no       | Pages the expected output covers, e.g. `[1, 2, 3]`. Leave it out to mean the whole PDF. Tests only compare these pages. |
+| `partial`    | no       | `true` if you left some content on those pages out. See "Leaving things out" below. |
+| `nodes`      | no       | The expected tree: a list of top-level nodes. Leave out until you have written it. |
+| `removed`    | with `nodes` | Items the import should remove. Use `[]` if nothing should be removed. |
+| `notes`      | no       | Free text: anything tricky about this PDF. |
+
+A file with only `categories` is valid. It records the PDF's categories while the tree is not
+written yet.
+
+## Node
+
+```json
+{ "type": "line", "content": "Chunking increases what we can hold", "source_page": 2, "children": [] }
+```
+
+| Key           | Required | Meaning |
+|---------------|----------|---------|
+| `type`        | yes      | `chapter`, `heading`, `block`, `line` or `image` |
+| `content`     | yes, except for `image` | The text, copied exactly from the PDF. For an image it is optional: a few words of your own so you can tell images apart (not alt text, and never compared). |
+| `source_page` | yes      | Page number the node comes from, counting from 1 as the PDF viewer shows it. |
+| `children`    | no       | Nodes under this one. |
+
+Choosing a type (compare `docs/design/General Notes.png`):
+
+| Type      | In the mockup | What it is |
+|-----------|---------------|------------|
+| `chapter` | "Chapter4 Memory System" (page title, and the entry in the sidebar) | The top level: the lecture or a major part of it. Usually one per lecture. |
+| `heading` | "1. Key Characteristics of Computer Memory" | A section title. It groups blocks (or sub-headings) and is not drawn as a card. |
+| `block`   | Each card: "Location", "Capacity", "Unit of transfer" | A short title (a few words) with the lines directly under it. Shown as one card. |
+| `line`    | Each sentence inside a card | One sentence or bullet point. Nest sub-bullets as `children` of their bullet. |
+| `image`   | (none in the mockup) | A picture, chart or diagram that carries content (not a logo on every page). |
+
+Heading or block? If the title has other titled parts under it, it is a **heading**. If only
+lines follow it, it is a **block**.
+
+Text rules:
+
+- Join a sentence that wraps over several lines in the PDF into one `line` node.
+- Drop bullet symbols (`•`, `▪`, `–`). Keep numbering such as `1.2` or `a)` as written.
+- If a slide title repeats on the next slide ("Memory", "Memory (cont.)"), write it once. Put
+  all children under it, and use the first page as `source_page`.
+
+## Removed item
+
+```json
+{ "content": "Page 3 of 20", "page": 3, "reason": "page_number" }
+{ "content": "Databases - Handout 3", "pages": [3, 4, 5], "reason": "header" }
+```
+
+| Key       | Required | Meaning |
+|-----------|----------|---------|
+| `content` | yes      | The text as it appears (for an image, a few words of your own) |
+| `page` or `pages` | one of them | The page it is on, or a list of pages when the same text repeats. Pages must be in your top-level `pages`. |
+| `reason`  | yes      | `watermark`, `header`, `footer`, `page_number`, `repeated_image`, `table_of_contents` or `hidden_text` (text covered by a picture drawn on top of it) |
+
+Use `pages` only when the text is identical on each page. Page numbers change from page to
+page, so each one is its own entry.
+
+A table of contents (also an "Outline" or "Agenda" slide) is one entry per page, not one per
+line. Write its title as `content`; the entry stands for the whole table on that page:
+
+```json
+{ "content": "Contents", "pages": [2, 3], "reason": "table_of_contents" }
+```
+
+## Leaving things out
+
+On the pages you list in `pages`, you can either write everything, or write only part of it.
+
+- **Everything** (the default): tests check that the import result matches your tree exactly.
+  Anything extra counts as a mistake, for example a footer the import failed to remove.
+- **Partial**: add `"partial": true`. Tests check that every node you wrote appears in the
+  result, in the same order and under the same parent. Other nodes in the result are allowed.
+  The items you list in `removed` must be removed; anything you didn't list is not checked.
+
+Partial files are quicker to write but catch fewer mistakes, so write at least one file in full
+if you can. Either way, never leave a parent out while keeping its children: if you write a
+line, also write the block or heading it sits under.
+
+## Scanned PDFs
+
+A scanned PDF has no text layer, so the expected output is empty. Write
+`"nodes": [], "removed": []` (or leave both out). Do not list pages or text.
+
+The same applies when every page is a picture covering text that doesn't match it: use
+`["scanned", "hidden_text"]`. If only some text is covered, list it in `removed` with
+`"reason": "hidden_text"` and write the rest of the page as usual.
+
+## Checking your file
+
+```text
+uv run python tests/fixture_loader.py
+```
+
+This prints every fixture and its status, plus any mistakes such as a typo in a key, an unknown
+type or a page that is not in `pages`. `uv run pytest` checks the same rules.

@@ -2,7 +2,7 @@
 
 ## 0. Setup and risk check
 - [x] 0.1 Set up the uv project, PySide6 window, ruff, mypy and pytest. *Check: app opens, tests run.*
-- [ ] 0.2 Collect 5-10 real lecture PDFs (slide exports, Word exports, watermarked, two-column) in `fixtures/`.
+- [x] 0.2 Collect 5-10 real lecture PDFs (slide exports, Word exports, watermarked, two-column) in `fixtures/`.
 - [ ] 0.3 Extraction spike: dump text, font size, position and images with pypdfium2.
       *Check: headings are distinguishable on most fixtures. If not, revisit the library before building UI.*
 - [ ] 0.4 UI spike: one card block with inline editing and drag to reorder in Qt.

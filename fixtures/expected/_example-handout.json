@@ -1,0 +1,84 @@
+{
+  "categories": ["word_export", "page_numbers", "images"],
+  "pages": [3, 4],
+  "partial": true,
+  "notes": "Worked example only: there is no _example-handout.pdf. A 12-page Word handout; only pages 3-4 are written, starting where section 2 begins. Partial: a long worked example on page 4 is left out. The first line wraps over two lines in the PDF and is joined into one node.",
+  "nodes": [
+    {
+      "type": "chapter",
+      "content": "2. Normalisation",
+      "source_page": 3,
+      "children": [
+        {
+          "type": "line",
+          "content": "Normalisation organises tables to reduce duplicated data and update errors.",
+          "source_page": 3
+        },
+        {
+          "type": "heading",
+          "content": "2.1 First normal form (1NF)",
+          "source_page": 3,
+          "children": [
+            { "type": "line", "content": "Every column holds a single value", "source_page": 3 },
+            {
+              "type": "line",
+              "content": "Each row is unique, identified by a primary key",
+              "source_page": 3
+            },
+            {
+              "type": "block",
+              "content": "Example",
+              "source_page": 3,
+              "children": [
+                {
+                  "type": "line",
+                  "content": "A Phone column holding \"555-1234, 555-9876\" breaks 1NF",
+                  "source_page": 3
+                },
+                {
+                  "type": "line",
+                  "content": "Fix: move phone numbers into their own table",
+                  "source_page": 3
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "heading",
+          "content": "2.2 Second normal form (2NF)",
+          "source_page": 4,
+          "children": [
+            {
+              "type": "line",
+              "content": "A table is in 2NF when it is in 1NF and:",
+              "source_page": 4,
+              "children": [
+                {
+                  "type": "line",
+                  "content": "a) every non-key column depends on the whole primary key",
+                  "source_page": 4
+                },
+                {
+                  "type": "line",
+                  "content": "b) no column depends on only part of a composite key",
+                  "source_page": 4
+                }
+              ]
+            },
+            {
+              "type": "image",
+              "content": "Diagram splitting an Orders table into Orders and Products",
+              "source_page": 4
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "removed": [
+    { "content": "Databases - Handout 3", "pages": [3, 4], "reason": "header" },
+    { "content": "Page 3 of 12", "page": 3, "reason": "page_number" },
+    { "content": "Page 4 of 12", "page": 4, "reason": "page_number" }
+  ]
+}

@@ -1,0 +1,54 @@
+{
+  "categories": ["slide_export", "watermarked", "page_numbers", "images"],
+  "pages": [1, 2],
+  "notes": "Worked example only: there is no _example.pdf. Copy this file to start a new one.",
+  "nodes": [
+    {
+      "type": "chapter",
+      "content": "Memory",
+      "source_page": 1,
+      "children": [
+        {
+          "type": "block",
+          "content": "Location",
+          "source_page": 1,
+          "children": [
+            {
+              "type": "line",
+              "content": "Short-term memory relies on the prefrontal cortex",
+              "source_page": 1
+            },
+            {
+              "type": "line",
+              "content": "Long-term memories are consolidated by the hippocampus",
+              "source_page": 1
+            }
+          ]
+        },
+        {
+          "type": "block",
+          "content": "Capacity",
+          "source_page": 2,
+          "children": [
+            { "type": "line", "content": "About 7 ± 2 items (Miller, 1956)", "source_page": 2 },
+            {
+              "type": "line",
+              "content": "Chunking increases what we can hold",
+              "source_page": 2,
+              "children": [
+                { "type": "line", "content": "e.g. phone numbers in groups of 3-4", "source_page": 2 }
+              ]
+            },
+            { "type": "image", "content": "Diagram of the multi-store model", "source_page": 2 }
+          ]
+        }
+      ]
+    }
+  ],
+  "removed": [
+    { "content": "DRAFT - DO NOT DISTRIBUTE", "pages": [1, 2], "reason": "watermark" },
+    { "content": "University logo", "pages": [1, 2], "reason": "repeated_image" },
+    { "content": "1", "page": 1, "reason": "page_number" },
+    { "content": "2", "page": 2, "reason": "page_number" }
+  ]
+}
