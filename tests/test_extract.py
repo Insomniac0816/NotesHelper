@@ -133,6 +133,29 @@ def test_images_are_not_saved_without_a_folder(tmp_path: Path) -> None:
     assert result.pages[0].images[0].path is None
 
 
+def test_a_flat_picture_is_plain_even_with_a_shadow_round_it(tmp_path: Path) -> None:
+    page = (
+        PageSpec()
+        .image(50, 100, 300, 100, px=(300, 100), frame=12)
+        .text("Card title", 80, 120)
+        .text("Card text", 80, 150)
+    )
+    pdf = build_pdf(tmp_path / "panel.pdf", [page])
+    assert extract(pdf, None).pages[0].images[0].plain_share == 1.0
+
+
+def test_a_picture_with_content_in_the_middle_is_not_plain(tmp_path: Path) -> None:
+    page = PageSpec().image(50, 100, 300, 200, px=(150, 100), mark=True).text("Label", 60, 110)
+    pdf = build_pdf(tmp_path / "diagram.pdf", [page])
+    assert extract(pdf, None).pages[0].images[0].plain_share < 0.995
+
+
+def test_a_picture_without_text_on_top_is_not_measured(tmp_path: Path) -> None:
+    page = PageSpec().text("Caption", 50, 40).image(50, 100, 300, 100, px=(300, 100))
+    pdf = build_pdf(tmp_path / "photo.pdf", [page])
+    assert extract(pdf, None).pages[0].images[0].plain_share == 0.0
+
+
 @pytest.mark.parametrize(
     ("width", "height", "px"),
     [

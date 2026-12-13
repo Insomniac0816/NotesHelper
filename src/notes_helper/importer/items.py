@@ -17,6 +17,7 @@ Box = tuple[float, float, float, float]
 # hidden_text: invisible, or under an image drawn on top of it.
 # hidden_image: under another image drawn on top of it.
 # decorative_image: an icon, bullet, rule or solid fill, or drawn off the page.
+#   The tree builder (build.py) adds badges behind a label and plain card panels behind text.
 # Found by the cleaner (clean.py), from what repeats across pages:
 # watermark: repeated text that is see-through, rotated, or a credit line ("slide by ...").
 # header, footer: other repeated text in the top or bottom margin band.
@@ -138,6 +139,58 @@ class CleanConfig:
 
 
 @dataclass(frozen=True)
+class BuildConfig:
+    """Thresholds for turning cleaned lines into the node tree (``build.py``). Sizes ending
+    in ``_em`` are multiples of the font size."""
+
+    # A wrapped line joins the line above it when the gap between them is at most this.
+    join_gap_em: float = 0.6
+    # Lines whose sizes differ by at most this (points) can belong to one paragraph.
+    join_size_slack_pt: float = 0.5
+    # A title has at most this many words and does not end like a sentence.
+    title_max_words: int = 12
+    # One size outranks another when it is larger by more than this many points and by more
+    # than this share of the smaller size. Auto-fit shifts sizes by a point or two per slide.
+    size_step_pt: float = 1.0
+    size_step_share: float = 0.05
+    # Titles in one font, weight and colour are one style (one level) when their sizes differ
+    # by at most this share, so a slide shrunk by auto-fit keeps its levels.
+    same_style_size_share: float = 0.2
+    # Small all-caps labels ("REAL EXAMPLE", "WHY IT MATTERS") are one style, whatever their
+    # colour, when their sizes differ by at most this (points).
+    label_size_slack_pt: float = 1.5
+    # An all-caps label of at most this many words, right above a title at least this many
+    # times its size and at most ``kicker_gap_em`` (of the title's size) above it, is a kicker:
+    # it names the section the title belongs to, so it becomes the title's parent.
+    kicker_max_words: int = 6
+    kicker_size_ratio: float = 1.2
+    kicker_gap_em: float = 2.5
+    # A bullet or numbered line indented by at least ``indent_min_em`` (of its size) and at
+    # most ``indent_max_em`` from the line before is a sub-point of it.
+    indent_min_em: float = 1.0
+    indent_max_em: float = 6.0
+    # A chapter title on the first page, compared case ignored ("Chapter 4", "Lecture 2").
+    chapter_patterns: tuple[str, ...] = (
+        r"^(?:chapter|chap\.?|lecture|lec\.?|week|topic|unit|module|part|session)\s*\d+",
+    )
+    # Slack, in points, when testing whether a line lies on top of an image.
+    cover_slack_pt: float = 1.0
+    # A picture behind exactly one label is a badge (flagged, not imported) when it covers at
+    # most this share of the page, is at most this many times the label's height, has the
+    # label's centre within this share of its width and height from its own centre, and no
+    # other picture covers ``badge_part_share`` of it (it is not part of a diagram).
+    badge_max_page_share: float = 0.03
+    badge_max_height_lines: float = 4.0
+    badge_centre_share: float = 0.2
+    badge_part_share: float = 0.6
+    # A picture behind two or more lines in two or more styles (a card: a title and its text)
+    # is a panel (flagged, not imported) when at least this share of its inside is one colour
+    # (``Image.plain_share``) and it is not part of a bigger picture. A diagram's lines and
+    # boxes keep it below this.
+    panel_min_plain_share: float = 0.995
+
+
+@dataclass(frozen=True)
 class Line:
     """One run of text on one baseline, as the student sees it."""
 
@@ -163,6 +216,10 @@ class Image:
     pixel_size: tuple[int, int]
     digest: str  # SHA-1 of the image's raw (still encoded) data, to spot repeats
     path: Path | None  # the saved PNG, or None if not saved or it could not be decoded
+    # Share of the inside of the picture (without its outer edge) that is exactly one colour:
+    # 1.0 for a flat fill such as a blank panel. Measured only for pictures with text drawn
+    # on top of them; 0.0 otherwise, or if it could not be decoded.
+    plain_share: float = 0.0
 
     @property
     def description(self) -> str:

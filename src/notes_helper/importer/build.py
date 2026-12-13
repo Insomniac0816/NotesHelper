@@ -1,0 +1,648 @@
+"""Build the node tree (chapter, heading, block, line, image) from cleaned pages.
+Must not import Qt.
+
+Built on what the extraction spike found (``docs/spike-extraction.md``, problems for 2.3):
+
+- Lines that wrap are joined into one paragraph: the same style, close below the line
+  before, overlapping it, and not starting with a bullet or a number. Bullet symbols are
+  dropped; numbering such as "1.2" or "a)" is kept.
+- The chapter is a "Chapter 4" style title on the first page with text, or else the largest
+  text there. Text above it on that page (a course code, a kicker) goes under it.
+- A title is a short paragraph that stands out from the paragraph after it: larger, or
+  bold, coloured or in capitals where that one is not. Everything else is body text.
+- A small all-caps label right above a larger title (a kicker, "01 · INTRODUCTION") names
+  the section: it becomes the parent of that title, so size order is not followed there.
+- Titles nest by size, on one stack for the whole document: pages never decide grouping, so
+  a block can run onto the next page. A title in the same style as one still open is its
+  sibling, which keeps levels steady when auto-fit shrinks a slide by a point or two.
+- Body text goes under the nearest title. A bullet indented under another bullet, or a
+  numbered point after a line ending in ":", is its child.
+- A small pill or badge picture behind a single label, and a plain card panel behind a
+  title and its text, are not content: they are flagged as removed (``decorative_image``)
+  so the student can restore them. Other pictures, including diagrams with labels on top,
+  become image nodes where they are read, or just before the title they sit above.
+- Titles directly under the chapter that hold other titles are headings, and so are titles
+  there in the same style; other titles are blocks.
+
+Every node keeps its ``source_page``, and the items it was made from. All thresholds are in
+``BuildConfig``.
+"""
+
+from __future__ import annotations
+
+import re
+from collections import Counter
+from collections.abc import Iterator, Sequence
+from dataclasses import dataclass, field
+from pathlib import Path
+from typing import Final, Literal
+
+from notes_helper.core.model import NodeType
+from notes_helper.importer.items import (
+    Box,
+    BuildConfig,
+    ExtractResult,
+    Image,
+    Item,
+    Line,
+    Page,
+    Removed,
+)
+
+# A bullet at the start of a line: symbols, arrows, shapes, dingbats, symbol-font glyphs
+# (private use area), or a dash followed by a space.
+_BULLET: Final = re.compile(
+    r"^(?:[\u2022\u2023\u2043\u2219\u00b7*\u2190-\u21ff\u25a0-\u25ff\u2600-\u27bf"
+    r"\ue000-\uf8ff]|[-\u2013\u2014](?=\s))\s*"
+)
+# Numbering at the start of a line: "1.", "2)", "1.2", "a)", "(iv)", "(b)".
+_NUMBERING: Final = re.compile(
+    r"^(?:\d{1,3}(?:\.\d{1,3})*[.)]|\d{1,3}(?:\.\d{1,3})+|[a-zA-Z][.)]|\(?[ivxIVX]{1,4}\)"
+    r"|\([a-zA-Z0-9]{1,3}\))(?=\s)"
+)
+# Section numbering on a title: "2.1 First normal form".
+_SECTION_NUMBER: Final = re.compile(r"^\d{1,3}(?:\.\d{1,3})+\.?\s")
+# A paragraph ending like this is a sentence, not a title.
+_SENTENCE_END: Final = re.compile(r"[.,;]$")
+_PARAGRAPH_END: Final = re.compile(r"[.!?:;]$")
+
+
+@dataclass
+class DraftNode:
+    """A node of the imported tree, before it is saved (it has no id yet)."""
+
+    type: NodeType
+    content: str  # the text; for an image, its caption (empty until the student adds one)
+    source_page: int
+    image_path: Path | None = None  # image nodes only
+    sources: tuple[Item, ...] = ()  # the lines or image this node was made from
+    children: list[DraftNode] = field(default_factory=list)
+
+    def walk(self) -> Iterator[DraftNode]:
+        """This node, then its descendants, depth first."""
+        yield self
+        for child in self.children:
+            yield from child.walk()
+
+
+@dataclass(frozen=True)
+class BuildResult:
+    nodes: tuple[DraftNode, ...]  # the top level: one chapter, or nothing if there is no text
+    removed: tuple[Removed, ...]  # what earlier steps removed, plus this step's
+
+
+def build_tree(result: ExtractResult, config: BuildConfig | None = None) -> BuildResult:
+    """Turn cleaned pages into a tree under one chapter node.
+
+    Badges and card panels behind text are added to ``removed`` (``decorative_image``),
+    after what earlier steps removed on the same page.
+    """
+    config = config or BuildConfig()
+    backgrounds: list[Removed] = []
+    stream: list[_Para | Image] = []
+    body_size = _body_size(result.pages)
+    for page in result.pages:
+        behind = _backdrops(page, config)
+        backgrounds += [Removed(im, "decorative_image") for im in page.images if id(im) in behind]
+        _add_page(stream, [i for i in page.items if id(i) not in behind], body_size, config)
+    removed = tuple(sorted([*result.removed, *backgrounds], key=lambda r: r.page))
+    if not any(isinstance(s, _Para) for s in stream):
+        return BuildResult(nodes=(), removed=removed)
+    return BuildResult(nodes=(_Builder(stream, config).build(),), removed=removed)
+
+
+# --- Paragraphs ------------------------------------------------------------------------
+
+
+@dataclass
+class _Para:
+    """One or more lines joined into one paragraph: a title, a sentence or a bullet."""
+
+    lines: list[Line]
+    text: str  # bullet dropped, wrapped lines joined
+    labelled: bool  # started with a bullet or numbering
+
+    @property
+    def first(self) -> Line:
+        return self.lines[0]
+
+    @property
+    def page(self) -> int:
+        return self.first.page
+
+    @property
+    def size(self) -> float:
+        return self.first.size
+
+    @property
+    def x0(self) -> float:
+        return self.first.box[0]
+
+    @property
+    def box(self) -> Box:
+        boxes = [line.box for line in self.lines if line.page == self.page]
+        return (
+            min(b[0] for b in boxes),
+            min(b[1] for b in boxes),
+            max(b[2] for b in boxes),
+            max(b[3] for b in boxes),
+        )
+
+    @property
+    def words(self) -> int:
+        return len(self.text.split())
+
+    @property
+    def letters(self) -> str:
+        return "".join(c for c in self.text if c.isalpha())
+
+    @property
+    def caps(self) -> bool:
+        letters = self.letters  # four or more, so an acronym such as "SQL" is not a label
+        return len(letters) >= 4 and letters.isupper()
+
+
+def _strip_label(text: str) -> tuple[str, bool]:
+    """The text without its leading bullets, and whether it had a bullet or numbering."""
+    text = text.strip()
+    stripped = text
+    while match := _BULLET.match(stripped):
+        if not match.group():
+            break
+        stripped = stripped[match.end() :]
+    return stripped, stripped != text or bool(_NUMBERING.match(stripped))
+
+
+def _same_style(a: Line, b: Line, config: BuildConfig) -> bool:
+    return (
+        a.font == b.font
+        and a.bold == b.bold
+        and a.colour == b.colour
+        and abs(a.size - b.size) <= config.join_size_slack_pt
+    )
+
+
+def _wraps(para: _Para, nxt: Line, body_size: float, config: BuildConfig) -> bool:
+    """True if ``nxt`` carries on the paragraph ``para`` on the same page."""
+    prev = para.lines[-1]
+    if not _same_style(prev, nxt, config) or _strip_label(nxt.text)[1]:
+        return False
+    # A bullet's wrapped lines are indented to its text; a line back at the bullet's
+    # left edge is a new paragraph.
+    if para.labelled and nxt.box[0] < para.x0 + 0.25 * nxt.size:
+        return False
+    height = prev.box[3] - prev.box[1]
+    if nxt.box[1] < prev.box[1] + 0.5 * height:  # not below it
+        return False
+    if nxt.box[1] - prev.box[3] > config.join_gap_em * prev.size:
+        return False
+    if min(prev.box[2], nxt.box[2]) <= max(prev.box[0], nxt.box[0]):  # side by side
+        return False
+    # If the first word of the next line would have fitted on this one, this one ended on
+    # purpose: a list of short lines, not a wrapped sentence. Titles are broken by hand
+    # ("Emerging Trends / in Databases"), so this applies to body-sized text only.
+    if prev.size > body_size + config.join_size_slack_pt:
+        return True
+    words = nxt.text.split()
+    width = nxt.box[2] - nxt.box[0]
+    per_char = width / max(len(nxt.text), 1)
+    first_word = per_char * (len(words[0]) + 1) if words else 0.0
+    return (prev.box[2] - prev.box[0]) + first_word > width
+
+
+def _wraps_over_page(prev: Line, nxt: Line, config: BuildConfig) -> bool:
+    """True if a sentence ends one page and goes on at the top of the next."""
+    return (
+        nxt.page == prev.page + 1
+        and _same_style(prev, nxt, config)
+        and not _strip_label(nxt.text)[1]
+        and not _PARAGRAPH_END.search(prev.text.strip())
+        and nxt.text.strip()[:1].islower()
+    )
+
+
+def _join(text: str, more: str) -> str:
+    more = more.strip()
+    if len(text) >= 2 and text.endswith("-") and text[-2].isalpha() and more[:1].islower():
+        return text + more  # a word broken at a hyphen: "multi-" "store"
+    return f"{text} {more}"
+
+
+def _body_size(pages: Sequence[Page]) -> float:
+    """The size most of the document's text is set in."""
+    sizes: Counter[float] = Counter()
+    for page in pages:
+        for line in page.lines:
+            sizes[line.size] += len(line.text)
+    return sizes.most_common(1)[0][0] if sizes else 0.0
+
+
+def _add_page(
+    stream: list[_Para | Image], items: Sequence[Item], body_size: float, config: BuildConfig
+) -> None:
+    for index, item in enumerate(items):
+        if isinstance(item, Image):
+            stream.append(item)
+            continue
+        if not item.text.strip():
+            continue
+        last = stream[-1] if stream else None
+        if isinstance(last, _Para):
+            prev = last.lines[-1]
+            joins = (
+                _wraps(last, item, body_size, config)
+                if prev.page == item.page
+                else index == 0 and _wraps_over_page(prev, item, config)
+            )
+            if joins:
+                last.lines.append(item)
+                last.text = _join(last.text, item.text)
+                continue
+        text, labelled = _strip_label(item.text)
+        if text:
+            stream.append(_Para(lines=[item], text=text, labelled=labelled))
+
+
+# --- Badges and panels behind text --------------------------------------------------------------
+
+
+def _inside(inner: Box, outer: Box, slack: float) -> bool:
+    return (
+        inner[0] >= outer[0] - slack
+        and inner[1] >= outer[1] - slack
+        and inner[2] <= outer[2] + slack
+        and inner[3] <= outer[3] + slack
+    )
+
+
+def _area(box: Box) -> float:
+    return max(box[2] - box[0], 0.0) * max(box[3] - box[1], 0.0)
+
+
+def _overlap(a: Box, b: Box) -> float:
+    return _area((max(a[0], b[0]), max(a[1], b[1]), min(a[2], b[2]), min(a[3], b[3])))
+
+
+def _backdrops(page: Page, config: BuildConfig) -> set[int]:
+    """id() of the images that are only a backdrop for text: a badge or a card panel.
+
+    A line is on the topmost image drawn before it that holds the whole line. Neither kind
+    may be one part of a bigger picture (another image covering most of it).
+
+    - A badge has exactly one line on it, centred, and is small: a small share of the page
+      and a few lines tall.
+    - A panel is plain (nearly one colour) and has two or more lines on it, in two or more
+      styles: a card's title and its text.
+
+    Diagrams with labels on top stay images: they are not plain, or hold one label.
+    """
+    slack = config.cover_slack_pt
+    labels: dict[int, list[Line]] = {}
+    for line in page.lines:
+        under = [im for im in page.images if im.z < line.z and _inside(line.box, im.box, slack)]
+        if under:
+            labels.setdefault(id(max(under, key=lambda im: im.z)), []).append(line)
+    found: set[int] = set()
+    for image in page.images:
+        on = labels.get(id(image), [])
+        if not on or _is_part(image, page.images, config):
+            continue
+        badge = len(on) == 1 and _is_badge(image, on[0], page, config)
+        if badge or _is_panel(image, on, config):
+            found.add(id(image))
+    return found
+
+
+def _is_part(image: Image, images: Sequence[Image], config: BuildConfig) -> bool:
+    """True if another image covers most of this one: they make one picture together."""
+    area = _area(image.box)
+    return any(
+        other is not image and _overlap(image.box, other.box) >= config.badge_part_share * area
+        for other in images
+    )
+
+
+def _is_badge(image: Image, label: Line, page: Page, config: BuildConfig) -> bool:
+    box, text = image.box, label.box
+    width, height = box[2] - box[0], box[3] - box[1]
+    centred = (
+        abs((box[0] + box[2]) / 2 - (text[0] + text[2]) / 2) <= config.badge_centre_share * width
+        and abs((box[1] + box[3]) / 2 - (text[1] + text[3]) / 2)
+        <= config.badge_centre_share * height
+    )
+    small = _area(box) <= config.badge_max_page_share * page.width * page.height
+    short = height <= config.badge_max_height_lines * (text[3] - text[1])
+    return centred and small and short
+
+
+def _is_panel(image: Image, lines: Sequence[Line], config: BuildConfig) -> bool:
+    styles = {(line.font, line.bold, line.colour, round(line.size)) for line in lines}
+    return (
+        len(lines) >= 2 and len(styles) >= 2 and image.plain_share >= config.panel_min_plain_share
+    )
+
+
+# --- Building --------------------------------------------------------------------------
+
+_Kind = Literal["chapter", "title", "body"]
+
+
+@dataclass
+class _Info:
+    title: bool = False
+    kicker: bool = False
+    section: bool = False  # a kicker above the page's main title
+    slide: bool = False  # the page's main title: its first title, set largest on the page
+    prom: float = 0.0  # a title's rank: its size, or just above the title it labels
+
+
+@dataclass
+class _Entry:
+    node: DraftNode
+    kind: _Kind
+    para: _Para | None
+
+
+class _Builder:
+    def __init__(self, stream: list[_Para | Image], config: BuildConfig) -> None:
+        self.stream = stream
+        self.config = config
+        self.paras = [s for s in stream if isinstance(s, _Para)]
+        self.info: dict[int, _Info] = {id(p): _Info() for p in self.paras}
+        self.para_of: dict[int, _Para] = {}  # id(node) -> paragraph, for title nodes
+        colours: Counter[str] = Counter()
+        for p in self.paras:
+            colours[p.first.colour] += len(p.text)
+        self.body_colour = colours.most_common(1)[0][0]
+
+    # -- Ranks --
+
+    def _step(self, size: float) -> float:
+        return max(self.config.size_step_pt, self.config.size_step_share * size)
+
+    def _larger(self, a: float, b: float) -> bool:
+        return a > b + self._step(b)
+
+    def _emphasis(self, p: _Para) -> int:
+        return int(p.first.bold) + int(p.first.colour != self.body_colour) + 2 * int(p.caps)
+
+    def _short(self, p: _Para) -> bool:
+        return (
+            len(p.letters) >= 2
+            and p.words <= self.config.title_max_words
+            and not _SENTENCE_END.search(p.text)
+        )
+
+    def _sub_point(self, parent: _Para, child: _Para) -> bool:
+        """True if ``child`` is a bullet or numbered point under the line ``parent``."""
+        if not child.labelled:
+            return False
+        if parent.text.endswith(":") and child.x0 >= parent.x0 - self.config.cover_slack_pt:
+            return True
+        indent = child.x0 - parent.x0
+        return (
+            self.config.indent_min_em * child.size
+            <= indent
+            <= self.config.indent_max_em * child.size
+            and child.x0 < parent.box[2]
+        )
+
+    def _is_title(self, p: _Para, nxt: _Para | None) -> bool:
+        if nxt is None or not self._short(p):
+            return False
+        if self._larger(p.size, nxt.size):
+            # A bullet set larger than an indented bullet under it, in the same colour and
+            # weight, is a point with a sub-point, not a title.
+            plain = p.first.colour == nxt.first.colour and p.first.bold == nxt.first.bold
+            return not (plain and p.labelled and self._sub_point(p, nxt))
+        return not self._larger(nxt.size, p.size) and self._emphasis(p) > self._emphasis(nxt)
+
+    def _is_kicker(self, p: _Para, nxt: _Para | None) -> bool:
+        c = self.config
+        return (
+            nxt is not None
+            and self.info[id(nxt)].title
+            and p.caps
+            and p.words <= c.kicker_max_words
+            and nxt.page == p.page
+            and nxt.size >= c.kicker_size_ratio * p.size
+            and nxt.box[1] >= p.box[1]
+            and nxt.box[1] - p.box[3] <= c.kicker_gap_em * nxt.size
+        )
+
+    def _label(self, p: _Para) -> bool:
+        """A small all-caps label that does not name a section."""
+        return p.caps and p.words <= self.config.kicker_max_words and not self.info[id(p)].section
+
+    def _same_level(self, a: _Para, b: _Para) -> bool:
+        """True if two titles are in one style, so they sit at one level. Slide titles
+        always are, even when their colour or size changes from slide to slide."""
+        ia, ib = self.info[id(a)], self.info[id(b)]
+        if ia.slide and ib.slide:
+            return True
+        if self._label(a) and self._label(b):
+            return (
+                a.first.bold == b.first.bold
+                and abs(a.size - b.size) <= self.config.label_size_slack_pt
+            )
+        if self._label(a) != self._label(b):
+            return False
+        small, large = sorted((a.size, b.size))
+        return (
+            a.first.font == b.first.font
+            and a.first.bold == b.first.bold
+            and a.first.colour == b.first.colour
+            and a.caps == b.caps
+            and ia.kicker == ib.kicker
+            and large <= small * (1 + self.config.same_style_size_share)
+        )
+
+    def _outranks(self, a: _Para, b: _Para) -> bool:
+        """True if title ``a`` can hold title ``b``."""
+        return not self._same_level(a, b) and self._larger(
+            self.info[id(a)].prom, self.info[id(b)].prom
+        )
+
+    def _classify(self, paras: Sequence[_Para], images_after: Sequence[bool]) -> None:
+        nxt: list[_Para | None] = [*paras[1:], None]
+        for p, n in zip(paras, nxt, strict=True):
+            self.info[id(p)].title = self._is_title(p, n)
+        largest: dict[int, float] = {}
+        for p in paras:
+            largest[p.page] = max(largest.get(p.page, 0.0), p.size)
+        for p, n in zip(paras, nxt, strict=True):
+            info = self.info[id(p)]
+            info.prom = p.size
+            if n is not None and self._is_kicker(p, n):
+                info.title = info.kicker = True
+                info.section = n.size >= largest[p.page] - self.config.join_size_slack_pt
+        for p, n in zip(paras, nxt, strict=True):
+            info = self.info[id(p)]
+            if info.kicker and n is not None:
+                info.prom = n.size + self._step(n.size) + 0.5
+        # A title must have something under it: one followed straight away by a title it
+        # cannot hold is body text after all.
+        for i in range(len(paras) - 2, -1, -1):
+            p, n = paras[i], paras[i + 1]
+            if (
+                self.info[id(p)].title
+                and self.info[id(n)].title
+                and not images_after[i]
+                and not self._outranks(p, n)
+            ):
+                self.info[id(p)].title = self.info[id(p)].kicker = False
+        seen: set[int] = set()
+        for p in paras:
+            info = self.info[id(p)]
+            if p.page in seen or info.kicker:
+                continue
+            seen.add(p.page)
+            info.slide = info.title and p.size >= largest[p.page] - self.config.join_size_slack_pt
+
+    # -- Placing --
+
+    def build(self) -> DraftNode:
+        chapter_para, before, rest = self._split_chapter()
+        chapter = DraftNode(
+            type=NodeType.CHAPTER,
+            content=chapter_para.text,
+            source_page=chapter_para.page,
+            sources=tuple(chapter_para.lines),
+        )
+        for item in before:
+            chapter.children.append(self._leaf(item))
+
+        paras = [s for s in rest if isinstance(s, _Para)]
+        images_after = []
+        for i, s in enumerate(rest):
+            if isinstance(s, _Para):
+                images_after.append(i + 1 < len(rest) and isinstance(rest[i + 1], Image))
+        self._classify(paras, images_after)
+
+        stack = [_Entry(chapter, "chapter", None)]
+        pending: list[Image] = []
+        for item in rest:
+            if isinstance(item, Image):
+                pending.append(item)
+                continue
+            if self.info[id(item)].title:
+                parent = self._title_parent(stack, item)
+                # A picture right above a title on its page goes with it, not with the
+                # block before it.
+                if pending and pending[-1].page == item.page:
+                    del stack[parent + 1 :]
+                    self._attach_images(stack[-1].node, pending)
+                else:
+                    self._flush(stack, pending)
+                    parent = min(parent, len(stack) - 1)
+                del stack[parent + 1 :]
+                node = DraftNode(
+                    type=NodeType.BLOCK,
+                    content=item.text,
+                    source_page=item.page,
+                    sources=tuple(item.lines),
+                )
+                self.para_of[id(node)] = item
+                stack[-1].node.children.append(node)
+                stack.append(_Entry(node, "title", item))
+            else:
+                self._flush(stack, pending)
+                parent = self._body_parent(stack, item)
+                del stack[parent + 1 :]
+                node = self._leaf(item)
+                stack[-1].node.children.append(node)
+                stack.append(_Entry(node, "body", item))
+        self._flush(stack, pending)
+        self._name_headings(chapter)
+        return chapter
+
+    def _split_chapter(self) -> tuple[_Para, list[_Para | Image], list[_Para | Image]]:
+        """The chapter title, what comes before it on its page, and everything after it."""
+        first_page = self.paras[0].page
+        candidates = [p for p in self.paras if p.page == first_page]
+        patterns = [re.compile(p, re.IGNORECASE) for p in self.config.chapter_patterns]
+        named = [
+            p
+            for p in candidates
+            if p.words <= self.config.title_max_words and any(r.match(p.text) for r in patterns)
+        ]
+        with_letters = [p for p in candidates if p.letters] or candidates
+        chapter = named[0] if named else max(with_letters, key=lambda p: p.size)
+        index = next(i for i, s in enumerate(self.stream) if s is chapter)
+        return chapter, self.stream[:index], self.stream[index + 1 :]
+
+    def _leaf(self, item: _Para | Image) -> DraftNode:
+        if isinstance(item, Image):
+            return DraftNode(
+                type=NodeType.IMAGE,
+                content="",
+                source_page=item.page,
+                image_path=item.path,
+                sources=(item,),
+            )
+        return DraftNode(
+            type=NodeType.LINE, content=item.text, source_page=item.page, sources=tuple(item.lines)
+        )
+
+    def _attach_images(self, parent: DraftNode, pending: list[Image]) -> None:
+        parent.children += [self._leaf(image) for image in pending]
+        pending.clear()
+
+    def _flush(self, stack: list[_Entry], pending: list[Image]) -> None:
+        """Put waiting pictures under the innermost open title, after its lines."""
+        if not pending:
+            return
+        while stack[-1].kind == "body":
+            stack.pop()
+        self._attach_images(stack[-1].node, pending)
+
+    def _title_parent(self, stack: Sequence[_Entry], p: _Para) -> int:
+        """Index in ``stack`` of the entry a new title goes under."""
+        # A title in the same style as an open one is its sibling.
+        for i in range(len(stack) - 1, 0, -1):
+            e = stack[i]
+            if e.kind == "title" and e.para is not None and self._same_level(e.para, p):
+                return max(j for j in range(i) if stack[j].kind != "body")
+        for i in range(len(stack) - 1, -1, -1):
+            e = stack[i]
+            if e.kind == "chapter":
+                return i
+            if e.kind == "title" and e.para is not None and self._outranks(e.para, p):
+                return i
+        return 0
+
+    def _body_parent(self, stack: Sequence[_Entry], p: _Para) -> int:
+        """Index in ``stack`` of the entry a body paragraph goes under."""
+        for i in range(len(stack) - 1, -1, -1):
+            e = stack[i]
+            if e.kind != "body":
+                return i
+            if e.para is not None and self._sub_point(e.para, p):
+                return i
+        return 0
+
+    def _name_headings(self, chapter: DraftNode) -> None:
+        """Titles under the chapter that hold titles are headings, and so are titles there
+        in the same style. Under a heading, numbered titles ("2.1") follow the same rule.
+        Other titles stay blocks."""
+
+        def holds_titles(node: DraftNode) -> bool:
+            return any(id(child) in self.para_of for child in node.children)
+
+        def mark(titles: list[DraftNode]) -> None:
+            holding = [t for t in titles if holds_titles(t)]
+            for node in titles:
+                if any(
+                    h is node or self._same_level(self.para_of[id(h)], self.para_of[id(node)])
+                    for h in holding
+                ):
+                    node.type = NodeType.HEADING
+                    mark(
+                        [
+                            c
+                            for c in node.children
+                            if id(c) in self.para_of and _SECTION_NUMBER.match(c.content)
+                        ]
+                    )
+
+        mark([c for c in chapter.children if id(c) in self.para_of])

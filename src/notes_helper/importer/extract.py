@@ -57,6 +57,9 @@ _LABEL: Final = re.compile(
 _INVISIBLE_MODES: Final = frozenset({raw.FPDF_TEXTRENDERMODE_INVISIBLE, 7})  # 7: clip only
 _HYPHEN_MARKER: Final = 0x02  # PDFium's code for a hyphen at the end of a line
 _BOLD_WEIGHT: Final = 600
+# How plain a picture is, is measured without this share of it on each side (its frame).
+_PLAIN_MARGIN: Final = 0.1
+_PLAIN_SHORT_MARGIN: Final = 0.25
 
 
 def extract(
@@ -102,8 +105,9 @@ def _extract_pages(
         pages: list[Page] = []
         removed: list[Removed] = []
         total = len(pdf)
+        plain: dict[str, float] = {}  # plain share by image digest, to decode each once
         for index in range(total):
-            page, page_removed = _extract_page(pdf, index, image_dir, config, written)
+            page, page_removed = _extract_page(pdf, index, image_dir, config, written, plain)
             pages.append(page)
             removed.extend(page_removed)
             if progress is not None:
@@ -597,6 +601,39 @@ def _has_inner_transparency(pixels: _Pixels) -> bool:
     return False
 
 
+def _plain_share(obj: pdfium.PdfImage) -> float:
+    """Share of the inside of the picture that is exactly its main colour: 1.0 for a flat
+    fill such as a blank card panel. The outer edge is left out, where a panel has its
+    shadow, border and rounded corners. 0.0 if PDFium cannot decode it."""
+    pixels = _pixels(obj, render=False)
+    if pixels is None:
+        return 0.0
+    channels = len(pixels.mode)  # "L", "RGB" or "RGBA"
+    short = min(pixels.width, pixels.height)
+    x0, x1 = _inner(pixels.width, short)
+    y0, y1 = _inner(pixels.height, short)
+    row = pixels.width * channels
+    inside = b"".join(
+        pixels.data[y * row + x0 * channels : y * row + x1 * channels] for y in range(y0, y1)
+    )
+    if not inside:
+        return 0.0
+    # The main colour, from a few samples; then every pixel is counted (in C, not Python).
+    count = len(inside) // channels
+    step = max(count // 1024, 1)
+    samples = Counter(inside[i * channels : (i + 1) * channels] for i in range(0, count, step))
+    main = samples.most_common(1)[0][0]
+    return min(inside.count(main) / count, 1.0)
+
+
+def _inner(size: int, short: int) -> tuple[int, int]:
+    """The middle part of ``size`` pixels: without ``_PLAIN_MARGIN`` of it on each side, or
+    ``_PLAIN_SHORT_MARGIN`` of the picture's shorter side if more (a shadow is as deep on a
+    long side as on a short one)."""
+    margin = int(max(size * _PLAIN_MARGIN, short * _PLAIN_SHORT_MARGIN))
+    return margin, max(size - margin, margin + 1)
+
+
 # --- Pages -----------------------------------------------------------------------------
 
 
@@ -606,6 +643,7 @@ def _extract_page(
     image_dir: Path | None,
     config: ExtractConfig,
     written: list[Path],
+    plain: dict[str, float],
 ) -> tuple[Page, list[Removed]]:
     number = index + 1
     page = pdf[index]
@@ -633,6 +671,15 @@ def _extract_page(
 
         images: list[Image] = []
         for obj in image_objs:
+            decorative = _is_decorative(obj, config)
+            # Only a picture with text on top can be a card panel (build.py), so only those
+            # are measured: decoding every scanned page would be slow.
+            text_on_top = any(
+                line.z > obj.z and _contains(obj.box, line.box, config.cover_slack_pt)
+                for line in lines
+            )
+            if not decorative and text_on_top and obj.digest not in plain:
+                plain[obj.digest] = _plain_share(obj.obj)
             image = Image(
                 page=number,
                 box=obj.box,
@@ -640,8 +687,9 @@ def _extract_page(
                 pixel_size=obj.pixel_size,
                 digest=obj.digest,
                 path=_save_image(obj, image_dir, written),
+                plain_share=plain.get(obj.digest, 0.0),
             )
-            if _is_decorative(obj, config):
+            if decorative:
                 removed.append(Removed(image, "decorative_image"))
             elif _is_covered(obj.box, obj.z, image_objs, config):
                 removed.append(Removed(image, "hidden_image"))

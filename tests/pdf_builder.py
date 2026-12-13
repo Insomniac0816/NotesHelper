@@ -39,6 +39,8 @@ class ImageOp:
     px: tuple[int, int]
     colour: tuple[int, int, int]
     transparent_left: bool  # left half of the picture fully transparent (an alpha mask)
+    frame: int = 0  # pixels of a grey band round the edge (like a panel's shadow)
+    mark: bool = False  # a dark block in the middle (like a diagram's content)
 
 
 @dataclass
@@ -84,8 +86,10 @@ class PageSpec:
         px: tuple[int, int] = (20, 20),
         colour: tuple[int, int, int] = (200, 30, 30),
         transparent_left: bool = False,
+        frame: int = 0,
+        mark: bool = False,
     ) -> PageSpec:
-        self.ops.append(ImageOp(x, top, width, height, px, colour, transparent_left))
+        self.ops.append(ImageOp(x, top, width, height, px, colour, transparent_left, frame, mark))
         return self
 
 
@@ -122,7 +126,12 @@ def _add_text(doc: pdfium.PdfDocument, page: pdfium.PdfPage, spec: PageSpec, op:
 def _add_image(doc: pdfium.PdfDocument, page: pdfium.PdfPage, spec: PageSpec, op: ImageOp) -> None:
     fmt = raw.FPDFBitmap_BGRA if op.transparent_left else raw.FPDFBitmap_BGR
     bitmap = pdfium.PdfBitmap.new_native(op.px[0], op.px[1], fmt)
-    bitmap.fill_rect((*op.colour, 255), 0, 0, op.px[0], op.px[1])
+    w, h = op.px
+    if op.frame:
+        bitmap.fill_rect((150, 150, 150, 255), 0, 0, w, h)
+    bitmap.fill_rect((*op.colour, 255), op.frame, op.frame, w - 2 * op.frame, h - 2 * op.frame)
+    if op.mark:
+        bitmap.fill_rect((20, 20, 20, 255), w * 2 // 5, h * 2 // 5, w // 5, h // 5)
     if op.transparent_left:  # PDFium turns the alpha channel into a soft mask
         bitmap.fill_rect((0, 0, 0, 0), 0, 0, op.px[0] // 2, op.px[1])
     image = pdfium.PdfImage.new(doc)
