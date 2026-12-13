@@ -15,7 +15,7 @@
 
 ## 2. PDF import
 - [x] 2.1 Extract lines and images with page positions.
-- [ ] 2.2 Remove watermarks, headers, footers, page numbers. *Check: none left in fixtures, no body text lost.*
+- [x] 2.2 Remove watermarks, headers, footers, page numbers. *Check: none left in fixtures, no body text lost.*
 - [ ] 2.3 Build hierarchy from font size, numbering, bullets and indentation.
 - [ ] 2.4 Merge headings repeated across slides ("Memory", "Memory (cont.)").
 - [ ] 2.5 Import screen: pick or drop file, progress, errors.

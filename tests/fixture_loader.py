@@ -104,6 +104,16 @@ class Expected:
         for node in self.nodes or ():
             yield from node.walk()
 
+    def sibling_lists(self) -> Iterator[tuple[ExpectedNode, ...]]:
+        """The top-level nodes, then each node's children: the lists whose order is
+        checked. Order is compared within a parent, not across the whole tree, so a label
+        drawn above its parent's title (a kicker above a chapter title) can be its child."""
+        if self.nodes:
+            yield self.nodes
+        for node in self.all_nodes():
+            if node.children:
+                yield node.children
+
     def covers_page(self, page: int) -> bool:
         return self.pages is None or page in self.pages
 

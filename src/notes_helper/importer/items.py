@@ -13,10 +13,27 @@ from typing import Final, Literal
 
 Box = tuple[float, float, float, float]
 
+# Found by the extractor (extract.py):
 # hidden_text: invisible, or under an image drawn on top of it.
 # hidden_image: under another image drawn on top of it.
 # decorative_image: an icon, bullet, rule or solid fill, or drawn off the page.
-RemovedReason = Literal["hidden_text", "hidden_image", "decorative_image"]
+# Found by the cleaner (clean.py), from what repeats across pages:
+# watermark: repeated text that is see-through, rotated, or a credit line ("slide by ...").
+# header, footer: other repeated text in the top or bottom margin band.
+# page_number: a number in the margin that follows the page index.
+# repeated_image: the same picture in the same place on many pages (a logo).
+# table_of_contents: a contents, outline or agenda page; one item stands for the whole table.
+RemovedReason = Literal[
+    "hidden_text",
+    "hidden_image",
+    "decorative_image",
+    "watermark",
+    "header",
+    "footer",
+    "page_number",
+    "repeated_image",
+    "table_of_contents",
+]
 
 SCANNED_MESSAGE: Final = "Scanned PDF not supported yet: this PDF has no text you can select."
 
@@ -61,6 +78,66 @@ class ExtractConfig:
 
 
 @dataclass(frozen=True)
+class CleanConfig:
+    """Thresholds for removing watermarks, headers, footers, page numbers, repeated
+    images and tables of contents (``clean.py``)."""
+
+    # Text or an image counts as repeated when it is on at least this share of the pages,
+    # and on at least ``min_repeat_pages`` pages. A footer missing on the title slide
+    # still passes; a slide title repeated over a few slides does not.
+    repeat_page_share: float = 0.5
+    min_repeat_pages: int = 3
+    # Repeats in the same place may move this far (points) from page to page.
+    position_slack_pt: float = 12.0
+    # Top and bottom bands, as a share of the page height, where headers, footers and
+    # page numbers sit. A line must lie wholly inside a band.
+    margin_band_share: float = 0.12
+    # Text at most this opaque (0 to 1) is see-through: a watermark when it repeats.
+    watermark_max_opacity: float = 0.9
+    # Text turned at least this far from upright (degrees) is a watermark when it repeats.
+    watermark_min_angle: int = 10
+    # Repeated margin text matching one of these (case ignored) is a credit line, which
+    # counts as a watermark rather than a footer.
+    credit_patterns: tuple[str, ...] = (
+        r"©",
+        r"\(c\)",
+        r"\bcopyright",
+        r"\ball rights reserved\b",
+        r"\bslides? (?:by|from|courtesy)\b",
+        r"\b(?:prepared|created|adapted) by\b",
+        r"[\w.+-]+@[\w-]+(?:\.[\w-]+)+",
+    )
+    # Shares of a run of page numbers that must follow the page index (number minus page
+    # stays the same) for the run to count as page numbers.
+    page_number_share: float = 0.8
+    # Titles of a table of contents, compared after lower-casing, dropping punctuation and
+    # numbering. A title matches if it holds one of these as whole words and has at most
+    # ``toc_title_max_words`` words.
+    toc_titles: tuple[str, ...] = (
+        "contents",
+        "table of contents",
+        "outline",
+        "agenda",
+        "coverage",
+        "topics",
+        "what we ll cover",
+        "what we will cover",
+        "in this lecture",
+        "in this chapter",
+    )
+    toc_title_max_words: int = 6
+    # The title must start in this top share of the page.
+    toc_title_zone_share: float = 0.4
+    # A table needs at least this many entries, and this share of the other lines on the
+    # page must be entries: lines ending in a page number, or repeating text from later
+    # pages. Lines that are only a number (entry numbers) are not counted either way.
+    toc_min_entries: int = 3
+    toc_entry_share: float = 0.6
+    # Entries shorter than this many letters are not matched against later pages.
+    toc_min_entry_chars: int = 3
+
+
+@dataclass(frozen=True)
 class Line:
     """One run of text on one baseline, as the student sees it."""
 
@@ -102,10 +179,17 @@ class Removed:
 
     item: Item
     reason: RemovedReason
+    # Other items on the same page removed together with ``item`` and restored with it:
+    # the rest of a table of contents, whose ``item`` is its title.
+    parts: tuple[Item, ...] = ()
 
     @property
     def page(self) -> int:
         return self.item.page
+
+    @property
+    def items(self) -> tuple[Item, ...]:
+        return (self.item, *self.parts)
 
     @property
     def content(self) -> str:

@@ -43,6 +43,25 @@ def test_worked_example_parses() -> None:
     }
 
 
+def test_sibling_lists_give_each_parents_children_in_order() -> None:
+    expected = load_expected(FIXTURES_DIR / "expected" / "_example.json")
+
+    assert [[n.content for n in siblings] for siblings in expected.sibling_lists()] == [
+        ["Memory"],
+        ["Location", "Capacity"],
+        [
+            "Short-term memory relies on the prefrontal cortex",
+            "Long-term memories are consolidated by the hippocampus",
+        ],
+        [
+            "About 7 ± 2 items (Miller, 1956)",
+            "Chunking increases what we can hold",
+            "Diagram of the multi-store model",
+        ],
+        ["e.g. phone numbers in groups of 3-4"],
+    ]
+
+
 @pytest.mark.parametrize("name", ["_example", "_example-handout"])
 def test_examples_parse_and_are_not_listed_as_fixtures(name: str) -> None:
     expected = load_expected(FIXTURES_DIR / "expected" / f"{name}.json")

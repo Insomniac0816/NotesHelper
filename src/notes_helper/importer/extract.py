@@ -411,6 +411,13 @@ def _same_line(prev: _Char | _Segment, nxt: _Char | _Segment, max_gap_em: float)
     b_box = nxt.box
     ux, uy, nx, ny = _direction(first.angle)
     size = max(first.size, second.size, 1.0)
+    if first.angle % 90:
+        # Diagonal text (a watermark): a turned glyph's loose box is an upright box around
+        # it, which overlaps its neighbours, so compare the centres of the two glyphs.
+        dx = (second.box[0] + second.box[2] - first.box[0] - first.box[2]) / 2
+        dy = (second.box[1] + second.box[3] - first.box[1] - first.box[3]) / 2
+        along, across = dx * ux + dy * uy, dx * nx + dy * ny
+        return 0 < along <= (max_gap_em + 1) * size and abs(across) <= 0.5 * size
     gap = _project(b_box, ux, uy)[0] - _project(a_box, ux, uy)[1]
     if not -0.5 * size <= gap <= max_gap_em * size:
         return False

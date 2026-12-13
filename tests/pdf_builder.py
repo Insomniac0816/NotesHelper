@@ -7,6 +7,7 @@ the standard Helvetica font, so no font file is needed.
 from __future__ import annotations
 
 import ctypes
+import math
 import struct
 import zlib
 from dataclasses import dataclass, field
@@ -26,6 +27,7 @@ class TextOp:
     size: float
     mode: int
     rgba: RGBA
+    angle: float  # degrees counter-clockwise, turned about the start of the baseline
 
 
 @dataclass(frozen=True)
@@ -55,9 +57,11 @@ class PageSpec:
         size: float = 12,
         mode: int = 0,
         rgba: RGBA = (0, 0, 0, 255),
+        angle: float = 0,
     ) -> PageSpec:
-        """Text whose glyphs start about ``top`` points from the top edge."""
-        self.ops.append(TextOp(text, x, top, size, mode, rgba))
+        """Text whose glyphs start about ``top`` points from the top edge. ``rgba``'s alpha
+        makes it see-through; ``angle`` turns it counter-clockwise."""
+        self.ops.append(TextOp(text, x, top, size, mode, rgba, angle))
         return self
 
     def spaced(self, text: str, x: float, top: float, size: float, gap: float) -> PageSpec:
@@ -108,7 +112,8 @@ def _add_text(doc: pdfium.PdfDocument, page: pdfium.PdfPage, spec: PageSpec, op:
     buf = ctypes.create_string_buffer((op.text + "\0").encode("utf-16-le"))
     raw.FPDFText_SetText(obj, ctypes.cast(buf, ctypes.POINTER(ctypes.c_ushort)))
     baseline = spec.height - op.top - 0.72 * op.size
-    raw.FPDFPageObj_Transform(obj, 1, 0, 0, 1, op.x, baseline)
+    cos, sin = math.cos(math.radians(op.angle)), math.sin(math.radians(op.angle))
+    raw.FPDFPageObj_Transform(obj, cos, sin, -sin, cos, op.x, baseline)
     raw.FPDFPageObj_SetFillColor(obj, *op.rgba)
     raw.FPDFTextObj_SetTextRenderMode(obj, op.mode)
     raw.FPDFPage_InsertObject(page.raw, obj)

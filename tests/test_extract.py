@@ -176,6 +176,17 @@ def test_rotated_page_is_reported_as_shown(tmp_path: Path) -> None:
     assert line.box[1] == pytest.approx(50, abs=1)
 
 
+@pytest.mark.parametrize("angle", [30, 45, 60, 315])
+def test_diagonal_see_through_text_stays_one_line(tmp_path: Path, angle: int) -> None:
+    # A typical watermark. Turned glyphs' loose boxes overlap, which once split it into
+    # one line per letter.
+    page = PageSpec().text("Body", 50, 50)
+    page.text("DRAFT COPY", 150, 500, 60, rgba=(150, 150, 150, 90), angle=angle)
+    lines = extract(build_pdf(tmp_path / "wm.pdf", [page]), None).lines
+    assert [(ln.text, ln.angle) for ln in lines if ln.text != "Body"] == [("DRAFT COPY", angle)]
+    assert all(ln.opacity == pytest.approx(90 / 255, abs=0.01) for ln in lines if ln.angle)
+
+
 def test_progress_is_reported_per_page(tmp_path: Path) -> None:
     pdf = build_pdf(tmp_path / "p.pdf", [PageSpec().text("x", 50, 50) for _ in range(3)])
     calls: list[tuple[int, int]] = []

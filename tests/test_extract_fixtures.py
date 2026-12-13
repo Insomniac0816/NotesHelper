@@ -2,7 +2,8 @@
 
 Task 2.1 only orders lines; joining wrapped lines, dropping bullets and building the tree
 come later. So the check is: on each page an expected file covers, the text of every
-expected node (and every image node) appears in the extracted page, in the expected order.
+expected node (and every image node) appears in the extracted page, with each parent's
+children in the expected order.
 """
 
 from __future__ import annotations
@@ -51,19 +52,20 @@ def _written(scanned: bool) -> list[str]:
 def test_reading_order_matches_expected(name: str, tmp_path: Path) -> None:
     fixture = require_fixture(name)
     result = _extract(fixture, tmp_path)
-    nodes = list(fixture.expected.all_nodes())
     for page in result.pages:
         if not fixture.expected.covers_page(page.number):
             continue
-        text, pos = _page_text(page), 0
-        for node in (n for n in nodes if n.source_page == page.number):
-            needle = _IMAGE if node.type == "image" else _norm(node.content)
-            found = text.find(needle, pos)
-            assert found >= 0, (
-                f"page {page.number}: {needle!r} not found in order; text from there: "
-                f"{text[pos : pos + 200]!r}"
-            )
-            pos = found + len(needle)
+        text = _page_text(page)
+        for siblings in fixture.expected.sibling_lists():
+            pos = 0
+            for node in (n for n in siblings if n.source_page == page.number):
+                needle = _IMAGE if node.type == "image" else _norm(node.content)
+                found = text.find(needle, pos)
+                assert found >= 0, (
+                    f"page {page.number}: {needle!r} not found in order; text from there: "
+                    f"{text[pos : pos + 200]!r}"
+                )
+                pos = found + len(needle)
 
 
 @pytest.mark.parametrize("name", _written(scanned=False))
