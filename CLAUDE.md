@@ -30,9 +30,10 @@ Progress: `uv run python tools/progress.py` (tasks done, next task, mismatches).
 ## Data model
 Notebook > Note (one per imported lecture) > Node tree.
 
-Node: `id, note_id, parent_id, position, type, content, style, source_page`
+Node: `id, note_id, parent_id, position, type, content, style, source_page, image_path`
 - `type`: chapter, heading, block, line, image
 - `style`: text size and colour
+- Image nodes: `content` is the caption (searchable), `image_path` the file (never indexed)
 - **The node tree in SQLite is the source of truth. Markdown is an export format.**
   Markdown cannot hold colour, size or stable node ids, so never round-trip through it.
 

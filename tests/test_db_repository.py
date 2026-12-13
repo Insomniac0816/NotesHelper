@@ -1,0 +1,379 @@
+"""Repository: CRUD, cascades, tree loading and the full-text index. In-memory database."""
+
+import sqlite3
+import time
+
+import pytest
+
+from notes_helper.core.model import NodeType, Style, TreeNode
+from notes_helper.db import NotFoundError, Repository, TreeCycleError, connect
+
+
+@pytest.fixture
+def repo() -> Repository:
+    return Repository(connect())
+
+
+@pytest.fixture
+def note_id(repo: Repository) -> int:
+    notebook = repo.create_notebook("Computer organisation")
+    return repo.create_note(notebook.id, "Memory", "pdfs/memory.pdf").id
+
+
+def _count(repo: Repository, table: str) -> int:
+    row = repo._conn.execute(f"SELECT COUNT(*) FROM {table}").fetchone()
+    return int(row[0])
+
+
+def _fts_in_sync(repo: Repository) -> None:
+    # FTS5's own check: with rank = 1 it compares the index against the nodes table.
+    repo._conn.execute("INSERT INTO nodes_fts(nodes_fts, rank) VALUES ('integrity-check', 1)")
+
+
+def _shape(forest: list[TreeNode]) -> list[tuple[str, object]]:
+    return [(t.node.content, _shape(t.children)) for t in forest]
+
+
+# Notebooks and notes
+
+
+def test_notebook_crud(repo: Repository) -> None:
+    notebook = repo.create_notebook("Computer")
+    assert (notebook.name, notebook.cover) == ("Computer", None)
+    assert notebook.created_at.endswith("Z")
+
+    renamed = repo.update_notebook(notebook.id, name="Computer science", cover="covers/a.png")
+    assert (renamed.name, renamed.cover) == ("Computer science", "covers/a.png")
+    assert repo.update_notebook(notebook.id, cover=None).cover is None  # None clears it
+    assert repo.update_notebook(notebook.id).name == "Computer science"  # nothing to change
+    assert repo.list_notebooks() == [repo.get_notebook(notebook.id)]
+
+    repo.delete_notebook(notebook.id)
+    assert repo.get_notebook(notebook.id) is None
+    assert repo.list_notebooks() == []
+
+
+def test_note_crud(repo: Repository) -> None:
+    a, b = repo.create_notebook("A"), repo.create_notebook("B")
+    note = repo.create_note(a.id, "Lecture 1", "pdfs/l1.pdf")
+    assert (note.notebook_id, note.title, note.source_pdf) == (a.id, "Lecture 1", "pdfs/l1.pdf")
+    assert repo.list_notes(a.id) == [note]
+
+    moved = repo.update_note(note.id, notebook_id=b.id, title="Lecture one")
+    assert (moved.notebook_id, moved.title, moved.source_pdf) == (
+        b.id,
+        "Lecture one",
+        "pdfs/l1.pdf",
+    )
+    assert repo.list_notes(a.id) == []
+
+    repo.delete_note(note.id)
+    assert repo.get_note(note.id) is None
+
+
+def test_note_needs_existing_notebook(repo: Repository) -> None:
+    with pytest.raises(sqlite3.IntegrityError):
+        repo.create_note(999, "Orphan")
+
+
+@pytest.mark.parametrize("action", ["update", "delete"])
+def test_missing_rows_raise(repo: Repository, action: str) -> None:
+    with pytest.raises(NotFoundError):
+        if action == "update":
+            repo.update_note(999, title="x")
+        else:
+            repo.delete_node(999)
+    with pytest.raises(NotFoundError):
+        repo.update_notebook(999)
+
+
+def test_deleting_notebook_deletes_notes_and_nodes(repo: Repository, note_id: int) -> None:
+    root = repo.add_node(note_id, NodeType.CHAPTER, "Memory")
+    repo.add_node(note_id, NodeType.LINE, "SRAM", parent_id=root.id)
+    note = repo.get_note(note_id)
+    assert note is not None
+    repo.delete_notebook(note.notebook_id)
+    assert (_count(repo, "notes"), _count(repo, "nodes")) == (0, 0)
+    assert repo.search("SRAM") == []
+    _fts_in_sync(repo)
+
+
+# Nodes
+
+
+def test_add_and_update_node_round_trips_every_field(repo: Repository, note_id: int) -> None:
+    style = Style(size="large", colour="red")
+    node = repo.add_node(note_id, NodeType.HEADING, "Cache", style=style, source_page=3)
+    assert repo.get_node(node.id) == node
+    assert (node.parent_id, node.position, node.type) == (None, 0, NodeType.HEADING)
+    assert (node.style, node.source_page) == (style, 3)
+
+    other = repo.add_node(note_id, NodeType.CHAPTER, "Memory")
+    updated = repo.update_node(
+        node.id,
+        parent_id=other.id,
+        position=5,
+        type=NodeType.BLOCK,
+        content="Caches",
+        style=Style(colour="blue"),
+        source_page=None,
+    )
+    assert updated == repo.get_node(node.id)
+    assert (updated.parent_id, updated.position, updated.type) == (other.id, 5, NodeType.BLOCK)
+    assert (updated.content, updated.style, updated.source_page) == (
+        "Caches",
+        Style(colour="blue"),
+        None,
+    )
+    assert repo.update_node(node.id, parent_id=None).parent_id is None
+
+
+def test_add_node_appends_after_last_sibling(repo: Repository, note_id: int) -> None:
+    root = repo.add_node(note_id, NodeType.CHAPTER, "Memory")
+    assert repo.add_node(note_id, NodeType.CHAPTER, "Second").position == 1
+    kids = [repo.add_node(note_id, NodeType.LINE, str(i), parent_id=root.id) for i in range(3)]
+    assert [k.position for k in kids] == [0, 1, 2]
+    assert repo.add_node(note_id, NodeType.LINE, "x", parent_id=root.id, position=9).position == 9
+    assert repo.add_node(note_id, NodeType.LINE, "y", parent_id=root.id).position == 10
+
+
+def test_delete_node_deletes_subtree(repo: Repository, note_id: int) -> None:
+    root = repo.add_node(note_id, NodeType.CHAPTER, "Memory")
+    head = repo.add_node(note_id, NodeType.HEADING, "Cache", parent_id=root.id)
+    repo.add_node(note_id, NodeType.LINE, "Hit rate", parent_id=head.id)
+    sibling = repo.add_node(note_id, NodeType.HEADING, "DRAM", parent_id=root.id)
+    repo.delete_node(head.id)
+    assert _shape(repo.load_tree(note_id)) == [("Memory", [("DRAM", [])])]
+    assert repo.get_node(sibling.id) == sibling
+    _fts_in_sync(repo)
+
+
+def test_parent_must_be_in_same_note(repo: Repository, note_id: int) -> None:
+    note = repo.get_note(note_id)
+    assert note is not None
+    other_note = repo.create_note(note.notebook_id, "Other")
+    foreign = repo.add_node(other_note.id, NodeType.CHAPTER, "Elsewhere")
+    with pytest.raises(sqlite3.IntegrityError, match="same note"):
+        repo.add_node(note_id, NodeType.LINE, "x", parent_id=foreign.id)
+    local = repo.add_node(note_id, NodeType.LINE, "y")
+    with pytest.raises(sqlite3.IntegrityError, match="same note"):
+        repo.update_node(local.id, parent_id=foreign.id)
+
+
+def test_node_cannot_move_under_itself_or_descendant(repo: Repository, note_id: int) -> None:
+    a = repo.add_node(note_id, NodeType.CHAPTER, "a")
+    b = repo.add_node(note_id, NodeType.HEADING, "b", parent_id=a.id)
+    c = repo.add_node(note_id, NodeType.LINE, "c", parent_id=b.id)
+    for target in (a, b, c):
+        with pytest.raises(TreeCycleError):
+            repo.update_node(a.id, parent_id=target.id)
+    assert repo.get_node(a.id) == a
+
+
+@pytest.mark.parametrize(
+    ("column", "value"),
+    [("type", "paragraph"), ("source_page", 0), ("style", "not json")],
+)
+def test_schema_rejects_bad_values(
+    repo: Repository, note_id: int, column: str, value: object
+) -> None:
+    node = repo.add_node(note_id, NodeType.LINE, "x")
+    with pytest.raises(sqlite3.IntegrityError):
+        repo._conn.execute(f"UPDATE nodes SET {column} = ? WHERE id = ?", (value, node.id))
+
+
+def test_transaction_rolls_back_everything(repo: Repository, note_id: int) -> None:
+    with pytest.raises(RuntimeError), repo.transaction():
+        repo.add_node(note_id, NodeType.LINE, "kept?")
+        with repo.transaction():
+            repo.add_node(note_id, NodeType.LINE, "nested")
+        raise RuntimeError
+    assert repo.load_tree(note_id) == []
+    _fts_in_sync(repo)
+
+
+# Tree loading
+
+
+def test_load_tree_orders_siblings_by_position(repo: Repository, note_id: int) -> None:
+    root = repo.add_node(note_id, NodeType.CHAPTER, "Memory")
+    repo.add_node(note_id, NodeType.LINE, "second", parent_id=root.id, position=2)
+    first = repo.add_node(note_id, NodeType.HEADING, "first", parent_id=root.id, position=1)
+    repo.add_node(note_id, NodeType.LINE, "child", parent_id=first.id)
+    repo.add_node(note_id, NodeType.CHAPTER, "Appendix")
+    assert _shape(repo.load_tree(note_id)) == [
+        ("Memory", [("first", [("child", [])]), ("second", [])]),
+        ("Appendix", []),
+    ]
+
+
+def test_load_tree_only_reads_one_note(repo: Repository, note_id: int) -> None:
+    note = repo.get_note(note_id)
+    assert note is not None
+    other = repo.create_note(note.notebook_id, "Other")
+    repo.add_node(other.id, NodeType.CHAPTER, "Elsewhere")
+    assert repo.load_tree(note_id) == []
+
+
+def test_loading_5000_node_note_is_fast(repo: Repository, note_id: int) -> None:
+    with repo.transaction():
+        for c in range(50):
+            chapter = repo.add_node(note_id, NodeType.CHAPTER, f"Chapter {c}", source_page=c + 1)
+            for h in range(9):
+                head = repo.add_node(
+                    note_id, NodeType.HEADING, f"Heading {c}.{h}", parent_id=chapter.id
+                )
+                for line in range(10):
+                    repo.add_node(
+                        note_id,
+                        NodeType.LINE,
+                        f"Line {c}.{h}.{line} about memory",
+                        parent_id=head.id,
+                        style=Style(colour="red") if line == 0 else Style(),
+                        source_page=c + 1,
+                    )
+    assert _count(repo, "nodes") == 50 * (1 + 9 * (1 + 10)) == 5000
+
+    start = time.perf_counter()
+    forest = repo.load_tree(note_id)
+    elapsed = time.perf_counter() - start
+
+    assert sum(1 for root in forest for _ in root.walk()) == 5000
+    assert elapsed < 0.5, f"loading 5,000 nodes took {elapsed:.3f} s"
+
+
+# Full-text search
+
+
+def test_search_finds_words_and_prefixes(repo: Repository, note_id: int) -> None:
+    cache = repo.add_node(note_id, NodeType.HEADING, "Cache memory")
+    dram = repo.add_node(note_id, NodeType.LINE, "DRAM is dynamic memory")
+    repo.add_node(note_id, NodeType.LINE, "Unrelated")
+    assert {n.id for n in repo.search("memory")} == {cache.id, dram.id}
+    assert [n.id for n in repo.search("dyn MEM")] == [dram.id]
+    assert repo.search("   ") == []
+
+
+def test_search_ignores_accents_and_fts_syntax(repo: Repository, note_id: int) -> None:
+    node = repo.add_node(note_id, NodeType.LINE, 'Café "quoted" AND (stuff)')
+    assert [n.id for n in repo.search("cafe")] == [node.id]
+    assert [n.id for n in repo.search('"quoted AND (stuff')] == [node.id]
+    assert repo.search("NOT") == []  # an operator word is just a word
+
+
+def test_search_can_be_limited_to_one_note(repo: Repository, note_id: int) -> None:
+    note = repo.get_note(note_id)
+    assert note is not None
+    other = repo.create_note(note.notebook_id, "Other")
+    here = repo.add_node(note_id, NodeType.LINE, "register file")
+    repo.add_node(other.id, NodeType.LINE, "register renaming")
+    assert len(repo.search("register")) == 2
+    assert [n.id for n in repo.search("register", note_id=note_id)] == [here.id]
+
+
+def test_fts_follows_content_edits_and_deletes(repo: Repository, note_id: int) -> None:
+    node = repo.add_node(note_id, NodeType.LINE, "virtual memory")
+    repo.update_node(node.id, content="paging tables")
+    assert repo.search("virtual") == []
+    assert [n.id for n in repo.search("paging")] == [node.id]
+    repo.update_node(node.id, style=Style(size="small"))  # not a content change
+    assert [n.id for n in repo.search("paging")] == [node.id]
+    repo.delete_node(node.id)
+    assert repo.search("paging") == []
+    _fts_in_sync(repo)
+
+
+# Style
+
+
+def test_style_json_round_trip() -> None:
+    assert Style().to_json() == "{}"
+    style = Style(size="large", colour="red")
+    assert Style.from_json(style.to_json()) == style
+    with pytest.raises(ValueError):
+        Style.from_json("[]")
+    with pytest.raises(ValueError):
+        Style.from_json('{"size": 12}')
+
+
+# Notebook covers
+
+
+@pytest.mark.parametrize(
+    ("cover", "stored", "colour", "image"),
+    [
+        (None, None, None, None),
+        ("", None, None, None),
+        ("covers/cpu.png", "covers/cpu.png", None, "covers/cpu.png"),
+        ("color:#1A2B3C", "color:#1a2b3c", "#1a2b3c", None),
+    ],
+)
+def test_notebook_cover_kinds(
+    repo: Repository, cover: str | None, stored: str | None, colour: str | None, image: str | None
+) -> None:
+    created = repo.create_notebook("A", cover)
+    updated = repo.update_notebook(repo.create_notebook("B").id, cover=cover)
+    for notebook in (created, updated):
+        assert (notebook.cover, notebook.cover_colour, notebook.cover_image) == (
+            stored,
+            colour,
+            image,
+        )
+
+
+@pytest.mark.parametrize("cover", ["color:", "color:red", "color:#12345", "color:#1234567"])
+def test_bad_cover_colour_is_rejected(repo: Repository, cover: str) -> None:
+    with pytest.raises(ValueError, match="color:#"):
+        repo.create_notebook("A", cover)
+    notebook = repo.create_notebook("B", "covers/a.png")
+    with pytest.raises(ValueError, match="color:#"):
+        repo.update_notebook(notebook.id, cover=cover)
+    assert repo.get_notebook(notebook.id) == notebook
+
+
+# Image nodes
+
+
+def test_image_caption_is_searchable_but_its_path_is_not(repo: Repository, note_id: int) -> None:
+    image = repo.add_node(
+        note_id,
+        NodeType.IMAGE,
+        "Memory hierarchy pyramid",
+        image_path="images/lecture-04/p3-figure1.png",
+        source_page=3,
+    )
+    assert repo.get_node(image.id) == image
+    assert image.image_path == "images/lecture-04/p3-figure1.png"
+    assert [n.id for n in repo.search("hierarchy")] == [image.id]
+    for path_word in ("images", "lecture", "p3", "figure1", "png", ".png"):
+        assert repo.search(path_word) == [], path_word
+
+    repo.update_node(image.id, image_path="images/renamed.png", content="Pyramid")
+    assert repo.search("renamed") == []
+    assert [n.id for n in repo.search("pyramid")] == [image.id]
+    _fts_in_sync(repo)
+
+
+def test_only_image_nodes_have_an_image_path(repo: Repository, note_id: int) -> None:
+    with pytest.raises(sqlite3.IntegrityError):
+        repo.add_node(note_id, NodeType.LINE, "x", image_path="images/a.png")
+    image = repo.add_node(note_id, NodeType.IMAGE, "", image_path="images/a.png")
+    with pytest.raises(sqlite3.IntegrityError):
+        repo.update_node(image.id, type=NodeType.LINE, image_path="images/b.png")
+    assert repo.get_node(image.id) == image
+
+
+@pytest.mark.parametrize("new_type", [t for t in NodeType if t is not NodeType.IMAGE])
+def test_changing_type_away_from_image_clears_path(
+    repo: Repository, note_id: int, new_type: NodeType
+) -> None:
+    image = repo.add_node(note_id, NodeType.IMAGE, "Pyramid", image_path="images/a.png")
+    changed = repo.update_node(image.id, type=new_type)
+    assert (changed.type, changed.content, changed.image_path) == (new_type, "Pyramid", None)
+    assert repo.get_node(image.id) == changed
+
+
+def test_image_path_kept_when_type_stays_image(repo: Repository, note_id: int) -> None:
+    image = repo.add_node(note_id, NodeType.IMAGE, "", image_path="images/a.png")
+    assert repo.update_node(image.id, type=NodeType.IMAGE).image_path == "images/a.png"
+    assert repo.update_node(image.id, content="Caption").image_path == "images/a.png"
