@@ -35,10 +35,11 @@
 
 ## 5. Finish v1
 - [ ] 5.1 Markdown export with images folder.
-- [ ] 5.2 Settings: theme, text size, sidebar, autosave, handles, delete confirmation.
-- [ ] 5.3 Backup and restore.
-- [ ] 5.4 Test with a 200-page PDF; use model/view widgets or lazy loading if slow.
-- [ ] 5.5 Installers for macOS and Windows.
+- [ ] 5.2 Settings: appearance, reading layout, editor, import and export defaults, storage, shortcuts.
+- [ ] 5.3 Help: empty states, tooltips, getting started notebook, editing guide, one-time tips.
+- [ ] 5.4 Backup and restore, with automatic backups.
+- [ ] 5.5 Test with a 200-page PDF; use model/view widgets or lazy loading if slow.
+- [ ] 5.6 Installers for macOS and Windows.
 
 ## Later (not v1)
 OCR, PPTX/DOCX import, PDF export.
