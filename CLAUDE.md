@@ -28,10 +28,11 @@ Progress: `uv run python tools/progress.py` (tasks done, next task, mismatches).
 - `docs/design/` UI mockups (the source of truth for visuals)
 
 ## Data model
-Notebook > Note (one per imported lecture) > Node tree.
+Notebook > Note (one per imported lecture, or written from scratch with no PDF) > Node tree.
 
 Node: `id, note_id, parent_id, position, type, content, style, source_page, image_path`
 - `type`: chapter, heading, block, line, image
+- `source_page` is NULL for nodes the student wrote, and `source_pdf` is NULL for a blank note
 - `style`: text size and colour
 - Image nodes: `content` is the caption (searchable), `image_path` the file (never indexed)
 - **The node tree in SQLite is the source of truth. Markdown is an export format.**
