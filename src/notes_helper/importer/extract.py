@@ -1,0 +1,704 @@
+"""Turn a PDF into ordered lines and image files, page by page. Must not import Qt.
+
+Built on what the extraction spike found (``docs/spike-extraction.md``):
+
+- Lines are built from characters, not from PDFium's own line breaks, which join runs far
+  apart on one baseline (a footer, its year and the page number; side-by-side cards).
+- Font size is the nominal size times the scale of the character's matrix.
+- Drawing order (``z``) comes from the content stream: later objects are on top. Text drawn
+  invisibly (render mode 3) or under an image drawn after it is not what the student sees,
+  so it is removed and flagged ``hidden_text``.
+- Boxes are reported on the page as shown, after ``/Rotate``.
+
+Nothing is dropped silently: hidden text and decorative images go to ``removed`` with a
+reason, and keep everything needed to restore them.
+"""
+
+from __future__ import annotations
+
+import ctypes
+import hashlib
+import itertools
+import math
+import re
+import statistics
+from collections import Counter
+from collections.abc import Callable, Iterable
+from dataclasses import dataclass, field
+from pathlib import Path
+from typing import Any, Final
+
+import pypdfium2 as pdfium
+import pypdfium2.raw as raw
+
+from notes_helper.importer.items import (
+    Box,
+    ExtractConfig,
+    ExtractResult,
+    Image,
+    Item,
+    Line,
+    Page,
+    Removed,
+    ScannedPdfError,
+)
+from notes_helper.importer.layout import reading_order
+from notes_helper.importer.png import PngMode, bgr_to_rgb, encode_png
+
+ProgressCallback = Callable[[int, int], None]
+
+_SUBSET_PREFIX: Final = re.compile(r"^[A-Z]{6}\+")
+# A short label that belongs to the text after it, even across a tab: bullets (including
+# symbol-font bullets in the private use area), "1.", "1.2", "a)", "(iv)".
+_LABEL: Final = re.compile(
+    r"^(?:[•▪▫◦●○■□►▸▶➢➤✓✔✗❖◆◇·*\-\u2013\u2014]|[\ue000-\uf8ff]"
+    r"|\(?(?:\d{1,3}|[a-zA-Z]|[ivxIVX]{1,4})[.)]|\d{1,2}(?:\.\d{1,2}){1,3}\.?)$"
+)
+_INVISIBLE_MODES: Final = frozenset({raw.FPDF_TEXTRENDERMODE_INVISIBLE, 7})  # 7: clip only
+_HYPHEN_MARKER: Final = 0x02  # PDFium's code for a hyphen at the end of a line
+_BOLD_WEIGHT: Final = 600
+
+
+def extract(
+    pdf_path: Path,
+    image_dir: Path | None,
+    config: ExtractConfig | None = None,
+    progress: ProgressCallback | None = None,
+) -> ExtractResult:
+    """Read every page of ``pdf_path``.
+
+    Images are saved as PNG files in ``image_dir`` (created if needed), named by a hash of
+    their data, so a picture repeated on many pages is stored once. Pass None to skip
+    saving. ``progress(done, total)`` is called after each page.
+
+    Raises ``ScannedPdfError`` if no page has visible text, or if every page with text is
+    only a picture (see ``Page.scanned``). ``pypdfium2.PdfiumError`` means the file could
+    not be opened (damaged, or protected by a password). On any error, images saved by
+    this call are deleted again.
+    """
+    config = config or ExtractConfig()
+    written: list[Path] = []
+    try:
+        pages, removed = _extract_pages(pdf_path, image_dir, config, progress, written)
+        if all(page.scanned or not page.lines for page in pages):
+            raise ScannedPdfError()
+    except BaseException:
+        # Nothing is imported, so leave no image files behind.
+        for path in written:
+            path.unlink(missing_ok=True)
+        raise
+    return ExtractResult(pages=tuple(pages), removed=tuple(removed))
+
+
+def _extract_pages(
+    pdf_path: Path,
+    image_dir: Path | None,
+    config: ExtractConfig,
+    progress: ProgressCallback | None,
+    written: list[Path],
+) -> tuple[list[Page], list[Removed]]:
+    pdf = pdfium.PdfDocument(pdf_path)
+    try:
+        pages: list[Page] = []
+        removed: list[Removed] = []
+        total = len(pdf)
+        for index in range(total):
+            page, page_removed = _extract_page(pdf, index, image_dir, config, written)
+            pages.append(page)
+            removed.extend(page_removed)
+            if progress is not None:
+                progress(index + 1, total)
+        return pages, removed
+    finally:
+        pdf.close()
+
+
+# --- Geometry --------------------------------------------------------------------------
+
+
+@dataclass(frozen=True)
+class _View:
+    """Maps PDFium's unrotated page coordinates to the page as shown."""
+
+    left: float
+    top: float
+    width: float  # unrotated
+    height: float
+    rotation: int  # clockwise
+
+    @property
+    def size(self) -> tuple[float, float]:
+        if self.rotation in (90, 270):
+            return self.height, self.width
+        return self.width, self.height
+
+    def box(self, left: float, bottom: float, right: float, top: float) -> Box:
+        """A PDF rectangle (origin bottom-left) as a box on the page as shown."""
+        x0, t, x1, b = left - self.left, self.top - top, right - self.left, self.top - bottom
+        w, h = self.width, self.height
+        match self.rotation:
+            case 90:
+                return (h - b, x0, h - t, x1)
+            case 180:
+                return (w - x1, h - b, w - x0, h - t)
+            case 270:
+                return (t, w - x1, b, w - x0)
+            case _:
+                return (x0, t, x1, b)
+
+
+def _area(box: Box) -> float:
+    return max(0.0, box[2] - box[0]) * max(0.0, box[3] - box[1])
+
+
+def _contains(outer: Box, inner: Box, slack: float) -> bool:
+    return (
+        outer[0] - slack <= inner[0]
+        and outer[1] - slack <= inner[1]
+        and outer[2] + slack >= inner[2]
+        and outer[3] + slack >= inner[3]
+    )
+
+
+def _intersects(a: Box, b: Box) -> bool:
+    return a[0] < b[2] and b[0] < a[2] and a[1] < b[3] and b[1] < a[3]
+
+
+def _clip(box: Box, width: float, height: float) -> Box:
+    return (max(0.0, box[0]), max(0.0, box[1]), min(width, box[2]), min(height, box[3]))
+
+
+def _union(boxes: Iterable[Box]) -> Box:
+    bs = list(boxes)
+    return (
+        min(b[0] for b in bs),
+        min(b[1] for b in bs),
+        max(b[2] for b in bs),
+        max(b[3] for b in bs),
+    )
+
+
+def _project(box: Box, vx: float, vy: float) -> tuple[float, float]:
+    """Extent of a box along the direction (vx, vy)."""
+    values = [x * vx + y * vy for x in (box[0], box[2]) for y in (box[1], box[3])]
+    return min(values), max(values)
+
+
+# --- Page objects ----------------------------------------------------------------------
+
+
+@dataclass(frozen=True)
+class _ImageObj:
+    obj: pdfium.PdfImage
+    z: int
+    box: Box  # clipped to the page
+    on_page: bool
+    pixel_size: tuple[int, int]
+    digest: str
+
+
+def _addr(handle: Any) -> int:
+    return ctypes.cast(handle, ctypes.c_void_p).value or 0
+
+
+def _collect_objects(page: pdfium.PdfPage, view: _View) -> tuple[list[_ImageObj], dict[int, int]]:
+    """Images on the page, and the drawing order (z) of every object by handle address."""
+    images: list[_ImageObj] = []
+    z_of: dict[int, int] = {}
+    width, height = view.size
+    # Matrices of the enclosing form objects, by nesting level: bounds inside a form are
+    # in the form's space.
+    form_stack: list[pdfium.PdfMatrix] = []
+    for z, obj in enumerate(page.get_objects(max_depth=15)):
+        del form_stack[obj.level :]
+        z_of[_addr(obj.raw)] = z
+        if obj.type == raw.FPDF_PAGEOBJ_FORM:
+            form_stack.append(obj.get_matrix())
+            continue
+        if obj.type != raw.FPDF_PAGEOBJ_IMAGE or not isinstance(obj, pdfium.PdfImage):
+            continue
+        left, bottom, right, top = obj.get_bounds()
+        for parent in reversed(form_stack):
+            left, bottom, right, top = parent.on_rect(left, bottom, right, top)
+        full = view.box(left, bottom, right, top)
+        box = _clip(full, width, height)
+        w, h = ctypes.c_uint(), ctypes.c_uint()
+        px = (0, 0)
+        if raw.FPDFImageObj_GetImagePixelSize(obj.raw, ctypes.byref(w), ctypes.byref(h)):
+            px = (w.value, h.value)
+        images.append(
+            _ImageObj(
+                obj=obj,
+                z=z,
+                box=box,
+                on_page=_area(box) > 0,
+                pixel_size=px,
+                digest=_image_digest(obj, z),
+            )
+        )
+    return images, z_of
+
+
+def _image_digest(obj: pdfium.PdfImage, z: int) -> str:
+    n = raw.FPDFImageObj_GetImageDataRaw(obj.raw, None, 0)
+    if n <= 0:
+        return hashlib.sha1(f"empty:{z}".encode()).hexdigest()
+    buf = ctypes.create_string_buffer(n)
+    raw.FPDFImageObj_GetImageDataRaw(obj.raw, buf, n)
+    return hashlib.sha1(buf.raw).hexdigest()
+
+
+# --- Characters and lines --------------------------------------------------------------
+
+
+@dataclass
+class _Char:
+    text: str
+    box: Box  # loose box (advance width by ascent to descent), for layout
+    size: float
+    font: str
+    bold: bool
+    rgba: tuple[int, int, int, int]
+    angle: int
+    z: int
+    hidden: bool
+    space_before: bool  # a real space, or a PDFium line break, came before it
+
+
+@dataclass(eq=False)  # compared by identity: two segments can hold equal characters
+class _Segment:
+    chars: list[_Char] = field(default_factory=list)
+
+    @property
+    def last(self) -> _Char:
+        return self.chars[-1]
+
+    @property
+    def box(self) -> Box:
+        return _union(c.box for c in self.chars)
+
+
+def _font_info(tp: Any, i: int) -> tuple[str, bool]:
+    flags = ctypes.c_int()
+    n = raw.FPDFText_GetFontInfo(tp, i, None, 0, ctypes.byref(flags))
+    name = ""
+    if n > 0:
+        buf = ctypes.create_string_buffer(n)
+        raw.FPDFText_GetFontInfo(tp, i, buf, n, ctypes.byref(flags))
+        name = _SUBSET_PREFIX.sub("", buf.value.decode("utf-8", "replace"))
+    weight = raw.FPDFText_GetFontWeight(tp, i)
+    lowered = name.lower()
+    bold = weight >= _BOLD_WEIGHT or any(w in lowered for w in ("bold", "black", "heavy"))
+    return name, bold
+
+
+def _collect_chars(
+    textpage: pdfium.PdfTextPage,
+    view: _View,
+    z_of: dict[int, int],
+    images: list[_ImageObj],
+    config: ExtractConfig,
+) -> list[_Char]:
+    tp = textpage.raw
+    chars: list[_Char] = []
+    space_before = False
+    font_cache: dict[int, tuple[str, bool]] = {}
+    count = raw.FPDFText_CountChars(tp)
+    skip = False
+    for i in range(count):
+        if skip:  # the low half of a surrogate pair, already joined to the high half
+            skip = False
+            continue
+        code = raw.FPDFText_GetUnicode(tp, i)
+        generated = bool(raw.FPDFText_IsGenerated(tp, i))
+        if code in (0x0D, 0x0A):
+            space_before = True
+            continue
+        if code == _HYPHEN_MARKER:
+            code = ord("-")
+        # PDFium reports characters beyond U+FFFF (math letters such as U+1D436) as two UTF-16
+        # halves at consecutive indexes.
+        if 0xD800 <= code <= 0xDBFF and i + 1 < count:
+            low = raw.FPDFText_GetUnicode(tp, i + 1)
+            if 0xDC00 <= low <= 0xDFFF:
+                code = 0x10000 + ((code - 0xD800) << 10) + (low - 0xDC00)
+                skip = True
+        text = chr(code)
+        if 0xD800 <= code <= 0xDFFF:
+            continue  # an unpaired half is not a character and cannot be stored as UTF-8
+        if text.isspace() or code < 0x20 or code in (0xFFFE, 0xFFFF):
+            space_before = space_before or (text.isspace() and not generated)
+            continue
+        if generated:
+            continue
+
+        loose = raw.FS_RECTF()
+        if not raw.FPDFText_GetLooseCharBox(tp, i, ctypes.byref(loose)):
+            continue
+        box = view.box(loose.left, loose.bottom, loose.right, loose.top)
+        left, right, bottom, top = (ctypes.c_double() for _ in range(4))
+        raw.FPDFText_GetCharBox(
+            tp, i, ctypes.byref(left), ctypes.byref(right), ctypes.byref(bottom), ctypes.byref(top)
+        )
+        tight = view.box(left.value, bottom.value, right.value, top.value)
+
+        matrix = raw.FS_MATRIX()
+        nominal = float(raw.FPDFText_GetFontSize(tp, i))
+        size, angle = nominal, 0.0
+        if raw.FPDFText_GetMatrix(tp, i, ctypes.byref(matrix)):
+            size = nominal * math.hypot(matrix.c, matrix.d)
+            angle = math.degrees(math.atan2(matrix.b, matrix.a))
+
+        obj = raw.FPDFText_GetTextObject(tp, i)
+        z = z_of.get(_addr(obj), -1) if obj else -1
+        mode = raw.FPDFTextObj_GetTextRenderMode(obj) if obj else 0
+        key = _addr(obj)
+        if key not in font_cache:
+            font_cache[key] = _font_info(tp, i)
+        font, bold = font_cache[key]
+
+        r, g, b, a = (ctypes.c_uint() for _ in range(4))
+        rgba = (0, 0, 0, 255)
+        if raw.FPDFText_GetFillColor(
+            tp, i, ctypes.byref(r), ctypes.byref(g), ctypes.byref(b), ctypes.byref(a)
+        ):
+            rgba = (r.value, g.value, b.value, a.value)
+
+        hidden = mode in _INVISIBLE_MODES or rgba[3] == 0 or _is_covered(tight, z, images, config)
+        chars.append(
+            _Char(
+                text=text,
+                box=box,
+                size=round(size * 2) / 2,
+                font=font,
+                bold=bold,
+                rgba=rgba,
+                angle=round(angle - view.rotation) % 360,
+                z=z,
+                hidden=hidden,
+                space_before=space_before,
+            )
+        )
+        space_before = False
+    return chars
+
+
+def _is_covered(box: Box, z: int, images: list[_ImageObj], config: ExtractConfig) -> bool:
+    """True if an image drawn after the character hides it."""
+    if _area(box) <= 0:
+        return False
+    return any(
+        img.z > z and img.on_page and _contains(img.box, box, config.cover_slack_pt)
+        for img in images
+    )
+
+
+def _direction(angle: int) -> tuple[float, float, float, float]:
+    """Unit vectors along and across the text for a counter-clockwise angle, in top-left
+    page coordinates (y grows downwards)."""
+    rad = math.radians(angle)
+    return math.cos(rad), -math.sin(rad), math.sin(rad), math.cos(rad)
+
+
+def _same_line(prev: _Char | _Segment, nxt: _Char | _Segment, max_gap_em: float) -> bool:
+    """True if ``nxt`` follows ``prev`` on the same line, at most ``max_gap_em`` away."""
+    first = prev.last if isinstance(prev, _Segment) else prev
+    second = nxt.chars[0] if isinstance(nxt, _Segment) else nxt
+    turn = abs(first.angle - second.angle) % 360
+    if first.hidden != second.hidden or min(turn, 360 - turn) > 1:
+        return False
+    a_box = prev.box
+    b_box = nxt.box
+    ux, uy, nx, ny = _direction(first.angle)
+    size = max(first.size, second.size, 1.0)
+    gap = _project(b_box, ux, uy)[0] - _project(a_box, ux, uy)[1]
+    if not -0.5 * size <= gap <= max_gap_em * size:
+        return False
+    a0, a1 = _project(first.box, nx, ny)
+    b0, b1 = _project(second.box, nx, ny)
+    overlap = min(a1, b1) - max(a0, b0)
+    return overlap >= 0.5 * min(a1 - a0, b1 - b0)
+
+
+def _segment(chars: list[_Char], config: ExtractConfig) -> list[_Segment]:
+    segments: list[_Segment] = []
+    for char in chars:
+        if segments and _same_line(segments[-1].last, char, config.split_gap_em):
+            segments[-1].chars.append(char)
+        else:
+            segments.append(_Segment([char]))
+    return _merge_labels(segments, config)
+
+
+def _merge_labels(segments: list[_Segment], config: ExtractConfig) -> list[_Segment]:
+    """Join a bullet or number set off by a tab to the text on its right."""
+    result = list(segments)
+    for seg in segments:
+        if seg not in result or not _LABEL.match(_text(seg.chars)):
+            continue
+        partners = [
+            other
+            for other in result
+            if other is not seg and _same_line(seg, other, config.label_gap_em)
+        ]
+        if partners:
+            ux, uy, _, _ = _direction(seg.last.angle)
+            partner = min(partners, key=lambda s: _project(s.box, ux, uy)[0])
+            partner.chars[0].space_before = True
+            seg.chars.extend(partner.chars)
+            result.remove(partner)
+    return result
+
+
+def _text(chars: list[_Char], word_gap_em: float = 0.2) -> str:
+    """The characters' text, with word spaces rebuilt from the gaps between them.
+
+    Letter-spaced text has wide gaps between every letter, so a gap only counts as a space
+    if it is wider than the line's usual gap by ``word_gap_em``.
+    """
+    if not chars:
+        return ""
+    ux, uy, _, _ = _direction(chars[0].angle)
+    gaps = [
+        _project(b.box, ux, uy)[0] - _project(a.box, ux, uy)[1]
+        for a, b in itertools.pairwise(chars)
+    ]
+    usual = max(0.0, statistics.median(gaps)) if len(gaps) >= 3 else 0.0
+    parts = [chars[0].text]
+    for char, gap in zip(chars[1:], gaps, strict=True):
+        if char.space_before or gap > usual + word_gap_em * char.size:
+            parts.append(" ")
+        parts.append(char.text)
+    return "".join(parts)
+
+
+def _dominant[T](values: Iterable[T]) -> T:
+    return Counter(values).most_common(1)[0][0]
+
+
+def _to_line(seg: _Segment, page: int, config: ExtractConfig) -> Line:
+    chars = seg.chars
+    r, g, b, a = _dominant(c.rgba for c in chars)
+    return Line(
+        page=page,
+        text=_text(chars, config.word_gap_em),
+        box=seg.box,
+        size=_dominant(c.size for c in chars),
+        font=_dominant(c.font for c in chars),
+        bold=_dominant(c.bold for c in chars),
+        colour=f"#{r:02x}{g:02x}{b:02x}",
+        opacity=round(a / 255, 3),
+        angle=_dominant(c.angle for c in chars),
+        z=min(c.z for c in chars),
+    )
+
+
+# --- Images ----------------------------------------------------------------------------
+
+
+def _is_decorative(img: _ImageObj, config: ExtractConfig) -> bool:
+    w, h = img.box[2] - img.box[0], img.box[3] - img.box[1]
+    return (
+        not img.on_page
+        or max(w, h) < config.min_image_side_pt
+        or min(w, h) < config.min_image_thickness_pt
+        or min(img.pixel_size) < config.min_image_pixels
+    )
+
+
+def _save_image(img: _ImageObj, image_dir: Path | None, written: list[Path]) -> Path | None:
+    if image_dir is None:
+        return None
+    path = image_dir / f"{img.digest[:16]}.png"
+    if path.exists():
+        return path
+    png = _png_bytes(img.obj)
+    if png is None:
+        return None
+    image_dir.mkdir(parents=True, exist_ok=True)
+    path.write_bytes(png)
+    written.append(path)
+    return path
+
+
+def _png_bytes(obj: pdfium.PdfImage) -> bytes | None:
+    """The image as PNG at its own pixel size; None if PDFium cannot decode it.
+
+    The plain decode ignores the image's mask (SMask), so transparent areas would come out
+    black. PDFium's rendered copy applies the mask and keeps the alpha channel, but can be a
+    pixel larger, with a partly transparent edge from rounding. So the rendered copy is used
+    when it shows transparency inside that edge, and the plain pixels otherwise.
+    """
+    rendered = _pixels(obj, render=True)
+    if rendered is not None and rendered.mode == "RGBA" and _has_inner_transparency(rendered):
+        return rendered.png()
+    plain = _pixels(obj, render=False)
+    if plain is not None:
+        return plain.png()
+    return rendered.png() if rendered is not None else None
+
+
+@dataclass(frozen=True)
+class _Pixels:
+    width: int
+    height: int
+    mode: PngMode
+    data: bytes  # rows top to bottom, no padding
+
+    def png(self) -> bytes:
+        return encode_png(self.width, self.height, self.mode, self.data)
+
+
+def _pixels(obj: pdfium.PdfImage, render: bool) -> _Pixels | None:
+    try:
+        bitmap = obj.get_bitmap(render=render)
+    except pdfium.PdfiumError:
+        return None
+    # The bitmap belongs to PDFium; pypdfium2 frees it, so it is not closed here.
+    channels = {
+        raw.FPDFBitmap_Gray: 1,
+        raw.FPDFBitmap_BGR: 3,
+        raw.FPDFBitmap_BGRx: 4,
+        raw.FPDFBitmap_BGRA: 4,
+    }.get(bitmap.format)
+    if channels is None or bitmap.rev_byteorder:
+        return None
+    width, height, stride = bitmap.width, bitmap.height, bitmap.stride
+    if width <= 0 or height <= 0:
+        return None
+    buffer = bytes(bitmap.buffer)
+    row = width * channels
+    data = b"".join(buffer[y * stride : y * stride + row] for y in range(height))
+    if channels == 1:
+        return _Pixels(width, height, "L", data)
+    keep_alpha = bitmap.format == raw.FPDFBitmap_BGRA
+    return _Pixels(
+        width, height, "RGBA" if keep_alpha else "RGB", bgr_to_rgb(data, channels, keep_alpha)
+    )
+
+
+def _has_inner_transparency(pixels: _Pixels) -> bool:
+    """True if any RGBA pixel not on the outer one-pixel edge is less than opaque."""
+    width, height = pixels.width, pixels.height
+    alpha = pixels.data[3::4]
+    if width <= 2 or height <= 2:
+        return alpha.count(255) != len(alpha)
+    for y in range(1, height - 1):
+        inner = alpha[y * width + 1 : (y + 1) * width - 1]
+        if inner.count(255) != len(inner):
+            return True
+    return False
+
+
+# --- Pages -----------------------------------------------------------------------------
+
+
+def _extract_page(
+    pdf: pdfium.PdfDocument,
+    index: int,
+    image_dir: Path | None,
+    config: ExtractConfig,
+    written: list[Path],
+) -> tuple[Page, list[Removed]]:
+    number = index + 1
+    page = pdf[index]
+    try:
+        left, bottom, right, top = page.get_cropbox()
+        view = _View(left, top, right - left, top - bottom, page.get_rotation() % 360)
+        width, height = view.size
+        textpage = page.get_textpage()
+        try:
+            image_objs, z_of = _collect_objects(page, view)
+            chars = _collect_chars(textpage, view, z_of, image_objs, config)
+        finally:
+            textpage.close()
+
+        removed: list[Removed] = []
+        lines: list[Line] = []
+        for seg in _segment(chars, config):
+            line = _to_line(seg, number, config)
+            if not line.text.strip():
+                continue
+            if seg.chars[0].hidden:
+                removed.append(Removed(line, "hidden_text"))
+            else:
+                lines.append(line)
+
+        images: list[Image] = []
+        for obj in image_objs:
+            image = Image(
+                page=number,
+                box=obj.box,
+                z=obj.z,
+                pixel_size=obj.pixel_size,
+                digest=obj.digest,
+                path=_save_image(obj, image_dir, written),
+            )
+            if _is_decorative(obj, config):
+                removed.append(Removed(image, "decorative_image"))
+            elif _is_covered(obj.box, obj.z, image_objs, config):
+                removed.append(Removed(image, "hidden_image"))
+            else:
+                images.append(image)
+        scanned = _is_picture_page(lines, images, width, height, config)
+        return (
+            Page(
+                number=number,
+                width=width,
+                height=height,
+                rotation=view.rotation,
+                items=_in_reading_order(lines, images, config),
+                scanned=scanned,
+            ),
+            removed,
+        )
+    finally:
+        page.close()
+
+
+def _is_picture_page(
+    lines: list[Line], images: list[Image], width: float, height: float, config: ExtractConfig
+) -> bool:
+    """True if the page is only a picture, as a scan is.
+
+    That is a page with images and no visible text, or with a picture covering most of the
+    page and no visible text except, outside the picture, in the top or bottom margin band
+    (a footer or credit line, which task 2.2 removes). Text hidden under the picture has
+    already been removed. A slide title above a large diagram is not in the margin band, so
+    that slide is not a picture page.
+    """
+    if not images:
+        return False
+    if not lines:
+        return True
+    big = [img for img in images if _area(img.box) >= config.full_page_share * width * height]
+    band = config.margin_band_share * height
+    return bool(big) and all(
+        not any(_intersects(img.box, line.box) for img in big)
+        and (line.box[3] <= band or line.box[1] >= height - band)
+        for line in lines
+    )
+
+
+def _in_reading_order(
+    lines: list[Line], images: list[Image], config: ExtractConfig
+) -> tuple[Item, ...]:
+    """Lines and images in reading order. An image with visible text drawn on it is a
+    background: it does not split columns, and comes just before the first text on it."""
+    backgrounds = [
+        img
+        for img in images
+        if any(
+            line.z > img.z and _contains(img.box, line.box, config.cover_slack_pt) for line in lines
+        )
+    ]
+    flow: list[Item] = [*lines, *(img for img in images if img not in backgrounds)]
+    line_height = statistics.median(ln.box[3] - ln.box[1] for ln in lines) if lines else 0.0
+    order = reading_order(
+        [item.box for item in flow],
+        config.column_gap_pt,
+        config.section_gap_lines * line_height if lines else math.inf,
+        [img.box for img in backgrounds],
+    )
+    everything: list[Item] = [*flow, *backgrounds]
+    return tuple(everything[i] for i in order)

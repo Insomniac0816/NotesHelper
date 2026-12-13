@@ -549,6 +549,7 @@ name = "notes-helper"
 version = "0.1.0"
 source = { editable = "." }
 dependencies = [
+    { name = "pypdfium2" },
     { name = "pyside6" },
 ]
 
@@ -556,20 +557,21 @@ dependencies = [
 dev = [
     { name = "mypy" },
     { name = "pdfplumber" },
-    { name = "pypdfium2" },
     { name = "pytest" },
     { name = "pytest-qt" },
     { name = "ruff" },
 ]
 
 [package.metadata]
-requires-dist = [{ name = "pyside6", specifier = ">=6.12.1" }]
+requires-dist = [
+    { name = "pypdfium2", specifier = ">=5.15.2" },
+    { name = "pyside6", specifier = ">=6.12.1" },
+]
 
 [package.metadata.requires-dev]
 dev = [
     { name = "mypy", specifier = ">=2.4.1" },
     { name = "pdfplumber", specifier = ">=0.11.11" },
-    { name = "pypdfium2", specifier = ">=5.15.2" },
     { name = "pytest", specifier = ">=9.2.0" },
     { name = "pytest-qt", specifier = ">=4.5.0" },
     { name = "ruff", specifier = ">=0.17.7" },

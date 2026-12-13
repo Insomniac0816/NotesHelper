@@ -14,7 +14,7 @@
 - [x] 1.3 Undo / redo command stack.
 
 ## 2. PDF import
-- [ ] 2.1 Extract lines and images with page positions.
+- [x] 2.1 Extract lines and images with page positions.
 - [ ] 2.2 Remove watermarks, headers, footers, page numbers. *Check: none left in fixtures, no body text lost.*
 - [ ] 2.3 Build hierarchy from font size, numbering, bullets and indentation.
 - [ ] 2.4 Merge headings repeated across slides ("Memory", "Memory (cont.)").
