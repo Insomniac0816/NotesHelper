@@ -7,6 +7,10 @@ the same order among its siblings as the expected file. The score is the right n
 the expected nodes; for a file that is not partial, extra nodes on its pages count against
 it too.
 
+Task 2.4's check: slide fixtures no longer show a slide title twice in a row (merged with
+its repeat), and fixtures that are not slide exports build the same tree with the merge
+turned off.
+
 Run this file to see each fixture's score and what went wrong:
 
     uv run python tests/test_build_fixtures.py
@@ -19,6 +23,7 @@ import tempfile
 from collections import defaultdict
 from collections.abc import Iterator, Sequence
 from dataclasses import dataclass, field
+from itertools import pairwise
 from pathlib import Path
 
 import pytest
@@ -35,9 +40,10 @@ from fixture_loader import (
     require_fixture,
 )
 from notes_helper.core import model
-from notes_helper.importer.build import BuildResult, DraftNode, build_tree
+from notes_helper.importer.build import BuildResult, DraftNode, build_tree, title_key
 from notes_helper.importer.clean import clean
 from notes_helper.importer.extract import extract
+from notes_helper.importer.items import BuildConfig
 
 PASS_SCORE = 0.8
 
@@ -234,6 +240,47 @@ def test_every_node_keeps_its_source_page(name: str, tmp_path: Path) -> None:
         for node in top.walk():
             assert node.source_page >= 1
             assert all(item.page == node.source_page for item in node.sources[:1])
+
+
+def _text_fixtures(*, slides: bool) -> list[str]:
+    """Fixtures that are (or are not) slide exports and not scanned; PDFs may be missing."""
+    names = []
+    for name in fixture_names():
+        expected = load_expected(FIXTURES_DIR / "expected" / f"{name}.json")
+        if not expected.is_scanned and ("slide_export" in expected.categories) == slides:
+            names.append(name)
+    return names
+
+
+def _repeated_titles(nodes: Sequence[DraftNode]) -> list[str]:
+    """Titles followed straight away, among their siblings, by a title with the same words
+    from another page: a slide title and its unmerged repeat."""
+    found = []
+    for node, _, _ in _walk_result(nodes):
+        titles = [
+            c for c in node.children if c.type in (model.NodeType.HEADING, model.NodeType.BLOCK)
+        ]
+        for a, b in pairwise(titles):
+            if a.source_page != b.source_page and title_key(a.content) == title_key(b.content):
+                found.append(f"{_label(_key(a))} then {_label(_key(b))}")
+    return found
+
+
+@pytest.mark.parametrize("name", _text_fixtures(slides=True))
+def test_slide_fixtures_show_no_repeated_titles(name: str, tmp_path: Path) -> None:
+    fixture = require_fixture(name)
+    assert _repeated_titles(_build(fixture.pdf_path, tmp_path).nodes) == []
+
+
+@pytest.mark.parametrize("name", _text_fixtures(slides=False))
+def test_other_fixtures_are_unchanged_by_the_merge(name: str, tmp_path: Path) -> None:
+    fixture = require_fixture(name)
+    cleaned = clean(extract(fixture.pdf_path, tmp_path))
+    merged = build_tree(cleaned).nodes
+    unmerged = build_tree(cleaned, BuildConfig(merge_repeated_titles=False)).nodes
+    assert [_key(n) for n, _, _ in _walk_result(merged)] == [
+        _key(n) for n, _, _ in _walk_result(unmerged)
+    ]
 
 
 def report() -> str:

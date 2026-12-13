@@ -173,6 +173,16 @@ class BuildConfig:
     chapter_patterns: tuple[str, ...] = (
         r"^(?:chapter|chap\.?|lecture|lec\.?|week|topic|unit|module|part|session)\s*\d+",
     )
+    # A slide title (or the kicker above it, or a title first on its page after merged
+    # repeats) repeated from an earlier page, while that title
+    # is still open, is merged into it: one node, with the children of both. Titles are
+    # compared case ignored, on their words only, after dropping a trailing marker matching
+    # one of these: "(cont.)", "cont'd", "- continued", "(2)", "(1/2)", "(2 of 3)", "(Part 2)".
+    merge_repeated_titles: bool = True
+    continued_patterns: tuple[str, ...] = (
+        r"[(\[]?\s*(?<!\w)cont(?:inued|inue|['\u2019]?d)?\b\.?\s*(?:\.\.\.|\u2026)?\s*[)\]]?",
+        r"[(\[]\s*(?:part\s+)?\d{1,2}(?:\s*(?:/|of)\s*\d{1,2})?\s*[)\]]",
+    )
     # Slack, in points, when testing whether a line lies on top of an image.
     cover_slack_pt: float = 1.0
     # A picture behind exactly one label is a badge (flagged, not imported) when it covers at

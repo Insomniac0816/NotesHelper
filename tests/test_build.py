@@ -8,8 +8,18 @@ from __future__ import annotations
 
 from collections.abc import Sequence
 
-from notes_helper.importer.build import BuildResult, DraftNode, build_tree
-from notes_helper.importer.items import ExtractResult, Image, Item, Line, Page, Removed
+import pytest
+
+from notes_helper.importer.build import BuildResult, DraftNode, build_tree, title_key
+from notes_helper.importer.items import (
+    BuildConfig,
+    ExtractResult,
+    Image,
+    Item,
+    Line,
+    Page,
+    Removed,
+)
 
 W, H = 960.0, 540.0
 BLACK, RED, GREY, DARK = "#000000", "#c00000", "#5e5a78", "#1f1b3a"
@@ -242,8 +252,7 @@ def test_slide_title_subtitles_and_bullets_make_headings_blocks_and_lines() -> N
         "      line: Internal or external @2",
         "    block: Capacity @2",
         "      line: Bytes or words @2",
-        # Merging repeated slide titles is task 2.4.
-        "  heading: Key Characteristics @3",
+        # The title repeated on the next slide is merged into this one.
         "    block: Unit of transfer @3",
         "      line: Bits read at a time @3",
     ]
@@ -392,10 +401,11 @@ def test_a_kicker_label_names_the_section_and_card_labels_are_siblings() -> None
         "      block: WHY IT MATTERS @2",
         "        line: Organized @2",
         "        line: Fast @2",
-        "  heading: 01 · INTRODUCTION @3",
+        # The kicker repeated on the next slide is merged: its title goes beside the first.
         "    block: Key Concepts @3",
         "      line: Four words you will hear in every single database class from now on @3",
     ]
+    assert find(result, "01 · INTRODUCTION").page_range == (2, 3)
 
 
 def test_numbered_sub_headings_under_a_heading_stay_headings() -> None:
@@ -495,6 +505,223 @@ def test_a_block_runs_onto_the_next_page_and_each_node_keeps_its_page() -> None:
     ]
     for node in result.nodes[0].walk():
         assert {item.page for item in node.sources} == {node.source_page}
+
+
+# --- Repeated slide titles -------------------------------------------------------------
+
+
+def find(result: BuildResult, text: str) -> DraftNode:
+    return next(n for top in result.nodes for n in top.walk() if n.content == text)
+
+
+def test_a_repeated_slide_title_is_one_node_with_its_page_range_and_both_copies() -> None:
+    result = build_tree(
+        doc(
+            title_page(),
+            slide(2, "Memory Types", ("Cache", ["Small and fast"])),
+            slide(3, "Memory Types (cont.)", ("Disk", ["Large and slow"])),
+            slide(4, "Memory Types", ("Tape", ["Larger and slower"])),
+        )
+    )
+    assert outline(result) == [
+        "chapter: Memory @1",
+        "  heading: Memory Types @2",
+        "    block: Cache @2",
+        "      line: Small and fast @2",
+        "    block: Disk @3",
+        "      line: Large and slow @3",
+        "    block: Tape @4",
+        "      line: Larger and slower @4",
+    ]
+    merged = find(result, "Memory Types")
+    assert merged.page_range == (2, 4)
+    assert [(line.page, line.text) for line in merged.sources if isinstance(line, Line)] == [
+        (2, "Memory Types"),
+        (3, "Memory Types (cont.)"),
+        (4, "Memory Types"),
+    ]
+    assert find(result, "Cache").page_range == (2, 2)
+
+
+@pytest.mark.parametrize(
+    "repeat",
+    [
+        "MEMORY TYPES",
+        "Memory Types (cont.)",
+        "Memory Types (Cont\u2026)",
+        "Memory Types cont'd",
+        "Memory Types \u2013 continued",
+        "Memory Types, contd.",
+        "Memory Types [continued]",
+        "Memory Types (2)",
+        "Memory Types (1/2)",
+        "Memory Types (2 of 3)",
+        "Memory Types (Part 2)",
+        "Memory Types (cont.) (2)",
+    ],
+)
+def test_titles_that_differ_only_by_a_continued_marker_merge(repeat: str) -> None:
+    result = build_tree(
+        doc(
+            title_page(),
+            slide(2, "Memory Types", ("Cache", ["Small and fast"])),
+            slide(3, repeat, ("Disk", ["Large and slow"])),
+        )
+    )
+    assert [line for line in outline(result) if "heading" in line] == ["  heading: Memory Types @2"]
+
+
+@pytest.mark.parametrize(
+    "other", ["Memory Types Compared", "Memory Typesetting", "Memory (2)", "Discontinued Types"]
+)
+def test_titles_with_other_words_do_not_merge(other: str) -> None:
+    assert title_key(other) != title_key("Memory Types")
+    result = build_tree(
+        doc(
+            title_page(),
+            slide(2, "Memory Types", ("Cache", ["Small and fast"])),
+            slide(3, other, ("Disk", ["Large and slow"])),
+        )
+    )
+    assert find(result, "Memory Types").page_range == (2, 2)
+
+
+def test_title_key_ignores_case_punctuation_and_markers_but_keeps_a_lone_marker_empty() -> None:
+    assert title_key("Key Characteristics (Cont.)") == "key characteristics"
+    assert title_key("01 · INTRODUCTION") == "01 introduction"
+    assert title_key("Continued") == ""
+    assert title_key("Model 2") == "model 2"  # numbers outside brackets are words
+
+
+def test_a_different_slide_title_in_between_stops_the_merge() -> None:
+    result = build_tree(
+        doc(
+            title_page(),
+            slide(2, "Cache", ("Levels", ["L1, L2 and L3"])),
+            slide(3, "Disk", ("Platters", ["Spinning"])),
+            slide(4, "Cache", ("Policies", ["Write back"])),
+        )
+    )
+    assert [line for line in outline(result) if line.startswith("  heading")] == [
+        "  heading: Cache @2",
+        "  heading: Disk @3",
+        "  heading: Cache @4",
+    ]
+
+
+def test_a_title_repeated_on_the_same_page_is_not_merged() -> None:
+    items = [
+        ln(2, "Cache", 56, 42, 40),
+        ln(2, "• Levels", 56, 140, 26, colour=RED),
+        ln(2, "• L1, L2 and L3", 92, 172, 22),
+        ln(2, "Cache", 56, 260, 40),
+        ln(2, "• Policies", 56, 340, 26, colour=RED),
+        ln(2, "• Write back", 92, 372, 22),
+    ]
+    result = build_tree(doc(title_page(), items))
+    assert [n.page_range for n in result.nodes[0].children] == [(2, 2), (2, 2)]
+
+
+def test_after_a_repeat_a_sub_block_goes_beside_the_one_before_it() -> None:
+    # As in a slide export: "Access method" holds "Sequential" on one slide and "Direct",
+    # in the same style, on the next slide under the repeated slide title.
+    def sub(page: int, text: str, top: float) -> Line:
+        return ln(page, text, 56, top, 24, bold=True)
+
+    result = build_tree(
+        doc(
+            title_page(),
+            [
+                ln(2, "Key Characteristics", 56, 42, 40),
+                ln(2, "• Access method", 56, 140, 26, colour=RED),
+                ln(2, "• Sequential access", 92, 172, 22),
+                sub(2, "Sequential", 220),
+                ln(2, "• Records are read in order", 92, 252, 22),
+            ],
+            [
+                ln(3, "Key Characteristics", 56, 42, 40),
+                sub(3, "Direct", 140),
+                ln(3, "• Jump near the record, then search", 92, 172, 22),
+            ],
+        )
+    )
+    assert outline(result)[1:] == [
+        "  heading: Key Characteristics @2",
+        "    block: Access method @2",
+        "      line: Sequential access @2",
+        "      block: Sequential @2",
+        "        line: Records are read in order @2",
+        "      block: Direct @3",
+        "        line: Jump near the record, then search @3",
+    ]
+
+
+def test_a_subtitle_repeated_at_the_top_of_the_slide_is_merged_too() -> None:
+    result = build_tree(
+        doc(
+            title_page(),
+            slide(2, "Key Characteristics", ("Physical type", ["Semiconductor"])),
+            slide(3, "Key Characteristics (Cont.)", ("Physical type", ["Magnetic"])),
+        )
+    )
+    assert outline(result)[1:] == [
+        "  heading: Key Characteristics @2",
+        "    block: Physical type @2",
+        "      line: Semiconductor @2",
+        "      line: Magnetic @3",
+    ]
+    assert find(result, "Physical type").page_range == (2, 3)
+
+
+def test_lines_right_after_a_repeat_go_under_the_merged_title() -> None:
+    result = build_tree(
+        doc(
+            title_page(),
+            slide(2, "Memory Types", ("Cache", ["Small and fast"])),
+            [ln(3, "Memory Types (cont.)", 56, 42, 40), ln(3, "• Disks are slower", 56, 140, 22)],
+        )
+    )
+    assert outline(result)[1:] == [
+        "  heading: Memory Types @2",
+        "    block: Cache @2",
+        "      line: Small and fast @2",
+        "    line: Disks are slower @3",
+    ]
+
+
+def test_the_merge_can_be_turned_off() -> None:
+    pages = (
+        title_page(),
+        slide(2, "Memory Types", ("Cache", ["Small and fast"])),
+        slide(3, "Memory Types", ("Disk", ["Large and slow"])),
+    )
+    result = build_tree(doc(*pages), BuildConfig(merge_repeated_titles=False))
+    assert [line for line in outline(result) if "heading" in line] == [
+        "  heading: Memory Types @2",
+        "  heading: Memory Types @3",
+    ]
+
+
+def test_a_handout_with_numbered_headings_is_unchanged_by_the_merge() -> None:
+    pages = (
+        [ln(1, "Normalisation", 72, 72, 28, bold=True), ln(1, "Why we split tables.", 72, 120)],
+        [
+            ln(2, "1. First normal form", 72, 72, 18, bold=True),
+            ln(2, "Each cell holds one value.", 72, 100, 11),
+            ln(2, "1.1 Atomic values", 72, 130, 14, bold=True),
+            ln(2, "No lists in a cell.", 72, 150, 11),
+        ],
+        [
+            ln(3, "1.2 Repeating groups", 72, 72, 14, bold=True),
+            ln(3, "Move them to their own table.", 72, 92, 11),
+            ln(3, "2. Second normal form", 72, 130, 18, bold=True),
+            ln(3, "Every column needs the whole key.", 72, 158, 11),
+        ],
+    )
+    merged = build_tree(doc(*pages))
+    unmerged = build_tree(doc(*pages), BuildConfig(merge_repeated_titles=False))
+    assert outline(merged) == outline(unmerged)
+    assert all(n.last_page is None for n in merged.nodes[0].walk())
 
 
 # --- Pictures --------------------------------------------------------------------------

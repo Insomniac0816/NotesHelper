@@ -13,16 +13,15 @@ uv run python tests/test_build_fixtures.py
 
 ## Task 2.3: building the tree
 
-Scores (task 2.3 needs 80%): **B 89%** (17 of 19, partial), **E 96%** (25 of 26), **all
-93%** (42 of 45). A node is right when it has the expected type, text and page, under the
-expected parent, in the expected order among its siblings (see `tests/test_build_fixtures.py`).
+Scores (task 2.3 needs 80%), after task 2.4's merge: **B 100%** (19 of 19, partial), **E 96%**
+(25 of 26), **all 98%** (44 of 45). Before the merge, B was 89%. A node is right when it has
+the expected type, text and page, under the expected parent, in the expected order among
+its siblings (see `tests/test_build_fixtures.py`).
 
 ### Failures against the expected files
 
 | Fixture | Node | What happens | Fix |
 |---|---|---|---|
-| B | Block on page 7 | Expected under the slide title of page 5. It sits under page 7's copy of that title, because the repeated slide title is not merged yet. | Task 2.4 (merge repeated slide headings) |
-| B | Block on page 8 | Expected under the block on page 7, whose sub-blocks share its colour. The page 8 sub-block sits under page 8's copy of the slide title, so after 2.4 merges the titles it will still be one level too high. | 2.4, which also needs to nest a sub-block under the last open block of the style it nested under before |
 | E | Picture on page 1 | Imported after two of the labels beside it instead of before them. Extraction reading order: the picture is in a column to the right of the first labels. | Reading order (extraction), not the tree builder |
 
 ### Seen on pages the expected files do not cover
@@ -42,6 +41,31 @@ expected parent, in the expected order among its siblings (see `tests/test_build
   lines.
 - **Diagram labels become blocks** (B, pages 25 and 26). A white label on a diagram counts as
   emphasised, so it can become a block holding the labels after it.
+
+## Task 2.4: repeated slide titles
+
+A slide title, or the kicker above it, repeated on a later slide while it is still open is
+merged into it ("Key Characteristics", "Key Characteristics (Cont.)"), and so is a subtitle
+repeated at the top of the next slide under it (B, "Physical characteristics", pages 14 and
+15). Open sub-blocks stay open, so B's "Direct", "Random" and "Associative" (pages 8 to 10)
+go beside "Sequential" under "Access method". The merged node keeps its first page and
+records the last (`DraftNode.page_range`); its `sources` hold every copy's lines. Markers
+dropped before comparing are in `BuildConfig.continued_patterns`.
+
+`tests/test_build_fixtures.py` checks that no slide fixture shows a title twice in a row on
+different pages, and that fixtures that are not slide exports build the same tree with the
+merge turned off. There is no such fixture with text yet (only the scanned one), so that
+second test is skipped until a Word-export handout is added.
+
+Left as they are:
+
+- **The same title twice on one page** is never merged: these are table cells (E, page 35,
+  "INSERT" in two rows), not repeated slides.
+- **A table header that repeats the slide title** (B, page 21): the slide titles
+  "Terminology" and "Terminology (Cont.)" merge, but the table's "Terminology" column header
+  on page 21 stays a block, as tables are not recognised yet.
+- **Different titles with the same first words** ("Direct Mapping - Step 1", "Step 2") are
+  not merged; only titles that are the same once markers are dropped.
 
 ### Not yet tested
 

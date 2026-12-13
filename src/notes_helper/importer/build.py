@@ -21,6 +21,13 @@ Built on what the extraction spike found (``docs/spike-extraction.md``, problems
   title and its text, are not content: they are flagged as removed (``decorative_image``)
   so the student can restore them. Other pictures, including diagrams with labels on top,
   become image nodes where they are read, or just before the title they sit above.
+- A slide title repeated on a later slide ("Memory", "Memory (cont.)") while it is still
+  open is merged into it, and so is a repeated kicker above it or a subtitle repeated at
+  the top of the slide (only merged repeats before it on the page). Nothing is closed by the
+  repeat, so the next slide's titles nest as they did before it (a third sub-block goes
+  beside the second, under the block holding it); lines right after the repeat go under
+  the merged title. The merged node keeps the first page as ``source_page``, records the
+  last in ``last_page``, and holds the repeat's lines in ``sources``.
 - Titles directly under the chapter that hold other titles are headings, and so are titles
   there in the same style; other titles are blocks.
 
@@ -34,6 +41,8 @@ import re
 from collections import Counter
 from collections.abc import Iterator, Sequence
 from dataclasses import dataclass, field
+from functools import cache
+from itertools import pairwise
 from pathlib import Path
 from typing import Final, Literal
 
@@ -77,6 +86,14 @@ class DraftNode:
     image_path: Path | None = None  # image nodes only
     sources: tuple[Item, ...] = ()  # the lines or image this node was made from
     children: list[DraftNode] = field(default_factory=list)
+    # The last page of a slide title merged with its repeats; None if it has none.
+    last_page: int | None = None
+
+    @property
+    def page_range(self) -> tuple[int, int]:
+        """First and last page this node was found on: more than one page for a merged
+        slide title, whose ``sources`` hold the lines of every copy."""
+        return self.source_page, self.last_page or self.source_page
 
     def walk(self) -> Iterator[DraftNode]:
         """This node, then its descendants, depth first."""
@@ -109,6 +126,27 @@ def build_tree(result: ExtractResult, config: BuildConfig | None = None) -> Buil
     if not any(isinstance(s, _Para) for s in stream):
         return BuildResult(nodes=(), removed=removed)
     return BuildResult(nodes=(_Builder(stream, config).build(),), removed=removed)
+
+
+def title_key(text: str, config: BuildConfig | None = None) -> str:
+    """What two titles must share to be one repeated slide title: their words, case
+    ignored, without trailing markers such as "(cont.)" or "(2)"
+    (``BuildConfig.continued_patterns``). Empty if nothing but a marker is left."""
+    markers = _continued_markers((config or BuildConfig()).continued_patterns)
+    previous = None
+    while previous != text:
+        previous = text
+        for marker in markers:
+            text = marker.sub("", text)
+    return " ".join(re.findall(r"\w+", text.casefold()))
+
+
+@cache
+def _continued_markers(patterns: tuple[str, ...]) -> tuple[re.Pattern[str], ...]:
+    # A marker at the end of the title, after any separating punctuation.
+    return tuple(
+        re.compile(rf"[\s,:;.\-\u2013\u2014]*(?:{p})\s*$", re.IGNORECASE) for p in patterns
+    )
 
 
 # --- Paragraphs ------------------------------------------------------------------------
@@ -519,12 +557,21 @@ class _Builder:
                 images_after.append(i + 1 < len(rest) and isinstance(rest[i + 1], Image))
         self._classify(paras, images_after)
 
+        following = {id(p): n for p, n in pairwise(paras)}
         stack = [_Entry(chapter, "chapter", None)]
         pending: list[Image] = []
+        page, at_top = 0, True  # at_top: only merged repeats so far on this page
         for item in rest:
             if isinstance(item, Image):
                 pending.append(item)
                 continue
+            if item.page != page:
+                page, at_top = item.page, True
+            repeat = self._repeat_of(stack, item, at_top)
+            if repeat is not None:
+                self._merge(stack, repeat, item, following.get(id(item)), pending)
+                continue
+            at_top = False
             if self.info[id(item)].title:
                 parent = self._title_parent(stack, item)
                 # A picture right above a title on its page goes with it, not with the
@@ -610,6 +657,65 @@ class _Builder:
             if e.kind == "title" and e.para is not None and self._outranks(e.para, p):
                 return i
         return 0
+
+    # -- Repeated slide titles --
+
+    def _repeat_of(self, stack: Sequence[_Entry], p: _Para, at_top: bool) -> int | None:
+        """Index in ``stack`` of the open title that the title ``p`` repeats, or None.
+
+        ``p`` must be its slide's title or the kicker above it, or come first on its page
+        after repeats already merged (a subtitle repeated under a repeated slide title).
+        Only the innermost open title in ``p``'s style is compared, so a different title
+        in between, which closes it, stops the merge."""
+        info = self.info[id(p)]
+        if not self.config.merge_repeated_titles or not info.title:
+            return None
+        if not (info.slide or info.section or at_top):
+            return None
+        key = title_key(p.text, self.config)
+        if not key:
+            return None
+        for i in range(len(stack) - 1, 0, -1):
+            e = stack[i]
+            if e.kind != "title" or e.para is None:
+                continue
+            if self._same_level(e.para, p) or self._same_kicker(e.para, p):
+                later = e.node.page_range[1] < p.page
+                return i if later and title_key(e.para.text, self.config) == key else None
+        return None
+
+    def _same_kicker(self, a: _Para, b: _Para) -> bool:
+        """True if both are kickers in one font, weight and size, whether or not each one
+        names a section (``_same_level`` keeps those apart)."""
+        return (
+            self.info[id(a)].kicker
+            and self.info[id(b)].kicker
+            and a.first.font == b.first.font
+            and a.first.bold == b.first.bold
+            and abs(a.size - b.size) <= self.config.label_size_slack_pt
+        )
+
+    def _merge(
+        self,
+        stack: list[_Entry],
+        index: int,
+        p: _Para,
+        nxt: _Para | None,
+        pending: list[Image],
+    ) -> None:
+        """Merge the repeated title ``p`` into the open title at ``stack[index]``."""
+        node = stack[index].node
+        if pending and pending[-1].page == p.page:
+            del stack[index + 1 :]  # a picture above the repeat starts the slide's part
+            self._attach_images(node, pending)
+        else:
+            self._flush(stack, pending)
+        node.last_page = p.page
+        node.sources += tuple(p.lines)
+        # Titles after the repeat find their level among the titles still open; lines go
+        # straight under the merged title.
+        if nxt is None or not self.info[id(nxt)].title:
+            del stack[index + 1 :]
 
     def _body_parent(self, stack: Sequence[_Entry], p: _Para) -> int:
         """Index in ``stack`` of the entry a body paragraph goes under."""
