@@ -1,0 +1,66 @@
+# Notes Helper
+
+Offline desktop notebook app for students. Import a lecture PDF, get a clean, editable
+tree of notes, and export it as Markdown.
+
+## Stack
+- Python 3.12, PySide6 (Qt Widgets, styled with QSS)
+- SQLite through the built-in `sqlite3` module (FTS5 for search)
+- PDF extraction: `pypdfium2`, with `pdfplumber` if line or table detail is needed
+- `uv` for dependencies, `pytest` (+ `pytest-qt`), `ruff`, `mypy`
+- Packaging: `pyside6-deploy`
+- Targets: macOS and Windows
+- No network calls, accounts or telemetry
+
+## Commands
+Setup: `uv sync` (installs Python 3.12 deps and dev tools into `.venv`).
+Run: `uv run python -m notes_helper`. Test: `uv run pytest`.
+Lint: `uv run ruff check` and `uv run ruff format --check` (fix with `uv run ruff format`).
+Types: `uv run mypy` (strict; checks `src` and `tests`, configured in `pyproject.toml`).
+
+## Layout
+- `src/notes_helper/core/` node model and tree operations, no Qt imports
+- `src/notes_helper/importer/` PDF pipeline, no Qt imports
+- `src/notes_helper/db/` storage and migrations
+- `src/notes_helper/ui/` `library/`, `reader/`, `editor/`, `settings/`, `theme/`
+- `fixtures/` sample PDFs with expected output
+- `docs/design/` UI mockups (the source of truth for visuals)
+
+## Data model
+Notebook > Note (one per imported lecture) > Node tree.
+
+Node: `id, note_id, parent_id, position, type, content, style, source_page`
+- `type`: chapter, heading, block, line, image
+- `style`: text size and colour
+- **The node tree in SQLite is the source of truth. Markdown is an export format.**
+  Markdown cannot hold colour, size or stable node ids, so never round-trip through it.
+
+## Tree rules
+- A node can never move under itself or its descendants.
+- Moving, indenting or deleting a parent carries its whole subtree.
+- "Remove line" deletes one node and promotes its children. "Drop block" deletes the subtree.
+- Every edit is an undoable command. A multi-node move is one undo step.
+
+## Import rules
+- Detect watermarks, headers, footers and page numbers by repetition across pages
+  plus position, rotation or opacity. Never by position alone.
+- Never discard silently: flag removed items so the student can restore them.
+- Keep the original PDF, and `source_page` on every node.
+- A PDF with no text layer gets a clear "scanned PDF not supported yet" message.
+
+## Saving
+- Autosave on: write a draft as the student works.
+- Save: keep the changes and leave edit mode.
+- Cancel: restore the snapshot taken on entering edit mode.
+
+## UI
+- Follow `docs/design/`. Dark theme first; all colours are theme tokens used to build the QSS so Light and System work.
+- Shortcuts: Enter / Shift+Enter (next / previous match), Ctrl/Cmd+S (save), Ctrl/Cmd+Z (undo).
+- Every drag action also has a keyboard or button equivalent.
+
+## How to work
+- Never block the UI thread: run PDF import in a worker and report progress with signals.
+- Take one task from `TASKS.md` at a time, and tick it only when its check passes.
+- Unit test all tree operations and import filters.
+- Ask before adding a dependency. Avoid AGPL and GPL runtime libraries (including PyMuPDF).
+- Database changes go through numbered migrations.
