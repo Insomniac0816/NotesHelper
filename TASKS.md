@@ -44,7 +44,21 @@
 OCR, PPTX/DOCX import, PDF export.
 Flashcards (parent = question, children = answer; Ctrl/Cmd+Shift+F to flag a node).
 Hoist into a branch with a breadcrumb bar (check it does not clash with Alt+Up/Down moves).
+Branch viewer: an outline of the topics and subtopics (chapter and heading nodes, no body
+lines) under each chapter, expandable per level; clicking an entry scrolls the reader to it.
+Builds on the 3.2 chapter sidebar, which lists chapters only, and pairs with hoist.
 Inline formatting (bold, italic, code, formulas): needs a rich-text `content` format, which
 affects search, Markdown export and typing undo.
+Equations (calculus, chemistry). No schema change needed; re-importing the kept PDF upgrades old notes.
+Needs a calculus and a chemistry fixture first.
+- Sub/superscripts: detect smaller, raised or lowered characters and convert them to Unicode
+  (₀–₉, ⁰–⁹, ⁺, ⁻, ⁽⁾, ⁿ) so "H₂O" and "SO₄²⁻" survive as plain text. Keep the rest as is.
+- Display equations (fractions, integrals with limits, matrices, reaction conditions): detect
+  maths regions by maths fonts (Cambria Math, CMMI/CMSY, Symbol), share of maths symbols and
+  stacked characters; import as an image node cropped from the page render, extracted text as
+  the caption.
+- Equation pictures drawn over their own text (spike problem 7, fixture B): keep the picture and
+  use the covered text as its caption instead of flagging it removed. This changes the CLAUDE.md
+  import rule. Until then, 2.2 applies the current rule (removed, flagged, restorable).
 `# ` at the start of a node turns it into a heading. No other Markdown triggers: there are no
 list or quote types, and imported text really does start with `1.`.
