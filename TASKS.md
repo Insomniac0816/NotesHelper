@@ -40,6 +40,7 @@
 - [ ] 5.4 Backup and restore, with automatic backups.
 - [ ] 5.5 Test with a 200-page PDF; use model/view widgets or lazy loading if slow.
 - [ ] 5.6 Installers for macOS and Windows.
+- [ ] 5.7 README for users: install, quick start, screenshots, licence.
 
 ## Later (not v1)
 OCR, PPTX/DOCX import, PDF export.
