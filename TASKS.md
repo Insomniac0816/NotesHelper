@@ -18,7 +18,7 @@
 - [x] 2.2 Remove watermarks, headers, footers, page numbers. *Check: none left in fixtures, no body text lost.*
 - [x] 2.3 Build hierarchy from font size, numbering, bullets and indentation.
 - [x] 2.4 Merge headings repeated across slides ("Memory", "Memory (cont.)").
-- [ ] 2.5 Import screen: pick or drop file, progress, errors.
+- [x] 2.5 Import screen: pick or drop file, progress, errors.
 - [ ] 2.6 Review screen: original page beside the tree, restore removed items, confirm.
 
 ## 3. Library and reader

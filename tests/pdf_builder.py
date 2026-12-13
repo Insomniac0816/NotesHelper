@@ -173,3 +173,36 @@ def read_png(path: Path) -> Png:
     rows = [raw_rows[y * stride + 1 : (y + 1) * stride] for y in range(height)]
     assert all(raw_rows[y * stride] == 0 for y in range(height))
     return Png(width, height, channels, rows)
+
+
+def encrypted_pdf(path: Path) -> Path:
+    """A one-page PDF protected by a user password nobody knows (PDFium reports
+    ``FPDF_ERR_PASSWORD``). Written by hand: pypdfium2 cannot save encrypted files."""
+    objects = [
+        b"<< /Type /Catalog /Pages 2 0 R >>",
+        b"<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+        b"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 200 200] >>",
+        b"<< /Filter /Standard /V 1 /R 2 /O <"
+        + b"ab" * 32
+        + b"> /U <"
+        + b"cd" * 32
+        + b"> /P -4 >>",
+    ]
+    out = bytearray(b"%PDF-1.4\n")
+    offsets = []
+    for number, body in enumerate(objects, start=1):
+        offsets.append(len(out))
+        out += b"%d 0 obj\n" % number + body + b"\nendobj\n"
+    xref = len(out)
+    out += b"xref\n0 %d\n0000000000 65535 f \n" % (len(objects) + 1)
+    for offset in offsets:
+        out += b"%010d 00000 n \n" % offset
+    file_id = b"<" + b"00" * 16 + b">"
+    out += b"trailer\n<< /Size %d /Root 1 0 R /Encrypt 4 0 R /ID [%s %s] >>\n" % (
+        len(objects) + 1,
+        file_id,
+        file_id,
+    )
+    out += b"startxref\n%d\n%%%%EOF\n" % xref
+    path.write_bytes(bytes(out))
+    return path

@@ -24,6 +24,52 @@ QToolTip {
 QLabel[role="muted"] {
     color: $text_muted;
 }
+QLabel[role="title"] {
+    font-size: 24px;
+    font-weight: 600;
+}
+QLabel[role="error"] {
+    color: $danger;
+}
+QFrame[role="card"] {
+    background-color: $surface;
+    border-radius: 24px;
+}
+QFrame[role="card"] QLabel {
+    background-color: transparent;
+}
+QFrame[role="dropzone"] {
+    background-color: $surface_sunken;
+    border: 2px dashed $border;
+    border-radius: 16px;
+}
+QComboBox {
+    background-color: $surface_sunken;
+    color: $text;
+    border: 1px solid $border;
+    border-radius: 10px;
+    padding: 6px 12px;
+}
+QComboBox QAbstractItemView {
+    background-color: $surface;
+    color: $text;
+    border: 1px solid $border;
+    selection-background-color: $accent_soft;
+}
+QProgressBar {
+    background-color: $surface_sunken;
+    border: none;
+    border-radius: 4px;
+    max-height: 8px;
+}
+QProgressBar::chunk {
+    background-color: $accent;
+    border-radius: 4px;
+}
+QPushButton:disabled, QPushButton[role="primary"]:disabled {
+    background-color: $surface_raised;
+    color: $text_muted;
+}
 QPushButton {
     background-color: $surface_raised;
     color: $text;
