@@ -1,0 +1,531 @@
+"""Tests for notes_helper.core.history: commands, undo, redo, grouping and typing.
+
+Trees are written as outlines, as in test_tree.py.
+"""
+
+from __future__ import annotations
+
+import random
+from collections.abc import Callable
+
+import pytest
+
+from notes_helper.core.history import (
+    ChangeType,
+    Command,
+    DropBlock,
+    EditSession,
+    History,
+    HistoryError,
+    Indent,
+    Insert,
+    Move,
+    MoveMany,
+    Outdent,
+    RemoveLine,
+    SetContent,
+    SetStyle,
+    _inserted,
+)
+from notes_helper.core.model import NodeType, Style
+from notes_helper.core.tree import Tree, TreeCycleError, TreeError
+from test_tree import BASIC, check, expect, make, node, outline
+
+Ids = dict[str, int]
+
+COMMANDS: list[tuple[str, Callable[[Ids], Command]]] = [
+    ("insert", lambda ids: Insert(node(50, "X"), ids["A"], 1)),
+    ("move", lambda ids: Move(ids["A"], ids["C1"])),
+    ("move_many", lambda ids: MoveMany((ids["A1"], ids["C"]), ids["B"])),
+    ("indent", lambda ids: Indent(ids["A2"])),
+    ("outdent", lambda ids: Outdent(ids["A1"])),
+    ("remove_line", lambda ids: RemoveLine(ids["A1"])),
+    ("drop_block", lambda ids: DropBlock(ids["A1"])),
+    ("change_type", lambda ids: ChangeType(ids["A1"], NodeType.HEADING)),
+    ("set_content", lambda ids: SetContent(ids["A1"], "new text")),
+    ("set_style", lambda ids: SetStyle(ids["A1"], Style(size="large", colour="red"))),
+]
+
+
+class Clock:
+    """A clock that only moves when the test says so, so pauses are exact."""
+
+    def __init__(self) -> None:
+        self.now = 0.0
+
+    def __call__(self) -> float:
+        return self.now
+
+
+def type_text(history: History, node_id: int, text: str, clock: Clock, gap: float = 0.1) -> None:
+    """Type ``text`` at the end of the node one character at a time, ``gap`` seconds apart."""
+    for char in text:
+        clock.now += gap
+        history.push(SetContent(node_id, history.tree[node_id].content + char))
+
+
+def undo_all(history: History) -> None:
+    while history.can_undo:
+        history.undo()
+
+
+def redo_all(history: History) -> None:
+    while history.can_redo:
+        history.redo()
+
+
+# Single commands
+
+
+@pytest.mark.parametrize(("name", "make_command"), COMMANDS, ids=[n for n, _ in COMMANDS])
+def test_do_undo_redo_restores_each_tree_exactly(
+    name: str, make_command: Callable[[Ids], Command]
+) -> None:
+    tree, ids = make(BASIC)
+    history = History(tree, clock=Clock())
+    command = make_command(ids)
+    after = history.push(command)
+    assert after == command.apply(tree) != tree
+    assert history.tree is after
+    assert history.undo_label == command.label
+
+    assert history.undo() == tree
+    check(history.tree)
+    assert list(history.tree.walk()) == list(tree.walk())
+    assert (history.can_undo, history.can_redo) == (False, True)
+    assert history.redo_label == command.label
+
+    assert history.redo() == after
+    assert list(history.tree.walk()) == list(after.walk())
+    assert (history.can_undo, history.can_redo) == (True, False)
+
+
+def test_undo_and_redo_walk_back_and_forth_through_several_steps() -> None:
+    tree, ids = make(BASIC)
+    history = History(tree, clock=Clock())
+    trees = [tree]
+    for command in [Indent(ids["A2"]), Move(ids["C"], None, 0), DropBlock(ids["B"])]:
+        trees.append(history.push(command))
+    assert outline(history.tree) == expect("""
+        C
+          C1
+        A
+          A1
+            A1a
+            A2
+        """)
+    for expected in reversed(trees[:-1]):
+        assert history.undo() == expected
+    assert not history.can_undo
+    for expected in trees[1:]:
+        assert history.redo() == expected
+    assert not history.can_redo
+
+
+def test_labels() -> None:
+    tree, ids = make(BASIC)
+    history = History(tree, clock=Clock())
+    assert (history.undo_label, history.redo_label) == (None, None)
+    history.push(Indent(ids["A2"]))
+    history.push(Move(ids["C"], None, 0, label="Drag"))
+    assert history.undo_label == "Drag"
+    history.undo()
+    assert (history.undo_label, history.redo_label) == ("Indent", "Drag")
+
+
+def test_new_command_after_undo_clears_redo() -> None:
+    tree, ids = make(BASIC)
+    history = History(tree, clock=Clock())
+    history.push(Indent(ids["A2"]))
+    history.undo()
+    history.push(Outdent(ids["A1"]))
+    assert not history.can_redo
+    with pytest.raises(HistoryError, match="nothing to redo"):
+        history.redo()
+
+
+def test_undo_or_redo_with_nothing_recorded_raises() -> None:
+    history = History(Tree())
+    with pytest.raises(HistoryError, match="nothing to undo"):
+        history.undo()
+    with pytest.raises(HistoryError, match="nothing to redo"):
+        history.redo()
+
+
+def test_command_that_changes_nothing_records_nothing() -> None:
+    tree, ids = make(BASIC)
+    history = History(tree, clock=Clock())
+    history.push(Move(ids["A"], None, 0))  # already there
+    history.push(SetContent(ids["A"], "A"))
+    history.push(SetStyle(ids["A"], Style()))
+    history.push(ChangeType(ids["A"], NodeType.LINE))
+    history.push(MoveMany((), None))
+    assert history.tree == tree
+    assert not history.can_undo
+
+
+@pytest.mark.parametrize(
+    ("command", "error"),
+    [
+        (Move(1, 3), TreeCycleError),  # A under its grandchild A1a
+        (Indent(1), TreeError),
+        (Outdent(1), TreeError),
+        (DropBlock(99), TreeError),
+        (Insert(node(1, "dup")), TreeError),
+    ],
+)
+def test_failed_command_changes_neither_tree_nor_history(
+    command: Command, error: type[Exception]
+) -> None:
+    tree, ids = make(BASIC)
+    assert (ids["A"], ids["A1a"]) == (1, 3)
+    history = History(tree, clock=Clock())
+    history.push(Indent(ids["A2"]))
+    history.push(SetContent(ids["B"], "Bee"))
+    history.undo()
+    before = history.tree
+    with pytest.raises(error):
+        history.push(command)
+    assert history.tree is before
+    assert (history.undo_label, history.redo_label) == ("Indent", "Typing")
+    assert history.redo() == SetContent(ids["B"], "Bee").apply(before)
+
+
+def test_insert_undone_and_redone_on_an_empty_tree() -> None:
+    history = History(Tree())
+    history.push(Insert(node(1, "first")))
+    history.push(Insert(node(2, "second"), 1))
+    undo_all(history)
+    assert history.tree == Tree() and len(history.tree) == 0
+    redo_all(history)
+    assert outline(history.tree) == expect("""
+        first
+          second
+        """)
+
+
+# Grouping
+
+
+def test_move_many_is_one_undo_step() -> None:
+    tree, ids = make(BASIC)
+    history = History(tree, clock=Clock())
+    history.push(MoveMany((ids["A1"], ids["A2"], ids["C1"]), ids["B"]))
+    assert [n.content for n in history.tree.children(ids["B"])] == ["A1", "A2", "C1"]
+    assert history.undo() == tree
+    assert not history.can_undo
+
+
+def test_group_makes_one_step_with_its_label() -> None:
+    tree, ids = make(BASIC)
+    history = History(tree, clock=Clock())
+    history.push(SetContent(ids["C"], "See"))
+    before = history.tree
+    with history.group("Make red"):
+        for label in ("A", "B", "C1"):
+            history.push(SetStyle(ids[label], Style(colour="red")))
+        history.push(DropBlock(ids["A2"]))
+        assert not history.can_undo  # undo waits for the group to end
+        with pytest.raises(HistoryError, match="inside a group"):
+            history.undo()
+    after = history.tree
+    assert history.undo_label == "Make red"
+    assert history.undo() == before
+    assert history.undo() == tree
+    history.redo()
+    assert history.redo() == after
+
+
+def test_nested_groups_make_one_step_with_the_outer_label() -> None:
+    tree, ids = make(BASIC)
+    history = History(tree, clock=Clock())
+    with history.group("Outer"):
+        history.push(Indent(ids["A2"]))
+        with history.group("Inner"):
+            history.push(Indent(ids["C"]))
+        history.push(Outdent(ids["A1a"]))
+    assert history.undo_label == "Outer"
+    assert history.undo() == tree
+    assert not history.can_undo
+
+
+def test_group_that_changes_nothing_records_nothing() -> None:
+    tree, ids = make(BASIC)
+    history = History(tree, clock=Clock())
+    with history.group("Nothing"):
+        pass
+    with history.group("Back and forth"):
+        history.push(Indent(ids["A2"]))
+        history.push(Outdent(ids["A2"]))
+    assert history.tree == tree
+    assert not history.can_undo
+
+
+def test_group_that_fails_is_rolled_back_whole() -> None:
+    tree, ids = make(BASIC)
+    history = History(tree, clock=Clock())
+    history.push(Indent(ids["A2"]))
+    history.undo()
+    with pytest.raises(TreeCycleError), history.group("Bad"):
+        history.push(DropBlock(ids["C"]))
+        history.push(Move(ids["A"], ids["A1"]))
+    assert history.tree == tree
+    assert not history.can_undo
+    assert history.redo_label == "Indent"  # the redo step survives a rolled-back group
+    with history.group("Good"):  # and the history still works
+        history.push(DropBlock(ids["C"]))
+    assert history.undo() == tree
+
+
+# Typing
+
+
+def test_typing_a_word_in_one_node_is_one_step() -> None:
+    tree, ids = make(BASIC)
+    clock = Clock()
+    history = History(tree, clock=clock)
+    type_text(history, ids["A1"], "notes", clock)
+    assert history.tree[ids["A1"]].content == "A1notes"
+    assert history.undo_label == "Typing"
+    assert history.undo() == tree
+    assert not history.can_undo
+    assert history.redo()[ids["A1"]].content == "A1notes"
+
+
+def test_a_pause_in_typing_starts_a_new_step() -> None:
+    tree, ids = make(BASIC)
+    clock = Clock()
+    history = History(tree, clock=clock)
+    type_text(history, ids["B"], "ee", clock)
+    clock.now += 1.3  # longer than TYPING_PAUSE
+    type_text(history, ids["B"], "pp", clock)
+    assert history.undo()[ids["B"]].content == "Bee"
+    assert history.undo() == tree
+
+
+def test_the_pause_counts_from_the_last_keystroke() -> None:
+    tree, ids = make(BASIC)
+    clock = Clock()
+    history = History(tree, clock=clock)
+    type_text(history, ids["B"], "slowly", clock, gap=1.0)  # 6 s in all, never idle 1.2 s
+    assert history.undo() == tree
+
+
+def test_typing_pause_can_be_set() -> None:
+    tree, ids = make(BASIC)
+    clock = Clock()
+    history = History(tree, clock=clock, typing_pause=5.0)
+    type_text(history, ids["B"], "ab", clock, gap=3.0)
+    assert history.undo() == tree
+
+
+def test_each_word_is_its_own_step_with_the_spaces_after_it() -> None:
+    tree, ids = make(BASIC)
+    clock = Clock()
+    history = History(tree, clock=clock)
+    type_text(history, ids["B"], "ig  dog\nruns", clock)
+    assert history.tree[ids["B"]].content == "Big  dog\nruns"
+    assert history.undo()[ids["B"]].content == "Big  dog\n"
+    assert history.undo()[ids["B"]].content == "Big  "
+    assert history.undo() == tree
+
+
+def test_deleting_does_not_end_a_word() -> None:
+    tree, ids = make(BASIC)
+    clock = Clock()
+    history = History(tree, clock=clock)
+    type_text(history, ids["B"], "ig ", clock)
+    history.push(SetContent(ids["B"], "Big"))  # backspace over the space
+    type_text(history, ids["B"], "ger", clock)
+    assert history.undo() == tree
+
+
+def test_paste_with_spaces_inside_stays_in_the_step() -> None:
+    tree, ids = make(BASIC)
+    clock = Clock()
+    history = History(tree, clock=clock)
+    type_text(history, ids["B"], "1", clock)
+    history.push(SetContent(ids["B"], "B1 two three"))
+    type_text(history, ids["B"], "s", clock)
+    assert history.undo() == tree
+
+
+@pytest.mark.parametrize(
+    ("old", "new", "inserted"),
+    [
+        ("", "x", "x"),
+        ("ab", "abc", "c"),
+        ("ac", "abc", "b"),
+        ("aa", "aaa", "a"),
+        ("abc", "ac", ""),
+        ("abc", "aXYc", "XY"),
+        ("abc", "xyz", "xyz"),
+        ("word", "word ", " "),
+    ],
+)
+def test_inserted_text(old: str, new: str, inserted: str) -> None:
+    assert _inserted(old, new) == inserted
+
+
+def test_typing_step_ends_when_focus_leaves() -> None:
+    tree, ids = make(BASIC)
+    history = History(tree, clock=Clock())
+    history.push(SetContent(ids["A1"], "A1 x"))
+    history.end_typing()
+    history.push(SetContent(ids["A1"], "A1 xy"))
+    assert history.undo()[ids["A1"]].content == "A1 x"
+    assert history.undo() == tree
+
+
+def test_typing_in_another_node_starts_a_new_step() -> None:
+    tree, ids = make(BASIC)
+    history = History(tree, clock=Clock())
+    history.push(SetContent(ids["A1"], "one"))
+    history.push(SetContent(ids["A2"], "two"))
+    history.push(SetContent(ids["A2"], "two!"))
+    assert history.undo()[ids["A1"]].content == "one"
+    assert history.undo() == tree
+
+
+@pytest.mark.parametrize("between", ["command", "undo-redo", "group"])
+def test_other_actions_end_the_typing_step(between: str) -> None:
+    tree, ids = make(BASIC)
+    history = History(tree, clock=Clock())
+    history.push(SetContent(ids["A1"], "A1 x"))
+    if between == "command":
+        history.push(Indent(ids["A2"]))
+    elif between == "undo-redo":
+        history.undo()
+        history.redo()
+    else:
+        with history.group("Style"):
+            history.push(SetStyle(ids["A1"], Style(size="large")))
+    history.push(SetContent(ids["A1"], "A1 xy"))
+    assert history.undo()[ids["A1"]].content == "A1 x"
+
+
+def test_typing_back_to_the_start_leaves_no_step() -> None:
+    tree, ids = make(BASIC)
+    history = History(tree, clock=Clock())
+    history.push(Indent(ids["A2"]))
+    history.push(SetContent(ids["B"], "Bx"))
+    history.push(SetContent(ids["B"], "B"))
+    assert history.undo_label == "Indent"
+    history.push(SetContent(ids["B"], "By"))  # a new typing step, not merged into Indent
+    assert history.undo()[ids["B"]].content == "B"
+    assert history.undo() == tree
+
+
+def test_typing_after_a_no_op_does_not_merge_into_an_earlier_step() -> None:
+    tree, ids = make(BASIC)
+    history = History(tree, clock=Clock())
+    history.push(Indent(ids["A2"]))
+    history.push(SetContent(ids["B"], "B"))  # focus enters B, nothing typed yet
+    history.push(SetContent(ids["B"], "Bx"))
+    assert history.undo()[ids["B"]].content == "B"
+    assert history.undo_label == "Indent"
+
+
+# Random sequences
+
+
+def test_random_do_undo_redo_sequences_match_a_list_of_snapshots() -> None:
+    """Compare the history with the simplest model: a list of whole trees and a cursor."""
+    rng = random.Random(2024)
+    tree, _ = make(BASIC)
+    history = History(tree, clock=Clock())
+    states, at = [tree], 0
+    next_id = 100
+    for _ in range(3000):
+        roll = rng.random()
+        if roll < 0.2 and history.can_undo:
+            at -= 1
+            assert history.undo() == states[at]
+        elif roll < 0.35 and history.can_redo:
+            at += 1
+            assert history.redo() == states[at]
+        else:
+            ids = [n.id for n in history.tree.walk()]
+            target = rng.choice(ids) if ids else 0
+            parent = rng.choice([None, *ids])
+            command = rng.choice(
+                [
+                    Insert(node(next_id, str(next_id)), parent),
+                    Move(target, parent),
+                    MoveMany(tuple(rng.sample(ids, min(3, len(ids)))), parent),
+                    Indent(target),
+                    Outdent(target),
+                    RemoveLine(target),
+                    DropBlock(target),
+                    ChangeType(target, rng.choice(list(NodeType))),
+                    SetContent(target, rng.choice(["x", "y", "z"])),
+                    SetStyle(target, Style(colour=rng.choice([None, "red", "blue"]))),
+                ]
+            )
+            next_id += 1
+            try:
+                after = history.push(command)
+            except TreeError:
+                continue
+            history.end_typing()
+            if after != states[at]:
+                del states[at + 1 :]
+                states.append(after)
+                at += 1
+        check(history.tree)
+        assert history.tree == states[at]
+        assert history.can_undo == (at > 0)
+        assert history.can_redo == (at < len(states) - 1)
+    undo_all(history)
+    assert history.tree == states[0] == tree
+    redo_all(history)
+    assert history.tree == states[-1]
+
+
+# Edit session (Save and Cancel)
+
+
+def test_save_keeps_the_edits_and_clears_the_history() -> None:
+    tree, ids = make(BASIC)
+    session = EditSession(tree)
+    assert not session.changed
+    session.history.push(Indent(ids["A2"]))
+    session.history.push(DropBlock(ids["C"]))
+    session.history.undo()
+    assert session.changed
+    saved = session.save()
+    assert saved == session.tree == session.snapshot == Indent(ids["A2"]).apply(tree)
+    assert not session.changed
+    assert not session.history.can_undo and not session.history.can_redo
+
+
+def test_cancel_restores_the_snapshot_and_clears_the_history() -> None:
+    tree, ids = make(BASIC)
+    session = EditSession(tree)
+    session.history.push(SetContent(ids["A1"], "typed"))
+    session.history.push(MoveMany((ids["A"], ids["C"]), ids["B"]))
+    session.history.push(DropBlock(ids["B"]))
+    session.history.undo()
+    assert session.cancel() == tree
+    assert session.tree == tree
+    assert not session.changed
+    assert not session.history.can_undo and not session.history.can_redo
+
+
+def test_cancel_after_save_goes_back_to_the_save() -> None:
+    tree, ids = make(BASIC)
+    session = EditSession(tree)
+    session.history.push(Indent(ids["A2"]))
+    saved = session.save()
+    session.history.push(DropBlock(ids["A"]))
+    assert session.cancel() == saved != tree
+
+
+def test_history_cannot_be_cleared_inside_a_group() -> None:
+    tree, ids = make(BASIC)
+    session = EditSession(tree)
+    with session.history.group("Edit"):
+        session.history.push(Indent(ids["A2"]))
+        with pytest.raises(HistoryError):
+            session.save()
+    assert session.history.can_undo

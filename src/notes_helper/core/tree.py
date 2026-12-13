@@ -15,10 +15,10 @@ the node itself or one of its descendants) and change nothing.
 
 from __future__ import annotations
 
-from collections.abc import Iterable, Iterator
+from collections.abc import Iterable, Iterator, Mapping
 from dataclasses import replace
 
-from notes_helper.core.model import Node, NodeType, TreeNode
+from notes_helper.core.model import Node, NodeType, Style, TreeNode
 
 
 class TreeError(ValueError):
@@ -347,3 +347,58 @@ def change_type(tree: Tree, node_id: int, type: NodeType) -> Tree:
     draft = _Draft(tree)
     draft.nodes[node_id] = replace(node, type=type, image_path=image_path)
     return draft.done()
+
+
+def set_content(tree: Tree, node_id: int, content: str) -> Tree:
+    """Change the node's text (for an image, its caption)."""
+    node = tree[node_id]
+    if content == node.content:
+        return tree
+    draft = _Draft(tree)
+    draft.nodes[node_id] = replace(node, content=content)
+    return draft.done()
+
+
+def set_style(tree: Tree, node_id: int, style: Style) -> Tree:
+    """Change the node's text size and colour."""
+    node = tree[node_id]
+    if style == node.style:
+        return tree
+    draft = _Draft(tree)
+    draft.nodes[node_id] = replace(node, style=style)
+    return draft.done()
+
+
+# Differences between trees
+
+
+Changes = Mapping[int, Node | None]
+"""Node ids and what they become: a node (added or changed) or None (deleted)."""
+
+
+def diff(old: Tree, new: Tree) -> dict[int, Node | None]:
+    """The changes that turn ``old`` into ``new``: ``patch(old, diff(old, new)) == new``."""
+    changes: dict[int, Node | None] = {}
+    old_nodes, new_nodes = old._nodes, new._nodes
+    for node_id, node in new_nodes.items():
+        before = old_nodes.get(node_id)
+        # Operations share untouched Node objects, so most checks stop at `is`.
+        if before is not node and before != node:
+            changes[node_id] = node
+    for node_id in old_nodes.keys() - new_nodes.keys():
+        changes[node_id] = None
+    return changes
+
+
+def patch(tree: Tree, changes: Changes) -> Tree:
+    """The tree with ``changes`` applied. Raises ``TreeError`` if the result is not a
+    valid tree (and changes nothing)."""
+    if not changes:
+        return tree
+    nodes = dict(tree._nodes)
+    for node_id, node in changes.items():
+        if node is None:
+            nodes.pop(node_id, None)
+        else:
+            nodes[node_id] = node
+    return Tree(nodes.values())

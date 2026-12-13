@@ -20,13 +20,17 @@ from notes_helper.core.tree import (
     TreeCycleError,
     TreeError,
     change_type,
+    diff,
     drop_block,
     indent,
     insert,
     move,
     move_many,
     outdent,
+    patch,
     remove_line,
+    set_content,
+    set_style,
 )
 
 NOTE = 7
@@ -586,7 +590,55 @@ OPERATIONS: list[tuple[str, Callable[[Tree, dict[str, int]], Tree]]] = [
     ("remove_line", lambda t, ids: remove_line(t, ids["A1"])),
     ("drop_block", lambda t, ids: drop_block(t, ids["A1"])),
     ("change_type", lambda t, ids: change_type(t, ids["A1"], NodeType.HEADING)),
+    ("set_content", lambda t, ids: set_content(t, ids["A1"], "new text")),
+    ("set_style", lambda t, ids: set_style(t, ids["A1"], Style(size="large", colour="red"))),
 ]
+
+
+def test_set_content_and_style_change_only_that_node() -> None:
+    tree, ids = make(BASIC)
+    texted = set_content(tree, ids["A1"], "Alpha one")
+    assert texted[ids["A1"]] == replace(tree[ids["A1"]], content="Alpha one")
+    styled = set_style(texted, ids["A1"], Style(colour="red"))
+    assert styled[ids["A1"]].style == Style(colour="red")
+    assert styled[ids["A1"]].content == "Alpha one"
+    assert diff(tree, styled).keys() == {ids["A1"]}
+    assert outline(styled) == outline(tree).replace("A1\n", "Alpha one\n")
+
+
+def test_set_content_and_style_to_the_same_value_return_the_same_tree() -> None:
+    tree, ids = make(BASIC)
+    assert set_content(tree, ids["A1"], "A1") is tree
+    assert set_style(tree, ids["A1"], Style()) is tree
+    with pytest.raises(TreeError):
+        set_content(tree, 99, "x")
+
+
+@pytest.mark.parametrize(("name", "operation"), OPERATIONS, ids=[n for n, _ in OPERATIONS])
+def test_diff_and_patch_turn_one_tree_into_the_other(
+    name: str, operation: Callable[[Tree, dict[str, int]], Tree]
+) -> None:
+    tree, ids = make(BASIC)
+    after = operation(tree, ids)
+    assert patch(tree, diff(tree, after)) == after
+    assert patch(after, diff(after, tree)) == tree
+    assert diff(tree, tree) == {}
+    assert patch(tree, {}) is tree
+
+
+def test_diff_lists_deleted_nodes_as_none() -> None:
+    tree, ids = make(BASIC)
+    after = drop_block(tree, ids["A1"])
+    changes = diff(tree, after)
+    assert changes[ids["A1"]] is None
+    assert changes[ids["A1a"]] is None
+    assert changes[ids["A2"]] == after[ids["A2"]]  # moved up to position 0
+
+
+def test_patch_rejects_changes_that_break_the_tree() -> None:
+    tree, ids = make(BASIC)
+    with pytest.raises(TreeError):
+        patch(tree, {ids["A"]: None})  # A's children would lose their parent
 
 
 @pytest.mark.parametrize(("name", "operation"), OPERATIONS, ids=[n for n, _ in OPERATIONS])
