@@ -41,4 +41,10 @@
 - [ ] 5.5 Installers for macOS and Windows.
 
 ## Later (not v1)
-OCR, PPTX/DOCX import, flashcards, PDF export.
+OCR, PPTX/DOCX import, PDF export.
+Flashcards (parent = question, children = answer; Ctrl/Cmd+Shift+F to flag a node).
+Hoist into a branch with a breadcrumb bar (check it does not clash with Alt+Up/Down moves).
+Inline formatting (bold, italic, code, formulas): needs a rich-text `content` format, which
+affects search, Markdown export and typing undo.
+`# ` at the start of a node turns it into a heading. No other Markdown triggers: there are no
+list or quote types, and imported text really does start with `1.`.
