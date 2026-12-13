@@ -17,6 +17,7 @@ Setup: `uv sync` (installs Python 3.12 deps and dev tools into `.venv`).
 Run: `uv run python -m notes_helper`. Test: `uv run pytest`.
 Lint: `uv run ruff check` and `uv run ruff format --check` (fix with `uv run ruff format`).
 Types: `uv run mypy` (strict; checks `src` and `tests`, configured in `pyproject.toml`).
+Progress: `uv run python tools/progress.py` (tasks done, next task, mismatches).
 
 ## Layout
 - `src/notes_helper/core/` node model and tree operations, no Qt imports
@@ -66,7 +67,8 @@ Node: `id, note_id, parent_id, position, type, content, style, source_page`
 
 ## How to work
 - Never block the UI thread: run PDF import in a worker and report progress with signals.
-- Take one task from `TASKS.md` at a time, and tick it only when its check passes.
+- Take one task from `TASKS.md` at a time, and tick it only when its check passes. Tick its
+  "Done when" boxes in `tasks/T<n>-*.md` too: `tests/test_progress.py` fails if they disagree.
 - Unit test all tree operations and import filters.
 - Ask before adding a dependency. Avoid AGPL and GPL runtime libraries (including PyMuPDF).
 - Database changes go through numbered migrations.
