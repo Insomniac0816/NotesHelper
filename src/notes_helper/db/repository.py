@@ -24,6 +24,7 @@ from notes_helper.core.model import (
     TreeNode,
     normalise_cover,
 )
+from notes_helper.core.tree import TreeCycleError
 
 _NOW: Final = "strftime('%Y-%m-%dT%H:%M:%SZ', 'now')"
 _DEFAULT_STYLE: Final = Style()
@@ -42,10 +43,6 @@ UNSET: Final = _Unset.UNSET
 
 class NotFoundError(LookupError):
     """No row with the given id."""
-
-
-class TreeCycleError(ValueError):
-    """The change would put a node under itself or one of its descendants."""
 
 
 def _node(row: tuple[Any, ...]) -> Node:

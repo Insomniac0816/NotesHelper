@@ -10,7 +10,7 @@
 
 ## 1. Core data
 - [x] 1.1 SQLite schema and migrations for notebooks, notes, nodes.
-- [ ] 1.2 Tree operations: insert, move, indent, outdent, delete, drop. *Check: tests cover cycles and subtrees.*
+- [x] 1.2 Tree operations: insert, move, indent, outdent, delete, drop. *Check: tests cover cycles and subtrees.*
 - [ ] 1.3 Undo / redo command stack.
 
 ## 2. PDF import

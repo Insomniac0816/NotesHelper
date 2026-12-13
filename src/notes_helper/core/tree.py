@@ -1,0 +1,349 @@
+"""Tree operations on one note's node tree. Must not import Qt.
+
+Every operation is a pure function: it takes a ``Tree`` and returns a new one, leaving the
+input unchanged, so a caller (undo, autosave, Cancel) can keep earlier trees as snapshots.
+
+Invariants of every ``Tree``:
+
+- all nodes belong to the same note, and every ``parent_id`` names a node in the tree;
+- no node is its own ancestor;
+- siblings have positions 0, 1, 2, ... in order, with no gaps or repeats.
+
+Operations that cannot apply raise ``TreeError`` (``TreeCycleError`` for a move under
+the node itself or one of its descendants) and change nothing.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Iterable, Iterator
+from dataclasses import replace
+
+from notes_helper.core.model import Node, NodeType, TreeNode
+
+
+class TreeError(ValueError):
+    """The operation does not apply to this tree (unknown node, bad position, ...)."""
+
+
+class TreeCycleError(TreeError):
+    """The change would put a node under itself or one of its descendants."""
+
+
+class Tree:
+    """An immutable tree of one note's nodes: ordered children under each parent.
+
+    ``None`` stands for the top level (nodes whose ``parent_id`` is None).
+    """
+
+    __slots__ = ("_children", "_nodes")
+
+    _nodes: dict[int, Node]
+    _children: dict[int | None, list[int]]  # only parents that have children
+
+    def __init__(self, nodes: Iterable[Node] = ()) -> None:
+        """Build a tree from nodes in any order.
+
+        Siblings are ordered by (position, id) and then renumbered from 0, so the
+        positions of the stored nodes may differ from the ones given.
+        """
+        by_id: dict[int, Node] = {}
+        for node in nodes:
+            if node.id in by_id:
+                raise TreeError(f"node id {node.id} appears twice")
+            by_id[node.id] = node
+        note_ids = {node.note_id for node in by_id.values()}
+        if len(note_ids) > 1:
+            raise TreeError(f"nodes come from more than one note: {sorted(note_ids)}")
+        groups: dict[int | None, list[Node]] = {}
+        for node in by_id.values():
+            if node.parent_id is not None and node.parent_id not in by_id:
+                raise TreeError(f"node {node.id} has unknown parent {node.parent_id}")
+            groups.setdefault(node.parent_id, []).append(node)
+        self._nodes = by_id
+        self._children = {
+            parent_id: [n.id for n in sorted(group, key=lambda n: (n.position, n.id))]
+            for parent_id, group in groups.items()
+        }
+        # Walking down from the top level never enters a cycle, so any node it
+        # misses is part of one.
+        if sum(1 for _ in self._walk_ids(None)) != len(by_id):
+            raise TreeCycleError("some nodes are their own ancestors")
+        for parent_id in list(self._children):
+            _renumber(self._nodes, self._children, parent_id)
+
+    @classmethod
+    def from_forest(cls, forest: Iterable[TreeNode]) -> Tree:
+        """Build a tree from the top-level ``TreeNode``s that ``Repository.load_tree`` returns."""
+        return cls(item.node for root in forest for item in root.walk())
+
+    @classmethod
+    def _make(cls, nodes: dict[int, Node], children: dict[int | None, list[int]]) -> Tree:
+        tree = cls.__new__(cls)
+        tree._nodes = nodes
+        tree._children = children
+        return tree
+
+    # Reading
+
+    @property
+    def note_id(self) -> int | None:
+        """The note all nodes belong to; None for an empty tree."""
+        return next(iter(self._nodes.values())).note_id if self._nodes else None
+
+    def __len__(self) -> int:
+        return len(self._nodes)
+
+    def __contains__(self, node_id: object) -> bool:
+        return node_id in self._nodes
+
+    def __getitem__(self, node_id: int) -> Node:
+        return self._require(node_id)
+
+    def __eq__(self, other: object) -> bool:
+        # Positions are normalised, so equal nodes mean equal structure.
+        return isinstance(other, Tree) and self._nodes == other._nodes
+
+    __hash__ = None  # type: ignore[assignment]
+
+    def __repr__(self) -> str:
+        return f"Tree(note_id={self.note_id}, nodes={len(self)})"
+
+    def children(self, parent_id: int | None = None) -> list[Node]:
+        """The children of ``parent_id`` (top-level nodes for None), in order."""
+        if parent_id is not None:
+            self._require(parent_id)
+        return [self._nodes[i] for i in self._children.get(parent_id, ())]
+
+    def parent(self, node_id: int) -> Node | None:
+        parent_id = self._require(node_id).parent_id
+        return None if parent_id is None else self._nodes[parent_id]
+
+    def walk(self, parent_id: int | None = None) -> Iterator[Node]:
+        """The descendants of ``parent_id`` (the whole tree for None), depth first, in
+        reading order. The parent itself is not included."""
+        if parent_id is not None:
+            self._require(parent_id)
+        return (self._nodes[i] for i in self._walk_ids(parent_id))
+
+    def subtree(self, node_id: int) -> list[Node]:
+        """The node followed by its descendants, in reading order."""
+        return [self._require(node_id), *self.walk(node_id)]
+
+    def is_ancestor(self, ancestor_id: int, node_id: int) -> bool:
+        """True if ``ancestor_id`` is the parent, grandparent, ... of ``node_id``."""
+        self._require(ancestor_id)
+        parent_id = self._require(node_id).parent_id
+        while parent_id is not None:
+            if parent_id == ancestor_id:
+                return True
+            parent_id = self._nodes[parent_id].parent_id
+        return False
+
+    def to_forest(self) -> list[TreeNode]:
+        """The tree as top-level ``TreeNode``s with their children, like ``load_tree``."""
+
+        def build(node_id: int) -> TreeNode:
+            children = [build(i) for i in self._children.get(node_id, ())]
+            return TreeNode(self._nodes[node_id], children)
+
+        return [build(i) for i in self._children.get(None, ())]
+
+    # Helpers
+
+    def _require(self, node_id: int) -> Node:
+        try:
+            return self._nodes[node_id]
+        except KeyError:
+            raise TreeError(f"no node {node_id} in this tree") from None
+
+    def _require_parent(self, parent_id: int | None) -> None:
+        if parent_id is not None:
+            self._require(parent_id)
+
+    def _walk_ids(self, parent_id: int | None) -> Iterator[int]:
+        stack = list(reversed(self._children.get(parent_id, ())))
+        while stack:
+            node_id = stack.pop()
+            yield node_id
+            stack.extend(reversed(self._children.get(node_id, ())))
+
+
+class _Draft:
+    """Copy-on-write working state for building the next tree from an existing one."""
+
+    def __init__(self, tree: Tree) -> None:
+        self.nodes = dict(tree._nodes)
+        self.children = dict(tree._children)  # lists are shared until taken
+
+    def take(self, parent_id: int | None) -> list[int]:
+        """A private, editable copy of the child list of ``parent_id``."""
+        ids = list(self.children.get(parent_id, ()))
+        self.children[parent_id] = ids
+        return ids
+
+    def renumber(self, parent_id: int | None) -> None:
+        _renumber(self.nodes, self.children, parent_id)
+
+    def done(self) -> Tree:
+        return Tree._make(self.nodes, self.children)
+
+
+def _renumber(
+    nodes: dict[int, Node], children: dict[int | None, list[int]], parent_id: int | None
+) -> None:
+    """Give the children of ``parent_id`` that parent and positions 0, 1, 2, ..."""
+    ids = children.get(parent_id)
+    if not ids:
+        children.pop(parent_id, None)
+        return
+    for position, node_id in enumerate(ids):
+        node = nodes[node_id]
+        if node.parent_id != parent_id or node.position != position:
+            nodes[node_id] = replace(node, parent_id=parent_id, position=position)
+
+
+def _check_index(index: int | None, size: int) -> int:
+    """The insertion index among ``size`` siblings: None means after the last one."""
+    if index is None:
+        return size
+    if not 0 <= index <= size:
+        raise TreeError(f"position {index} is outside 0..{size}")
+    return index
+
+
+# Operations
+
+
+def insert(tree: Tree, node: Node, parent_id: int | None = None, index: int | None = None) -> Tree:
+    """Add a new childless ``node`` under ``parent_id`` (None: top level) at ``index``
+    among its siblings (None: after the last one).
+
+    The node's own ``parent_id`` and ``position`` are ignored and set from the arguments.
+    """
+    if node.id in tree:
+        raise TreeError(f"node {node.id} is already in the tree")
+    if tree.note_id is not None and node.note_id != tree.note_id:
+        raise TreeError(f"node {node.id} belongs to note {node.note_id}, not {tree.note_id}")
+    tree._require_parent(parent_id)
+    draft = _Draft(tree)
+    siblings = draft.take(parent_id)
+    siblings.insert(_check_index(index, len(siblings)), node.id)
+    draft.nodes[node.id] = node
+    draft.renumber(parent_id)
+    return draft.done()
+
+
+def move(tree: Tree, node_id: int, parent_id: int | None, index: int | None = None) -> Tree:
+    """Move a node, with its whole subtree, under ``parent_id`` (None: top level).
+
+    ``index`` is the node's position among its new siblings once moved (None: last).
+    Raises ``TreeCycleError`` if ``parent_id`` is the node or one of its descendants.
+    """
+    return move_many(tree, [node_id], parent_id, index)
+
+
+def move_many(
+    tree: Tree, node_ids: Iterable[int], parent_id: int | None, index: int | None = None
+) -> Tree:
+    """Move several nodes, each with its subtree, under ``parent_id`` as one change.
+
+    The moved nodes end up next to each other in reading order, the first at ``index``
+    among the new siblings (None: after the last one). A selected node that is inside
+    another selected node's subtree moves along with it and stays where it is in that
+    subtree. Raises ``TreeCycleError`` if ``parent_id`` is inside any moved subtree.
+    """
+    selected = set(node_ids)
+    for node_id in selected:
+        tree._require(node_id)
+    tree._require_parent(parent_id)
+    tops = [
+        n.id for n in tree.walk() if n.id in selected and not _has_ancestor_in(tree, n, selected)
+    ]
+    if not tops:
+        return tree
+    if parent_id is not None:
+        for node_id in tops:
+            if parent_id == node_id or tree.is_ancestor(node_id, parent_id):
+                raise TreeCycleError(
+                    f"node {node_id} cannot move under itself or its descendant {parent_id}"
+                )
+    draft = _Draft(tree)
+    moving = set(tops)
+    for old_parent in {tree[i].parent_id for i in tops}:
+        draft.children[old_parent] = [i for i in draft.take(old_parent) if i not in moving]
+        draft.renumber(old_parent)
+    siblings = draft.take(parent_id)
+    at = _check_index(index, len(siblings))
+    siblings[at:at] = tops
+    draft.renumber(parent_id)
+    return draft.done()
+
+
+def _has_ancestor_in(tree: Tree, node: Node, ids: set[int]) -> bool:
+    parent_id = node.parent_id
+    while parent_id is not None:
+        if parent_id in ids:
+            return True
+        parent_id = tree[parent_id].parent_id
+    return False
+
+
+def indent(tree: Tree, node_id: int) -> Tree:
+    """Make the node, with its subtree, the last child of its previous sibling.
+
+    Raises ``TreeError`` for a node with no previous sibling.
+    """
+    node = tree[node_id]
+    if node.position == 0:
+        raise TreeError(f"node {node_id} has no previous sibling to indent under")
+    new_parent = tree.children(node.parent_id)[node.position - 1]
+    return move(tree, node_id, new_parent.id)
+
+
+def outdent(tree: Tree, node_id: int) -> Tree:
+    """Move the node, with its subtree, to just after its parent. Siblings that came
+    after it stay with the old parent.
+
+    Raises ``TreeError`` for a top-level node.
+    """
+    parent = tree.parent(node_id)
+    if parent is None:
+        raise TreeError(f"node {node_id} is already at the top level")
+    return move(tree, node_id, parent.parent_id, parent.position + 1)
+
+
+def remove_line(tree: Tree, node_id: int) -> Tree:
+    """Delete one node and promote its children into its place, in order."""
+    node = tree[node_id]
+    draft = _Draft(tree)
+    siblings = draft.take(node.parent_id)
+    siblings[node.position : node.position + 1] = draft.children.pop(node_id, [])
+    del draft.nodes[node_id]
+    draft.renumber(node.parent_id)
+    return draft.done()
+
+
+def drop_block(tree: Tree, node_id: int) -> Tree:
+    """Delete the node and its whole subtree."""
+    doomed = [n.id for n in tree.subtree(node_id)]
+    parent_id = tree[node_id].parent_id
+    draft = _Draft(tree)
+    draft.take(parent_id).remove(node_id)
+    for i in doomed:
+        del draft.nodes[i]
+        draft.children.pop(i, None)
+    draft.renumber(parent_id)
+    return draft.done()
+
+
+def change_type(tree: Tree, node_id: int, type: NodeType) -> Tree:
+    """Change the node's type, keeping its place and children. A node that stops being
+    an image loses its ``image_path`` (its caption stays as the text)."""
+    node = tree[node_id]
+    type = NodeType(type)
+    if type == node.type:
+        return tree
+    image_path = node.image_path if type == NodeType.IMAGE else None
+    draft = _Draft(tree)
+    draft.nodes[node_id] = replace(node, type=type, image_path=image_path)
+    return draft.done()
