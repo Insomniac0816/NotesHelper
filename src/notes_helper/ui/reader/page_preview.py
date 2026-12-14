@@ -2,12 +2,19 @@
 
 from __future__ import annotations
 
+from typing import Final
+
 from PySide6.QtCore import QSize, Qt
 from PySide6.QtGui import QImage
 from PySide6.QtWidgets import QHBoxLayout, QLabel, QPushButton, QVBoxLayout, QWidget
 
 from notes_helper.ui.overlay import Popup
 from notes_helper.ui.page_view import NO_PAGE_MESSAGE, PageView
+
+PDF_MISSING_MESSAGE: Final = (
+    "The original PDF is missing from the data folder, so its pages can't be shown. "
+    "The note itself is safe."
+)
 
 
 def preview_title(page: int) -> str:
@@ -22,7 +29,10 @@ class PagePreviewPopup(Popup):
         image: QImage | None,
         scale: float,
         parent: QWidget | None = None,
+        *,
+        message: str | None = None,
     ) -> None:
+        """``message`` replaces the page (a missing PDF)."""
         super().__init__(parent)
         self.setObjectName("pagePreview")
         self.page = page
@@ -32,7 +42,9 @@ class PagePreviewPopup(Popup):
         self.subtitle.setProperty("role", "muted")
         self.subtitle.setTextFormat(Qt.TextFormat.PlainText)
         self.page_view = PageView()
-        if image is not None and scale > 0:
+        if message is not None:
+            self.page_view.show_page(None, (1.0, 1.0), message=message)
+        elif image is not None and scale > 0:
             size = (image.width() / scale, image.height() / scale)
             self.page_view.show_page(image, size)
         else:

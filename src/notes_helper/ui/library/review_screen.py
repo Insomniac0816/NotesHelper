@@ -13,8 +13,6 @@ from typing import Final
 from PySide6.QtCore import QModelIndex, Qt, Signal, Slot
 from PySide6.QtGui import (
     QFont,
-    QKeySequence,
-    QShortcut,
 )
 from PySide6.QtWidgets import (
     QFrame,
@@ -44,6 +42,7 @@ from notes_helper.ui.library.import_worker import (
     save_task,
 )
 from notes_helper.ui.page_view import NO_PAGE_MESSAGE, PageImages, PageView
+from notes_helper.ui.shortcuts import bind, set_tip
 
 REASON_LABELS: Final[dict[RemovedReason, str]] = {
     "hidden_text": "Hidden text",
@@ -287,11 +286,10 @@ class ReviewScreen(QWidget):
         self.back_button.clicked.connect(self.go_back)
         self.save_button = QPushButton("Save note")
         self.save_button.setProperty("role", "primary")
-        self.save_button.setToolTip(f"Save it to {pending.notebook_name} (Ctrl+S)")
+        book = pending.notebook_name.replace("{", "{{").replace("}", "}}")  # a template
+        set_tip(self.save_button, "save", f"Save it to {book} ({{keys}})")
         self.save_button.clicked.connect(self.save)
-        self.save_shortcut = QShortcut(QKeySequence.StandardKey.Save, self)  # Ctrl/Cmd+S
-        self.save_shortcut.setContext(Qt.ShortcutContext.WidgetWithChildrenShortcut)
-        self.save_shortcut.activated.connect(self.save)
+        self.save_shortcut = bind(self, "save", self.save)  # Ctrl/Cmd+S
         bottom = QHBoxLayout()
         bottom.addWidget(self.status_label, 1)
         bottom.addWidget(self.stage_label)

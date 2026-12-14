@@ -7,7 +7,7 @@ from __future__ import annotations
 
 import threading
 import time
-from collections.abc import Callable, Iterator
+from collections.abc import Callable, Collection, Iterator
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -112,6 +112,7 @@ class Gate:
         *,
         progress: ImportProgress | None = None,
         is_cancelled: Callable[[], bool] | None = None,
+        keep: Collection[str] = (),
     ) -> ImportDraft:
         self.thread_id = threading.get_ident()
         assert progress is not None and is_cancelled is not None

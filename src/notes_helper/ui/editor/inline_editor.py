@@ -25,7 +25,6 @@ from PySide6.QtGui import (
     QFont,
     QImage,
     QKeyEvent,
-    QKeySequence,
     QTextBlockFormat,
     QTextCharFormat,
     QTextCursor,
@@ -34,13 +33,10 @@ from PySide6.QtGui import (
 from PySide6.QtWidgets import QFrame, QTextEdit, QWidget
 
 from notes_helper.core.editing import is_multiline, pasted_lines
+from notes_helper.ui.shortcuts import matches
 from notes_helper.ui.theme import current_tokens
 
-_NOTE_KEYS: Final = (
-    QKeySequence.StandardKey.Undo,
-    QKeySequence.StandardKey.Redo,
-    QKeySequence.StandardKey.Save,
-)
+_NOTE_KEYS: Final = ("undo", "redo", "save")  # the note's, not the text box's
 
 
 class EditorHost(Protocol):
@@ -70,21 +66,14 @@ class EditorHost(Protocol):
 
 
 def is_redo(event: QKeyEvent) -> bool:
-    """Redo is Shift+Ctrl/Cmd+Z everywhere, and Ctrl+Y as well on Windows and Linux."""
-    if event.matches(QKeySequence.StandardKey.Redo):
-        return True
-    ctrl = Qt.KeyboardModifier.ControlModifier
-    shift = Qt.KeyboardModifier.ShiftModifier
-    mods = event.modifiers() & ~Qt.KeyboardModifier.KeypadModifier
-    return event.key() == Qt.Key.Key_Z and mods == ctrl | shift
+    """Redo's keys: Shift+Ctrl/Cmd+Z everywhere and Ctrl+Y on Windows and Linux, or the
+    keys the student recorded."""
+    return matches("redo", event)
 
 
 def is_move_key(event: QKeyEvent) -> bool:
-    """Ctrl/Cmd+Shift+Up or Down: move the node up or down (task 4.5)."""
-    ctrl = Qt.KeyboardModifier.ControlModifier
-    shift = Qt.KeyboardModifier.ShiftModifier
-    mods = event.modifiers() & ~Qt.KeyboardModifier.KeypadModifier
-    return event.key() in (Qt.Key.Key_Up, Qt.Key.Key_Down) and mods == ctrl | shift
+    """Move up or Move down's keys (Ctrl/Cmd+Shift+Up or Down unless recorded)."""
+    return matches("move_up", event) or matches("move_down", event)
 
 
 class InlineEditor(QTextEdit):
@@ -217,7 +206,7 @@ class InlineEditor(QTextEdit):
     def event(self, event: QEvent) -> bool:
         # Claim the note's own keys before window shortcuts (or the text box) see them.
         if event.type() == QEvent.Type.ShortcutOverride and isinstance(event, QKeyEvent):
-            if any(event.matches(key) for key in _NOTE_KEYS) or is_redo(event):
+            if any(matches(name, event) for name in _NOTE_KEYS):
                 event.accept()
                 return True
             if is_move_key(event):
@@ -235,9 +224,9 @@ class InlineEditor(QTextEdit):
         host = self._host
         if is_redo(event):
             host.redo()
-        elif event.matches(QKeySequence.StandardKey.Undo):
+        elif matches("undo", event):
             host.undo()
-        elif event.matches(QKeySequence.StandardKey.Save):
+        elif matches("save", event):
             host.save()
         elif not self._edit_key(event, node_id):
             super().keyPressEvent(event)

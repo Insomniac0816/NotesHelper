@@ -6,7 +6,8 @@ buttons inside it. Around the text, also painted:
 - a chevron left of the text, for a node with children: shown on hover or focus, and
   always while the node is collapsed;
 - the ``[+N]`` badge after the text of a collapsed node: how many nodes it hides;
-- the ``p. 14`` page tag at the right, on hover or focus, for a node with a source page;
+- the ``p. 14`` page tag at the right, for a node with a source page: on hover or focus,
+  always, or never, as the Page tags setting says (``TagMode``);
 - search matches (task 3.3): a soft background behind each, a strong one behind the current,
   and a tint with an accent bar at the left across the whole row holding the current one.
 
@@ -47,7 +48,6 @@ from PySide6.QtGui import (
     QFontMetricsF,
     QImageReader,
     QKeyEvent,
-    QKeySequence,
     QMouseEvent,
     QPainter,
     QPainterPath,
@@ -62,6 +62,7 @@ from PySide6.QtWidgets import QApplication, QSizePolicy, QWidget
 
 from notes_helper.core.model import Node, TreeNode
 from notes_helper.core.toolbar import size_scale
+from notes_helper.ui.shortcuts import keys, tip_keys
 from notes_helper.ui.theme import ThemeTokens, current_tokens
 
 GUTTER: Final = 18  # room left of the text for the chevron
@@ -70,12 +71,14 @@ TAG_SPACE: Final = 56  # room kept right of the text for the page tag
 TAG_FONT_PX: Final = 12
 IMAGE_MAX_HEIGHT: Final = 360
 IMAGE_GAP: Final = 8  # between a picture and its caption
-LEADING: Final = 0.3  # extra space between lines of text, times the font size
+LEADING: Final = 0.3  # extra space between lines of text, times the font size: Comfortable
+COMPACT_LEADING: Final = 0.12  # the Compact line spacing
 MATCH_BAR_WIDTH: Final = 3.0  # the accent bar left of the row holding the current match
 HANDLE_SPACE: Final = 16  # edit mode: room left of the chevron for the drag handle
 EDIT_PAD_X: Final = 10  # edit mode: between the dashed outline and the text
-MOVE_UP_KEYS: Final = ("Ctrl+Shift+Up",)  # Cmd on macOS: the drag handle's keyboard twin
-MOVE_DOWN_KEYS: Final = ("Ctrl+Shift+Down",)
+MOVE_UP_KEYS: Final = keys("move_up")  # Cmd on macOS: the drag handle's keyboard twin
+MOVE_DOWN_KEYS: Final = keys("move_down")
+PICTURE_MISSING_TEXT: Final = "Picture missing"
 EDIT_PAD_Y: Final = 5  # edit mode: extra room above and below the text
 CHANGED_BAR_WIDTH: Final = 3.0  # edit mode: the bar marking a node changed since Save
 BAND_OVERRUN: Final = 12.0  # edit mode: how far a block band runs past a row edge it joins at
@@ -115,6 +118,14 @@ def badge_text(count: int) -> str:
 
 def page_tag_text(page: int) -> str:
     return f"p. {page}"
+
+
+class TagMode(StrEnum):
+    """When a row shows its page tag (the Page tags setting)."""
+
+    HOVER = "hover"  # on hover or focus
+    ALWAYS = "always"
+    NEVER = "never"  # Enter still opens the page
 
 
 class Outline(StrEnum):
@@ -160,8 +171,9 @@ class RowHost(Protocol):
     def select_row(self, row: NodeRow, mode: SelectMode) -> None:
         """Edit mode: Ctrl/Cmd+click (``toggle``) or Shift+click (``range``) on a row."""
 
-    def clear_selection(self) -> None:
-        """Edit mode: Escape on a row."""
+    def escape_row(self, row: NodeRow) -> None:
+        """Edit mode: Escape on a row (not typing in it). It clears the selection; with
+        nothing selected it may take the focus off the rows (see ``NoteView``)."""
 
     def extend_focus(self, row: NodeRow, step: int) -> None:
         """Edit mode: Shift+Up/Down, the keyboard's Shift+click on the next row."""
@@ -184,10 +196,7 @@ class RowHost(Protocol):
 
 def handle_tip() -> str:
     """The drag handle's tooltip, naming the keys that move a node without the mouse."""
-    native = QKeySequence.SequenceFormat.NativeText
-    up = QKeySequence(MOVE_UP_KEYS[0]).toString(native)
-    down = QKeySequence(MOVE_DOWN_KEYS[0]).toString(native)
-    return f"Drag to move. {up} / {down} moves up or down."
+    return f"Drag to move. {tip_keys('move_up')} / {tip_keys('move_down')} moves up or down."
 
 
 def layout_text(text: str) -> str:
@@ -208,9 +217,13 @@ class NodeRow(QWidget):
         show_page: bool = True,
         editing: bool = False,
         handles: bool = True,
+        tags: TagMode = TagMode.HOVER,
+        leading: float = LEADING,
         parent: QWidget | None = None,
     ) -> None:
         super().__init__(parent)
+        self._tags = tags
+        self._leading = leading
         self._editing = editing
         self._handles = handles
         self._editor_active = False  # an inline editor covers the text
@@ -368,7 +381,37 @@ class NodeRow(QWidget):
         return "" if page is None else page_tag_text(page)
 
     def tag_visible(self) -> bool:
-        return bool(self.page_tag()) and (self._hover or self.hasFocus())
+        if self._tags is TagMode.NEVER or not self.page_tag():
+            return False
+        return self._tags is TagMode.ALWAYS or self._hover or self.hasFocus()
+
+    @property
+    def tag_mode(self) -> TagMode:
+        return self._tags
+
+    def set_tag_mode(self, mode: TagMode) -> None:
+        if mode is not self._tags:
+            self._tags = mode
+            self._forget_layout()
+            self.updateGeometry()
+            self.update()
+
+    @property
+    def line_spacing(self) -> float:
+        """Extra space between lines, times the font size."""
+        return self._leading
+
+    def set_line_spacing(self, leading: float) -> None:
+        if leading != self._leading:
+            self._leading = leading
+            self._forget_layout()
+            self.updateGeometry()
+            self.update()
+
+    def restyle(self) -> None:
+        """The theme changed: lay the text out again in the new colours."""
+        self._forget_layout()
+        self.update()
 
     def chevron_visible(self) -> bool:
         return self.has_children and (self._collapsed or self._hover or self.hasFocus())
@@ -452,7 +495,7 @@ class NodeRow(QWidget):
         return self._indent + self._handle_space() + GUTTER + (EDIT_PAD_X if self._editing else 0)
 
     def _text_width(self, width: int) -> float:
-        right = TAG_SPACE if self.page is not None else 8
+        right = TAG_SPACE if self.page is not None and self._tags is not TagMode.NEVER else 8
         if self._editing:
             right += EDIT_PAD_X
         return max(float(width - self._text_left() - right), 40.0)
@@ -504,7 +547,7 @@ class NodeRow(QWidget):
     @property
     def leading(self) -> int:
         """Extra space between lines of text, in pixels."""
-        return round(self._font.pixelSize() * LEADING)
+        return round(self._font.pixelSize() * self._leading)
 
     def text_colour(self) -> QColor:
         return self._text_colour()
@@ -530,7 +573,7 @@ class NodeRow(QWidget):
             layout.setFormats([span])
         if self._kind is RowKind.CHIP:
             width -= 2 * CHIP_PAD_X
-        leading = round(self._font.pixelSize() * LEADING)
+        leading = round(self._font.pixelSize() * self._leading)
         y = 0.0
         layout.beginLayout()
         while True:
@@ -582,7 +625,7 @@ class NodeRow(QWidget):
         height = layout.lineAt(0).height() if layout.lineCount() else 20.0
         if self._kind is RowKind.CHIP:
             top += CHIP_PAD_Y
-        leading = round(self._font.pixelSize() * LEADING)
+        leading = round(self._font.pixelSize() * self._leading)
         return QRectF(0, top + leading / 2, self.width(), height)
 
     def chevron_rect(self) -> QRectF:
@@ -944,7 +987,7 @@ class NodeRow(QWidget):
         if self._editing and key in (Qt.Key.Key_Return, Qt.Key.Key_Enter, Qt.Key.Key_F2):
             self._host.edit_row(self, None)
         elif self._editing and key == Qt.Key.Key_Escape:
-            self._host.clear_selection()
+            self._host.escape_row(self)
         elif key == Qt.Key.Key_Space and self.has_children:
             self._host.toggle(self.node_id)
         elif key == Qt.Key.Key_Left:
@@ -991,6 +1034,8 @@ class ImageRow(NodeRow):
         show_page: bool = True,
         editing: bool = False,
         handles: bool = True,
+        tags: TagMode = TagMode.HOVER,
+        leading: float = LEADING,
         parent: QWidget | None = None,
     ) -> None:
         self._file = image_file
@@ -1007,6 +1052,8 @@ class ImageRow(NodeRow):
             show_page=show_page,
             editing=editing,
             handles=handles,
+            tags=tags,
+            leading=leading,
             parent=parent,
         )
 
@@ -1058,7 +1105,7 @@ class ImageRow(NodeRow):
             painter.setBrush(Qt.BrushStyle.NoBrush)
             painter.drawRoundedRect(target, 8, 8)
             painter.setPen(QColor(tokens.text_muted))
-            painter.drawText(target, Qt.AlignmentFlag.AlignCenter, "Picture not found")
+            painter.drawText(target, Qt.AlignmentFlag.AlignCenter, PICTURE_MISSING_TEXT)
         if self._shows_caption():
             self._paint_text(painter, top + size.height() + IMAGE_GAP)
 

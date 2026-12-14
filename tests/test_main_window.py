@@ -76,7 +76,8 @@ def test_rail_switches_between_notebooks_and_settings(
     assert rail is not None
     QTest.mouseClick(rail.button(SETTINGS), Qt.MouseButton.LeftButton)
     page = window.current_page()
-    assert page is not None and page.objectName() == "settingsPlaceholder"
+    assert page is window.settings_screen and page is not None
+    assert page.objectName() == "settingsScreen"
     QTest.mouseClick(rail.button(NOTEBOOKS), Qt.MouseButton.LeftButton)
     assert window.current_page() is window.notebooks_screen
 

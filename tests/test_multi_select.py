@@ -23,6 +23,7 @@ from notes_helper.ui.editor.note_editor import NoteEditor
 from notes_helper.ui.editor.toolbar import selected_text
 from notes_helper.ui.reader.node_row import NodeRow, Outline
 from notes_helper.ui.reader.state import SELECT_BLOCKS_SETTING
+from notes_helper.ui.settings.store import CONFIRM_DELETE
 from notes_helper.ui.theme import DARK, LIGHT, ThemeTokens
 from test_reader_screen import Setup, _lecture, _open, _reader
 
@@ -152,6 +153,7 @@ def test_shift_arrows_extend_the_selection(setup: Setup) -> None:
 
 
 def test_selecting_a_parent_moves_its_children_but_restyles_it_alone(setup: Setup) -> None:
+    setup.settings.setValue(CONFIRM_DELETE.key, False)  # Drop block acts at once
     ids, editor = _start(setup)
     bar = setup.reader.toolbar
     _click(setup, ids[LINE])

@@ -25,6 +25,7 @@ from notes_helper.db import Repository, connect
 from notes_helper.ui.editor.note_editor import NoteEditor
 from notes_helper.ui.editor.toolbar import EditToolbar, selected_text
 from notes_helper.ui.reader.node_row import note_colour
+from notes_helper.ui.settings.store import CONFIRM_DELETE
 from notes_helper.ui.theme import DARK, LIGHT
 from test_reader_screen import Setup, _lecture, _open, _reader
 
@@ -123,6 +124,7 @@ def test_white_swatch_stays_legible_in_light(setup: Setup) -> None:
 
 
 def test_indent_outdent_insert_and_delete_act_on_the_selection(setup: Setup) -> None:
+    setup.settings.setValue(CONFIRM_DELETE.key, False)  # Remove line and Drop block act at once
     ids, editor = _start(setup)
     bar = setup.reader.toolbar
     _select(setup, ids[CACHE])

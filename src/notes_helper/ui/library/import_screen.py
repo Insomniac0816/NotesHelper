@@ -1,6 +1,10 @@
 """Import screen: choose or drop a PDF, choose the notebook, watch the PDF being read.
 
-Reading ends in a draft for the review screen (``drafted``); nothing is saved here."""
+Reading ends in a draft for the review screen (``drafted``); nothing is saved here.
+
+With ``AppSettings`` (task 5.2) the import follows the cleanup toggles (an item type that is
+off stays in the note, still listed for review) and ``choose_default_notebook()`` picks the
+default notebook for imports, or leaves the notebook unchosen ("Ask each time")."""
 
 from __future__ import annotations
 
@@ -24,16 +28,17 @@ from PySide6.QtWidgets import (
 
 from notes_helper.db import Repository
 from notes_helper.importer.pipeline import ImportDraft, ImportOutcome, read_pdf
-from notes_helper.ui.icons import icon
 from notes_helper.ui.library.import_worker import (
     PendingImport,
     ReadFunction,
     WorkerRunner,
     read_task,
 )
-from notes_helper.ui.theme import current_tokens
+from notes_helper.ui.settings.store import AppSettings
+from notes_helper.ui.themed import set_icon
 
 NEW_NOTEBOOK_LABEL: Final = "New notebook…"
+CHOOSE_NOTEBOOK_TEXT: Final = "Choose a notebook"
 NOT_A_PDF_MESSAGE: Final = "Only PDF files can be imported. Choose a file that ends in .pdf."
 CANCELLED_MESSAGE: Final = "Import cancelled. Nothing was saved."
 NOT_SAVED_MESSAGE: Final = "The note was not saved. Import the PDF again to review it again."
@@ -114,9 +119,11 @@ class ImportScreen(QWidget):
         parent: QWidget | None = None,
         *,
         read_fn: ReadFunction = read_pdf,
+        prefs: AppSettings | None = None,
     ) -> None:
         super().__init__(parent)
         self.setObjectName("importScreen")
+        self._prefs = prefs
         self._repo = repo
         self._db_path = db_path
         self._library_dir = library_dir
@@ -159,6 +166,7 @@ class ImportScreen(QWidget):
         notebook_label = QLabel("Notebook")
         self.notebook_combo = QComboBox()
         self.notebook_combo.setMinimumWidth(240)
+        self.notebook_combo.setPlaceholderText(CHOOSE_NOTEBOOK_TEXT)
         self.notebook_combo.currentIndexChanged.connect(self._update_controls)
         self.notebook_name = QLineEdit()
         self.notebook_name.setPlaceholderText("Name of the new notebook")
@@ -211,7 +219,7 @@ class ImportScreen(QWidget):
 
         self.back_button = QToolButton()
         self.back_button.setProperty("role", "iconRound")
-        self.back_button.setIcon(icon("back", current_tokens().text))
+        set_icon(self.back_button, "back", "text")
         self.back_button.setIconSize(QSize(22, 22))
         self.back_button.setFixedSize(48, 48)
         self.back_button.setToolTip("Back")
@@ -243,6 +251,13 @@ class ImportScreen(QWidget):
     def is_importing(self) -> bool:
         return self._runner.busy
 
+    @property
+    def prefs(self) -> AppSettings | None:
+        return self._prefs
+
+    def set_prefs(self, prefs: AppSettings) -> None:
+        self._prefs = prefs
+
     def set_back_visible(self, visible: bool) -> None:
         self.back_button.setVisible(visible)
 
@@ -267,8 +282,21 @@ class ImportScreen(QWidget):
         self.refresh_notebooks()
         self._set_status(NOT_SAVED_MESSAGE, error=False)
 
+    def choose_default_notebook(self) -> None:
+        """Choose the default notebook for imports (a setting), or none, so the student
+        picks one ("Ask each time"). Not during an import."""
+        if self.is_importing() or self._prefs is None:
+            return
+        default = self._prefs.default_notebook()
+        self.refresh_notebooks(select_id=default)
+        if default is None or self._selected_notebook_id() != default:
+            self.notebook_combo.setCurrentIndex(-1)
+            self._update_controls()
+
     def refresh_notebooks(self, select_id: int | None = None) -> None:
         """Reload the notebook list; keep the selection, or select ``select_id``."""
+        unchosen = select_id is None and self.notebook_combo.currentIndex() < 0
+        unchosen = unchosen and self.notebook_combo.count() > 0
         current = select_id if select_id is not None else self._selected_notebook_id()
         self.notebook_combo.blockSignals(True)
         self.notebook_combo.clear()
@@ -276,7 +304,7 @@ class ImportScreen(QWidget):
             self.notebook_combo.addItem(notebook.name, notebook.id)
         self.notebook_combo.addItem(NEW_NOTEBOOK_LABEL, None)
         index = self.notebook_combo.findData(current) if current is not None else -1
-        self.notebook_combo.setCurrentIndex(index if index >= 0 else 0)
+        self.notebook_combo.setCurrentIndex(-1 if unchosen else index if index >= 0 else 0)
         self.notebook_combo.blockSignals(False)
         self._update_controls()
 
@@ -316,7 +344,8 @@ class ImportScreen(QWidget):
         self.stage_label.setText("Opening the PDF")
         self.cancel_button.setEnabled(True)
         self._show_progress(True)
-        self._runner.start(read_task(self._pdf, self._library_dir, self._read_fn))
+        keep = self._prefs.removed_kept() if self._prefs is not None else frozenset()
+        self._runner.start(read_task(self._pdf, self._library_dir, self._read_fn, keep))
         self._update_controls()
 
     @Slot()
@@ -366,7 +395,10 @@ class ImportScreen(QWidget):
         return data if isinstance(data, int) else None
 
     def _chosen_notebook(self) -> int | str | None:
-        """The notebook's id, the new notebook's name, or None if no name is given."""
+        """The notebook's id, the new notebook's name, or None if none is chosen or no
+        name is given."""
+        if self.notebook_combo.currentIndex() < 0:
+            return None
         selected = self._selected_notebook_id()
         if selected is not None:
             return selected
@@ -387,7 +419,8 @@ class ImportScreen(QWidget):
     @Slot()
     def _update_controls(self) -> None:
         busy = self.is_importing()
-        new = self._selected_notebook_id() is None
+        chosen = self.notebook_combo.currentIndex() >= 0
+        new = chosen and self._selected_notebook_id() is None
         self.notebook_name.setVisible(new)
         for widget in (
             self.choose_button,

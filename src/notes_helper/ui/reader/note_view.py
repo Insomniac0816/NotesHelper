@@ -24,11 +24,19 @@ saved note are marked (``set_changed_ids``); a collapsed row is marked when it h
 The selection (task 4.3) is kept here: a plain click or an arrow key selects the row it
 lands on; Ctrl/Cmd+click adds or removes a row and Shift+click (or Shift+Up/Down) selects
 the range of rows shown between the anchor and the clicked row. Escape on a row clears
-it. A rebuild keeps the selected nodes that are still there. With ``select_blocks`` on
-(the default; the "Select whole blocks" setting turns it off), a selected node's rows
-shown below it are tinted with it as one block; what is selected, and what each toolbar
-action acts on, stays the same. When reading, the same setting draws the focus ring of a
-clicked row around its whole block, so a heading frames its subtopics.
+it; with nothing selected and ``escape_leaves_rows`` on (a setting, off by default), Escape
+takes the focus off the rows onto the page, so no row shows a ring. Up or Down on the page
+then goes back to the row it left. A rebuild keeps the selected nodes that are still
+there. With ``select_blocks`` on (the default; the "Select whole blocks" setting turns it
+off), a selected node's rows shown below it are tinted with it as one block; what is
+selected, and what each toolbar action acts on, stays the same. When reading, the same
+setting draws the focus ring of a clicked row around its whole block, so a heading frames
+its subtopics.
+
+Reading layout (task 5.2 settings): ``set_reader_width(narrow=True)`` caps the page width
+(``NARROW_WIDTH``) and centres it, so lines stay easy to read on a wide window;
+``set_line_spacing`` and ``set_tag_mode`` pass the Line spacing and Page tags settings to
+every row. All take effect at once.
 
 Dragging (task 4.5): a row's drag handle drags the row, or the whole selection if the row
 is selected. Over the top quarter of a row the drop goes before it, over the bottom
@@ -54,6 +62,7 @@ from PySide6.QtCore import QPoint, QPointF, QRect, QRectF, Qt, QTimer, Signal, S
 from PySide6.QtGui import (
     QColor,
     QFocusEvent,
+    QKeyEvent,
     QPainter,
     QPaintEvent,
     QPen,
@@ -76,10 +85,12 @@ from notes_helper.ui.editor.inline_editor import EditorHost, InlineEditor
 from notes_helper.ui.reader.node_row import (
     GUTTER,
     INDENT_STEP,
+    LEADING,
     ImageRow,
     NodeRow,
     RowKind,
     SelectMode,
+    TagMode,
 )
 from notes_helper.ui.theme import current_tokens
 
@@ -95,6 +106,7 @@ DRAG_SCROLL_MAX: Final = 24  # px per tick with the pointer at (or past) the edg
 DRAG_SCROLL_MS: Final = 16
 DROP_LINE_WIDTH: Final = 2.0
 DROP_DOT: Final = 3.0  # radius of the dot at the start of the drop line
+NARROW_WIDTH: Final = 760  # the page's widest with Reader width set to Narrow
 
 
 def drag_scroll_step(y: int, height: int) -> int:
@@ -235,6 +247,7 @@ class NoteView(QScrollArea):
         self._collapsed: set[int] = set()
         self._hidden: set[int] = set()
         self._current: NodeRow | None = None
+        self._left_row: NodeRow | None = None  # the row Escape took the focus off
         self._selection = Selection()
         self._selecting = False  # the current row moves without resetting the selection
         self._select_blocks = True  # tint or frame a node's whole block, not its row alone
@@ -249,6 +262,10 @@ class NoteView(QScrollArea):
         self._built = False
         self._image_path: Callable[[str], Path] = Path
         self._text_size, self._show_pages = 16, False
+        self._tags = TagMode.HOVER
+        self._leading = LEADING
+        self._narrow = False
+        self.escape_leaves_rows = False  # the third Escape takes the focus off the rows
         self._editing = False
         self._handles = True
         self._editor: InlineEditor | None = None
@@ -317,14 +334,17 @@ class NoteView(QScrollArea):
         content = QWidget()
         content.setObjectName("noteContent")
         page = QVBoxLayout(content)
-        page.setContentsMargins(PAGE_MARGIN_X, PAGE_MARGIN_Y, PAGE_MARGIN_X + 8, PAGE_MARGIN_Y)
+        side = self._side_margin(self.viewport().width())
+        page.setContentsMargins(
+            PAGE_MARGIN_X + side, PAGE_MARGIN_Y, PAGE_MARGIN_X + 8 + side, PAGE_MARGIN_Y
+        )
         page.setSpacing(CARD_GAP)
         self._page_layout = page
         # Rows and cards start at the width they will have (Qt's default is 640), so each
         # is laid out once. The page goes into the scroll area last, which shows it and all
         # its rows in one go.
         content.resize(self.viewport().width(), self.viewport().height())
-        self._card_width = max(content.width() - 2 * PAGE_MARGIN_X - 8, 100)
+        self._card_width = max(content.width() - 2 * PAGE_MARGIN_X - 8 - 2 * side, 100)
         for top in self._forest:
             self._place(top, None, page, None, 0)
         page.addStretch(1)
@@ -367,6 +387,8 @@ class NoteView(QScrollArea):
                 show_page=self._show_pages,
                 editing=self._editing,
                 handles=self._handles,
+                tags=self._tags,
+                leading=self._leading,
             )
         return NodeRow(
             item,
@@ -377,6 +399,8 @@ class NoteView(QScrollArea):
             show_page=self._show_pages,
             editing=self._editing,
             handles=self._handles,
+            tags=self._tags,
+            leading=self._leading,
         )
 
     def _place(
@@ -424,8 +448,67 @@ class NoteView(QScrollArea):
         self._text_size = size
         for row in self._rows:
             row.set_text_size(size)
+        self._relayout()
+
+    @property
+    def text_size(self) -> int:
+        return self._text_size
+
+    @property
+    def tag_mode(self) -> TagMode:
+        return self._tags
+
+    def set_tag_mode(self, mode: TagMode) -> None:
+        self._tags = mode
+        for row in self._rows:
+            row.set_tag_mode(mode)
+        self._relayout()
+
+    @property
+    def line_spacing(self) -> float:
+        return self._leading
+
+    def set_line_spacing(self, leading: float) -> None:
+        self._leading = leading
+        for row in self._rows:
+            row.set_line_spacing(leading)
+        self._relayout()
+
+    @property
+    def narrow(self) -> bool:
+        return self._narrow
+
+    def set_reader_width(self, *, narrow: bool) -> None:
+        if narrow != self._narrow:
+            self._narrow = narrow
+            self._relayout()
+
+    def page_width(self) -> int:
+        """How wide the page's rows and cards are laid out, gutters included."""
+        layout = self._page_layout
+        if layout is None or self._content is None:
+            return 0
+        margins = layout.contentsMargins()
+        return self._content.width() - margins.left() - margins.right()
+
+    def restyle(self) -> None:
+        """The theme changed: draw every row again in its colours."""
+        for row in self._rows:
+            row.restyle()
+        self.viewport().update()
+
+    def _side_margin(self, width: int) -> int:
+        """Extra room each side of the page, so a Narrow page is centred."""
+        if not self._narrow:
+            return 0
+        return max((width - NARROW_WIDTH) // 2, 0)
+
+    def _relayout(self) -> None:
+        anchor = self._anchor() if self._built and self.isVisible() else None
         self._settle()
         self.sync_editor()
+        if anchor is not None:
+            self.scroll_to(*anchor)
 
     # Edit mode
 
@@ -641,10 +724,18 @@ class NoteView(QScrollArea):
         content = self._content
         if content is None:
             return
+        width = self.viewport().width()
+        page = self._page_layout
+        if page is not None:
+            side = self._side_margin(width)
+            margins = page.contentsMargins()
+            if margins.left() != PAGE_MARGIN_X + side:
+                page.setContentsMargins(
+                    PAGE_MARGIN_X + side, PAGE_MARGIN_Y, PAGE_MARGIN_X + 8 + side, PAGE_MARGIN_Y
+                )
         layout = content.layout()
         if layout is not None:
             layout.activate()
-        width = self.viewport().width()
         content.resize(width, max(content.heightForWidth(width), self.viewport().height()))
 
     # Reading
@@ -971,8 +1062,32 @@ class NoteView(QScrollArea):
         self.select_row(target, SelectMode.RANGE)
 
     def clear_selection(self) -> None:
-        """RowHost: Escape on a row."""
         self._set_selection(Selection())
+
+    def escape_row(self, row: NodeRow) -> None:
+        """RowHost: Escape on a row. The first clears the selection and keeps the focus
+        (and its ring) on the row. With nothing selected and ``escape_leaves_rows`` on,
+        the next takes the focus off the rows, onto the page."""
+        if self._selection.ids or not self.escape_leaves_rows:
+            self.clear_selection()
+            return
+        self._left_row = row
+        self.setFocus(Qt.FocusReason.OtherFocusReason)
+
+    def keyPressEvent(self, event: QKeyEvent) -> None:  # noqa: N802 (Qt name)
+        """In edit mode, Up or Down on the page (after Escape left the rows) goes back to
+        the row left, or the first one in view."""
+        mods = event.modifiers() & ~Qt.KeyboardModifier.KeypadModifier
+        if self._editing and not mods and event.key() in (Qt.Key.Key_Up, Qt.Key.Key_Down):
+            row = self._left_row if self._left_row in self._rows else self._current
+            if row is None or row.node_id in self._hidden or row not in self._rows:
+                row = self.row_at_top()
+            if row is not None:
+                self._left_row = None
+                self.focus_row(row)
+                event.accept()
+                return
+        super().keyPressEvent(event)
 
     def _focus_keeping_selection(self, row: NodeRow) -> None:
         self._selecting = True

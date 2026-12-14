@@ -101,6 +101,14 @@ class Review:
             self._rebuild()
         return self.node_for(removed.item)
 
+    def restore_all(self, items: Iterable[Removed]) -> None:
+        """Restore every one of ``items`` at once (one rebuild): the import's cleanup
+        toggles that are off keep those items, still listed so they can be removed again."""
+        new = {id(r.item) for r in items} - self._restored
+        if new:
+            self._restored |= new
+            self._rebuild()
+
     def remove_again(self, removed: Removed) -> None:
         """Undo ``restore(removed)``."""
         if id(removed.item) in self._restored:

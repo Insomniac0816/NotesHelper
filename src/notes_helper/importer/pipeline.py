@@ -27,7 +27,7 @@ from __future__ import annotations
 import contextlib
 import shutil
 import tempfile
-from collections.abc import Callable, Iterator
+from collections.abc import Callable, Collection, Iterator
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Final, Literal
@@ -37,6 +37,7 @@ import pypdfium2.raw as raw
 
 from notes_helper.core.model import Note
 from notes_helper.db.files import NOTES_DIR
+from notes_helper.db.files import STAGING_DIR as STAGING_DIR  # re-exported
 from notes_helper.db.repository import Repository
 from notes_helper.importer.build import DraftNode
 from notes_helper.importer.clean import clean
@@ -49,7 +50,6 @@ ImportProgress = Callable[[Stage, int, int], None]
 """``progress(stage, done, total)``: pages read so far, or nodes saved so far.
 ``read_pdf()`` reports reading, cleaning and building; ``save_draft()`` reports saving."""
 
-STAGING_DIR: Final = ".importing"
 SOURCE_PDF_NAME: Final = "source.pdf"
 IMAGES_DIR_NAME: Final = "images"
 SAVE_REPORT_EVERY: Final = 25  # nodes saved between two "saving" progress reports
@@ -133,9 +133,14 @@ def read_pdf(
     *,
     progress: ImportProgress | None = None,
     is_cancelled: Callable[[], bool] | None = None,
+    keep: Collection[str] = (),
 ) -> ImportDraft:
     """Extract, clean and build ``pdf_path`` into a draft for review. Nothing is saved:
     only the draft's pictures are written, to a staging folder in ``library_dir``.
+
+    ``keep`` names removal reasons (``RemovedReason``: "watermark", "header", ...) whose
+    items stay in the note, as if restored: still listed on the review screen, so they can
+    be removed again (the import's cleanup settings, task 5.2).
 
     ``is_cancelled`` is asked between pages and steps; once it returns True reading stops
     and raises ``ImportCancelledError``. Raises ``PdfImportError`` with a friendly message
@@ -150,7 +155,7 @@ def read_pdf(
     staging_root.mkdir(parents=True, exist_ok=True)
     staging = Path(tempfile.mkdtemp(prefix="import-", dir=staging_root))
     try:
-        review, pages = _read(pdf_path, staging / IMAGES_DIR_NAME, report, check)
+        review, pages = _read(pdf_path, staging / IMAGES_DIR_NAME, report, check, keep)
     except BaseException:
         shutil.rmtree(staging, ignore_errors=True)
         _remove_if_empty(staging_root)
@@ -192,6 +197,7 @@ def _read(
     image_dir: Path,
     report: ImportProgress,
     check: Callable[[], None],
+    keep: Collection[str] = (),
 ) -> tuple[Review, int]:
     def on_page(done: int, total: int) -> None:
         report("reading", done, total)
@@ -214,6 +220,8 @@ def _read(
     report("building", 0, 1)
     check()
     review = Review(extracted, cleaned)
+    if keep:
+        review.restore_all(r for r in review.removed if r.reason in keep)
     if not review.nodes:
         raise PdfImportError(EMPTY_MESSAGE)
     check()

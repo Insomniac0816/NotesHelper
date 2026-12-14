@@ -10,20 +10,17 @@ from PySide6.QtCore import QSettings, QStandardPaths
 from PySide6.QtWidgets import QApplication
 
 from notes_helper.db import Repository, connect
+from notes_helper.db.files import remove_leftovers
 from notes_helper.ui.library.import_screen import ImportScreen
 from notes_helper.ui.library.notebooks_screen import NotebooksScreen
 from notes_helper.ui.main_window import APP_TITLE, MainWindow
-from notes_helper.ui.theme import DARK, ThemeTokens, build_qss, set_current_tokens
+from notes_helper.ui.settings.store import AppSettings
+from notes_helper.ui.themed import apply_theme
+
+__all__ = ["apply_theme", "library_dir", "run"]
 
 DATABASE_NAME = "library.db"
 SETTINGS_NAME = "settings.ini"
-
-
-def apply_theme(app: QApplication, tokens: ThemeTokens = DARK) -> None:
-    """Style the whole application from ``tokens``."""
-    set_current_tokens(tokens)  # for widgets that paint colours themselves
-    app.setStyle("Fusion")  # same base look on macOS and Windows; QSS sits on top
-    app.setStyleSheet(build_qss(tokens))
 
 
 def library_dir() -> Path:
@@ -44,12 +41,16 @@ def run(argv: Sequence[str] | None = None) -> int:
     conn = connect(db_path)
     try:
         repo = Repository(conn)
+        remove_leftovers(repo, folder)  # folders a failed delete or import left behind
         # Settings live in the data folder with the library, so a backup holds both.
         settings = QSettings(str(folder / SETTINGS_NAME), QSettings.Format.IniFormat)
+        prefs = AppSettings(settings)
         window = MainWindow(
-            ImportScreen(repo, db_path, folder),
+            ImportScreen(repo, db_path, folder, prefs=prefs),
             notebooks_screen=NotebooksScreen(repo, folder, settings=settings),
+            prefs=prefs,
         )
+        window.apply_app_settings()
         window.show()
         return app.exec()
     finally:

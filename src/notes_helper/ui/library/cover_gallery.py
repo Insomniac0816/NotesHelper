@@ -104,43 +104,20 @@ class CoverGallery:
         """Copy ``source`` into the gallery (or find it there already) and return it.
         Raises ``CoverImageError`` if it cannot be a cover; nothing changes then.
         """
-        try:
-            data = source.read_bytes()
-        except OSError as error:
-            raise CoverImageError(UNREADABLE_MESSAGE) from error
+        data = read_picture(source)
         digest = hashlib.sha256(data).hexdigest()
         found = self._repo.find_cover_image(digest)
         if found is not None and self.path(found.file_name).is_file():
             return found
-        if looks_like_video(data, source.name):
-            raise CoverImageError(VIDEO_MESSAGE)
-        reader = QImageReader(str(source))
-        reader.setDecideFormatFromContent(True)
-        reader.setAutoTransform(True)  # honour the camera's rotation
-        kind = bytes(reader.format().data()).decode("ascii", "replace").lower()
-        animated = kind in ("gif", "webp") and reader.supportsAnimation()
-        animated = animated and reader.imageCount() != 1  # 0: the reader cannot tell
-        image = reader.read()
-        if image.isNull():
-            raise CoverImageError(UNREADABLE_MESSAGE)
-        self._dir.mkdir(parents=True, exist_ok=True)
-        if animated:
-            if len(data) > self._max_animated:
-                raise CoverImageError(too_big_message(self._max_animated))
-            file_name = f"{digest[:24]}.{kind}"
-            target = self.path(file_name)
-            try:
-                target.write_bytes(data)
-            except OSError as error:
-                target.unlink(missing_ok=True)
-                raise CoverImageError(UNREADABLE_MESSAGE) from error
-        else:
-            png = image.hasAlphaChannel()
-            file_name = f"{digest[:24]}.{'png' if png else 'jpg'}"
-            target = self.path(file_name)
-            if not _save(_scaled_down(image), target, png):
-                target.unlink(missing_ok=True)
-                raise CoverImageError(UNREADABLE_MESSAGE)
+        file_name = store_picture(
+            data,
+            source,
+            self._dir,
+            digest,
+            max_side=MAX_SIDE,
+            max_animated_bytes=self._max_animated,
+            video_message=VIDEO_MESSAGE,
+        )
         try:
             if found is not None:
                 # Its file had gone missing: the new copy (same content, so same name)
@@ -148,7 +125,7 @@ class CoverGallery:
                 return found
             return self._repo.add_cover_image(file_name, digest)
         except BaseException:
-            target.unlink(missing_ok=True)
+            self.path(file_name).unlink(missing_ok=True)
             raise
 
     def remove(self, file_name: str) -> None:
@@ -158,12 +135,67 @@ class CoverGallery:
         self.path(file_name).unlink(missing_ok=True)
 
 
-def _scaled_down(image: QImage) -> QImage:
-    if max(image.width(), image.height()) <= MAX_SIDE:
+def read_picture(source: Path) -> bytes:
+    """The file's bytes, or ``CoverImageError`` if it cannot be read."""
+    try:
+        return source.read_bytes()
+    except OSError as error:
+        raise CoverImageError(UNREADABLE_MESSAGE) from error
+
+
+def store_picture(
+    data: bytes,
+    source: Path,
+    folder: Path,
+    digest: str,
+    *,
+    max_side: int,
+    max_animated_bytes: int,
+    video_message: str,
+) -> str:
+    """Write the app's copy of a picture (``data``, read from ``source``) into ``folder``
+    and return its file name, ``<hash>.<ext>``. A still is scaled down to at most
+    ``max_side`` pixels on the long side and saved as PNG or JPEG; an animated GIF or WebP
+    is kept as it is, up to ``max_animated_bytes``. Raises ``CoverImageError`` with a
+    message for the student (``video_message`` for a video); nothing is left then."""
+    if looks_like_video(data, source.name):
+        raise CoverImageError(video_message)
+    reader = QImageReader(str(source))
+    reader.setDecideFormatFromContent(True)
+    reader.setAutoTransform(True)  # honour the camera's rotation
+    kind = bytes(reader.format().data()).decode("ascii", "replace").lower()
+    animated = kind in ("gif", "webp") and reader.supportsAnimation()
+    animated = animated and reader.imageCount() != 1  # 0: the reader cannot tell
+    image = reader.read()
+    if image.isNull():
+        raise CoverImageError(UNREADABLE_MESSAGE)
+    folder.mkdir(parents=True, exist_ok=True)
+    if animated:
+        if len(data) > max_animated_bytes:
+            raise CoverImageError(too_big_message(max_animated_bytes))
+        file_name = f"{digest[:24]}.{kind}"
+        target = folder / file_name
+        try:
+            target.write_bytes(data)
+        except OSError as error:
+            target.unlink(missing_ok=True)
+            raise CoverImageError(UNREADABLE_MESSAGE) from error
+        return file_name
+    png = image.hasAlphaChannel()
+    file_name = f"{digest[:24]}.{'png' if png else 'jpg'}"
+    target = folder / file_name
+    if not _save(_scaled_down(image, max_side), target, png):
+        target.unlink(missing_ok=True)
+        raise CoverImageError(UNREADABLE_MESSAGE)
+    return file_name
+
+
+def _scaled_down(image: QImage, max_side: int = MAX_SIDE) -> QImage:
+    if max(image.width(), image.height()) <= max_side:
         return image
     return image.scaled(
-        MAX_SIDE,
-        MAX_SIDE,
+        max_side,
+        max_side,
         Qt.AspectRatioMode.KeepAspectRatio,
         Qt.TransformationMode.SmoothTransformation,
     )

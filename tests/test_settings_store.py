@@ -1,0 +1,225 @@
+"""The settings store (ui/settings/store.py), the leftover cleanup at startup
+(db/files.py) and the import's cleanup toggles (importer/pipeline.py)."""
+
+from __future__ import annotations
+
+from pathlib import Path
+
+import pytest
+from PySide6.QtCore import QSettings
+
+from import_helpers import LECTURE_REMOVED, lecture_pdf
+from notes_helper.db import Repository, connect
+from notes_helper.db.files import NOTES_DIR, STAGING_DIR, delete_note, note_dir, remove_leftovers
+from notes_helper.importer import pipeline
+from notes_helper.ui.settings import store
+from notes_helper.ui.settings.store import (
+    ALL_SETTINGS,
+    AppSettings,
+    ExportFolder,
+    Place,
+    Theme,
+)
+
+
+def _ini(tmp_path: Path) -> QSettings:
+    return QSettings(str(tmp_path / "settings.ini"), QSettings.Format.IniFormat)
+
+
+def test_defaults_match_the_mockup() -> None:
+    prefs = AppSettings()
+    assert prefs.get(store.THEME) is Theme.DARK
+    assert prefs.get(store.TEXT_SIZE) == 16
+    assert prefs.get(store.SIDEBAR_START) is store.SidebarStart.EXPANDED
+    assert prefs.get(store.AUTOSAVE) and prefs.get(store.DRAG_HANDLES)
+    assert prefs.get(store.CONFIRM_DELETE) and prefs.get(store.SELECT_BLOCKS)
+    assert not prefs.get(store.ESCAPE_LEAVES_ROWS)
+    assert prefs.get(store.ANIMATIONS)
+    for place in Place:
+        wallpaper = prefs.wallpaper(place)
+        assert wallpaper.file is None and (wallpaper.opacity, wallpaper.dim) == (60, 20)
+    assert prefs.default_notebook() is None  # ask each time
+    assert prefs.removed_kept() == frozenset()
+
+
+def test_settings_persist_between_runs(tmp_path: Path) -> None:
+    prefs = AppSettings(_ini(tmp_path))
+    prefs.set(store.THEME, Theme.LIGHT)
+    prefs.set(store.TEXT_SIZE, 20)
+    prefs.set(store.AUTOSAVE, False)
+    prefs.set(store.READER_WIDTH, store.ReaderWidth.NARROW)
+    prefs.set(store.WALLPAPER[Place.HOME].opacity, 35)
+    prefs.set_wallpaper_file(Place.NOTEBOOK, "abc.jpg", (0.2, 0.9))
+    prefs.sync()
+    del prefs
+
+    again = AppSettings(_ini(tmp_path))
+    assert again.get(store.THEME) is Theme.LIGHT
+    assert again.get(store.TEXT_SIZE) == 20
+    assert again.get(store.AUTOSAVE) is False
+    assert again.get(store.READER_WIDTH) is store.ReaderWidth.NARROW
+    assert again.wallpaper(Place.HOME).opacity == 35
+    assert again.wallpaper(Place.NOTEBOOK).file == "abc.jpg"
+    assert again.wallpaper(Place.NOTEBOOK).focus == (0.2, 0.9)
+    assert again.wallpaper(Place.HOME).file is None  # each place keeps its own
+
+
+def test_unreadable_or_out_of_range_values_fall_back(tmp_path: Path) -> None:
+    raw = _ini(tmp_path)
+    raw.setValue(store.THEME.key, "purple")
+    raw.setValue(store.TEXT_SIZE.key, "huge")
+    raw.setValue(store.WALLPAPER[Place.HOME].dim.key, 95)
+    raw.setValue(store.AUTOSAVE.key, "maybe")
+    prefs = AppSettings(raw)
+    assert prefs.get(store.THEME) is Theme.DARK
+    assert prefs.get(store.TEXT_SIZE) == 16
+    assert prefs.wallpaper(Place.HOME).dim == store.MAX_DIM  # clamped to 80%
+    assert prefs.get(store.AUTOSAVE) is True
+
+
+def test_changed_fires_once_per_real_change() -> None:
+    prefs = AppSettings()
+    seen: list[str] = []
+    prefs.changed.connect(seen.append)
+    prefs.set(store.TEXT_SIZE, 18)
+    prefs.set(store.TEXT_SIZE, 18)
+    assert seen == [store.TEXT_SIZE.key]
+
+
+def test_reset_restores_every_setting(tmp_path: Path) -> None:
+    prefs = AppSettings(_ini(tmp_path))
+    changed = {
+        store.THEME: Theme.LIGHT,
+        store.ANIMATIONS: False,
+        store.TEXT_SIZE: 22,
+        store.SIDEBAR_START: store.SidebarStart.COLLAPSED,
+        store.READER_WIDTH: store.ReaderWidth.NARROW,
+        store.LINE_SPACING: store.LineSpacing.COMPACT,
+        store.PAGE_TAGS: store.PageTags.NEVER,
+        store.OPEN_AT: store.OpenAt.FIRST_CHAPTER,
+        store.REMEMBER_COLLAPSED: False,
+        store.AUTOSAVE: False,
+        store.DRAG_HANDLES: False,
+        store.SELECT_BLOCKS: False,
+        store.ESCAPE_LEAVES_ROWS: True,
+        store.CONFIRM_DELETE: False,
+        store.REMOVE_WATERMARKS: False,
+        store.REMOVE_HEADERS: False,
+        store.REMOVE_PAGE_NUMBERS: False,
+        store.REMOVE_CONTENTS: False,
+        store.DEFAULT_NOTEBOOK: 7,
+        store.EXPORT_FOLDER: ExportFolder.FIXED,
+        store.EXPORT_FIXED_FOLDER: str(tmp_path),
+    }
+    for setting, value in changed.items():
+        prefs.set(setting, value)
+    for place in Place:
+        keys = store.WALLPAPER[place]
+        prefs.set_wallpaper_file(place, "w.png", (0.1, 0.1))
+        prefs.set(keys.opacity, 100)
+        prefs.set(keys.dim, 0)
+    # Every setting in the store is covered here, so a new one cannot be forgotten.
+    wallpaper_keys = {s.key for keys in store.WALLPAPER.values() for s in keys.all()}
+    assert {s.key for s in changed} | wallpaper_keys == {s.key for s in ALL_SETTINGS}
+    assert all(not prefs.is_default(s) for s in ALL_SETTINGS)
+
+    seen: list[str] = []
+    prefs.changed.connect(seen.append)
+    prefs.reset()
+    assert all(prefs.is_default(s) for s in ALL_SETTINGS)
+    assert set(seen) == {s.key for s in ALL_SETTINGS}
+    again = AppSettings(_ini(tmp_path))
+    assert all(again.is_default(s) for s in ALL_SETTINGS)
+
+
+def test_reset_keeps_view_state(tmp_path: Path) -> None:
+    raw = _ini(tmp_path)
+    raw.setValue("reader/collapsed/1", "3,4")
+    raw.setValue("export/folder", str(tmp_path))
+    AppSettings(raw).reset()
+    assert raw.value("reader/collapsed/1") == "3,4"
+    assert raw.value("export/folder") == str(tmp_path)
+
+
+def test_cleanup_toggles_name_the_removal_reasons_kept() -> None:
+    prefs = AppSettings()
+    prefs.set(store.REMOVE_HEADERS, False)
+    prefs.set(store.REMOVE_PAGE_NUMBERS, False)
+    assert prefs.removed_kept() == {"header", "footer", "page_number"}
+
+
+def test_export_folder_uses_the_chosen_folder_only_when_set_and_there(tmp_path: Path) -> None:
+    prefs = AppSettings()
+    last, chosen = tmp_path / "last", tmp_path / "chosen"
+    last.mkdir()
+    assert prefs.export_folder(last) == last
+    prefs.set(store.EXPORT_FOLDER, ExportFolder.FIXED)
+    prefs.set(store.EXPORT_FIXED_FOLDER, str(chosen))
+    assert prefs.export_folder(last) == last  # not there (yet)
+    chosen.mkdir()
+    assert prefs.export_folder(last) == chosen
+
+
+# Leftover files
+
+
+def test_leftover_note_folders_and_staging_are_removed_at_start(tmp_path: Path) -> None:
+    repo = Repository(connect(tmp_path / "library.db"))
+    book = repo.create_notebook("Physics")
+    kept = repo.create_note(book.id, "Kept")
+    note_dir(tmp_path, kept.id).mkdir(parents=True)
+    (note_dir(tmp_path, kept.id) / "source.pdf").write_bytes(b"%PDF")
+    orphan = tmp_path / NOTES_DIR / "999"
+    (orphan / "images").mkdir(parents=True)
+    (orphan / "images" / "a.png").write_bytes(b"x")
+    other = tmp_path / NOTES_DIR / "not-a-note"  # not ours to judge
+    other.mkdir()
+    staging = tmp_path / STAGING_DIR / "import-1"
+    staging.mkdir(parents=True)
+
+    found = remove_leftovers(repo, tmp_path)
+
+    assert set(found) == {orphan, tmp_path / STAGING_DIR}
+    assert not orphan.exists() and not (tmp_path / STAGING_DIR).exists()
+    assert (note_dir(tmp_path, kept.id) / "source.pdf").is_file() and other.is_dir()
+
+
+def test_a_folder_left_by_a_failed_delete_is_gone_after_the_next_start(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    repo = Repository(connect(tmp_path / "library.db"))
+    note = repo.create_note(repo.create_notebook("Physics").id, "Lecture")
+    folder = note_dir(tmp_path, note.id)
+    folder.mkdir(parents=True)
+    (folder / "source.pdf").write_bytes(b"%PDF")
+    # A sync tool holds the file: the delete leaves the folder behind, silently.
+    monkeypatch.setattr("notes_helper.db.files.shutil.rmtree", lambda *a, **k: None)
+    delete_note(repo, note.id, tmp_path)
+    assert folder.is_dir()
+    monkeypatch.undo()
+    remove_leftovers(repo, tmp_path)  # the next start
+    assert not folder.exists()
+
+
+# Import cleanup toggles
+
+
+def test_a_cleanup_toggle_that_is_off_keeps_those_items(tmp_path: Path) -> None:
+    pdf = lecture_pdf(tmp_path / "in")
+    library = tmp_path / "library"
+    plain = pipeline.read_pdf(pdf, library)
+    kept = pipeline.read_pdf(pdf, library, keep={"page_number"})
+    try:
+        assert len(plain.review.left_out) == LECTURE_REMOVED
+        numbers = [r for r in kept.review.removed if r.reason == "page_number"]
+        assert numbers  # still listed, flagged for review
+        assert all(kept.review.is_restored(r) for r in numbers)
+        assert all(kept.review.can_remove_again(r) for r in numbers)
+        assert len(kept.review.left_out) == LECTURE_REMOVED - len(numbers)
+        texts = {n.content for top in kept.review.nodes for n in top.walk()}
+        assert {"1", "2", "3", "4"} <= texts
+        kept.review.remove_again(numbers[0])  # and can still be removed on review
+        assert not kept.review.is_restored(numbers[0])
+    finally:
+        plain.discard()
+        kept.discard()

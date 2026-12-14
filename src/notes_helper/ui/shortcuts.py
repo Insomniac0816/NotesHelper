@@ -1,0 +1,403 @@
+"""Every keyboard shortcut, in one table (task 5.2).
+
+The screens bind their keys from here (``bind()``, or a widget's key handling reading
+``keys``), and the Settings screen lists this table, so the list cannot drift from what the
+keys do. Task 5.3 reuses it for tooltips, the shortcuts overlay and the editing guide.
+
+Keys are written in Qt's portable form: "Ctrl" means Cmd on macOS. ``key_caps()`` gives the
+caps to show, with the platform's own names (Ctrl on Windows, ⌘ on macOS).
+
+``standard`` adds the platform's own keys for the action (Undo on macOS is Cmd+Z, Redo
+also Cmd+Shift+Z, and so on). An action marked ``widget`` is handled in a widget's own
+key handling (Enter in the search field, Space on a row) rather than by a ``QShortcut``.
+
+The student can record their own keys for any action not marked ``widget``
+(``set_custom()``, from the Settings screen). Recorded keys replace all of the action's
+keys, standard ones included; bound shortcuts, ``matches()`` and tooltips set with
+``set_tip()`` follow at once.
+"""
+
+from __future__ import annotations
+
+import sys
+from collections.abc import Callable, Mapping
+from dataclasses import dataclass
+from enum import StrEnum
+from typing import Final
+
+from PySide6.QtCore import QKeyCombination, QObject, Qt
+from PySide6.QtGui import QKeyEvent, QKeySequence, QShortcut
+from PySide6.QtWidgets import QApplication, QWidget
+
+
+class Group(StrEnum):
+    LIBRARY = "Library"
+    READING = "Reading"
+    SEARCH = "Search"
+    EDITING = "Editing"
+
+
+@dataclass(frozen=True)
+class Shortcut:
+    name: str  # short id, used by code
+    group: Group
+    label: str  # what the Settings screen calls it
+    description: str
+    keys: tuple[str, ...]  # every form bound; the first is the one shown
+    standard: QKeySequence.StandardKey | None = None
+    widget: bool = False  # handled by a widget's key handling, not a QShortcut
+
+
+SHORTCUTS: Final[tuple[Shortcut, ...]] = (
+    Shortcut(
+        "new_notebook",
+        Group.LIBRARY,
+        "New notebook",
+        "Create a notebook from the Notebooks screen.",
+        ("Ctrl+N",),
+        QKeySequence.StandardKey.New,
+    ),
+    Shortcut(
+        "collapse_all",
+        Group.READING,
+        "Collapse all",
+        "Fold every section of the note.",
+        # Shift+[ types "{" on most layouts, so both forms are bound.
+        ("Ctrl+Shift+[", "Ctrl+{", "Ctrl+Shift+{"),
+    ),
+    Shortcut(
+        "expand_all",
+        Group.READING,
+        "Expand all",
+        "Open every section of the note.",
+        ("Ctrl+Shift+]", "Ctrl+}", "Ctrl+Shift+}"),
+    ),
+    Shortcut(
+        "toggle_row",
+        Group.READING,
+        "Fold or unfold",
+        "Fold or unfold the section of the focused row.",
+        ("Space",),
+        widget=True,
+    ),
+    Shortcut(
+        "row_moves",
+        Group.READING,
+        "Move between rows",
+        "Go to the row above or below.",
+        ("Up", "Down"),
+        widget=True,
+    ),
+    Shortcut(
+        "open_page",
+        Group.READING,
+        "Show the page",
+        "Show the original page of the focused row.",
+        ("Return",),
+        widget=True,
+    ),
+    Shortcut(
+        "next_match",
+        Group.SEARCH,
+        "Next match",
+        "Jump to the next result while searching.",
+        ("Return",),
+        widget=True,
+    ),
+    Shortcut(
+        "previous_match",
+        Group.SEARCH,
+        "Previous match",
+        "Jump back to the previous search result.",
+        ("Shift+Return",),
+        widget=True,
+    ),
+    Shortcut(
+        "save",
+        Group.EDITING,
+        "Save changes",
+        "Finish editing and return to the note.",
+        ("Ctrl+S",),
+        QKeySequence.StandardKey.Save,
+    ),
+    Shortcut(
+        "undo",
+        Group.EDITING,
+        "Undo",
+        "Take back the last change.",
+        ("Ctrl+Z",),
+        QKeySequence.StandardKey.Undo,
+    ),
+    Shortcut(
+        "redo",
+        Group.EDITING,
+        "Redo",
+        "Make the change you took back again.",
+        ("Ctrl+Shift+Z", "Ctrl+Y"),
+        QKeySequence.StandardKey.Redo,
+    ),
+    Shortcut(
+        "paste_picture",
+        Group.EDITING,
+        "Paste a picture",
+        "Add the picture you copied below the selected row.",
+        ("Ctrl+V",),
+        QKeySequence.StandardKey.Paste,
+    ),
+    Shortcut(
+        "edit_row",
+        Group.EDITING,
+        "Edit the row",
+        "Start typing in the focused row.",
+        ("Return", "F2"),
+        widget=True,
+    ),
+    Shortcut(
+        "stop_typing",
+        Group.EDITING,
+        "Stop typing",
+        "Then again to clear the selection.",
+        ("Escape",),
+        widget=True,
+    ),
+    Shortcut(
+        "extend_selection",
+        Group.EDITING,
+        "Select rows",
+        "Add the row above or below to the selection.",
+        ("Shift+Up", "Shift+Down"),
+        widget=True,
+    ),
+    Shortcut(
+        "move_up",
+        Group.EDITING,
+        "Move up",
+        "Move the selected blocks above the one before.",
+        ("Ctrl+Shift+Up",),
+    ),
+    Shortcut(
+        "move_down",
+        Group.EDITING,
+        "Move down",
+        "Move the selected blocks below the one after.",
+        ("Ctrl+Shift+Down",),
+    ),
+    Shortcut(
+        "move_under",
+        Group.EDITING,
+        "Move under...",
+        "Choose a new parent for the selected blocks.",
+        ("Ctrl+Shift+M",),
+    ),
+)
+
+_BY_NAME: Final = {s.name: s for s in SHORTCUTS}
+
+
+def shortcut(name: str) -> Shortcut:
+    return _BY_NAME[name]
+
+
+def keys(name: str) -> tuple[str, ...]:
+    """Every form of the keys of shortcut ``name``: the recorded keys if the student
+    recorded some, else its own."""
+    custom = _custom.get(name)
+    return (custom,) if custom else _BY_NAME[name].keys
+
+
+# Recorded keys
+
+_custom: dict[str, str] = {}
+PORTABLE: Final = QKeySequence.SequenceFormat.PortableText
+TIP_PROPERTY: Final = "shortcutTip"  # "<shortcut name>|<tooltip with {keys}>"
+# Keys every text box needs: recording them for an action would break typing.
+RESERVED: Final = {"Ctrl+C": "Copy", "Ctrl+X": "Cut", "Ctrl+A": "Select all"}
+_COMMAND_MODIFIERS: Final = (
+    Qt.KeyboardModifier.ControlModifier,
+    Qt.KeyboardModifier.AltModifier,
+    Qt.KeyboardModifier.MetaModifier,
+)
+_FUNCTION_KEYS: Final = {getattr(Qt.Key, f"Key_F{n}") for n in range(1, 13)}
+_MODIFIER_KEYS: Final = {
+    Qt.Key.Key_Control,
+    Qt.Key.Key_Shift,
+    Qt.Key.Key_Alt,
+    Qt.Key.Key_Meta,
+    Qt.Key.Key_AltGr,
+    Qt.Key.Key_CapsLock,
+}
+
+
+def can_record(name: str) -> bool:
+    """True if the student may record keys for ``name`` (widget keys are fixed)."""
+    return not _BY_NAME[name].widget
+
+
+def is_custom(name: str) -> bool:
+    return name in _custom
+
+
+def set_custom(custom: Mapping[str, str]) -> None:
+    """Use the recorded keys in ``custom`` (name -> portable keys) from now on: rebinds
+    every live shortcut and redraws every tooltip set with ``set_tip()``."""
+    _custom.clear()
+    _custom.update({k: v for k, v in custom.items() if k in _BY_NAME and can_record(k) and v})
+    app = QApplication.instance()
+    if not isinstance(app, QApplication):
+        return
+    for top in app.topLevelWidgets():
+        for item in top.findChildren(QShortcut):
+            name = item.objectName().removeprefix("shortcut_")
+            if item.objectName().startswith("shortcut_") and name in _BY_NAME:
+                item.setKeys(sequences(name))
+    for widget in app.allWidgets():
+        _draw_tip(widget)
+
+
+def sequences(name: str) -> list[QKeySequence]:
+    """Every key sequence that runs ``name``."""
+    item = _BY_NAME[name]
+    found = [QKeySequence(text) for text in keys(name)]
+    if item.standard is not None and name not in _custom:
+        found += [k for k in QKeySequence.keyBindings(item.standard) if k not in found]
+    return found
+
+
+def event_keys(event: QKeyEvent) -> str:
+    """The keys of a key press in portable form ("Ctrl+Shift+S"), or "" for a press of a
+    modifier on its own."""
+    key = Qt.Key(event.key())
+    if key in _MODIFIER_KEYS or key == Qt.Key.Key_unknown:
+        return ""
+    mods = event.modifiers() & ~Qt.KeyboardModifier.KeypadModifier
+    return QKeySequence(QKeyCombination(mods, key)).toString(PORTABLE)
+
+
+def matches(name: str, event: QKeyEvent) -> bool:
+    """True if ``event`` is one of the keys of shortcut ``name``."""
+    text = event_keys(event)
+    if not text:
+        return False
+    pressed = QKeySequence(text)
+    return any(pressed.matches(k) == QKeySequence.SequenceMatch.ExactMatch for k in sequences(name))
+
+
+def check_keys(name: str, text: str) -> str | None:
+    """Why ``text`` cannot be recorded for ``name``, or None if it can."""
+    sequence = QKeySequence(text)
+    if sequence.isEmpty():
+        return "Press a key with Ctrl, Alt or a function key."
+    combo = sequence[0]  # type: ignore[index]  # QKeySequence supports [] at runtime
+    held = combo.keyboardModifiers()
+    command = any(held & m for m in _COMMAND_MODIFIERS)  # Shift alone still types text
+    if not command and combo.key() not in _FUNCTION_KEYS:
+        return "Add Ctrl or Alt, so the keys don't type text. Function keys work alone."
+    reserved = RESERVED.get(sequence.toString(PORTABLE))
+    if reserved:
+        return f"{tip_text(text)} is kept for {reserved}."
+    for other in SHORTCUTS:
+        if other.name != name and any(k == sequence for k in sequences(other.name)):
+            return f"{tip_text(text)} is already used by “{other.label}”."
+    return None
+
+
+def tip_text(text: str, *, mac: bool | None = None) -> str:
+    """Keys as tooltip text: "Ctrl+S" on Windows, "⌘S" on macOS."""
+    mac = is_mac() if mac is None else mac
+    caps = key_caps(text, mac=mac)
+    return "".join(caps) if mac else "+".join(caps)
+
+
+def set_tip(widget: QWidget, name: str, template: str) -> None:
+    """Give ``widget`` the tooltip ``template`` with ``{keys}`` replaced by the keys of
+    shortcut ``name``; it follows recorded keys."""
+    widget.setProperty(TIP_PROPERTY, f"{name}|{template}")
+    _draw_tip(widget)
+
+
+def _draw_tip(widget: QWidget) -> None:
+    spec = widget.property(TIP_PROPERTY)
+    if isinstance(spec, str) and "|" in spec:
+        name, template = spec.split("|", 1)
+        widget.setToolTip(template.format(keys=tip_keys(name)))
+
+
+def is_mac() -> bool:
+    return sys.platform == "darwin"
+
+
+_MAC_MODIFIERS: Final = {"Ctrl": "⌘", "Meta": "⌃", "Alt": "⌥", "Shift": "⇧"}
+_KEY_NAMES: Final = {
+    "Return": "Enter",
+    "Escape": "Esc",
+    "Up": "↑",
+    "Down": "↓",
+    "Left": "←",
+    "Right": "→",
+}
+
+
+def key_caps(keys_text: str, *, mac: bool | None = None) -> list[str]:
+    """The caps to show for one key combination, such as ["Ctrl", "S"] on Windows and
+    ["⌘", "S"] on macOS for "Ctrl+S"."""
+    mac = is_mac() if mac is None else mac
+    parts = keys_text.split("+") if keys_text != "+" else ["+"]
+    if keys_text.endswith("++"):
+        parts = [*keys_text[:-2].split("+"), "+"]
+    caps = []
+    for part in parts:
+        if mac and part in _MAC_MODIFIERS:
+            caps.append(_MAC_MODIFIERS[part])
+        else:
+            caps.append(_KEY_NAMES.get(part, part))
+    return caps
+
+
+def tip_keys(name: str, *, mac: bool | None = None) -> str:
+    """The first form of a shortcut's keys as text for a tooltip: "Ctrl+S", or "⌘S"."""
+    return tip_text(keys(name)[0], mac=mac)
+
+
+def shown_forms(item: Shortcut) -> list[str]:
+    """The key combinations listed for ``item``: its first form, plus the other forms
+    that are not just another way to type the same keys (Up and Down are both shown;
+    Ctrl+{ for Ctrl+Shift+[ is not)."""
+    first, *others = keys(item.name)
+    rest = [k for k in others if "{" not in k and "}" not in k]
+    return [first, *rest]
+
+
+def bind(
+    owner: QWidget,
+    name: str,
+    slot: Callable[[], object],
+    *,
+    context: Qt.ShortcutContext = Qt.ShortcutContext.WidgetWithChildrenShortcut,
+    guard: Callable[[], bool] | None = None,
+) -> QShortcut:
+    """A ``QShortcut`` on ``owner`` holding every form of shortcut ``name``'s keys, plus
+    the platform's standard keys for it. Windows reports Ctrl+Shift+[ as Ctrl+Shift+{,
+    which matches two forms; Qt calls that ambiguous and runs nothing, so an ambiguous
+    match runs the slot too: every form means the same action. ``guard`` returning False
+    skips the slot (a pop-up is open, say)."""
+    shortcut_ = QShortcut(owner)
+    shortcut_.setKeys(sequences(name))
+    shortcut_.setContext(context)
+
+    def run() -> None:
+        if guard is None or guard():
+            slot()
+
+    shortcut_.activated.connect(run)
+    shortcut_.activatedAmbiguously.connect(run)
+    shortcut_.setObjectName(f"shortcut_{name}")
+    return shortcut_
+
+
+def bound_names(root: QObject) -> set[str]:
+    """The names of the table's shortcuts bound under ``root`` (for tests)."""
+    return {
+        s.objectName().removeprefix("shortcut_")
+        for s in root.findChildren(QShortcut)
+        if s.objectName().startswith("shortcut_")
+    }

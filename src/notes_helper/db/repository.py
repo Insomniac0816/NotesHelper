@@ -251,6 +251,10 @@ class Repository:
         )
         return [Note(*row) for row in rows]
 
+    def note_ids(self) -> set[int]:
+        """The id of every note in the library."""
+        return {row[0] for row in self._conn.execute("SELECT id FROM notes")}
+
     def move_note(self, note_id: int, index: int) -> list[Note]:
         """Put a note at ``index`` (from 0, clamped) among its notebook's notes, and return
         them in their new order. The notebook counts as changed; the notes do not."""

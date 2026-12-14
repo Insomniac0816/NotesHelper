@@ -89,6 +89,69 @@ _SHAPES: Final[dict[str, str]] = {
         '<circle cx="8" cy="11" r="1"/><circle cx="10.5" cy="7.8" r="1"/>'
         '<circle cx="14.5" cy="8" r="1"/>'
     ),
+    "monitor": (
+        '<rect x="3.5" y="4.5" width="17" height="11.5" rx="2"/><path d="M12 16v3.5"/>'
+        '<path d="M8 19.5h8"/>'
+    ),
+    "book": (
+        '<path d="M5 5.5A1.5 1.5 0 0 1 6.5 4H19v13H6.5A1.5 1.5 0 0 0 5 18.5z"/>'
+        '<path d="M5 18.5A1.5 1.5 0 0 0 6.5 20H19v-3"/>'
+    ),
+    "keyboard": (
+        '<rect x="3" y="6" width="18" height="12" rx="2"/>'
+        '<path d="M7 10h.01M10 10h.01M13 10h.01M16 10h.01M8 14h8"/>'
+    ),
+    "folder": (
+        '<path d="M3.5 7a1.5 1.5 0 0 1 1.5-1.5h4.5l2 2h7.5A1.5 1.5 0 0 1 20.5 9v8.5'
+        'A1.5 1.5 0 0 1 19 19H5a1.5 1.5 0 0 1-1.5-1.5z"/>'
+    ),
+    "info": '<circle cx="12" cy="12" r="8.5"/><path d="M12 11v5.5"/><path d="M12 7.6v.01"/>',
+    "text_size": (
+        '<path d="M4 7V5h10v2"/><path d="M9 5v14"/><path d="M14 12v-1.5h6V12"/>'
+        '<path d="M17 10.5V19"/>'
+    ),
+    "width": (
+        '<path d="M4 5v14M20 5v14"/><path d="M8 12h8"/>'
+        '<path d="m10 9.5-2.5 2.5L10 14.5"/><path d="m14 9.5 2.5 2.5-2.5 2.5"/>'
+    ),
+    "spacing": (
+        '<path d="M10 6h10M10 12h10M10 18h10"/><path d="m4 8 2-2 2 2"/>'
+        '<path d="m4 16 2 2 2-2"/><path d="M6 6v12"/>'
+    ),
+    "tag": (
+        '<path d="M4 12.5V5a1 1 0 0 1 1-1h7.5l7.5 7.5-8.5 8.5z"/>'
+        '<circle cx="8.5" cy="8.5" r="1.3"/>'
+    ),
+    "bookmark": '<path d="M7 4h10v16l-5-4-5 4z"/>',
+    "sparkle": '<path d="M12 3.5 13.8 10 20.5 12 13.8 14 12 20.5 10.2 14 3.5 12 10.2 10z"/>',
+    "save": (
+        '<path d="M5 4.5h11l3.5 3.5V19a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V5.5a1 1 0 0 1 1-1z"/>'
+        '<path d="M8 4.5v4.5h7V4.5"/><rect x="7.5" y="13" width="9" height="7"/>'
+    ),
+    "grip": (
+        '<circle cx="9" cy="6.5" r="1" fill="C"/><circle cx="15" cy="6.5" r="1" fill="C"/>'
+        '<circle cx="9" cy="12" r="1" fill="C"/><circle cx="15" cy="12" r="1" fill="C"/>'
+        '<circle cx="9" cy="17.5" r="1" fill="C"/><circle cx="15" cy="17.5" r="1" fill="C"/>'
+    ),
+    "select": (
+        '<rect x="4" y="4" width="16" height="6" rx="1.5"/><path d="M8 14h12M8 18h12M4 14v4"/>'
+    ),
+    "escape": '<path d="M9 7 4 12l5 5"/><path d="M4 12h10a5 5 0 0 1 5 5"/>',
+    "droplet": '<path d="M12 3.5s6 6.5 6 10.5a6 6 0 0 1-12 0c0-4 6-10.5 6-10.5z"/>',
+    "header": '<rect x="4" y="4" width="16" height="16" rx="2"/><path d="M4 8.5h16M4 15.5h16"/>',
+    "hash": '<path d="M9.5 4 8 20M16 4l-1.5 16M4.5 9h15M4 15h15"/>',
+    "list": (
+        '<path d="M9 6.5h11M9 12h11M9 17.5h11"/><path d="M4.5 6.5h.01M4.5 12h.01M4.5 17.5h.01"/>'
+    ),
+    "notebook": (
+        '<rect x="5" y="3.5" width="14" height="17" rx="2"/><path d="M9 3.5v17"/>'
+        '<path d="M12 8h4M12 11.5h4"/>'
+    ),
+    "reset": '<path d="M4.5 12a7.5 7.5 0 1 0 2.2-5.3"/><path d="M4.5 4.5v4h4"/>',
+    "open_external": (
+        '<path d="M14 4.5h5.5V10"/><path d="M19.5 4.5 11 13"/>'
+        '<path d="M18 14v4.5a1 1 0 0 1-1 1H5.5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1H10"/>'
+    ),
 }
 
 NAMES: Final = frozenset(_SHAPES)

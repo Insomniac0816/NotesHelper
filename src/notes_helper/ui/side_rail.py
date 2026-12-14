@@ -14,6 +14,7 @@ from PySide6.QtWidgets import QButtonGroup, QFrame, QLabel, QToolButton, QVBoxLa
 
 from notes_helper.ui.icons import icon, logo
 from notes_helper.ui.theme import current_tokens
+from notes_helper.ui.themed import theme_signal
 
 RAIL_WIDTH: Final = 60
 LOGO_SIZE: Final = 38
@@ -35,7 +36,12 @@ class _RailButton(QToolButton):
         self.setAccessibleName(label)
         self.setCursor(Qt.CursorShape.PointingHandCursor)
         self.toggled.connect(self._restyle)
+        theme_signal().changed.connect(self._on_theme)  # a method: gone with the button
         self._restyle(False)
+
+    @Slot()
+    def _on_theme(self) -> None:
+        self._restyle(self.isChecked())
 
     @Slot(bool)
     def _restyle(self, checked: bool) -> None:

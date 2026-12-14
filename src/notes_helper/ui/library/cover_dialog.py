@@ -3,12 +3,16 @@
 It opens on the shared overlay (``ui.overlay``). Uploading or removing gallery pictures
 happens at once; only the notebook's cover waits for Save. Cancel, Escape or a click on the
 dimmed area keeps the old cover.
+
+``PicturePopup`` is the pop-up itself, for any gallery: the wallpaper's Choose... pop-up
+(task 5.2) is one too, with its own gallery, texts and preview shape.
 """
 
 from __future__ import annotations
 
+from dataclasses import dataclass
 from pathlib import Path
-from typing import Final
+from typing import Final, Protocol
 
 from PySide6.QtCore import QPointF, QRect, QRectF, QSize, QSizeF, Qt, QUrl, Signal, Slot
 from PySide6.QtGui import (
@@ -165,14 +169,21 @@ class CoverPositionView(QWidget):
 
     focus_changed = Signal()
 
-    def __init__(self, parent: QWidget | None = None) -> None:
+    def __init__(
+        self,
+        parent: QWidget | None = None,
+        *,
+        size: QSize = PREVIEW_SIZE,
+        name: str = "Cover position",
+        tip: str = "Drag, or use the arrow keys, to choose the part the card shows",
+    ) -> None:
         super().__init__(parent)
         self.setObjectName("coverPosition")
-        self.setFixedSize(PREVIEW_SIZE)
+        self.setFixedSize(size)
         self.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
         self.setCursor(Qt.CursorShape.OpenHandCursor)
-        self.setAccessibleName("Cover position")
-        self.setToolTip("Drag, or use the arrow keys, to choose the part the card shows")
+        self.setAccessibleName(name)
+        self.setToolTip(tip)
         self._art: CoverArt | None = None
         self._gate: PlaybackGate | None = None
         self._file: str | None = None
@@ -288,26 +299,60 @@ class CoverPositionView(QWidget):
             painter.drawRoundedRect(QRectF(area).adjusted(1.5, 1.5, -1.5, -1.5), 15, 15)
 
 
-class ChangeCoverPopup(Popup):
-    """``cover`` is the picked cover once accepted: a gallery file name, or None.
-    ``cover_focus`` is the part of it the card shows (see ``Notebook``)."""
+class Gallery(Protocol):
+    """Pictures the student uploaded: covers, or wallpapers."""
+
+    def path(self, file_name: str) -> Path: ...
+
+    def photos(self) -> list[CoverImage]: ...
+
+    def add(self, source: Path) -> CoverImage: ...
+
+    def remove(self, file_name: str) -> None: ...
+
+
+@dataclass(frozen=True)
+class PopupTexts:
+    title: str = "Change cover"
+    none_label: str = "No cover"
+    none_tip: str = "Use the plain cover with the notebook's initials"
+    choose_title: str = "Choose a cover picture"
+    remove_title: str = "Remove this cover?"
+    remove_message: str = (
+        "It is taken out of the gallery. Notebooks that use it go back to no cover."
+    )
+    position_name: str = "Cover position"
+    position_tip: str = "Drag, or use the arrow keys, to choose the part the card shows"
+
+
+class PicturePopup(Popup):
+    """Upload a picture, pick one from ``gallery`` or none, and choose its focus point in
+    a preview of ``preview_size``. ``picked`` and ``focus`` are the result once accepted."""
 
     def __init__(
-        self, notebook: Notebook, gallery: CoverGallery, parent: QWidget | None = None
+        self,
+        subtitle_text: str,
+        gallery: Gallery,
+        picked: str | None,
+        focus: Focus,
+        parent: QWidget | None = None,
+        *,
+        texts: PopupTexts | None = None,
+        preview_size: QSize = PREVIEW_SIZE,
     ) -> None:
         super().__init__(parent)
-        self.setObjectName("changeCoverPopup")
         self.setAcceptDrops(True)
-        self._notebook = notebook
+        texts = texts or PopupTexts()
+        self._texts = texts
         self._gallery = gallery
-        self._picked: str | None = notebook.cover
-        self._focus: Focus = notebook.cover_focus
+        self._picked: str | None = picked
+        self._focus: Focus = focus
         self._tiles: list[CoverTile] = []
         self._columns = 1
 
-        title = QLabel("Change cover")
+        title = QLabel(texts.title)
         title.setProperty("role", "popupTitle")
-        subtitle = QLabel(notebook.name)
+        subtitle = QLabel(subtitle_text)
         subtitle.setProperty("role", "muted")
         subtitle.setTextFormat(Qt.TextFormat.PlainText)
 
@@ -319,17 +364,17 @@ class ChangeCoverPopup(Popup):
         self.choose_button = QPushButton("Choose image…")
         self.choose_button.setToolTip("Pick a picture file to upload")
         self.choose_button.clicked.connect(self.choose_file)
-        texts = QVBoxLayout()
-        texts.setSpacing(2)
-        texts.addWidget(drop_text)
-        texts.addWidget(hint)
+        zone_texts = QVBoxLayout()
+        zone_texts.setSpacing(2)
+        zone_texts.addWidget(drop_text)
+        zone_texts.addWidget(hint)
         zone = QFrame()
         zone.setProperty("role", "dropzone")
         zone_row = QHBoxLayout(zone)
         zone_row.setContentsMargins(20, 16, 20, 16)
         zone_row.setSpacing(14)
         zone_row.addWidget(upload_icon)
-        zone_row.addLayout(texts, 1)
+        zone_row.addLayout(zone_texts, 1)
         zone_row.addWidget(self.choose_button)
         self.error_label = QLabel()
         self.error_label.setProperty("role", "error")
@@ -353,7 +398,9 @@ class ChangeCoverPopup(Popup):
         self.scroll_area.setWidget(self._grid_host)
         self.scroll_area.verticalScrollBar().valueChanged.connect(self._refresh_playback)
 
-        self.position_view = CoverPositionView()
+        self.position_view = CoverPositionView(
+            size=preview_size, name=texts.position_name, tip=texts.position_tip
+        )
         self.position_view.focus_changed.connect(self._on_focus_changed)
         self.centre_button = QPushButton("Centre")
         self.centre_button.setToolTip("Show the middle of the picture")
@@ -363,7 +410,7 @@ class ChangeCoverPopup(Popup):
         position_hint = QLabel("Drag the picture, or use the arrow keys.")
         position_hint.setProperty("role", "muted")
         position_hint.setWordWrap(True)
-        position_hint.setFixedWidth(PREVIEW_SIZE.width())
+        position_hint.setFixedWidth(preview_size.width())
         self.position_panel = QWidget()
         self.position_panel.setObjectName("positionPanel")
         position = QVBoxLayout(self.position_panel)
@@ -375,10 +422,10 @@ class ChangeCoverPopup(Popup):
         position.addWidget(self.centre_button, 0, Qt.AlignmentFlag.AlignLeft)
         position.addStretch()
 
-        self.no_cover_button = QPushButton("No cover")
+        self.no_cover_button = QPushButton(texts.none_label)
         self.no_cover_button.setProperty("role", "choice")
         self.no_cover_button.setCheckable(True)
-        self.no_cover_button.setToolTip("Use the plain cover with the notebook's initials")
+        self.no_cover_button.setToolTip(texts.none_tip)
         self.no_cover_button.clicked.connect(lambda: self.pick(None))
         self.cancel_button = QPushButton("Cancel")
         self.cancel_button.clicked.connect(self.reject)
@@ -417,13 +464,13 @@ class ChangeCoverPopup(Popup):
     # Results and state
 
     @property
-    def cover(self) -> str | None:
-        """The picked cover: a gallery file name, the notebook's old colour, or None."""
+    def picked(self) -> str | None:
+        """The picked gallery file name (or an old value kept as it was), or None."""
         return self._picked
 
     @property
-    def cover_focus(self) -> Focus:
-        """The picked picture's focus point; the centre for a plain cover."""
+    def focus_point(self) -> Focus:
+        """The picked picture's focus point; the centre with no picture."""
         return self._focus if self._picture_picked() else CENTRE
 
     def _picture_picked(self) -> bool:
@@ -504,7 +551,7 @@ class ChangeCoverPopup(Popup):
 
     @Slot()
     def choose_file(self) -> None:
-        name, _ = QFileDialog.getOpenFileName(self, "Choose a cover picture", "", FILE_FILTER)
+        name, _ = QFileDialog.getOpenFileName(self, self._texts.choose_title, "", FILE_FILTER)
         if name:
             self.upload(Path(name))
 
@@ -549,11 +596,7 @@ class ChangeCoverPopup(Popup):
 
     @Slot(str)
     def ask_remove(self, file_name: str) -> None:
-        confirm = ConfirmPopup(
-            "Remove this cover?",
-            "It is taken out of the gallery. Notebooks that use it go back to no cover.",
-            "Remove",
-        )
+        confirm = ConfirmPopup(self._texts.remove_title, self._texts.remove_message, "Remove")
         confirm.accepted.connect(lambda: self.remove(file_name))
         show_popup(self, confirm)
 
@@ -594,6 +637,28 @@ class ChangeCoverPopup(Popup):
     def initial_focus(self) -> QWidget:
         picked = self.tile(self._picked) if self._picked else None
         return picked or self.choose_button
+
+
+class ChangeCoverPopup(PicturePopup):
+    """``cover`` is the picked cover once accepted: a gallery file name, or None.
+    ``cover_focus`` is the part of it the card shows (see ``Notebook``)."""
+
+    def __init__(
+        self, notebook: Notebook, gallery: CoverGallery, parent: QWidget | None = None
+    ) -> None:
+        super().__init__(notebook.name, gallery, notebook.cover, notebook.cover_focus, parent)
+        self.setObjectName("changeCoverPopup")
+        self._notebook = notebook
+
+    @property
+    def cover(self) -> str | None:
+        """The picked cover: a gallery file name, the notebook's old colour, or None."""
+        return self.picked
+
+    @property
+    def cover_focus(self) -> Focus:
+        """The picked picture's focus point; the centre for a plain cover."""
+        return self.focus_point
 
 
 def _local_file(urls: list[QUrl]) -> Path | None:

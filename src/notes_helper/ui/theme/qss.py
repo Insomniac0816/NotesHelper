@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from string import Template
+from typing import Final
 
 from notes_helper.ui.theme.tokens import ThemeTokens
 
@@ -10,7 +11,7 @@ from notes_helper.ui.theme.tokens import ThemeTokens
 _QSS_TEMPLATE = Template(
     """
 QWidget {
-    background-color: $window_bg;
+    background-color: $base_bg;
     color: $text;
 }
 QMainWindow, QMainWindow > QWidget {
@@ -578,10 +579,222 @@ QScrollBar::handle:vertical {
 QScrollBar::add-line, QScrollBar::sub-line {
     height: 0;
 }
+QLabel#pageTitle {
+    font-size: 26px;
+    font-weight: 600;
+}
+QLabel#navGroupLabel, QLabel#sectionLabel {
+    color: $accent;
+    font-size: 14px;
+    font-weight: 700;
+}
+QLabel#navGroupLabel {
+    padding: 6px 18px 2px 18px;
+}
+QLabel#sectionLabel {
+    padding-left: 18px;
+}
+QPushButton#settingsNav {
+    background-color: transparent;
+    color: $text;
+    text-align: left;
+    padding: 12px 22px 12px 18px;
+    border: 2px solid transparent;
+    border-radius: 20px;
+    font-size: 15px;
+    min-width: 190px;
+}
+QPushButton#settingsNav:hover {
+    background-color: $surface_raised;
+}
+QPushButton#settingsNav:checked {
+    background-color: $accent_soft;
+    font-weight: 600;
+}
+QPushButton#settingsNav:focus, QPushButton#resetButton:focus {
+    border-color: $accent;
+}
+QPushButton#resetButton {
+    background-color: transparent;
+    color: $danger;
+    text-align: left;
+    padding: 10px 18px;
+    border: 2px solid transparent;
+    border-radius: 16px;
+    font-size: 14px;
+}
+QPushButton#resetButton:hover {
+    background-color: $surface_raised;
+}
+QFrame#settingRow {
+    background-color: $surface;
+    border-radius: 6px;
+}
+QFrame#settingRow[place="first"] {
+    border-top-left-radius: 22px;
+    border-top-right-radius: 22px;
+}
+QFrame#settingRow[place="last"] {
+    border-bottom-left-radius: 22px;
+    border-bottom-right-radius: 22px;
+}
+QFrame#settingRow[place="only"] {
+    border-radius: 22px;
+}
+QFrame#settingRow QLabel, QFrame#settingRow #wallpaperControl, QFrame#settingRow #keyCaps,
+QFrame#settingRow QWidget#sliderHolder, QFrame#settingRow QWidget#settingTexts,
+QFrame#settingRow QWidget#percentField, QFrame#settingRow QWidget#shortcutRecorder,
+QSlider#wallpaperSlider {
+    background-color: transparent;
+}
+QFrame#settingRow:disabled QLabel#settingTitle {
+    color: $text_muted;
+}
+QLabel#settingTitle {
+    font-size: 16px;
+    font-weight: 500;
+}
+QLabel#settingDescription, QLabel#pageIntro, QLabel#sectionNote, QLabel#keyJoiner {
+    color: $text_muted;
+}
+QLabel#settingDescription {
+    font-size: 13px;
+}
+QLabel#settingDescription[warning="true"] {
+    color: $danger;
+}
+QLabel#settingValue {
+    color: $text_muted;
+    font-size: 15px;
+}
+QFrame#segmented {
+    background-color: $surface_sunken;
+    border-radius: 18px;
+}
+QPushButton#segment {
+    background-color: transparent;
+    color: $text;
+    border: 2px solid transparent;
+    border-radius: 14px;
+    padding: 6px 16px;
+}
+QPushButton#segment:checked {
+    background-color: $accent_soft;
+    color: $accent;
+    font-weight: 600;
+}
+QPushButton#segment:focus {
+    border-color: $accent;
+}
+QLabel#keyCap {
+    background-color: $surface_sunken;
+    border: 1px solid $border;
+    border-radius: 8px;
+    padding: 4px 10px;
+    font-weight: 600;
+}
+QComboBox#settingCombo:focus, QSpinBox#percentInput:focus {
+    border-color: $accent;
+}
+QSpinBox#percentInput {
+    background-color: $surface_sunken;
+    color: $text;
+    border: 1px solid $border;
+    border-radius: 10px;
+    padding: 5px 10px;
+    selection-background-color: $accent_soft;
+}
+QLabel#recordPrompt {
+    color: $accent;
+    font-weight: 600;
+}
+QPushButton#recordReset {
+    background-color: transparent;
+    border-radius: 14px;
+    padding: 6px;
+}
+QPushButton#recordReset:hover {
+    background-color: $surface_raised;
+}
+QSlider#wallpaperSlider::groove:horizontal {
+    height: 6px;
+    background: $surface_raised;
+    border: none;
+    border-radius: 3px;
+}
+QSlider#wallpaperSlider::add-page:horizontal {
+    background: $surface_raised;
+    border: none;
+    border-radius: 3px;
+}
+QSlider#wallpaperSlider::sub-page:horizontal {
+    background: $accent;
+    border: none;
+    border-radius: 3px;
+}
+QSlider#wallpaperSlider::handle:horizontal {
+    background: $accent;
+    width: 18px;
+    height: 18px;
+    margin: -6px 0;
+    border-radius: 9px;
+}
+QSlider#wallpaperSlider::handle:horizontal:focus {
+    border: 3px solid $text;
+}
 """
 )
 
 
-def build_qss(tokens: ThemeTokens) -> str:
-    """Return the full QSS for ``tokens``. Raises KeyError on an unknown placeholder."""
-    return _QSS_TEMPLATE.substitute(tokens.colours())
+GLASS_ALPHA: Final = 0.94  # how much of a surface shows over a wallpaper (task 5.2)
+_GLASS_TOKENS: Final = ("window_bg", "surface", "surface_sunken", "surface_raised")
+
+# Over a wallpaper, these float above the page: menus are windows of their own (a see-
+# through one would show black behind) and pop-ups need a solid surface.
+_GLASS_SOLID = Template(
+    """
+QMenu, QComboBox QAbstractItemView {
+    background-color: $surface;
+}
+QToolTip {
+    background-color: $surface_raised;
+}
+QFrame#cardMenuPopup, QFrame#popover, QFrame[role="popup"] {
+    background-color: $surface;
+}
+QFrame#screenHeader, QLabel[role="onWallpaper"], QLabel[role="screenTitle"] {
+    background-color: $glass_surface;
+    border-radius: 20px;
+    padding: 4px 16px;
+}
+QLineEdit#titleEdit {
+    background-color: $glass_surface;
+    border-top-left-radius: 16px;
+    border-top-right-radius: 16px;
+    padding: 2px 14px 2px 14px;
+}
+"""
+)
+
+
+def _rgba(colour: str, alpha: float) -> str:
+    red, green, blue = (int(colour[i : i + 2], 16) for i in (1, 3, 5))
+    return f"rgba({red}, {green}, {blue}, {round(alpha * 255)})"
+
+
+def build_qss(tokens: ThemeTokens, *, glass: bool = False) -> str:
+    """Return the full QSS for ``tokens``. Raises KeyError on an unknown placeholder.
+
+    ``glass`` is the style sheet of a screen with a wallpaper behind it: plain containers
+    are see-through, and the theme's surfaces (cards, the sidebar, the toolbar, the
+    reading column, fields) let only a little of the picture through (``GLASS_ALPHA``),
+    so no text sits on the bare picture. Screen headers get a surface of their own."""
+    colours = tokens.colours()
+    values = {**colours, "base_bg": colours["window_bg"]}
+    if not glass:
+        return _QSS_TEMPLATE.substitute(values)
+    for name in _GLASS_TOKENS:
+        values[name] = _rgba(colours[name], GLASS_ALPHA)
+    values["base_bg"] = "transparent"
+    values["glass_surface"] = values["surface"]
+    return _QSS_TEMPLATE.substitute(values) + _GLASS_SOLID.substitute(values | colours)

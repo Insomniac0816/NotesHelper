@@ -46,9 +46,8 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from notes_helper.ui.icons import icon
 from notes_helper.ui.more_menu import MenuAction, MoreMenu
-from notes_helper.ui.theme import current_tokens
+from notes_helper.ui.themed import set_icon
 
 SIDEBAR_WIDTH: Final = 264
 COLLAPSED_WIDTH: Final = 64
@@ -191,7 +190,7 @@ class _NoteEntry(QFrame):
         self.menu_button = QToolButton()
         self.menu_button.setProperty("role", "sidebarMenu")
         self.menu_button.setProperty("open", False)
-        self.menu_button.setIcon(icon("more", current_tokens().text_muted))
+        set_icon(self.menu_button, "more", "text_muted")
         self.menu_button.setIconSize(QSize(18, 18))
         self.menu_button.setFixedSize(MENU_BUTTON_SIZE, MENU_BUTTON_SIZE)
         self.menu_button.setFocusPolicy(Qt.FocusPolicy.TabFocus)
@@ -452,7 +451,6 @@ class ChapterSidebar(QFrame):
         self._order: list[int] = []  # note ids, top to bottom
         self._refocus: int | None = None  # a note moved from the keyboard keeps the focus
         self._renaming: int | None = None  # the note whose title is a field
-        tokens = current_tokens()
 
         self.title_label = QLabel()
         self.title_label.setProperty("role", "sidebarTitle")
@@ -463,10 +461,6 @@ class ChapterSidebar(QFrame):
         self.toggle_button.setIconSize(QSize(20, 20))
         self.toggle_button.setFixedSize(36, 36)
         self.toggle_button.clicked.connect(lambda: self.set_open(not self._open, notify=True))
-        self._icons = {
-            True: icon("sidebar_close", tokens.text_muted),
-            False: icon("sidebar_open", tokens.text_muted),
-        }
         top = QHBoxLayout()
         top.setContentsMargins(0, 0, 0, 0)
         top.addWidget(self.title_label, 1)
@@ -507,7 +501,9 @@ class ChapterSidebar(QFrame):
         self.list_scroll.setVisible(self._open)
         self.setFixedWidth(SIDEBAR_WIDTH if self._open else COLLAPSED_WIDTH)
         text = HIDE_TEXT if self._open else SHOW_TEXT
-        self.toggle_button.setIcon(self._icons[self._open])
+        set_icon(
+            self.toggle_button, "sidebar_close" if self._open else "sidebar_open", "text_muted"
+        )
         self.toggle_button.setToolTip(text)
         self.toggle_button.setAccessibleName(text)
 

@@ -44,11 +44,18 @@ student works. Leaving the note any other way (another note, the side rail, clos
 window, a crash) keeps the draft, and the note opens in edit mode on it next time, saying
 what changed and showing the first change. While editing, a bar inside the outline marks
 every node that differs from the saved note.
+
+Settings (task 5.2) take effect at once, through ``AppSettings.changed``: text size, reader
+width, line spacing, page tags, drag handles, select whole blocks and Escape on the open
+page; Open notes at and Remember collapsed sections for the next note opened. With Autosave
+off, a draft is still written as the student works (so a crash loses nothing), but leaving
+the note without Save throws the changes away, as Cancel would. Confirm before deleting
+asks before Remove line and Drop block; deleting a note always asks.
 """
 
 from __future__ import annotations
 
-from collections.abc import Callable, Sequence
+from collections.abc import Callable
 from pathlib import Path
 from typing import Final
 
@@ -57,6 +64,7 @@ from PySide6.QtGui import (
     QDesktopServices,
     QFocusEvent,
     QGuiApplication,
+    QIcon,
     QImage,
     QKeyEvent,
     QKeySequence,
@@ -111,16 +119,18 @@ from notes_helper.importer.pipeline import library_path
 from notes_helper.ui.editor.move_picker import MovePickerPopup
 from notes_helper.ui.editor.note_editor import NoteEditor
 from notes_helper.ui.editor.toolbar import EditToolbar
-from notes_helper.ui.icons import icon
 from notes_helper.ui.overlay import ConfirmPopup, popup_open, show_popup
 from notes_helper.ui.page_view import PageImages
 from notes_helper.ui.reader.export_popup import ExportPopup, exported_message
-from notes_helper.ui.reader.node_row import MOVE_DOWN_KEYS, MOVE_UP_KEYS
+from notes_helper.ui.reader.node_row import COMPACT_LEADING, LEADING, TagMode
 from notes_helper.ui.reader.note_view import NoteView
-from notes_helper.ui.reader.page_preview import PagePreviewPopup
+from notes_helper.ui.reader.page_preview import PDF_MISSING_MESSAGE, PagePreviewPopup
 from notes_helper.ui.reader.sidebar import ChapterSidebar, SidebarNote
 from notes_helper.ui.reader.state import ReaderState
-from notes_helper.ui.theme import current_tokens
+from notes_helper.ui.settings import store
+from notes_helper.ui.settings.store import AppSettings, LineSpacing, OpenAt, ReaderWidth
+from notes_helper.ui.shortcuts import bind, keys, set_tip
+from notes_helper.ui.themed import set_icon, theme_signal
 
 NO_NOTES_TEXT: Final = "No notes yet. Write one, or import a lecture PDF."
 NEW_NOTE_TEXT: Final = "New note"
@@ -138,17 +148,25 @@ READING_TIP: Final = "Reading time for this note"
 TITLE_MAX_WIDTH: Final = 420
 TITLE_MIN_WIDTH: Final = 80
 PAGE_BAR_MARGIN: Final = 18  # the edit bar lines up with the page's left edge
-# Ctrl is Cmd on macOS. Shift+[ types "{" on most layouts, so both forms are bound.
-COLLAPSE_ALL_KEYS: Final = ("Ctrl+Shift+[", "Ctrl+{", "Ctrl+Shift+{")
-EXPAND_ALL_KEYS: Final = ("Ctrl+Shift+]", "Ctrl+}", "Ctrl+Shift+}")
-SAVE_KEYS: Final = ("Ctrl+S",)
-UNDO_KEYS: Final = ("Ctrl+Z",)
-REDO_KEYS: Final = ("Ctrl+Shift+Z", "Ctrl+Y")
-MOVE_UNDER_KEYS: Final = ("Ctrl+Shift+M",)
+# Ctrl is Cmd on macOS. Every key is in the one table, ``ui.shortcuts``.
+COLLAPSE_ALL_KEYS: Final = keys("collapse_all")
+EXPAND_ALL_KEYS: Final = keys("expand_all")
+SAVE_KEYS: Final = keys("save")
+UNDO_KEYS: Final = keys("undo")
+REDO_KEYS: Final = keys("redo")
+MOVE_UNDER_KEYS: Final = keys("move_under")
+REMOVE_LINE_TITLE: Final = "Remove this line?"
+DROP_BLOCK_TITLE: Final = "Drop this block?"
+REMOVE_LINE_MESSAGE: Final = (
+    "The selected lines are deleted; anything under them moves up a level. Undo brings them back."
+)
+DROP_BLOCK_MESSAGE: Final = (
+    "The selected blocks are deleted with everything under them. Undo brings them back."
+)
 
 
-def native_keys(keys: str) -> str:
-    return QKeySequence(keys).toString(QKeySequence.SequenceFormat.NativeText)
+def native_keys(text: str) -> str:
+    return QKeySequence(text).toString(QKeySequence.SequenceFormat.NativeText)
 
 
 def recovered_text(changes: EditSummary, renamed: bool) -> str:
@@ -368,7 +386,7 @@ PICTURE_FILTER: Final = "Images (*.png *.jpg *.jpeg *.gif *.bmp *.webp);;All fil
 def _small_button(name: str, tip: str) -> QToolButton:
     button = QToolButton()
     button.setProperty("role", "iconSmall")
-    button.setIcon(icon(name, current_tokens().text))
+    set_icon(button, name, "text")
     button.setIconSize(QSize(18, 18))
     button.setFixedSize(36, 36)
     button.setToolTip(tip)
@@ -376,11 +394,11 @@ def _small_button(name: str, tip: str) -> QToolButton:
     return button
 
 
-def _round_button(name: str, tip: str, *, colour: str | None = None) -> QToolButton:
-    tokens = current_tokens()
+def _round_button(name: str, tip: str, *, colour: str = "text") -> QToolButton:
+    """``colour`` is the icon's theme token."""
     button = QToolButton()
     button.setProperty("role", "iconRound")
-    button.setIcon(icon(name, colour or tokens.text))
+    set_icon(button, name, colour)
     button.setIconSize(QSize(22, 22))
     button.setFixedSize(48, 48)
     button.setToolTip(tip)
@@ -400,12 +418,14 @@ class ReaderScreen(QWidget):
         parent: QWidget | None = None,
         *,
         settings: QSettings | None = None,
+        prefs: AppSettings | None = None,
     ) -> None:
         super().__init__(parent)
         self.setObjectName("readerScreen")
         self._repo = repo
         self._library_dir = library_dir
         self._state = ReaderState(settings)
+        self._prefs = prefs if prefs is not None else AppSettings(settings, self)
         self._notebook_id: int | None = None
         self._notebook_name = ""
         self._notes: list[Note] = []
@@ -414,9 +434,9 @@ class ReaderScreen(QWidget):
         self._forest: list[TreeNode] = []
         self._pages: PageImages | None = None
         self._pending_scroll = False
+        self._from_start = False  # the next scroll restore goes to the first chapter
         self._editor: NoteEditor | None = None
         self._new_note_id: int | None = None  # the open note, if it was never saved
-        tokens = current_tokens()
 
         # Header
         self.title_label = NotebookTitle()
@@ -437,8 +457,10 @@ class ReaderScreen(QWidget):
         self.search.setClearButtonEnabled(True)
         self.search.setMinimumWidth(140)
         self.search.setMaximumWidth(460)
-        self.search.addAction(
-            icon("search", tokens.accent), QLineEdit.ActionPosition.LeadingPosition
+        set_icon(
+            self.search.addAction(QIcon(), QLineEdit.ActionPosition.LeadingPosition),
+            "search",
+            "accent",
         )
         self.search.textChanged.connect(self._on_search_changed)
         self.search.next_requested.connect(self.next_match)
@@ -452,13 +474,13 @@ class ReaderScreen(QWidget):
         self.previous_button.clicked.connect(self.previous_match)
         self.next_button = _round_button("match_next", "Next match (Enter)")
         self.next_button.clicked.connect(self.next_match)
-        collapse_keys = native_keys(COLLAPSE_ALL_KEYS[0])
-        expand_keys = native_keys(EXPAND_ALL_KEYS[0])
-        self.collapse_all_button = _round_button("collapse_all", f"Collapse all ({collapse_keys})")
+        self.collapse_all_button = _round_button("collapse_all", "Collapse all")
+        set_tip(self.collapse_all_button, "collapse_all", "Collapse all ({keys})")
         self.collapse_all_button.clicked.connect(self.collapse_all)
-        self.expand_all_button = _round_button("expand_all", f"Expand all ({expand_keys})")
+        self.expand_all_button = _round_button("expand_all", "Expand all")
+        set_tip(self.expand_all_button, "expand_all", "Expand all ({keys})")
         self.expand_all_button.clicked.connect(self.expand_all)
-        self.add_button = _round_button("plus", ADD_TIP, colour=tokens.on_accent)
+        self.add_button = _round_button("plus", ADD_TIP, colour="on_accent")
         self.add_button.setProperty("role", "iconRoundPrimary")
         self.add_menu = QMenu(self.add_button)
         self.add_menu.setObjectName("addMenu")
@@ -505,7 +527,7 @@ class ReaderScreen(QWidget):
         self.sidebar.note_renamed.connect(self._on_sidebar_rename)
         self.sidebar.rename_done.connect(self._on_rename_done)
         self.note_view = NoteView()
-        self.note_view.set_select_blocks(self._state.select_blocks())
+        self._apply_view_settings()
         self.note_view.scroll_saver = self._save_scroll
         self.note_view.collapsed_changed.connect(self._on_collapsed_changed)
         self.note_view.page_requested.connect(self.open_page)
@@ -536,17 +558,23 @@ class ReaderScreen(QWidget):
         layout.addLayout(header)
         layout.addLayout(body, 1)
 
-        self._shortcuts: list[QShortcut] = []
-        self._bind(COLLAPSE_ALL_KEYS, self.collapse_all)
-        self._bind(EXPAND_ALL_KEYS, self.expand_all)
-        self._bind(SAVE_KEYS, self._save_key, standard=QKeySequence.StandardKey.Save)
-        self._bind(UNDO_KEYS, self.undo, standard=QKeySequence.StandardKey.Undo)
-        self._bind(REDO_KEYS, self.redo, standard=QKeySequence.StandardKey.Redo)
-        self._bind((), self.paste_picture, standard=QKeySequence.StandardKey.Paste)
-        self._bind(MOVE_UNDER_KEYS, self._move_under_key)
-        self._bind(MOVE_UP_KEYS, self.move_up)
-        self._bind(MOVE_DOWN_KEYS, self.move_down)
+        self._shortcuts: list[QShortcut] = [
+            bind(self, name, slot, guard=lambda: not popup_open(self))
+            for name, slot in (
+                ("collapse_all", self.collapse_all),
+                ("expand_all", self.expand_all),
+                ("save", self._save_key),
+                ("undo", self.undo),
+                ("redo", self.redo),
+                ("paste_picture", self.paste_picture),
+                ("move_under", self._move_under_key),
+                ("move_up", self.move_up),
+                ("move_down", self.move_down),
+            )
+        ]
         self._set_enabled(False)
+        self._prefs.changed.connect(self._on_setting)
+        theme_signal().changed.connect(self.note_view.restyle)
 
     def _build_empty_state(self) -> QWidget:
         """A notebook with no notes: one quiet line, and a way to add the first note.
@@ -576,12 +604,12 @@ class ReaderScreen(QWidget):
 
     def _build_edit_bar(self) -> EditToolbar:
         """The edit toolbar (task 4.2): shown in edit mode, acting on the selection."""
-        bar = EditToolbar(
-            f"Undo ({native_keys(UNDO_KEYS[0])})",
-            f"Redo ({native_keys(REDO_KEYS[0])})",
-            f"Keep the changes ({native_keys(SAVE_KEYS[0])})",
-            f"Move under... ({native_keys(MOVE_UNDER_KEYS[0])})",
-        )
+        bar = EditToolbar("Undo", "Redo", "Keep the changes", "Move under...")
+        # The keys in these follow the keys the student records in Settings.
+        set_tip(bar.undo_button, "undo", "Undo ({keys})")
+        set_tip(bar.redo_button, "redo", "Redo ({keys})")
+        set_tip(bar.save_button, "save", "Keep the changes ({keys})")
+        set_tip(bar.move_under_button, "move_under", "Move under... ({keys})")
         self.toolbar = bar
         self.undo_button = bar.undo_button
         self.redo_button = bar.redo_button
@@ -598,42 +626,46 @@ class ReaderScreen(QWidget):
         bar.indent_clicked.connect(lambda: self._on_selection(lambda e, ids: e.indent(ids)))
         bar.outdent_clicked.connect(lambda: self._on_selection(lambda e, ids: e.outdent(ids)))
         bar.move_under_clicked.connect(self.move_under)
-        bar.remove_line_clicked.connect(
-            lambda: self._on_selection(lambda e, ids: e.remove_lines(ids))
-        )
-        bar.drop_block_clicked.connect(
-            lambda: self._on_selection(lambda e, ids: e.drop_blocks(ids))
-        )
+        bar.remove_line_clicked.connect(self.remove_lines)
+        bar.drop_block_clicked.connect(self.drop_blocks)
         bar.insert_chosen.connect(self.insert_node)
         self.note_view.current_changed.connect(self._show_selection)
         self.note_view.selection_changed.connect(self._show_selection)
         bar.hide()
         return bar
 
-    def _bind(
-        self,
-        keys: Sequence[str],
-        slot: Callable[[], object],
-        *,
-        standard: QKeySequence.StandardKey | None = None,
-    ) -> None:
-        """One shortcut holding every form of the keys. Windows reports Ctrl+Shift+[ as
-        Ctrl+Shift+{, which matches two forms; Qt calls that ambiguous and runs nothing, so
-        an ambiguous match runs the slot too: every form here means the same action.
-        ``standard`` adds the platform's own keys for that action."""
-        shortcut = QShortcut(self)
-        sequences = [QKeySequence(text) for text in keys]
-        if standard is not None:
-            sequences += [k for k in QKeySequence.keyBindings(standard) if k not in sequences]
-        shortcut.setKeys(sequences)
-        shortcut.setContext(Qt.ShortcutContext.WidgetWithChildrenShortcut)
-        shortcut.activated.connect(lambda s=slot: self._run_shortcut(s))
-        shortcut.activatedAmbiguously.connect(lambda s=slot: self._run_shortcut(s))
-        self._shortcuts.append(shortcut)
+    # Settings (task 5.2)
 
-    def _run_shortcut(self, slot: Callable[[], object]) -> None:
-        if not popup_open(self):
-            slot()
+    @property
+    def prefs(self) -> AppSettings:
+        return self._prefs
+
+    def _apply_view_settings(self) -> None:
+        prefs, view = self._prefs, self.note_view
+        view.set_select_blocks(prefs.get(store.SELECT_BLOCKS))
+        view.set_text_size(prefs.get(store.TEXT_SIZE))
+        view.set_reader_width(narrow=prefs.get(store.READER_WIDTH) is ReaderWidth.NARROW)
+        compact = prefs.get(store.LINE_SPACING) is LineSpacing.COMPACT
+        view.set_line_spacing(COMPACT_LEADING if compact else LEADING)
+        view.set_tag_mode(TagMode(prefs.get(store.PAGE_TAGS).value))
+        view.escape_leaves_rows = prefs.get(store.ESCAPE_LEAVES_ROWS)
+
+    @Slot(str)
+    def _on_setting(self, key: str) -> None:
+        self._apply_view_settings()
+        if key == store.DRAG_HANDLES.key and self._editor is not None:
+            self.note_view.set_editing(True, handles=self._prefs.get(store.DRAG_HANDLES))
+
+    def apply_sidebar_start(self) -> None:
+        """Open or collapse the sidebar as the Chapter sidebar setting says, when a
+        notebook is opened from the Notebooks screen."""
+        start = self._prefs.get(store.SIDEBAR_START)
+        if start is store.SidebarStart.EXPANDED:
+            self.sidebar.set_open(True)
+        elif start is store.SidebarStart.COLLAPSED:
+            self.sidebar.set_open(False)
+        else:
+            self.sidebar.set_open(self._state.sidebar_open())
 
     # What is open
 
@@ -709,7 +741,9 @@ class ReaderScreen(QWidget):
     def _show_empty(self) -> None:
         self._forest = []
         self._shown_id = None
-        self.note_view.set_note([], set(), text_size=self._state.text_size(), show_pages=False)
+        self.note_view.set_note(
+            [], set(), text_size=self._prefs.get(store.TEXT_SIZE), show_pages=False
+        )
         self._pages_stack.setCurrentWidget(self.empty_state)
         self.reading_pill.set_stats(EMPTY_STATS)
         self.sidebar.set_current(None)
@@ -754,16 +788,21 @@ class ReaderScreen(QWidget):
 
     def _open(self, note: Note) -> None:
         # Reading the same note again (after Save) keeps the current match where it was.
-        follow = self._current_match() if self._shown_id == note.id else None
+        again = self._shown_id == note.id
+        follow = self._current_match() if again else None
         self._shown_id = note.id
         self._note = note
         self._forest = self._repo.load_tree(note.id)
         self._new_note_id = note.id if is_new_note(note, self._forest) else None
-        self.note_view.set_select_blocks(self._state.select_blocks())
+        # Opened afresh, a note may start fully expanded and at its first chapter (the
+        # settings); read again after Save it stays as it was.
+        remember = again or self._prefs.get(store.REMEMBER_COLLAPSED)
+        self._from_start = not again and self._prefs.get(store.OPEN_AT) is OpenAt.FIRST_CHAPTER
+        self._apply_view_settings()
         self.note_view.set_note(
             self._forest,
-            self._state.collapsed(note.id),
-            text_size=self._state.text_size(),
+            self._state.collapsed(note.id) if remember else set(),
+            text_size=self._prefs.get(store.TEXT_SIZE),
             show_pages=note.source_pdf is not None,
             image_path=lambda stored: library_path(self._library_dir, stored),
         )
@@ -886,7 +925,8 @@ class ReaderScreen(QWidget):
         note = self._note
         if note is None or not self._pending_scroll or not self.isVisible():
             return
-        saved = self._state.scroll(note.id)
+        saved = None if self._from_start else self._state.scroll(note.id)
+        self._from_start = False
         if saved is None or not self.note_view.scroll_to(*saved):
             self._scroll_to_first_chapter()
         self._pending_scroll = False
@@ -939,11 +979,18 @@ class ReaderScreen(QWidget):
         row = self.note_view.row(node_id)
         if note is None or row is None or row.page is None or popup_open(self):
             return None
+        pdf = library_path(self._library_dir, note.source_pdf) if note.source_pdf else None
         if self._pages is None:
-            pdf = library_path(self._library_dir, note.source_pdf) if note.source_pdf else None
             self._pages = PageImages(pdf)
         image = self._pages.image(row.page)
-        popup = PagePreviewPopup(row.page, note.title, image, self._pages.scale)
+        missing = pdf is not None and not pdf.is_file()  # deleted from the data folder
+        popup = PagePreviewPopup(
+            row.page,
+            note.title,
+            image,
+            self._pages.scale,
+            message=PDF_MISSING_MESSAGE if missing else None,
+        )
         show_popup(self, popup)
         return popup
 
@@ -1011,7 +1058,8 @@ class ReaderScreen(QWidget):
         def export(target: Path) -> ExportResult:
             return write_markdown(self._repo.load_tree(note.id), self._library_dir, target)
 
-        popup = ExportPopup(note.title, self._state.export_folder(), export, editing=editing)
+        folder = self._prefs.export_folder(self._state.export_folder())
+        popup = ExportPopup(note.title, folder, export, editing=editing)
         popup.exported.connect(self._on_exported)
         show_popup(self, popup)
         return popup
@@ -1112,8 +1160,9 @@ class ReaderScreen(QWidget):
         editor.save_requested.connect(self.save_edits)
         self._editor = editor
         self._forest = editor.forest
-        self.note_view.set_select_blocks(self._state.select_blocks())
-        self.note_view.set_editing(True, handles=self._state.drag_handles(), forest=self._forest)
+        self._apply_view_settings()
+        handles = self._prefs.get(store.DRAG_HANDLES)
+        self.note_view.set_editing(True, handles=handles, forest=self._forest)
         self._show_edit_ui(True)
         self.edit_status.setText("")
         self.refresh_search()
@@ -1174,6 +1223,45 @@ class ReaderScreen(QWidget):
         if editor is None or not ids or popup_open(self):
             return False
         return action(editor, ids)
+
+    @Slot()
+    def remove_lines(self) -> ConfirmPopup | bool:
+        """Remove line: delete the selected nodes, their children moving up a level. Asks
+        first with Confirm before deleting on (returns the question then)."""
+        return self._delete_blocks(
+            REMOVE_LINE_TITLE, REMOVE_LINE_MESSAGE, "Remove", lambda e, ids: e.remove_lines(ids)
+        )
+
+    @Slot()
+    def drop_blocks(self) -> ConfirmPopup | bool:
+        """Drop block: delete the selected nodes with everything under them. Asks first
+        with Confirm before deleting on (returns the question then)."""
+        return self._delete_blocks(
+            DROP_BLOCK_TITLE, DROP_BLOCK_MESSAGE, "Drop", lambda e, ids: e.drop_blocks(ids)
+        )
+
+    def _delete_blocks(
+        self,
+        title: str,
+        message: str,
+        label: str,
+        action: Callable[[NoteEditor, tuple[int, ...]], bool],
+    ) -> ConfirmPopup | bool:
+        if self._editor is None or not self.selected_ids() or popup_open(self):
+            return False
+        if not self._prefs.get(store.CONFIRM_DELETE):
+            return self._on_selection(action)
+        editor, ids = self._editor, self.selected_ids()
+        popup = ConfirmPopup(title, message, label)
+        popup.setObjectName("deleteBlocksPopup")
+
+        def confirmed() -> None:  # the pop-up still counts as open while it fades out
+            if self._editor is editor and all(i in editor.tree for i in ids):
+                action(editor, ids)
+
+        popup.accepted.connect(confirmed)
+        show_popup(self, popup)
+        return popup
 
     def move_under(self) -> MovePickerPopup | None:
         """Move under...: pick a parent for the selection in a searchable list. Picking
@@ -1426,7 +1514,10 @@ class ReaderScreen(QWidget):
     def leave_edit_mode(self) -> None:
         """Leave edit mode without Save or Cancel (another note, Back, closing): the
         draft is written now, and the note carries on from it when next opened. A new
-        note left untouched is deleted, as Cancel would."""
+        note left untouched is deleted, as Cancel would.
+
+        With Autosave off the changes are not kept: the draft goes, as with Cancel (a new
+        note goes too). Only a crash leaves a draft to recover then."""
         editor = self._editor
         note = self._note
         if editor is None:
@@ -1439,6 +1530,18 @@ class ReaderScreen(QWidget):
             if self._notebook_id is not None:
                 self._show_sidebar()
             self.note_deleted.emit(note.id)
+            return
+        if not self._prefs.get(store.AUTOSAVE) and note is not None:
+            self._repo.delete_draft(note.id)
+            editor.cancelled()
+            new = self.is_new_note()
+            self._end_edit_mode()
+            if new:
+                self._close_pages()
+                self._forget(note)
+                if self._notebook_id is not None:
+                    self._show_sidebar()
+                self.note_deleted.emit(note.id)
             return
         editor.autosave_now()
         self._end_edit_mode()

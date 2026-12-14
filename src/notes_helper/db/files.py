@@ -4,6 +4,12 @@ The library folder sits next to the database and holds:
 
 - ``notes/<note id>/``: each note's kept PDF and its pictures (see ``importer.pipeline``)
 - ``covers/``: the cover gallery, shared by all notebooks
+- ``wallpapers/``: the wallpaper gallery (task 5.2), kept apart from the covers
+- ``.importing/``: pictures of an import being read, until it is saved or thrown away
+
+A failed delete (a file locked by a sync tool or antivirus on Windows) can leave a note's
+folder behind; ``remove_leftovers()`` clears such folders, and the staging folder of an
+import that never finished, at the next start.
 
 Paths stored in the database are relative to the library folder, with forward slashes.
 """
@@ -19,6 +25,8 @@ from notes_helper.db.repository import NotFoundError, Repository
 
 NOTES_DIR: Final = "notes"
 COVERS_DIR: Final = "covers"
+WALLPAPERS_DIR: Final = "wallpapers"
+STAGING_DIR: Final = ".importing"
 COPY_SUFFIX: Final = " (copy)"
 
 
@@ -91,6 +99,25 @@ def _moved(path: str | None, prefixes: tuple[str, str]) -> str | None:
     if path is None or not path.startswith(old):
         return path
     return new + path.removeprefix(old)
+
+
+def remove_leftovers(repo: Repository, library_dir: Path) -> list[Path]:
+    """At startup: delete every ``notes/<id>/`` folder whose note no longer exists, and
+    the ``.importing/`` staging folder (no import runs yet). Folders still locked stay, to
+    be tried again next time. Returns the folders found."""
+    found: list[Path] = []
+    notes = library_dir / NOTES_DIR
+    if notes.is_dir():
+        known = repo.note_ids()
+        for folder in notes.iterdir():
+            if folder.is_dir() and folder.name.isdigit() and int(folder.name) not in known:
+                found.append(folder)
+    staging = library_dir / STAGING_DIR
+    if staging.is_dir():
+        found.append(staging)
+    for folder in found:
+        shutil.rmtree(folder, ignore_errors=True)
+    return found
 
 
 def delete_notebook(repo: Repository, notebook_id: int, library_dir: Path) -> None:

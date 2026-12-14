@@ -7,7 +7,7 @@ Reading the PDF (``read_pdf``) and saving the reviewed draft (``save_draft``) ar
 from __future__ import annotations
 
 import threading
-from collections.abc import Callable
+from collections.abc import Callable, Collection
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Protocol
@@ -48,6 +48,7 @@ class ReadFunction(Protocol):
         *,
         progress: ImportProgress | None = None,
         is_cancelled: Callable[[], bool] | None = None,
+        keep: Collection[str] = (),
     ) -> ImportDraft: ...
 
 
@@ -64,11 +65,20 @@ class SaveFunction(Protocol):
     ) -> ImportOutcome: ...
 
 
-def read_task(pdf_path: Path, library_dir: Path, read_fn: ReadFunction = read_pdf) -> Task:
-    """Read ``pdf_path`` into an ``ImportDraft``."""
+def read_task(
+    pdf_path: Path,
+    library_dir: Path,
+    read_fn: ReadFunction = read_pdf,
+    keep: Collection[str] = (),
+) -> Task:
+    """Read ``pdf_path`` into an ``ImportDraft``. ``keep``: the removal reasons whose
+    items stay in the note (see ``read_pdf``)."""
+    kept = frozenset(keep)
 
     def run(progress: ImportProgress, is_cancelled: Callable[[], bool]) -> object:
-        draft = read_fn(pdf_path, library_dir, progress=progress, is_cancelled=is_cancelled)
+        draft = read_fn(
+            pdf_path, library_dir, progress=progress, is_cancelled=is_cancelled, keep=kept
+        )
         if is_cancelled():  # cancelled just as reading ended: keep nothing
             draft.discard()
             raise ImportCancelledError()

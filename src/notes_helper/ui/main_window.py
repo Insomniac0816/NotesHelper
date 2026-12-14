@@ -2,30 +2,27 @@
 
 from __future__ import annotations
 
-from typing import Final
-
 from PySide6.QtCore import Qt, Slot
-from PySide6.QtGui import QCloseEvent, QDragEnterEvent, QDropEvent, QShowEvent
-from PySide6.QtWidgets import (
-    QHBoxLayout,
-    QLabel,
-    QMainWindow,
-    QStackedWidget,
-    QVBoxLayout,
-    QWidget,
-)
+from PySide6.QtGui import QCloseEvent, QDragEnterEvent, QDropEvent, QGuiApplication, QShowEvent
+from PySide6.QtWidgets import QApplication, QHBoxLayout, QMainWindow, QStackedWidget, QWidget
 
 from notes_helper.importer.pipeline import ImportOutcome, save_draft
+from notes_helper.ui import shortcuts
+from notes_helper.ui.animation import set_animations_enabled
 from notes_helper.ui.library.import_screen import ImportScreen, pdf_from_mime
 from notes_helper.ui.library.import_worker import PendingImport, SaveFunction
 from notes_helper.ui.library.notebooks_screen import NotebooksScreen
 from notes_helper.ui.library.review_screen import ReviewScreen
 from notes_helper.ui.overlay import popup_open
 from notes_helper.ui.reader.reader_screen import ReaderScreen
+from notes_helper.ui.settings import store
+from notes_helper.ui.settings.screen import SettingsScreen
+from notes_helper.ui.settings.store import AppSettings, Place, Theme
+from notes_helper.ui.settings.wallpaper import WallpaperGallery, WallpaperLayer
 from notes_helper.ui.side_rail import NOTEBOOKS, SETTINGS, SideRail
+from notes_helper.ui.themed import apply_theme, tokens_for
 
 APP_TITLE = "Notes Helper"
-SETTINGS_PLACEHOLDER_TEXT: Final = "Settings arrive in a later version."
 
 
 class MainWindow(QMainWindow):
@@ -37,6 +34,9 @@ class MainWindow(QMainWindow):
 
     Each PDF read goes to a review screen. A PDF dropped anywhere on the window goes to the
     import screen, unless a review or a pop-up is open.
+
+    Settings (task 5.2) live in ``prefs``; the window applies the app-wide ones as they
+    change (theme, Play animations, the two wallpapers) and the screens apply their own.
     """
 
     def __init__(
@@ -46,6 +46,7 @@ class MainWindow(QMainWindow):
         *,
         save_fn: SaveFunction = save_draft,
         notebooks_screen: NotebooksScreen | None = None,
+        prefs: AppSettings | None = None,
     ) -> None:
         super().__init__(parent)
         self.setWindowTitle(APP_TITLE)
@@ -61,8 +62,13 @@ class MainWindow(QMainWindow):
         self._stack.setObjectName("central")
         self._rail: SideRail | None = None
         self._reader: ReaderScreen | None = None
-        self._settings_page: QWidget | None = None
+        self._settings_page: SettingsScreen | None = None
+        settings = notebooks_screen.settings if notebooks_screen is not None else None
+        self._prefs = prefs if prefs is not None else AppSettings(settings, self)
+        self._wallpapers: dict[Place, WallpaperLayer] = {}
         self.setAcceptDrops(import_screen is not None)
+        if import_screen is not None and import_screen.prefs is None:
+            import_screen.set_prefs(self._prefs)
 
         if notebooks_screen is not None:
             self._build_library(notebooks_screen)
@@ -82,21 +88,25 @@ class MainWindow(QMainWindow):
         rail = SideRail()
         rail.selected.connect(self._on_rail)
         self._rail = rail
-        page = ReaderScreen(notebooks.repo, notebooks.library_dir, settings=notebooks.settings)
+        page = ReaderScreen(
+            notebooks.repo, notebooks.library_dir, settings=notebooks.settings, prefs=self._prefs
+        )
         page.notebook_renamed.connect(self._on_library_changed)
         page.import_requested.connect(self.show_import)
         self._reader = page
-        settings = QWidget()
-        settings.setObjectName("settingsPlaceholder")
-        note = QLabel(SETTINGS_PLACEHOLDER_TEXT)
-        note.setProperty("role", "muted")
-        note.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        QVBoxLayout(settings).addWidget(note)
-        self._settings_page = settings
+        self._gallery = WallpaperGallery(notebooks.library_dir)
+        self._wallpapers = {
+            Place.HOME: WallpaperLayer(notebooks),
+            Place.NOTEBOOK: WallpaperLayer(page),
+        }
+        self._show_wallpapers()
+        self._prefs.changed.connect(self._on_setting)
+        hints = QGuiApplication.styleHints()
+        hints.colorSchemeChanged.connect(self._on_system_scheme)
         notebooks.open_requested.connect(self.open_notebook)
         notebooks.library_changed.connect(self._on_library_changed)
-        for widget in (notebooks, page, settings):
-            self._stack.addWidget(widget)
+        for widget in (notebooks, page):
+            self._stack.addWidget(widget)  # Settings is built when first opened
         central = QWidget()
         row = QHBoxLayout(central)
         row.setContentsMargins(0, 0, 0, 0)
@@ -123,6 +133,63 @@ class MainWindow(QMainWindow):
     @property
     def side_rail(self) -> SideRail | None:
         return self._rail
+
+    @property
+    def settings_screen(self) -> SettingsScreen | None:
+        """The Settings screen, built the first time it is asked for: most visits to the
+        app never open it, and it holds many widgets."""
+        notebooks = self._notebooks
+        if self._settings_page is None and notebooks is not None and self._rail is not None:
+            self._settings_page = SettingsScreen(
+                self._prefs, notebooks.library_dir, notebooks.repo, wallpapers=self._gallery
+            )
+            self._stack.addWidget(self._settings_page)
+        return self._settings_page
+
+    @property
+    def prefs(self) -> AppSettings:
+        return self._prefs
+
+    def wallpaper_layer(self, place: Place) -> WallpaperLayer | None:
+        return self._wallpapers.get(place)
+
+    # Settings
+
+    def apply_app_settings(self) -> None:
+        """Apply the app-wide settings now: theme, Play animations, wallpapers and the
+        shortcuts the student recorded."""
+        app = QApplication.instance()
+        if isinstance(app, QApplication):
+            apply_theme(app, tokens_for(self._prefs.get(store.THEME).value))
+        set_animations_enabled(self._prefs.get(store.ANIMATIONS))
+        self._show_wallpapers()
+        shortcuts.set_custom(self._prefs.custom_shortcuts())
+
+    @Slot(str)
+    def _on_setting(self, key: str) -> None:
+        if key == store.THEME.key:
+            app = QApplication.instance()
+            if isinstance(app, QApplication):
+                apply_theme(app, tokens_for(self._prefs.get(store.THEME).value))
+        elif key == store.ANIMATIONS.key:
+            set_animations_enabled(self._prefs.get(store.ANIMATIONS))
+        elif key.startswith("wallpaper/"):
+            self._show_wallpapers()
+        elif key.startswith(store.SHORTCUT_PREFIX):
+            shortcuts.set_custom(self._prefs.custom_shortcuts())
+
+    @Slot()
+    def _on_system_scheme(self) -> None:
+        if self._prefs.get(store.THEME) is Theme.SYSTEM:
+            app = QApplication.instance()
+            if isinstance(app, QApplication):
+                apply_theme(app, tokens_for(Theme.SYSTEM.value))
+
+    def _show_wallpapers(self) -> None:
+        for place, layer in self._wallpapers.items():
+            wallpaper = self._prefs.wallpaper(place)
+            path = self._gallery.path(wallpaper.file) if wallpaper.file else None
+            layer.set_wallpaper(path, wallpaper)
 
     @property
     def review_screen(self) -> ReviewScreen | None:
@@ -153,6 +220,8 @@ class MainWindow(QMainWindow):
         if not page.show_notebook(notebook_id, note_id):
             self.show_notebooks()
             return
+        if self._stack.currentWidget() is not page:  # coming in from outside the notebook
+            page.apply_sidebar_start()
         self._stack.setCurrentWidget(page)
         if self._rail is not None:
             self._rail.set_current(NOTEBOOKS)
@@ -169,6 +238,8 @@ class MainWindow(QMainWindow):
             self._return_to = current
         if notebook_id is not None:
             screen.select_notebook(notebook_id)
+        elif current is not screen:
+            screen.choose_default_notebook()
         self._stack.setCurrentWidget(screen)
         screen.choose_button.setFocus(Qt.FocusReason.OtherFocusReason)
 
@@ -189,8 +260,9 @@ class MainWindow(QMainWindow):
             # untouched (task 4.6) is deleted before the notebooks count their notes.
             page.leave_edit_mode()
             page.save_view_state()
-        if key == SETTINGS and self._settings_page is not None:
-            self._stack.setCurrentWidget(self._settings_page)
+        settings = self.settings_screen if key == SETTINGS else None
+        if settings is not None:
+            self._stack.setCurrentWidget(settings)
         else:
             self.show_notebooks()
 

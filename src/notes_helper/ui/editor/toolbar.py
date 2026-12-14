@@ -33,8 +33,8 @@ from PySide6.QtWidgets import (
 
 from notes_helper.core import toolbar as choices
 from notes_helper.core.model import NodeType, Style
-from notes_helper.ui.icons import icon
 from notes_helper.ui.theme import current_tokens
+from notes_helper.ui.themed import set_icon
 
 SWATCH: Final = 30
 
@@ -44,9 +44,10 @@ def selected_text(count: int) -> str:
 
 
 def _icon_button(name: str, tip: str, *, colour: str | None = None) -> QToolButton:
+    """``colour`` is the icon's theme token ("text" by default)."""
     button = QToolButton()
     button.setProperty("role", "iconSmall")
-    button.setIcon(icon(name, colour or current_tokens().text))
+    set_icon(button, name, colour or "text")
     button.setIconSize(QSize(18, 18))
     button.setFixedSize(36, 36)
     button.setToolTip(tip)
@@ -215,7 +216,7 @@ class EditToolbar(QFrame):
             lambda: self.insert_popover.show_under(self.insert_button)
         )
 
-        self.delete_button = _icon_button("delete", "Delete", colour=tokens.danger)
+        self.delete_button = _icon_button("delete", "Delete", colour="danger")
         self.delete_popover = Popover("Delete", self)
         self.delete_popover.add_item("Remove Line", self.remove_line_clicked.emit)
         self.delete_popover.add_item("Drop Block", self.drop_block_clicked.emit)

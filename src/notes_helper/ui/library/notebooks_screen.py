@@ -11,7 +11,7 @@ from pathlib import Path
 from typing import Final
 
 from PySide6.QtCore import QSettings, QSize, Qt, Signal, Slot
-from PySide6.QtGui import QAction, QActionGroup, QKeySequence, QResizeEvent, QShortcut
+from PySide6.QtGui import QAction, QActionGroup, QIcon, QKeySequence, QResizeEvent
 from PySide6.QtWidgets import (
     QApplication,
     QFrame,
@@ -38,7 +38,6 @@ from notes_helper.core.model import NotebookSummary
 from notes_helper.db.files import COVERS_DIR, delete_notebook, duplicate_notebook
 from notes_helper.db.repository import Repository
 from notes_helper.ui.flow_layout import FlowLayout
-from notes_helper.ui.icons import icon
 from notes_helper.ui.library.cover_dialog import ChangeCoverPopup
 from notes_helper.ui.library.cover_gallery import CoverGallery
 from notes_helper.ui.library.notebook_card import (
@@ -49,7 +48,8 @@ from notes_helper.ui.library.notebook_card import (
     NotebookCard,
 )
 from notes_helper.ui.overlay import ConfirmPopup, NamePopup, popup_open, show_popup
-from notes_helper.ui.theme import current_tokens
+from notes_helper.ui.shortcuts import bind
+from notes_helper.ui.themed import set_icon
 
 SORT_SETTING: Final = "library/sort"
 NO_NOTEBOOKS_TEXT: Final = "No notebooks yet. Use + New Notebook to make one."
@@ -91,7 +91,6 @@ class NotebooksScreen(QWidget):
         self._summaries: list[NotebookSummary] = []
         self._cards: dict[int, NotebookCard] = {}
         self._sort = self._stored_sort()
-        tokens = current_tokens()
 
         title = QLabel("Notebooks")
         title.setProperty("role", "screenTitle")
@@ -102,13 +101,15 @@ class NotebooksScreen(QWidget):
         self.search.setPlaceholderText("Search notebooks")
         self.search.setClearButtonEnabled(True)
         self.search.setFixedWidth(300)
-        self.search.addAction(
-            icon("search", tokens.accent), QLineEdit.ActionPosition.LeadingPosition
+        set_icon(
+            self.search.addAction(QIcon(), QLineEdit.ActionPosition.LeadingPosition),
+            "search",
+            "accent",
         )
         self.search.textChanged.connect(self._show)
         self.sort_button = QToolButton()
         self.sort_button.setProperty("role", "iconRound")
-        self.sort_button.setIcon(icon("filter", tokens.text))
+        set_icon(self.sort_button, "filter", "text")
         self.sort_button.setIconSize(QSize(22, 22))
         self.sort_button.setFixedSize(48, 48)
         self.sort_button.setToolTip("Sort notebooks")
@@ -168,9 +169,7 @@ class NotebooksScreen(QWidget):
         layout.addWidget(self.empty_label)
         layout.addWidget(self.scroll_area, 1)
 
-        shortcut = QShortcut(QKeySequence(QKeySequence.StandardKey.New), self)
-        shortcut.setContext(Qt.ShortcutContext.WindowShortcut)
-        shortcut.activated.connect(self._on_new_shortcut)
+        bind(self, "new_notebook", self._on_new_shortcut, context=Qt.ShortcutContext.WindowShortcut)
         self.reload()
 
     # State

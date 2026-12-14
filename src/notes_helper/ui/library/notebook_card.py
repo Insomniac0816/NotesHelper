@@ -36,10 +36,10 @@ from PySide6.QtWidgets import (
 from notes_helper.core.library import count_label, initials, local_date
 from notes_helper.core.model import CENTRE, NotebookSummary
 from notes_helper.ui.animation import CoverArt, Focus, PlaybackGate, paint_rounded
-from notes_helper.ui.icons import icon
 from notes_helper.ui.library.cover_gallery import is_animated
 from notes_helper.ui.more_menu import MenuAction, MoreMenu
 from notes_helper.ui.theme import current_tokens
+from notes_helper.ui.themed import set_icon
 
 CARD_SIZE: Final = QSize(334, 452)
 COVER_AREA: Final = QSize(CARD_SIZE.width() - 48, 278)  # the cover inside the card
@@ -211,7 +211,7 @@ class NotebookCard(QFrame):
         self.name_label.setProperty("role", "cardTitle")
         self.menu_button = QToolButton()
         self.menu_button.setProperty("role", "cardMenu")
-        self.menu_button.setIcon(icon("more", current_tokens().text))
+        set_icon(self.menu_button, "more", "text")
         self.menu_button.setIconSize(QSize(20, 20))
         self.menu_button.setFixedSize(32, 32)
         self.menu_button.setFocusPolicy(Qt.FocusPolicy.TabFocus)
