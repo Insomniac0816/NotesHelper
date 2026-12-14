@@ -362,6 +362,15 @@ QFrame#editBar QPushButton {
     padding: 8px 18px;
     font-size: 14px;
 }
+QFrame#editStatusBanner {
+    background-color: $surface_raised;
+    border: 1px solid $border;
+    border-radius: 12px;
+}
+QLabel#editStatus {
+    color: $text_muted;
+    font-size: 13px;
+}
 QLabel#selectedCount {
     background-color: $accent_soft;
     color: $accent;

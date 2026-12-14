@@ -15,6 +15,7 @@ from notes_helper.core.outline import decode_ids, encode_ids
 TEXT_SIZE_SETTING: Final = "reader/text_size"  # pixels; set by the Settings screen (5.2)
 SIDEBAR_SETTING: Final = "reader/sidebar_open"
 DRAG_HANDLES_SETTING: Final = "editor/drag_handles"  # set by the Settings screen (5.2)
+SELECT_BLOCKS_SETTING: Final = "editor/select_blocks"  # set by the Settings screen (5.2)
 DEFAULT_TEXT_SIZE: Final = 16
 MIN_TEXT_SIZE: Final = 11
 MAX_TEXT_SIZE: Final = 28
@@ -80,6 +81,12 @@ class ReaderState:
     def drag_handles(self) -> bool:
         """Edit mode shows a drag handle beside each node (on unless turned off)."""
         return _as_bool(self._get(DRAG_HANDLES_SETTING), True)
+
+    def select_blocks(self) -> bool:
+        """A node's whole block, its children included, is tinted when selected in edit
+        mode and framed when focused while reading, rather than its own row alone (on
+        unless turned off)."""
+        return _as_bool(self._get(SELECT_BLOCKS_SETTING), True)
 
     # Per note
 

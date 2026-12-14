@@ -19,6 +19,12 @@ when that setting is on, and clicking the text (or Enter or F2) asks the view to
 place: an inline editor then covers the text, which the row stops painting. A bar inside
 the outline's left edge marks a node that differs from the saved note (or, collapsed,
 hides one that does).
+
+A selected row is tinted. With the "select whole blocks" setting (on by default), the
+rows under a selected node share its tint as one band (``set_band``), from the selected
+row's left edge down to its last row shown, so the student sees the subtree a move will
+carry. The same setting frames a whole block when reading: the focus ring of a clicked
+heading runs around its subtopics too.
 """
 
 from __future__ import annotations
@@ -64,6 +70,7 @@ HANDLE_SPACE: Final = 16  # edit mode: room left of the chevron for the drag han
 EDIT_PAD_X: Final = 10  # edit mode: between the dashed outline and the text
 EDIT_PAD_Y: Final = 5  # edit mode: extra room above and below the text
 CHANGED_BAR_WIDTH: Final = 3.0  # edit mode: the bar marking a node changed since Save
+BAND_OVERRUN: Final = 12.0  # edit mode: how far a block band runs past a row edge it joins at
 
 
 class RowKind(StrEnum):
@@ -102,6 +109,29 @@ def page_tag_text(page: int) -> str:
     return f"p. {page}"
 
 
+class Outline(StrEnum):
+    """How an edit-mode row is outlined. Selection is shown by a fill, not an outline."""
+
+    IDLE = "idle"  # dashed, in the border colour
+    FOCUS = "focus"  # keyboard focus, not typing: dashed, muted and a little heavier
+    TYPING = "typing"  # an inline editor covers the text: solid accent
+
+
+class SelectMode(StrEnum):
+    TOGGLE = "toggle"  # Ctrl/Cmd+click
+    RANGE = "range"  # Shift+click
+
+
+def select_mode(modifiers: Qt.KeyboardModifier) -> SelectMode | None:
+    """What a click with ``modifiers`` does to the selection; None for a plain click.
+    Qt reports Cmd on macOS as the Control modifier."""
+    if modifiers & Qt.KeyboardModifier.ShiftModifier:
+        return SelectMode.RANGE
+    if modifiers & Qt.KeyboardModifier.ControlModifier:
+        return SelectMode.TOGGLE
+    return None
+
+
 class RowHost(Protocol):
     """What a row asks of the view holding it."""
 
@@ -118,6 +148,18 @@ class RowHost(Protocol):
     def edit_row(self, row: NodeRow, point: QPointF | None) -> None:
         """Edit the row's text in place, with the cursor at ``point`` (row coordinates),
         or at the end of the text for None. Only asked in edit mode."""
+
+    def select_row(self, row: NodeRow, mode: SelectMode) -> None:
+        """Edit mode: Ctrl/Cmd+click (``toggle``) or Shift+click (``range``) on a row."""
+
+    def clear_selection(self) -> None:
+        """Edit mode: Escape on a row."""
+
+    def extend_focus(self, row: NodeRow, step: int) -> None:
+        """Edit mode: Shift+Up/Down, the keyboard's Shift+click on the next row."""
+
+    def focus_changed(self, row: NodeRow) -> None:
+        """The row gained or lost the keyboard focus."""
 
 
 def layout_text(text: str) -> str:
@@ -145,6 +187,9 @@ class NodeRow(QWidget):
         self._handles = handles
         self._editor_active = False  # an inline editor covers the text
         self._changed = False  # differs from the saved note (edit mode)
+        self._selected = False  # in the edit-mode selection
+        self._band: NodeRow | None = None  # the row whose block tint or frame this row shares
+        self._band_ends = (True, True)  # the band's rounded top and bottom are in this row
         self._item = item
         self._kind = kind
         self._host = host
@@ -216,6 +261,40 @@ class NodeRow(QWidget):
         """An inline editor covers the text (or stopped covering it)."""
         if active != self._editor_active:
             self._editor_active = active
+            self.update()
+
+    @property
+    def selected(self) -> bool:
+        """Edit mode: the node is in the selection."""
+        return self._selected and self._editing
+
+    def set_selected(self, selected: bool) -> None:
+        if selected != self._selected:
+            self._selected = selected
+            self._update_accessible()
+            self.update()
+
+    @property
+    def band(self) -> NodeRow | None:
+        """ "Select whole blocks": the row (maybe this one) whose block this row belongs
+        to, or None. In edit mode the selected row, tinted with its block; when reading
+        the focused row, framed with its block."""
+        return self._band
+
+    @property
+    def in_block(self) -> bool:
+        """Tinted or framed as part of another row's block, not as that row itself."""
+        return self._band is not None and self._band is not self and not self.selected
+
+    def set_band(self, root: NodeRow | None, *, top: bool = True, bottom: bool = True) -> None:
+        """Tint (edit mode) or frame (reading) the row as part of ``root``'s block (None:
+        no band). ``top`` and ``bottom`` say whether the band starts or ends here."""
+        ends = (top, bottom)
+        if root is not self._band or ends != self._band_ends:
+            was = self.in_block
+            self._band, self._band_ends = root, ends
+            if self.in_block != was:
+                self._update_accessible()
             self.update()
 
     @property
@@ -326,6 +405,10 @@ class NodeRow(QWidget):
             parts.append(f"page {self.page}")
         if self.holds_current_match:
             parts.append("current search match")
+        if self.selected:
+            parts.append("selected")
+        elif self.in_block:
+            parts.append("in a selected block" if self._editing else "in the focused block")
         if self.changed:
             parts.append("changed since the last save")
         self.setAccessibleDescription(", ".join(parts))
@@ -512,14 +595,18 @@ class NodeRow(QWidget):
             if self.holds_current_match:
                 self._paint_match_tint(painter)
             if self._editing:
+                if self.band is not None:
+                    self._paint_band(painter)
+                elif self.selected:
+                    self._paint_selected(painter)
                 self._paint_outline(painter)
                 if self.changed:
                     self._paint_changed(painter)
-            elif self.hasFocus():
+            elif self.band is not None or self.hasFocus():
                 ring = QPen(QColor(tokens.accent), 1.5)
                 painter.setPen(ring)
                 painter.setBrush(Qt.BrushStyle.NoBrush)
-                painter.drawRoundedRect(QRectF(self.rect()).adjusted(1, 1, -1, -1), 8, 8)
+                painter.drawRoundedRect(self.band_rect(), 8, 8)
             self._paint_content(painter)
             if self.chevron_visible():
                 self._paint_chevron(painter)
@@ -530,18 +617,64 @@ class NodeRow(QWidget):
         finally:
             painter.end()
 
+    @property
+    def outline(self) -> Outline:
+        """Edit mode: solid accent while typing in the row, a muted dashed ring while it
+        only has keyboard focus (still there after Escape clears the selection), else the
+        plain dashed outline."""
+        if self._editor_active:
+            return Outline.TYPING
+        if self.hasFocus():
+            return Outline.FOCUS
+        return Outline.IDLE
+
     def _paint_outline(self, painter: QPainter) -> None:
-        """Dashed while the row is not being edited; solid in the accent colour while
-        its text is (or the row has focus)."""
         tokens = current_tokens()
-        if self._editor_active or self.hasFocus():
+        outline = self.outline
+        if outline is Outline.TYPING:
             pen = QPen(QColor(tokens.accent), 1.5)
+        elif outline is Outline.FOCUS:
+            pen = QPen(QColor(tokens.text_muted), 1.25, Qt.PenStyle.DashLine)
+            pen.setDashPattern([3.0, 3.0])
         else:
             pen = QPen(QColor(tokens.border), 1.0, Qt.PenStyle.DashLine)
             pen.setDashPattern([3.0, 3.0])
         painter.setPen(pen)
         painter.setBrush(Qt.BrushStyle.NoBrush)
         painter.drawRoundedRect(self.outline_rect().adjusted(0.5, 0.5, -0.5, -0.5), 8, 8)
+
+    def _paint_selected(self, painter: QPainter) -> None:
+        painter.setPen(Qt.PenStyle.NoPen)
+        painter.setBrush(QColor(current_tokens().accent_soft))
+        painter.drawRoundedRect(self.outline_rect(), 8, 8)
+
+    def _band_base(self) -> QRectF:
+        """The shape a band follows in this row: the edit outline, or the focus ring."""
+        if self._editing:
+            return self.outline_rect()
+        return QRectF(self.rect()).adjusted(1, 1, -1, -1)
+
+    def band_rect(self) -> QRectF:
+        """This row's part of its block's tint (edit mode) or frame (reading); without a
+        band, the row's own outline or focus ring. It starts at the block's first row's
+        left edge; where the band runs on into the next or previous row, it runs past
+        this row's edge (and is clipped there), so the rows join into one shape."""
+        root = self.band
+        outline = self._band_base()
+        if root is None:
+            return outline
+        root_left = root._band_base().left()
+        left = self.mapFromGlobal(root.mapToGlobal(QPointF(root_left, 0.0))).x()
+        left = min(max(left, 0.0), outline.left())
+        top_end, bottom_end = self._band_ends
+        top = outline.top() if top_end else -BAND_OVERRUN
+        bottom = outline.bottom() if bottom_end else self.height() + BAND_OVERRUN
+        return QRectF(left, top, outline.right() - left, bottom - top)
+
+    def _paint_band(self, painter: QPainter) -> None:
+        painter.setPen(Qt.PenStyle.NoPen)
+        painter.setBrush(QColor(current_tokens().accent_soft))
+        painter.drawRoundedRect(self.band_rect(), 8, 8)
 
     def _paint_changed(self, painter: QPainter) -> None:
         painter.setPen(Qt.PenStyle.NoPen)
@@ -672,6 +805,11 @@ class NodeRow(QWidget):
             super().mousePressEvent(event)
             return
         hit = self._hit(event.position())
+        mode = select_mode(event.modifiers()) if self._editing else None
+        if mode is not None and hit != "toggle":
+            self._host.select_row(self, mode)
+            event.accept()
+            return
         self.setFocus(Qt.FocusReason.MouseFocusReason)
         if hit == "toggle":
             self._host.toggle(self.node_id)
@@ -699,19 +837,32 @@ class NodeRow(QWidget):
     def focusInEvent(self, event: QFocusEvent) -> None:  # noqa: N802 (Qt name)
         super().focusInEvent(event)
         self.update()
+        self._host.focus_changed(self)
 
     def focusOutEvent(self, event: QFocusEvent) -> None:  # noqa: N802 (Qt name)
         super().focusOutEvent(event)
         self.update()
+        self._host.focus_changed(self)
 
     def keyPressEvent(self, event: QKeyEvent) -> None:  # noqa: N802 (Qt name)
         key = event.key()
-        plain = not (event.modifiers() & ~Qt.KeyboardModifier.KeypadModifier)
+        mods = event.modifiers() & ~Qt.KeyboardModifier.KeypadModifier
+        plain = not mods
+        if (
+            self._editing
+            and mods == Qt.KeyboardModifier.ShiftModifier
+            and key in (Qt.Key.Key_Up, Qt.Key.Key_Down)
+        ):
+            self._host.extend_focus(self, -1 if key == Qt.Key.Key_Up else 1)
+            event.accept()
+            return
         if not plain:
             super().keyPressEvent(event)
             return
         if self._editing and key in (Qt.Key.Key_Return, Qt.Key.Key_Enter, Qt.Key.Key_F2):
             self._host.edit_row(self, None)
+        elif self._editing and key == Qt.Key.Key_Escape:
+            self._host.clear_selection()
         elif key == Qt.Key.Key_Space and self.has_children:
             self._host.toggle(self.node_id)
         elif key == Qt.Key.Key_Left:

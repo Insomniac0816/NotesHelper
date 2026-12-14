@@ -2,8 +2,10 @@
 
 Left to right: the selected count, Undo and Redo, the block type and size dropdowns, the
 text colour popover (five colours and Default), Indent and Outdent, the Insert popover
-(Heading, Block, Image) and the Delete popover (Remove Line, Drop Block), a status line,
-then Cancel and Save.
+(Heading, Block, Image) and the Delete popover (Remove Line, Drop Block), then Cancel and
+Save, all on one row that never wraps. A status message (a recovered draft, a picture that
+could not be read) shows in a full-width banner under that row, with a close button to dismiss it;
+the banner is hidden while there is no message, so the toolbar stays one row tall.
 
 The toolbar only says what was chosen, through its signals; the reader applies it to the
 selection. Every control but Undo, Redo, Cancel and Save is disabled while nothing is
@@ -97,6 +99,39 @@ class Popover(QFrame):
         return [b for b in self.findChildren(QAbstractButton) if b is not self.close_button]
 
 
+class StatusBanner(QFrame):
+    """A full-width message under the toolbar's controls, with a dismiss button. Hidden
+    while its text is empty: ``setText("")`` and ``clear`` hide it."""
+
+    def __init__(self, parent: QWidget | None = None) -> None:
+        super().__init__(parent)
+        self.setObjectName("editStatusBanner")
+        layout = QHBoxLayout(self)
+        layout.setContentsMargins(12, 6, 4, 6)
+        layout.setSpacing(8)
+        self.label = QLabel()
+        self.label.setObjectName("editStatus")
+        self.label.setWordWrap(True)
+        self.label.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
+        self.dismiss_button = _icon_button("close", "Dismiss")
+        self.dismiss_button.setFixedSize(28, 28)
+        self.dismiss_button.clicked.connect(self.clear)
+        layout.addWidget(self.label, 1)
+        layout.addWidget(self.dismiss_button, 0, Qt.AlignmentFlag.AlignTop)
+        self.hide()
+
+    def text(self) -> str:
+        return self.label.text()
+
+    def setText(self, text: str) -> None:  # noqa: N802 (QLabel's name, kept for callers)
+        self.label.setText(text)
+        self.setAccessibleDescription(text)
+        self.setVisible(bool(text))
+
+    def clear(self) -> None:
+        self.setText("")
+
+
 class EditToolbar(QFrame):
     undo_clicked = Signal()
     redo_clicked = Signal()
@@ -117,9 +152,12 @@ class EditToolbar(QFrame):
         super().__init__(parent)
         self.setObjectName("editBar")
         tokens = current_tokens()
-        layout = QHBoxLayout(self)
-        layout.setContentsMargins(14, 8, 10, 8)
+        outer = QVBoxLayout(self)
+        outer.setContentsMargins(14, 8, 10, 8)
+        outer.setSpacing(6)
+        layout = QHBoxLayout()  # the controls, on one row
         layout.setSpacing(8)
+        outer.addLayout(layout)
 
         self.count_label = QLabel(selected_text(0))
         self.count_label.setObjectName("selectedCount")
@@ -176,10 +214,7 @@ class EditToolbar(QFrame):
             lambda: self.delete_popover.show_under(self.delete_button)
         )
 
-        self.status = QLabel()
-        self.status.setObjectName("editStatus")
-        self.status.setProperty("role", "muted")
-        self.status.setWordWrap(True)
+        self.status = StatusBanner(self)
         self.cancel_button = QPushButton("Cancel")
         self.cancel_button.setObjectName("cancelEdit")
         self.cancel_button.setToolTip("Discard the changes made since editing started")
@@ -207,9 +242,10 @@ class EditToolbar(QFrame):
             self.delete_button,
         ):
             layout.addWidget(widget)
-        layout.addWidget(self.status, 1)
+        layout.addStretch(1)
         layout.addWidget(self.cancel_button)
         layout.addWidget(self.save_button)
+        outer.addWidget(self.status)
         self.set_selection([])
 
     @staticmethod

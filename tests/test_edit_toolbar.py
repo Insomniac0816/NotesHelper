@@ -11,8 +11,9 @@ from collections.abc import Iterator
 from pathlib import Path
 
 import pytest
-from PySide6.QtCore import QMimeData, QSettings
+from PySide6.QtCore import QMimeData, QSettings, Qt
 from PySide6.QtGui import QColor, QImage
+from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QApplication
 from pytestqt.qtbot import QtBot
 
@@ -22,7 +23,7 @@ from notes_helper.core.toolbar import IMAGES_DIR, NOTES_DIR
 from notes_helper.core.tree import Tree
 from notes_helper.db import Repository, connect
 from notes_helper.ui.editor.note_editor import NoteEditor
-from notes_helper.ui.editor.toolbar import selected_text
+from notes_helper.ui.editor.toolbar import EditToolbar, selected_text
 from notes_helper.ui.reader.node_row import note_colour
 from notes_helper.ui.theme import DARK, LIGHT
 from test_reader_screen import Setup, _lecture, _open, _reader
@@ -214,3 +215,59 @@ def test_nothing_selected_pastes_nothing(setup: Setup) -> None:
     before = editor.tree
     assert not setup.reader.insert_picture(_screenshot())
     assert editor.tree == before and _images(setup, ids["note"]) == set()
+
+
+# The status banner
+
+
+def test_status_banner_is_hidden_until_there_is_a_message(qtbot: QtBot) -> None:
+    bar = EditToolbar("Undo", "Redo", "Save")
+    qtbot.addWidget(bar)
+    bar.resize(1000, 60)
+    bar.show()
+    empty_height = bar.sizeHint().height()
+    assert not bar.status.isVisible()
+
+    bar.status.setText("Recovered unsaved changes (2 edited, 1 added; note renamed). " * 3)
+    assert bar.status.isVisible() and bar.sizeHint().height() > empty_height
+
+    QTest.mouseClick(bar.status.dismiss_button, Qt.MouseButton.LeftButton)
+    assert not bar.status.isVisible() and bar.status.text() == ""
+    assert bar.sizeHint().height() == empty_height
+
+
+def test_a_long_message_leaves_the_controls_on_one_unsquashed_row(qtbot: QtBot) -> None:
+    bar = EditToolbar("Undo", "Redo", "Save")
+    qtbot.addWidget(bar)
+    bar.status.setText("Recovered unsaved changes (12 edited, 3 added; note renamed). " * 4)
+    bar.resize(bar.minimumSizeHint().width(), 200)
+    bar.show()
+    qtbot.waitExposed(bar)
+    controls = [
+        bar.count_label,
+        bar.undo_button,
+        bar.type_button,
+        bar.size_button,
+        bar.insert_button,
+        bar.delete_button,
+        bar.cancel_button,
+        bar.save_button,
+    ]
+    centres = {c.geometry().center().y() for c in controls}
+    assert max(centres) - min(centres) <= 1  # one row
+    for control in controls:  # no label cut short
+        assert control.width() >= control.minimumSizeHint().width()
+    assert bar.status.geometry().top() >= max(c.geometry().bottom() for c in controls)
+    assert bar.status.width() > bar.cancel_button.geometry().right() - bar.count_label.x() - 40
+
+
+def test_save_and_cancel_clear_the_message(setup: Setup) -> None:
+    _start(setup)
+    setup.reader.edit_status.setText("That file is not a picture the app can read.")
+    assert setup.reader.save_edits()
+    assert setup.reader.edit_status.text() == ""
+    assert setup.reader.enter_edit_mode()
+    assert not setup.reader.edit_status.isVisible()
+    setup.reader.edit_status.setText("Something")
+    assert setup.reader.cancel_edits()
+    assert setup.reader.edit_status.text() == ""

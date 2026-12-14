@@ -397,6 +397,7 @@ class ReaderScreen(QWidget):
         self.sidebar.chapter_requested.connect(self.open_chapter)
         self.sidebar.note_moved.connect(self.move_note)
         self.note_view = NoteView()
+        self.note_view.set_select_blocks(self._state.select_blocks())
         self.note_view.scroll_saver = self._save_scroll
         self.note_view.collapsed_changed.connect(self._on_collapsed_changed)
         self.note_view.page_requested.connect(self.open_page)
@@ -471,6 +472,7 @@ class ReaderScreen(QWidget):
         )
         bar.insert_chosen.connect(self.insert_node)
         self.note_view.current_changed.connect(self._show_selection)
+        self.note_view.selection_changed.connect(self._show_selection)
         bar.hide()
         return bar
 
@@ -635,6 +637,7 @@ class ReaderScreen(QWidget):
         self._shown_id = note.id
         self._note = note
         self._forest = self._repo.load_tree(note.id)
+        self.note_view.set_select_blocks(self._state.select_blocks())
         self.note_view.set_note(
             self._forest,
             self._state.collapsed(note.id),
@@ -917,6 +920,7 @@ class ReaderScreen(QWidget):
         editor.save_requested.connect(self.save_edits)
         self._editor = editor
         self._forest = editor.forest
+        self.note_view.set_select_blocks(self._state.select_blocks())
         self.note_view.set_editing(True, handles=self._state.drag_handles(), forest=self._forest)
         self.title_edit.set_title(editor.title)
         self._set_title(editor.title)
@@ -957,13 +961,15 @@ class ReaderScreen(QWidget):
         )
         self._show_selection()
 
-    # The selection (task 4.2): the row being edited or last focused, in edit mode
+    # The selection (task 4.3): the rows picked by click, Shift+click and Ctrl/Cmd+click
 
     def selected_ids(self) -> tuple[int, ...]:
-        editor, row = self._editor, self.note_view.current_row
-        if editor is None or row is None or row.node_id not in editor.tree:
+        """The selected nodes in reading order (edit mode only). Toolbar moves carry each
+        one's subtree (``core.toolbar.outermost``); text edits act on these alone."""
+        editor = self._editor
+        if editor is None:
             return ()
-        return (row.node_id,)
+        return tuple(i for i in self.note_view.selected_ids if i in editor.tree)
 
     @Slot()
     def _show_selection(self) -> None:
@@ -1104,6 +1110,7 @@ class ReaderScreen(QWidget):
         editor.deleteLater()
         self.note_view.close_editor()
         self.note_view.set_editing(False)
+        self.edit_status.clear()  # Save, Cancel or leaving edit mode: the message is done
         self._show_edit_ui(False)
 
     def _keep_view_state(self, note_id: int, ids: dict[int, int]) -> None:

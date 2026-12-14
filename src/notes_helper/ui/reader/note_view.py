@@ -20,6 +20,15 @@ In edit mode (task 4.1) every row is outlined and its text is edited in place by
 shape rebuilds the page with ``rebuild``, keeping what is collapsed, the scroll position
 and the search matches (the reader finds again right after). Nodes that differ from the
 saved note are marked (``set_changed_ids``); a collapsed row is marked when it hides one.
+
+The selection (task 4.3) is kept here: a plain click or an arrow key selects the row it
+lands on; Ctrl/Cmd+click adds or removes a row and Shift+click (or Shift+Up/Down) selects
+the range of rows shown between the anchor and the clicked row. Escape on a row clears
+it. A rebuild keeps the selected nodes that are still there. With ``select_blocks`` on
+(the default; the "Select whole blocks" setting turns it off), a selected node's rows
+shown below it are tinted with it as one block; what is selected, and what each toolbar
+action acts on, stays the same. When reading, the same setting draws the focus ring of a
+clicked row around its whole block, so a heading frames its subtopics.
 """
 
 from __future__ import annotations
@@ -41,6 +50,7 @@ from notes_helper.core.outline import (
     prune_collapsed,
 )
 from notes_helper.core.search import Match
+from notes_helper.core.selection import Selection
 from notes_helper.ui.editor.inline_editor import EditorHost, InlineEditor
 from notes_helper.ui.reader.node_row import (
     GUTTER,
@@ -48,6 +58,7 @@ from notes_helper.ui.reader.node_row import (
     ImageRow,
     NodeRow,
     RowKind,
+    SelectMode,
 )
 from notes_helper.ui.theme import current_tokens
 
@@ -95,6 +106,7 @@ class NoteView(QScrollArea):
     page_requested = Signal(int)
     top_chapter_changed = Signal(int)
     current_changed = Signal()  # the row in use (focused or edited) changed
+    selection_changed = Signal()  # the selected nodes changed
 
     def __init__(self, parent: QWidget | None = None) -> None:
         super().__init__(parent)
@@ -115,6 +127,10 @@ class NoteView(QScrollArea):
         self._collapsed: set[int] = set()
         self._hidden: set[int] = set()
         self._current: NodeRow | None = None
+        self._selection = Selection()
+        self._selecting = False  # the current row moves without resetting the selection
+        self._select_blocks = True  # tint or frame a node's whole block, not its row alone
+        self._framed: int | None = None  # reading: the focused row, framed with its block
         self._matches: list[Match] = []
         self._current_match: int | None = None
         self._lit: set[int] = set()  # ids of rows showing matches
@@ -161,6 +177,8 @@ class NoteView(QScrollArea):
         self._rows, self._by_id, self._cards, self._parent_of = [], {}, {}, {}
         self._chapter_rows: list[NodeRow] = []
         self._set_current(None)
+        self._framed = None
+        self._set_selection(Selection())
         self._matches, self._current_match, self._lit, self._peek = [], None, set(), set()
         self._counts = hidden_counts(forest)
         self._collapsed = prune_collapsed(collapsed, forest)
@@ -203,6 +221,7 @@ class NoteView(QScrollArea):
             if card is not None:
                 card.hide()
         self._paint_matches()
+        self._paint_selection()
         self._marked = set()
         self._paint_changes()
         self.setWidget(content)
@@ -322,6 +341,7 @@ class NoteView(QScrollArea):
         anchor = self._anchor() if self._built else None
         matches, current_match = self._matches, self._current_match
         current = self._current.node_id if self._current is not None else None
+        selected, sel_anchor = self._selection.ids, self._selection.anchor
         peek = self._peek
         self.set_note(
             forest, self._collapsed, text_size=self._text_size, show_pages=self._show_pages
@@ -329,8 +349,16 @@ class NoteView(QScrollArea):
         self._matches, self._current_match = matches, current_match
         self._peek = peek & self._collapsed
         self.ensure_built()
-        if current is not None:
-            self._set_current(self._by_id.get(current))
+        kept = Selection()
+        kept.restore(selected, sel_anchor)
+        kept.retain(self._by_id)
+        self._selecting = True
+        try:
+            if current is not None:
+                self._set_current(self._by_id.get(current))
+        finally:
+            self._selecting = False
+        self._set_selection(kept)
         if anchor is not None:
             self.scroll_to(*anchor)
 
@@ -345,7 +373,9 @@ class NoteView(QScrollArea):
         return self._editor_row
 
     def edit_row(self, row: NodeRow, point: QPointF | None) -> None:
-        """RowHost: edit the row's text, the cursor at ``point`` or the end."""
+        """RowHost: edit the row's text, the cursor at ``point`` or the end. A plain
+        click or Enter selects that row alone."""
+        self._select_only(row)
         if point is None:
             self.edit(row.node_id)
             return
@@ -583,6 +613,7 @@ class NoteView(QScrollArea):
                     card.setVisible(node_id not in hidden)
             self._settle()
             self._paint_changes()
+            self._paint_selection()  # a block's band follows the rows shown
         finally:
             if content is not None:
                 content.setUpdatesEnabled(True)
@@ -691,25 +722,154 @@ class NoteView(QScrollArea):
         if row not in shown:
             return
         index = min(max(shown.index(row) + step, 0), len(shown) - 1)
+        self._select_only(shown[index])
         self.focus_row(shown[index])
 
     def focus_parent(self, row: NodeRow) -> None:
         parent = self._parent_of.get(row.node_id)
         if parent is not None and parent in self._by_id:
+            self._select_only(self._by_id[parent])
             self.focus_row(self._by_id[parent])
 
     def focus_first_child(self, row: NodeRow) -> None:
         if row.item.children:
             child = self._by_id.get(row.item.children[0].node.id)
             if child is not None:
+                self._select_only(child)
                 self.focus_row(child)
 
     def _set_current(self, row: NodeRow | None) -> None:
         if row is not self._current:
             self._current = row
             self.current_changed.emit()
+        if row is not None and not self._selecting and row.node_id not in self._selection:
+            self._select_only(row)
+
+    def _select_only(self, row: NodeRow) -> None:
+        only = Selection()
+        only.click(row.node_id)
+        self._set_selection(only)
+
+    # Selection
+
+    @property
+    def selected_ids(self) -> tuple[int, ...]:
+        """The selected nodes, in reading order."""
+        return tuple(i for i in self._by_id if i in self._selection)
+
+    @property
+    def selection(self) -> Selection:
+        return self._selection
+
+    def _set_selection(self, selection: Selection) -> None:
+        changed = selection.ids != self._selection.ids
+        self._selection = selection
+        self._paint_selection()
+        if changed:
+            self.selection_changed.emit()
+
+    @property
+    def select_blocks(self) -> bool:
+        return self._select_blocks
+
+    def set_select_blocks(self, on: bool) -> None:
+        """Tint a selected node's (edit mode) or frame a focused node's (reading) whole
+        block (on), or its own row alone (off)."""
+        if on != self._select_blocks:
+            self._select_blocks = on
+            self._paint_selection()
+
+    def _paint_selection(self) -> None:
+        for node_id, row in self._by_id.items():
+            row.set_selected(node_id in self._selection)
+        bands = self._bands()
+        shown = self.visible_rows() if self._built else []
+        for i, row in enumerate(shown):
+            root = bands.get(row.node_id)
+            if root is None:
+                row.set_band(None)
+                continue
+            # The band joins the row shown above or below if it is in the same block and
+            # the same card (a gap between cards breaks it).
+            above = i > 0 and _same_band(bands, row, shown[i - 1])
+            below = i < len(shown) - 1 and _same_band(bands, row, shown[i + 1])
+            row.set_band(root, top=not above, bottom=not below)
+        for node_id in self._hidden:
+            hidden = self._by_id.get(node_id)
+            if hidden is not None:
+                hidden.set_band(None)
+
+    def focus_changed(self, row: NodeRow) -> None:
+        """RowHost: when reading, the focused row is framed with its block."""
+        if row.hasFocus():
+            self._framed = row.node_id
+        elif self._framed == row.node_id:
+            self._framed = None
+        if not self._editing and self._select_blocks:
+            self._paint_selection()
+
+    def _bands(self) -> dict[int, NodeRow]:
+        """Block mode: each row inside a selected (edit mode) or focused (reading) node's
+        block, and the outermost such row whose band it shares."""
+        if not self._select_blocks:
+            return {}
+        roots = self._selection.ids if self._editing else {self._framed} - {None}
+        if not roots:
+            return {}
+        bands: dict[int, NodeRow] = {}
+        for node_id in self._by_id:
+            root: int | None = None
+            walk: int | None = node_id
+            while walk is not None:
+                if walk in roots:
+                    root = walk
+                walk = self._parent_of.get(walk)
+            if root is not None:
+                bands[node_id] = self._by_id[root]
+        return bands
+
+    def _change_selection(self, change: Callable[[Selection], None]) -> None:
+        new = Selection()
+        new.restore(self._selection.ids, self._selection.anchor)
+        change(new)
+        self._set_selection(new)
+
+    def select_row(self, row: NodeRow, mode: SelectMode) -> None:
+        """RowHost: Ctrl/Cmd+click adds or removes the row, Shift+click selects the rows
+        shown from the anchor to it. The row takes the focus; nothing is edited."""
+        if not self._editing:
+            return
+        self._release_editor()
+        if mode is SelectMode.TOGGLE:
+            self._change_selection(lambda s: s.toggle(row.node_id))
+        else:
+            order = [r.node_id for r in self.visible_rows()]
+            self._change_selection(lambda s: s.extend(order, row.node_id))
+        self._focus_keeping_selection(row)
+
+    def extend_focus(self, row: NodeRow, step: int) -> None:
+        """RowHost: Shift+Up/Down moves to the next row shown and selects the range."""
+        shown = self.visible_rows()
+        if row not in shown:
+            return
+        target = shown[min(max(shown.index(row) + step, 0), len(shown) - 1)]
+        if self._selection.anchor is None:
+            self._change_selection(lambda s: s.click(row.node_id))
+        self.select_row(target, SelectMode.RANGE)
+
+    def clear_selection(self) -> None:
+        """RowHost: Escape on a row."""
+        self._set_selection(Selection())
+
+    def _focus_keeping_selection(self, row: NodeRow) -> None:
+        self._selecting = True
+        try:
+            self.focus_row(row)
+        finally:
+            self._selecting = False
 
     def focus_row(self, row: NodeRow) -> None:
+        """Focus the row; unless it is selected already, it is now the selection."""
         self._set_current(row)
         row.setFocus(Qt.FocusReason.OtherFocusReason)
         self.ensureWidgetVisible(row, 0, 48)
@@ -826,3 +986,7 @@ class NoteView(QScrollArea):
         self.sync_editor()
         if anchor is not None and self.isVisible():
             self.scroll_to(*anchor)
+
+
+def _same_band(bands: dict[int, NodeRow], row: NodeRow, other: NodeRow) -> bool:
+    return bands.get(other.node_id) is bands.get(row.node_id) and other.parent() is row.parent()
