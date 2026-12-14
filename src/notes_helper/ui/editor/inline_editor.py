@@ -23,6 +23,7 @@ from PySide6.QtGui import (
     QColor,
     QFocusEvent,
     QFont,
+    QImage,
     QKeyEvent,
     QKeySequence,
     QTextBlockFormat,
@@ -54,6 +55,8 @@ class EditorHost(Protocol):
     def move_vertical(self, node_id: int, step: int, x: int) -> bool: ...
 
     def paste_lines(self, node_id: int, lines: list[str]) -> None: ...
+
+    def paste_image(self, node_id: int, image: QImage) -> bool: ...
 
     def undo(self) -> None: ...
 
@@ -262,8 +265,17 @@ class InlineEditor(QTextEdit):
             return True
         return False
 
+    def canInsertFromMimeData(self, source: QMimeData) -> bool:  # noqa: N802 (Qt name)
+        return source.hasImage() or super().canInsertFromMimeData(source)
+
     def insertFromMimeData(self, source: QMimeData) -> None:  # noqa: N802 (Qt name)
-        """Several lines make one node each; a single line goes in at the cursor."""
+        """A picture (a screenshot) becomes a picture node after this one; several lines
+        make one node each; a single line goes in at the cursor."""
+        if source.hasImage() and self._node_id is not None:
+            image = source.imageData()
+            if isinstance(image, QImage):
+                self._host.paste_image(self._node_id, image)
+            return
         text = source.text()
         if self._node_id is not None and is_multiline(text):
             self._host.paste_lines(self._node_id, pasted_lines(text))

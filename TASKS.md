@@ -28,7 +28,7 @@
 
 ## 4. Editor
 - [x] 4.1 Edit mode: inline text editing, Save, Cancel, autosave.
-- [ ] 4.2 Toolbar: block type, size, colour, indent, outdent, insert, delete.
+- [x] 4.2 Toolbar: block type, size, colour, indent, outdent, insert, delete.
 - [ ] 4.3 Multi-select (Shift and Ctrl/Cmd click).
 - [ ] 4.4 "Move under..." to link selected nodes to a parent.
 - [ ] 4.5 Drag to reorder and re-parent, with a drop indicator.

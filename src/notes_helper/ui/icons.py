@@ -76,6 +76,14 @@ _SHAPES: Final[dict[str, str]] = {
     '<path d="M5 12h14"/>',
     "expand_all": '<path d="m7.5 8.5 4.5-4.5 4.5 4.5"/><path d="m7.5 15.5 4.5 4.5 4.5-4.5"/>'
     '<path d="M5 12h14"/>',
+    "indent": '<path d="M4 12h11"/><path d="m11 8 4 4-4 4"/><path d="M20 5v14"/>',
+    "outdent": '<path d="M20 12H9"/><path d="m13 8-4 4 4 4"/><path d="M4 5v14"/>',
+    "palette": (
+        '<path d="M12 4a8 8 0 1 0 0 16c1.2 0 1.8-.8 1.8-1.7 0-1.3-1-1.6-1-2.6'
+        ' 0-.9.7-1.5 1.6-1.5H17a3 3 0 0 0 3-3C20 7.3 16.4 4 12 4z"/>'
+        '<circle cx="8" cy="11" r="1"/><circle cx="10.5" cy="7.8" r="1"/>'
+        '<circle cx="14.5" cy="8" r="1"/>'
+    ),
 }
 
 NAMES: Final = frozenset(_SHAPES)

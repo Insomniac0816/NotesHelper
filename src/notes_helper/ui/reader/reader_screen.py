@@ -35,6 +35,8 @@ from typing import Final
 from PySide6.QtCore import QPoint, QSettings, QSize, Qt, QTimer, Signal, Slot
 from PySide6.QtGui import (
     QFocusEvent,
+    QGuiApplication,
+    QImage,
     QKeyEvent,
     QKeySequence,
     QResizeEvent,
@@ -42,11 +44,11 @@ from PySide6.QtGui import (
     QShowEvent,
 )
 from PySide6.QtWidgets import (
+    QFileDialog,
     QFrame,
     QHBoxLayout,
     QLabel,
     QLineEdit,
-    QPushButton,
     QSizePolicy,
     QStackedWidget,
     QToolButton,
@@ -56,7 +58,7 @@ from PySide6.QtWidgets import (
 )
 
 from notes_helper.core.editing import EditSummary
-from notes_helper.core.model import Note, TreeNode
+from notes_helper.core.model import NodeType, Note, TreeNode
 from notes_helper.core.outline import chapters, same_title
 from notes_helper.core.reading import EMPTY_STATS, ReadingStats, reading_stats
 from notes_helper.core.search import (
@@ -74,6 +76,7 @@ from notes_helper.db.files import delete_note
 from notes_helper.db.repository import Repository
 from notes_helper.importer.pipeline import library_path
 from notes_helper.ui.editor.note_editor import NoteEditor
+from notes_helper.ui.editor.toolbar import EditToolbar
 from notes_helper.ui.icons import icon
 from notes_helper.ui.overlay import ConfirmPopup, popup_open, show_popup
 from notes_helper.ui.page_view import PageImages
@@ -256,6 +259,9 @@ class ElidedTitle(QLabel):
         self.setToolTip(self._full if shown != self._full else "")
 
 
+PICTURE_FILTER: Final = "Images (*.png *.jpg *.jpeg *.gif *.bmp *.webp);;All files (*)"
+
+
 def _small_button(name: str, tip: str) -> QToolButton:
     button = QToolButton()
     button.setProperty("role", "iconSmall")
@@ -432,41 +438,39 @@ class ReaderScreen(QWidget):
         self._bind(SAVE_KEYS, self._save_key, standard=QKeySequence.StandardKey.Save)
         self._bind(UNDO_KEYS, self.undo, standard=QKeySequence.StandardKey.Undo)
         self._bind(REDO_KEYS, self.redo, standard=QKeySequence.StandardKey.Redo)
+        self._bind((), self.paste_picture, standard=QKeySequence.StandardKey.Paste)
         self._set_enabled(False)
 
-    def _build_edit_bar(self) -> QFrame:
-        """Undo, Redo, a status line, Cancel and Save: shown in edit mode. The block
-        type, size, colour and insert tools join it in task 4.2."""
-        bar = QFrame()
-        bar.setObjectName("editBar")
-        layout = QHBoxLayout(bar)
-        layout.setContentsMargins(14, 8, 10, 8)
-        layout.setSpacing(8)
-        undo_keys = native_keys(UNDO_KEYS[0])
-        redo_keys = native_keys(REDO_KEYS[0])
-        self.undo_button = _small_button("undo", f"Undo ({undo_keys})")
-        self.undo_button.clicked.connect(self.undo)
-        self.redo_button = _small_button("redo", f"Redo ({redo_keys})")
-        self.redo_button.clicked.connect(self.redo)
-        self.edit_status = QLabel()
-        self.edit_status.setObjectName("editStatus")
-        self.edit_status.setProperty("role", "muted")
-        self.edit_status.setWordWrap(True)
-        self.cancel_button = QPushButton("Cancel")
-        self.cancel_button.setObjectName("cancelEdit")
-        self.cancel_button.setToolTip("Discard the changes made since editing started")
-        self.cancel_button.clicked.connect(self.cancel_edits)
-        self.save_button = QPushButton("Save")
-        self.save_button.setObjectName("saveEdit")
-        self.save_button.setProperty("role", "primary")
-        self.save_button.setToolTip(f"Keep the changes ({native_keys(SAVE_KEYS[0])})")
-        self.save_button.clicked.connect(self.save_edits)
-        layout.addWidget(self.undo_button)
-        layout.addWidget(self.redo_button)
-        layout.addSpacing(8)
-        layout.addWidget(self.edit_status, 1)
-        layout.addWidget(self.cancel_button)
-        layout.addWidget(self.save_button)
+    def _build_edit_bar(self) -> EditToolbar:
+        """The edit toolbar (task 4.2): shown in edit mode, acting on the selection."""
+        bar = EditToolbar(
+            f"Undo ({native_keys(UNDO_KEYS[0])})",
+            f"Redo ({native_keys(REDO_KEYS[0])})",
+            f"Keep the changes ({native_keys(SAVE_KEYS[0])})",
+        )
+        self.toolbar = bar
+        self.undo_button = bar.undo_button
+        self.redo_button = bar.redo_button
+        self.edit_status = bar.status
+        self.cancel_button = bar.cancel_button
+        self.save_button = bar.save_button
+        bar.undo_clicked.connect(self.undo)
+        bar.redo_clicked.connect(self.redo)
+        bar.cancel_clicked.connect(self.cancel_edits)
+        bar.save_clicked.connect(self.save_edits)
+        bar.type_chosen.connect(lambda t: self._on_selection(lambda e, ids: e.set_type(ids, t)))
+        bar.size_chosen.connect(lambda v: self._on_selection(lambda e, ids: e.set_size(ids, v)))
+        bar.colour_chosen.connect(lambda v: self._on_selection(lambda e, ids: e.set_colour(ids, v)))
+        bar.indent_clicked.connect(lambda: self._on_selection(lambda e, ids: e.indent(ids)))
+        bar.outdent_clicked.connect(lambda: self._on_selection(lambda e, ids: e.outdent(ids)))
+        bar.remove_line_clicked.connect(
+            lambda: self._on_selection(lambda e, ids: e.remove_lines(ids))
+        )
+        bar.drop_block_clicked.connect(
+            lambda: self._on_selection(lambda e, ids: e.drop_blocks(ids))
+        )
+        bar.insert_chosen.connect(self.insert_node)
+        self.note_view.current_changed.connect(self._show_selection)
         bar.hide()
         return bar
 
@@ -900,7 +904,15 @@ class ReaderScreen(QWidget):
         if note is None or self._editor is not None or popup_open(self):
             return False
         tree = Tree.from_forest(self._forest)
-        editor = NoteEditor(self._repo, note, tree, self.note_view, draft=draft, parent=self)
+        editor = NoteEditor(
+            self._repo,
+            note,
+            tree,
+            self.note_view,
+            draft=draft,
+            library_dir=self._library_dir,
+            parent=self,
+        )
         editor.edited.connect(self._on_edited)
         editor.save_requested.connect(self.save_edits)
         self._editor = editor
@@ -940,8 +952,62 @@ class ReaderScreen(QWidget):
 
     def _show_history(self) -> None:
         editor = self._editor
-        self.undo_button.setEnabled(editor is not None and editor.can_undo)
-        self.redo_button.setEnabled(editor is not None and editor.can_redo)
+        self.toolbar.set_history(
+            editor is not None and editor.can_undo, editor is not None and editor.can_redo
+        )
+        self._show_selection()
+
+    # The selection (task 4.2): the row being edited or last focused, in edit mode
+
+    def selected_ids(self) -> tuple[int, ...]:
+        editor, row = self._editor, self.note_view.current_row
+        if editor is None or row is None or row.node_id not in editor.tree:
+            return ()
+        return (row.node_id,)
+
+    @Slot()
+    def _show_selection(self) -> None:
+        editor = self._editor
+        nodes = [] if editor is None else [editor.tree[i] for i in self.selected_ids()]
+        self.toolbar.set_selection([(n.type, n.style) for n in nodes])
+
+    def _on_selection(self, action: Callable[[NoteEditor, tuple[int, ...]], bool]) -> bool:
+        editor, ids = self._editor, self.selected_ids()
+        if editor is None or not ids or popup_open(self):
+            return False
+        return action(editor, ids)
+
+    @Slot(object)
+    def insert_node(self, node_type: NodeType) -> bool:
+        """Insert > Heading or Block: a new empty node after the selection. Insert >
+        Image: pick a picture file; it is saved as a PNG like a pasted screenshot."""
+        if node_type is NodeType.IMAGE:
+            return self.pick_picture()
+        return self._on_selection(lambda e, ids: e.insert(ids, node_type) is not None)
+
+    def pick_picture(self) -> bool:
+        if self._editor is None or not self.selected_ids():
+            return False
+        path, _ = QFileDialog.getOpenFileName(self, "Insert image", "", PICTURE_FILTER)
+        if not path:
+            return False
+        image = QImage(path)
+        if image.isNull():
+            self.edit_status.setText("That file is not a picture the app can read.")
+            return False
+        return self.insert_picture(image)
+
+    def insert_picture(self, image: QImage) -> bool:
+        """A new picture node after the selection, its PNG in the note's images folder."""
+        return self._on_selection(lambda e, ids: e.paste_image(ids[-1], image))
+
+    @Slot()
+    def paste_picture(self) -> None:
+        """Ctrl/Cmd+V on a selected row (not typing in it) with a picture on the
+        clipboard. Typing, the inline editor handles the paste itself."""
+        image = QGuiApplication.clipboard().image()
+        if not image.isNull():
+            self.insert_picture(image)
 
     @Slot(bool)
     def _on_edited(self, title_changed: bool) -> None:
@@ -996,8 +1062,10 @@ class ReaderScreen(QWidget):
             title = session.title if session.title != note.title else None
             ids = self._repo.save_tree(note.id, session.tree, title=title)
             self._keep_view_state(note.id, ids)
+            editor.saved()
         else:
             self._repo.delete_draft(note.id)
+        editor.cancelled()
         self._end_edit_mode()
         self.reload_note()
         return True
@@ -1011,6 +1079,7 @@ class ReaderScreen(QWidget):
         if editor is None or note is None:
             return False
         self._repo.delete_draft(note.id)
+        editor.cancelled()
         self._end_edit_mode()
         self.reload_note()
         return True

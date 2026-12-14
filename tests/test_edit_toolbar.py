@@ -1,0 +1,216 @@
+"""The edit toolbar in the reader (task 4.2).
+
+Checks the "Done when" list: every control acts on the selection; controls are disabled
+when nothing is selected; pasting a screenshot makes a picture node whose PNG is in the
+note's images folder; after undo or Cancel the PNG is gone, and redo brings it back.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Iterator
+from pathlib import Path
+
+import pytest
+from PySide6.QtCore import QMimeData, QSettings
+from PySide6.QtGui import QColor, QImage
+from PySide6.QtWidgets import QApplication
+from pytestqt.qtbot import QtBot
+
+from notes_helper.app import apply_theme
+from notes_helper.core.model import NodeType, Style
+from notes_helper.core.toolbar import IMAGES_DIR, NOTES_DIR
+from notes_helper.core.tree import Tree
+from notes_helper.db import Repository, connect
+from notes_helper.ui.editor.note_editor import NoteEditor
+from notes_helper.ui.editor.toolbar import selected_text
+from notes_helper.ui.reader.node_row import note_colour
+from notes_helper.ui.theme import DARK, LIGHT
+from test_reader_screen import Setup, _lecture, _open, _reader
+
+CACHE = "Cache is another form of internal memory"
+LINE = "Internal memory is often main memory"
+REGISTERS = "Registers are local memory"
+
+
+@pytest.fixture(autouse=True)
+def _theme(qapp: QApplication) -> Iterator[None]:
+    apply_theme(qapp, DARK)
+    yield
+    qapp.setStyleSheet("")
+
+
+@pytest.fixture
+def setup(qtbot: QtBot, tmp_path: Path) -> Setup:
+    repo = Repository(connect(tmp_path / "library.db"))
+    settings = QSettings(str(tmp_path / "settings.ini"), QSettings.Format.IniFormat)
+    return Setup(repo, tmp_path, settings, _reader(qtbot, repo, tmp_path, settings))
+
+
+def _start(setup: Setup) -> tuple[dict[str, int], NoteEditor]:
+    book = setup.repo.create_notebook("General Notes")
+    ids = _lecture(setup.repo, book.id)
+    _open(setup, ids)
+    assert setup.reader.enter_edit_mode()
+    editor = setup.reader.editor
+    assert editor is not None
+    return ids, editor
+
+
+def _select(setup: Setup, node_id: int) -> None:
+    assert setup.reader.note_view.edit(node_id)
+    assert setup.reader.selected_ids() == (node_id,)
+
+
+def _screenshot() -> QImage:
+    image = QImage(40, 20, QImage.Format.Format_RGB32)
+    image.fill(QColor("#336699"))
+    return image
+
+
+def _images(setup: Setup, note_id: int) -> set[str]:
+    folder = setup.folder / NOTES_DIR / str(note_id) / IMAGES_DIR
+    return {p.name for p in folder.glob("pasted-*.png")} if folder.is_dir() else set()
+
+
+def test_controls_are_disabled_until_something_is_selected(setup: Setup) -> None:
+    ids, _ = _start(setup)
+    bar = setup.reader.toolbar
+    assert bar.count_label.text() == selected_text(0)
+    assert not any(c.isEnabled() for c in bar.selection_controls)
+    assert bar.cancel_button.isEnabled() and bar.save_button.isEnabled()
+
+    _select(setup, ids[CACHE])
+    assert bar.count_label.text() == selected_text(1)
+    assert all(c.isEnabled() for c in bar.selection_controls)
+    assert bar.type_button.text() == "Line"
+
+
+def test_type_size_and_colour_act_on_the_selection(setup: Setup) -> None:
+    ids, editor = _start(setup)
+    bar = setup.reader.toolbar
+    _select(setup, ids[CACHE])
+
+    bar.type_chosen.emit(NodeType.HEADING)
+    assert editor.tree[ids[CACHE]].type is NodeType.HEADING
+    assert bar.type_button.text() == "Heading"
+    assert setup.reader.selected_ids() == (ids[CACHE],)  # still selected after the redraw
+
+    plain = setup.reader.note_view.row(ids[CACHE])
+    assert plain is not None
+    plain_size = plain.text_font.pixelSize()
+    bar.size_chosen.emit("huge")
+    bar.swatches["red"].click()
+    assert editor.tree[ids[CACHE]].style == Style(size="huge", colour="red")
+    row = setup.reader.note_view.row(ids[CACHE])
+    assert row is not None
+    assert row.text_font.pixelSize() > plain_size
+    assert row.text_colour().name() == DARK.note_red
+    bar.swatches[None].click()
+    assert editor.tree[ids[CACHE]].style == Style(size="huge")
+
+    # Each control was one undo step; the others did not change.
+    for _ in range(4):
+        setup.reader.undo_button.click()
+    assert editor.tree[ids[CACHE]].type is NodeType.LINE
+    assert editor.tree[ids[CACHE]].style == Style()
+    assert editor.tree[ids[LINE]].style == Style()
+
+
+def test_white_swatch_stays_legible_in_light(setup: Setup) -> None:
+    assert note_colour(LIGHT, "white") == LIGHT.note_white != "#ffffff"
+    assert note_colour(DARK, None) is None
+
+
+def test_indent_outdent_insert_and_delete_act_on_the_selection(setup: Setup) -> None:
+    ids, editor = _start(setup)
+    bar = setup.reader.toolbar
+    _select(setup, ids[CACHE])
+    bar.indent_clicked.emit()
+    assert editor.tree[ids[CACHE]].parent_id == ids[LINE]
+    assert setup.reader.selected_ids() == (ids[CACHE],)
+    bar.outdent_clicked.emit()
+    assert editor.tree.parent(ids[CACHE]) == editor.tree.parent(ids[LINE])
+
+    bar.insert_chosen.emit(NodeType.HEADING)
+    (new_id,) = setup.reader.selected_ids()
+    new = editor.tree[new_id]
+    assert new.type is NodeType.HEADING and new.content == ""
+    assert new.parent_id == editor.tree[ids[CACHE]].parent_id
+    assert new.position == editor.tree[ids[CACHE]].position + 1
+
+    _select(setup, ids[LINE])
+    bar.remove_line_clicked.emit()
+    assert ids[LINE] not in editor.tree and ids[REGISTERS] in editor.tree  # promoted
+    setup.reader.undo()
+    _select(setup, ids[LINE])
+    bar.drop_block_clicked.emit()
+    assert ids[LINE] not in editor.tree and ids[REGISTERS] not in editor.tree
+
+
+def test_popovers_hold_the_mockup_items(setup: Setup) -> None:
+    bar = setup.reader.toolbar
+    assert [b.text() for b in bar.insert_popover.buttons()] == ["+ Heading", "+ Block", "+ Image"]
+    assert [b.text() for b in bar.delete_popover.buttons()] == ["Remove Line", "Drop Block"]
+    assert list(bar.swatches) == ["white", "blue", "green", "yellow", "red", None]
+
+
+def test_pasted_screenshot_lives_and_dies_with_its_node(setup: Setup) -> None:
+    ids, editor = _start(setup)
+    note_id = ids["note"]
+    inline = setup.reader.note_view
+    _select(setup, ids[CACHE])
+    mime = QMimeData()
+    mime.setImageData(_screenshot())
+    assert inline.editor is not None
+    inline.editor.insertFromMimeData(mime)
+
+    pictures = [n for n in editor.tree.walk() if n.type is NodeType.IMAGE and n.source_page is None]
+    assert len(pictures) == 1
+    picture = pictures[0]
+    assert picture.parent_id == editor.tree[ids[CACHE]].parent_id
+    assert picture.position == editor.tree[ids[CACHE]].position + 1
+    assert picture.image_path is not None
+    assert picture.image_path.startswith(f"{NOTES_DIR}/{note_id}/{IMAGES_DIR}/")
+    file = setup.folder / picture.image_path
+    assert QImage(str(file)).size() == _screenshot().size()
+
+    setup.reader.undo()  # one step
+    assert picture.id not in editor.tree and not file.exists()
+    setup.reader.redo()
+    assert file.exists()
+
+    setup.reader.cancel_edits()
+    assert not file.exists() and _images(setup, note_id) == set()
+
+
+def test_saved_pictures_stay_and_cancel_keeps_them(setup: Setup) -> None:
+    ids, _ = _start(setup)
+    note_id = ids["note"]
+    _select(setup, ids[CACHE])
+    assert setup.reader.insert_picture(_screenshot())
+    (name,) = _images(setup, note_id)
+    assert setup.reader.save_edits()
+    stored = Tree.from_forest(setup.repo.load_tree(note_id))
+    assert any(n.image_path and n.image_path.endswith(name) for n in stored.walk())
+
+    assert setup.reader.enter_edit_mode()
+    assert setup.reader.cancel_edits()
+    assert _images(setup, note_id) == {name}
+
+
+def test_imported_pictures_are_never_deleted(setup: Setup) -> None:
+    ids, _ = _start(setup)
+    imported = setup.folder / NOTES_DIR / str(ids["note"]) / IMAGES_DIR / "a.png"
+    imported.parent.mkdir(parents=True, exist_ok=True)
+    imported.write_bytes(b"x")
+    _select(setup, ids[CACHE])
+    assert setup.reader.insert_picture(_screenshot())
+    setup.reader.cancel_edits()
+    assert imported.exists()
+
+
+def test_nothing_selected_pastes_nothing(setup: Setup) -> None:
+    ids, editor = _start(setup)
+    before = editor.tree
+    assert not setup.reader.insert_picture(_screenshot())
+    assert editor.tree == before and _images(setup, ids["note"]) == set()

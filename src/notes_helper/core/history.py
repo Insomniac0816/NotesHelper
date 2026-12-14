@@ -562,6 +562,16 @@ class EditSession:
             history.push(Insert(self._blank()))
         return history.tree
 
+    def push_all(self, label: str, commands: list[Command]) -> Tree:
+        """Apply several commands as one undo step (an edit on a selection). If any
+        raises ``TreeError``, none applies."""
+        if len(commands) == 1:
+            return self.push(commands[0])
+        with self.history.group(label):
+            for command in commands:
+                self.push(command)
+        return self.history.tree
+
     def rename(self, title: str) -> bool:
         """Rename the note as one undo step. A blank title changes nothing. True if the
         title changed."""

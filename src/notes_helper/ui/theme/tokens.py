@@ -33,6 +33,11 @@ class ThemeTokens:
     match_current_bg: str  # behind the match Enter went to
     on_match_current: str  # text drawn on top of ``match_current_bg``
     changed_mark: str  # edit mode: the bar beside a node that differs from the saved note
+    note_white: str  # node text colours from the toolbar: neutral, legible on the page
+    note_blue: str
+    note_green: str
+    note_yellow: str
+    note_red: str
     scrim: str  # dims the window behind a pop-up
     scrim_opacity: float  # 0..1, how strongly ``scrim`` covers the window
 
@@ -73,6 +78,11 @@ DARK = ThemeTokens(
     match_current_bg="#f5c451",
     on_match_current="#1b1f24",
     changed_mark="#7fd1ae",
+    note_white="#e8eaed",
+    note_blue="#7aa7f7",
+    note_green="#6ee0b0",
+    note_yellow="#fcc45a",
+    note_red="#f87171",
     scrim="#000000",
     scrim_opacity=0.5,
 )
@@ -96,6 +106,11 @@ LIGHT = ThemeTokens(
     match_current_bg="#f5b700",
     on_match_current="#1b1f24",
     changed_mark="#2e8b62",
+    note_white="#3c4450",
+    note_blue="#1f5fd1",
+    note_green="#1f8a5c",
+    note_yellow="#9a6a00",
+    note_red="#c62828",
     scrim="#0b0e12",
     scrim_opacity=0.35,
 )

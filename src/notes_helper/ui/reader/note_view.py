@@ -94,6 +94,7 @@ class NoteView(QScrollArea):
     collapsed_changed = Signal()
     page_requested = Signal(int)
     top_chapter_changed = Signal(int)
+    current_changed = Signal()  # the row in use (focused or edited) changed
 
     def __init__(self, parent: QWidget | None = None) -> None:
         super().__init__(parent)
@@ -159,7 +160,7 @@ class NoteView(QScrollArea):
         self._release_editor()
         self._rows, self._by_id, self._cards, self._parent_of = [], {}, {}, {}
         self._chapter_rows: list[NodeRow] = []
-        self._current = None
+        self._set_current(None)
         self._matches, self._current_match, self._lit, self._peek = [], None, set(), set()
         self._counts = hidden_counts(forest)
         self._collapsed = prune_collapsed(collapsed, forest)
@@ -319,14 +320,17 @@ class NoteView(QScrollArea):
         """Show ``forest`` in place of the note shown, keeping collapsed nodes, the
         scroll position and the matches (stale until the reader finds again)."""
         anchor = self._anchor() if self._built else None
-        matches, current = self._matches, self._current_match
+        matches, current_match = self._matches, self._current_match
+        current = self._current.node_id if self._current is not None else None
         peek = self._peek
         self.set_note(
             forest, self._collapsed, text_size=self._text_size, show_pages=self._show_pages
         )
-        self._matches, self._current_match = matches, current
+        self._matches, self._current_match = matches, current_match
         self._peek = peek & self._collapsed
         self.ensure_built()
+        if current is not None:
+            self._set_current(self._by_id.get(current))
         if anchor is not None:
             self.scroll_to(*anchor)
 
@@ -388,7 +392,7 @@ class NoteView(QScrollArea):
         if old is not None and old is not row:
             old.set_editor_active(False)
         self._editor_row = row
-        self._current = row
+        self._set_current(row)
         if editor.parent() is not row:
             editor.setParent(row)
         editor.start(row.node_id, row.text, row.text_font, row.text_colour(), row.leading)
@@ -700,8 +704,13 @@ class NoteView(QScrollArea):
             if child is not None:
                 self.focus_row(child)
 
+    def _set_current(self, row: NodeRow | None) -> None:
+        if row is not self._current:
+            self._current = row
+            self.current_changed.emit()
+
     def focus_row(self, row: NodeRow) -> None:
-        self._current = row
+        self._set_current(row)
         row.setFocus(Qt.FocusReason.OtherFocusReason)
         self.ensureWidgetVisible(row, 0, 48)
 

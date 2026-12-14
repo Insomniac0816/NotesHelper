@@ -49,7 +49,8 @@ from PySide6.QtGui import (
 from PySide6.QtWidgets import QSizePolicy, QWidget
 
 from notes_helper.core.model import Node, TreeNode
-from notes_helper.ui.theme import current_tokens
+from notes_helper.core.toolbar import size_scale
+from notes_helper.ui.theme import ThemeTokens, current_tokens
 
 GUTTER: Final = 18  # room left of the text for the chevron
 INDENT_STEP: Final = 22  # per level of nesting inside a card
@@ -85,6 +86,12 @@ _LOOK: Final[dict[RowKind, tuple[float, QFont.Weight, int, int]]] = {
 }
 CHIP_PAD_X: Final = 12
 CHIP_PAD_Y: Final = 6
+
+
+def note_colour(tokens: ThemeTokens, colour: str | None) -> str | None:
+    """The theme's value for a node colour chosen in the toolbar (None: the default)."""
+    value = getattr(tokens, f"note_{colour}", None) if colour else None
+    return value if isinstance(value, str) else None
 
 
 def badge_text(count: int) -> str:
@@ -233,7 +240,10 @@ class NodeRow(QWidget):
         stay as they are."""
         if node == self._item.node:
             return
+        restyle = node.style.size != self._item.node.style.size
         self._item.node = node
+        if restyle:
+            self.set_text_size(self._base_size)
         self._forget_layout()
         self._update_accessible()
         self.updateGeometry()
@@ -291,7 +301,9 @@ class NodeRow(QWidget):
         self.update()
 
     def set_text_size(self, size: int) -> None:
+        self._base_size = size
         scale, weight, _, _ = _LOOK[self._kind]
+        scale *= size_scale(self._item.node.style.size)
         self._font.setPixelSize(max(round(size * scale), 8))
         self._font.setWeight(weight)
         self._tag_font.setPixelSize(TAG_FONT_PX)
@@ -563,6 +575,9 @@ class NodeRow(QWidget):
 
     def _text_colour(self) -> QColor:
         tokens = current_tokens()
+        chosen = note_colour(tokens, self._item.node.style.colour)
+        if chosen is not None:
+            return QColor(chosen)
         if self._kind is RowKind.BLOCK_TITLE:
             return QColor(tokens.accent)
         if self._kind in (RowKind.CHIP, RowKind.IMAGE):

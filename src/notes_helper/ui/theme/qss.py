@@ -362,6 +362,65 @@ QFrame#editBar QPushButton {
     padding: 8px 18px;
     font-size: 14px;
 }
+QLabel#selectedCount {
+    background-color: $accent_soft;
+    color: $accent;
+    border-radius: 15px;
+    padding: 5px 14px;
+    font-size: 14px;
+}
+QFrame#toolbarDivider {
+    background-color: $border;
+}
+QToolButton#toolbarDropdown {
+    background-color: $surface_raised;
+    color: $text;
+    border: none;
+    border-radius: 16px;
+    padding: 7px 14px;
+    font-size: 14px;
+}
+QToolButton#toolbarDropdown:hover {
+    background-color: $border;
+}
+QToolButton#toolbarDropdown:disabled, QToolButton[role="iconSmall"]:disabled {
+    color: $text_muted;
+}
+QToolButton#toolbarDropdown::menu-indicator {
+    image: none;
+}
+QFrame#popover {
+    background-color: $surface;
+    border: 1px solid $border;
+    border-radius: 16px;
+}
+QLabel#popoverTitle {
+    color: $text_muted;
+    font-size: 15px;
+}
+QPushButton#popoverItem {
+    background-color: $surface_raised;
+    color: $text;
+    border: none;
+    border-radius: 10px;
+    padding: 9px 16px;
+    min-width: 150px;
+    text-align: left;
+    font-size: 15px;
+}
+QPushButton#popoverItem:hover, QPushButton#popoverItem:focus {
+    background-color: $border;
+}
+QToolButton#swatch {
+    border: 2px solid transparent;
+    border-radius: 15px;
+}
+QToolButton#swatch[shape="square"] {
+    border-radius: 6px;
+}
+QToolButton#swatch:hover, QToolButton#swatch:focus {
+    border-color: $text;
+}
 QLineEdit#titleEdit {
     background-color: transparent;
     font-size: 30px;

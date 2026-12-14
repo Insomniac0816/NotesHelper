@@ -13,10 +13,14 @@ remove it.
 
 from __future__ import annotations
 
+from collections.abc import Collection
+from pathlib import Path
 from typing import Final
 
-from PySide6.QtCore import QObject, QTimer, Signal, Slot
+from PySide6.QtCore import QBuffer, QIODevice, QObject, QTimer, Signal, Slot
+from PySide6.QtGui import QImage
 
+from notes_helper.core import toolbar
 from notes_helper.core.history import Command, EditSession, InsertMany, Merge, SetContent, Split
 from notes_helper.core.model import Node, NodeType, Note, Style, TreeNode
 from notes_helper.core.tree import Tree, TreeError, diff
@@ -46,6 +50,7 @@ class NoteEditor(QObject):
         view: NoteView,
         *,
         draft: tuple[Tree, str] | None = None,
+        library_dir: Path | None = None,
         autosave_ms: int = AUTOSAVE_MS,
         parent: QObject | None = None,
     ) -> None:
@@ -55,6 +60,11 @@ class NoteEditor(QObject):
         self._view = view
         self.session = EditSession(tree, title=note.title, note_id=note.id, draft=draft)
         self._forest: list[TreeNode] = self.session.tree.to_forest()
+        self.pictures: toolbar.PastedPictures | None = None
+        if library_dir is not None:
+            self.pictures = toolbar.PastedPictures(library_dir, note.id)
+            if draft is not None:
+                self.pictures.adopt(draft[0], tree)
         self._autosave = QTimer(self)
         self._autosave.setSingleShot(True)
         self._autosave.setInterval(autosave_ms)
@@ -124,11 +134,27 @@ class NoteEditor(QObject):
         """Apply a command that changes the tree's shape and show the page again, with
         the cursor in ``focus`` (node id, position; None: the end). False if it does not
         apply."""
-        title = self.session.title
+        return self.push_all(command.label, [command], focus=focus)
+
+    def push_all(
+        self,
+        label: str,
+        commands: list[Command],
+        *,
+        focus: tuple[int, int | None] | None = None,
+    ) -> bool:
+        """``push`` for several commands as one undo step. False if there are none, or
+        any does not apply (then none does)."""
+        if not commands:
+            return False
+        title, before = self.session.title, self.session.tree
         try:
-            self.session.push(command)
+            self.session.push_all(label, commands)
         except TreeError:
             return False
+        if self.session.tree == before and self.session.title == title:
+            return False
+        self._sync_pictures()
         self.show()
         if focus is not None:
             self._view.edit(*focus)
@@ -223,6 +249,7 @@ class NoteEditor(QObject):
             return
         before, title = history.tree, history.title
         after = history.undo() if undo else history.redo()
+        self._sync_pictures()
         self.show()
         self._focus_change(before, after)
         self._changed(title_changed=history.title != title)
@@ -239,6 +266,88 @@ class NoteEditor(QObject):
 
     def save(self) -> None:
         self.save_requested.emit()
+
+    # Pasted pictures
+
+    def _sync_pictures(self) -> None:
+        if self.pictures is not None:
+            self.pictures.sync(self.session.tree)
+
+    def saved(self) -> None:
+        """The edited tree was stored: its pasted pictures now belong to the note."""
+        if self.pictures is not None:
+            self.pictures.sync(self.session.tree)
+            self.pictures.forget()
+
+    def cancelled(self) -> None:
+        """Cancel: delete every picture pasted since the last Save."""
+        if self.pictures is not None:
+            self.pictures.sync(self.session.snapshot)
+            self.pictures.forget()
+
+    def paste_image(self, node_id: int, image: QImage) -> bool:
+        """Save ``image`` as a PNG in the note's images folder and show it in a new
+        picture node after ``node_id``, as one undo step. False if it cannot."""
+        if self.pictures is None or image.isNull() or node_id not in self.session.tree:
+            return False
+        buffer = QBuffer()
+        buffer.open(QIODevice.OpenModeFlag.WriteOnly)
+        # PySide accepts only a str format here, though its stubs say bytes.
+        if not image.save(buffer, "PNG"):  # type: ignore[call-overload]
+            return False
+        picture = self.pictures.new(bytes(buffer.data().data()))
+        command = toolbar.new_node(
+            self.session.tree,
+            node_id,
+            self.session.new_id(),
+            NodeType.IMAGE,
+            image_path=picture.stored,
+        )
+        if not self.push(command):
+            self._sync_pictures()
+            return False
+        self._view.close_editor()
+        return True
+
+    # Toolbar: each acts on the selected node ids, as one undo step
+
+    def set_type(self, ids: Collection[int], type: NodeType) -> bool:
+        return self.push_all("Change type", toolbar.set_type(self.tree, ids, type))
+
+    def set_size(self, ids: Collection[int], size: str | None) -> bool:
+        return self.push_all("Change size", toolbar.set_size(self.tree, ids, size))
+
+    def set_colour(self, ids: Collection[int], colour: str | None) -> bool:
+        return self.push_all("Change colour", toolbar.set_colour(self.tree, ids, colour))
+
+    def indent(self, ids: Collection[int]) -> bool:
+        return self.push_all("Indent", toolbar.indent(self.tree, ids), focus=self._focus(ids))
+
+    def outdent(self, ids: Collection[int]) -> bool:
+        return self.push_all("Outdent", toolbar.outdent(self.tree, ids), focus=self._focus(ids))
+
+    def remove_lines(self, ids: Collection[int]) -> bool:
+        return self.push_all("Remove line", toolbar.remove_lines(self.tree, ids))
+
+    def drop_blocks(self, ids: Collection[int]) -> bool:
+        return self.push_all("Drop block", toolbar.drop_blocks(self.tree, ids))
+
+    def insert(self, ids: Collection[int], type: NodeType) -> int | None:
+        """A new empty heading or block after the selection, with the cursor in it.
+        Its id, or None if nothing is selected."""
+        after = toolbar.last_selected(self.tree, ids)
+        if after is None:
+            return None
+        new_id = self.session.new_id()
+        command = toolbar.new_node(self.tree, after, new_id, type)
+        return new_id if self.push(command, focus=(new_id, 0)) else None
+
+    def _focus(self, ids: Collection[int]) -> tuple[int, int | None] | None:
+        """Keep editing the row being edited, if it is selected."""
+        row, editor = self._view.editing_row, self._view.editor
+        if row is None or editor is None or row.node_id not in ids:
+            return None
+        return row.node_id, editor.textCursor().position()
 
     def stop_editing(self) -> None:
         self.session.history.end_typing()
