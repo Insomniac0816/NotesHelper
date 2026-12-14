@@ -451,6 +451,10 @@ QToolButton[role="iconRoundPrimary"] {
 QToolButton[role="iconRoundPrimary"]:hover, QToolButton[role="iconRoundPrimary"]:focus {
     border: 2px solid $text;
 }
+QToolButton[role="iconRoundPrimary"]::menu-indicator {
+    image: none;
+    width: 0;
+}
 QFrame#chapterSidebar, QFrame#readerPanel {
     border-radius: 24px;
 }
@@ -477,7 +481,7 @@ QToolButton[role="sidebarToggle"] {
 QToolButton[role="sidebarToggle"]:hover, QToolButton[role="sidebarToggle"]:focus {
     background-color: $accent_soft;
 }
-QLabel[role="sidebarNote"], QLabel[role="sidebarChapter"] {
+QLabel[role="sidebarNote"] {
     background-color: transparent;
     color: $text;
     border-radius: 16px;
@@ -485,18 +489,10 @@ QLabel[role="sidebarNote"], QLabel[role="sidebarChapter"] {
     font-size: 15px;
     font-weight: 600;
 }
-QLabel[role="sidebarChapter"] {
-    color: $text_muted;
-    padding: 7px 14px 7px 28px;
-    font-size: 14px;
-    font-weight: 500;
-}
-QLabel[role="sidebarNote"]:hover, QLabel[role="sidebarChapter"]:hover,
-QLabel[role="sidebarNote"]:focus, QLabel[role="sidebarChapter"]:focus {
+QLabel[role="sidebarNote"]:hover, QLabel[role="sidebarNote"]:focus {
     background-color: $surface_raised;
 }
-QLabel[role="sidebarNote"][current="true"],
-QLabel[role="sidebarChapter"][current="true"] {
+QLabel[role="sidebarNote"][current="true"] {
     background-color: $accent_soft;
     color: $accent;
 }

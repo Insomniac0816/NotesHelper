@@ -91,7 +91,7 @@ def test_import_from_a_notebook_and_back(
     page = window.reader
     screen = window.import_screen
     assert page is not None and screen is not None
-    QTest.mouseClick(page.add_button, Qt.MouseButton.LeftButton)
+    page.import_action.trigger()  # + > Import PDF...
     assert window.current_page() is screen
     assert screen.notebook_combo.currentData() == book.id
     assert screen.back_button.isVisible()
@@ -106,14 +106,15 @@ def test_import_and_back_returns_to_the_open_note(
 ) -> None:
     window, repo = library_window
     book = repo.create_notebook("Computer")
-    repo.create_note(book.id, "Chapter 4")
-    second = repo.create_note(book.id, "Chapter 5")
+    # Imported notes: a note with no PDF and no nodes is a new blank note (task 4.6).
+    repo.create_note(book.id, "Chapter 4", "notes/1/source.pdf")
+    second = repo.create_note(book.id, "Chapter 5", "notes/2/source.pdf")
     window.open_notebook(book.id)
     reader = window.reader
     assert reader is not None and window.current_page() is reader
     assert reader.title_label.full_text == "Chapter 4"  # a notebook opens on its first note
     reader.open_note(second.id)
-    QTest.mouseClick(reader.add_button, Qt.MouseButton.LeftButton)
+    reader.import_action.trigger()  # + > Import PDF...
     screen = window.import_screen
     assert screen is not None and window.current_page() is screen
     QTest.mouseClick(screen.back_button, Qt.MouseButton.LeftButton)
@@ -179,3 +180,21 @@ def test_no_drops_while_a_popup_is_open(
     window.dragEnterEvent(enter)
     assert not enter.isAccepted()
     popup.reject()
+
+
+def test_leaving_an_untouched_new_note_by_the_rail_deletes_it(
+    qtbot: QtBot, library_window: tuple[MainWindow, Repository]
+) -> None:
+    window, repo = library_window
+    book = repo.create_notebook("Biology")
+    window.open_notebook(book.id)
+    reader = window.reader
+    rail = window.side_rail
+    assert reader is not None and rail is not None
+    popup = reader.new_note()
+    assert popup is not None
+    popup.accept()
+    assert reader.is_editing() and reader.is_new_note()
+    QTest.mouseClick(rail.button(NOTEBOOKS), Qt.MouseButton.LeftButton)
+    assert window.current_page() is window.notebooks_screen
+    assert repo.list_notes(book.id) == [] and not reader.is_editing()

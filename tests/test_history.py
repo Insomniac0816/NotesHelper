@@ -7,9 +7,11 @@ from __future__ import annotations
 
 import random
 from collections.abc import Callable
+from dataclasses import replace
 
 import pytest
 
+from notes_helper.core.blank_note import starting_tree
 from notes_helper.core.history import (
     ChangeType,
     Command,
@@ -29,6 +31,7 @@ from notes_helper.core.history import (
     SetStyle,
     Split,
     _inserted,
+    title_chapter,
 )
 from notes_helper.core.model import NodeType, Style
 from notes_helper.core.tree import Tree, TreeCycleError, TreeError
@@ -535,3 +538,91 @@ def test_history_cannot_be_cleared_inside_a_group() -> None:
         with pytest.raises(HistoryError):
             session.save()
     assert session.history.can_undo
+
+
+# The chapter holding the title renames the note (task 4.6 follow-up)
+
+
+def _titled(clock: Clock | None = None) -> EditSession:
+    """A note "Untitled note": its title chapter (id 1) with a block under it (id 2), and
+    a second chapter "Methods" (id 3)."""
+    tree = starting_tree(1, "Untitled note")
+    tree = Tree(
+        [
+            replace(n, id=1 if n.type is NodeType.CHAPTER else 2, parent_id=n.parent_id and 1)
+            for n in tree.walk()
+        ]
+        + [replace(next(tree.walk()), id=3, position=1, content="Methods")]
+    )
+    return EditSession(tree, title="Untitled note", clock=clock or Clock())
+
+
+def test_the_title_chapter_is_the_first_chapter_reading_as_the_title() -> None:
+    session = _titled()
+    assert title_chapter(session.tree, "  untitled   NOTE ") == 1
+    assert title_chapter(session.tree, "Methods") == 3
+    assert title_chapter(session.tree, "Other") is None
+    assert session.title_chapter == 1
+
+
+def test_typing_in_the_title_chapter_renames_the_note_letter_by_letter() -> None:
+    clock = Clock()
+    session = _titled(clock)
+    for text in ("", "C", "Ch", "Chapter 1"):  # mid-word the text never reads as the title
+        session.push(SetContent(1, text))
+        clock.now += 0.1
+    assert session.title == "Chapter 1" and session.tree[1].content == "Chapter 1"
+    session.history.undo()  # typing and the title go back together
+    assert session.title == "Untitled note" and session.tree[1].content == "Untitled note"
+    session.history.redo()
+    assert session.title == "Chapter 1"
+
+
+def test_a_cleared_title_chapter_keeps_the_last_title() -> None:
+    session = _titled()
+    session.push(SetContent(1, "   "))
+    assert session.title == "Untitled note" and session.title_chapter == 1
+    session.push(SetContent(1, "Genetics"))
+    assert session.title == "Genetics"
+
+
+def test_other_chapters_and_other_edits_leave_the_title() -> None:
+    session = _titled()
+    session.push(SetContent(3, "Results"))
+    session.push(SetContent(2, "Untitled note"))  # a block, even reading as the title
+    session.push(Indent(3))
+    assert session.title == "Untitled note"
+
+
+def test_splitting_or_merging_into_the_title_chapter_renames_the_note() -> None:
+    session = _titled()
+    session.push(SetContent(1, "Cells and tissues"))
+    assert session.title == "Cells and tissues"
+    session.push(Split(1, 5, -9))  # Enter after "Cells"
+    assert session.title == "Cells"
+    session.push(Merge(-9, 1))  # Backspace at the start of the split-off part
+    assert session.title == "Cells and tissues"
+
+
+def test_a_title_chapter_that_differs_only_in_case_is_not_renamed_by_other_edits() -> None:
+    # Imported notes: the chapter often reads "UNTITLED NOTE" for the title "Untitled note".
+    tree = _titled().tree
+    tree = Tree([replace(n, content="UNTITLED NOTE") if n.id == 1 else n for n in tree.walk()])
+    session = EditSession(tree, title="Untitled note", clock=Clock())
+    assert session.title_chapter == 1
+    session.push(Indent(3))
+    session.push(Split(2, 0, -9))
+    assert session.title == "Untitled note"  # its text did not change
+    session.push(SetContent(1, "UNTITLED NOTES"))
+    assert session.title == "UNTITLED NOTES"  # typing in it does rename
+
+
+def test_a_title_chapter_turned_into_a_heading_unlinks_until_undone() -> None:
+    session = _titled()
+    session.push(ChangeType(1, NodeType.HEADING))
+    assert session.title_chapter is None
+    session.push(SetContent(1, "Now a heading"))
+    assert session.title == "Untitled note"
+    session.history.undo()
+    session.history.undo()
+    assert session.title_chapter == 1

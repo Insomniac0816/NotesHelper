@@ -183,6 +183,12 @@ class MainWindow(QMainWindow):
 
     @Slot(str)
     def _on_rail(self, key: str) -> None:
+        page = self._reader
+        if page is not None and self._stack.currentWidget() is page:
+            # Leaving the reader, as Back does: a draft is kept, and a new note left
+            # untouched (task 4.6) is deleted before the notebooks count their notes.
+            page.leave_edit_mode()
+            page.save_view_state()
         if key == SETTINGS and self._settings_page is not None:
             self._stack.setCurrentWidget(self._settings_page)
         else:

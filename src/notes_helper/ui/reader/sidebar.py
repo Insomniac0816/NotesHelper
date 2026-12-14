@@ -1,19 +1,17 @@
-"""The reader's chapter sidebar: the notebook (a subject) at the top, then each note (a
-chapter or lecture) with the chapter titles inside it underneath.
-
-A chapter title that only repeats its note's title is left out, so a one-chapter lecture
-shows once. The open note is highlighted, or the chapter at the top of the page when the
-note lists chapters. It collapses to a narrow strip holding only its toggle button.
+"""The reader's sidebar: the notebook (a subject) at the top, then the title of each
+note in it (a chapter or lecture), and nothing else: the chapter nodes inside a note are
+not listed (jumping to them is for the branch viewer, see "Later" in TASKS.md). The open
+note is highlighted. It collapses to a narrow strip holding only its toggle button.
 
 Notes can be put in any order (an earlier chapter is often uploaded after a later one):
-drag a note's title, chapters and all, to where a line shows it will go, or press
-Alt+Up / Alt+Down on it. ``note_moved(note id, index)`` asks for the move; the reader stores
-it and shows the notebook again.
+drag a note's title to where a line shows it will go, or press Alt+Up / Alt+Down on it.
+``note_moved(note id, index)`` asks for the move; the reader stores it and shows the
+notebook again.
 """
 
 from __future__ import annotations
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from typing import Final
 
 from PySide6.QtCore import QMimeData, QPoint, QSize, Qt, Signal
@@ -43,24 +41,17 @@ from notes_helper.ui.theme import current_tokens
 
 SIDEBAR_WIDTH: Final = 264
 COLLAPSED_WIDTH: Final = 64
-HIDE_TEXT: Final = "Hide chapters"
-SHOW_TEXT: Final = "Show chapters"
+HIDE_TEXT: Final = "Hide notes"
+SHOW_TEXT: Final = "Show notes"
 NOTE_MIME: Final = "application/x-notes-helper-note"
 REORDER_HINT: Final = "Drag, or press Alt+Up / Alt+Down, to change the order"
 AUTOSCROLL_MARGIN: Final = 28  # dragging this near the list's edge scrolls it
 
 
 @dataclass(frozen=True)
-class SidebarChapter:
-    node_id: int
-    title: str
-
-
-@dataclass(frozen=True)
 class SidebarNote:
     note_id: int
     title: str
-    chapters: list[SidebarChapter] = field(default_factory=list)
 
 
 class _Entry(QLabel):
@@ -197,7 +188,6 @@ class _NoteList(QWidget):
 
 class ChapterSidebar(QFrame):
     note_requested = Signal(int)  # note id
-    chapter_requested = Signal(int, int)  # note id, chapter node id
     open_changed = Signal(bool)
     note_moved = Signal(int, int)  # note id, its new index among the notes (from 0)
 
@@ -209,8 +199,6 @@ class ChapterSidebar(QFrame):
         self._notes: dict[int, _NoteEntry] = {}
         self._order: list[int] = []  # note ids, top to bottom
         self._refocus: int | None = None  # a note moved from the keyboard keeps the focus
-        self._chapters: dict[int, tuple[int, _Entry]] = {}  # node id: (note id, entry)
-        self._listed: dict[int, list[int]] = {}  # note id: its chapter node ids
         tokens = current_tokens()
 
         self.title_label = QLabel()
@@ -278,10 +266,9 @@ class ChapterSidebar(QFrame):
             widget = item.widget() if item is not None else None
             if widget is not None:
                 widget.deleteLater()
-        self._notes, self._chapters, self._listed = {}, {}, {}
+        self._notes = {}
         self._order = [note.note_id for note in notes]
-        index = 0
-        for note in notes:
+        for index, note in enumerate(notes):
             entry = _NoteEntry(self, note.note_id, note.title)
             entry.setAccessibleName(f"Open {note.title}")
             if len(notes) > 1:
@@ -289,25 +276,11 @@ class ChapterSidebar(QFrame):
                 entry.setAccessibleDescription(REORDER_HINT)
             entry.clicked.connect(lambda _=False, n=note.note_id: self.note_requested.emit(n))
             self._list.insertWidget(index, entry)
-            index += 1
             self._notes[note.note_id] = entry
-            self._listed[note.note_id] = []
-            for chapter in note.chapters:
-                sub = _Entry(chapter.title, "sidebarChapter")
-                sub.clicked.connect(
-                    lambda _=False, n=note.note_id, c=chapter.node_id: self.chapter_requested.emit(
-                        n, c
-                    )
-                )
-                self._list.insertWidget(index, sub)
-                index += 1
-                self._chapters[chapter.node_id] = (note.note_id, sub)
-                self._listed[note.note_id].append(chapter.node_id)
         # Entries added to a shown list stay hidden until the event loop runs: show them and
         # lay them out now, so drop positions and the focus are right at once.
         if self._list_host.isVisible():
-            shown: list[_Entry] = [*self._notes.values()]
-            for widget in [*shown, *(e for _, e in self._chapters.values())]:
+            for widget in self._notes.values():
                 widget.show()
             self._list.activate()
         refocus, self._refocus = self._refocus, None
@@ -353,19 +326,16 @@ class ChapterSidebar(QFrame):
         return note_id if note_id in self._notes else None
 
     def _group_top(self, slot: int) -> int:
-        """Where note ``slot`` begins in the list (its title's top); the end of the last
-        note's chapters for ``slot`` == the number of notes."""
+        """Where note ``slot`` begins in the list (its title's top); just below the last
+        note for ``slot`` == the number of notes."""
         if slot < len(self._order):
             return self._notes[self._order[slot]].y()
-        last = self._order[-1]
-        bottom = self._notes[last].geometry().bottom()
-        for chapter in self._listed[last]:
-            bottom = max(bottom, self._chapters[chapter][1].geometry().bottom())
+        bottom = self._notes[self._order[-1]].geometry().bottom()
         return bottom + self._list.spacing() + 1
 
     def drop_slot(self, y: int) -> int:
         """Before which note (0 to the number of notes) a drop at ``y`` would go: above
-        the middle of a note, title and chapters, means before it."""
+        the middle of a note means before it."""
         for slot in range(len(self._order)):
             middle = (self._group_top(slot) + self._group_top(slot + 1)) / 2
             if y < middle:
@@ -404,9 +374,6 @@ class ChapterSidebar(QFrame):
     def note_entries(self) -> dict[int, _NoteEntry]:
         return dict(self._notes)
 
-    def chapter_entries(self) -> dict[int, _Entry]:
-        return {node_id: entry for node_id, (_, entry) in self._chapters.items()}
-
     def entry_texts(self) -> list[str]:
         texts = []
         for index in range(self._list.count()):
@@ -416,23 +383,16 @@ class ChapterSidebar(QFrame):
                 texts.append(widget.text())
         return texts
 
-    def set_current(self, note_id: int | None, chapter_id: int | None = None) -> None:
-        """Highlight the open note, or ``chapter_id`` if it is one of its listed chapters."""
-        listed = self._listed.get(note_id, []) if note_id is not None else []
-        # A chapter not listed (it repeats the note title) highlights the note.
-        chapter = chapter_id if chapter_id in listed else None
+    def set_current(self, note_id: int | None) -> None:
+        """Highlight the open note (none for None)."""
         for nid, note_entry in self._notes.items():
-            note_entry.set_current(nid == note_id and chapter is None)
-        for cid, (_, entry) in self._chapters.items():
-            entry.set_current(cid == chapter)
-        current: _Entry | None = self._chapters[chapter][1] if chapter is not None else None
-        if current is None and note_id is not None:
-            current = self._notes.get(note_id)
+            note_entry.set_current(nid == note_id)
+        current = self._notes.get(note_id) if note_id is not None else None
         if current is not None:
             self.list_scroll.ensureWidgetVisible(current, 0, 24)
 
     def current_entry(self) -> _Entry | None:
-        for entry in [*self._notes.values(), *(e for _, e in self._chapters.values())]:
+        for entry in self._notes.values():
             if entry.property("current"):
                 return entry
         return None

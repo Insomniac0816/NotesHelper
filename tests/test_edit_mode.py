@@ -426,7 +426,8 @@ def test_escape_stops_editing_and_keeps_the_row_focused(setup: Setup) -> None:
 
 def test_a_note_with_no_nodes_shows_one_empty_block_to_type_in(setup: Setup) -> None:
     book = setup.repo.create_notebook("General Notes")
-    note = setup.repo.create_note(book.id, "Blank")
+    # With a PDF: a note with neither is a new blank note (task 4.6, test_blank_notes).
+    note = setup.repo.create_note(book.id, "Blank", f"notes/{book.id}/source.pdf")
     reader = setup.reader
     assert reader.show_notebook(book.id, note.id)
     assert reader.note_view.rows() == []
@@ -500,8 +501,7 @@ def test_renaming_updates_header_sidebar_and_matching_chapter(qtbot: QtBot, setu
     assert field.text() == "Memory Systems"
     assert reader.sidebar.note_entries()[ids["note"]].text() == "Memory Systems"
     assert editor.tree[ids["Chapter 4 Memory"]].content == "Memory Systems"
-    # Still hidden from the sidebar: it repeats the title.
-    assert "Memory Systems" not in [e.text() for e in reader.sidebar.chapter_entries().values()]
+    assert reader.sidebar.entry_texts() == ["Memory Systems"]  # note titles only
 
     reader.undo()  # one undo reverts both
     assert editor.title == "Chapter 4 Memory" and field.text() == "Chapter 4 Memory"
@@ -550,12 +550,26 @@ def test_leaving_the_title_field_commits_it(setup: Setup) -> None:
     assert editor.title == "Lecture 4"
 
 
-def test_a_chapter_that_does_not_match_the_title_is_left_alone(setup: Setup) -> None:
+def test_typing_in_the_title_chapter_renames_the_note(setup: Setup) -> None:
     ids, editor = _start(setup)
     _edit(setup, ids["Chapter 4 Memory"]).selectAll()
     QTest.keyClicks(_editor(setup), "Chapter 4")
+    assert editor.title == "Chapter 4"
+    reader = setup.reader
+    assert reader.title_edit.text() == "Chapter 4"
+    assert reader.sidebar.entry_texts() == ["Chapter 4"]  # one entry, not a second chapter
+    # And the other way: renaming the note renames the chapter.
+    reader.rename_note("Memory")
+    assert editor.tree[ids["Chapter 4 Memory"]].content == "Memory"
+
+
+def test_a_chapter_that_does_not_match_the_title_is_left_alone(setup: Setup) -> None:
+    ids, editor = _start(setup)
+    assert editor.set_type([ids["Location"]], NodeType.CHAPTER)
     setup.reader.rename_note("Memory")
-    assert editor.tree[ids["Chapter 4 Memory"]].content == "Chapter 4"
+    assert editor.tree[ids["Location"]].content == "Location"
+    QTest.keyClicks(_edit(setup, ids["Location"]), "s")
+    assert editor.title == "Memory"
 
 
 # Search while editing

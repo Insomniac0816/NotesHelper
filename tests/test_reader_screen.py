@@ -191,34 +191,28 @@ def test_reading_time_changes_after_save_not_on_collapse(setup: Setup) -> None:
 # Sidebar
 
 
-def test_sidebar_lists_notes_and_their_chapters(qtbot: QtBot, setup: Setup) -> None:
+def test_sidebar_lists_note_titles_only(qtbot: QtBot, setup: Setup) -> None:
     book = setup.repo.create_notebook("Computer Organization")
     first = _lecture(setup.repo, book.id, "Chapter 4 Memory")
     second = _lecture(setup.repo, book.id, "Chapter 10 Parallelism")
-    # A note holding two chapters lists both under its title.
-    extra = setup.repo.add_node(second["note"], NodeType.CHAPTER, "Chapter 11 Multicore")
+    # A second chapter inside a note is not listed: jumping to it is for the branch viewer.
+    setup.repo.add_node(second["note"], NodeType.CHAPTER, "Chapter 11 Multicore")
     _open(setup)
     sidebar = setup.reader.sidebar
     assert sidebar.title_label.text() == "COMPUTER ORGANIZATION"
-    # A chapter repeating its note's title is not listed again.
-    assert sidebar.entry_texts() == [
-        "Chapter 4 Memory",
-        "Chapter 10 Parallelism",
-        "Chapter 11 Multicore",
-    ]
+    assert sidebar.entry_texts() == ["Chapter 4 Memory", "Chapter 10 Parallelism"]
     assert setup.reader.note_id == first["note"]
     assert sidebar.note_entries()[first["note"]].property("current")
 
     QTest.mouseClick(sidebar.note_entries()[second["note"]], Qt.MouseButton.LeftButton)
     assert setup.reader.note_id == second["note"]
     assert setup.reader.title_label.full_text == "Chapter 10 Parallelism"
-
-    QTest.mouseClick(sidebar.chapter_entries()[extra.id], Qt.MouseButton.LeftButton)
+    assert sidebar.note_entries()[second["note"]].property("current")
+    assert not sidebar.note_entries()[first["note"]].property("current")
+    # Scrolling through the note keeps the note highlighted.
     view = setup.reader.note_view
-    row = view.row(extra.id)
-    assert row is not None
-    qtbot.waitUntil(lambda: view.top_chapter == extra.id, timeout=WAIT_MS)
-    assert sidebar.chapter_entries()[extra.id].property("current")
+    view.verticalScrollBar().setValue(view.verticalScrollBar().maximum())
+    assert sidebar.current_entry() is sidebar.note_entries()[second["note"]]
 
 
 def test_sidebar_collapses_and_remembers(qtbot: QtBot, setup: Setup) -> None:
@@ -226,7 +220,7 @@ def test_sidebar_collapses_and_remembers(qtbot: QtBot, setup: Setup) -> None:
     assert sidebar.is_open
     QTest.mouseClick(sidebar.toggle_button, Qt.MouseButton.LeftButton)
     assert not sidebar.is_open and not sidebar.title_label.isVisible()
-    assert sidebar.toggle_button.toolTip() == "Show chapters"
+    assert sidebar.toggle_button.toolTip() == "Show notes"
     again = _reader(qtbot, setup.repo, setup.folder, setup.settings)
     assert not again.sidebar.is_open
 

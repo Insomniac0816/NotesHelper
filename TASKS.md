@@ -23,7 +23,7 @@
 
 ## 3. Library and reader
 - [x] 3.1 Notebooks grid: create, rename, cover, duplicate, delete, search, filter.
-- [x] 3.2 Reader with collapsible chapter sidebar.
+- [x] 3.2 Reader with collapsible sidebar (note titles only).
 - [x] 3.3 In-note search with next / previous.
 
 ## 4. Editor
@@ -32,7 +32,7 @@
 - [x] 4.3 Multi-select (Shift and Ctrl/Cmd click).
 - [x] 4.4 "Move under..." to link selected nodes to a parent.
 - [x] 4.5 Drag to reorder and re-parent, with a drop indicator.
-- [ ] 4.6 Blank notes: write a note from scratch, with no PDF.
+- [x] 4.6 Blank notes: write a note from scratch, with no PDF.
       *Check: a saved blank note survives a restart; Cancel on an untouched one leaves nothing.*
 
 ## 5. Finish v1
@@ -68,7 +68,8 @@ Version history, like Google Docs: see a note's past versions and restore one.
 Hoist into a branch with a breadcrumb bar (check it does not clash with Alt+Up/Down moves).
 Branch viewer: an outline of the topics and subtopics (chapter and heading nodes, no body
 lines) under each chapter, expandable per level; clicking an entry scrolls the reader to it.
-Builds on the 3.2 chapter sidebar, which lists chapters only, and pairs with hoist.
+The 3.2 sidebar lists note titles only (not the chapters inside a note), so this is where
+chapter jumping lives. Pairs with hoist.
 Inline formatting (bold, italic, code, formulas): needs a rich-text `content` format, which
 affects search, Markdown export and typing undo.
 Tables: one `table` node per table (new node type, numbered migration if the type is

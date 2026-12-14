@@ -209,12 +209,10 @@ class Card(QWidget):
 
 class NoteView(QScrollArea):
     """``collapsed_changed`` fires after any collapse or expand; ``page_requested(node
-    id)`` asks to preview the node's page; ``top_chapter_changed(id)`` follows the chapter
-    at the top of the page while scrolling (0 for none)."""
+    id)`` asks to preview the node's page."""
 
     collapsed_changed = Signal()
     page_requested = Signal(int)
-    top_chapter_changed = Signal(int)
     current_changed = Signal()  # the row in use (focused or edited) changed
     selection_changed = Signal()  # the selected nodes changed
 
@@ -245,7 +243,6 @@ class NoteView(QScrollArea):
         self._current_match: int | None = None
         self._lit: set[int] = set()  # ids of rows showing matches
         self._peek: set[int] = set()  # nodes opened only to show the current match
-        self._top_chapter = 0
         self._content: QWidget | None = None
         self._page_layout: QVBoxLayout | None = None
         self._card_width = 600
@@ -295,7 +292,6 @@ class NoteView(QScrollArea):
         self._end_drag()
         self._release_editor()
         self._rows, self._by_id, self._cards, self._parent_of = [], {}, {}, {}
-        self._chapter_rows: list[NodeRow] = []
         self._set_current(None)
         self._framed = None
         self._set_selection(Selection())
@@ -304,7 +300,6 @@ class NoteView(QScrollArea):
         self._collapsed = prune_collapsed(collapsed, forest)
         self._hidden = hidden_ids(forest, self._collapsed)
         self._text_size, self._show_pages = text_size, show_pages
-        self._top_chapter = -1
         old = self.takeWidget()
         if old is not None:
             old.deleteLater()
@@ -356,8 +351,6 @@ class NoteView(QScrollArea):
         in_card = layout is not self._page_layout
         row.resize(self._card_width - (GUTTER + CARD_PAD_RIGHT if in_card else 0), 10)
         layout.addWidget(row)
-        if row.kind is RowKind.CHAPTER:
-            self._chapter_rows.append(row)
         self._rows.append(row)
         self._by_id[row.node_id] = row
         self._parent_of[row.node_id] = parent_id
@@ -1225,30 +1218,6 @@ class NoteView(QScrollArea):
         self._save_timer.start()
         if self._drag_source is not None:
             self._update_drop()
-        # The chapter reading now: the last one starting above the top of the page (a
-        # little below it counts). At the very end, where a short last chapter can never
-        # reach the top, the last one in view.
-        bar = self.verticalScrollBar()
-        line = value + 40
-        if bar.maximum() > 0 and value >= bar.maximum():
-            line = value + self.viewport().height() - 40
-        chapter = 0
-        for row in self._chapter_rows:
-            if row.node_id in self._hidden:
-                continue
-            if self.row_y(row) - PAGE_MARGIN_Y > line and chapter:
-                break
-            chapter = row.node_id
-        if chapter != self._top_chapter:
-            self._top_chapter = chapter
-            self.top_chapter_changed.emit(chapter)
-
-    @property
-    def top_chapter(self) -> int:
-        return max(self._top_chapter, 0)
-
-    def refresh_top_chapter(self) -> None:
-        self._on_scrolled(self.verticalScrollBar().value())
 
     @Slot()
     def _save_scroll(self) -> None:

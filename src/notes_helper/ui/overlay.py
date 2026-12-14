@@ -369,6 +369,7 @@ class ConfirmPopup(Popup):
         confirm_label: str,
         *,
         danger: bool = True,
+        cancel_label: str = "Cancel",
         parent: QWidget | None = None,
     ) -> None:
         super().__init__(parent)
@@ -379,7 +380,7 @@ class ConfirmPopup(Popup):
         self.confirm_button = QPushButton(confirm_label)
         self.confirm_button.setProperty("role", "dangerFilled" if danger else "primary")
         self.confirm_button.clicked.connect(self.accept)
-        self.cancel_button = QPushButton("Cancel")
+        self.cancel_button = QPushButton(cancel_label)
         self.cancel_button.clicked.connect(self.reject)
         buttons = QHBoxLayout()
         buttons.addStretch()

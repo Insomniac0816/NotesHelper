@@ -187,12 +187,13 @@ class NoteEditor(QObject):
     def text_edited(self, node_id: int, text: str) -> None:
         if node_id not in self.session.tree:
             return
-        self.session.push(SetContent(node_id, text))
+        title = self.session.title
+        self.session.push(SetContent(node_id, text))  # the title chapter renames the note
         row = self._view.row(node_id)
         if row is not None:
             row.set_node(self.session.tree[node_id])
         self._view.sync_editor()
-        self._changed()
+        self._changed(title_changed=self.session.title != title)
 
     def split_node(self, node_id: int, at: int) -> None:
         new_id = self.session.new_id()

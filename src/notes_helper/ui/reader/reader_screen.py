@@ -2,8 +2,8 @@
 note on the page (``docs/design/General Notes.png``).
 
 The header holds Back, the open note's title, its reading time, the search bar, Collapse
-All and Expand All, and + (import a PDF into this notebook), Delete (the open note, after
-asking) and Edit (task 4.1).
+All and Expand All, and + (a menu: New note, task 4.6, or Import PDF...), Delete (the open
+note, after asking) and Edit (task 4.1).
 
 Search (task 3.3) finds text in the open note as it is typed: every match is highlighted,
 the count shows beside the bar, and the first match from the top of the page in view
@@ -14,7 +14,14 @@ search clears the highlights and leaves open what shows the last match. The sear
 another note opens or the note is read again (after Save), and finds in what is shown.
 
 A notebook opens on its first note, at the place that note was left, or at its first
-chapter the first time. A notebook with no notes shows one quiet line instead.
+chapter the first time. A notebook with no notes shows one quiet line instead, with New
+note and Import PDF... buttons under it.
+
+New note (task 4.6) asks for a title and makes a blank note with no PDF, after the
+notebook's other notes. Until its first Save it opens in edit mode on a chapter holding
+the title and one empty block, with the cursor in the block (``core.blank_note``). Leaving
+it untouched (Cancel, another note, Back, closing) deletes it; Cancel after typing asks
+first; Save keeps it, even empty. A note with no PDF shows no page tags or page preview.
 
 Edit (task 4.1) puts the open note in edit mode (``docs/design/General Notes — Edit
 mode.png``): "Editing in place" shows in the header, the title becomes a field, a bar above
@@ -49,6 +56,8 @@ from PySide6.QtWidgets import (
     QHBoxLayout,
     QLabel,
     QLineEdit,
+    QMenu,
+    QPushButton,
     QSizePolicy,
     QStackedWidget,
     QToolButton,
@@ -58,9 +67,16 @@ from PySide6.QtWidgets import (
 )
 
 from notes_helper.core import toolbar as toolbar_choices
+from notes_helper.core.blank_note import (
+    BLOCK_ID,
+    DEFAULT_TITLE,
+    is_new_note,
+    note_title,
+    starting_tree,
+)
 from notes_helper.core.editing import EditSummary
 from notes_helper.core.model import NodeType, Note, TreeNode
-from notes_helper.core.outline import chapters, same_title
+from notes_helper.core.outline import chapters
 from notes_helper.core.reading import EMPTY_STATS, ReadingStats, reading_stats
 from notes_helper.core.search import (
     Match,
@@ -80,16 +96,21 @@ from notes_helper.ui.editor.move_picker import MovePickerPopup
 from notes_helper.ui.editor.note_editor import NoteEditor
 from notes_helper.ui.editor.toolbar import EditToolbar
 from notes_helper.ui.icons import icon
-from notes_helper.ui.overlay import ConfirmPopup, popup_open, show_popup
+from notes_helper.ui.overlay import ConfirmPopup, NamePopup, popup_open, show_popup
 from notes_helper.ui.page_view import PageImages
 from notes_helper.ui.reader.node_row import MOVE_DOWN_KEYS, MOVE_UP_KEYS
 from notes_helper.ui.reader.note_view import NoteView
 from notes_helper.ui.reader.page_preview import PagePreviewPopup
-from notes_helper.ui.reader.sidebar import ChapterSidebar, SidebarChapter, SidebarNote
+from notes_helper.ui.reader.sidebar import ChapterSidebar, SidebarNote
 from notes_helper.ui.reader.state import ReaderState
 from notes_helper.ui.theme import current_tokens
 
-NO_NOTES_TEXT: Final = "No notes yet. Use + to add one."
+NO_NOTES_TEXT: Final = "No notes yet. Write one, or import a lecture PDF."
+NEW_NOTE_TEXT: Final = "New note"
+IMPORT_PDF_TEXT: Final = "Import PDF..."
+ADD_TIP: Final = "Add a note: write one or import a PDF"
+DISCARD_TITLE: Final = "Discard this new note?"
+DISCARD_MESSAGE: Final = "It has never been saved, so nothing of it will be kept."
 SEARCH_PLACEHOLDER: Final = "Find block or keyword (Enter / Shift+Enter to cycle)..."
 EDIT_TEXT: Final = "Edit this note"
 STOP_EDIT_TEXT: Final = "Save and stop editing"
@@ -123,8 +144,9 @@ def recovered_text(changes: EditSummary, renamed: bool) -> str:
     )
 
 
-def delete_note_message(title: str) -> str:
-    return f"“{title}” and its copy of the PDF will be deleted. This cannot be undone."
+def delete_note_message(title: str, *, has_pdf: bool = True) -> str:
+    what = f"“{title}” and its copy of the PDF" if has_pdf else f"“{title}”"
+    return f"{what} will be deleted. This cannot be undone."
 
 
 class ReadingPill(QLabel):
@@ -316,6 +338,7 @@ class ReaderScreen(QWidget):
         self._pages: PageImages | None = None
         self._pending_scroll = False
         self._editor: NoteEditor | None = None
+        self._new_note_id: int | None = None  # the open note, if it was never saved
         tokens = current_tokens()
 
         # Header
@@ -359,9 +382,14 @@ class ReaderScreen(QWidget):
         self.collapse_all_button.clicked.connect(self.collapse_all)
         self.expand_all_button = _round_button("expand_all", f"Expand all ({expand_keys})")
         self.expand_all_button.clicked.connect(self.expand_all)
-        self.add_button = _round_button("plus", "Add a note: import a PDF", colour=tokens.on_accent)
+        self.add_button = _round_button("plus", ADD_TIP, colour=tokens.on_accent)
         self.add_button.setProperty("role", "iconRoundPrimary")
-        self.add_button.clicked.connect(self._on_add)
+        self.add_menu = QMenu(self.add_button)
+        self.add_menu.setObjectName("addMenu")
+        self.new_note_action = self.add_menu.addAction(NEW_NOTE_TEXT, self.new_note)
+        self.import_action = self.add_menu.addAction(IMPORT_PDF_TEXT, self._on_add)
+        self.add_button.setMenu(self.add_menu)
+        self.add_button.setPopupMode(QToolButton.ToolButtonPopupMode.InstantPopup)
         self.delete_button = _round_button("delete", "Delete this note", colour=tokens.danger)
         self.delete_button.clicked.connect(self.delete_note)
         self.edit_button = _round_button("edit", EDIT_TEXT)
@@ -398,22 +426,16 @@ class ReaderScreen(QWidget):
         self.sidebar.set_open(self._state.sidebar_open())
         self.sidebar.open_changed.connect(self._state.set_sidebar_open)
         self.sidebar.note_requested.connect(self.open_note)
-        self.sidebar.chapter_requested.connect(self.open_chapter)
         self.sidebar.note_moved.connect(self.move_note)
         self.note_view = NoteView()
         self.note_view.set_select_blocks(self._state.select_blocks())
         self.note_view.scroll_saver = self._save_scroll
         self.note_view.collapsed_changed.connect(self._on_collapsed_changed)
         self.note_view.page_requested.connect(self.open_page)
-        self.note_view.top_chapter_changed.connect(self._on_top_chapter)
-        self.empty_label = QLabel(NO_NOTES_TEXT)
-        self.empty_label.setProperty("role", "muted")
-        self.empty_label.setObjectName("readerEmpty")
-        self.empty_label.setAlignment(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignTop)
-        self.empty_label.setContentsMargins(36, 32, 36, 32)
+        self.empty_state = self._build_empty_state()
         self._pages_stack = QStackedWidget()
         self._pages_stack.addWidget(self.note_view)
-        self._pages_stack.addWidget(self.empty_label)
+        self._pages_stack.addWidget(self.empty_state)
         panel = QFrame()
         panel.setObjectName("readerPanel")
         panel.setProperty("role", "panel")
@@ -448,6 +470,32 @@ class ReaderScreen(QWidget):
         self._bind(MOVE_UP_KEYS, self.move_up)
         self._bind(MOVE_DOWN_KEYS, self.move_down)
         self._set_enabled(False)
+
+    def _build_empty_state(self) -> QWidget:
+        """A notebook with no notes: one quiet line, and a way to add the first note.
+        (Task 5.3 adds a PDF drop zone beside the buttons.)"""
+        state = QWidget()
+        state.setObjectName("readerEmptyState")
+        self.empty_label = QLabel(NO_NOTES_TEXT)
+        self.empty_label.setProperty("role", "muted")
+        self.empty_label.setObjectName("readerEmpty")
+        self.empty_new_button = QPushButton(NEW_NOTE_TEXT)
+        self.empty_new_button.setProperty("role", "primary")
+        self.empty_new_button.clicked.connect(self.new_note)
+        self.empty_import_button = QPushButton(IMPORT_PDF_TEXT)
+        self.empty_import_button.clicked.connect(self._on_add)
+        buttons = QHBoxLayout()
+        buttons.setSpacing(10)
+        buttons.addWidget(self.empty_new_button)
+        buttons.addWidget(self.empty_import_button)
+        buttons.addStretch()
+        layout = QVBoxLayout(state)
+        layout.setContentsMargins(36, 32, 36, 32)
+        layout.setSpacing(16)
+        layout.addWidget(self.empty_label)
+        layout.addLayout(buttons)
+        layout.addStretch()
+        return state
 
     def _build_edit_bar(self) -> EditToolbar:
         """The edit toolbar (task 4.2): shown in edit mode, acting on the selection."""
@@ -536,8 +584,12 @@ class ReaderScreen(QWidget):
     def stats(self) -> ReadingStats:
         return self.reading_pill.stats
 
+    def is_new_note(self) -> bool:
+        """True while the open note is a blank note never saved (task 4.6)."""
+        return self._note is not None and self._new_note_id == self._note.id
+
     def is_empty(self) -> bool:
-        return self._pages_stack.currentWidget() is self.empty_label
+        return self._pages_stack.currentWidget() is self.empty_state
 
     def show_notebook(self, notebook_id: int, note_id: int | None = None) -> bool:
         """Show the notebook, on ``note_id`` if it is one of its notes, else on its first
@@ -565,28 +617,22 @@ class ReaderScreen(QWidget):
         return True
 
     def _sidebar_note(self, note: Note) -> SidebarNote:
+        """The note's title in the sidebar: as edited, before Save, for the note in edit
+        mode. Only titles are listed, not the chapters inside a note."""
         editor = self._editor
-        if editor is not None and editor.note_id == note.id:
-            title, forest = editor.title, editor.forest  # as edited, before Save
-        else:
-            title, forest = note.title, self._repo.load_tree(note.id)
-        listed = [
-            SidebarChapter(item.node.id, item.node.content)
-            for item in chapters(forest)
-            if not same_title(item.node.content, title)
-        ]
-        return SidebarNote(note.id, title, listed)
+        title = editor.title if editor is not None and editor.note_id == note.id else note.title
+        return SidebarNote(note.id, title)
 
     def _show_sidebar(self) -> None:
         self.sidebar.set_notebook(self._notebook_name, [self._sidebar_note(n) for n in self._notes])
         if self._note is not None:
-            self.sidebar.set_current(self._note.id, self.note_view.top_chapter or None)
+            self.sidebar.set_current(self._note.id)
 
     def _show_empty(self) -> None:
         self._forest = []
         self._shown_id = None
         self.note_view.set_note([], set(), text_size=self._state.text_size(), show_pages=False)
-        self._pages_stack.setCurrentWidget(self.empty_label)
+        self._pages_stack.setCurrentWidget(self.empty_state)
         self._set_title(self._notebook_name)
         self.reading_pill.set_stats(EMPTY_STATS)
         self.sidebar.set_current(None)
@@ -611,7 +657,7 @@ class ReaderScreen(QWidget):
     def open_note(self, note_id: int) -> None:
         """Open one of the notebook's notes where it was left."""
         if self._note is not None and self._note.id == note_id:
-            self.sidebar.set_current(note_id, self.note_view.top_chapter)
+            self.sidebar.set_current(note_id)
             return
         note = next((n for n in self._notes if n.id == note_id), None)
         if note is None:
@@ -630,22 +676,13 @@ class ReaderScreen(QWidget):
         self._notes = self._repo.move_note(note_id, index)
         self._show_sidebar()
 
-    @Slot(int, int)
-    def open_chapter(self, note_id: int, node_id: int) -> None:
-        self.open_note(note_id)
-        if self._note is not None and self._note.id == note_id:
-            self._pending_scroll = False
-            if self.note_view.is_hidden(node_id):
-                self.note_view.set_collapsed_ids(set())
-            self.note_view.scroll_to_chapter(node_id)
-            self._save_scroll()
-
     def _open(self, note: Note) -> None:
         # Reading the same note again (after Save) keeps the current match where it was.
         follow = self._current_match() if self._shown_id == note.id else None
         self._shown_id = note.id
         self._note = note
         self._forest = self._repo.load_tree(note.id)
+        self._new_note_id = note.id if is_new_note(note, self._forest) else None
         self.note_view.set_select_blocks(self._state.select_blocks())
         self.note_view.set_note(
             self._forest,
@@ -672,6 +709,9 @@ class ReaderScreen(QWidget):
                 self._repo.delete_draft(note.id)
             else:
                 self.enter_edit_mode(draft=(tree, draft.title))
+                return
+        if self.is_new_note():  # never saved: it is written, not read
+            self.enter_edit_mode()
 
     def reload_note(self) -> None:
         """Read the open note again, after Save (task 4.1): the page, the sidebar and the
@@ -774,7 +814,6 @@ class ReaderScreen(QWidget):
         saved = self._state.scroll(note.id)
         if saved is None or not self.note_view.scroll_to(*saved):
             self._scroll_to_first_chapter()
-        self.note_view.refresh_top_chapter()
         self._pending_scroll = False
 
     def _scroll_to_first_chapter(self) -> None:
@@ -816,11 +855,6 @@ class ReaderScreen(QWidget):
         if self._note is not None:
             self._state.set_collapsed(self._note.id, self.note_view.collapsed)
 
-    @Slot(int)
-    def _on_top_chapter(self, chapter_id: int) -> None:
-        if self._note is not None:
-            self.sidebar.set_current(self._note.id, chapter_id or None)
-
     # Page preview
 
     @Slot(int)
@@ -859,31 +893,68 @@ class ReaderScreen(QWidget):
             self.import_requested.emit(self._notebook_id)
 
     @Slot()
+    def new_note(self) -> NamePopup | None:
+        """New note (task 4.6): ask for a title, then make a blank note after the
+        notebook's other notes and open it in edit mode, the cursor in its empty block.
+        Escape or Cancel makes nothing."""
+        if self._notebook_id is None or popup_open(self):
+            return None
+        popup = NamePopup("New note", DEFAULT_TITLE, "Create")
+        popup.setObjectName("newNotePopup")
+        notebook_id = self._notebook_id
+
+        def create() -> None:
+            if self._notebook_id != notebook_id:
+                return
+            self.leave_edit_mode()
+            self.save_view_state()
+            note = self._repo.create_note(notebook_id, note_title(popup.name))
+            self.show_notebook(notebook_id, note.id)
+
+        show_popup(self, popup)
+        # After the overlay's own handler, so the pop-up no longer counts as open and the
+        # cursor can go into the new note.
+        popup.accepted.connect(create)
+        return popup
+
+    @Slot()
     def delete_note(self) -> ConfirmPopup | None:
         """Ask, then delete the open note with its files. The next note opens, or the
         previous one if it was the last; with none left, the empty notebook shows."""
         note = self._note
         if note is None or self._notebook_id is None or popup_open(self):
             return None
-        popup = ConfirmPopup("Delete note?", delete_note_message(note.title), "Delete note")
-
-        def apply() -> None:
-            ids = [n.id for n in self._notes]
-            index = ids.index(note.id) if note.id in ids else 0
-            rest = [i for i in ids if i != note.id]
-            following = rest[min(index, len(rest) - 1)] if rest else None
-            self._end_edit_mode()  # the draft goes with the note
-            self._close_pages()
-            self._note = None
-            delete_note(self._repo, note.id, self._library_dir)
-            self._state.forget_note(note.id)
-            assert self._notebook_id is not None
-            self.show_notebook(self._notebook_id, following)
-            self.note_deleted.emit(note.id)
-
-        popup.accepted.connect(apply)
+        message = delete_note_message(note.title, has_pdf=note.source_pdf is not None)
+        popup = ConfirmPopup("Delete note?", message, "Delete note")
+        popup.accepted.connect(lambda: self._remove_note(note))
         show_popup(self, popup)
         return popup
+
+    def _remove_note(self, note: Note) -> None:
+        """Delete ``note`` with its files and its draft. The next note opens, or the
+        previous one if it was the last; with none left, the empty notebook shows."""
+        if self._notebook_id is None:
+            return
+        ids = [n.id for n in self._notes]
+        index = ids.index(note.id) if note.id in ids else 0
+        rest = [i for i in ids if i != note.id]
+        following = rest[min(index, len(rest) - 1)] if rest else None
+        self._end_edit_mode()  # the draft goes with the note
+        self._close_pages()
+        self._forget(note)
+        self.show_notebook(self._notebook_id, following)
+        self.note_deleted.emit(note.id)
+
+    def _forget(self, note: Note) -> None:
+        """Delete ``note`` from the library and from what the reader holds."""
+        if self._note is not None and self._note.id == note.id:
+            self._note = None
+            self._shown_id = None
+        if self._new_note_id == note.id:
+            self._new_note_id = None
+        delete_note(self._repo, note.id, self._library_dir)
+        self._state.forget_note(note.id)
+        self._notes = [n for n in self._notes if n.id != note.id]
 
     def shutdown(self) -> None:
         """Keep the view state (and the draft of a note being edited) and let go of the
@@ -915,7 +986,8 @@ class ReaderScreen(QWidget):
         note = self._note
         if note is None or self._editor is not None or popup_open(self):
             return False
-        tree = Tree.from_forest(self._forest)
+        new = self.is_new_note()
+        tree = starting_tree(note.id, note.title) if new else Tree.from_forest(self._forest)
         editor = NoteEditor(
             self._repo,
             note,
@@ -946,7 +1018,9 @@ class ReaderScreen(QWidget):
                 self._pending_scroll = False  # show the change, not the place left
                 self.note_view.reveal(first)
                 return True
-        if len(editor.tree) == 1 and not any(n.content for n in editor.tree.walk()):
+        if new and BLOCK_ID in editor.tree:
+            self.note_view.edit(BLOCK_ID)  # straight to typing
+        elif len(editor.tree) == 1 and not any(n.content for n in editor.tree.walk()):
             self.note_view.edit(next(editor.tree.walk()).id)  # somewhere to type
         else:
             self.note_view.setFocus(Qt.FocusReason.OtherFocusReason)
@@ -1108,11 +1182,12 @@ class ReaderScreen(QWidget):
         if self.title_edit.hasFocus():
             self.title_edit.commit()
         session = editor.session
-        if session.changed:
+        if session.changed or self.is_new_note():  # a new note is kept even untouched
             title = session.title if session.title != note.title else None
             ids = self._repo.save_tree(note.id, session.tree, title=title)
             self._keep_view_state(note.id, ids)
             editor.saved()
+            self._new_note_id = None
         else:
             self._repo.delete_draft(note.id)
         editor.cancelled()
@@ -1123,25 +1198,58 @@ class ReaderScreen(QWidget):
     @Slot()
     def cancel_edits(self) -> bool:
         """Cancel: forget every change since editing started (and the draft), and leave
-        edit mode with the note as it was. False if not editing."""
+        edit mode with the note as it was. False if not editing.
+
+        A new note has nothing to go back to: untouched, it is deleted; after typing,
+        Cancel asks first (``confirm_discard``)."""
         editor = self._editor
         note = self._note
         if editor is None or note is None:
             return False
+        if self.is_new_note():
+            if self.title_edit.hasFocus():
+                self.title_edit.commit()
+            if editor.session.changed:
+                self.confirm_discard()
+            else:
+                self._remove_note(note)
+            return True
         self._repo.delete_draft(note.id)
         editor.cancelled()
         self._end_edit_mode()
         self.reload_note()
         return True
 
+    def confirm_discard(self) -> ConfirmPopup | None:
+        """Ask before throwing away a new note something was typed in. Discard deletes
+        it; Keep editing goes back to it."""
+        note = self._note
+        if note is None or not self.is_new_note() or popup_open(self):
+            return None
+        popup = ConfirmPopup(DISCARD_TITLE, DISCARD_MESSAGE, "Discard", cancel_label="Keep editing")
+        popup.setObjectName("discardPopup")
+        show_popup(self, popup)
+        popup.accepted.connect(lambda: self._remove_note(note) if self._note is note else None)
+        return popup
+
     def leave_edit_mode(self) -> None:
         """Leave edit mode without Save or Cancel (another note, Back, closing): the
-        draft is written now, and the note carries on from it when next opened."""
+        draft is written now, and the note carries on from it when next opened. A new
+        note left untouched is deleted, as Cancel would."""
         editor = self._editor
+        note = self._note
         if editor is None:
             return
         if self.title_edit.hasFocus():
             self.title_edit.commit()
+        if note is not None and self.is_new_note() and not editor.session.changed:
+            self._end_edit_mode()
+            self._close_pages()
+            self._forget(note)
+            if self._notebook_id is not None:
+                self._show_sidebar()
+            self.note_deleted.emit(note.id)
+            return
         editor.autosave_now()
         self._end_edit_mode()
 
