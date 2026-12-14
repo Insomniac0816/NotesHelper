@@ -99,3 +99,9 @@ def delete_notebook(repo: Repository, notebook_id: int, library_dir: Path) -> No
     repo.delete_notebook(notebook_id)
     for note_id in note_ids:
         shutil.rmtree(note_dir(library_dir, note_id), ignore_errors=True)
+
+
+def delete_note(repo: Repository, note_id: int, library_dir: Path) -> None:
+    """Delete a note, its nodes and its files (the kept PDF and its pictures)."""
+    repo.delete_note(note_id)
+    shutil.rmtree(note_dir(library_dir, note_id), ignore_errors=True)

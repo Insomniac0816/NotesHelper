@@ -9,7 +9,7 @@ from PySide6.QtGui import QColor, QImage
 from animated_images import animated_gif, animated_webp
 from notes_helper.core.model import NodeType, Style
 from notes_helper.db import Repository, connect
-from notes_helper.db.files import delete_notebook, duplicate_notebook, note_dir
+from notes_helper.db.files import delete_note, delete_notebook, duplicate_notebook, note_dir
 from notes_helper.ui.library.cover_gallery import (
     MAX_ANIMATED_BYTES,
     MAX_SIDE,
@@ -78,6 +78,18 @@ def test_delete_removes_files_but_keeps_cover(repo: Repository, tmp_path: Path) 
     assert repo.get_notebook(book.id) is None
     assert not note_dir(tmp_path, note_id).exists()
     assert [c.file_name for c in repo.list_cover_images()] == ["abc.jpg"]
+
+
+def test_delete_note_removes_its_nodes_and_files(repo: Repository, tmp_path: Path) -> None:
+    book = repo.create_notebook("Computer")
+    gone = _note_with_files(repo, tmp_path, book.id)
+    kept = _note_with_files(repo, tmp_path, book.id)
+    delete_note(repo, gone, tmp_path)
+    assert [note.id for note in repo.list_notes(book.id)] == [kept]
+    assert repo.load_tree(gone) == []
+    assert not note_dir(tmp_path, gone).exists()
+    assert (note_dir(tmp_path, kept) / "source.pdf").exists()
+    assert repo.get_notebook(book.id) is not None
 
 
 def test_removing_a_cover_resets_notebooks(repo: Repository) -> None:
@@ -208,3 +220,13 @@ def test_duplicate_keeps_the_cover_focus(repo: Repository, tmp_path: Path) -> No
     book = repo.create_notebook("Computer", "abc.jpg", (0.5, 0.1))
     copy = duplicate_notebook(repo, book.id, tmp_path)
     assert copy.cover_focus == (0.5, 0.1)
+
+
+def test_duplicate_keeps_the_order_of_notes(repo: Repository, tmp_path: Path) -> None:
+    book = repo.create_notebook("Computer")
+    later = repo.create_note(book.id, "Chapter 10")
+    earlier = repo.create_note(book.id, "Chapter 4")
+    repo.move_note(earlier.id, 0)
+    copy = duplicate_notebook(repo, book.id, tmp_path)
+    assert [n.title for n in repo.list_notes(copy.id)] == ["Chapter 4", "Chapter 10"]
+    assert later.id != earlier.id

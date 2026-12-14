@@ -153,9 +153,11 @@ def test_clicking_a_card_opens_its_notebook(qtbot: QtBot, library: Library) -> N
     with qtbot.waitSignal(library.screen.open_requested, timeout=WAIT_MS) as opened:
         QTest.mouseClick(card, Qt.MouseButton.LeftButton, pos=QPoint(40, 40))
     assert opened.args == [book.id]
-    page = library.window.notebook_page
+    page = library.window.reader
     assert page is not None and library.window.current_page() is page
-    assert page.title_label.text() == "Computer" and page.note_titles() == ["Lecture 1"]
+    assert page.title_label.text() == "Lecture 1"
+    assert page.sidebar.title_label.text() == "COMPUTER"
+    assert page.sidebar.entry_texts() == ["Lecture 1"]
 
 
 def test_enter_opens_a_card(qtbot: QtBot, library: Library) -> None:
@@ -188,7 +190,7 @@ def test_new_notebook_button_creates_and_opens(qtbot: QtBot, library: Library) -
         QTest.keyClick(popup.name_edit, Qt.Key.Key_Return)
     [book] = library.repo.list_notebooks()
     assert book.name == "Maths" and opened.args == [book.id]
-    page = library.window.notebook_page
+    page = library.window.reader
     assert page is not None and library.window.current_page() is page
     assert page.empty_label.isVisible()
     _wait_closed(qtbot, library)

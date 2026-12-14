@@ -88,10 +88,10 @@ def test_import_from_a_notebook_and_back(
     repo.create_notebook("Other")
     book = repo.create_notebook("Computer")
     window.open_notebook(book.id)
-    page = window.notebook_page
+    page = window.reader
     screen = window.import_screen
     assert page is not None and screen is not None
-    QTest.mouseClick(page.import_button, Qt.MouseButton.LeftButton)
+    QTest.mouseClick(page.add_button, Qt.MouseButton.LeftButton)
     assert window.current_page() is screen
     assert screen.notebook_combo.currentData() == book.id
     assert screen.back_button.isVisible()
@@ -99,6 +99,25 @@ def test_import_from_a_notebook_and_back(
     assert window.current_page() is page and page.notebook_id == book.id
     QTest.mouseClick(page.back_button, Qt.MouseButton.LeftButton)
     assert window.current_page() is window.notebooks_screen
+
+
+def test_import_and_back_returns_to_the_open_note(
+    qtbot: QtBot, library_window: tuple[MainWindow, Repository]
+) -> None:
+    window, repo = library_window
+    book = repo.create_notebook("Computer")
+    repo.create_note(book.id, "Chapter 4")
+    second = repo.create_note(book.id, "Chapter 5")
+    window.open_notebook(book.id)
+    reader = window.reader
+    assert reader is not None and window.current_page() is reader
+    assert reader.title_label.full_text == "Chapter 4"  # a notebook opens on its first note
+    reader.open_note(second.id)
+    QTest.mouseClick(reader.add_button, Qt.MouseButton.LeftButton)
+    screen = window.import_screen
+    assert screen is not None and window.current_page() is screen
+    QTest.mouseClick(screen.back_button, Qt.MouseButton.LeftButton)
+    assert window.current_page() is reader and reader.note_id == second.id
 
 
 def test_new_notebook_shows_in_the_import_list(

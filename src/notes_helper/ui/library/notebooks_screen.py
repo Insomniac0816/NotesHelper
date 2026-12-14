@@ -180,6 +180,14 @@ class NotebooksScreen(QWidget):
         return self._sort
 
     @property
+    def library_dir(self) -> Path:
+        return self._library_dir
+
+    @property
+    def settings(self) -> QSettings | None:
+        return self._settings
+
+    @property
     def repo(self) -> Repository:
         return self._repo
 

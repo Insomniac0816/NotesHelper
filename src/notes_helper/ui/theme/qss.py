@@ -140,7 +140,7 @@ QPushButton[role="removedItem"] {
 QPushButton[role="removedItem"]:focus {
     color: $accent;
 }
-QWidget#reviewPage {
+QWidget#pageView {
     background-color: $surface_sunken;
     color: $text_muted;
     qproperty-nodeColour: $accent;
@@ -160,7 +160,7 @@ QToolButton[role="railItem"] {
     background-color: transparent;
     border: none;
     border-radius: 20px;
-    padding: 8px 18px;
+    padding: 8px;
 }
 QToolButton[role="railItem"]:hover {
     background-color: $surface_raised;
@@ -170,13 +170,6 @@ QToolButton[role="railItem"]:checked {
 }
 QToolButton[role="railItem"]:focus {
     border: 2px solid $accent;
-}
-QLabel[role="railLabel"] {
-    color: $text_muted;
-    font-size: 13px;
-}
-QLabel[role="railLabel"][current="true"] {
-    color: $text;
 }
 QLabel[role="screenTitle"] {
     font-size: 30px;
@@ -303,11 +296,91 @@ QMenu::section {
     color: $text_muted;
     padding: 4px 10px;
 }
-QLabel[role="noteRow"] {
-    background-color: $surface;
-    border-radius: 12px;
-    padding: 14px 18px;
+QLabel[role="readerTitle"] {
+    font-size: 30px;
+    font-weight: 600;
+    border-bottom: 2px solid $text;
+    padding-bottom: 2px;
+}
+QLabel[role="pill"]:focus {
+    border: 1px solid $accent;
+}
+QLabel[role="pill"]:disabled {
+    color: $border;
+}
+QLineEdit#readerSearch {
+    background-color: $window_bg;
+    border: 1px solid $border;
+    border-radius: 24px;
+    padding: 0 16px 0 10px;
+    min-height: 46px;
     font-size: 15px;
+}
+QLineEdit#readerSearch:focus {
+    border-color: $accent;
+}
+QLineEdit#readerSearch:disabled {
+    color: $text_muted;
+}
+QToolButton[role="iconRound"]:disabled {
+    background-color: $surface;
+}
+QToolButton[role="iconRoundPrimary"] {
+    background-color: $accent;
+    border: none;
+    border-radius: 24px;
+}
+QToolButton[role="iconRoundPrimary"]:hover, QToolButton[role="iconRoundPrimary"]:focus {
+    border: 2px solid $text;
+}
+QFrame#chapterSidebar, QFrame#readerPanel {
+    border-radius: 24px;
+}
+QFrame#chapterSidebar #sidebarList, QFrame#readerPanel QStackedWidget,
+QFrame#readerPanel #noteView, QFrame#readerPanel #noteContent,
+QFrame#readerPanel #readerEmpty {
+    background-color: transparent;
+}
+QFrame#dropIndicator {
+    background-color: $accent;
+    border-radius: 1px;
+}
+QLabel[role="sidebarTitle"] {
+    color: $text_muted;
+    font-size: 13px;
+    font-weight: 600;
+    padding: 8px 2px 0 2px;
+}
+QToolButton[role="sidebarToggle"] {
+    background-color: $surface_raised;
+    border: none;
+    border-radius: 8px;
+}
+QToolButton[role="sidebarToggle"]:hover, QToolButton[role="sidebarToggle"]:focus {
+    background-color: $accent_soft;
+}
+QLabel[role="sidebarNote"], QLabel[role="sidebarChapter"] {
+    background-color: transparent;
+    color: $text;
+    border-radius: 16px;
+    padding: 9px 14px;
+    font-size: 15px;
+    font-weight: 600;
+}
+QLabel[role="sidebarChapter"] {
+    color: $text_muted;
+    padding: 7px 14px 7px 28px;
+    font-size: 14px;
+    font-weight: 500;
+}
+QLabel[role="sidebarNote"]:hover, QLabel[role="sidebarChapter"]:hover,
+QLabel[role="sidebarNote"]:focus, QLabel[role="sidebarChapter"]:focus {
+    background-color: $surface_raised;
+}
+QLabel[role="sidebarNote"][current="true"],
+QLabel[role="sidebarChapter"][current="true"] {
+    background-color: $accent_soft;
+    color: $accent;
 }
 QFrame[role="popup"] {
     background-color: $surface;

@@ -89,3 +89,16 @@ def test_upgrade_from_version_1_keeps_nodes_and_index() -> None:
     hits = conn.execute("SELECT rowid FROM nodes_fts WHERE nodes_fts MATCH 'cache'").fetchall()
     assert hits == [(1,)]
     conn.execute("INSERT INTO nodes_fts(nodes_fts, rank) VALUES ('integrity-check', 1)")
+
+
+def test_upgrade_numbers_existing_notes_in_the_order_they_were_made() -> None:
+    conn = _bare()
+    conn.execute("PRAGMA foreign_keys = ON")
+    migrate(conn, MIGRATIONS[:4])
+    conn.executescript(
+        "INSERT INTO notebooks(name) VALUES ('A'), ('B');"
+        "INSERT INTO notes(notebook_id, title) VALUES (1, 'a1'), (2, 'b1'), (1, 'a2'), (1, 'a3');"
+    )
+    migrate(conn)
+    rows = conn.execute("SELECT title, position FROM notes ORDER BY id").fetchall()
+    assert rows == [("a1", 0), ("b1", 0), ("a2", 1), ("a3", 2)]

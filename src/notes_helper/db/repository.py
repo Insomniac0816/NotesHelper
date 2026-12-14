@@ -197,9 +197,11 @@ class Repository:
     # Notes
 
     def create_note(self, notebook_id: int, title: str, source_pdf: str | None = None) -> Note:
+        """A new note, after the notebook's other notes."""
         cur = self._conn.execute(
-            "INSERT INTO notes(notebook_id, title, source_pdf) VALUES (?, ?, ?)",
-            (notebook_id, title, source_pdf),
+            "INSERT INTO notes(notebook_id, title, source_pdf, position) VALUES (?, ?, ?,"
+            " (SELECT COALESCE(MAX(position) + 1, 0) FROM notes WHERE notebook_id = ?))",
+            (notebook_id, title, source_pdf, notebook_id),
         )
         return self._require_note(_lastrowid(cur))
 
@@ -214,10 +216,26 @@ class Repository:
     def list_notes(self, notebook_id: int) -> list[Note]:
         rows = self._conn.execute(
             "SELECT id, notebook_id, title, source_pdf, created_at, updated_at"
-            " FROM notes WHERE notebook_id = ? ORDER BY id",
+            " FROM notes WHERE notebook_id = ? ORDER BY position, id",
             (notebook_id,),
         )
         return [Note(*row) for row in rows]
+
+    def move_note(self, note_id: int, index: int) -> list[Note]:
+        """Put a note at ``index`` (from 0, clamped) among its notebook's notes, and return
+        them in their new order. The notebook counts as changed; the notes do not."""
+        note = self._require_note(note_id)
+        with self.transaction():
+            order = [n.id for n in self.list_notes(note.notebook_id) if n.id != note_id]
+            order.insert(min(max(index, 0), len(order)), note_id)
+            self._conn.executemany(
+                "UPDATE notes SET position = ? WHERE id = ?",
+                [(position, nid) for position, nid in enumerate(order)],
+            )
+            self._conn.execute(
+                f"UPDATE notebooks SET updated_at = {_NOW} WHERE id = ?", (note.notebook_id,)
+            )
+        return self.list_notes(note.notebook_id)
 
     def update_note(
         self,
@@ -227,8 +245,22 @@ class Repository:
         title: str | _Unset = UNSET,
         source_pdf: str | _Unset | None = UNSET,
     ) -> Note:
-        fields = {"notebook_id": notebook_id, "title": title, "source_pdf": source_pdf}
-        self._update("notes", note_id, fields, touch=True)
+        """Change the given fields. A note moved to another notebook goes after its notes."""
+        fields: dict[str, object] = {
+            "notebook_id": notebook_id,
+            "title": title,
+            "source_pdf": source_pdf,
+        }
+        with self.transaction():
+            if not isinstance(notebook_id, _Unset):
+                current = self._require_note(note_id)
+                if current.notebook_id != notebook_id:
+                    row = self._conn.execute(
+                        "SELECT COALESCE(MAX(position) + 1, 0) FROM notes WHERE notebook_id = ?",
+                        (notebook_id,),
+                    ).fetchone()
+                    fields["position"] = int(row[0])
+            self._update("notes", note_id, fields, touch=True)
         return self._require_note(note_id)
 
     def delete_note(self, note_id: int) -> None:

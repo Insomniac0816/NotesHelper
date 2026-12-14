@@ -7,19 +7,13 @@ its staging folder. Back throws it away. Saving runs on a worker thread.
 
 from __future__ import annotations
 
-from collections import OrderedDict
 from pathlib import Path
 from typing import Final
 
-from PySide6.QtCore import Property, QModelIndex, QRectF, Qt, Signal, Slot
+from PySide6.QtCore import QModelIndex, Qt, Signal, Slot
 from PySide6.QtGui import (
-    QColor,
     QFont,
-    QImage,
     QKeySequence,
-    QPainter,
-    QPaintEvent,
-    QPen,
     QShortcut,
 )
 from PySide6.QtWidgets import (
@@ -40,9 +34,8 @@ from PySide6.QtWidgets import (
 
 from notes_helper.core.model import NodeType
 from notes_helper.importer.build import DraftNode
-from notes_helper.importer.items import Box, Image, Item, Page, Removed, RemovedReason
+from notes_helper.importer.items import Image, Item, Page, Removed, RemovedReason
 from notes_helper.importer.pipeline import ImportOutcome, save_draft
-from notes_helper.importer.render import PageRenderer, RenderedPage
 from notes_helper.ui.library.import_screen import progress_text
 from notes_helper.ui.library.import_worker import (
     PendingImport,
@@ -50,6 +43,7 @@ from notes_helper.ui.library.import_worker import (
     WorkerRunner,
     save_task,
 )
+from notes_helper.ui.page_view import NO_PAGE_MESSAGE, PageImages, PageView
 
 REASON_LABELS: Final[dict[RemovedReason, str]] = {
     "hidden_text": "Hidden text",
@@ -76,10 +70,7 @@ REASON_HELP: Final[dict[RemovedReason, str]] = {
 RESTORE_LABEL: Final = "Restore"
 REMOVE_AGAIN_LABEL: Final = "Remove again"
 SAVE_CANCELLED_MESSAGE: Final = "Saving cancelled. Nothing was saved."
-NO_PAGE_MESSAGE: Final = "The original page cannot be shown."
 SUMMARY_MAX_CHARS: Final = 80
-RENDER_SCALE: Final = 2.0  # pixels per point: sharp at full screen on most displays
-CACHED_PAGES: Final = 6
 _NODE_ROLE: Final = Qt.ItemDataRole.UserRole
 
 
@@ -118,105 +109,6 @@ def left_out_text(count: int) -> str:
     if count == 0:
         return "Nothing left out"
     return "1 item left out" if count == 1 else f"{count} items left out"
-
-
-class PageView(QWidget):
-    """The original page, fitted into the widget, with boxes drawn over it: a dashed one
-    round each item still left out, and a solid one round the items in focus.
-
-    Its colours are Qt properties set from the theme's QSS (``qproperty-nodeColour``).
-    """
-
-    def __init__(self, parent: QWidget | None = None) -> None:
-        super().__init__(parent)
-        self.setObjectName("reviewPage")
-        self.setMinimumSize(320, 240)
-        self._image: QImage | None = None
-        self._size = (1.0, 1.0)  # the page in points
-        self._left_out: list[Box] = []
-        self._focus: list[Box] = []
-        self._focus_is_removed = False
-        self._message = ""
-        self._node_colour = QColor(Qt.GlobalColor.blue)
-        self._removed_colour = QColor(Qt.GlobalColor.red)
-
-    def show_page(
-        self,
-        image: QImage | None,
-        size: tuple[float, float],
-        *,
-        left_out: list[Box],
-        focus: list[Box],
-        focus_is_removed: bool,
-        message: str = "",
-    ) -> None:
-        self._image, self._size = image, size
-        self._left_out, self._focus = left_out, focus
-        self._focus_is_removed, self._message = focus_is_removed, message
-        self.update()
-
-    @property
-    def focus_boxes(self) -> list[Box]:
-        return list(self._focus)
-
-    @property
-    def left_out_boxes(self) -> list[Box]:
-        return list(self._left_out)
-
-    def page_rect(self) -> QRectF:
-        """Where the page is drawn: as large as fits, centred."""
-        width, height = self._size
-        scale = min(self.width() / width, self.height() / height) if width and height else 0
-        w, h = width * scale, height * scale
-        return QRectF((self.width() - w) / 2, (self.height() - h) / 2, w, h)
-
-    def paintEvent(self, event: QPaintEvent) -> None:  # noqa: N802 (Qt name)
-        painter = QPainter(self)
-        try:
-            painter.setRenderHint(QPainter.RenderHint.Antialiasing)
-            painter.setRenderHint(QPainter.RenderHint.SmoothPixmapTransform)
-            if self._image is None:
-                painter.drawText(self.rect(), Qt.AlignmentFlag.AlignCenter, self._message)
-                return
-            target = self.page_rect()
-            painter.drawImage(target, self._image)
-            scale = target.width() / self._size[0]
-
-            def rect(box: Box, grow: float) -> QRectF:
-                return QRectF(
-                    target.x() + box[0] * scale - grow,
-                    target.y() + box[1] * scale - grow,
-                    (box[2] - box[0]) * scale + 2 * grow,
-                    (box[3] - box[1]) * scale + 2 * grow,
-                )
-
-            dashed = QPen(self._removed_colour, 1, Qt.PenStyle.DashLine)
-            painter.setPen(dashed)
-            for box in self._left_out:
-                painter.drawRect(rect(box, 2))
-            colour = self._removed_colour if self._focus_is_removed else self._node_colour
-            painter.setPen(QPen(colour, 2))
-            for box in self._focus:
-                painter.drawRect(rect(box, 3))
-        finally:
-            painter.end()
-
-    def _get_node_colour(self) -> QColor:
-        return self._node_colour
-
-    def _set_node_colour(self, colour: QColor) -> None:
-        self._node_colour = QColor(colour)
-        self.update()
-
-    def _get_removed_colour(self) -> QColor:
-        return self._removed_colour
-
-    def _set_removed_colour(self, colour: QColor) -> None:
-        self._removed_colour = QColor(colour)
-        self.update()
-
-    nodeColour = Property(QColor, _get_node_colour, _set_node_colour)  # noqa: N815 (QSS name)
-    removedColour = Property(QColor, _get_removed_colour, _set_removed_colour)  # noqa: N815
 
 
 class RemovedRow(QFrame):
@@ -288,12 +180,8 @@ class ReviewScreen(QWidget):
         self._save_fn = save_fn
         self._disposed = False
         self._pages: dict[int, Page] = {page.number: page for page in self._review.pages}
-        self._images: OrderedDict[int, QImage] = OrderedDict()
-        self._renderer: PageRenderer | None
-        try:
-            self._renderer = PageRenderer(pending.draft.pdf_path)
-        except Exception:  # moved or deleted since it was read: review without the pages
-            self._renderer = None
+        # A PDF moved or deleted since it was read gives a review without the pages.
+        self._page_images = PageImages(pending.draft.pdf_path)
         self._page = 1
         self._focus: tuple[Item, ...] = ()
         self._focus_is_removed = False
@@ -472,7 +360,7 @@ class ReviewScreen(QWidget):
         page = self._pages[number]
         left_out = [item.box for r in self._review.left_out if r.page == number for item in r.items]
         focus = [item.box for item in self._focus if item.page == number]
-        image = self._page_image(number)
+        image = self._page_images.image(number)
         self.page_view.show_page(
             image,
             (page.width, page.height),
@@ -672,30 +560,12 @@ class ReviewScreen(QWidget):
         self._focus, self._focus_is_removed = node.sources, False
         self.show_page(node.source_page)
 
-    def _page_image(self, number: int) -> QImage | None:
-        if number in self._images:
-            self._images.move_to_end(number)
-            return self._images[number]
-        if self._renderer is None:
-            return None
-        try:
-            rendered = self._renderer.render(number, RENDER_SCALE)
-        except Exception:
-            return None
-        image = to_qimage(rendered)
-        self._images[number] = image
-        while len(self._images) > CACHED_PAGES:
-            self._images.popitem(last=False)
-        return image
-
     def _dispose(self) -> None:
         if self._disposed:
             return
         self._disposed = True
         self._pending.draft.discard()
-        if self._renderer is not None:
-            self._renderer.close()
-            self._renderer = None
+        self._page_images.close()
 
     def _show_progress(self, visible: bool) -> None:
         for widget in (self.progress_bar, self.cancel_button, self.stage_label):
@@ -712,15 +582,3 @@ class ReviewScreen(QWidget):
         self.save_button.setEnabled(not busy and not self._disposed)
         self.back_button.setEnabled(not busy)
         self._fill_removed()
-
-
-def to_qimage(rendered: RenderedPage) -> QImage:
-    """The rendered pixels as a QImage that owns its own copy of them."""
-    image = QImage(
-        rendered.data,
-        rendered.width,
-        rendered.height,
-        rendered.stride,
-        QImage.Format.Format_RGBX8888,
-    )
-    return image.copy()

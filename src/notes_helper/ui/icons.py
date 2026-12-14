@@ -57,6 +57,23 @@ _SHAPES: Final[dict[str, str]] = {
     ),
     "back": '<path d="M19 12H5"/><path d="m11 6-6 6 6 6"/>',
     "check": '<path d="m5 12.5 4.5 4.5L19 7.5"/>',
+    "edit": '<path d="M15.5 4.5l4 4L9 19H5v-4z"/><path d="m13.5 6.5 4 4"/>',
+    "chevron_right": '<path d="m9.5 6 6 6-6 6"/>',
+    "chevron_down": '<path d="m6 9.5 6 6 6-6"/>',
+    "match_previous": '<path d="M12 7.5 17.5 16h-11z" fill="C"/>',
+    "match_next": '<path d="M6.5 8h11L12 16.5z" fill="C"/>',
+    "sidebar_close": (
+        '<rect x="3.5" y="4.5" width="17" height="15" rx="2.5"/><path d="M9 4.5v15"/>'
+        '<path d="m15.5 9.5-2.5 2.5 2.5 2.5"/>'
+    ),
+    "sidebar_open": (
+        '<rect x="3.5" y="4.5" width="17" height="15" rx="2.5"/><path d="M9 4.5v15"/>'
+        '<path d="m13 9.5 2.5 2.5-2.5 2.5"/>'
+    ),
+    "collapse_all": '<path d="m7.5 4 4.5 4.5L16.5 4"/><path d="m7.5 20 4.5-4.5 4.5 4.5"/>'
+    '<path d="M5 12h14"/>',
+    "expand_all": '<path d="m7.5 8.5 4.5-4.5 4.5 4.5"/><path d="m7.5 15.5 4.5 4.5 4.5-4.5"/>'
+    '<path d="M5 12h14"/>',
 }
 
 NAMES: Final = frozenset(_SHAPES)

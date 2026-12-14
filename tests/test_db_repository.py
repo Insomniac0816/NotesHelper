@@ -71,6 +71,34 @@ def test_note_crud(repo: Repository) -> None:
     assert repo.get_note(note.id) is None
 
 
+def test_notes_keep_the_order_the_student_sets(repo: Repository) -> None:
+    book = repo.create_notebook("Computer Organization")
+    ch10 = repo.create_note(book.id, "Chapter 10")
+    ch11 = repo.create_note(book.id, "Chapter 11")
+    ch4 = repo.create_note(book.id, "Chapter 4")  # uploaded later, belongs first
+    before = repo.get_notebook(book.id)
+    assert [n.title for n in repo.list_notes(book.id)] == ["Chapter 10", "Chapter 11", "Chapter 4"]
+    moved = repo.move_note(ch4.id, 0)
+    assert [n.id for n in moved] == [ch4.id, ch10.id, ch11.id]
+    assert [n.id for n in repo.list_notes(book.id)] == [ch4.id, ch10.id, ch11.id]
+    assert [n.id for n in repo.move_note(ch4.id, 99)] == [ch10.id, ch11.id, ch4.id]  # clamped
+    assert [n.id for n in repo.move_note(ch11.id, -5)] == [ch11.id, ch10.id, ch4.id]
+    assert repo.get_note(ch4.id) == ch4  # the note itself is unchanged
+    after = repo.get_notebook(book.id)
+    assert before is not None and after is not None and after.updated_at >= before.updated_at
+    new = repo.create_note(book.id, "Chapter 12")  # a new note goes last
+    assert repo.list_notes(book.id)[-1].id == new.id
+
+
+def test_a_note_moved_to_another_notebook_goes_last(repo: Repository) -> None:
+    a = repo.create_notebook("A")
+    b = repo.create_notebook("B")
+    first = repo.create_note(b.id, "B1")
+    moving = repo.create_note(a.id, "A1")
+    repo.update_note(moving.id, notebook_id=b.id)
+    assert [n.id for n in repo.list_notes(b.id)] == [first.id, moving.id]
+
+
 def test_note_needs_existing_notebook(repo: Repository) -> None:
     with pytest.raises(sqlite3.IntegrityError):
         repo.create_note(999, "Orphan")

@@ -114,11 +114,22 @@ ALTER TABLE notebooks ADD COLUMN cover_y REAL NOT NULL DEFAULT 0.5
     CHECK (cover_y BETWEEN 0 AND 1);
 """
 
+# The order of notes in their notebook, which the student sets in the reader's sidebar.
+# Existing notes keep the order they had: the order they were made in.
+_M0005_NOTE_POSITION: Final = """
+ALTER TABLE notes ADD COLUMN position INTEGER NOT NULL DEFAULT 0;
+UPDATE notes SET position = (
+    SELECT COUNT(*) FROM notes AS earlier
+    WHERE earlier.notebook_id = notes.notebook_id AND earlier.id < notes.id
+);
+"""
+
 MIGRATIONS: Final[tuple[str, ...]] = (
     _M0001_INITIAL,
     _M0002_IMAGE_PATH,
     _M0003_COVER_IMAGES,
     _M0004_COVER_FOCUS,
+    _M0005_NOTE_POSITION,
 )
 
 
