@@ -55,6 +55,10 @@ _SHAPES: Final[dict[str, str]] = {
         '<path d="M12 15V4.5"/><path d="m7.5 9 4.5-4.5L16.5 9"/>'
         '<path d="M4.5 15v3a2 2 0 0 0 2 2h11a2 2 0 0 0 2-2v-3"/>'
     ),
+    "export": (
+        '<path d="M12 4.5V15"/><path d="m7.5 10.5 4.5 4.5 4.5-4.5"/>'
+        '<path d="M4.5 15v3a2 2 0 0 0 2 2h11a2 2 0 0 0 2-2v-3"/>'
+    ),
     "back": '<path d="M19 12H5"/><path d="m11 6-6 6 6 6"/>',
     "check": '<path d="m5 12.5 4.5 4.5L19 7.5"/>',
     "edit": '<path d="M15.5 4.5l4 4L9 19H5v-4z"/><path d="m13.5 6.5 4 4"/>',

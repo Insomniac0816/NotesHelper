@@ -6,9 +6,10 @@ Without a ``QSettings`` (tests, or a window built without one) values live in me
 
 from __future__ import annotations
 
+from pathlib import Path
 from typing import Final
 
-from PySide6.QtCore import QSettings
+from PySide6.QtCore import QSettings, QStandardPaths
 
 from notes_helper.core.outline import decode_ids, encode_ids
 
@@ -16,6 +17,7 @@ TEXT_SIZE_SETTING: Final = "reader/text_size"  # pixels; set by the Settings scr
 SIDEBAR_SETTING: Final = "reader/sidebar_open"
 DRAG_HANDLES_SETTING: Final = "editor/drag_handles"  # set by the Settings screen (5.2)
 SELECT_BLOCKS_SETTING: Final = "editor/select_blocks"  # set by the Settings screen (5.2)
+EXPORT_FOLDER_SETTING: Final = "export/folder"  # the last folder a note was exported to
 DEFAULT_TEXT_SIZE: Final = 16
 MIN_TEXT_SIZE: Final = 11
 MAX_TEXT_SIZE: Final = 28
@@ -121,3 +123,19 @@ class ReaderState:
         """Drop everything kept for a deleted note."""
         self._remove(collapsed_key(note_id))
         self._remove(scroll_key(note_id))
+
+    # Export
+
+    def export_folder(self) -> Path:
+        """Where the next Markdown export goes: the last folder used, if it is still there,
+        else the Documents folder."""
+        value = self._get(EXPORT_FOLDER_SETTING)
+        if isinstance(value, str) and value and Path(value).is_dir():
+            return Path(value)
+        documents = QStandardPaths.writableLocation(
+            QStandardPaths.StandardLocation.DocumentsLocation
+        )
+        return Path(documents) if documents else Path.home()
+
+    def set_export_folder(self, folder: Path) -> None:
+        self._set(EXPORT_FOLDER_SETTING, str(folder))

@@ -36,7 +36,7 @@
       *Check: a saved blank note survives a restart; Cancel on an untouched one leaves nothing.*
 
 ## 5. Finish v1
-- [ ] 5.1 Markdown export with images folder.
+- [x] 5.1 Markdown export with images folder.
 - [ ] 5.2 Settings: appearance, reading layout, editor, import and export defaults, storage, shortcuts.
 - [ ] 5.3 Help: empty states, tooltips, getting started notebook, editing guide, one-time tips.
 - [ ] 5.4 Backup and restore, with automatic backups.

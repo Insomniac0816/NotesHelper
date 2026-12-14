@@ -60,8 +60,10 @@ AUTOSCROLL_MARGIN: Final = 28  # dragging this near the list's edge scrolls it
 MENU_BUTTON_SIZE: Final = 28
 RENAME_NOTE: Final = "rename"
 DELETE_NOTE: Final = "delete"
+EXPORT_NOTE: Final = "export"
 NOTE_ACTIONS: Final = (
     MenuAction(RENAME_NOTE, "rename", "Rename"),
+    MenuAction(EXPORT_NOTE, "export", "Export as Markdown..."),
     MenuAction(DELETE_NOTE, "delete", "Delete note", danger=True),
 )
 
@@ -284,6 +286,8 @@ class _NoteEntry(QFrame):
     def _on_chosen(self, action: str) -> None:
         if action == RENAME_NOTE:
             self._sidebar.rename_requested.emit(self.note_id)
+        elif action == EXPORT_NOTE:
+            self._sidebar.export_requested.emit(self.note_id)
         elif action == DELETE_NOTE:
             self._sidebar.delete_requested.emit(self.note_id)
 
@@ -435,6 +439,7 @@ class ChapterSidebar(QFrame):
     note_moved = Signal(int, int)  # note id, its new index among the notes (from 0)
     rename_requested = Signal(int)  # note id: its menu's Rename, or F2 on it
     delete_requested = Signal(int)  # note id: its menu's Delete note
+    export_requested = Signal(int)  # note id: its menu's Export as Markdown
     note_renamed = Signal(int, str)  # note id, the title typed in its field
     rename_done = Signal()  # Enter or Escape in the title field
 

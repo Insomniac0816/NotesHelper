@@ -29,6 +29,8 @@ fixtures/**/*.pdf
 fixtures/**/*.PDF
 fixtures/expected/*.json
 !fixtures/expected/_example*.json
+# Golden Markdown exports of the fixtures (task 5.1) hold the same course text.
+fixtures/expected/markdown/
 
 # Local app data written during development
 *.sqlite3

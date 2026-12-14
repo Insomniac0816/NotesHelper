@@ -7,7 +7,8 @@ Collapse All and Expand All, + (a menu: New note, task 4.6, or Import PDF...) an
 Enter or F2 on it) to rename the notebook in place; not while a note is being edited,
 since Cancel could not take it back.
 
-Each note in the sidebar has a ⋮ menu: Rename and Delete note (after asking). Rename,
+Each note in the sidebar has a ⋮ menu: Rename, Export as Markdown... (task 5.1: the
+note as last saved, to a folder the reader remembers) and Delete note (after asking). Rename,
 or F2, opens the note in edit mode if it is not there already and puts the cursor in its
 title, which is a field in the sidebar while the note is edited (one undo step, taken back
 by Cancel). F2 opens a collapsed sidebar for it; nothing else does.
@@ -51,8 +52,9 @@ from collections.abc import Callable, Sequence
 from pathlib import Path
 from typing import Final
 
-from PySide6.QtCore import QPoint, QSettings, QSize, Qt, QTimer, Signal, Slot
+from PySide6.QtCore import QPoint, QSettings, QSize, Qt, QTimer, QUrl, Signal, Slot
 from PySide6.QtGui import (
+    QDesktopServices,
     QFocusEvent,
     QGuiApplication,
     QImage,
@@ -102,6 +104,7 @@ from notes_helper.core.search import (
     step,
 )
 from notes_helper.core.tree import Tree, TreeError
+from notes_helper.db.export import ExportResult, write_markdown
 from notes_helper.db.files import delete_note
 from notes_helper.db.repository import Repository
 from notes_helper.importer.pipeline import library_path
@@ -111,6 +114,7 @@ from notes_helper.ui.editor.toolbar import EditToolbar
 from notes_helper.ui.icons import icon
 from notes_helper.ui.overlay import ConfirmPopup, popup_open, show_popup
 from notes_helper.ui.page_view import PageImages
+from notes_helper.ui.reader.export_popup import ExportPopup, exported_message
 from notes_helper.ui.reader.node_row import MOVE_DOWN_KEYS, MOVE_UP_KEYS
 from notes_helper.ui.reader.note_view import NoteView
 from notes_helper.ui.reader.page_preview import PagePreviewPopup
@@ -497,6 +501,7 @@ class ReaderScreen(QWidget):
         self.sidebar.note_moved.connect(self.move_note)
         self.sidebar.rename_requested.connect(self.rename_from_sidebar)
         self.sidebar.delete_requested.connect(self.delete_note)
+        self.sidebar.export_requested.connect(self.export_note)
         self.sidebar.note_renamed.connect(self._on_sidebar_rename)
         self.sidebar.rename_done.connect(self._on_rename_done)
         self.note_view = NoteView()
@@ -988,6 +993,41 @@ class ReaderScreen(QWidget):
         message = delete_note_message(note.title, has_pdf=note.source_pdf is not None)
         popup = ConfirmPopup("Delete note?", message, "Delete note")
         popup.accepted.connect(lambda: self._delete_chosen(note))
+        show_popup(self, popup)
+        return popup
+
+    def export_note(self, note_id: int | None = None) -> ExportPopup | None:
+        """Ask for a file name and folder, then write a note (the open one by default) as
+        Markdown with its pictures. It exports the note as last saved: in edit mode the
+        pop-up says that unsaved changes are left out."""
+        if note_id is None:
+            note = self._note
+        else:
+            note = next((n for n in self._notes if n.id == note_id), None)
+        if note is None or popup_open(self):
+            return None
+        editing = self._editor is not None and self._note is not None and self._note.id == note.id
+
+        def export(target: Path) -> ExportResult:
+            return write_markdown(self._repo.load_tree(note.id), self._library_dir, target)
+
+        popup = ExportPopup(note.title, self._state.export_folder(), export, editing=editing)
+        popup.exported.connect(self._on_exported)
+        show_popup(self, popup)
+        return popup
+
+    def _on_exported(self, result: ExportResult) -> ConfirmPopup:
+        """Remember the folder and say where the file went, with a way to open it."""
+        folder = result.markdown.parent
+        self._state.set_export_folder(folder)
+        popup = ConfirmPopup(
+            "Note exported",
+            exported_message(result),
+            "Show in folder",
+            danger=False,
+            cancel_label="Close",
+        )
+        popup.accepted.connect(lambda: QDesktopServices.openUrl(QUrl.fromLocalFile(str(folder))))
         show_popup(self, popup)
         return popup
 

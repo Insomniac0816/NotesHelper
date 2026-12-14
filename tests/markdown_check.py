@@ -1,0 +1,173 @@
+"""Check that exported Markdown renders as intended, with a real CommonMark parser.
+
+``rendered_outline(text)`` parses Markdown with markdown-it (CommonMark, plus the GitHub
+table and strikethrough rules) into a flat list of ``Block``s: what a viewer would show.
+``expected_outline(forest)`` lists the blocks the export rules (``core.markdown``) promise
+for a node tree. A test compares the two, so escaping mistakes (text turned into a list,
+emphasis, a link or HTML) and lost line breaks show up as a difference.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Sequence
+from dataclasses import dataclass
+from urllib.parse import unquote
+
+from markdown_it import MarkdownIt
+from markdown_it.token import Token
+
+from notes_helper.core.markdown import MAX_HEADING_LEVEL, MISSING_PICTURE, text_lines
+from notes_helper.core.model import NodeType, TreeNode
+
+
+@dataclass(frozen=True)
+class Block:
+    kind: str  # "h1".."h6", "bold", "item", "item-bold", "image", "item-image", "missing", ...
+    text: str  # lines joined by "\n"; for a picture, its caption
+    depth: int = 0  # bullets only: 0 for a top-level bullet
+    src: str = ""  # pictures only
+
+
+def parser() -> MarkdownIt:
+    return MarkdownIt("commonmark").enable(["table", "strikethrough"])
+
+
+@dataclass
+class _Inline:
+    text: str
+    bold: bool
+    italic: bool
+    src: str
+    alt: str
+    unexpected: list[str]
+
+
+def _inline(token: Token) -> _Inline:
+    children = [c for c in token.children or [] if not (c.type == "text" and not c.content)]
+    parts: list[str] = []
+    src = alt = ""
+    unexpected: list[str] = []
+    bold = (
+        bool(children)
+        and children[0].type == "strong_open"
+        and children[-1].type == ("strong_close")
+    )
+    italic = False
+    for child in children:
+        if child.type == "text":
+            parts.append(child.content)
+        elif child.type == "hardbreak" or (child.type == "html_inline" and child.content == "<br>"):
+            parts.append("\n")
+        elif child.type == "image":
+            src = unquote(str(child.attrs.get("src", "")))
+            alt = "".join(c.content for c in child.children or [])
+        elif child.type in ("strong_open", "strong_close"):
+            pass
+        elif child.type in ("em_open", "em_close"):
+            italic = True
+        else:
+            unexpected.append(f"{child.type} {child.content!r}")
+    text = "".join(parts)
+    if src:  # the caption follows the picture after a line break
+        text = text.removeprefix("\n")
+    return _Inline(text, bold, italic, src, alt, unexpected)
+
+
+def rendered_outline(markdown: str) -> list[Block]:
+    """What a viewer shows for ``markdown``, block by block. Raises AssertionError for
+    anything the export never writes on purpose (links, code, HTML other than <br>, tables,
+    quotes...)."""
+    blocks: list[Block] = []
+    depth = -1  # bullet list nesting; -1 outside lists
+    tokens = parser().parse(markdown)
+    i = 0
+    while i < len(tokens):
+        token = tokens[i]
+        kind = token.type
+        if kind == "bullet_list_open":
+            depth += 1
+        elif kind == "bullet_list_close":
+            depth -= 1
+        elif kind == "heading_open":
+            inline = _inline(tokens[i + 1])
+            assert not inline.unexpected, inline.unexpected
+            blocks.append(Block(token.tag, inline.text))
+            i += 2
+        elif kind == "paragraph_open":
+            inline = _inline(tokens[i + 1])
+            assert not inline.unexpected, f"{inline.unexpected} in {tokens[i + 1].content!r}"
+            prefix = "item-" if depth >= 0 else ""
+            if inline.src:
+                assert inline.alt == inline.text.replace("\n", " "), (inline.alt, inline.text)
+                blocks.append(Block(prefix + "image", inline.text, max(depth, 0), inline.src))
+            elif inline.italic and inline.text.startswith(MISSING_PICTURE):
+                caption = inline.text.removeprefix(MISSING_PICTURE).removeprefix(": ")
+                blocks.append(Block(prefix + "missing", caption, max(depth, 0)))
+            elif depth >= 0:
+                kind_ = "item-bold" if inline.bold else "item"
+                blocks.append(Block(kind_, inline.text, depth))
+            else:
+                assert inline.bold, f"a paragraph that is not a bold title: {inline.text!r}"
+                blocks.append(Block("bold", inline.text))
+            i += 2
+        elif kind in ("list_item_open", "list_item_close", "paragraph_close", "heading_close"):
+            pass
+        else:
+            raise AssertionError(f"unexpected Markdown block {kind}: {token.content!r}")
+        i += 1
+    return blocks
+
+
+def _text(item: TreeNode) -> str:
+    return "\n".join(text_lines(item.node.content))
+
+
+def _picture(item: TreeNode, images: dict[str, str], prefix: str, depth: int) -> Block:
+    path = item.node.image_path
+    target = images.get(path) if path is not None else None
+    if target is None:
+        return Block(prefix + "missing", _text(item), depth)
+    return Block(prefix + "image", _text(item), depth, target)
+
+
+def expected_outline(
+    forest: Sequence[TreeNode], images: dict[str, str] | None = None
+) -> list[Block]:
+    """The blocks the export rules promise for ``forest``: see ``core.markdown``."""
+    images = images or {}
+    blocks: list[Block] = []
+
+    def section(items: Sequence[TreeNode], level: int) -> None:
+        for item in items:
+            node, text = item.node, _text(item)
+            if node.type is NodeType.IMAGE:
+                blocks.append(_picture(item, images, "", 0))
+                bullets(item.children, 0)
+            elif not text:
+                section(item.children, level)
+            elif node.type in (NodeType.CHAPTER, NodeType.HEADING):
+                deeper = level + 1
+                blocks.append(Block(f"h{deeper}" if deeper <= MAX_HEADING_LEVEL else "bold", text))
+                section(item.children, deeper)
+            elif node.type is NodeType.BLOCK:
+                blocks.append(Block("bold", text))
+                bullets(item.children, 0)
+            else:
+                blocks.append(Block("item", text, 0))
+                bullets(item.children, 1)
+
+    def bullets(items: Sequence[TreeNode], depth: int) -> None:
+        for item in items:
+            node, text = item.node, _text(item)
+            if node.type is NodeType.IMAGE:
+                blocks.append(_picture(item, images, "item-", depth))
+            elif not text:
+                bullets(item.children, depth)
+                continue
+            else:
+                kind = "item" if node.type is NodeType.LINE else "item-bold"
+                blocks.append(Block(kind, text, depth))
+            bullets(item.children, depth + 1)
+
+    section(forest, 0)
+    return blocks
