@@ -20,6 +20,7 @@ from typing import Any, Final
 
 from PySide6.QtCore import QObject, QSettings, Signal
 
+from notes_helper.db.backup import Schedule
 from notes_helper.ui.reader.state import (
     DEFAULT_TEXT_SIZE,
     DRAG_HANDLES_SETTING,
@@ -162,6 +163,17 @@ DEFAULT_NOTEBOOK: Final = Setting("import/default_notebook", 0, _int_in(0, 2**62
 # Storage
 EXPORT_FOLDER: Final = Setting("export/folder_mode", ExportFolder.LAST, _enum(ExportFolder))
 EXPORT_FIXED_FOLDER: Final = Setting("export/fixed_folder", "", _text)
+# Automatic backups (task 5.4): off until the student picks a folder.
+BACKUP_SCHEDULE: Final = Setting("backup/schedule", Schedule.OFF, _enum(Schedule))
+BACKUP_FOLDER: Final = Setting("backup/folder", "", _text)
+BACKUP_KEEP: Final = Setting("backup/keep", 10, _int_in(1, 100))
+# Not chosen by the student, so Reset to defaults leaves them: when the last automatic
+# backup worked (local time, ISO 8601) and why the last one failed ("" when it worked).
+LAST_BACKUP: Final = Setting("backup/last_run", "", _text)
+BACKUP_ERROR: Final = Setting("backup/last_error", "", _text)
+# Settings of this computer, not of the library: a restore keeps them as they are here,
+# whatever the backup holds (its folders may not exist on this computer).
+LOCAL_PREFIXES: Final = ("backup/", "export/")
 
 # Help (task 5.3). Not settings the student picks, so Reset to defaults leaves them:
 # which notebook is the Getting started sandbox (0: none), and whether the editing guide
@@ -231,6 +243,9 @@ ALL_SETTINGS: Final[tuple[Setting[Any], ...]] = (
     DEFAULT_NOTEBOOK,
     EXPORT_FOLDER,
     EXPORT_FIXED_FOLDER,
+    BACKUP_SCHEDULE,
+    BACKUP_FOLDER,
+    BACKUP_KEEP,
     *(setting for keys in WALLPAPER.values() for setting in keys.all()),
 )
 
@@ -244,6 +259,25 @@ class Wallpaper:
     focus: Focus = (0.5, 0.5)
     opacity: int = DEFAULT_OPACITY
     dim: int = DEFAULT_DIM
+
+
+def local_values(settings: QSettings) -> dict[str, object]:
+    """The settings of this computer (``LOCAL_PREFIXES``) in ``settings``, by key."""
+    return {
+        key: settings.value(key) for key in settings.allKeys() if key.startswith(LOCAL_PREFIXES)
+    }
+
+
+def keep_local_values(path: Path, values: dict[str, object]) -> None:
+    """After a restore: put this computer's own settings (from ``local_values()``) back
+    into the restored settings file at ``path``, in place of the backup's."""
+    settings = QSettings(str(path), QSettings.Format.IniFormat)
+    for key in settings.allKeys():
+        if key.startswith(LOCAL_PREFIXES):
+            settings.remove(key)
+    for key, value in values.items():
+        settings.setValue(key, value)
+    settings.sync()
 
 
 SHORTCUT_PREFIX: Final = "shortcuts/"

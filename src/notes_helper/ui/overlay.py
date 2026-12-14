@@ -403,6 +403,18 @@ class ConfirmPopup(Popup):
         return self.cancel_button
 
 
+class MessagePopup(ConfirmPopup):
+    """A message with one OK button."""
+
+    def __init__(self, title: str, message: str, parent: QWidget | None = None) -> None:
+        super().__init__(title, message, "OK", danger=False, parent=parent)
+        self.setObjectName("messagePopup")
+        self.cancel_button.hide()
+
+    def initial_focus(self) -> QWidget:
+        return self.confirm_button
+
+
 class NamePopup(Popup):
     """A Name field with a confirm button and Cancel. The text starts selected, so typing
     replaces it. Enter confirms."""

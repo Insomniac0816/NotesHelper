@@ -1,7 +1,8 @@
 """Run the steps of a PDF import off the UI thread and report them with signals.
 
 Reading the PDF (``read_pdf``) and saving the reviewed draft (``save_draft``) are each one
-``Task``. ``WorkerRunner`` runs one task at a time on its own thread.
+``Task``. ``WorkerRunner`` runs one task at a time on its own thread. Backups (task 5.4) run
+on it too, with their own errors (``Errors``).
 """
 
 from __future__ import annotations
@@ -26,6 +27,20 @@ from notes_helper.importer.pipeline import (
 )
 
 UNEXPECTED_MESSAGE = "Something went wrong while importing this PDF: {error}"
+
+
+@dataclass(frozen=True)
+class Errors:
+    """How a worker reports what its task raised: ``expected`` errors carry a message for
+    the student; ``cancelled`` ones mean it stopped when asked; anything else is reported
+    with ``unexpected`` (which has an ``{error}`` field)."""
+
+    expected: tuple[type[BaseException], ...] = (PdfImportError,)
+    cancelled: tuple[type[BaseException], ...] = (ImportCancelledError,)
+    unexpected: str = UNEXPECTED_MESSAGE
+
+
+IMPORT_ERRORS = Errors()
 
 Task = Callable[[ImportProgress, Callable[[], bool]], object]
 """``task(progress, is_cancelled)``: runs on the worker thread and returns the result."""
@@ -123,9 +138,10 @@ class ImportWorker(QObject):
     cancelled = Signal()
     done = Signal()
 
-    def __init__(self, task: Task) -> None:
+    def __init__(self, task: Task, errors: Errors = IMPORT_ERRORS) -> None:
         super().__init__()
         self._task = task
+        self._errors = errors
         self._cancel = threading.Event()
         self.result: object = None  # what the task returned, once it has
 
@@ -140,14 +156,15 @@ class ImportWorker(QObject):
 
     @Slot()
     def run(self) -> None:
+        errors = self._errors
         try:
             result = self._task(self.progressed.emit, self._cancel.is_set)
-        except ImportCancelledError:
+        except errors.cancelled:
             self.cancelled.emit()
-        except PdfImportError as error:
+        except errors.expected as error:
             self.failed.emit(str(error))
         except Exception as error:  # report it rather than end the thread silently
-            self.failed.emit(UNEXPECTED_MESSAGE.format(error=error))
+            self.failed.emit(errors.unexpected.format(error=error))
         else:
             self.result = result
             self.succeeded.emit(result)
@@ -171,10 +188,15 @@ class WorkerRunner(QObject):
     finished = Signal()
 
     def __init__(
-        self, parent: QObject | None = None, *, abandon: Callable[[object], None] | None = None
+        self,
+        parent: QObject | None = None,
+        *,
+        abandon: Callable[[object], None] | None = None,
+        errors: Errors = IMPORT_ERRORS,
     ) -> None:
         super().__init__(parent)
         self._abandon = abandon
+        self._errors = errors
         self._thread: QThread | None = None
         self._worker: ImportWorker | None = None
         self._delivered = False
@@ -191,7 +213,7 @@ class WorkerRunner(QObject):
         if self.busy:
             raise RuntimeError("A task is already running")
         thread = QThread(self)
-        worker = ImportWorker(task)
+        worker = ImportWorker(task, self._errors)
         worker.moveToThread(thread)
         thread.started.connect(worker.run)
         worker.progressed.connect(self.progressed)

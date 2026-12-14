@@ -156,6 +156,15 @@ _SHAPES: Final[dict[str, str]] = {
         '<path d="M12 8h4M12 11.5h4"/>'
     ),
     "reset": '<path d="M4.5 12a7.5 7.5 0 1 0 2.2-5.3"/><path d="M4.5 4.5v4h4"/>',
+    "archive": (
+        '<rect x="3.5" y="4.5" width="17" height="4.5" rx="1"/>'
+        '<path d="M5 9v9.5a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V9"/><path d="M10 13h4"/>'
+    ),
+    "restore": (
+        '<path d="M4.5 12a7.5 7.5 0 1 0 2.2-5.3"/><path d="M4.5 4.5v4h4"/>'
+        '<path d="M12 8v4l2.5 2.5"/>'
+    ),
+    "clock": '<circle cx="12" cy="12" r="8"/><path d="M12 7.5V12l3 2"/>',
     "open_external": (
         '<path d="M14 4.5h5.5V10"/><path d="M19.5 4.5 11 13"/>'
         '<path d="M18 14v4.5a1 1 0 0 1-1 1H5.5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1H10"/>'

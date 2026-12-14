@@ -39,7 +39,7 @@
 - [x] 5.1 Markdown export with images folder.
 - [x] 5.2 Settings: appearance, reading layout, editor, import and export defaults, storage, shortcuts.
 - [x] 5.3 Help: empty states, tooltips, getting started notebook, editing guide, one-time tips.
-- [ ] 5.4 Backup and restore, with automatic backups.
+- [x] 5.4 Backup and restore, with automatic backups.
 - [ ] 5.5 Test with a 200-page PDF; use model/view widgets or lazy loading if slow.
 - [ ] 5.6 Installers for macOS and Windows.
 - [ ] 5.7 README for users: install, quick start, screenshots, licence.
@@ -102,5 +102,10 @@ like a shuffle bag: every image once in random order before any repeats. Slidesh
 while Home is open; choosing it reveals a speed setting (time before the next image). Respect the
 Play animations setting. New keys under `wallpaper/home/` in `ui/settings/store.py`; Reset to
 defaults returns to Default. Details to plan later.
+Copy, cut and paste rows: with rows selected, Ctrl/Cmd+C/X/V copies the subtree (type, style,
+children) in an app clipboard format plus plain text for other apps; inside a row it stays text
+copy. Pasted rows get new ids, go after the current row and are one undo step. `source_page` is
+kept only within the same note. Image files are copied into the target note; undo deletes them.
+Cut and paste across notes acts as a move between notes. Details to plan later.
 `# ` at the start of a node turns it into a heading. No other Markdown triggers: there are no
 list or quote types, and imported text really does start with `1.`.

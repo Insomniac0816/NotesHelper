@@ -10,6 +10,7 @@ from PySide6.QtCore import QSettings
 
 from import_helpers import LECTURE_REMOVED, lecture_pdf
 from notes_helper.db import Repository, connect
+from notes_helper.db.backup import Schedule
 from notes_helper.db.files import NOTES_DIR, STAGING_DIR, delete_note, note_dir, remove_leftovers
 from notes_helper.importer import pipeline
 from notes_helper.ui.settings import store
@@ -110,6 +111,9 @@ def test_reset_restores_every_setting(tmp_path: Path) -> None:
         store.DEFAULT_NOTEBOOK: 7,
         store.EXPORT_FOLDER: ExportFolder.FIXED,
         store.EXPORT_FIXED_FOLDER: str(tmp_path),
+        store.BACKUP_SCHEDULE: Schedule.WEEKLY,
+        store.BACKUP_FOLDER: str(tmp_path),
+        store.BACKUP_KEEP: 3,
     }
     for setting, value in changed.items():
         prefs.set(setting, value)

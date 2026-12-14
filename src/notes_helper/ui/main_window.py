@@ -5,10 +5,11 @@ from __future__ import annotations
 from functools import partial
 from pathlib import Path
 
-from PySide6.QtCore import QPoint, Qt, Slot
+from PySide6.QtCore import QPoint, Qt, Signal, Slot
 from PySide6.QtGui import QCloseEvent, QDragEnterEvent, QDropEvent, QGuiApplication, QShowEvent
 from PySide6.QtWidgets import QApplication, QHBoxLayout, QMainWindow, QStackedWidget, QWidget
 
+from notes_helper.db.backup import Manifest, RestoreResult
 from notes_helper.importer.pipeline import ImportOutcome, save_draft
 from notes_helper.ui import shortcuts
 from notes_helper.ui.animation import set_animations_enabled
@@ -20,16 +21,20 @@ from notes_helper.ui.library.import_screen import ImportScreen, pdf_from_mime
 from notes_helper.ui.library.import_worker import PendingImport, SaveFunction
 from notes_helper.ui.library.notebooks_screen import NotebooksScreen
 from notes_helper.ui.library.review_screen import ReviewScreen
-from notes_helper.ui.overlay import popup_open, show_popup
+from notes_helper.ui.overlay import MessagePopup, popup_open, show_popup
 from notes_helper.ui.reader.reader_screen import ReaderScreen
 from notes_helper.ui.settings import store
-from notes_helper.ui.settings.screen import SettingsScreen
+from notes_helper.ui.settings.backup import BackupManager
+from notes_helper.ui.settings.screen import SettingsScreen, app_version
 from notes_helper.ui.settings.store import AppSettings, Place, Theme
 from notes_helper.ui.settings.wallpaper import WallpaperGallery, WallpaperLayer
 from notes_helper.ui.side_rail import NOTEBOOKS, SETTINGS, SideRail
 from notes_helper.ui.themed import apply_theme, tokens_for
 
 APP_TITLE = "Notes Helper"
+RESTORED_TITLE = "Backup restored"
+RESTORED_MESSAGE = "Your library is now as it was in the backup."
+NOT_RESTORED_TITLE = "Backup not restored"
 
 
 class MainWindow(QMainWindow):
@@ -51,7 +56,13 @@ class MainWindow(QMainWindow):
     screen and the import screen: opened from outside, it is made again clean first
     (``ui.help.guide_notebook``), and nothing is ever imported into it. The review screen
     shows its one-time tip the first time.
+
+    Backups (task 5.4) run in ``backups``, a ``BackupManager``. When a restore check
+    passes, the window emits ``restart_requested`` and closes: the app swaps the backup
+    in at its next start (``app.run``), and shows the result with ``show_restore_result``.
     """
+
+    restart_requested = Signal()
 
     def __init__(
         self,
@@ -77,6 +88,7 @@ class MainWindow(QMainWindow):
         self._rail: SideRail | None = None
         self._reader: ReaderScreen | None = None
         self._settings_page: SettingsScreen | None = None
+        self.backups: BackupManager | None = None
         settings = notebooks_screen.settings if notebooks_screen is not None else None
         self._prefs = prefs if prefs is not None else AppSettings(settings, self)
         self._wallpapers: dict[Place, WallpaperLayer] = {}
@@ -124,6 +136,10 @@ class MainWindow(QMainWindow):
         page.guide_chapter_requested.connect(self.open_guide_chapter)
         self._reader = page
         self._gallery = WallpaperGallery(notebooks.library_dir)
+        self.backups = BackupManager(
+            self._prefs, notebooks.library_dir, self, app_version=app_version()
+        )
+        self.backups.restore_ready.connect(self._on_restore_ready)
         self._wallpapers = {
             Place.HOME: WallpaperLayer(notebooks),
             Place.NOTEBOOK: WallpaperLayer(page),
@@ -172,7 +188,11 @@ class MainWindow(QMainWindow):
         notebooks = self._notebooks
         if self._settings_page is None and notebooks is not None and self._rail is not None:
             self._settings_page = SettingsScreen(
-                self._prefs, notebooks.library_dir, notebooks.repo, wallpapers=self._gallery
+                self._prefs,
+                notebooks.library_dir,
+                notebooks.repo,
+                wallpapers=self._gallery,
+                backups=self.backups,
             )
             self._stack.addWidget(self._settings_page)
         return self._settings_page
@@ -490,7 +510,29 @@ class MainWindow(QMainWindow):
             first = cards[0] if cards else self._notebooks.new_button
             first.setFocus(Qt.FocusReason.OtherFocusReason)
 
+    # Backups
+
+    @Slot(object)
+    def _on_restore_ready(self, _manifest: Manifest) -> None:
+        """A checked backup waits in the data folder: restart to swap it in."""
+        self.restart_requested.emit()
+        self.close()
+
+    def show_restore_result(self, result: RestoreResult) -> MessagePopup | None:
+        """After a restart for a restore: say whether it worked."""
+        if result.restored is not None:
+            title, message = RESTORED_TITLE, RESTORED_MESSAGE
+        else:
+            title, message = NOT_RESTORED_TITLE, result.error
+        if popup_open(self):
+            return None
+        popup = MessagePopup(title, message)
+        show_popup(self, popup)
+        return popup
+
     def closeEvent(self, event: QCloseEvent) -> None:  # noqa: N802 (Qt name)
+        if self.backups is not None:
+            self.backups.shutdown()  # a part-written backup or restore check is removed
         if self._reader is not None:
             self._reader.shutdown()  # keep the scroll position, let go of the PDF
         if self._import_screen is not None:

@@ -1,0 +1,44 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1440" height="900" viewBox="0 0 1440 900" font-family="Segoe UI, Helvetica, Arial, sans-serif">
+  <!-- Settings > Storage, Backup sections (task 5.4). Dark theme tokens. -->
+  <rect width="1440" height="900" fill="#14181c"/>
+  <rect width="64" height="900" fill="#1a1f24"/>
+  <text x="104" y="64" font-size="32" fill="#e8eaed">Settings</text>
+  <rect x="104" y="610" width="246" height="48" rx="24" fill="#1f3043"/>
+  <text x="136" y="640" font-size="16" font-weight="600" fill="#e8eaed">Storage</text>
+
+  <text x="400" y="112" font-size="16" font-weight="600" fill="#a8c7fa">Backup</text>
+  <rect x="380" y="128" width="1020" height="72" rx="20" fill="#1e2328"/>
+  <text x="440" y="160" font-size="17" fill="#e8eaed">Back up now</text>
+  <text x="440" y="184" font-size="14" fill="#bac1cb">Save everything in one zip: notebooks, notes, pictures, kept PDFs, covers, wallpapers and settings.</text>
+  <rect x="1276" y="148" width="100" height="32" rx="10" fill="#2a3037"/><text x="1326" y="169" font-size="14" fill="#e8eaed" text-anchor="middle">Back up...</text>
+  <rect x="380" y="204" width="1020" height="72" rx="20" fill="#1e2328"/>
+  <text x="440" y="236" font-size="17" fill="#e8eaed">Restore from a backup</text>
+  <text x="440" y="260" font-size="14" fill="#bac1cb">Replace everything in this library with a backup. The app restarts.</text>
+  <rect x="1276" y="224" width="100" height="32" rx="10" fill="#2a3037"/><text x="1326" y="245" font-size="14" fill="#e8eaed" text-anchor="middle">Restore...</text>
+
+  <text x="400" y="320" font-size="16" font-weight="600" fill="#a8c7fa">Automatic backups</text>
+  <rect x="380" y="336" width="1020" height="72" rx="20" fill="#1e2328"/>
+  <text x="440" y="368" font-size="17" fill="#e8eaed">Back up</text>
+  <text x="440" y="392" font-size="14" fill="#bac1cb">Back up the whole library into a folder of your choice.</text>
+  <rect x="1150" y="352" width="226" height="40" rx="20" fill="#14181c"/>
+  <text x="1186" y="377" font-size="14" fill="#e8eaed" text-anchor="middle">Off</text>
+  <text x="1250" y="377" font-size="14" fill="#e8eaed" text-anchor="middle">Daily</text>
+  <rect x="1296" y="356" width="76" height="32" rx="16" fill="#1f3043"/><text x="1334" y="377" font-size="14" fill="#a8c7fa" text-anchor="middle">Weekly</text>
+  <rect x="380" y="412" width="1020" height="72" rx="20" fill="#1e2328"/>
+  <text x="440" y="444" font-size="17" fill="#e8eaed">Folder</text>
+  <text x="440" y="468" font-size="14" fill="#bac1cb">D:\Backups\Notes</text>
+  <rect x="1276" y="432" width="100" height="32" rx="10" fill="#2a3037"/><text x="1326" y="453" font-size="14" fill="#e8eaed" text-anchor="middle">Choose...</text>
+  <rect x="380" y="488" width="1020" height="72" rx="20" fill="#1e2328"/>
+  <text x="440" y="520" font-size="17" fill="#e8eaed">Keep</text>
+  <text x="440" y="544" font-size="14" fill="#bac1cb">Older automatic backups in the folder are deleted. Other files stay.</text>
+  <rect x="1196" y="506" width="180" height="36" rx="8" fill="#14181c" stroke="#39414d"/><text x="1210" y="529" font-size="14" fill="#e8eaed">The last 10   ▾</text>
+  <rect x="380" y="564" width="1020" height="72" rx="20" fill="#1e2328"/>
+  <text x="440" y="596" font-size="17" fill="#e8eaed">Last backup</text>
+  <text x="440" y="620" font-size="14" fill="#bac1cb">Mon 14 Dec 2026, 21:05</text>
+
+  <!-- Notes for the builder -->
+  <text x="380" y="690" font-size="14" fill="#7fd1ae">Daily or Weekly with no folder opens the folder picker first; cancelling leaves backups Off. Keep is greyed out while Off.</text>
+  <text x="380" y="714" font-size="14" fill="#7fd1ae">A missing folder, or a failed backup, shows in the danger colour under Folder or Last backup. "Backing up…" shows while one runs.</text>
+  <text x="380" y="738" font-size="14" fill="#7fd1ae">Restore asks first ("Replace your library with this backup?", naming the backup's date), checks the zip, then restarts the app.</text>
+  <text x="380" y="762" font-size="14" fill="#7fd1ae">Files are named "Notes Helper backup YYYY-MM-DD HHMMSS.zip"; only those are ever deleted. Nothing goes online.</text>
+</svg>

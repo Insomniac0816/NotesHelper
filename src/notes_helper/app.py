@@ -2,21 +2,24 @@
 
 from __future__ import annotations
 
+import shutil
 import sys
+import tempfile
 from collections.abc import Sequence
 from pathlib import Path
 
-from PySide6.QtCore import QSettings, QStandardPaths
+from PySide6.QtCore import QProcess, QSettings, QStandardPaths
 from PySide6.QtWidgets import QApplication
 
 from notes_helper.db import Repository, connect
+from notes_helper.db.backup import RestoreResult, apply_pending_restore
 from notes_helper.db.files import remove_leftovers
 from notes_helper.ui import shortcuts
 from notes_helper.ui.help.guide_notebook import reset_guide
 from notes_helper.ui.library.import_screen import ImportScreen
 from notes_helper.ui.library.notebooks_screen import NotebooksScreen
 from notes_helper.ui.main_window import APP_TITLE, MainWindow
-from notes_helper.ui.settings.store import AppSettings
+from notes_helper.ui.settings.store import AppSettings, keep_local_values, local_values
 from notes_helper.ui.themed import apply_theme
 
 __all__ = ["apply_theme", "library_dir", "run"]
@@ -33,14 +36,44 @@ def library_dir() -> Path:
     return folder
 
 
+def restore_at_start(folder: Path) -> RestoreResult | None:
+    """Swap in a restore checked before the last restart (task 5.4), before anything opens
+    the database or the settings. This computer's own settings (backup and export
+    folders) are kept, not the backup's. None when no restore was waiting."""
+    settings_path = folder / SETTINGS_NAME
+    with tempfile.TemporaryDirectory(prefix="notes-helper-settings-") as temp:
+        # A copy, read under another name: QSettings caches a file by its path.
+        kept = Path(temp) / SETTINGS_NAME
+
+        def keep_settings() -> None:
+            if settings_path.is_file():
+                shutil.copyfile(settings_path, kept)
+
+        result = apply_pending_restore(folder, before_swap=keep_settings)
+        if result is not None and result.restored is not None:
+            local = local_values(QSettings(str(kept), QSettings.Format.IniFormat))
+            keep_local_values(settings_path, local)
+    return result
+
+
+def relaunch_command(argv: Sequence[str] | None = None) -> tuple[str, list[str]]:
+    """How to start the app again: the packaged program, or ``python -m notes_helper``."""
+    args = list(sys.argv if argv is None else argv)
+    if getattr(sys, "frozen", False) or "__compiled__" in globals():
+        return args[0], args[1:]  # a packaged app (task 5.6)
+    return sys.executable, ["-m", "notes_helper", *args[1:]]
+
+
 def run(argv: Sequence[str] | None = None) -> int:
     """Start the Qt event loop and return its exit code."""
     app = QApplication(list(argv) if argv is not None else sys.argv)
     app.setApplicationName(APP_TITLE)
     apply_theme(app)
     folder = library_dir()
+    restored = restore_at_start(folder)  # a backup chosen before the last restart
     db_path = folder / DATABASE_NAME
     conn = connect(db_path)
+    restart = False
     try:
         repo = Repository(conn)
         remove_leftovers(repo, folder)  # folders a failed delete or import left behind
@@ -56,6 +89,19 @@ def run(argv: Sequence[str] | None = None) -> int:
         )
         window.apply_app_settings()
         window.show()
+        if restored is not None:
+            window.show_restore_result(restored)
+        if window.backups is not None:
+            window.backups.start()  # automatic backups, when due
+
+        def request_restart() -> None:
+            nonlocal restart
+            restart = True
+
+        window.restart_requested.connect(request_restart)
         return app.exec()
     finally:
         conn.close()
+        if restart:  # a restore waits: start again, now the database is closed
+            program, arguments = relaunch_command(argv)
+            QProcess.startDetached(program, arguments)
