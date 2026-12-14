@@ -506,14 +506,15 @@ def test_the_guide_stays_as_last_left(qtbot: QtBot, app: App) -> None:
     reader = app.reader
     reader.set_editing_guide_open(True)
     reader.save_edits()
-    assert reader.is_editing_guide_open()  # left open: still open
-    assert reader.enter_edit_mode() and reader.is_editing_guide_open()
+    assert not reader.is_editing_guide_open()  # not editing: hidden (task 5.9)
+    assert reader.enter_edit_mode() and reader.is_editing_guide_open()  # left open: back
     reader.editing_guide.close_button.click()
     assert not reader.is_editing_guide_open() and not app.prefs.get(store.EDITING_GUIDE_OPEN)
     reader.set_editing_guide_open(True)
     again = ReaderScreen(app.repo, app.folder, prefs=app.prefs)  # a restart, same settings
     qtbot.addWidget(again)
-    assert again.editing_guide.isVisibleTo(again)
+    assert not again.editing_guide.isVisibleTo(again)  # reading: hidden
+    assert app.prefs.get(store.EDITING_GUIDE_OPEN)  # until editing starts
 
 
 def test_the_guide_links_to_the_editing_chapter(qtbot: QtBot, app: App) -> None:

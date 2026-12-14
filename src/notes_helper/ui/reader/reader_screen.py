@@ -707,6 +707,7 @@ class ReaderScreen(QWidget):
         ]
         self._set_enabled(False)
         self._apply_pdf_mode()
+        self._guide_while_reading = False
         self._show_editing_guide()
         self._prefs.changed.connect(self._on_setting)
         theme_signal().changed.connect(self.note_view.restyle)
@@ -1362,11 +1363,16 @@ class ReaderScreen(QWidget):
     def set_editing_guide_open(self, open_: bool) -> None:
         """Open or close the guide; it stays so until the student changes it."""
         self._prefs.set(store.EDITING_GUIDE_OPEN, open_)
+        self._guide_while_reading = open_ and self._editor is None  # Help > Editing guide
         self._show_editing_guide()
 
     def _show_editing_guide(self) -> None:
+        """The guide is for editing (task 5.9): shown in edit mode while its setting is
+        on, and while reading only when opened on purpose (Help > Editing guide). Leaving
+        edit mode hides it; the setting brings it back when editing starts again."""
         open_ = self._prefs.get(store.EDITING_GUIDE_OPEN)
-        self.editing_guide.setVisible(open_)
+        shown = open_ and (self._editor is not None or self._guide_while_reading)
+        self.editing_guide.setVisible(shown)
         self.toolbar.help_button.setChecked(open_)
 
     def enter_edit_mode(self, *, draft: tuple[Tree, str] | None = None) -> bool:
@@ -1417,6 +1423,8 @@ class ReaderScreen(QWidget):
 
     def _show_edit_ui(self, editing: bool) -> None:
         self.edit_bar.setVisible(editing)
+        self._guide_while_reading = False
+        self._show_editing_guide()  # the guide is for editing: it goes with the edit bar
         self.editing_pill.setVisible(editing)
         self.title_label.set_renamable(not editing)
         self.sidebar.set_renaming(self._note.id if editing and self._note is not None else None)
