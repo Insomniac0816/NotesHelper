@@ -43,9 +43,13 @@
 - [ ] 5.5 Test with a 200-page PDF; use model/view widgets or lazy loading if slow.
 - [ ] 5.6 Installers for macOS and Windows.
 - [ ] 5.7 README for users: install, quick start, screenshots, licence.
+- [ ] 5.8 Original PDF in the app: beside the note (Split) or across the reader (PDF only),
+      plus "Open in PDF viewer". *Check: every page can be reached, in reading and edit mode.*
 
 ## Later (not v1)
 OCR, PPTX/DOCX import, PDF export.
+PDF pane extras (after 5.8): continuous scrolling through all pages, and selecting and copying
+text from the original (pypdfium2 gives character boxes). Until then, 5.8's "Open in PDF viewer".
 Flashcards (parent = question, children = answer; Ctrl/Cmd+Shift+F to flag a node).
 Version history, like Google Docs: see a note's past versions and restore one.
 - A version is a full copy of the note (title and node tree, with ids, style and
@@ -67,6 +71,13 @@ lines) under each chapter, expandable per level; clicking an entry scrolls the r
 Builds on the 3.2 chapter sidebar, which lists chapters only, and pairs with hoist.
 Inline formatting (bold, italic, code, formulas): needs a rich-text `content` format, which
 affects search, Markdown export and typing undo.
+Tables: one `table` node per table (new node type, numbered migration if the type is
+constrained). `content` is a JSON grid of plain-text cells with an optional header row; no
+merged cells or per-cell style. Moves, indents and deletes as one unit; no children. Search
+indexes the cell text, not the JSON. Exports as a Markdown pipe table. Detecting tables on
+PDF import is a separate later step.
+UI polish: animation tweaks and small UX improvements across the app. Details to decide;
+follow `docs/design/` and respect the Play animations setting (task 5.2).
 Equations (calculus, chemistry). No schema change needed; re-importing the kept PDF upgrades old notes.
 Needs a calculus and a chemistry fixture first.
 - Sub/superscripts: detect smaller, raised or lowered characters and convert them to Unicode
