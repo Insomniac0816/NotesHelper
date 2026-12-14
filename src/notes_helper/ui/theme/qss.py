@@ -355,8 +355,8 @@ QLabel#editingPill {
     font-weight: 500;
 }
 QFrame#editBar {
-    background-color: $surface;
-    border: 1px solid $border;
+    background-color: $toolbar_bg;
+    border: 1px solid $toolbar_border;
     border-radius: 22px;
 }
 QFrame#editBar QWidget#toolbarGroup, QFrame#editBar QLabel {

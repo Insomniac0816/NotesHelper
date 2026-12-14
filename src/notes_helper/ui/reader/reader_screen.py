@@ -771,6 +771,7 @@ class ReaderScreen(QWidget):
         self.save_button = bar.save_button
         bar.undo_clicked.connect(self.undo)
         bar.redo_clicked.connect(self.redo)
+        bar.focus_return.connect(self._return_focus_to_note)
         bar.cancel_clicked.connect(self.cancel_edits)
         bar.save_clicked.connect(self.save_edits)
         bar.help_clicked.connect(self.toggle_editing_guide)
@@ -1420,6 +1421,8 @@ class ReaderScreen(QWidget):
         self.title_label.set_renamable(not editing)
         self.sidebar.set_renaming(self._note.id if editing and self._note is not None else None)
         self.edit_button.setProperty("active", editing)
+        # A pen to start editing; a checkmark while editing, as it saves (task 5.9).
+        set_icon(self.edit_button, "check" if editing else "edit", "text")
         set_tip(self.edit_button, "edit", f"{STOP_EDIT_TEXT if editing else EDIT_TEXT} ({{keys}})")
         self.edit_button.style().unpolish(self.edit_button)
         self.edit_button.style().polish(self.edit_button)
@@ -1453,6 +1456,26 @@ class ReaderScreen(QWidget):
         if editor is None or not ids or popup_open(self):
             return False
         return action(editor, ids)
+
+    @Slot()
+    def _return_focus_to_note(self) -> None:
+        """A toolbar popover or menu closed: the note takes the focus back, so Space,
+        Enter and Ctrl/Cmd+Z act there and never on the rail (task 5.9). The editor if a
+        row's text is being edited, else the current row, else the page."""
+        if self._editor is None or popup_open(self) or not self.isVisible():
+            return
+        view = self.note_view
+        window = self.window()
+        focused = window.focusWidget() if window is not None else None
+        if focused is not None and (focused is view or view.isAncestorOf(focused)):
+            return
+        editor, row = view.editor, view.editing_row
+        if editor is not None and row is not None:
+            editor.setFocus(Qt.FocusReason.PopupFocusReason)
+        elif view.current_row is not None and not view.is_hidden(view.current_row.node_id):
+            view.current_row.setFocus(Qt.FocusReason.PopupFocusReason)  # selection as it is
+        else:
+            view.setFocus(Qt.FocusReason.PopupFocusReason)
 
     @Slot()
     def remove_lines(self) -> ConfirmPopup | bool:

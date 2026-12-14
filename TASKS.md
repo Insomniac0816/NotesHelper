@@ -45,6 +45,10 @@
 - [ ] 5.7 README for users: install, quick start, screenshots, licence.
 - [x] 5.8 Original PDF in the app: beside the note (Split) or across the reader (PDF only),
       plus "Open in PDF viewer". *Check: every page can be reached, in reading and edit mode.*
+- [x] 5.9 Edit mode polish: the focus stays in the note after toolbar actions, the edit bar stands
+      out from the note, and the edit button shows a checkmark while editing.
+- [ ] 5.10 Hardening from docs/edge-cases.md: database busy timeout, one running copy,
+      delete unused pictures. *Check: two launches give one window; unused pictures go at startup.*
 
 ## Later (not v1)
 OCR, PPTX/DOCX import, PDF export.
@@ -102,6 +106,9 @@ like a shuffle bag: every image once in random order before any repeats. Slidesh
 while Home is open; choosing it reveals a speed setting (time before the next image). Respect the
 Play animations setting. New keys under `wallpaper/home/` in `ui/settings/store.py`; Reset to
 defaults returns to Default. Details to plan later.
+Appearance shortcut on Home: a brush icon in a corner of the Home / Notebooks screen opening an
+appearance popover with theme presets and the wallpaper rotation set (above), so the look can be
+changed without going to Settings. Details to plan later.
 Copy, cut and paste rows: with rows selected, Ctrl/Cmd+C/X/V copies the subtree (type, style,
 children) in an app clipboard format plus plain text for other apps; inside a row it stays text
 copy. Pasted rows get new ids, go after the current row and are one undo step. `source_page` is

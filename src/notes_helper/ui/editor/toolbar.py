@@ -14,7 +14,9 @@ in its own banner.
 
 The toolbar only says what was chosen, through its signals; the reader applies it to the
 selection. Every control but Undo, Redo, Cancel and Save is disabled while nothing is
-selected. Its buttons never take the focus, so the text being edited keeps it.
+selected. Its buttons, popover items and swatches never take the focus, so the text being
+edited keeps it; closing a popover or a dropdown menu emits ``focus_return`` so the reader can
+hand the focus back to the note (task 5.9).
 """
 
 from __future__ import annotations
@@ -23,6 +25,7 @@ from collections.abc import Callable
 from typing import Final
 
 from PySide6.QtCore import QPoint, QRect, QSize, Qt, Signal, SignalInstance
+from PySide6.QtGui import QHideEvent
 from PySide6.QtWidgets import (
     QAbstractButton,
     QFrame,
@@ -197,7 +200,10 @@ def _cluster(*widgets: QWidget) -> QWidget:
 
 class Popover(QFrame):
     """A small titled pop-up under a toolbar button, with a close button: Insert,
-    Delete and Text color in the mockups. Choosing anything closes it."""
+    Delete and Text color in the mockups. Choosing anything closes it. ``closed`` is
+    emitted whenever it hides, chosen or not."""
+
+    closed = Signal()
 
     def __init__(self, title: str, parent: QWidget | None = None) -> None:
         super().__init__(parent, Qt.WindowType.Popup)
@@ -219,6 +225,7 @@ class Popover(QFrame):
     def add_item(self, text: str, slot: Callable[[], None]) -> QPushButton:
         button = QPushButton(text)
         button.setObjectName("popoverItem")
+        button.setFocusPolicy(Qt.FocusPolicy.NoFocus)
         button.clicked.connect(self.close)
         button.clicked.connect(slot)
         self.body.addWidget(button)
@@ -228,6 +235,10 @@ class Popover(QFrame):
         self.adjustSize()
         self.move(anchor.mapToGlobal(QPoint(0, anchor.height() + 6)))
         self.show()
+
+    def hideEvent(self, event: QHideEvent) -> None:  # noqa: N802 (Qt name)
+        super().hideEvent(event)
+        self.closed.emit()
 
     def buttons(self) -> list[QAbstractButton]:
         return [b for b in self.findChildren(QAbstractButton) if b is not self.close_button]
@@ -281,6 +292,7 @@ class EditToolbar(QFrame):
     cancel_clicked = Signal()
     save_clicked = Signal()
     help_clicked = Signal()
+    focus_return = Signal()  # a popover or dropdown menu closed: the note takes the focus
 
     def __init__(
         self,
@@ -312,12 +324,14 @@ class EditToolbar(QFrame):
         for node_type, label in choices.BLOCK_TYPES:
             type_menu.addAction(label, self._emitter(self.type_chosen, node_type))
         self.type_button.setMenu(type_menu)
+        type_menu.aboutToHide.connect(self.focus_return)
 
         self.size_button = self._dropdown("Size", "Text size")
         size_menu = QMenu(self.size_button)
         for size, label in choices.SIZES:
             size_menu.addAction(label, self._emitter(self.size_chosen, size))
         self.size_button.setMenu(size_menu)
+        size_menu.aboutToHide.connect(self.focus_return)
 
         self.colour_button = _icon_button("palette", "Text color")
         self.colour_button.setFixedWidth(48)
@@ -330,6 +344,7 @@ class EditToolbar(QFrame):
             swatches.addWidget(self._swatch(colour, label, value, round_=True))
         swatches.addWidget(self._swatch(None, "Default", tokens.accent, round_=False))
         self.colour_popover.body.addLayout(swatches)
+        self.colour_popover.closed.connect(self.focus_return)
         self.colour_button.clicked.connect(
             lambda: self.colour_popover.show_under(self.colour_button)
         )
@@ -345,6 +360,7 @@ class EditToolbar(QFrame):
         self.insert_popover = Popover("Insert", self)
         for node_type, label in choices.INSERT_TYPES:
             self.insert_popover.add_item(f"+ {label}", self._emitter(self.insert_chosen, node_type))
+        self.insert_popover.closed.connect(self.focus_return)
         self.insert_button.clicked.connect(
             lambda: self.insert_popover.show_under(self.insert_button)
         )
@@ -353,6 +369,7 @@ class EditToolbar(QFrame):
         self.delete_popover = Popover("Delete", self)
         self.delete_popover.add_item("Remove Line", self.remove_line_clicked.emit)
         self.delete_popover.add_item("Drop Block", self.drop_block_clicked.emit)
+        self.delete_popover.closed.connect(self.focus_return)
         self.delete_button.clicked.connect(
             lambda: self.delete_popover.show_under(self.delete_button)
         )
@@ -417,6 +434,7 @@ class EditToolbar(QFrame):
         button.setFixedSize(SWATCH + (12 if not round_ else 0), SWATCH)
         button.setToolTip(label)
         button.setAccessibleName(label)
+        button.setFocusPolicy(Qt.FocusPolicy.NoFocus)
         button.setStyleSheet(f"QToolButton#swatch {{ background-color: {value}; }}")
         button.clicked.connect(self.colour_popover.close)
         button.clicked.connect(self._emitter(self.colour_chosen, colour))

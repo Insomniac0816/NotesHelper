@@ -23,6 +23,8 @@ class ThemeTokens:
     surface_sunken: str  # blocks and inputs sitting inside a panel
     surface_raised: str  # chips, icon buttons
     border: str
+    toolbar_bg: str  # edit bar: tinted so it reads as controls, not as part of the note
+    toolbar_border: str  # edit bar outline
     text: str
     text_muted: str
     accent: str  # primary button, selection, block titles
@@ -68,6 +70,8 @@ DARK = ThemeTokens(
     surface_sunken="#131618",
     surface_raised="#2a3038",
     border="#39414d",
+    toolbar_bg="#1b2633",
+    toolbar_border="#3d5a80",
     text="#e8eaed",
     text_muted="#bac1cb",
     accent="#a8c7fa",
@@ -96,6 +100,8 @@ LIGHT = ThemeTokens(
     surface_sunken="#eef0f3",
     surface_raised="#e3e7ec",
     border="#c9cfd8",
+    toolbar_bg="#edf2fb",
+    toolbar_border="#9fb6dc",
     text="#1b1f24",
     text_muted="#5a6470",
     accent="#2f5fb3",

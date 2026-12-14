@@ -533,7 +533,11 @@ class NoteView(QScrollArea):
 
     def rebuild(self, forest: list[TreeNode]) -> None:
         """Show ``forest`` in place of the note shown, keeping collapsed nodes, the
-        scroll position and the matches (stale until the reader finds again)."""
+        scroll position and the matches (stale until the reader finds again). The focus
+        stays too (task 5.9): redrawing deletes the rows, which would otherwise send it to
+        the first focusable widget in the window (the rail)."""
+        focus = self._focus_spot()
+        shown = [row.node_id for row in self.visible_rows()] if focus is not None else []
         anchor = self._anchor() if self._built else None
         matches, current_match = self._matches, self._current_match
         current = self._current.node_id if self._current is not None else None
@@ -557,6 +561,49 @@ class NoteView(QScrollArea):
         self._set_selection(kept)
         if anchor is not None:
             self.scroll_to(*anchor)
+        if focus is not None:
+            self._restore_focus(focus, shown)
+
+    def _focus_spot(self) -> tuple[int | None, int | None] | None:
+        """Where the window's focus is on the page: (node id, cursor position) while its
+        text is being edited, (node id, None) on a row, (None, None) on the page itself.
+        None when the focus is elsewhere (search box, PDF pane, a pop-up's owner)."""
+        window = self.window()
+        focused = window.focusWidget() if window is not None else None
+        if focused is None or not (focused is self or self.isAncestorOf(focused)):
+            return None
+        editor, row = self._editor, self._editor_row
+        if editor is not None and row is not None and focused is editor:
+            return row.node_id, editor.textCursor().position()
+        widget: QWidget | None = focused
+        while widget is not None and widget is not self:
+            if isinstance(widget, NodeRow):
+                return widget.node_id, None
+            widget = widget.parentWidget()
+        return None, None
+
+    def _restore_focus(self, spot: tuple[int | None, int | None], shown: list[int]) -> None:
+        """Put the focus back after a redraw: the same editor place or row. A row that is
+        gone (deleted) hands it to the nearest row that was shown below it, else above it.
+        The selection the redraw kept stays as it is: a neighbour taking the focus is not
+        selected, so a second Delete never hits a row the student did not pick."""
+        node_id, position = spot
+        self._selecting = True
+        try:
+            if node_id is not None and node_id in self._by_id:
+                if position is None or not self.edit(node_id, position):
+                    self.focus_row(self._by_id[node_id])
+                return
+            if node_id is not None and node_id in shown:
+                index = shown.index(node_id)
+                for other in [*shown[index + 1 :], *reversed(shown[:index])]:
+                    row = self._by_id.get(other)
+                    if row is not None and other not in self._hidden:
+                        self.focus_row(row)
+                        return
+            self.setFocus(Qt.FocusReason.OtherFocusReason)
+        finally:
+            self._selecting = False
 
     @property
     def editor(self) -> InlineEditor | None:
