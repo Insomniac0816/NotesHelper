@@ -15,7 +15,7 @@ _HEX_COLOUR = re.compile(r"^#[0-9a-fA-F]{6}$")
 
 @dataclass(frozen=True, slots=True)
 class ThemeTokens:
-    """Named colours for one theme. All values are ``#rrggbb`` strings."""
+    """Named colours for one theme. Colour values are ``#rrggbb`` strings."""
 
     name: str
     window_bg: str  # app background behind panels
@@ -29,18 +29,27 @@ class ThemeTokens:
     on_accent: str  # text drawn on top of ``accent``
     accent_soft: str  # selected nav item / sidebar entry background
     danger: str
+    scrim: str  # dims the window behind a pop-up
+    scrim_opacity: float  # 0..1, how strongly ``scrim`` covers the window
 
     def __post_init__(self) -> None:
-        for field in fields(self):
-            if field.name == "name":
-                continue
-            value = getattr(self, field.name)
+        for name in _colour_names(self):
+            value = getattr(self, name)
             if not _HEX_COLOUR.match(value):
-                raise ValueError(f"Token {field.name!r} must be #rrggbb, got {value!r}")
+                raise ValueError(f"Token {name!r} must be #rrggbb, got {value!r}")
+        if not 0.0 <= self.scrim_opacity <= 1.0:
+            raise ValueError(f"scrim_opacity must be between 0 and 1, got {self.scrim_opacity}")
 
     def colours(self) -> dict[str, str]:
         """Return every colour token as ``{token_name: value}``."""
-        return {f.name: getattr(self, f.name) for f in fields(self) if f.name != "name"}
+        return {name: getattr(self, name) for name in _colour_names(self)}
+
+
+def _colour_names(tokens: ThemeTokens) -> list[str]:
+    return [f.name for f in fields(tokens) if f.name not in _NOT_COLOURS]
+
+
+_NOT_COLOURS = frozenset({"name", "scrim_opacity"})
 
 
 DARK = ThemeTokens(
@@ -56,4 +65,27 @@ DARK = ThemeTokens(
     on_accent="#102642",
     accent_soft="#1f3043",
     danger="#f87171",
+    scrim="#000000",
+    scrim_opacity=0.5,
 )
+
+# A first Light theme, so pop-ups and screens can be checked in both. Task 5.2 adds the
+# setting that switches between them.
+LIGHT = ThemeTokens(
+    name="light",
+    window_bg="#f6f7f9",
+    surface="#ffffff",
+    surface_sunken="#eef0f3",
+    surface_raised="#e3e7ec",
+    border="#c9cfd8",
+    text="#1b1f24",
+    text_muted="#5a6470",
+    accent="#2f5fb3",
+    on_accent="#ffffff",
+    accent_soft="#dbe6f8",
+    danger="#c62828",
+    scrim="#0b0e12",
+    scrim_opacity=0.35,
+)
+
+THEMES: dict[str, ThemeTokens] = {DARK.name: DARK, LIGHT.name: LIGHT}

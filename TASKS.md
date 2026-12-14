@@ -22,7 +22,7 @@
 - [x] 2.6 Review screen: original page beside the tree, restore removed items, confirm.
 
 ## 3. Library and reader
-- [ ] 3.1 Notebooks grid: create, rename, cover, duplicate, delete, search, filter.
+- [x] 3.1 Notebooks grid: create, rename, cover, duplicate, delete, search, filter.
 - [ ] 3.2 Reader with collapsible chapter sidebar.
 - [ ] 3.3 In-note search with next / previous.
 

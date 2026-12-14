@@ -49,12 +49,22 @@ class Style:
         return cls(size=size, colour=colour)
 
 
+CENTRE: Final = (0.5, 0.5)
+
+
+def normalise_focus(focus: tuple[float, float]) -> tuple[float, float]:
+    """A cover focus point kept within the picture (each coordinate 0..1)."""
+    x, y = focus
+    return (min(max(float(x), 0.0), 1.0), min(max(float(y), 0.0), 1.0))
+
+
 def normalise_cover(cover: str | None) -> str | None:
     """Check a notebook cover and return the value to store.
 
     A cover is None (the default initials tile), ``"color:#rrggbb"`` (a plain colour)
-    or the path to an image. An empty string means the default. Raises ``ValueError``
-    for a ``color:`` value that is not a six-digit hex colour.
+    or the file name of a photo in the cover gallery (``CoverImage.file_name``). An empty
+    string means the default. Raises ``ValueError`` for a ``color:`` value that is not a
+    six-digit hex colour.
     """
     if not cover:
         return None
@@ -73,6 +83,14 @@ class Notebook:
     cover: str | None  # see normalise_cover(); None means the default cover
     created_at: str  # ISO 8601, UTC
     updated_at: str
+    # The cover picture's focus point, 0..1 across and down: the part kept in view when the
+    # picture is cropped to fill. The centre by default.
+    cover_x: float = 0.5
+    cover_y: float = 0.5
+
+    @property
+    def cover_focus(self) -> tuple[float, float]:
+        return (self.cover_x, self.cover_y)
 
     @property
     def cover_colour(self) -> str | None:
@@ -83,8 +101,28 @@ class Notebook:
 
     @property
     def cover_image(self) -> str | None:
-        """The cover image path, if the cover is an image."""
+        """The gallery file name of the cover photo, if the cover is a photo."""
         return None if self.cover is None or self.cover_colour is not None else self.cover
+
+
+@dataclass(frozen=True)
+class NotebookSummary:
+    """What a notebook card shows: the notebook, how many notes and figures it holds,
+    and when it or any of its notes last changed."""
+
+    notebook: Notebook
+    notes: int
+    figures: int  # image nodes in all its notes
+    last_changed: str  # ISO 8601, UTC
+
+
+@dataclass(frozen=True)
+class CoverImage:
+    """A photo in the cover gallery, shared by all notebooks."""
+
+    file_name: str  # the app's own copy, in the library folder's ``covers/``
+    content_hash: str  # SHA-256 of the uploaded file, so the same photo is kept once
+    added_at: str  # ISO 8601, UTC
 
 
 @dataclass(frozen=True)

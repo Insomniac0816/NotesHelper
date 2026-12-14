@@ -1,0 +1,90 @@
+"""Card labels, search and sort for the Notebooks screen (core/library.py)."""
+
+from datetime import datetime
+
+import pytest
+
+from notes_helper.core.library import (
+    NotebookSort,
+    arrange,
+    count_label,
+    initials,
+    local_date,
+    matches,
+    notebook_name,
+)
+from notes_helper.core.model import Notebook, NotebookSummary
+
+
+@pytest.mark.parametrize(
+    ("name", "expected"),
+    [
+        ("Computer", "CO"),
+        ("computer organisation", "CO"),
+        ("  Data   Structures and Algorithms ", "DS"),
+        ("x", "X"),
+        ("(Biology) 101", "B1"),
+        ("--", "?"),
+        ("", "?"),
+    ],
+)
+def test_initials(name: str, expected: str) -> None:
+    assert initials(name) == expected
+
+
+def test_blank_name_becomes_untitled() -> None:
+    assert notebook_name("   ") == "Untitled notebook"
+    assert notebook_name("  Maths ") == "Maths"
+
+
+def test_count_label() -> None:
+    assert count_label(1, "note") == "1 note"
+    assert count_label(0, "note") == "0 notes"
+    assert count_label(1204, "figure") == "1,204 figures"
+
+
+def test_local_date_converts_from_utc() -> None:
+    utc = "2026-12-12T23:30:00Z"
+    expected = datetime.fromisoformat(utc).astimezone().date().isoformat()
+    assert local_date(utc) == expected
+    assert local_date("2026-12-12 garbled") == "2026-12-12"
+
+
+def test_matches_every_word_ignoring_case() -> None:
+    assert matches("Computer Organisation", "organ COMP")
+    assert not matches("Computer Organisation", "biology")
+    assert matches("Anything", "   ")
+
+
+def _summary(
+    notebook_id: int, name: str, created: str, changed: str, notes: int = 0
+) -> NotebookSummary:
+    return NotebookSummary(Notebook(notebook_id, name, None, created, created), notes, 0, changed)
+
+
+SUMMARIES = [
+    _summary(1, "beta", "2026-01-01T00:00:00Z", "2026-03-01T00:00:00Z"),
+    _summary(2, "Alpha", "2026-02-01T00:00:00Z", "2026-02-01T00:00:00Z"),
+    _summary(3, "gamma", "2026-01-15T00:00:00Z", "2026-04-01T00:00:00Z"),
+]
+
+
+@pytest.mark.parametrize(
+    ("sort", "order"),
+    [
+        (NotebookSort.LAST_CHANGED, [3, 1, 2]),
+        (NotebookSort.NAME, [2, 1, 3]),
+        (NotebookSort.CREATED, [2, 3, 1]),
+    ],
+)
+def test_arrange_sorts(sort: NotebookSort, order: list[int]) -> None:
+    assert [s.notebook.id for s in arrange(SUMMARIES, "", sort)] == order
+
+
+def test_arrange_filters_and_breaks_ties_newest_first() -> None:
+    same = [
+        _summary(1, "Same", "2026-01-01T00:00:00Z", "2026-01-01T00:00:00Z"),
+        _summary(2, "same", "2026-01-01T00:00:00Z", "2026-01-01T00:00:00Z"),
+        _summary(3, "Other", "2026-01-01T00:00:00Z", "2026-01-01T00:00:00Z"),
+    ]
+    assert [s.notebook.id for s in arrange(same, "SAME", NotebookSort.NAME)] == [2, 1]

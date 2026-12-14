@@ -1,0 +1,81 @@
+"""What the Notebooks screen shows, worked out without Qt: card labels, search and sort."""
+
+from __future__ import annotations
+
+from collections.abc import Iterable
+from datetime import datetime
+from enum import StrEnum
+from typing import Final
+
+from notes_helper.core.model import NotebookSummary
+
+DEFAULT_NOTEBOOK_NAME: Final = "Untitled notebook"
+
+
+class NotebookSort(StrEnum):
+    """Orders for the notebook grid. The value is what settings store."""
+
+    LAST_CHANGED = "last_changed"  # newest first
+    NAME = "name"  # A to Z, ignoring case
+    CREATED = "created"  # newest first
+
+
+SORT_LABELS: Final[dict[NotebookSort, str]] = {
+    NotebookSort.LAST_CHANGED: "Last changed",
+    NotebookSort.NAME: "Name",
+    NotebookSort.CREATED: "Date created",
+}
+
+
+def initials(name: str) -> str:
+    """The two letters on the default cover: the first letters of the first two words, or
+    the first two letters of a one-word name ("Computer" gives "CO"). "?" if the name has
+    no letters or digits."""
+    words = ["".join(c for c in word if c.isalnum()) for word in name.split()]
+    words = [word for word in words if word]
+    if not words:
+        return "?"
+    if len(words) == 1:
+        return words[0][:2].upper()
+    return (words[0][0] + words[1][0]).upper()
+
+
+def notebook_name(typed: str) -> str:
+    """The name to store for what the student typed: blank becomes "Untitled notebook"."""
+    return typed.strip() or DEFAULT_NOTEBOOK_NAME
+
+
+def count_label(count: int, singular: str, plural: str | None = None) -> str:
+    """ "1 note", "2 notes", "1,204 figures"."""
+    word = singular if count == 1 else (plural or singular + "s")
+    return f"{count:,} {word}"
+
+
+def local_date(iso_utc: str) -> str:
+    """An ISO 8601 UTC time from the database as the local date, ``YYYY-MM-DD``."""
+    try:
+        moment = datetime.fromisoformat(iso_utc)
+    except ValueError:
+        return iso_utc[:10]
+    return moment.astimezone().date().isoformat()
+
+
+def matches(name: str, query: str) -> bool:
+    """True if ``name`` contains every word of ``query``, ignoring case."""
+    folded = name.casefold()
+    return all(word in folded for word in query.casefold().split())
+
+
+def arrange(
+    summaries: Iterable[NotebookSummary], query: str, sort: NotebookSort
+) -> list[NotebookSummary]:
+    """The notebooks matching ``query``, in ``sort`` order. Ties put the newest first."""
+    found = [s for s in summaries if matches(s.notebook.name, query)]
+    found.sort(key=lambda s: s.notebook.id, reverse=True)  # stable sorts keep this for ties
+    if sort is NotebookSort.NAME:
+        found.sort(key=lambda s: s.notebook.name.casefold())
+    elif sort is NotebookSort.CREATED:
+        found.sort(key=lambda s: s.notebook.created_at, reverse=True)
+    else:
+        found.sort(key=lambda s: s.last_changed, reverse=True)
+    return found

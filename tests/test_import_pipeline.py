@@ -22,6 +22,7 @@ from import_helpers import (
 )
 from notes_helper.core.model import NodeType
 from notes_helper.db import Repository, connect
+from notes_helper.db.files import NOTES_DIR
 from notes_helper.importer import pipeline
 from notes_helper.importer.build import build_tree
 from notes_helper.importer.clean import clean
@@ -211,7 +212,7 @@ def test_a_failure_while_copying_the_pdf_rolls_everything_back(
     with pytest.raises(OSError, match="disk full"):
         import_pdf(pdf, repo, "New", library)
     assert is_empty(repo)
-    assert files_in(library) == [library / pipeline.NOTES_DIR]
+    assert files_in(library) == [library / NOTES_DIR]
 
 
 def test_a_left_over_folder_for_a_reused_note_id_is_replaced(
@@ -349,7 +350,7 @@ def test_reading_saves_nothing_until_the_draft_is_saved(
     assert len(draft.review.left_out) == LECTURE_REMOVED
     # Only the draft's own staging folder holds files.
     assert all(pipeline.STAGING_DIR in p.relative_to(library).parts for p in files_in(library))
-    assert not (library / pipeline.NOTES_DIR).exists()
+    assert not (library / NOTES_DIR).exists()
 
     outcome = pipeline.save_draft(draft, repo, "Computer", library)
     draft.discard()
@@ -394,7 +395,7 @@ def test_only_pictures_the_note_uses_are_copied(
     assert len(logos) == 4
 
     first = pipeline.save_draft(draft, repo, "Computer", library)
-    (images,) = {p.parent for p in files_in(library / pipeline.NOTES_DIR) if p.suffix == ".png"}
+    (images,) = {p.parent for p in files_in(library / NOTES_DIR) if p.suffix == ".png"}
     assert len(list(images.iterdir())) == 1  # the diagram, not the logo
 
     draft.review.restore(logos[0])
@@ -408,7 +409,7 @@ def test_only_pictures_the_note_uses_are_copied(
     ]
     assert len(stored) == 2
     assert {library_path(library, s).parent for s in stored} == {
-        library / pipeline.NOTES_DIR / str(second.note.id) / pipeline.IMAGES_DIR_NAME
+        library / NOTES_DIR / str(second.note.id) / pipeline.IMAGES_DIR_NAME
     }
     assert all(library_path(library, s).is_file() for s in stored)
     assert first.note.id != second.note.id
@@ -424,9 +425,7 @@ def test_a_cancelled_save_keeps_the_draft_so_it_can_be_saved_again(
         pipeline.save_draft(draft, repo, "Computer", library, is_cancelled=lambda: True)
 
     assert is_empty(repo)
-    assert (
-        not (library / pipeline.NOTES_DIR).exists() or files_in(library / pipeline.NOTES_DIR) == []
-    )
+    assert not (library / NOTES_DIR).exists() or files_in(library / NOTES_DIR) == []
     assert files_in(draft.staging) == staged
     outcome = pipeline.save_draft(draft, repo, "Computer", library)
     draft.discard()

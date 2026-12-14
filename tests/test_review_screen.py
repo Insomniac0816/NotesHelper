@@ -28,6 +28,7 @@ from import_helpers import (
 )
 from notes_helper.app import apply_theme
 from notes_helper.db import Repository, connect
+from notes_helper.db.files import NOTES_DIR
 from notes_helper.importer import pipeline
 from notes_helper.importer.pipeline import (
     ImportDraft,
@@ -217,7 +218,7 @@ def test_restoring_puts_the_item_back_where_it_was_and_saves_nothing(
     assert screen.removed_title.text() == f"Left out ({LECTURE_REMOVED - 1})"
     assert screen.page_view.left_out_boxes == []  # page 3 has nothing left out now
     assert is_empty(library.repo)
-    assert not (library.folder / pipeline.NOTES_DIR).exists()
+    assert not (library.folder / NOTES_DIR).exists()
 
 
 def test_remove_again_takes_it_back_out(make_review: Callable[..., ReviewScreen]) -> None:

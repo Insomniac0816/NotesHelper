@@ -150,6 +150,187 @@ QSplitter::handle {
     background-color: transparent;
     width: 8px;
 }
+QFrame#sideRail {
+    background-color: $surface;
+}
+QFrame#sideRail QLabel {
+    background-color: transparent;
+}
+QToolButton[role="railItem"] {
+    background-color: transparent;
+    border: none;
+    border-radius: 20px;
+    padding: 8px 18px;
+}
+QToolButton[role="railItem"]:hover {
+    background-color: $surface_raised;
+}
+QToolButton[role="railItem"]:checked {
+    background-color: $accent_soft;
+}
+QToolButton[role="railItem"]:focus {
+    border: 2px solid $accent;
+}
+QLabel[role="railLabel"] {
+    color: $text_muted;
+    font-size: 13px;
+}
+QLabel[role="railLabel"][current="true"] {
+    color: $text;
+}
+QLabel[role="screenTitle"] {
+    font-size: 30px;
+    font-weight: 600;
+}
+QLabel[role="pill"] {
+    background-color: $surface_raised;
+    color: $text_muted;
+    border-radius: 15px;
+    padding: 5px 14px;
+    font-size: 14px;
+    font-weight: 500;
+}
+QLineEdit#notebookSearch {
+    background-color: $window_bg;
+    border: 1px solid $border;
+    border-radius: 24px;
+    padding: 0 16px 0 8px;
+    min-height: 46px;
+    font-size: 15px;
+}
+QLineEdit#notebookSearch:focus {
+    border-color: $accent;
+}
+QToolButton[role="iconRound"] {
+    background-color: $surface_raised;
+    border: none;
+    border-radius: 24px;
+}
+QToolButton[role="iconRound"]:hover, QToolButton[role="iconRound"]:focus {
+    background-color: $accent_soft;
+}
+QToolButton[role="iconRound"]::menu-indicator {
+    image: none;
+    width: 0;
+}
+QPushButton[role="primaryLarge"] {
+    background-color: $accent;
+    color: $on_accent;
+    border-radius: 24px;
+    padding: 0 26px;
+    min-height: 48px;
+    font-size: 15px;
+    font-weight: 600;
+}
+QPushButton[role="primaryLarge"]:focus {
+    border: 2px solid $text;
+}
+QFrame[role="notebookCard"] {
+    background-color: $surface;
+    border: 2px solid transparent;
+    border-radius: 24px;
+}
+QFrame[role="notebookCard"]:hover {
+    background-color: $surface_raised;
+}
+QFrame[role="notebookCard"]:focus {
+    border-color: $accent;
+}
+QFrame[role="notebookCard"] QLabel {
+    background-color: transparent;
+}
+QFrame[role="notebookCard"] QLabel[role="pill"] {
+    background-color: $surface_raised;
+    border-radius: 16px;
+    padding: 6px 14px;
+    font-size: 15px;
+}
+QFrame[role="notebookCard"] QLabel[role="muted"] {
+    font-size: 15px;
+}
+QLabel[role="cardTitle"] {
+    font-size: 19px;
+    font-weight: 600;
+}
+QToolButton[role="cardMenu"] {
+    background-color: $surface_raised;
+    border: none;
+    border-radius: 8px;
+}
+QToolButton[role="cardMenu"]:hover, QToolButton[role="cardMenu"]:focus,
+QToolButton[role="cardMenu"][open="true"] {
+    background-color: $accent_soft;
+}
+QFrame#cardMenuPopup {
+    background-color: $surface;
+    border: 1px solid $border;
+    border-radius: 10px;
+}
+QFrame#cardMenuPopup QFrame[role="separator"] {
+    background-color: $border;
+    max-height: 1px;
+    min-height: 1px;
+}
+QPushButton[role="menuItem"], QPushButton[role="menuItemDanger"] {
+    background-color: transparent;
+    text-align: left;
+    border-radius: 6px;
+    padding: 7px 14px 7px 10px;
+    font-size: 14px;
+}
+QPushButton[role="menuItemDanger"] {
+    color: $danger;
+}
+QPushButton[role="menuItem"]:hover, QPushButton[role="menuItem"]:focus,
+QPushButton[role="menuItemDanger"]:hover, QPushButton[role="menuItemDanger"]:focus {
+    background-color: $surface_raised;
+}
+QMenu {
+    background-color: $surface;
+    color: $text;
+    border: 1px solid $border;
+    border-radius: 10px;
+    padding: 6px;
+}
+QMenu::item {
+    padding: 7px 18px 7px 28px;
+    border-radius: 6px;
+}
+QMenu::item:selected {
+    background-color: $surface_raised;
+}
+QMenu::section {
+    color: $text_muted;
+    padding: 4px 10px;
+}
+QLabel[role="noteRow"] {
+    background-color: $surface;
+    border-radius: 12px;
+    padding: 14px 18px;
+    font-size: 15px;
+}
+QFrame[role="popup"] {
+    background-color: $surface;
+    border: 1px solid $border;
+    border-radius: 20px;
+}
+QFrame[role="popup"] QLabel, QFrame[role="popup"] QScrollArea,
+QFrame[role="popup"] #coverGrid, QFrame[role="popup"] #positionPanel {
+    background-color: transparent;
+}
+QLabel[role="popupTitle"] {
+    font-size: 20px;
+    font-weight: 600;
+}
+QPushButton[role="dangerFilled"] {
+    background-color: $danger;
+    color: $on_accent;
+}
+QPushButton[role="choice"]:checked {
+    background-color: $accent_soft;
+    color: $text;
+    border: 2px solid $accent;
+}
 QScrollBar:vertical {
     background: transparent;
     width: 8px;

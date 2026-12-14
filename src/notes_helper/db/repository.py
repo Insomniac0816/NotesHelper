@@ -16,17 +16,22 @@ from itertools import count
 from typing import Any, Final
 
 from notes_helper.core.model import (
+    CENTRE,
+    CoverImage,
     Node,
     NodeType,
     Note,
     Notebook,
+    NotebookSummary,
     Style,
     TreeNode,
     normalise_cover,
+    normalise_focus,
 )
 from notes_helper.core.tree import TreeCycleError
 
 _NOW: Final = "strftime('%Y-%m-%dT%H:%M:%SZ', 'now')"
+_NOTEBOOK_COLUMNS: Final = "id, name, cover, created_at, updated_at, cover_x, cover_y"  # Notebook
 _DEFAULT_STYLE: Final = Style()
 _NODE_COLUMNS: Final = (
     "id, note_id, parent_id, position, type, content, style, source_page, image_path"
@@ -82,24 +87,30 @@ class Repository:
 
     # Notebooks
 
-    def create_notebook(self, name: str, cover: str | None = None) -> Notebook:
-        """``cover``: None or "" for the default, "color:#rrggbb" or an image path."""
+    def create_notebook(
+        self,
+        name: str,
+        cover: str | None = None,
+        cover_focus: tuple[float, float] = CENTRE,
+    ) -> Notebook:
+        """``cover``: None or "" for the default, "color:#rrggbb" or a gallery file name.
+        ``cover_focus``: the part of the picture kept in view (see ``Notebook``)."""
+        x, y = normalise_focus(cover_focus)
         cur = self._conn.execute(
-            "INSERT INTO notebooks(name, cover) VALUES (?, ?)", (name, normalise_cover(cover))
+            "INSERT INTO notebooks(name, cover, cover_x, cover_y) VALUES (?, ?, ?, ?)",
+            (name, normalise_cover(cover), x, y),
         )
         return self._require_notebook(_lastrowid(cur))
 
     def get_notebook(self, notebook_id: int) -> Notebook | None:
         row = self._conn.execute(
-            "SELECT id, name, cover, created_at, updated_at FROM notebooks WHERE id = ?",
+            f"SELECT {_NOTEBOOK_COLUMNS} FROM notebooks WHERE id = ?",
             (notebook_id,),
         ).fetchone()
         return None if row is None else Notebook(*row)
 
     def list_notebooks(self) -> list[Notebook]:
-        rows = self._conn.execute(
-            "SELECT id, name, cover, created_at, updated_at FROM notebooks ORDER BY id"
-        )
+        rows = self._conn.execute(f"SELECT {_NOTEBOOK_COLUMNS} FROM notebooks ORDER BY id")
         return [Notebook(*row) for row in rows]
 
     def update_notebook(
@@ -108,15 +119,80 @@ class Repository:
         *,
         name: str | _Unset = UNSET,
         cover: str | _Unset | None = UNSET,
+        cover_focus: tuple[float, float] | _Unset = UNSET,
     ) -> Notebook:
         if not isinstance(cover, _Unset):
             cover = normalise_cover(cover)
-        self._update("notebooks", notebook_id, {"name": name, "cover": cover}, touch=True)
+        x: float | _Unset = UNSET
+        y: float | _Unset = UNSET
+        if not isinstance(cover_focus, _Unset):
+            x, y = normalise_focus(cover_focus)
+        changes = {"name": name, "cover": cover, "cover_x": x, "cover_y": y}
+        self._update("notebooks", notebook_id, changes, touch=True)
         return self._require_notebook(notebook_id)
 
     def delete_notebook(self, notebook_id: int) -> None:
-        """Delete the notebook with all its notes and their nodes."""
+        """Delete the notebook with all its notes and their nodes. Their files are not
+        touched: see ``notes_helper.db.files.delete_notebook()``."""
         self._delete("notebooks", notebook_id)
+
+    def notebook_summaries(self) -> list[NotebookSummary]:
+        """Every notebook with its number of notes and figures (image nodes), ordered by
+        id. ``last_changed`` is the latest ``updated_at`` of the notebook and its notes."""
+        rows = self._conn.execute(
+            "SELECT b.id, b.name, b.cover, b.created_at, b.updated_at, b.cover_x, b.cover_y,"
+            " (SELECT COUNT(*) FROM notes WHERE notebook_id = b.id),"
+            " (SELECT COUNT(*) FROM nodes JOIN notes ON notes.id = nodes.note_id"
+            "  WHERE notes.notebook_id = b.id AND nodes.type = 'image'),"
+            " MAX(b.updated_at,"
+            "     COALESCE((SELECT MAX(updated_at) FROM notes WHERE notebook_id = b.id), ''))"
+            " FROM notebooks AS b ORDER BY b.id"
+        )
+        return [
+            NotebookSummary(Notebook(*row[:7]), notes=row[7], figures=row[8], last_changed=row[9])
+            for row in rows
+        ]
+
+    # Cover gallery
+
+    def add_cover_image(self, file_name: str, content_hash: str) -> CoverImage:
+        self._conn.execute(
+            "INSERT INTO cover_images(file_name, content_hash) VALUES (?, ?)",
+            (file_name, content_hash),
+        )
+        image = self.get_cover_image(file_name)
+        assert image is not None
+        return image
+
+    def get_cover_image(self, file_name: str) -> CoverImage | None:
+        row = self._conn.execute(
+            "SELECT file_name, content_hash, added_at FROM cover_images WHERE file_name = ?",
+            (file_name,),
+        ).fetchone()
+        return None if row is None else CoverImage(*row)
+
+    def find_cover_image(self, content_hash: str) -> CoverImage | None:
+        """The gallery photo uploaded from a file with this content, if any."""
+        row = self._conn.execute(
+            "SELECT file_name, content_hash, added_at FROM cover_images WHERE content_hash = ?",
+            (content_hash,),
+        ).fetchone()
+        return None if row is None else CoverImage(*row)
+
+    def list_cover_images(self) -> list[CoverImage]:
+        """Every gallery photo, newest first."""
+        rows = self._conn.execute(
+            "SELECT file_name, content_hash, added_at FROM cover_images"
+            " ORDER BY added_at DESC, id DESC"
+        )
+        return [CoverImage(*row) for row in rows]
+
+    def delete_cover_image(self, file_name: str) -> None:
+        """Take a photo out of the gallery. Notebooks that used it go back to no cover
+        (a trigger does it). The file itself is not touched."""
+        cur = self._conn.execute("DELETE FROM cover_images WHERE file_name = ?", (file_name,))
+        if cur.rowcount == 0:
+            raise NotFoundError(f"no cover image {file_name!r}")
 
     # Notes
 

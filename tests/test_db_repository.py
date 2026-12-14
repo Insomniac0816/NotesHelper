@@ -377,3 +377,23 @@ def test_image_path_kept_when_type_stays_image(repo: Repository, note_id: int) -
     image = repo.add_node(note_id, NodeType.IMAGE, "", image_path="images/a.png")
     assert repo.update_node(image.id, type=NodeType.IMAGE).image_path == "images/a.png"
     assert repo.update_node(image.id, content="Caption").image_path == "images/a.png"
+
+
+def test_cover_focus_defaults_to_centre_and_round_trips(repo: Repository) -> None:
+    book = repo.create_notebook("A", "a.jpg")
+    assert book.cover_focus == (0.5, 0.5)
+    moved = repo.update_notebook(book.id, cover_focus=(0.25, 0.0))
+    assert moved.cover_focus == (0.25, 0.0) and moved.cover == "a.jpg"
+    assert repo.update_notebook(book.id, name="B").cover_focus == (0.25, 0.0)
+    [summary] = repo.notebook_summaries()
+    assert summary.notebook.cover_focus == (0.25, 0.0)
+    made = repo.create_notebook("C", "a.jpg", (0.1, 0.9))
+    assert [b.cover_focus for b in repo.list_notebooks()] == [(0.25, 0.0), (0.1, 0.9)]
+    assert made.cover_focus == (0.1, 0.9)
+
+
+def test_cover_focus_is_kept_inside_the_picture(repo: Repository) -> None:
+    book = repo.create_notebook("A", cover_focus=(-1.0, 3.0))
+    assert book.cover_focus == (0.0, 1.0)
+    with pytest.raises(sqlite3.IntegrityError):
+        repo._conn.execute("UPDATE notebooks SET cover_x = 1.5 WHERE id = ?", (book.id,))

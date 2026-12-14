@@ -89,7 +89,37 @@ ALTER TABLE nodes ADD COLUMN image_path TEXT
     CHECK (image_path IS NULL OR type = 'image');
 """
 
-MIGRATIONS: Final[tuple[str, ...]] = (_M0001_INITIAL, _M0002_IMAGE_PATH)
+# The cover gallery, shared by all notebooks. Each photo is a file in ``covers/`` (the
+# app's own scaled-down copy); ``notebooks.cover`` holds the file name of the one it uses.
+# Removing a photo puts every notebook that used it back to no cover.
+_M0003_COVER_IMAGES: Final = f"""
+CREATE TABLE cover_images (
+    id            INTEGER PRIMARY KEY,
+    file_name     TEXT NOT NULL UNIQUE,
+    content_hash  TEXT NOT NULL UNIQUE,
+    added_at      TEXT NOT NULL DEFAULT ({_NOW})
+);
+
+CREATE TRIGGER cover_images_delete AFTER DELETE ON cover_images BEGIN
+    UPDATE notebooks SET cover = NULL WHERE cover = old.file_name;
+END;
+"""
+
+# Which part of a cover picture shows when it is cropped to fill the card: a focus point,
+# 0..1 across and down the picture, kept as near the middle of the crop as the edges allow.
+_M0004_COVER_FOCUS: Final = """
+ALTER TABLE notebooks ADD COLUMN cover_x REAL NOT NULL DEFAULT 0.5
+    CHECK (cover_x BETWEEN 0 AND 1);
+ALTER TABLE notebooks ADD COLUMN cover_y REAL NOT NULL DEFAULT 0.5
+    CHECK (cover_y BETWEEN 0 AND 1);
+"""
+
+MIGRATIONS: Final[tuple[str, ...]] = (
+    _M0001_INITIAL,
+    _M0002_IMAGE_PATH,
+    _M0003_COVER_IMAGES,
+    _M0004_COVER_FOCUS,
+)
 
 
 class SchemaTooNewError(RuntimeError):

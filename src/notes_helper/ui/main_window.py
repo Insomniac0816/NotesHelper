@@ -2,25 +2,42 @@
 
 from __future__ import annotations
 
-from PySide6.QtCore import Slot
-from PySide6.QtGui import QCloseEvent, QDragEnterEvent, QDropEvent
-from PySide6.QtWidgets import QMainWindow, QStackedWidget, QWidget
+from typing import Final
+
+from PySide6.QtCore import Qt, Slot
+from PySide6.QtGui import QCloseEvent, QDragEnterEvent, QDropEvent, QShowEvent
+from PySide6.QtWidgets import (
+    QHBoxLayout,
+    QLabel,
+    QMainWindow,
+    QStackedWidget,
+    QVBoxLayout,
+    QWidget,
+)
 
 from notes_helper.importer.pipeline import ImportOutcome, save_draft
 from notes_helper.ui.library.import_screen import ImportScreen, pdf_from_mime
 from notes_helper.ui.library.import_worker import PendingImport, SaveFunction
+from notes_helper.ui.library.notebook_page import NotebookPage
+from notes_helper.ui.library.notebooks_screen import NotebooksScreen
 from notes_helper.ui.library.review_screen import ReviewScreen
+from notes_helper.ui.overlay import popup_open
+from notes_helper.ui.side_rail import NOTEBOOKS, SETTINGS, SideRail
 
 APP_TITLE = "Notes Helper"
+SETTINGS_PLACEHOLDER_TEXT: Final = "Settings arrive in a later version."
 
 
 class MainWindow(QMainWindow):
-    """The window. For now it shows the import screen, when given one, and the review
-    screen for each PDF it reads; the library, reader and editor screens are added in
-    later tasks.
+    """The window.
 
-    A file dropped anywhere on the window goes to the import screen, unless a review is
-    open.
+    With a ``notebooks_screen`` it shows the side rail and starts on the Notebooks screen.
+    Opening a notebook shows a stand-in notebook page (the reader, task 3.2, replaces it)
+    with Import PDF, which goes to the import screen with that notebook chosen. Without
+    one it shows only the import screen, when given one.
+
+    Each PDF read goes to a review screen. A PDF dropped anywhere on the window goes to the
+    import screen, unless a review or a pop-up is open.
     """
 
     def __init__(
@@ -29,32 +46,162 @@ class MainWindow(QMainWindow):
         parent: QWidget | None = None,
         *,
         save_fn: SaveFunction = save_draft,
+        notebooks_screen: NotebooksScreen | None = None,
     ) -> None:
         super().__init__(parent)
         self.setWindowTitle(APP_TITLE)
         self.setMinimumSize(960, 600)
         self.resize(1280, 800)
         self._import_screen = import_screen
+        self._notebooks = notebooks_screen
         self._review: ReviewScreen | None = None
         self._save_fn = save_fn
-        self._stack = QStackedWidget(self)
+        self._return_to: QWidget | None = None  # where Back on the import screen goes
+        self._shown = False
+        self._stack = QStackedWidget()
         self._stack.setObjectName("central")
-        self.setCentralWidget(self._stack)
+        self._rail: SideRail | None = None
+        self._notebook_page: NotebookPage | None = None
+        self._settings_page: QWidget | None = None
         self.setAcceptDrops(import_screen is not None)
+
+        if notebooks_screen is not None:
+            self._build_library(notebooks_screen)
+        else:
+            self.setCentralWidget(self._stack)
         if import_screen is not None:
             self._stack.addWidget(import_screen)
             import_screen.drafted.connect(self._open_review)
-        else:
+            if notebooks_screen is not None:
+                import_screen.set_back_visible(True)
+                import_screen.back_requested.connect(self._leave_import)
+                import_screen.imported.connect(self._on_imported)
+        elif notebooks_screen is None:
             self._stack.addWidget(QWidget())
+
+    def _build_library(self, notebooks: NotebooksScreen) -> None:
+        rail = SideRail()
+        rail.selected.connect(self._on_rail)
+        self._rail = rail
+        page = NotebookPage(notebooks.repo)
+        page.back_requested.connect(self.show_notebooks)
+        page.import_requested.connect(self.show_import)
+        self._notebook_page = page
+        settings = QWidget()
+        settings.setObjectName("settingsPlaceholder")
+        note = QLabel(SETTINGS_PLACEHOLDER_TEXT)
+        note.setProperty("role", "muted")
+        note.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        QVBoxLayout(settings).addWidget(note)
+        self._settings_page = settings
+        notebooks.open_requested.connect(self.open_notebook)
+        notebooks.library_changed.connect(self._on_library_changed)
+        for widget in (notebooks, page, settings):
+            self._stack.addWidget(widget)
+        central = QWidget()
+        row = QHBoxLayout(central)
+        row.setContentsMargins(0, 0, 0, 0)
+        row.setSpacing(0)
+        row.addWidget(rail)
+        row.addWidget(self._stack, 1)
+        self.setCentralWidget(central)
+        self._stack.setCurrentWidget(notebooks)
+
+    # Pages
 
     @property
     def import_screen(self) -> ImportScreen | None:
         return self._import_screen
 
     @property
+    def notebooks_screen(self) -> NotebooksScreen | None:
+        return self._notebooks
+
+    @property
+    def notebook_page(self) -> NotebookPage | None:
+        return self._notebook_page
+
+    @property
+    def side_rail(self) -> SideRail | None:
+        return self._rail
+
+    @property
     def review_screen(self) -> ReviewScreen | None:
         """The review open now, if any."""
         return self._review
+
+    def current_page(self) -> QWidget | None:
+        return self._stack.currentWidget()
+
+    @Slot()
+    def show_notebooks(self) -> None:
+        if self._notebooks is None:
+            return
+        self._notebooks.reload()
+        self._stack.setCurrentWidget(self._notebooks)
+        if self._rail is not None:
+            self._rail.set_current(NOTEBOOKS)
+        opened = self._notebook_page.notebook_id if self._notebook_page else None
+        card = self._notebooks.card(opened) if opened is not None else None
+        (card or self._notebooks.search).setFocus(Qt.FocusReason.OtherFocusReason)
+
+    @Slot(int)
+    def open_notebook(self, notebook_id: int) -> None:
+        page = self._notebook_page
+        if page is None:
+            return
+        if not page.show_notebook(notebook_id):
+            self.show_notebooks()
+            return
+        self._stack.setCurrentWidget(page)
+        if self._rail is not None:
+            self._rail.set_current(NOTEBOOKS)
+        page.import_button.setFocus(Qt.FocusReason.OtherFocusReason)
+
+    @Slot(int)
+    def show_import(self, notebook_id: int | None = None) -> None:
+        screen = self._import_screen
+        if screen is None:
+            return
+        current = self._stack.currentWidget()
+        if current is not screen:
+            self._return_to = current
+        if notebook_id is not None:
+            screen.select_notebook(notebook_id)
+        self._stack.setCurrentWidget(screen)
+        screen.choose_button.setFocus(Qt.FocusReason.OtherFocusReason)
+
+    @Slot()
+    def _leave_import(self) -> None:
+        back, self._return_to = self._return_to, None
+        page = self._notebook_page
+        if page is not None and back is page and page.notebook_id is not None:
+            self.open_notebook(page.notebook_id)
+        else:
+            self.show_notebooks()
+
+    @Slot(str)
+    def _on_rail(self, key: str) -> None:
+        if key == SETTINGS and self._settings_page is not None:
+            self._stack.setCurrentWidget(self._settings_page)
+        else:
+            self.show_notebooks()
+
+    @Slot()
+    def _on_library_changed(self) -> None:
+        if self._import_screen is not None and not self._import_screen.is_importing():
+            self._import_screen.refresh_notebooks()
+
+    @Slot(object)
+    def _on_imported(self, outcome: ImportOutcome) -> None:
+        if self._notebooks is not None:
+            self._notebooks.reload()
+        page = self._notebook_page
+        if page is not None:
+            page.show_notebook(outcome.note.notebook_id)
+            self._return_to = page
+
+    # Review
 
     @Slot(object)
     def _open_review(self, pending: PendingImport) -> None:
@@ -64,6 +211,8 @@ class MainWindow(QMainWindow):
         review.saved.connect(self._on_saved)
         review.closed.connect(self._on_review_closed)
         self._review = review
+        if self._rail is not None:
+            self._rail.setEnabled(False)  # finish or leave the review first
         self._stack.addWidget(review)
         self._stack.setCurrentWidget(review)
         review.save_button.setFocus()
@@ -82,31 +231,51 @@ class MainWindow(QMainWindow):
 
     def _close_review(self) -> None:
         review, self._review = self._review, None
+        if self._rail is not None:
+            self._rail.setEnabled(True)
         if self._import_screen is not None:
             self._stack.setCurrentWidget(self._import_screen)
         if review is not None:
             self._stack.removeWidget(review)
             review.deleteLater()
 
-    def dragEnterEvent(self, event: QDragEnterEvent) -> None:  # noqa: N802 (Qt name)
+    # Dropping a PDF
+
+    def _accepts_drop(self) -> bool:
         screen = self._import_screen
-        if (
+        return (
             screen is not None
             and self._review is None
             and not screen.is_importing()
-            and pdf_from_mime(event.mimeData())
-        ):
+            and not popup_open(self)
+        )
+
+    def dragEnterEvent(self, event: QDragEnterEvent) -> None:  # noqa: N802 (Qt name)
+        if self._accepts_drop() and pdf_from_mime(event.mimeData()):
             event.acceptProposedAction()
         else:
             event.ignore()
 
     def dropEvent(self, event: QDropEvent) -> None:  # noqa: N802 (Qt name)
         path = pdf_from_mime(event.mimeData())
-        if self._import_screen is None or self._review is not None or path is None:
+        screen = self._import_screen
+        if screen is None or not self._accepts_drop() or path is None:
             event.ignore()
             return
-        self._import_screen.set_pdf(path)
+        if self._notebooks is not None and self._stack.currentWidget() is not screen:
+            page = self._notebook_page
+            on_page = page is not None and self._stack.currentWidget() is page
+            self.show_import(page.notebook_id if on_page and page else None)
+        screen.set_pdf(path)
         event.acceptProposedAction()
+
+    def showEvent(self, event: QShowEvent) -> None:  # noqa: N802 (Qt name)
+        super().showEvent(event)
+        if not self._shown and self._notebooks is not None:
+            self._shown = True  # start on the first card, not on the rail
+            cards = self._notebooks.cards()
+            first = cards[0] if cards else self._notebooks.new_button
+            first.setFocus(Qt.FocusReason.OtherFocusReason)
 
     def closeEvent(self, event: QCloseEvent) -> None:  # noqa: N802 (Qt name)
         if self._import_screen is not None:

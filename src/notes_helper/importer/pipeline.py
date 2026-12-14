@@ -36,6 +36,7 @@ import pypdfium2 as pdfium
 import pypdfium2.raw as raw
 
 from notes_helper.core.model import Note
+from notes_helper.db.files import NOTES_DIR
 from notes_helper.db.repository import Repository
 from notes_helper.importer.build import DraftNode
 from notes_helper.importer.clean import clean
@@ -48,7 +49,6 @@ ImportProgress = Callable[[Stage, int, int], None]
 """``progress(stage, done, total)``: pages read so far, or nodes saved so far.
 ``read_pdf()`` reports reading, cleaning and building; ``save_draft()`` reports saving."""
 
-NOTES_DIR: Final = "notes"
 STAGING_DIR: Final = ".importing"
 SOURCE_PDF_NAME: Final = "source.pdf"
 IMAGES_DIR_NAME: Final = "images"

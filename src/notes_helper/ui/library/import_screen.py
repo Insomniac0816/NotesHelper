@@ -7,7 +7,7 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Final
 
-from PySide6.QtCore import QMimeData, Signal, Slot
+from PySide6.QtCore import QMimeData, QSize, Signal, Slot
 from PySide6.QtWidgets import (
     QComboBox,
     QFileDialog,
@@ -17,18 +17,21 @@ from PySide6.QtWidgets import (
     QLineEdit,
     QProgressBar,
     QPushButton,
+    QToolButton,
     QVBoxLayout,
     QWidget,
 )
 
 from notes_helper.db import Repository
 from notes_helper.importer.pipeline import ImportDraft, ImportOutcome, read_pdf
+from notes_helper.ui.icons import icon
 from notes_helper.ui.library.import_worker import (
     PendingImport,
     ReadFunction,
     WorkerRunner,
     read_task,
 )
+from notes_helper.ui.theme import current_tokens
 
 NEW_NOTEBOOK_LABEL: Final = "New notebook…"
 NOT_A_PDF_MESSAGE: Final = "Only PDF files can be imported. Choose a file that ends in .pdf."
@@ -101,6 +104,7 @@ class ImportScreen(QWidget):
 
     drafted = Signal(object)  # PendingImport, once the PDF is read
     imported = Signal(object)  # ImportOutcome, once the reviewed note is saved
+    back_requested = Signal()  # the Back button, shown only with set_back_visible()
 
     def __init__(
         self,
@@ -205,8 +209,20 @@ class ImportScreen(QWidget):
         body.addLayout(progress_layout)
         body.addWidget(self.status_label)
 
+        self.back_button = QToolButton()
+        self.back_button.setProperty("role", "iconRound")
+        self.back_button.setIcon(icon("back", current_tokens().text))
+        self.back_button.setIconSize(QSize(22, 22))
+        self.back_button.setFixedSize(48, 48)
+        self.back_button.setToolTip("Back")
+        self.back_button.setAccessibleName("Back")
+        self.back_button.clicked.connect(self.back_requested)
+        self.back_button.hide()
+
         outer = QVBoxLayout(self)
         outer.setContentsMargins(48, 48, 48, 48)
+        outer.setSpacing(16)
+        outer.addWidget(self.back_button)
         outer.addWidget(card)
         outer.addStretch()
 
@@ -226,6 +242,14 @@ class ImportScreen(QWidget):
 
     def is_importing(self) -> bool:
         return self._runner.busy
+
+    def set_back_visible(self, visible: bool) -> None:
+        self.back_button.setVisible(visible)
+
+    def select_notebook(self, notebook_id: int) -> None:
+        """Choose ``notebook_id`` as the notebook to import into (not during an import)."""
+        if not self.is_importing():
+            self.refresh_notebooks(select_id=notebook_id)
 
     def show_saved(self, outcome: ImportOutcome) -> None:
         """The reviewed note was saved: say so, and get ready for the next file."""
@@ -365,7 +389,12 @@ class ImportScreen(QWidget):
         busy = self.is_importing()
         new = self._selected_notebook_id() is None
         self.notebook_name.setVisible(new)
-        for widget in (self.choose_button, self.notebook_combo, self.notebook_name):
+        for widget in (
+            self.choose_button,
+            self.notebook_combo,
+            self.notebook_name,
+            self.back_button,
+        ):
             widget.setEnabled(not busy)
         ready = self._pdf is not None and self._chosen_notebook() is not None
         self.import_button.setEnabled(ready and not busy)
