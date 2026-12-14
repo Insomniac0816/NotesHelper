@@ -82,6 +82,7 @@ from notes_helper.ui.editor.toolbar import EditToolbar
 from notes_helper.ui.icons import icon
 from notes_helper.ui.overlay import ConfirmPopup, popup_open, show_popup
 from notes_helper.ui.page_view import PageImages
+from notes_helper.ui.reader.node_row import MOVE_DOWN_KEYS, MOVE_UP_KEYS
 from notes_helper.ui.reader.note_view import NoteView
 from notes_helper.ui.reader.page_preview import PagePreviewPopup
 from notes_helper.ui.reader.sidebar import ChapterSidebar, SidebarChapter, SidebarNote
@@ -444,6 +445,8 @@ class ReaderScreen(QWidget):
         self._bind(REDO_KEYS, self.redo, standard=QKeySequence.StandardKey.Redo)
         self._bind((), self.paste_picture, standard=QKeySequence.StandardKey.Paste)
         self._bind(MOVE_UNDER_KEYS, self._move_under_key)
+        self._bind(MOVE_UP_KEYS, self.move_up)
+        self._bind(MOVE_DOWN_KEYS, self.move_down)
         self._set_enabled(False)
 
     def _build_edit_bar(self) -> EditToolbar:
@@ -485,7 +488,7 @@ class ReaderScreen(QWidget):
     def _bind(
         self,
         keys: Sequence[str],
-        slot: Callable[[], None],
+        slot: Callable[[], object],
         *,
         standard: QKeySequence.StandardKey | None = None,
     ) -> None:
@@ -503,7 +506,7 @@ class ReaderScreen(QWidget):
         shortcut.activatedAmbiguously.connect(lambda s=slot: self._run_shortcut(s))
         self._shortcuts.append(shortcut)
 
-    def _run_shortcut(self, slot: Callable[[], None]) -> None:
+    def _run_shortcut(self, slot: Callable[[], object]) -> None:
         if not popup_open(self):
             slot()
 
@@ -1015,6 +1018,14 @@ class ReaderScreen(QWidget):
 
     def _move_under_key(self) -> None:
         self.move_under()
+
+    def move_up(self) -> bool:
+        """Ctrl/Cmd+Shift+Up, dragging's keyboard twin: the selection goes a place up
+        among its siblings, as one undo step."""
+        return self._on_selection(lambda e, ids: e.move_up(ids))
+
+    def move_down(self) -> bool:
+        return self._on_selection(lambda e, ids: e.move_down(ids))
 
     @Slot(object)
     def insert_node(self, node_type: NodeType) -> bool:

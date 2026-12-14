@@ -29,17 +29,37 @@ it. A rebuild keeps the selected nodes that are still there. With ``select_block
 shown below it are tinted with it as one block; what is selected, and what each toolbar
 action acts on, stays the same. When reading, the same setting draws the focus ring of a
 clicked row around its whole block, so a heading frames its subtopics.
+
+Dragging (task 4.5): a row's drag handle drags the row, or the whole selection if the row
+is selected. Over the top quarter of a row the drop goes before it, over the bottom
+quarter after it (and its block), and over the middle inside it, as its last child; a
+picture takes no children, so it splits in halves. Below an open node with children,
+"after" is its first child, where the line shows. Past the last row, the drop goes after
+the last top-level block. An accent line or ring (``DropIndicator``) shows the place;
+where ``drop_host`` refuses the drop, nothing shows and the cursor says no. Near the top
+or bottom edge the page scrolls. Letting go asks ``drop_host`` to move the nodes (one undo
+step); Escape, or anything that redraws the page, cancels with no change.
 """
 
 from __future__ import annotations
 
 import bisect
-from collections.abc import Callable, Iterator, Sequence
+import math
+from collections.abc import Callable, Collection, Iterator, Sequence
+from dataclasses import dataclass
 from pathlib import Path
-from typing import Final
+from typing import Final, Protocol
 
-from PySide6.QtCore import QPoint, QPointF, QRectF, Qt, QTimer, Signal, Slot
-from PySide6.QtGui import QColor, QFocusEvent, QPainter, QPaintEvent, QResizeEvent, QShowEvent
+from PySide6.QtCore import QPoint, QPointF, QRect, QRectF, Qt, QTimer, Signal, Slot
+from PySide6.QtGui import (
+    QColor,
+    QFocusEvent,
+    QPainter,
+    QPaintEvent,
+    QPen,
+    QResizeEvent,
+    QShowEvent,
+)
 from PySide6.QtWidgets import QFrame, QScrollArea, QSizePolicy, QVBoxLayout, QWidget
 
 from notes_helper.core.model import NodeType, TreeNode
@@ -51,6 +71,7 @@ from notes_helper.core.outline import (
 )
 from notes_helper.core.search import Match
 from notes_helper.core.selection import Selection
+from notes_helper.core.toolbar import DropPlace
 from notes_helper.ui.editor.inline_editor import EditorHost, InlineEditor
 from notes_helper.ui.reader.node_row import (
     GUTTER,
@@ -69,6 +90,95 @@ CARD_RADIUS: Final = 16
 CARD_PAD_Y: Final = 12
 CARD_PAD_RIGHT: Final = 14
 SAVE_SCROLL_MS: Final = 400
+DRAG_EDGE: Final = 48  # px from the top or bottom of the page where a drag scrolls it
+DRAG_SCROLL_MAX: Final = 24  # px per tick with the pointer at (or past) the edge
+DRAG_SCROLL_MS: Final = 16
+DROP_LINE_WIDTH: Final = 2.0
+DROP_DOT: Final = 3.0  # radius of the dot at the start of the drop line
+
+
+def drag_scroll_step(y: int, height: int) -> int:
+    """How far to scroll the page per tick while dragging at ``y`` (page coordinates in
+    view, 0 at the top): up (negative) near the top, down near the bottom, faster closer
+    to the edge or past it; 0 elsewhere."""
+    edge = min(DRAG_EDGE, height // 4)
+    if edge <= 0:
+        return 0
+    if y < edge:
+        return -math.ceil(DRAG_SCROLL_MAX * min((edge - y) / edge, 1.0))
+    if y > height - edge:
+        return math.ceil(DRAG_SCROLL_MAX * min((y - (height - edge)) / edge, 1.0))
+    return 0
+
+
+class DropHost(Protocol):
+    """What the view asks of the note being edited while a row is dragged."""
+
+    def can_drop(self, ids: Collection[int], target_id: int, place: DropPlace) -> bool: ...
+
+    def drop(self, ids: Collection[int], target_id: int, place: DropPlace) -> bool: ...
+
+
+@dataclass(frozen=True)
+class DropTarget:
+    """Where the dragged nodes would land, and whether the drop host allows it."""
+
+    node_id: int
+    place: DropPlace
+    allowed: bool
+
+
+class DropIndicator(QWidget):
+    """Over the page while dragging: an accent line where the nodes would go before or
+    after a node, or an accent ring round the node they would go inside."""
+
+    def __init__(self, parent: QWidget) -> None:
+        super().__init__(parent)
+        self.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents)
+        self._ring = False
+        self.hide()
+
+    @property
+    def ring(self) -> bool:
+        return self._ring
+
+    def show_line(self, left: int, right: int, y: int) -> None:
+        pad = math.ceil(DROP_DOT + DROP_LINE_WIDTH)
+        self._show(QRect(left - pad, y - pad, right - left + 2 * pad, 2 * pad), ring=False)
+
+    def show_ring(self, rect: QRect) -> None:
+        self._show(rect.adjusted(-2, -2, 2, 2), ring=True)
+
+    def _show(self, geometry: QRect, *, ring: bool) -> None:
+        self._ring = ring
+        self.setGeometry(geometry)
+        self.raise_()
+        self.show()
+        self.update()
+
+    def paintEvent(self, event: QPaintEvent) -> None:  # noqa: N802 (Qt name)
+        accent = QColor(current_tokens().accent)
+        painter = QPainter(self)
+        try:
+            painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+            if self._ring:
+                painter.setPen(QPen(accent, DROP_LINE_WIDTH))
+                painter.setBrush(Qt.BrushStyle.NoBrush)
+                inset = DROP_LINE_WIDTH / 2
+                painter.drawRoundedRect(
+                    QRectF(self.rect()).adjusted(inset, inset, -inset, -inset), 9, 9
+                )
+                return
+            pad = math.ceil(DROP_DOT + DROP_LINE_WIDTH)
+            y = self.height() / 2
+            pen = QPen(accent, DROP_LINE_WIDTH)
+            pen.setCapStyle(Qt.PenCapStyle.RoundCap)
+            painter.setPen(pen)
+            painter.drawLine(QPointF(pad + DROP_DOT, y), QPointF(self.width() - pad, y))
+            painter.setBrush(Qt.BrushStyle.NoBrush)
+            painter.drawEllipse(QPointF(pad, y), DROP_DOT, DROP_DOT)
+        finally:
+            painter.end()
 
 
 class Card(QWidget):
@@ -149,6 +259,15 @@ class NoteView(QScrollArea):
         self.editor_host: EditorHost | None = None
         self._changed: frozenset[int] = frozenset()
         self._marked: set[int] = set()  # rows showing the changed mark
+        self.drop_host: DropHost | None = None
+        self._drag_source: NodeRow | None = None  # the row whose handle is being dragged
+        self._drag_ids: tuple[int, ...] = ()
+        self._drag_pos = QPoint()  # the pointer, global
+        self._drop: DropTarget | None = None
+        self._indicator = DropIndicator(self.viewport())
+        self._drag_timer = QTimer(self)
+        self._drag_timer.setInterval(DRAG_SCROLL_MS)
+        self._drag_timer.timeout.connect(self._drag_scroll)
         self._save_timer = QTimer(self)
         self._save_timer.setSingleShot(True)
         self._save_timer.setInterval(SAVE_SCROLL_MS)
@@ -173,6 +292,7 @@ class NoteView(QScrollArea):
         if image_path is not None:
             self._image_path = image_path
         self._forest = forest
+        self._end_drag()
         self._release_editor()
         self._rows, self._by_id, self._cards, self._parent_of = [], {}, {}, {}
         self._chapter_rows: list[NodeRow] = []
@@ -886,6 +1006,165 @@ class NoteView(QScrollArea):
         if row is not None:
             self.focus_row(row)
 
+    # Dragging (task 4.5)
+
+    @property
+    def dragging(self) -> bool:
+        return self._drag_source is not None
+
+    @property
+    def drag_ids(self) -> tuple[int, ...]:
+        """The nodes being dragged, in reading order."""
+        return self._drag_ids
+
+    @property
+    def drop_target(self) -> DropTarget | None:
+        """Where letting go now would drop, or None (no place under the pointer)."""
+        return self._drop
+
+    @property
+    def drop_indicator(self) -> DropIndicator:
+        return self._indicator
+
+    def grab_row(self, row: NodeRow) -> None:
+        """RowHost: the handle was pressed. Text editing stops; a row not in the selection
+        becomes the selection, and a selected row keeps the whole selection to drag."""
+        if not self._editing:
+            return
+        self._release_editor()
+        self.focus_row(row)
+
+    def drag_row(self, row: NodeRow, pos: QPointF) -> None:
+        """RowHost: the first call starts the drag, carrying the selection if the row is
+        in it, else the row alone."""
+        if self._drag_source is None:
+            if not self._editing or self.drop_host is None or row not in self._rows:
+                row.end_drag()
+                return
+            self._drag_source = row
+            selected = row.node_id in self._selection
+            self._drag_ids = self.selected_ids if selected else (row.node_id,)
+            self._drag_timer.start()
+        elif row is not self._drag_source:
+            return
+        self._drag_pos = pos.toPoint()
+        self._update_drop()
+
+    def drop_row(self, row: NodeRow, pos: QPointF) -> None:
+        """RowHost: let go. An allowed drop moves the nodes, as one undo step; anything
+        else changes nothing."""
+        if row is not self._drag_source:
+            return
+        self._drag_pos = pos.toPoint()
+        self._update_drop()
+        drop, ids, host = self._drop, self._drag_ids, self.drop_host
+        self._end_drag()
+        if drop is not None and drop.allowed and host is not None:
+            host.drop(ids, drop.node_id, drop.place)
+
+    def cancel_drag(self) -> bool:
+        """RowHost: Escape stops the drag with no change."""
+        if self._drag_source is None:
+            return False
+        self._end_drag()
+        return True
+
+    def _end_drag(self) -> None:
+        source = self._drag_source
+        self._drag_source, self._drag_ids, self._drop = None, (), None
+        self._drag_timer.stop()
+        self._indicator.hide()
+        if source is not None:
+            source.end_drag()
+
+    def _update_drop(self) -> None:
+        source, host = self._drag_source, self.drop_host
+        if source is None:
+            return
+        spot = self._drop_at(self.viewport().mapFromGlobal(self._drag_pos))
+        if spot is None or host is None:
+            self._drop = None
+        else:
+            self._drop = DropTarget(*spot, host.can_drop(self._drag_ids, *spot))
+        self._show_drop()
+        source.set_drag_cursor(self._drop is not None and self._drop.allowed)
+
+    def _drop_at(self, point: QPoint) -> tuple[int, DropPlace] | None:
+        """The node and place a drop at ``point`` (viewport coordinates) is aimed at."""
+        viewport = self.viewport()
+        if not 0 <= point.x() < viewport.width():
+            return None
+        y = min(max(point.y(), 0), viewport.height() - 1)
+        spans = [(row.mapTo(viewport, QPoint(0, 0)).y(), row) for row in self.visible_rows()]
+        if not spans:
+            return None
+        last_top, last = spans[-1]
+        if y >= last_top + last.height():
+            return self._root(last.node_id), DropPlace.AFTER
+        index = next(i for i, (top, row) in enumerate(spans) if y < top + row.height())
+        top, row = spans[index]
+        if y < top and index > 0:  # in a gap between cards: the nearer row
+            above_top, above = spans[index - 1]
+            if y - (above_top + above.height()) < top - y:
+                top, row = above_top, above
+        part = min(max((y - top) / max(row.height(), 1), 0.0), 1.0)
+        if isinstance(row, ImageRow):
+            place = DropPlace.BEFORE if part < 0.5 else DropPlace.AFTER
+        elif part < 0.25:
+            place = DropPlace.BEFORE
+        elif part > 0.75:
+            place = DropPlace.AFTER
+        else:
+            place = DropPlace.INSIDE
+        if place is DropPlace.AFTER and row.has_children and not row.collapsed:
+            return row.item.children[0].node.id, DropPlace.BEFORE
+        return row.node_id, place
+
+    def _root(self, node_id: int) -> int:
+        parent = self._parent_of.get(node_id)
+        while parent is not None:
+            node_id, parent = parent, self._parent_of.get(parent)
+        return node_id
+
+    def _block_end(self, row: NodeRow) -> NodeRow:
+        """The last row shown in the row's block: the row, or its last descendant shown."""
+        shown = self.visible_rows()
+        end = row
+        for later in shown[shown.index(row) + 1 :]:
+            if row.node_id not in self._ancestors(later.node_id):
+                break
+            end = later
+        return end
+
+    def _show_drop(self) -> None:
+        drop, indicator = self._drop, self._indicator
+        if drop is None or not drop.allowed:
+            indicator.hide()
+            return
+        viewport = self.viewport()
+        row = self._by_id[drop.node_id]
+        origin = row.mapTo(viewport, QPoint(0, 0))
+        outline = row.outline_rect().translated(QPointF(origin)).toRect()
+        if drop.place is DropPlace.INSIDE:
+            indicator.show_ring(outline)
+            return
+        if drop.place is DropPlace.BEFORE:
+            y = origin.y()
+        else:
+            end = self._block_end(row)
+            y = end.mapTo(viewport, QPoint(0, end.height())).y()
+        indicator.show_line(outline.left(), outline.right(), y)
+
+    @Slot()
+    def _drag_scroll(self) -> None:
+        if self._drag_source is None:
+            return
+        y = self.viewport().mapFromGlobal(self._drag_pos).y()
+        step = drag_scroll_step(y, self.viewport().height())
+        if step:
+            bar = self.verticalScrollBar()
+            bar.setValue(bar.value() + step)  # the drop target follows in _on_scrolled
+
     # Scrolling
 
     def row_y(self, row: NodeRow) -> int:
@@ -944,6 +1223,8 @@ class NoteView(QScrollArea):
     @Slot(int)
     def _on_scrolled(self, value: int) -> None:
         self._save_timer.start()
+        if self._drag_source is not None:
+            self._update_drop()
         # The chapter reading now: the last one starting above the top of the page (a
         # little below it counts). At the very end, where a short last chapter can never
         # reach the top, the last one in view.

@@ -8,7 +8,7 @@ from pathlib import Path
 import pytest
 
 from notes_helper.core import toolbar
-from notes_helper.core.history import EditSession
+from notes_helper.core.history import EditSession, Move
 from notes_helper.core.model import Node, NodeType, Style
 from notes_helper.core.tree import Tree, TreeError
 
@@ -239,3 +239,93 @@ def test_move_under_refuses_a_parent_that_is_not_a_target() -> None:
     assert toolbar.move_under(tree, [3], 6) == []  # under a picture
     assert toolbar.move_under(tree, [3], 99) == []
     assert toolbar.move_under(tree, [], 1) == []
+
+
+# Drag to reorder (task 4.5)
+
+BEFORE, AFTER, INSIDE = toolbar.DropPlace.BEFORE, toolbar.DropPlace.AFTER, toolbar.DropPlace.INSIDE
+
+
+def _kids(tree: Tree, parent: int | None) -> list[int]:
+    return [n.id for n in tree.children(parent)]
+
+
+def test_drop_before_after_and_inside_carry_the_subtree() -> None:
+    tree = _tree()
+    assert toolbar.drop_spot(tree, [5], 2, BEFORE) == (1, 0)
+    assert toolbar.drop_spot(tree, [2], 5, AFTER) == (1, 1)
+    assert toolbar.drop_spot(tree, [6], 2, INSIDE) == (2, 2)
+
+    session = _session()
+    session.push_all("Move", toolbar.drop(session.tree, [2], 6, AFTER))
+    assert _kids(session.tree, None) == [1, 6, 2]
+    assert _kids(session.tree, 2) == [3, 4]  # the subtree came along
+
+    session = _session()
+    session.push_all("Move", toolbar.drop(session.tree, [6], 3, BEFORE))
+    assert _kids(session.tree, 2) == [6, 3, 4]
+
+
+def test_a_dragged_selection_lands_in_reading_order_as_one_undo_step() -> None:
+    session = _session()
+    # Picked out of order, 4 inside selected 2: 2 carries 4, then 6 follows.
+    commands = toolbar.drop(session.tree, [6, 4, 2], 5, AFTER)
+    assert len(commands) == 1
+    session.push_all("Move", commands)
+    assert _kids(session.tree, 1) == [5, 2, 6]
+    assert _kids(session.tree, 2) == [3, 4]
+    assert session.history.undo_label == "Move"
+    session.history.undo()
+    assert session.tree == _tree()
+
+
+def test_invalid_drops_are_refused_with_no_change() -> None:
+    tree = _tree()
+    assert toolbar.drop(tree, [2], 2, INSIDE) == []  # onto itself
+    assert toolbar.drop(tree, [1], 3, BEFORE) == []  # into its own subtree
+    assert toolbar.drop(tree, [1], 4, INSIDE) == []
+    assert toolbar.drop(tree, [3], 6, INSIDE) == []  # under a picture
+    assert toolbar.drop(tree, [3], 99, BEFORE) == []  # gone
+    assert toolbar.drop(tree, [], 3, BEFORE) == []  # nothing to move
+    # Where it already is: before the next sibling, after the one above, last child.
+    assert toolbar.drop(tree, [3], 4, BEFORE) == []
+    assert toolbar.drop(tree, [4], 3, AFTER) == []
+    assert toolbar.drop(tree, [4], 2, INSIDE) == []
+    assert toolbar.drop(tree, [3, 4], 2, INSIDE) == []
+
+
+def test_drop_under_a_picture_child_is_refused() -> None:
+    tree = Tree([*_tree().nodes(), _node(7, 6, 0)])
+    assert toolbar.drop(tree, [3], 7, BEFORE) == []
+    assert toolbar.drop(tree, [7], 3, BEFORE) != []  # out from under it is fine
+
+
+def test_move_up_and_down_swap_with_a_sibling() -> None:
+    session = _session()
+    session.push_all("Move down", toolbar.move_down(session.tree, [3]))
+    assert _kids(session.tree, 2) == [4, 3]
+    session.push_all("Move up", toolbar.move_up(session.tree, [3]))
+    assert _kids(session.tree, 2) == [3, 4]
+    # Blocks move with their subtree; the first sibling cannot go up.
+    session.push_all("Move up", toolbar.move_up(session.tree, [5]))
+    assert _kids(session.tree, 1) == [5, 2]
+    assert _kids(session.tree, 2) == [3, 4]
+    assert toolbar.move_up(session.tree, [5]) == []
+    assert toolbar.move_down(session.tree, [6]) == []
+    assert toolbar.move_up(session.tree, []) == []
+
+
+def test_move_up_a_selection_is_one_step_and_stops_as_a_group() -> None:
+    tree = Tree([_node(i, None, i) for i in range(5)])
+    session = EditSession(tree, title="T", note_id=1)
+    session.push_all("Move up", toolbar.move_up(session.tree, [2, 4]))
+    assert _kids(session.tree, None) == [0, 2, 1, 4, 3]
+    session.push_all("Move up", toolbar.move_up(session.tree, [2, 4]))
+    assert _kids(session.tree, None) == [2, 0, 4, 1, 3]
+    # 2 is first, so it stays, and 0 right below it stays too; the same going down.
+    assert toolbar.move_up(session.tree, [2, 0]) == []
+    assert toolbar.move_down(session.tree, [1, 3]) == []
+    assert toolbar.move_up(session.tree, [2, 1]) == [Move(1, None, 2, label="Move up")]
+    session.history.undo()
+    session.history.undo()
+    assert session.tree == tree

@@ -31,7 +31,7 @@
 - [x] 4.2 Toolbar: block type, size, colour, indent, outdent, insert, delete.
 - [x] 4.3 Multi-select (Shift and Ctrl/Cmd click).
 - [x] 4.4 "Move under..." to link selected nodes to a parent.
-- [ ] 4.5 Drag to reorder and re-parent, with a drop indicator.
+- [x] 4.5 Drag to reorder and re-parent, with a drop indicator.
 - [ ] 4.6 Blank notes: write a note from scratch, with no PDF.
       *Check: a saved blank note survives a restart; Cancel on an untouched one leaves nothing.*
 

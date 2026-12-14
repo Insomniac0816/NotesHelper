@@ -79,6 +79,14 @@ def is_redo(event: QKeyEvent) -> bool:
     return event.key() == Qt.Key.Key_Z and mods == ctrl | shift
 
 
+def is_move_key(event: QKeyEvent) -> bool:
+    """Ctrl/Cmd+Shift+Up or Down: move the node up or down (task 4.5)."""
+    ctrl = Qt.KeyboardModifier.ControlModifier
+    shift = Qt.KeyboardModifier.ShiftModifier
+    mods = event.modifiers() & ~Qt.KeyboardModifier.KeypadModifier
+    return event.key() in (Qt.Key.Key_Up, Qt.Key.Key_Down) and mods == ctrl | shift
+
+
 class InlineEditor(QTextEdit):
     def __init__(self, host: EditorHost, parent: QWidget | None = None) -> None:
         super().__init__(parent)
@@ -208,13 +216,15 @@ class InlineEditor(QTextEdit):
 
     def event(self, event: QEvent) -> bool:
         # Claim the note's own keys before window shortcuts (or the text box) see them.
-        if (
-            event.type() == QEvent.Type.ShortcutOverride
-            and isinstance(event, QKeyEvent)
-            and (any(event.matches(key) for key in _NOTE_KEYS) or is_redo(event))
-        ):
-            event.accept()
-            return True
+        if event.type() == QEvent.Type.ShortcutOverride and isinstance(event, QKeyEvent):
+            if any(event.matches(key) for key in _NOTE_KEYS) or is_redo(event):
+                event.accept()
+                return True
+            if is_move_key(event):
+                # Moving the node beats the text box's own use (on macOS, Cmd+Shift+Up
+                # selects to the top): the window's shortcut gets it.
+                event.ignore()
+                return False
         return super().event(event)
 
     def keyPressEvent(self, event: QKeyEvent) -> None:  # noqa: N802 (Qt name)

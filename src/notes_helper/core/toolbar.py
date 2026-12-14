@@ -9,6 +9,11 @@ outdent, delete), are skipped.
 "Move under..." (task 4.4) offers ``move_targets``: every node the selection could move
 under without going under itself, searchable with ``filter_targets``.
 
+Dragging (task 4.5) drops the selection before, after or inside a node (``drop``); a
+drop onto or into the selection, under a picture, or that changes nothing is refused
+with no command. ``move_up`` and ``move_down`` are its keyboard alternative: each
+selected block swaps places with the sibling above or below it.
+
 Pictures pasted or picked while editing are files in the note's ``images`` folder.
 ``PastedPictures`` keeps their bytes and makes each file exist exactly while a node in
 the edited tree shows it: undo removes it, redo writes it back, Cancel removes every one
@@ -20,6 +25,7 @@ from __future__ import annotations
 import uuid
 from collections.abc import Collection, Iterable
 from dataclasses import dataclass, replace
+from enum import StrEnum
 from pathlib import Path, PurePosixPath
 from typing import Final
 
@@ -29,13 +35,14 @@ from notes_helper.core.history import (
     DropBlock,
     Indent,
     Insert,
+    Move,
     MoveMany,
     Outdent,
     RemoveLine,
     SetStyle,
 )
 from notes_helper.core.model import Node, NodeType, Style
-from notes_helper.core.tree import Tree
+from notes_helper.core.tree import Tree, move_many
 
 # Toolbar choices: (stored value, label). None is the default for the node's type.
 BLOCK_TYPES: Final[tuple[tuple[NodeType, str], ...]] = (
@@ -168,6 +175,80 @@ def move_under(tree: Tree, ids: Collection[int], parent_id: int) -> list[Command
     if parent_id not in {t.node_id for t in move_targets(tree, ids)}:
         return []
     return [MoveMany(tuple(outermost(tree, ids)), parent_id, label="Move under")]
+
+
+class DropPlace(StrEnum):
+    """Where a dragged selection lands, next to the node it is dropped on."""
+
+    BEFORE = "before"  # a sibling just above it
+    AFTER = "after"  # a sibling just below it (and its subtree)
+    INSIDE = "inside"  # its last child
+
+
+def drop_spot(
+    tree: Tree, ids: Collection[int], target_id: int, place: DropPlace
+) -> tuple[int | None, int] | None:
+    """Where dropping the selection on ``target_id`` puts it: (parent, index among the
+    parent's children once moved). None if the drop is refused: nothing to move, the
+    target is gone or inside the selection (a node never goes under itself), the new
+    parent is a picture, or the selection would end up where it already is."""
+    tops = outermost(tree, ids)
+    if not tops or target_id not in tree:
+        return None
+    moving = {n.id for i in tops for n in tree.subtree(i)}
+    if target_id in moving:
+        return None
+    parent_id = target_id if place is DropPlace.INSIDE else tree[target_id].parent_id
+    if parent_id is not None and tree[parent_id].type is NodeType.IMAGE:
+        return None
+    siblings = [n.id for n in tree.children(parent_id) if n.id not in moving]
+    if place is DropPlace.INSIDE:
+        index = len(siblings)
+    else:
+        index = siblings.index(target_id) + int(place is DropPlace.AFTER)
+    if move_many(tree, tops, parent_id, index) == tree:
+        return None
+    return parent_id, index
+
+
+def drop(tree: Tree, ids: Collection[int], target_id: int, place: DropPlace) -> list[Command]:
+    """Move the selection, each node with its subtree and in reading order, to where it
+    was dropped, as one command; nothing if the drop is refused (see ``drop_spot``)."""
+    spot = drop_spot(tree, ids, target_id, place)
+    if spot is None:
+        return []
+    return [MoveMany(tuple(outermost(tree, ids)), *spot, label="Move")]
+
+
+def move_up(tree: Tree, ids: Collection[int]) -> list[Command]:
+    """Each selected block swaps places with its sibling above. A block already first
+    among its siblings stays, and so does one right below a selected block that stays."""
+    return _shift(tree, ids, -1)
+
+
+def move_down(tree: Tree, ids: Collection[int]) -> list[Command]:
+    """``move_up`` the other way."""
+    return _shift(tree, ids, 1)
+
+
+def _shift(tree: Tree, ids: Collection[int], step: int) -> list[Command]:
+    tops = outermost(tree, ids)
+    # The block nearest the edge it moves towards goes first, making room for the next.
+    order = tops if step < 0 else tops[::-1]
+    label = "Move up" if step < 0 else "Move down"
+    commands: list[Command] = []
+    stuck: set[int] = set()
+    for node_id in order:
+        parent_id = tree[node_id].parent_id
+        siblings = [n.id for n in tree.children(parent_id)]
+        index = siblings.index(node_id) + step
+        if not 0 <= index < len(siblings) or siblings[index] in stuck:
+            stuck.add(node_id)
+            continue
+        command = Move(node_id, parent_id, index, label=label)
+        tree = command.apply(tree)
+        commands.append(command)
+    return commands
 
 
 def new_node(

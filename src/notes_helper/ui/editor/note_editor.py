@@ -9,6 +9,9 @@ find again and, after a rename, show the new title.
 Autosave writes a draft ``AUTOSAVE_MS`` after the last change, and at once when the note
 is left without Save or Cancel. A draft is how an edit survives a crash; Save and Cancel
 remove it.
+
+It is also the view's drop host (task 4.5): a dragged selection lands where it is dropped
+as one undo step, and Ctrl/Cmd+Shift+Up/Down move it a place up or down.
 """
 
 from __future__ import annotations
@@ -70,6 +73,7 @@ class NoteEditor(QObject):
         self._autosave.setInterval(autosave_ms)
         self._autosave.timeout.connect(self.autosave_now)
         view.editor_host = self
+        view.drop_host = self
         view.set_changed_ids(self.session.summary().marked)
 
     # State
@@ -127,6 +131,8 @@ class NoteEditor(QObject):
         self._view.set_changed_ids(frozenset())
         if self._view.editor_host is self:
             self._view.editor_host = None
+        if self._view.drop_host is self:
+            self._view.drop_host = None
 
     # Edits
 
@@ -333,13 +339,52 @@ class NoteEditor(QObject):
         keyboard carries on from there."""
         if not self.push_all("Move under", toolbar.move_under(self.tree, ids, parent_id)):
             return False
-        moved = toolbar.outermost(self.tree, ids)
-        if moved:
-            self._view.reveal(moved[0])
-            row = self._view.row(moved[0])
-            if row is not None:
-                self._view.focus_row(row)  # selected already: the selection stays
+        self._focus_moved(ids)
         return True
+
+    def can_drop(self, ids: Collection[int], target_id: int, place: toolbar.DropPlace) -> bool:
+        """DropHost: True if dropping the selection there would move it."""
+        return toolbar.drop_spot(self.tree, ids, target_id, place) is not None
+
+    def drop(self, ids: Collection[int], target_id: int, place: toolbar.DropPlace) -> bool:
+        """DropHost: move the dragged selection where it was dropped, as one undo step,
+        then focus it as ``move_under`` does. False (no change) if the drop is refused."""
+        if not self.push_all("Move", toolbar.drop(self.tree, ids, target_id, place)):
+            return False
+        self._focus_moved(ids)
+        return True
+
+    def move_up(self, ids: Collection[int]) -> bool:
+        """Each selected block swaps with the sibling above, as one undo step."""
+        return self._shift("Move up", toolbar.move_up(self.tree, ids), ids)
+
+    def move_down(self, ids: Collection[int]) -> bool:
+        return self._shift("Move down", toolbar.move_down(self.tree, ids), ids)
+
+    def _shift(self, label: str, commands: list[Command], ids: Collection[int]) -> bool:
+        """Typing in a selected row goes on there; otherwise the row that had the focus
+        keeps it, so the keys can be pressed again and again."""
+        current = self._view.current_row
+        keep = current.node_id if current is not None and current.node_id in ids else None
+        focus = self._focus(ids)
+        if not self.push_all(label, commands, focus=focus):
+            return False
+        if focus is None:
+            self._focus_moved(ids, prefer=keep)
+        return True
+
+    def _focus_moved(self, ids: Collection[int], *, prefer: int | None = None) -> None:
+        """After a move the page was drawn again: show the moved nodes (a collapsed new
+        parent opens) and focus ``prefer`` or the first of them, keeping the selection,
+        so the keyboard carries on from there."""
+        moved = toolbar.outermost(self.tree, ids)
+        node_id = prefer if prefer in self.tree else (moved[0] if moved else None)
+        if node_id is None:
+            return
+        self._view.reveal(node_id)
+        row = self._view.row(node_id)
+        if row is not None:
+            self._view.focus_row(row)  # selected already: the selection stays
 
     def remove_lines(self, ids: Collection[int]) -> bool:
         return self.push_all("Remove line", toolbar.remove_lines(self.tree, ids))

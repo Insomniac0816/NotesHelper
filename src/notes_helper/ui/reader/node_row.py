@@ -20,6 +20,10 @@ place: an inline editor then covers the text, which the row stops painting. A ba
 the outline's left edge marks a node that differs from the saved note (or, collapsed,
 hides one that does).
 
+Pressing the drag handle and moving past the system's drag distance drags the node, or
+the whole selection if the row is selected (task 4.5): the row keeps the mouse while the
+view shows where it would land, and Escape cancels.
+
 A selected row is tinted. With the "select whole blocks" setting (on by default), the
 rows under a selected node share its tint as one band (``set_band``), from the selected
 row's left edge down to its last row shown, so the student sees the subtree a move will
@@ -37,11 +41,13 @@ from typing import Final, Protocol
 from PySide6.QtCore import QPointF, QRectF, QSize, Qt
 from PySide6.QtGui import (
     QColor,
+    QCursor,
     QFocusEvent,
     QFont,
     QFontMetricsF,
     QImageReader,
     QKeyEvent,
+    QKeySequence,
     QMouseEvent,
     QPainter,
     QPainterPath,
@@ -52,7 +58,7 @@ from PySide6.QtGui import (
     QTextLayout,
     QTextOption,
 )
-from PySide6.QtWidgets import QSizePolicy, QWidget
+from PySide6.QtWidgets import QApplication, QSizePolicy, QWidget
 
 from notes_helper.core.model import Node, TreeNode
 from notes_helper.core.toolbar import size_scale
@@ -68,6 +74,8 @@ LEADING: Final = 0.3  # extra space between lines of text, times the font size
 MATCH_BAR_WIDTH: Final = 3.0  # the accent bar left of the row holding the current match
 HANDLE_SPACE: Final = 16  # edit mode: room left of the chevron for the drag handle
 EDIT_PAD_X: Final = 10  # edit mode: between the dashed outline and the text
+MOVE_UP_KEYS: Final = ("Ctrl+Shift+Up",)  # Cmd on macOS: the drag handle's keyboard twin
+MOVE_DOWN_KEYS: Final = ("Ctrl+Shift+Down",)
 EDIT_PAD_Y: Final = 5  # edit mode: extra room above and below the text
 CHANGED_BAR_WIDTH: Final = 3.0  # edit mode: the bar marking a node changed since Save
 BAND_OVERRUN: Final = 12.0  # edit mode: how far a block band runs past a row edge it joins at
@@ -161,6 +169,26 @@ class RowHost(Protocol):
     def focus_changed(self, row: NodeRow) -> None:
         """The row gained or lost the keyboard focus."""
 
+    def grab_row(self, row: NodeRow) -> None:
+        """Edit mode: the drag handle was pressed. Nothing moves yet."""
+
+    def drag_row(self, row: NodeRow, pos: QPointF) -> None:
+        """The handle was dragged to ``pos`` (global): show where the drop would go."""
+
+    def drop_row(self, row: NodeRow, pos: QPointF) -> None:
+        """The handle was let go at ``pos`` (global): drop there, if the drop is allowed."""
+
+    def cancel_drag(self) -> bool:
+        """Escape: stop the drag with no change. False if there was no drag."""
+
+
+def handle_tip() -> str:
+    """The drag handle's tooltip, naming the keys that move a node without the mouse."""
+    native = QKeySequence.SequenceFormat.NativeText
+    up = QKeySequence(MOVE_UP_KEYS[0]).toString(native)
+    down = QKeySequence(MOVE_DOWN_KEYS[0]).toString(native)
+    return f"Drag to move. {up} / {down} moves up or down."
+
 
 def layout_text(text: str) -> str:
     """The text as a ``QTextLayout`` draws it: a newline (Shift+Enter) breaks the line.
@@ -198,6 +226,8 @@ class NodeRow(QWidget):
         self._collapsed = False
         self._hidden_count = 0
         self._hover = False
+        self._press_at: QPointF | None = None  # where the drag handle was pressed
+        self._dragging = False  # moved past the drag distance since
         self._highlights: list[tuple[int, int]] = []  # (start, length) in the text
         self._current_highlight: int | None = None  # index into _highlights
         self._font = QFont(self.font())
@@ -443,6 +473,19 @@ class NodeRow(QWidget):
         line = self._first_line_box()
         return QRectF(self._indent, line.center().y() - 8, HANDLE_SPACE, 16)
 
+    def on_handle(self, point: QPointF) -> bool:
+        """True if ``point`` is on the drag handle (shown in edit mode)."""
+        return self.handles and self.handle_rect().adjusted(-2, -4, 2, 4).contains(point)
+
+    @property
+    def dragging(self) -> bool:
+        return self._dragging
+
+    def end_drag(self) -> None:
+        """Forget the press on the handle: the drag is over or was cancelled."""
+        self._press_at, self._dragging = None, False
+        self.unsetCursor()
+
     def editor_rect(self) -> QRectF:
         """Where an inline editor goes: over the text, as wide as the text may run."""
         origin = self._text_origin()
@@ -683,7 +726,7 @@ class NodeRow(QWidget):
         painter.drawRoundedRect(self.changed_rect(), radius, radius)
 
     def _paint_handle(self, painter: QPainter) -> None:
-        """Six dots: a grip to drag the node by (dragging arrives in task 4.5)."""
+        """Six dots: a grip to drag the node by."""
         rect = self.handle_rect()
         painter.setPen(Qt.PenStyle.NoPen)
         painter.setBrush(QColor(current_tokens().text_muted))
@@ -804,6 +847,12 @@ class NodeRow(QWidget):
         if event.button() != Qt.MouseButton.LeftButton:
             super().mousePressEvent(event)
             return
+        if self.on_handle(event.position()) and not select_mode(event.modifiers()):
+            self._press_at = event.position()
+            self.setFocus(Qt.FocusReason.MouseFocusReason)
+            self._host.grab_row(self)
+            event.accept()
+            return
         hit = self._hit(event.position())
         mode = select_mode(event.modifiers()) if self._editing else None
         if mode is not None and hit != "toggle":
@@ -820,10 +869,38 @@ class NodeRow(QWidget):
         event.accept()
 
     def mouseMoveEvent(self, event: QMouseEvent) -> None:  # noqa: N802 (Qt name)
-        hand = bool(self._hit(event.position()))
-        shape = Qt.CursorShape.PointingHandCursor if hand else Qt.CursorShape.ArrowCursor
-        self.setCursor(shape)
+        press = self._press_at
+        if press is not None:
+            far = (event.position() - press).manhattanLength()
+            if self._dragging or far >= QApplication.startDragDistance():
+                self._dragging = True
+                self._host.drag_row(self, event.globalPosition())
+            event.accept()
+            return
+        if self.on_handle(event.position()):
+            self.setCursor(Qt.CursorShape.OpenHandCursor)
+            self.setToolTip(handle_tip())
+        else:
+            hand = bool(self._hit(event.position()))
+            shape = Qt.CursorShape.PointingHandCursor if hand else Qt.CursorShape.ArrowCursor
+            self.setCursor(shape)
+            self.setToolTip("")
         super().mouseMoveEvent(event)
+
+    def mouseReleaseEvent(self, event: QMouseEvent) -> None:  # noqa: N802 (Qt name)
+        if self._press_at is None or event.button() != Qt.MouseButton.LeftButton:
+            super().mouseReleaseEvent(event)
+            return
+        dragging = self._dragging
+        self.end_drag()
+        if dragging:
+            self._host.drop_row(self, event.globalPosition())
+        event.accept()
+
+    def set_drag_cursor(self, allowed: bool) -> None:
+        """While dragging: a closed hand over a place the drop may go, else "no"."""
+        shape = Qt.CursorShape.ClosedHandCursor if allowed else Qt.CursorShape.ForbiddenCursor
+        self.setCursor(QCursor(shape))
 
     def enterEvent(self, event: object) -> None:  # noqa: N802 (Qt name)
         self._hover = True
@@ -846,6 +923,11 @@ class NodeRow(QWidget):
 
     def keyPressEvent(self, event: QKeyEvent) -> None:  # noqa: N802 (Qt name)
         key = event.key()
+        if key == Qt.Key.Key_Escape and self._press_at is not None:
+            self.end_drag()
+            self._host.cancel_drag()
+            event.accept()
+            return
         mods = event.modifiers() & ~Qt.KeyboardModifier.KeypadModifier
         plain = not mods
         if (
