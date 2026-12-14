@@ -28,6 +28,7 @@ from PySide6.QtWidgets import (
 
 from notes_helper.db import Repository
 from notes_helper.importer.pipeline import ImportDraft, ImportOutcome, read_pdf
+from notes_helper.ui.help.guide_notebook import guide_id
 from notes_helper.ui.library.import_worker import (
     PendingImport,
     ReadFunction,
@@ -300,8 +301,10 @@ class ImportScreen(QWidget):
         current = select_id if select_id is not None else self._selected_notebook_id()
         self.notebook_combo.blockSignals(True)
         self.notebook_combo.clear()
+        hidden = guide_id(self._repo, self._prefs)  # the Getting started sandbox
         for notebook in self._repo.list_notebooks():
-            self.notebook_combo.addItem(notebook.name, notebook.id)
+            if notebook.id != hidden:
+                self.notebook_combo.addItem(notebook.name, notebook.id)
         self.notebook_combo.addItem(NEW_NOTEBOOK_LABEL, None)
         index = self.notebook_combo.findData(current) if current is not None else -1
         self.notebook_combo.setCurrentIndex(-1 if unchosen else index if index >= 0 else 0)

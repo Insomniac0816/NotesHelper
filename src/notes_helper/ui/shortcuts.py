@@ -4,6 +4,9 @@ The screens bind their keys from here (``bind()``, or a widget's key handling re
 ``keys``), and the Settings screen lists this table, so the list cannot drift from what the
 keys do. Task 5.3 reuses it for tooltips, the shortcuts overlay and the editing guide.
 
+Task 5.3 added Help (F1), Edit (Ctrl+E) and the typing keys of edit mode, which the
+inline editor handles itself (``widget``), so the editing guide can show them too.
+
 Keys are written in Qt's portable form: "Ctrl" means Cmd on macOS. ``key_caps()`` gives the
 caps to show, with the platform's own names (Ctrl on Windows, ⌘ on macOS).
 
@@ -31,6 +34,7 @@ from PySide6.QtWidgets import QApplication, QWidget
 
 
 class Group(StrEnum):
+    GENERAL = "General"
     LIBRARY = "Library"
     READING = "Reading"
     SEARCH = "Search"
@@ -49,6 +53,13 @@ class Shortcut:
 
 
 SHORTCUTS: Final[tuple[Shortcut, ...]] = (
+    Shortcut(
+        "help",
+        Group.GENERAL,
+        "Help",
+        "Open the Help menu; in edit mode, the editing guide.",
+        ("F1",),
+    ),
     Shortcut(
         "new_notebook",
         Group.LIBRARY,
@@ -113,6 +124,13 @@ SHORTCUTS: Final[tuple[Shortcut, ...]] = (
         widget=True,
     ),
     Shortcut(
+        "edit",
+        Group.EDITING,
+        "Edit this note",
+        "Start editing the open note; again to save and stop.",
+        ("Ctrl+E",),
+    ),
+    Shortcut(
         "save",
         Group.EDITING,
         "Save changes",
@@ -143,6 +161,38 @@ SHORTCUTS: Final[tuple[Shortcut, ...]] = (
         "Add the picture you copied below the selected row.",
         ("Ctrl+V",),
         QKeySequence.StandardKey.Paste,
+    ),
+    Shortcut(
+        "paste_lines",
+        Group.EDITING,
+        "Paste lines",
+        "Pasting several lines makes one row for each line.",
+        ("Ctrl+V",),
+        widget=True,
+    ),
+    Shortcut(
+        "split_row",
+        Group.EDITING,
+        "Split the row",
+        "While typing: the text after the cursor becomes a new row.",
+        ("Return",),
+        widget=True,
+    ),
+    Shortcut(
+        "line_break",
+        Group.EDITING,
+        "New line in the row",
+        "While typing: a line break that stays inside the row.",
+        ("Shift+Return",),
+        widget=True,
+    ),
+    Shortcut(
+        "join_rows",
+        Group.EDITING,
+        "Join with the row above",
+        "At the start of a row: join it to the end of the row above.",
+        ("Backspace",),
+        widget=True,
     ),
     Shortcut(
         "edit_row",

@@ -1,0 +1,166 @@
+"""The help's content (core/guide.py) and the Getting started notebook in storage
+(db/guide.py), task 5.3.
+
+Checks: the editing guide names only real shortcuts and says how to do each row; the
+Getting started notebook covers every topic of the task, its editing chapter covers the
+editing guide, keys are filled in from the functions given; it is stored as real nodes in
+a normal notebook with no PDF, in one transaction.
+"""
+
+from __future__ import annotations
+
+import pytest
+
+from notes_helper.core.blank_note import is_new_note
+from notes_helper.core.guide import (
+    EDITING_GUIDE,
+    EDITING_TITLE,
+    GUIDE_NOTEBOOK_NAME,
+    GuideNode,
+    count_nodes,
+    editing_nodes,
+    guide_notes,
+    guide_shortcuts,
+    row_how,
+)
+from notes_helper.core.model import NodeType, TreeNode
+from notes_helper.db import Repository, connect
+from notes_helper.db.guide import create_guide_notebook
+from notes_helper.ui.shortcuts import SHORTCUTS
+
+
+def _keys(name: str) -> str:
+    return f"<{name}>"
+
+
+def _caps(action: str) -> str:
+    return f"[{action}]"
+
+
+def _texts(nodes: tuple[GuideNode, ...] | list[GuideNode]) -> list[str]:
+    return [t for node in nodes for t in (node.content, *_texts(node.children))]
+
+
+def test_the_guide_shows_only_shortcuts_of_the_table() -> None:
+    names = {s.name for s in SHORTCUTS}
+    assert guide_shortcuts() <= names
+    # The typing keys the task lists are all in the table, so the guide can show them.
+    assert {"split_row", "line_break", "join_rows", "paste_lines", "paste_picture"} <= (
+        guide_shortcuts()
+    )
+
+
+def test_the_guide_has_the_groups_of_the_task() -> None:
+    assert [g.title for g in EDITING_GUIDE] == ["Typing", "Selecting", "Structure", "Saving"]
+    selecting = next(g for g in EDITING_GUIDE if g.title == "Selecting")
+    assert {r.mouse for r in selecting.rows} >= {"Click", "Shift+Click", "Ctrl+Click"}
+    structure = " ".join(r.text for g in EDITING_GUIDE for r in g.rows if g.title == "Structure")
+    for words in ("Indent", "Outdent", "up", "down", "Move under", "handle", "Remove line",
+                  "Drop block"):  # fmt: skip
+        assert words in structure
+
+
+def test_the_guide_says_a_drop_on_a_row_makes_it_the_parent() -> None:
+    """Task 4.5: dropping on the middle of a row puts the dragged rows under it."""
+    rows = [r for g in EDITING_GUIDE for r in g.rows if r.mouse == "Drag"]
+    assert any("middle of another row" in r.text and "child" in r.text for r in rows)
+    move_under = next(n for n in guide_notes(_keys, _caps) if n.title == "Move under")
+    assert any("middle of another row" in t for t in _texts(move_under.nodes))
+
+
+def test_every_row_says_how_but_autosave() -> None:
+    for group in EDITING_GUIDE:
+        for row in group.rows:
+            how = row_how(row, _keys, _caps)
+            assert bool(how) is (not row.text.startswith("Autosave")), row.text
+
+
+def test_row_how_joins_keys_mouse_and_button() -> None:
+    move_under = next(r for g in EDITING_GUIDE for r in g.rows if r.shortcuts == ("move_under",))
+    assert row_how(move_under, _keys, _caps) == "<move_under>, or the Move under... button"
+    shift_click = next(r for g in EDITING_GUIDE for r in g.rows if r.mouse == "Shift+Click")
+    assert row_how(shift_click, _keys, _caps) == "[Shift+Click]"
+
+
+def test_the_notebook_covers_every_topic() -> None:
+    titles = [n.title for n in guide_notes(_keys, _caps)]
+    assert titles == [
+        "Welcome",
+        "Import a lecture PDF",
+        "Review and restore",
+        "Write a blank note",
+        "Read and search",
+        EDITING_TITLE,
+        "Remove line vs Drop block",
+        "Move under",
+        "Export and backup",
+    ]
+    for note in guide_notes(_keys, _caps):
+        assert note.nodes, note.title  # never an empty (new) note
+
+
+def test_the_editing_chapter_covers_the_editing_guide() -> None:
+    editing = next(n for n in guide_notes(_keys, _caps) if n.title == EDITING_TITLE)
+    text = "\n".join(_texts(editing.nodes))
+    for group in EDITING_GUIDE:
+        assert group.title in text
+        for row in group.rows:
+            assert row.text in text
+            for name in row.shortcuts:
+                assert f"<{name}>" in text
+            if row.mouse:
+                assert f"[{row.mouse}]" in text
+    assert _texts(editing_nodes(_keys, _caps)) == _texts(editing.nodes[1:])
+
+
+def test_keys_are_filled_in_and_nothing_is_left_as_a_placeholder() -> None:
+    text = "\n".join(t for n in guide_notes(_keys, _caps) for t in _texts(n.nodes))
+    assert "<edit>" in text and "<help>" in text and "<save>" in text
+    assert "[Alt+Up]" in text  # the sidebar's own keys, written for the platform
+    assert "{" not in text and "}" not in text
+
+
+def _forest_texts(forest: list[TreeNode]) -> list[str]:
+    return [t for tn in forest for t in (tn.node.content, *_forest_texts(tn.children))]
+
+
+def test_the_notebook_is_stored_as_real_nodes() -> None:
+    repo = Repository(connect())
+    notes = guide_notes(_keys, _caps)
+    notebook = create_guide_notebook(repo, notes)
+    assert notebook.name == GUIDE_NOTEBOOK_NAME
+    stored = repo.list_notes(notebook.id)
+    assert [n.title for n in stored] == [n.title for n in notes]
+    for note, guide in zip(stored, notes, strict=True):
+        assert note.source_pdf is None
+        forest = repo.load_tree(note.id)
+        assert not is_new_note(note, forest)  # opens like any saved note
+        assert _forest_texts(forest) == _texts(guide.nodes)  # same order, same nesting
+        nodes = [repo.get_node(i) for i in _ids(forest)]
+        assert len(nodes) == count_nodes(guide.nodes)
+        assert all(n is not None and n.source_page is None for n in nodes)
+    first = repo.load_tree(stored[1].id)[0]
+    assert first.node.type is NodeType.HEADING and first.children
+    assert all(c.node.type is NodeType.LINE for c in first.children)
+
+
+def _ids(forest: list[TreeNode]) -> list[int]:
+    return [i for tn in forest for i in (tn.node.id, *_ids(tn.children))]
+
+
+def test_a_failure_leaves_no_half_made_notebook(monkeypatch: pytest.MonkeyPatch) -> None:
+    repo = Repository(connect())
+    calls = 0
+    real = repo.add_node
+
+    def failing(*args: object, **kwargs: object) -> object:
+        nonlocal calls
+        calls += 1
+        if calls == 20:
+            raise RuntimeError("disk full")
+        return real(*args, **kwargs)  # type: ignore[arg-type]
+
+    monkeypatch.setattr(repo, "add_node", failing)
+    with pytest.raises(RuntimeError):
+        create_guide_notebook(repo, guide_notes(_keys, _caps))
+    assert repo.list_notebooks() == []

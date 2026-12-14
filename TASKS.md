@@ -38,7 +38,7 @@
 ## 5. Finish v1
 - [x] 5.1 Markdown export with images folder.
 - [x] 5.2 Settings: appearance, reading layout, editor, import and export defaults, storage, shortcuts.
-- [ ] 5.3 Help: empty states, tooltips, getting started notebook, editing guide, one-time tips.
+- [x] 5.3 Help: empty states, tooltips, getting started notebook, editing guide, one-time tips.
 - [ ] 5.4 Backup and restore, with automatic backups.
 - [ ] 5.5 Test with a 200-page PDF; use model/view widgets or lazy loading if slow.
 - [ ] 5.6 Installers for macOS and Windows.
@@ -90,5 +90,17 @@ Needs a calculus and a chemistry fixture first.
 - Equation pictures drawn over their own text (spike problem 7, fixture B): keep the picture and
   use the covered text as its caption instead of flagging it removed. This changes the CLAUDE.md
   import rule. Until then, 2.2 applies the current rule (removed, flagged, restorable).
+Drawing annotations with a pen tablet or the mouse (Qt `QTabletEvent` gives pressure, tilt and
+eraser). Details to plan later; options: a `drawing` node type, ink on image nodes, or an ink
+layer over PDF pages. Strokes go in SQLite (numbered migration), export as an image. Freehand
+drawing needs an exception to the "every drag has a keyboard equivalent" rule.
+Home wallpaper rotation (Home / Notebooks screen only; the notebook wallpaper stays one image).
+With several images in the wallpaper gallery, a mode setting: Default (one chosen image, as
+now), Cycle or Slideshow. For Cycle and Slideshow the student picks which gallery images (and so
+how many) are in the set. Cycle shows a new image from the set each time the Home screen opens,
+like a shuffle bag: every image once in random order before any repeats. Slideshow changes image
+while Home is open; choosing it reveals a speed setting (time before the next image). Respect the
+Play animations setting. New keys under `wallpaper/home/` in `ui/settings/store.py`; Reset to
+defaults returns to Default. Details to plan later.
 `# ` at the start of a node turns it into a heading. No other Markdown triggers: there are no
 list or quote types, and imported text really does start with `1.`.

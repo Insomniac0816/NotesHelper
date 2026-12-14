@@ -163,6 +163,12 @@ DEFAULT_NOTEBOOK: Final = Setting("import/default_notebook", 0, _int_in(0, 2**62
 EXPORT_FOLDER: Final = Setting("export/folder_mode", ExportFolder.LAST, _enum(ExportFolder))
 EXPORT_FIXED_FOLDER: Final = Setting("export/fixed_folder", "", _text)
 
+# Help (task 5.3). Not settings the student picks, so Reset to defaults leaves them:
+# which notebook is the Getting started sandbox (0: none), and whether the editing guide
+# panel was left open.
+GUIDE_NOTEBOOK: Final = Setting("help/guide_notebook", 0, _int_in(0, 2**62))
+EDITING_GUIDE_OPEN: Final = Setting("help/editing_guide_open", False, _bool)
+
 # Wallpaper, per place
 DEFAULT_OPACITY: Final = 60
 DEFAULT_DIM: Final = 20
@@ -241,6 +247,7 @@ class Wallpaper:
 
 
 SHORTCUT_PREFIX: Final = "shortcuts/"
+TIP_PREFIX: Final = "tips/"  # one key per one-time tip already shown (task 5.3)
 
 
 class AppSettings(QObject):
@@ -323,6 +330,34 @@ class AppSettings(QObject):
         else:
             self._settings.remove(key)
         self.changed.emit(key)
+
+    # One-time tips (task 5.3)
+
+    def tip_seen(self, name: str) -> bool:
+        return _bool(self._raw(TIP_PREFIX + name)) is True
+
+    def set_tip_seen(self, name: str) -> None:
+        if self.tip_seen(name):
+            return
+        if self._settings is None:
+            self._memory[TIP_PREFIX + name] = True
+        else:
+            self._settings.setValue(TIP_PREFIX + name, True)
+        self.changed.emit(TIP_PREFIX + name)
+
+    def seen_tips(self) -> frozenset[str]:
+        keys = list(self._memory) if self._settings is None else self._settings.allKeys()
+        names = (k.removeprefix(TIP_PREFIX) for k in keys if k.startswith(TIP_PREFIX))
+        return frozenset(name for name in names if self.tip_seen(name))
+
+    def show_tips_again(self) -> None:
+        """Every one-time tip shows again, once more each."""
+        for name in self.seen_tips():
+            if self._settings is None:
+                self._memory.pop(TIP_PREFIX + name, None)
+            else:
+                self._settings.remove(TIP_PREFIX + name)
+            self.changed.emit(TIP_PREFIX + name)
 
     def sync(self) -> None:
         if self._settings is not None:

@@ -1,0 +1,47 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1440" height="900" viewBox="0 0 1440 900" font-family="Segoe UI, Inter, sans-serif">
+  <title>Task 5.3 wireframe: the keyboard shortcuts overlay</title>
+  <rect width="1440" height="900" fill="#131618"/>
+  <!-- The window behind, blurred and dimmed by the pop-up overlay -->
+  <rect width="1440" height="900" fill="#000000" opacity="0.5"/>
+  <!-- The pop-up -->
+  <rect x="270" y="80" width="900" height="740" rx="24" fill="#1e2328" stroke="#39414d"/>
+  <text x="310" y="132" font-size="24" font-weight="600" fill="#e8eaed">Keyboard shortcuts</text>
+  <circle cx="1124" cy="124" r="18" fill="#2a3038"/>
+  <path d="M1117 117l14 14M1131 117l-14 14" stroke="#e8eaed" stroke-width="2"/>
+  <text x="310" y="162" font-size="14" fill="#bac1cb">Change them in Settings &gt; Shortcuts. Ctrl is ⌘ on a Mac.</text>
+  <!-- Two columns of groups, in the order Settings lists them -->
+  <g font-size="15">
+    <text x="310" y="210" font-size="13" font-weight="700" fill="#a8c7fa">GENERAL</text>
+    <text x="310" y="242" fill="#e8eaed">Help</text>
+    <rect x="620" y="224" width="36" height="28" rx="8" fill="#131618" stroke="#39414d"/><text x="638" y="243" text-anchor="middle" fill="#e8eaed">F1</text>
+    <text x="310" y="290" font-size="13" font-weight="700" fill="#a8c7fa">LIBRARY</text>
+    <text x="310" y="322" fill="#e8eaed">New notebook</text>
+    <rect x="580" y="304" width="44" height="28" rx="8" fill="#131618" stroke="#39414d"/><text x="602" y="323" text-anchor="middle" fill="#e8eaed">Ctrl</text>
+    <text x="630" y="323" fill="#bac1cb">+</text>
+    <rect x="642" y="304" width="28" height="28" rx="8" fill="#131618" stroke="#39414d"/><text x="656" y="323" text-anchor="middle" fill="#e8eaed">N</text>
+    <text x="310" y="370" font-size="13" font-weight="700" fill="#a8c7fa">READING</text>
+    <text x="310" y="402" fill="#e8eaed">Collapse all</text>
+    <text x="310" y="438" fill="#e8eaed">Expand all</text>
+    <text x="310" y="474" fill="#e8eaed">Fold or unfold</text>
+    <text x="310" y="510" fill="#e8eaed">Move between rows</text>
+    <text x="310" y="546" fill="#e8eaed">Show the page</text>
+    <text x="310" y="594" font-size="13" font-weight="700" fill="#a8c7fa">SEARCH</text>
+    <text x="310" y="626" fill="#e8eaed">Next match</text>
+    <text x="310" y="662" fill="#e8eaed">Previous match</text>
+    <text x="740" y="210" font-size="13" font-weight="700" fill="#a8c7fa">EDITING</text>
+    <text x="740" y="242" fill="#e8eaed">Edit this note</text>
+    <text x="740" y="278" fill="#e8eaed">Save changes</text>
+    <text x="740" y="314" fill="#e8eaed">Undo</text>
+    <text x="740" y="350" fill="#e8eaed">Redo</text>
+    <text x="740" y="386" fill="#e8eaed">Split the row</text>
+    <text x="740" y="422" fill="#e8eaed">New line in the row</text>
+    <text x="740" y="458" fill="#e8eaed">Join with the row above</text>
+    <text x="740" y="494" fill="#e8eaed">Paste lines</text>
+    <text x="740" y="530" fill="#e8eaed">Paste a picture</text>
+    <text x="740" y="566" fill="#e8eaed">Move up / Move down</text>
+    <text x="740" y="602" fill="#e8eaed">Move under...</text>
+    <text x="740" y="638" fill="#e8eaed">…</text>
+  </g>
+  <text x="310" y="780" font-size="14" fill="#7fd1ae">Built from the one shortcut table (ui/shortcuts.py), so it always shows the keys in use, recorded ones included.</text>
+  <text x="310" y="800" font-size="14" fill="#7fd1ae">Key caps as on the Settings &gt; Shortcuts page. Escape or the close button closes it. Scrolls if the window is short.</text>
+</svg>

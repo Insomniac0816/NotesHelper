@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1440" height="900" viewBox="0 0 1440 900" font-family="Segoe UI, Inter, sans-serif">
+  <title>Task 5.3 wireframe: the Help menu from the side rail</title>
+  <rect width="1440" height="900" fill="#131618"/>
+  <rect width="60" height="900" fill="#1e2328"/>
+  <rect x="11" y="18" width="38" height="38" rx="10" fill="#f6e6c3"/>
+  <rect x="10" y="84" width="40" height="32" rx="16" fill="#1f3043"/>
+  <!-- Help button, highlighted while its menu is open -->
+  <rect x="10" y="790" width="40" height="32" rx="16" fill="#2a3038"/>
+  <circle cx="30" cy="806" r="11" fill="none" stroke="#e8eaed" stroke-width="2"/>
+  <text x="30" y="811" font-size="14" font-weight="700" fill="#e8eaed" text-anchor="middle">?</text>
+  <circle cx="30" cy="856" r="10" fill="none" stroke="#bac1cb" stroke-width="2"/>
+  <!-- Tooltip on hover -->
+  <rect x="64" y="830" width="96" height="28" rx="6" fill="#2a3038" stroke="#39414d"/>
+  <text x="112" y="849" font-size="13" fill="#e8eaed" text-anchor="middle">Help (F1)</text>
+  <!-- The menu opens to the right of the button, bottom-aligned -->
+  <rect x="66" y="640" width="280" height="184" rx="12" fill="#1e2328" stroke="#39414d"/>
+  <text x="86" y="676" font-size="15" fill="#e8eaed">Getting started</text>
+  <text x="86" y="716" font-size="15" fill="#e8eaed">Editing guide</text>
+  <rect x="74" y="736" width="264" height="36" rx="8" fill="#1f3043"/>
+  <text x="86" y="760" font-size="15" fill="#e8eaed">Keyboard shortcuts</text>
+  <line x1="78" y1="782" x2="334" y2="782" stroke="#39414d"/>
+  <text x="86" y="808" font-size="15" fill="#e8eaed">Show tips again</text>
+  <!-- Notes for the builder -->
+  <text x="420" y="660" font-size="14" fill="#7fd1ae">F1 opens this menu outside edit mode (in edit mode, F1 opens the editing guide).</text>
+  <text x="420" y="684" font-size="14" fill="#7fd1ae">Getting started opens the guide: a hidden sandbox, made again clean each time it is opened.</text>
+  <text x="420" y="708" font-size="14" fill="#7fd1ae">Editing guide opens the side panel; Keyboard shortcuts opens the overlay.</text>
+  <text x="420" y="732" font-size="14" fill="#7fd1ae">Show tips again brings back every one-time tip (also in Settings &gt; About).</text>
+  <text x="420" y="756" font-size="14" fill="#7fd1ae">Nothing here goes online.</text>
+</svg>

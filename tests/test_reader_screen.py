@@ -1,6 +1,6 @@
 """The reader (ui/reader/), tasks 3.2 and 3.3.
 
-Checks: an empty notebook opens on the "No notes yet" line; the header shows the open
+Checks: an empty notebook opens on the PDF drop zone (task 5.3); the header shows the open
 note's reading time with the counts on hover, which change after Save and not on collapse;
 collapsing hides a subtree behind a [+N] badge, with Collapse All and Expand All from buttons
 and keys; a page tag opens the right page; a block spanning two pages stays one block; a
@@ -44,7 +44,6 @@ from notes_helper.ui.reader.node_row import ImageRow, RowKind
 from notes_helper.ui.reader.note_view import Card
 from notes_helper.ui.reader.page_preview import PagePreviewPopup
 from notes_helper.ui.reader.reader_screen import (
-    NO_NOTES_TEXT,
     READING_TIP,
     RENAME_BLOCKED_TIP,
     RENAME_NOTEBOOK_TIP,
@@ -129,12 +128,12 @@ def _open(setup: Setup, ids: dict[str, int] | None = None) -> None:
 # Empty notebook
 
 
-def test_empty_notebook_opens_on_the_no_notes_line(setup: Setup) -> None:
+def test_empty_notebook_opens_on_the_drop_zone(setup: Setup) -> None:
     book = setup.repo.create_notebook("General Notes")
     assert setup.reader.show_notebook(book.id)
     reader = setup.reader
     assert reader.is_empty()
-    assert reader.empty_label.isVisible() and reader.empty_label.text() == NO_NOTES_TEXT
+    assert reader.drop_zone.isVisible() and reader.empty_new_button.isVisible()
     assert not reader.note_view.isVisible()
     assert reader.sidebar.entry_texts() == []
     assert reader.sidebar.title_label.text() == "GENERAL NOTES"
@@ -603,7 +602,7 @@ def test_delete_asks_then_opens_the_next_note(qtbot: QtBot, setup: Setup) -> Non
     assert popup is not None
     popup.confirm_button.click()
     assert setup.repo.list_notes(book.id) == []
-    assert reader.is_empty() and reader.empty_label.isVisible()
+    assert reader.is_empty() and reader.drop_zone.isVisible()
     assert reader.sidebar.note_entries() == {}  # no note menu left to delete from
 
 

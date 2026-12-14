@@ -11,6 +11,8 @@ from PySide6.QtWidgets import QApplication
 
 from notes_helper.db import Repository, connect
 from notes_helper.db.files import remove_leftovers
+from notes_helper.ui import shortcuts
+from notes_helper.ui.help.guide_notebook import reset_guide
 from notes_helper.ui.library.import_screen import ImportScreen
 from notes_helper.ui.library.notebooks_screen import NotebooksScreen
 from notes_helper.ui.main_window import APP_TITLE, MainWindow
@@ -45,6 +47,8 @@ def run(argv: Sequence[str] | None = None) -> int:
         # Settings live in the data folder with the library, so a backup holds both.
         settings = QSettings(str(folder / SETTINGS_NAME), QSettings.Format.IniFormat)
         prefs = AppSettings(settings)
+        shortcuts.set_custom(prefs.custom_shortcuts())  # the guide is written with them
+        reset_guide(repo, prefs, folder)  # the Getting started sandbox, clean and current
         window = MainWindow(
             ImportScreen(repo, db_path, folder, prefs=prefs),
             notebooks_screen=NotebooksScreen(repo, folder, settings=settings),

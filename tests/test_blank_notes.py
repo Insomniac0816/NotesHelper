@@ -192,13 +192,18 @@ def test_with_the_sidebar_collapsed_the_cursor_goes_to_the_block(setup: Setup) -
     assert box.node_id == BLOCK_ID and box.hasFocus()
 
 
-def test_the_empty_notebook_has_new_note_and_import_buttons(qtbot: QtBot, setup: Setup) -> None:
+def test_the_empty_notebook_has_new_note_and_import_buttons(
+    qtbot: QtBot, setup: Setup, monkeypatch: pytest.MonkeyPatch
+) -> None:
     book_id = _book(setup)
     reader = setup.reader
     assert reader.is_empty()
     assert reader.empty_new_button.isVisible() and reader.empty_import_button.isVisible()
-    with qtbot.waitSignal(reader.import_requested):
+    pdf = setup.folder / "lecture.pdf"
+    monkeypatch.setattr(reader, "_ask_pdf", lambda: pdf)  # "choose a file" picks it
+    with qtbot.waitSignal(reader.pdf_import_requested) as asked:
         QTest.mouseClick(reader.empty_import_button, Qt.MouseButton.LeftButton)
+    assert asked.args == [book_id, pdf]
     QTest.mouseClick(reader.empty_new_button, Qt.MouseButton.LeftButton)
     assert not popup_shown(reader)
     assert not reader.is_empty() and reader.is_editing()

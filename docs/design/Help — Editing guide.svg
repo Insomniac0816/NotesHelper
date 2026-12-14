@@ -1,0 +1,61 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1440" height="900" viewBox="0 0 1440 900" font-family="Segoe UI, Inter, sans-serif">
+  <title>Task 5.3 wireframe: edit mode with the editing guide panel open</title>
+  <rect width="1440" height="900" fill="#131618"/>
+  <rect width="60" height="900" fill="#1e2328"/>
+  <!-- Header -->
+  <text x="96" y="62" font-size="26" font-weight="700" fill="#e8eaed">Physics</text>
+  <rect x="1060" y="40" width="150" height="32" rx="16" fill="#1f3043"/>
+  <text x="1135" y="61" font-size="14" fill="#a8c7fa" text-anchor="middle">Editing in place</text>
+  <!-- Sidebar -->
+  <rect x="88" y="104" width="220" height="772" rx="24" fill="#1e2328"/>
+  <!-- Page panel: the edit bar keeps its full width; the guide sits beside the note under it -->
+  <rect x="324" y="104" width="1088" height="772" rx="24" fill="#1e2328"/>
+  <!-- Edit toolbar with the ? button at its right end -->
+  <rect x="342" y="122" width="1052" height="52" rx="16" fill="#131618" stroke="#39414d"/>
+  <text x="362" y="154" font-size="13" fill="#a8c7fa">1 selected</text>
+  <text x="450" y="154" font-size="13" fill="#bac1cb">↶ ↷ | Block type | Size  🎨  ⇥ ⇤ ↳ | + Insert  🗑</text>
+  <rect x="1234" y="134" width="64" height="28" rx="14" fill="#2a3038"/><text x="1266" y="153" font-size="13" text-anchor="middle" fill="#e8eaed">Cancel</text>
+  <rect x="1304" y="134" width="52" height="28" rx="14" fill="#a8c7fa"/><text x="1330" y="153" font-size="13" text-anchor="middle" fill="#102642">Save</text>
+  <circle cx="1376" cy="148" r="14" fill="#1f3043"/><text x="1376" y="153" font-size="14" font-weight="700" text-anchor="middle" fill="#a8c7fa">?</text>
+  <!-- One-time tip under the toolbar on the first edit -->
+  <rect x="342" y="182" width="1052" height="40" rx="12" fill="#1f3043" stroke="#39414d"/>
+  <text x="360" y="207" font-size="13" fill="#bac1cb">Tip: the ? at the end of this bar (or F1) opens the editing guide. It stays open while you type.</text>
+  <text x="1372" y="207" font-size="14" fill="#bac1cb">×</text>
+  <!-- Note rows -->
+  <rect x="360" y="240" width="700" height="40" rx="10" fill="#131618"/>
+  <rect x="360" y="290" width="700" height="40" rx="10" fill="#131618" stroke="#a8c7fa"/>
+  <rect x="360" y="340" width="700" height="40" rx="10" fill="#131618"/>
+  <!-- The editing guide, beside the note under the edit bar -->
+  <rect x="1078" y="236" width="316" height="624" rx="20" fill="#131618" stroke="#39414d"/>
+  <text x="1116" y="266" font-size="18" font-weight="600" fill="#e8eaed">Editing guide</text>
+  <text x="1384" y="266" font-size="18" fill="#bac1cb">×</text>
+  <g font-size="13">
+    <text x="1116" y="295" font-weight="700" fill="#a8c7fa">TYPING</text>
+    <text x="1116" y="314" fill="#e8eaed">Split the row</text><text x="1392" y="314" text-anchor="end" fill="#bac1cb">[Enter]</text>
+    <text x="1116" y="332" fill="#e8eaed">New line in the row</text><text x="1392" y="332" text-anchor="end" fill="#bac1cb">[Shift]+[Enter]</text>
+    <text x="1116" y="349" fill="#e8eaed">Join with the row above</text><text x="1392" y="349" text-anchor="end" fill="#bac1cb">[Backspace]</text>
+    <text x="1116" y="367" fill="#e8eaed">Go to the row above or below</text><text x="1392" y="367" text-anchor="end" fill="#bac1cb">[↑] / [↓]</text>
+    <text x="1116" y="384" fill="#e8eaed">Paste lines: one row each</text><text x="1392" y="384" text-anchor="end" fill="#bac1cb">[Ctrl]+[V]</text>
+    <text x="1116" y="402" fill="#e8eaed">Paste a screenshot</text><text x="1392" y="402" text-anchor="end" fill="#bac1cb">[Ctrl]+[V]</text>
+    <text x="1116" y="431" font-weight="700" fill="#a8c7fa">SELECTING</text>
+    <text x="1116" y="450" fill="#e8eaed">Select a row</text><text x="1392" y="450" text-anchor="end" fill="#bac1cb">Click</text>
+    <text x="1116" y="468" fill="#e8eaed">Select a range</text><text x="1392" y="468" text-anchor="end" fill="#bac1cb">[Shift]+Click</text>
+    <text x="1116" y="485" fill="#e8eaed">Add or remove a row</text><text x="1392" y="485" text-anchor="end" fill="#bac1cb">[Ctrl]+Click</text>
+    <text x="1116" y="503" fill="#e8eaed">Stop typing, then clear</text><text x="1392" y="503" text-anchor="end" fill="#bac1cb">[Esc]</text>
+    <text x="1116" y="532" font-weight="700" fill="#a8c7fa">STRUCTURE</text>
+    <text x="1116" y="551" fill="#e8eaed">Indent / Outdent</text><text x="1392" y="551" text-anchor="end" fill="#bac1cb">⇥ ⇤ buttons</text>
+    <text x="1116" y="568" fill="#e8eaed">Move up / down</text><text x="1392" y="568" text-anchor="end" fill="#bac1cb">[Ctrl]+[Shift]+[↑]</text>
+    <text x="1116" y="586" fill="#e8eaed">Move under...</text><text x="1392" y="586" text-anchor="end" fill="#bac1cb">↳ [Ctrl]+[Shift]+[M]</text>
+    <text x="1116" y="604" fill="#e8eaed">Drag by the handle; drop on a row: under it</text><text x="1392" y="604" text-anchor="end" fill="#bac1cb">⠿ drag</text>
+    <text x="1116" y="621" fill="#e8eaed">Remove line: keeps children</text><text x="1392" y="621" text-anchor="end" fill="#bac1cb">🗑 menu</text>
+    <text x="1116" y="639" fill="#e8eaed">Drop block: deletes them too</text><text x="1392" y="639" text-anchor="end" fill="#bac1cb">🗑 menu</text>
+    <text x="1116" y="668" font-weight="700" fill="#a8c7fa">SAVING</text>
+    <text x="1116" y="687" fill="#e8eaed">Save and stop editing</text><text x="1392" y="687" text-anchor="end" fill="#bac1cb">[Ctrl]+[S]</text>
+    <text x="1116" y="704" fill="#e8eaed">Cancel: back to the last Save</text><text x="1392" y="704" text-anchor="end" fill="#bac1cb">Cancel</text>
+    <text x="1116" y="722" fill="#e8eaed">Undo / Redo</text><text x="1392" y="722" text-anchor="end" fill="#bac1cb">[Ctrl]+[Z]</text>
+    <text x="1116" y="740" fill="#e8eaed">Autosave keeps a draft as you type</text>
+  </g>
+  <line x1="1116" y1="780" x2="1392" y2="780" stroke="#39414d"/>
+  <text x="1116" y="812" font-size="14" fill="#a8c7fa" text-decoration="underline">Open the editing chapter of Getting started</text>
+  <text x="342" y="860" font-size="13" fill="#7fd1ae">The panel never takes the focus: typing carries on in the row. It stays open or closed as last left, also after a restart.</text>
+</svg>

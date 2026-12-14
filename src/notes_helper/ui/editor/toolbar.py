@@ -3,10 +3,12 @@
 Left to right: the selected count, Undo and Redo, the block type and size dropdowns, the
 text colour popover (five colours and Default), Indent, Outdent and Move under... (task
 4.4, not in the mockup: it opens the parent picker), the Insert popover
-(Heading, Block, Image) and the Delete popover (Remove Line, Drop Block), then Cancel and
-Save, all on one row that never wraps. A status message (a recovered draft, a picture that
-could not be read) shows in a full-width banner under that row, with a close button to dismiss it;
-the banner is hidden while there is no message, so the toolbar stays one row tall.
+(Heading, Block, Image) and the Delete popover (Remove Line, Drop Block), then Cancel,
+Save and "?" (task 5.3: the editing guide), all on one row that never wraps. A status
+message (a recovered draft, a picture that could not be read) shows in a full-width banner
+under that row, with a close button to dismiss it; the banner is hidden while there is no
+message, so the toolbar stays one row tall. A one-time tip (task 5.3) shows the same way,
+in its own banner.
 
 The toolbar only says what was chosen, through its signals; the reader applies it to the
 selection. Every control but Undo, Redo, Cancel and Save is disabled while nothing is
@@ -33,6 +35,7 @@ from PySide6.QtWidgets import (
 
 from notes_helper.core import toolbar as choices
 from notes_helper.core.model import NodeType, Style
+from notes_helper.ui.help.tips import TipBanner
 from notes_helper.ui.theme import current_tokens
 from notes_helper.ui.themed import set_icon
 
@@ -148,6 +151,7 @@ class EditToolbar(QFrame):
     drop_block_clicked = Signal()
     cancel_clicked = Signal()
     save_clicked = Signal()
+    help_clicked = Signal()
 
     def __init__(
         self,
@@ -234,6 +238,11 @@ class EditToolbar(QFrame):
         self.save_button.setProperty("role", "primary")
         self.save_button.setToolTip(save_tip)
         self.save_button.clicked.connect(self.save_clicked)
+        self.help_button = _icon_button("help", "Editing guide")
+        self.help_button.setObjectName("editHelp")
+        self.help_button.setCheckable(True)  # checked while the guide is open
+        self.help_button.clicked.connect(self.help_clicked)
+        self.tip_banner = TipBanner(self)
 
         for widget in (
             self.count_label,
@@ -256,7 +265,9 @@ class EditToolbar(QFrame):
         layout.addStretch(1)
         layout.addWidget(self.cancel_button)
         layout.addWidget(self.save_button)
+        layout.addWidget(self.help_button)
         outer.addWidget(self.status)
+        outer.addWidget(self.tip_banner)
         self.set_selection([])
 
     @staticmethod

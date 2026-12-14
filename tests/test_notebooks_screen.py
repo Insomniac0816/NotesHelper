@@ -27,7 +27,6 @@ from notes_helper.ui.library.cover_dialog import (
 from notes_helper.ui.library.cover_gallery import VIDEO_MESSAGE
 from notes_helper.ui.library.notebook_card import CHANGE_COVER, DELETE, DUPLICATE, RENAME
 from notes_helper.ui.library.notebooks_screen import (
-    NO_NOTEBOOKS_TEXT,
     SORT_SETTING,
     NotebooksScreen,
     no_match_text,
@@ -105,9 +104,10 @@ def test_cards_show_name_date_notes_and_figures(qtbot: QtBot, library: Library) 
     assert not blank.cover.shows_picture()
 
 
-def test_empty_library_says_so(library: Library) -> None:
-    assert library.screen.empty_label.text() == NO_NOTEBOOKS_TEXT
-    assert not library.screen.empty_label.isHidden()
+def test_empty_library_says_what_the_app_does(library: Library) -> None:
+    screen = library.screen
+    assert not screen.intro_box.isHidden() and screen.no_match_row.isHidden()
+    assert not screen.intro_new_button.isHidden()
 
 
 def test_search_filters_cards(qtbot: QtBot, library: Library) -> None:
@@ -119,9 +119,10 @@ def test_search_filters_cards(qtbot: QtBot, library: Library) -> None:
     library.screen.search.setText("chemistry")
     assert library.names() == []
     assert library.screen.empty_label.text() == no_match_text("chemistry")
+    assert not library.screen.no_match_row.isHidden()
     assert library.screen.count_pill.text() == "3 notebooks"
     library.screen.search.clear()
-    assert len(library.names()) == 3 and library.screen.empty_label.isHidden()
+    assert len(library.names()) == 3 and library.screen.no_match_row.isHidden()
 
 
 def test_sort_orders_cards_and_is_remembered(qtbot: QtBot, tmp_path: Path) -> None:
@@ -192,7 +193,7 @@ def test_new_notebook_button_creates_and_opens(qtbot: QtBot, library: Library) -
     assert book.name == "Maths" and opened.args == [book.id]
     page = library.window.reader
     assert page is not None and library.window.current_page() is page
-    assert page.empty_label.isVisible()
+    assert page.drop_zone.isVisible()
     _wait_closed(qtbot, library)
     library.window.show_notebooks()
     card = library.screen.card(book.id)

@@ -1,4 +1,5 @@
-"""The left rail: the app logo, Notebooks at the top, Settings at the bottom.
+"""The left rail: the app logo, Notebooks at the top, Help (task 5.3) and Settings at the
+bottom.
 
 A narrow strip of icons, to leave room for reading. The names show as tooltips and
 accessible names. (The mockups draw a wider rail with a label under each icon; the
@@ -13,6 +14,7 @@ from PySide6.QtCore import QSize, Qt, Signal, Slot
 from PySide6.QtWidgets import QButtonGroup, QFrame, QLabel, QToolButton, QVBoxLayout, QWidget
 
 from notes_helper.ui.icons import icon, logo
+from notes_helper.ui.shortcuts import set_tip
 from notes_helper.ui.theme import current_tokens
 from notes_helper.ui.themed import theme_signal
 
@@ -20,6 +22,7 @@ RAIL_WIDTH: Final = 60
 LOGO_SIZE: Final = 38
 NOTEBOOKS: Final = "notebooks"
 SETTINGS: Final = "settings"
+HELP: Final = "help"
 
 
 class _RailButton(QToolButton):
@@ -50,9 +53,11 @@ class _RailButton(QToolButton):
 
 
 class SideRail(QFrame):
-    """``selected(key)`` fires when the student picks Notebooks or Settings."""
+    """``selected(key)`` fires when the student picks Notebooks or Settings;
+    ``help_requested`` when they press Help, which opens a menu rather than a screen."""
 
     selected = Signal(str)
+    help_requested = Signal()
 
     def __init__(self, parent: QWidget | None = None) -> None:
         super().__init__(parent)
@@ -71,6 +76,10 @@ class SideRail(QFrame):
         for button in self._buttons.values():
             group.addButton(button)
             button.clicked.connect(lambda _=False, key=button.key: self.selected.emit(key))
+        self.help_button = _RailButton(HELP, "help", "Help")
+        self.help_button.setCheckable(False)
+        set_tip(self.help_button, "help", "Help ({keys})")
+        self.help_button.clicked.connect(self.help_requested)
         layout = QVBoxLayout(self)
         layout.setContentsMargins(0, 18, 0, 24)
         layout.setSpacing(0)
@@ -78,6 +87,8 @@ class SideRail(QFrame):
         layout.addSpacing(26)
         layout.addWidget(self._buttons[NOTEBOOKS], 0, Qt.AlignmentFlag.AlignHCenter)
         layout.addStretch()
+        layout.addWidget(self.help_button, 0, Qt.AlignmentFlag.AlignHCenter)
+        layout.addSpacing(12)
         layout.addWidget(self._buttons[SETTINGS], 0, Qt.AlignmentFlag.AlignHCenter)
         self.set_current(NOTEBOOKS)
 

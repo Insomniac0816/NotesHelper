@@ -1,0 +1,101 @@
+"""The PDF drop zone of an empty notebook (task 5.3, ``docs/design/Help — Empty
+notebook.svg``): "Drop a lecture PDF here or choose a file".
+
+A PDF dropped on it (``pdf_dropped``) or chosen with its link (``choose_clicked``) is
+imported into the notebook at once. It accepts a drag of one local PDF only, and lights up
+while one is over it; anything else goes on to the window, which explains what it takes.
+"""
+
+from __future__ import annotations
+
+from pathlib import Path
+from typing import Final
+
+from PySide6.QtCore import QSize, Qt, Signal
+from PySide6.QtGui import QDragEnterEvent, QDragLeaveEvent, QDropEvent
+from PySide6.QtWidgets import QFrame, QHBoxLayout, QLabel, QPushButton, QToolButton, QVBoxLayout
+
+from notes_helper.ui.library.import_screen import is_pdf, pdf_from_mime
+from notes_helper.ui.themed import set_icon
+
+DROP_TEXT: Final = "Drop a lecture PDF here or"
+CHOOSE_TEXT: Final = "choose a file"
+DROP_HINT: Final = "It is read, then you review what was left out before it is saved."
+
+
+class PdfDropZone(QFrame):
+    pdf_dropped = Signal(object)  # Path
+    choose_clicked = Signal()
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.setObjectName("pdfDropZone")
+        self.setProperty("role", "dropzone")
+        self.setProperty("dragging", False)
+        self.setAcceptDrops(True)
+        self.setMinimumHeight(180)
+        arrow = QToolButton()
+        arrow.setObjectName("dropArrow")
+        set_icon(arrow, "drop", "accent", 36)
+        arrow.setIconSize(QSize(36, 36))
+        arrow.setFocusPolicy(Qt.FocusPolicy.NoFocus)
+        arrow.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents)
+        arrow.setAccessibleName("Drop a PDF")
+        arrow.setToolTip("Drop a PDF")
+        self.label = QLabel(DROP_TEXT)
+        self.label.setObjectName("dropText")
+        self.choose_button = QPushButton(CHOOSE_TEXT)
+        self.choose_button.setObjectName("helpLink")
+        self.choose_button.setFlat(True)
+        self.choose_button.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.choose_button.setToolTip("Pick a PDF file to import into this notebook")
+        self.choose_button.clicked.connect(self.choose_clicked)
+        line = QHBoxLayout()
+        line.setSpacing(4)
+        line.addStretch(1)
+        line.addWidget(self.label)
+        line.addWidget(self.choose_button)
+        line.addStretch(1)
+        hint = QLabel(DROP_HINT)
+        hint.setProperty("role", "muted")
+        hint.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        hint.setWordWrap(True)
+        layout = QVBoxLayout(self)
+        layout.setContentsMargins(24, 24, 24, 24)
+        layout.setSpacing(10)
+        layout.addStretch(1)
+        layout.addWidget(arrow, 0, Qt.AlignmentFlag.AlignHCenter)
+        layout.addLayout(line)
+        layout.addWidget(hint)
+        layout.addStretch(1)
+
+    def is_dragging(self) -> bool:
+        return bool(self.property("dragging"))
+
+    def _set_dragging(self, dragging: bool) -> None:
+        if self.is_dragging() == dragging:
+            return
+        self.setProperty("dragging", dragging)
+        self.style().unpolish(self)
+        self.style().polish(self)
+
+    def dragEnterEvent(self, event: QDragEnterEvent) -> None:  # noqa: N802 (Qt name)
+        path = pdf_from_mime(event.mimeData())
+        if path is not None and is_pdf(path):
+            event.acceptProposedAction()
+            self._set_dragging(True)
+        else:
+            event.ignore()  # the window explains what can be dropped
+
+    def dragLeaveEvent(self, event: QDragLeaveEvent) -> None:  # noqa: N802 (Qt name)
+        self._set_dragging(False)
+        super().dragLeaveEvent(event)
+
+    def dropEvent(self, event: QDropEvent) -> None:  # noqa: N802 (Qt name)
+        self._set_dragging(False)
+        path = pdf_from_mime(event.mimeData())
+        if path is None or not is_pdf(path):
+            event.ignore()
+            return
+        event.acceptProposedAction()
+        self.pdf_dropped.emit(Path(path))

@@ -40,6 +40,8 @@ from PySide6.QtWidgets import (
 
 from notes_helper.db.repository import Repository
 from notes_helper.ui import shortcuts
+from notes_helper.ui.help.guide_notebook import guide_id
+from notes_helper.ui.help.menu import SHOW_TIPS_TEXT
 from notes_helper.ui.overlay import ConfirmPopup, popup_open, show_popup
 from notes_helper.ui.settings import store
 from notes_helper.ui.settings.controls import (
@@ -692,8 +694,11 @@ class SettingsScreen(QWidget):
         combo.blockSignals(True)
         combo.clear()
         combo.addItem(ASK_EACH_TIME, 0)
-        for notebook in self._repo.list_notebooks() if self._repo is not None else []:
-            combo.addItem(notebook.name, notebook.id)
+        repo = self._repo
+        hidden = guide_id(repo, self._prefs) if repo is not None else None
+        for notebook in repo.list_notebooks() if repo is not None else []:
+            if notebook.id != hidden:  # not the Getting started sandbox
+                combo.addItem(notebook.name, notebook.id)
         index = combo.findData(self._prefs.get(store.DEFAULT_NOTEBOOK))
         combo.setCurrentIndex(max(index, 0))  # a deleted notebook: ask each time
         combo.blockSignals(False)
@@ -785,6 +790,17 @@ class SettingsScreen(QWidget):
         QDesktopServices.openUrl(QUrl.fromLocalFile(str(self._library_dir)))
 
     def _build_about(self, layout: QVBoxLayout) -> None:
+        help_section = self._section(layout, "Help")
+        self.show_tips_button = QPushButton(SHOW_TIPS_TEXT)
+        self.show_tips_button.setObjectName("showTips")
+        self.show_tips_button.clicked.connect(self._prefs.show_tips_again)
+        self._row(
+            help_section,
+            "help",
+            "Tips",
+            "Tips show once each. Show them all again, once more.",
+            self.show_tips_button,
+        )
         about = self._section(layout, "About")
         for icon_name, title, description, value in (
             ("notebook", "Application", "Organize notebooks, notes, and figures.", APP_NAME),

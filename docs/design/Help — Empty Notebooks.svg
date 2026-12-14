@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1440" height="900" viewBox="0 0 1440 900" font-family="Segoe UI, Inter, sans-serif">
+  <title>Task 5.3 wireframe: the Notebooks screen on first run (only Getting started)</title>
+  <rect width="1440" height="900" fill="#131618"/>
+  <!-- Side rail: logo, Notebooks, then Help (?) above Settings -->
+  <rect width="60" height="900" fill="#1e2328"/>
+  <rect x="11" y="18" width="38" height="38" rx="10" fill="#f6e6c3"/>
+  <rect x="10" y="84" width="40" height="32" rx="16" fill="#1f3043"/>
+  <path d="M20 99 30 91l10 8v10H20z" fill="none" stroke="#a8c7fa" stroke-width="2"/>
+  <circle cx="30" cy="806" r="11" fill="none" stroke="#bac1cb" stroke-width="2"/>
+  <text x="30" y="811" font-size="14" font-weight="700" fill="#bac1cb" text-anchor="middle">?</text>
+  <circle cx="30" cy="856" r="10" fill="none" stroke="#bac1cb" stroke-width="2"/>
+  <!-- Header -->
+  <text x="96" y="74" font-size="40" font-weight="700" fill="#e8eaed">Notebooks</text>
+  <rect x="318" y="46" width="118" height="40" rx="20" fill="#2a3038"/>
+  <text x="377" y="72" font-size="16" fill="#bac1cb" text-anchor="middle">0 notebooks</text>
+  <rect x="860" y="42" width="300" height="48" rx="24" fill="none" stroke="#39414d" stroke-width="2"/>
+  <text x="896" y="72" font-size="16" fill="#bac1cb">Search notebooks</text>
+  <circle cx="1194" cy="66" r="24" fill="#2a3038"/>
+  <rect x="1234" y="42" width="176" height="48" rx="24" fill="#a8c7fa"/>
+  <text x="1322" y="72" font-size="16" font-weight="600" fill="#102642" text-anchor="middle">+ New Notebook</text>
+  <!-- Empty state: what the app does, where the guide is, and New Notebook -->
+  <rect x="96" y="140" width="900" height="186" rx="20" fill="#1e2328"/>
+  <text x="128" y="186" font-size="20" font-weight="600" fill="#e8eaed">Turn lecture PDFs into clean notes you can edit, search and export.</text>
+  <text x="128" y="218" font-size="15" fill="#bac1cb">Make a notebook for each subject, then add your lectures to it. Everything stays on this computer.</text>
+  <text x="128" y="246" font-size="15" fill="#e8eaed">New here? Press ? at the bottom left, or F1, for the Getting started guide: a practice notebook where you can try everything.</text>
+  <rect x="128" y="268" width="200" height="40" rx="20" fill="#a8c7fa"/>
+  <text x="228" y="294" font-size="16" font-weight="600" fill="#102642" text-anchor="middle">+ New Notebook</text>
+  <!-- Notes for the builder -->
+  <text x="96" y="400" font-size="14" fill="#7fd1ae">The Getting started guide is a hidden sandbox notebook: never shown or counted here, opened only from Help (? or F1).</text>
+  <text x="96" y="424" font-size="14" fill="#7fd1ae">The box shows while the student has no notebook; the F1 in it is the Help key in use.</text>
+  <text x="96" y="448" font-size="14" fill="#7fd1ae">A search with no results says so, with a Clear search button.</text>
+</svg>

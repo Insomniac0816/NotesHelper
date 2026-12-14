@@ -22,8 +22,9 @@ search clears the highlights and leaves open what shows the last match. The sear
 another note opens or the note is read again (after Save), and finds in what is shown.
 
 A notebook opens on its first note, at the place that note was left, or at its first
-chapter the first time. A notebook with no notes shows one quiet line instead, with New
-note and Import PDF... buttons under it.
+chapter the first time. A notebook with no notes shows a PDF drop zone instead (task 5.3):
+"Drop a lecture PDF here or choose a file" imports the PDF into the notebook at once
+(``pdf_import_requested``), and a New note button beside it starts a blank note.
 
 New note (task 4.6) makes an "Untitled note" with no PDF at once, after the notebook's
 other notes. Until its first Save it opens in edit mode on one empty block
@@ -51,6 +52,15 @@ page; Open notes at and Remember collapsed sections for the next note opened. Wi
 off, a draft is still written as the student works (so a crash loses nothing), but leaving
 the note without Save throws the changes away, as Cancel would. Confirm before deleting
 asks before Remove line and Drop block; deleting a note always asks.
+
+Help (task 5.3): Ctrl/Cmd+E starts editing (and saves, as the pencil does); every icon
+button's tooltip names its keys. A search that finds nothing says so, with Clear search.
+The editing guide is a side panel at the right of the note, under the edit bar, opened by
+the "?" at the end of the edit bar or F1 in edit mode (the window's Help key); it never
+takes the focus, so typing goes on, and it stays open or closed as the student last left it
+(a setting). Its link asks for the Getting started notebook's editing chapter
+(``guide_chapter_requested``).
+The first time in edit mode a one-time tip points to the "?".
 """
 
 from __future__ import annotations
@@ -64,7 +74,6 @@ from PySide6.QtGui import (
     QDesktopServices,
     QFocusEvent,
     QGuiApplication,
-    QIcon,
     QImage,
     QKeyEvent,
     QKeySequence,
@@ -116,11 +125,15 @@ from notes_helper.db.export import ExportResult, write_markdown
 from notes_helper.db.files import delete_note
 from notes_helper.db.repository import Repository
 from notes_helper.importer.pipeline import library_path
+from notes_helper.ui import shortcuts
 from notes_helper.ui.editor.move_picker import MovePickerPopup
 from notes_helper.ui.editor.note_editor import NoteEditor
 from notes_helper.ui.editor.toolbar import EditToolbar
+from notes_helper.ui.help.editing_guide import EditingGuidePanel
+from notes_helper.ui.help.tips import EDIT_TIP, offer_tip
 from notes_helper.ui.overlay import ConfirmPopup, popup_open, show_popup
 from notes_helper.ui.page_view import PageImages
+from notes_helper.ui.reader.drop_zone import PdfDropZone
 from notes_helper.ui.reader.export_popup import ExportPopup, exported_message
 from notes_helper.ui.reader.node_row import COMPACT_LEADING, LEADING, TagMode
 from notes_helper.ui.reader.note_view import NoteView
@@ -130,9 +143,9 @@ from notes_helper.ui.reader.state import ReaderState
 from notes_helper.ui.settings import store
 from notes_helper.ui.settings.store import AppSettings, LineSpacing, OpenAt, ReaderWidth
 from notes_helper.ui.shortcuts import bind, keys, set_tip
-from notes_helper.ui.themed import set_icon, theme_signal
+from notes_helper.ui.themed import search_field_icons, set_icon, theme_signal
 
-NO_NOTES_TEXT: Final = "No notes yet. Write one, or import a lecture PDF."
+CLEAR_SEARCH_TEXT: Final = "Clear search"
 NEW_NOTE_TEXT: Final = "New note"
 IMPORT_PDF_TEXT: Final = "Import PDF..."
 ADD_TIP: Final = "Add a note: write one or import a PDF"
@@ -381,6 +394,7 @@ class NotebookTitle(ElidedTitle):
 
 
 PICTURE_FILTER: Final = "Images (*.png *.jpg *.jpeg *.gif *.bmp *.webp);;All files (*)"
+PDF_FILTER: Final = "PDF files (*.pdf)"
 
 
 def _small_button(name: str, tip: str) -> QToolButton:
@@ -408,6 +422,8 @@ def _round_button(name: str, tip: str, *, colour: str = "text") -> QToolButton:
 
 class ReaderScreen(QWidget):
     import_requested = Signal(int)  # notebook id
+    pdf_import_requested = Signal(int, object)  # notebook id, the PDF's Path: import it now
+    guide_chapter_requested = Signal()  # the editing guide's link to Getting started
     note_deleted = Signal(int)  # note id
     notebook_renamed = Signal(int)  # notebook id
 
@@ -457,11 +473,7 @@ class ReaderScreen(QWidget):
         self.search.setClearButtonEnabled(True)
         self.search.setMinimumWidth(140)
         self.search.setMaximumWidth(460)
-        set_icon(
-            self.search.addAction(QIcon(), QLineEdit.ActionPosition.LeadingPosition),
-            "search",
-            "accent",
-        )
+        search_field_icons(self.search, "Find in this note")
         self.search.textChanged.connect(self._on_search_changed)
         self.search.next_requested.connect(self.next_match)
         self.search.previous_requested.connect(self.previous_match)
@@ -470,9 +482,15 @@ class ReaderScreen(QWidget):
         self.match_count.setProperty("role", "muted")
         self.match_count.setAccessibleName("Matches")
         self.match_count.hide()
-        self.previous_button = _round_button("match_previous", "Previous match (Shift+Enter)")
+        self.clear_search_button = QPushButton(CLEAR_SEARCH_TEXT)
+        self.clear_search_button.setObjectName("clearSearch")
+        self.clear_search_button.clicked.connect(self.clear_search)
+        self.clear_search_button.hide()
+        self.previous_button = _round_button("match_previous", "Previous match")
+        set_tip(self.previous_button, "previous_match", "Previous match ({keys})")
         self.previous_button.clicked.connect(self.previous_match)
-        self.next_button = _round_button("match_next", "Next match (Enter)")
+        self.next_button = _round_button("match_next", "Next match")
+        set_tip(self.next_button, "next_match", "Next match ({keys})")
         self.next_button.clicked.connect(self.next_match)
         self.collapse_all_button = _round_button("collapse_all", "Collapse all")
         set_tip(self.collapse_all_button, "collapse_all", "Collapse all ({keys})")
@@ -489,6 +507,7 @@ class ReaderScreen(QWidget):
         self.add_button.setMenu(self.add_menu)
         self.add_button.setPopupMode(QToolButton.ToolButtonPopupMode.InstantPopup)
         self.edit_button = _round_button("edit", EDIT_TEXT)
+        set_tip(self.edit_button, "edit", f"{EDIT_TEXT} ({{keys}})")
         self.edit_button.setProperty("active", False)
         self.edit_button.clicked.connect(self._on_edit_button)
         self.editing_pill = QLabel(EDITING_TEXT)
@@ -505,6 +524,7 @@ class ReaderScreen(QWidget):
         header.addSpacing(8)
         header.addWidget(self.search, 1)
         header.addWidget(self.match_count)
+        header.addWidget(self.clear_search_button)
         header.addWidget(self.previous_button)
         header.addWidget(self.next_button)
         header.addSpacing(4)
@@ -546,7 +566,18 @@ class ReaderScreen(QWidget):
         bar_row.setContentsMargins(PAGE_BAR_MARGIN, 14, 18, 0)
         bar_row.addWidget(self.edit_bar)
         inner.addLayout(bar_row)
-        inner.addWidget(self._pages_stack)
+        # The editing guide sits beside the note, under the edit bar: the bar keeps the
+        # page's full width, so none of its controls get squeezed.
+        self.editing_guide = EditingGuidePanel()
+        self.editing_guide.closed.connect(lambda: self.set_editing_guide_open(False))
+        self.editing_guide.chapter_requested.connect(self.guide_chapter_requested)
+        self.editing_guide.hide()
+        page_row = QHBoxLayout()
+        page_row.setContentsMargins(0, 0, 0, 0)
+        page_row.setSpacing(8)
+        page_row.addWidget(self._pages_stack, 1)
+        page_row.addWidget(self.editing_guide)
+        inner.addLayout(page_row)
         body = QHBoxLayout()
         body.setSpacing(16)
         body.addWidget(self.sidebar)
@@ -570,37 +601,57 @@ class ReaderScreen(QWidget):
                 ("move_under", self._move_under_key),
                 ("move_up", self.move_up),
                 ("move_down", self.move_down),
+                ("edit", self._edit_key),
             )
         ]
         self._set_enabled(False)
+        self._show_editing_guide()
         self._prefs.changed.connect(self._on_setting)
         theme_signal().changed.connect(self.note_view.restyle)
 
     def _build_empty_state(self) -> QWidget:
-        """A notebook with no notes: one quiet line, and a way to add the first note.
-        (Task 5.3 adds a PDF drop zone beside the buttons.)"""
+        """A notebook with no notes (task 5.3): a drop zone that imports a PDF into it, and
+        beside it New note, to write one from scratch."""
         state = QWidget()
         state.setObjectName("readerEmptyState")
-        self.empty_label = QLabel(NO_NOTES_TEXT)
-        self.empty_label.setProperty("role", "muted")
-        self.empty_label.setObjectName("readerEmpty")
+        self.drop_zone = PdfDropZone()
+        self.drop_zone.pdf_dropped.connect(self._import_pdf)
+        self.drop_zone.choose_clicked.connect(self.choose_pdf)
+        self.empty_import_button = self.drop_zone.choose_button
         self.empty_new_button = QPushButton(NEW_NOTE_TEXT)
         self.empty_new_button.setProperty("role", "primary")
+        self.empty_new_button.setToolTip("Write a note from scratch, with no PDF")
         self.empty_new_button.clicked.connect(self.new_note)
-        self.empty_import_button = QPushButton(IMPORT_PDF_TEXT)
-        self.empty_import_button.clicked.connect(self._on_add)
-        buttons = QHBoxLayout()
-        buttons.setSpacing(10)
-        buttons.addWidget(self.empty_new_button)
-        buttons.addWidget(self.empty_import_button)
-        buttons.addStretch()
+        or_label = QLabel("or")
+        or_label.setProperty("role", "muted")
+        row = QHBoxLayout()
+        row.setSpacing(20)
+        row.addWidget(self.drop_zone, 1)
+        row.addWidget(or_label)
+        row.addWidget(self.empty_new_button)
         layout = QVBoxLayout(state)
         layout.setContentsMargins(36, 32, 36, 32)
         layout.setSpacing(16)
-        layout.addWidget(self.empty_label)
-        layout.addLayout(buttons)
+        layout.addLayout(row)
         layout.addStretch()
         return state
+
+    @Slot()
+    def choose_pdf(self) -> None:
+        """The drop zone's "choose a file": pick a PDF, and import it into this notebook."""
+        path = self._ask_pdf()
+        if path is not None:
+            self._import_pdf(path)
+
+    def _ask_pdf(self) -> Path | None:
+        name, _ = QFileDialog.getOpenFileName(self, "Choose a PDF", "", PDF_FILTER)
+        return Path(name) if name else None
+
+    def _import_pdf(self, path: Path) -> None:
+        if self._notebook_id is not None:
+            self.leave_edit_mode()
+            self.save_view_state()
+            self.pdf_import_requested.emit(self._notebook_id, path)
 
     def _build_edit_bar(self) -> EditToolbar:
         """The edit toolbar (task 4.2): shown in edit mode, acting on the selection."""
@@ -620,6 +671,8 @@ class ReaderScreen(QWidget):
         bar.redo_clicked.connect(self.redo)
         bar.cancel_clicked.connect(self.cancel_edits)
         bar.save_clicked.connect(self.save_edits)
+        bar.help_clicked.connect(self.toggle_editing_guide)
+        set_tip(bar.help_button, "help", "Editing guide ({keys})")
         bar.type_chosen.connect(lambda t: self._on_selection(lambda e, ids: e.set_type(ids, t)))
         bar.size_chosen.connect(lambda v: self._on_selection(lambda e, ids: e.set_size(ids, v)))
         bar.colour_chosen.connect(lambda v: self._on_selection(lambda e, ids: e.set_colour(ids, v)))
@@ -652,6 +705,12 @@ class ReaderScreen(QWidget):
 
     @Slot(str)
     def _on_setting(self, key: str) -> None:
+        if key == store.EDITING_GUIDE_OPEN.key:
+            self._show_editing_guide()
+            return
+        if key.startswith(store.SHORTCUT_PREFIX):
+            shortcuts.set_custom(self._prefs.custom_shortcuts())  # before the keys are shown
+            self.editing_guide.refresh()
         self._apply_view_settings()
         if key == store.DRAG_HANDLES.key and self._editor is not None:
             self.note_view.set_editing(True, handles=self._prefs.get(store.DRAG_HANDLES))
@@ -725,6 +784,18 @@ class ReaderScreen(QWidget):
         else:
             self._open(target)
         return True
+
+    def close_notebook(self) -> None:
+        """Let go of the open notebook, which is about to be deleted (the Getting started
+        sandbox, task 5.3): leave edit mode and forget its notes, keeping nothing of them."""
+        self.leave_edit_mode()
+        self._end_edit_mode()
+        self._close_pages()
+        self._note = None
+        self._shown_id = None
+        self._new_note_id = None
+        self._notebook_id = None
+        self._notes = []
 
     def _sidebar_note(self, note: Note) -> SidebarNote:
         """The note's title in the sidebar: as edited, before Save, for the note in edit
@@ -902,10 +973,16 @@ class ReaderScreen(QWidget):
             self.note_view.show_match(index)
         self._show_count()
 
+    @Slot()
+    def clear_search(self) -> None:
+        self.search.clear()
+        self.search.setFocus(Qt.FocusReason.OtherFocusReason)
+
     def _show_count(self) -> None:
         searching = bool(self.query) and self._note is not None
         count = len(self.note_view.matches) if searching else 0
         self.match_count.setVisible(searching)
+        self.clear_search_button.setVisible(searching and count == 0)
         self.match_count.setText(
             count_text(count, self.note_view.current_match) if searching else ""
         )
@@ -1139,6 +1216,30 @@ class ReaderScreen(QWidget):
         else:
             self.save_edits()
 
+    def _edit_key(self) -> None:
+        """Ctrl/Cmd+E: what the pencil does, while it can be pressed."""
+        if self.edit_button.isEnabled() and self.isVisible():
+            self._on_edit_button()
+
+    # The editing guide (task 5.3)
+
+    def is_editing_guide_open(self) -> bool:
+        return self.editing_guide.isVisibleTo(self)
+
+    @Slot()
+    def toggle_editing_guide(self) -> None:
+        self.set_editing_guide_open(not self._prefs.get(store.EDITING_GUIDE_OPEN))
+
+    def set_editing_guide_open(self, open_: bool) -> None:
+        """Open or close the guide; it stays so until the student changes it."""
+        self._prefs.set(store.EDITING_GUIDE_OPEN, open_)
+        self._show_editing_guide()
+
+    def _show_editing_guide(self) -> None:
+        open_ = self._prefs.get(store.EDITING_GUIDE_OPEN)
+        self.editing_guide.setVisible(open_)
+        self.toolbar.help_button.setChecked(open_)
+
     def enter_edit_mode(self, *, draft: tuple[Tree, str] | None = None) -> bool:
         """Edit the open note. With ``draft`` (autosaved earlier), carry on with it and
         say so. False if no note is open, or it is already being edited."""
@@ -1165,6 +1266,7 @@ class ReaderScreen(QWidget):
         self.note_view.set_editing(True, handles=handles, forest=self._forest)
         self._show_edit_ui(True)
         self.edit_status.setText("")
+        offer_tip(self.toolbar.tip_banner, self._prefs, EDIT_TIP)
         self.refresh_search()
         if draft is not None:
             self._show_sidebar()
@@ -1190,7 +1292,7 @@ class ReaderScreen(QWidget):
         self.title_label.set_renamable(not editing)
         self.sidebar.set_renaming(self._note.id if editing and self._note is not None else None)
         self.edit_button.setProperty("active", editing)
-        self.edit_button.setToolTip(STOP_EDIT_TEXT if editing else EDIT_TEXT)
+        set_tip(self.edit_button, "edit", f"{STOP_EDIT_TEXT if editing else EDIT_TEXT} ({{keys}})")
         self.edit_button.style().unpolish(self.edit_button)
         self.edit_button.style().polish(self.edit_button)
         self._show_history()
@@ -1556,6 +1658,7 @@ class ReaderScreen(QWidget):
         self.note_view.close_editor()
         self.note_view.set_editing(False)
         self.edit_status.clear()  # Save, Cancel or leaving edit mode: the message is done
+        self.toolbar.tip_banner.hide()
         self._show_edit_ui(False)
 
     def _keep_view_state(self, note_id: int, ids: dict[int, int]) -> None:

@@ -3,15 +3,21 @@
 Card menus rename, change the cover, duplicate or delete a notebook; each opens its pop-up on
 the shared overlay (``ui.overlay``). Ctrl/Cmd+N opens New Notebook while this screen shows
 and no pop-up is open.
+
+Task 5.3 (``docs/design/Help — Empty Notebooks.svg``): with no notebooks, a box says in one
+line what the app does, points to the Getting started guide (the rail's "?" or F1), and has
+a New Notebook button. The guide itself is a hidden sandbox notebook: it is never listed or
+counted here. A search that finds nothing says so, with a Clear search button.
 """
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from pathlib import Path
 from typing import Final
 
 from PySide6.QtCore import QSettings, QSize, Qt, Signal, Slot
-from PySide6.QtGui import QAction, QActionGroup, QIcon, QKeySequence, QResizeEvent
+from PySide6.QtGui import QAction, QActionGroup, QResizeEvent
 from PySide6.QtWidgets import (
     QApplication,
     QFrame,
@@ -48,11 +54,24 @@ from notes_helper.ui.library.notebook_card import (
     NotebookCard,
 )
 from notes_helper.ui.overlay import ConfirmPopup, NamePopup, popup_open, show_popup
-from notes_helper.ui.shortcuts import bind
-from notes_helper.ui.themed import set_icon
+from notes_helper.ui.shortcuts import bind, set_tip, tip_keys
+from notes_helper.ui.themed import search_field_icons, set_icon
 
 SORT_SETTING: Final = "library/sort"
-NO_NOTEBOOKS_TEXT: Final = "No notebooks yet. Use + New Notebook to make one."
+INTRO_TITLE: Final = "Turn lecture PDFs into clean notes you can edit, search and export."
+INTRO_TEXT: Final = (
+    "Make a notebook for each subject, then add your lectures to it. "
+    "Everything stays on this computer."
+)
+CLEAR_SEARCH_TEXT: Final = "Clear search"
+
+
+def intro_help_text(keys: str) -> str:
+    """The intro's pointer to the guide, with the keys of Help ("F1")."""
+    return (
+        f"New here? Press ? at the bottom left, or {keys}, for the Getting started guide: "
+        "a practice notebook where you can try everything."
+    )
 
 
 def no_match_text(query: str) -> str:
@@ -91,6 +110,7 @@ class NotebooksScreen(QWidget):
         self._summaries: list[NotebookSummary] = []
         self._cards: dict[int, NotebookCard] = {}
         self._sort = self._stored_sort()
+        self._guide_id: Callable[[], int | None] = lambda: None
 
         title = QLabel("Notebooks")
         title.setProperty("role", "screenTitle")
@@ -101,11 +121,7 @@ class NotebooksScreen(QWidget):
         self.search.setPlaceholderText("Search notebooks")
         self.search.setClearButtonEnabled(True)
         self.search.setFixedWidth(300)
-        set_icon(
-            self.search.addAction(QIcon(), QLineEdit.ActionPosition.LeadingPosition),
-            "search",
-            "accent",
-        )
+        search_field_icons(self.search, "Search notebooks")
         self.search.textChanged.connect(self._show)
         self.sort_button = QToolButton()
         self.sort_button.setProperty("role", "iconRound")
@@ -129,10 +145,7 @@ class NotebooksScreen(QWidget):
         self.sort_button.setMenu(self.sort_menu)
         self.new_button = QPushButton("+ New Notebook")
         self.new_button.setProperty("role", "primaryLarge")
-        keys = QKeySequence(QKeySequence.StandardKey.New).toString(
-            QKeySequence.SequenceFormat.NativeText
-        )
-        self.new_button.setToolTip(f"New notebook ({keys})")
+        set_tip(self.new_button, "new_notebook", "New notebook ({keys})")
         self.new_button.clicked.connect(self.new_notebook)
         header = QHBoxLayout()
         header.setSpacing(16)
@@ -149,15 +162,34 @@ class NotebooksScreen(QWidget):
         self.error_label.hide()
         self.empty_label = QLabel()
         self.empty_label.setProperty("role", "muted")
-        self.empty_label.hide()
+        self.clear_search_button = QPushButton(CLEAR_SEARCH_TEXT)
+        self.clear_search_button.setObjectName("clearSearch")
+        self.clear_search_button.clicked.connect(self.clear_search)
+        self.no_match_row = QWidget()
+        no_match = QHBoxLayout(self.no_match_row)
+        no_match.setContentsMargins(0, 0, 0, 16)
+        no_match.setSpacing(12)
+        no_match.addWidget(self.empty_label)
+        no_match.addWidget(self.clear_search_button)
+        no_match.addStretch()
+        self.no_match_row.hide()
         self._grid_host = QWidget()
         self._grid_host.setObjectName("notebookGrid")
         self._flow = FlowLayout(self._grid_host, spacing=20)
+        self.intro_box = self._build_intro()
+        content = QWidget()
+        content.setObjectName("notebookGridContent")
+        column = QVBoxLayout(content)
+        column.setContentsMargins(0, 0, 0, 0)
+        column.setSpacing(28)
+        column.addWidget(self._grid_host)
+        column.addWidget(self.intro_box)
+        column.addStretch(1)
         self.scroll_area = QScrollArea()
         self.scroll_area.setWidgetResizable(True)
         self.scroll_area.setFrameShape(QFrame.Shape.NoFrame)
         self.scroll_area.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
-        self.scroll_area.setWidget(self._grid_host)
+        self.scroll_area.setWidget(content)
         self.scroll_area.verticalScrollBar().valueChanged.connect(self._refresh_playback)
 
         layout = QVBoxLayout(self)
@@ -166,11 +198,52 @@ class NotebooksScreen(QWidget):
         layout.addLayout(header)
         layout.addSpacing(32)
         layout.addWidget(self.error_label)
-        layout.addWidget(self.empty_label)
+        layout.addWidget(self.no_match_row)
         layout.addWidget(self.scroll_area, 1)
 
         bind(self, "new_notebook", self._on_new_shortcut, context=Qt.ShortcutContext.WindowShortcut)
         self.reload()
+
+    def _build_intro(self) -> QFrame:
+        """What the app does, in one line, and New Notebook: for a student with no
+        notebook of their own yet."""
+        box = QFrame()
+        box.setObjectName("libraryIntro")
+        box.setProperty("role", "card")
+        box.setMaximumWidth(900)
+        title = QLabel(INTRO_TITLE)
+        title.setObjectName("introTitle")
+        title.setWordWrap(True)
+        text = QLabel(INTRO_TEXT)
+        text.setProperty("role", "muted")
+        text.setWordWrap(True)
+        self.intro_help = QLabel()
+        self.intro_help.setObjectName("introHelp")
+        self.intro_help.setWordWrap(True)
+        self.intro_new_button = QPushButton("+ New Notebook")
+        self.intro_new_button.setProperty("role", "primary")
+        set_tip(self.intro_new_button, "new_notebook", "New notebook ({keys})")
+        self.intro_new_button.clicked.connect(self.new_notebook)
+        layout = QVBoxLayout(box)
+        layout.setContentsMargins(32, 26, 32, 26)
+        layout.setSpacing(10)
+        layout.addWidget(title)
+        layout.addWidget(text)
+        layout.addWidget(self.intro_help)
+        layout.addSpacing(6)
+        layout.addWidget(self.intro_new_button, 0, Qt.AlignmentFlag.AlignLeft)
+        box.hide()
+        return box
+
+    def set_guide_lookup(self, guide_id: Callable[[], int | None]) -> None:
+        """How to tell the Getting started sandbox (task 5.3), which is never shown here."""
+        self._guide_id = guide_id
+        self.reload()
+
+    @Slot()
+    def clear_search(self) -> None:
+        self.search.clear()
+        self.search.setFocus(Qt.FocusReason.OtherFocusReason)
 
     # State
 
@@ -227,7 +300,8 @@ class NotebooksScreen(QWidget):
 
     def reload(self) -> None:
         """Read the notebooks again from the database and redraw the grid."""
-        self._summaries = self._repo.notebook_summaries()
+        hidden = self._guide_id()
+        self._summaries = [s for s in self._repo.notebook_summaries() if s.notebook.id != hidden]
         self._show()
 
     @Slot()
@@ -257,11 +331,11 @@ class NotebooksScreen(QWidget):
             QWidget.setTabOrder(card, card.menu_button)
             previous = card.menu_button
         self._flow.invalidate()
-        if not self._summaries:
-            self.empty_label.setText(NO_NOTEBOOKS_TEXT)
-        elif not shown:
-            self.empty_label.setText(no_match_text(query))
-        self.empty_label.setVisible(not shown)
+        no_match = bool(self._summaries) and not shown
+        self.empty_label.setText(no_match_text(query) if no_match else "")
+        self.no_match_row.setVisible(no_match)
+        self.intro_help.setText(intro_help_text(tip_keys("help")))  # the keys in use now
+        self.intro_box.setVisible(not self._summaries and not query.strip())
         self._refresh_playback()
 
     @Slot()

@@ -2,18 +2,25 @@
 
 from __future__ import annotations
 
-from PySide6.QtCore import Qt, Slot
+from functools import partial
+from pathlib import Path
+
+from PySide6.QtCore import QPoint, Qt, Slot
 from PySide6.QtGui import QCloseEvent, QDragEnterEvent, QDropEvent, QGuiApplication, QShowEvent
 from PySide6.QtWidgets import QApplication, QHBoxLayout, QMainWindow, QStackedWidget, QWidget
 
 from notes_helper.importer.pipeline import ImportOutcome, save_draft
 from notes_helper.ui import shortcuts
 from notes_helper.ui.animation import set_animations_enabled
+from notes_helper.ui.help.guide_notebook import editing_note_id, guide_id, reset_guide
+from notes_helper.ui.help.menu import HelpMenu
+from notes_helper.ui.help.shortcuts_popup import ShortcutsPopup
+from notes_helper.ui.help.tips import REVIEW_TIP, offer_tip
 from notes_helper.ui.library.import_screen import ImportScreen, pdf_from_mime
 from notes_helper.ui.library.import_worker import PendingImport, SaveFunction
 from notes_helper.ui.library.notebooks_screen import NotebooksScreen
 from notes_helper.ui.library.review_screen import ReviewScreen
-from notes_helper.ui.overlay import popup_open
+from notes_helper.ui.overlay import popup_open, show_popup
 from notes_helper.ui.reader.reader_screen import ReaderScreen
 from notes_helper.ui.settings import store
 from notes_helper.ui.settings.screen import SettingsScreen
@@ -37,6 +44,13 @@ class MainWindow(QMainWindow):
 
     Settings (task 5.2) live in ``prefs``; the window applies the app-wide ones as they
     change (theme, Play animations, the two wallpapers) and the screens apply their own.
+
+    Help (task 5.3): the rail's "?" and F1 open the Help menu (in edit mode, F1 opens the
+    editing guide instead): Getting started, Editing guide, Keyboard shortcuts (a pop-up)
+    and Show tips again. Getting started is a sandbox notebook, hidden from the Notebooks
+    screen and the import screen: opened from outside, it is made again clean first
+    (``ui.help.guide_notebook``), and nothing is ever imported into it. The review screen
+    shows its one-time tip the first time.
     """
 
     def __init__(
@@ -88,11 +102,26 @@ class MainWindow(QMainWindow):
         rail = SideRail()
         rail.selected.connect(self._on_rail)
         self._rail = rail
+        self.help_menu = HelpMenu(self)
+        self.help_menu.getting_started_action.triggered.connect(self.open_getting_started)
+        self.help_menu.editing_guide_action.triggered.connect(self.open_editing_guide)
+        self.help_menu.shortcuts_action.triggered.connect(self.show_shortcuts)
+        self.help_menu.show_tips_action.triggered.connect(self._prefs.show_tips_again)
+        rail.help_requested.connect(self.show_help_menu)
+        shortcuts.bind(
+            self,
+            "help",
+            self._on_help_key,
+            context=Qt.ShortcutContext.WindowShortcut,
+            guard=lambda: not popup_open(self) and self._review is None,
+        )
         page = ReaderScreen(
             notebooks.repo, notebooks.library_dir, settings=notebooks.settings, prefs=self._prefs
         )
         page.notebook_renamed.connect(self._on_library_changed)
         page.import_requested.connect(self.show_import)
+        page.pdf_import_requested.connect(self.import_pdf)
+        page.guide_chapter_requested.connect(self.open_guide_chapter)
         self._reader = page
         self._gallery = WallpaperGallery(notebooks.library_dir)
         self._wallpapers = {
@@ -103,6 +132,8 @@ class MainWindow(QMainWindow):
         self._prefs.changed.connect(self._on_setting)
         hints = QGuiApplication.styleHints()
         hints.colorSchemeChanged.connect(self._on_system_scheme)
+        # Not a method of the window: the screen must not keep the window alive.
+        notebooks.set_guide_lookup(partial(guide_id, notebooks.repo, self._prefs))
         notebooks.open_requested.connect(self.open_notebook)
         notebooks.library_changed.connect(self._on_library_changed)
         for widget in (notebooks, page):
@@ -233,6 +264,8 @@ class MainWindow(QMainWindow):
         screen = self._import_screen
         if screen is None:
             return
+        if notebook_id is not None and notebook_id == self._guide_id():
+            notebook_id = None  # never into the sandbox: the default notebook, or ask
         current = self._stack.currentWidget()
         if current is not screen:
             self._return_to = current
@@ -242,6 +275,20 @@ class MainWindow(QMainWindow):
             screen.choose_default_notebook()
         self._stack.setCurrentWidget(screen)
         screen.choose_button.setFocus(Qt.FocusReason.OtherFocusReason)
+
+    @Slot(int, object)
+    def import_pdf(self, notebook_id: int, path: Path) -> None:
+        """Import ``path`` into the notebook at once (the empty notebook's drop zone):
+        the import screen shows its progress, then the review follows."""
+        screen = self._import_screen
+        if screen is None:
+            return
+        into_guide = notebook_id == self._guide_id()
+        self.show_import(notebook_id)
+        if not screen.is_importing():
+            screen.set_pdf(path)
+            if not into_guide:  # from the sandbox, the student picks a real notebook
+                screen.start_import()
 
     @Slot()
     def _leave_import(self) -> None:
@@ -280,6 +327,92 @@ class MainWindow(QMainWindow):
             page.show_notebook(outcome.note.notebook_id, outcome.note.id)
             self._return_to = page
 
+    # Help (task 5.3)
+
+    @Slot()
+    def show_help_menu(self) -> None:
+        """The Help menu, beside the rail's "?" (its bottom level with the button's)."""
+        rail = self._rail
+        if rail is None or self._review is not None:
+            return
+        button = rail.help_button
+        menu = self.help_menu
+        height = menu.sizeHint().height()
+        menu.popup(button.mapToGlobal(QPoint(button.width() + 8, button.height() - height)))
+
+    @Slot()
+    def _on_help_key(self) -> None:
+        page = self._reader
+        if page is not None and self._stack.currentWidget() is page and page.is_editing():
+            page.toggle_editing_guide()
+        else:
+            self.show_help_menu()
+
+    def _guide_id(self) -> int | None:
+        notebooks = self._notebooks
+        return guide_id(notebooks.repo, self._prefs) if notebooks is not None else None
+
+    def _in_guide(self) -> bool:
+        """True while the reader shows the Getting started sandbox."""
+        page = self._reader
+        return (
+            page is not None
+            and self._stack.currentWidget() is page
+            and page.notebook_id is not None
+            and page.notebook_id == self._guide_id()
+        )
+
+    def _ensure_guide(self) -> int | None:
+        """The Getting started sandbox's id, to open it. Opened from outside, it is made
+        again first, clean; from inside, it is left as it is."""
+        notebooks, page = self._notebooks, self._reader
+        if notebooks is None or page is None:
+            return None
+        if self._in_guide():
+            return page.notebook_id
+        old = self._guide_id()
+        if old is not None:
+            if page.notebook_id == old:
+                page.close_notebook()  # it is about to go
+            for note in notebooks.repo.list_notes(old):
+                page.state.forget_note(note.id)
+        return reset_guide(notebooks.repo, self._prefs, notebooks.library_dir).id
+
+    @Slot()
+    def open_getting_started(self) -> None:
+        """Help > Getting started: open the sandbox, made again clean unless it is open."""
+        notebook_id = self._ensure_guide()
+        if notebook_id is not None:
+            self.open_notebook(notebook_id)
+
+    @Slot()
+    def open_guide_chapter(self) -> None:
+        """The editing chapter of the Getting started notebook."""
+        notebook_id = self._ensure_guide()
+        notebooks = self._notebooks
+        if notebook_id is not None and notebooks is not None:
+            self.open_notebook(notebook_id, editing_note_id(notebooks.repo, notebook_id))
+
+    @Slot()
+    def open_editing_guide(self) -> None:
+        """Help > Editing guide: open the panel in the notebook on screen; from anywhere
+        else, beside the editing chapter of Getting started."""
+        page = self._reader
+        if page is None:
+            return
+        if self._stack.currentWidget() is not page or page.notebook_id is None:
+            self.open_guide_chapter()
+        page.set_editing_guide_open(True)
+
+    @Slot()
+    def show_shortcuts(self) -> ShortcutsPopup | None:
+        """Help > Keyboard shortcuts: the whole shortcut table in a pop-up."""
+        if popup_open(self):
+            return None
+        popup = ShortcutsPopup()
+        show_popup(self._stack, popup)
+        return popup
+
     # Review
 
     @Slot(object)
@@ -295,6 +428,7 @@ class MainWindow(QMainWindow):
         self._stack.addWidget(review)
         self._stack.setCurrentWidget(review)
         review.save_button.setFocus()
+        offer_tip(review.tip_banner, self._prefs, REVIEW_TIP)
 
     @Slot(object)
     def _on_saved(self, outcome: ImportOutcome) -> None:

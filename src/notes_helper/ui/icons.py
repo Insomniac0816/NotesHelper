@@ -106,6 +106,14 @@ _SHAPES: Final[dict[str, str]] = {
         'A1.5 1.5 0 0 1 19 19H5a1.5 1.5 0 0 1-1.5-1.5z"/>'
     ),
     "info": '<circle cx="12" cy="12" r="8.5"/><path d="M12 11v5.5"/><path d="M12 7.6v.01"/>',
+    "help": (
+        '<circle cx="12" cy="12" r="8.5"/>'
+        '<path d="M9.6 9.6a2.5 2.5 0 1 1 3.3 2.4c-.6.2-.9.7-.9 1.3v.6"/><path d="M12 16.6v.01"/>'
+    ),
+    "drop": (
+        '<path d="M12 4v10.5"/><path d="m7.5 10 4.5 4.5 4.5-4.5"/>'
+        '<path d="M4.5 15v3a2 2 0 0 0 2 2h11a2 2 0 0 0 2-2v-3"/>'
+    ),
     "text_size": (
         '<path d="M4 7V5h10v2"/><path d="M9 5v14"/><path d="M14 12v-1.5h6V12"/>'
         '<path d="M17 10.5V19"/>'

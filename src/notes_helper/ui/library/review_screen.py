@@ -34,6 +34,7 @@ from notes_helper.core.model import NodeType
 from notes_helper.importer.build import DraftNode
 from notes_helper.importer.items import Image, Item, Page, Removed, RemovedReason
 from notes_helper.importer.pipeline import ImportOutcome, save_draft
+from notes_helper.ui.help.tips import TipBanner
 from notes_helper.ui.library.import_screen import progress_text
 from notes_helper.ui.library.import_worker import (
     PendingImport,
@@ -257,6 +258,8 @@ class ReviewScreen(QWidget):
         removed_layout.setContentsMargins(12, 12, 12, 12)
         removed_layout.addWidget(self.removed_title)
         removed_layout.addWidget(hint)
+        self.tip_banner = TipBanner()  # a one-time tip (task 5.3), shown by the window
+        removed_layout.addWidget(self.tip_banner)
         removed_layout.addWidget(self.removed_scroll, 1)
 
         splitter = QSplitter(Qt.Orientation.Horizontal)

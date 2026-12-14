@@ -210,6 +210,7 @@ QToolButton[role="iconRound"]::menu-indicator {
 QPushButton[role="primaryLarge"] {
     background-color: $accent;
     color: $on_accent;
+    border: 2px solid transparent; /* the focus ring then takes no room from the text */
     border-radius: 24px;
     padding: 0 26px;
     min-height: 48px;
@@ -741,6 +742,81 @@ QSlider#wallpaperSlider::handle:horizontal {
 }
 QSlider#wallpaperSlider::handle:horizontal:focus {
     border: 3px solid $text;
+}
+QFrame[role="dropzone"][dragging="true"] {
+    background-color: $accent_soft;
+    border-color: $accent;
+}
+QFrame#pdfDropZone QLabel, QToolButton#dropArrow, QToolButton#helpButtonIcon {
+    background-color: transparent;
+    border: none;
+}
+QLabel#dropText {
+    font-size: 16px;
+}
+QPushButton#helpLink {
+    background-color: transparent;
+    color: $accent;
+    text-decoration: underline;
+    padding: 2px 2px;
+    font-size: 15px;
+}
+QPushButton#helpLink:hover {
+    color: $text;
+}
+QFrame#tipBanner {
+    background-color: $accent_soft;
+    border: 1px solid $border;
+    border-radius: 12px;
+}
+QFrame#tipBanner QLabel {
+    background-color: transparent;
+    color: $text;
+    font-size: 13px;
+}
+QToolButton#editHelp:checked {
+    background-color: $accent_soft;
+}
+QFrame#editingGuide {
+    background-color: $surface_sunken;
+    border: 1px solid $border;
+    border-radius: 20px;
+}
+QFrame#editingGuide QWidget#editingGuideBody, QFrame#editingGuide QWidget#helpButtonChip {
+    background-color: transparent;
+}
+QLabel#helpPanelTitle {
+    font-size: 18px;
+    font-weight: 600;
+}
+QLabel#helpGroupTitle {
+    color: $accent;
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: 1px;
+}
+QLabel#helpRowText {
+    font-size: 13px;
+}
+QLabel#helpButtonName {
+    color: $text_muted;
+    font-size: 12px;
+}
+QFrame#editingGuide QLabel#keyCap, QFrame#shortcutsPopup QLabel#keyCap {
+    background-color: $surface_sunken;
+    padding: 2px 7px;
+    font-size: 12px;
+}
+QFrame#shortcutsPopup QScrollArea, QFrame#shortcutsPopup QWidget#shortcutsBody,
+QFrame#shortcutsPopup QLabel, QFrame#shortcutsPopup #keyCaps {
+    background-color: transparent;
+}
+QFrame#libraryIntro QLabel {
+    background-color: transparent;
+}
+QLabel#introTitle {
+    font-size: 20px;
+    font-weight: 600;
 }
 """
 )

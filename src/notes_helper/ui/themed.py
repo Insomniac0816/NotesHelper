@@ -15,8 +15,8 @@ from __future__ import annotations
 from typing import Final
 
 from PySide6.QtCore import QObject, Qt, Signal
-from PySide6.QtGui import QAction, QGuiApplication
-from PySide6.QtWidgets import QAbstractButton, QApplication, QWidget
+from PySide6.QtGui import QAction, QGuiApplication, QIcon
+from PySide6.QtWidgets import QAbstractButton, QApplication, QLineEdit, QWidget
 
 from notes_helper.ui.icons import icon
 from notes_helper.ui.theme import DARK, LIGHT, ThemeTokens, build_qss, current_tokens
@@ -94,3 +94,18 @@ def refresh_icons(root: QWidget | None = None) -> None:
         _draw(widget)
         for action in widget.actions():
             _draw(action)
+
+
+CLEAR_ACTION: Final = "_q_qlineeditclearaction"  # Qt's name for a field's clear button
+
+
+def search_field_icons(field: QLineEdit, tip: str) -> None:
+    """A search field's magnifier, in the accent colour, and tooltips on it and on the
+    clear button (task 5.3: every icon-only button has one). Call after
+    ``setClearButtonEnabled(True)``."""
+    magnifier = field.addAction(QIcon(), QLineEdit.ActionPosition.LeadingPosition)
+    set_icon(magnifier, "search", "accent")
+    magnifier.setToolTip(tip)
+    clear = field.findChild(QAction, CLEAR_ACTION)
+    if clear is not None:
+        clear.setToolTip("Clear the search")
