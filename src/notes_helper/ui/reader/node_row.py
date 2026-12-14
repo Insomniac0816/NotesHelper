@@ -6,7 +6,9 @@ buttons inside it. Around the text, also painted:
 - a chevron left of the text, for a node with children: shown on hover or focus, and
   always while the node is collapsed;
 - the ``[+N]`` badge after the text of a collapsed node: how many nodes it hides;
-- the ``p. 14`` page tag at the right, on hover or focus, for a node with a source page.
+- the ``p. 14`` page tag at the right, on hover or focus, for a node with a source page;
+- search matches (task 3.3): a soft background behind each, a strong one behind the current,
+  and a tint with an accent bar at the left across the whole row holding the current one.
 
 Clicking the chevron or the badge collapses or expands; clicking the tag opens the page.
 From the keyboard: Space toggles, Left and Right collapse and expand (or go to the parent
@@ -15,6 +17,7 @@ and the first child), Enter opens the page, Up and Down move between rows.
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from enum import StrEnum
 from pathlib import Path
 from typing import Final, Protocol
@@ -49,6 +52,7 @@ TAG_FONT_PX: Final = 12
 IMAGE_MAX_HEIGHT: Final = 360
 IMAGE_GAP: Final = 8  # between a picture and its caption
 LEADING: Final = 0.3  # extra space between lines of text, times the font size
+MATCH_BAR_WIDTH: Final = 3.0  # the accent bar left of the row holding the current match
 
 
 class RowKind(StrEnum):
@@ -116,6 +120,8 @@ class NodeRow(QWidget):
         self._collapsed = False
         self._hidden_count = 0
         self._hover = False
+        self._highlights: list[tuple[int, int]] = []  # (start, length) in the text
+        self._current_highlight: int | None = None  # index into _highlights
         self._font = QFont(self.font())
         self._tag_font = QFont(self.font())
         self._layout_cache: tuple[int, QTextLayout, float] | None = None
@@ -183,6 +189,33 @@ class NodeRow(QWidget):
         self.updateGeometry()
         self.update()
 
+    @property
+    def highlights(self) -> list[tuple[int, int]]:
+        """The search matches shown, as ``(start, length)`` in the text."""
+        return list(self._highlights)
+
+    @property
+    def current_highlight(self) -> int | None:
+        """Which of ``highlights`` is the current match, if one here is."""
+        return self._current_highlight
+
+    @property
+    def holds_current_match(self) -> bool:
+        """True while the current search match is in this row: the row is tinted."""
+        return self._current_highlight is not None
+
+    def set_highlights(self, spans: Sequence[tuple[int, int]], current: int | None = None) -> None:
+        """Show search matches; ``current`` indexes the one Enter went to, and tints the
+        row. No spans clears them. The text is not laid out again: only painted."""
+        spans = list(spans)
+        if current is not None and not 0 <= current < len(spans):
+            current = None
+        if (spans, current) == (self._highlights, self._current_highlight):
+            return
+        self._highlights, self._current_highlight = spans, current
+        self._update_accessible()
+        self.update()
+
     def set_text_size(self, size: int) -> None:
         scale, weight, _, _ = _LOOK[self._kind]
         self._font.setPixelSize(max(round(size * scale), 8))
@@ -205,6 +238,8 @@ class NodeRow(QWidget):
             parts.append("expanded")
         if self.page is not None:
             parts.append(f"page {self.page}")
+        if self.holds_current_match:
+            parts.append("current search match")
         self.setAccessibleDescription(", ".join(parts))
 
     # Geometry
@@ -301,22 +336,33 @@ class NodeRow(QWidget):
         size = 16.0
         return QRectF(self._indent + (GUTTER - size) / 2, line.center().y() - size / 2, size, size)
 
+    def _text_origin(self) -> QPointF:
+        """Where the text layout is drawn, in row coordinates."""
+        top, _ = self._padding()
+        left = float(self._text_left())
+        if self._kind is RowKind.CHIP:
+            return QPointF(left + CHIP_PAD_X, top + CHIP_PAD_Y)
+        return QPointF(left, top)
+
+    def span_rect(self, start: int, length: int) -> QRectF:
+        """Where ``length`` characters from ``start`` are drawn, in row coordinates. A span
+        that wraps gives its part on the first line."""
+        layout, _ = self._text_layout(self._text_width(self.width()))
+        end = min(start + length, len(layout.text()))
+        line = layout.lineForTextPosition(start)
+        if not line.isValid() or end <= start:
+            return QRectF()
+        end = min(end, line.textStart() + line.textLength())
+        x1, x2 = _cursor_x(line, start), _cursor_x(line, end)
+        origin = self._text_origin()
+        return QRectF(origin.x() + x1, origin.y() + line.y(), x2 - x1, line.height())
+
     def badge_rect(self) -> QRectF:
         badge = self.badge()
         if not badge:
             return QRectF()
         layout, _ = self._text_layout(self._text_width(self.width()))
-        start = len(layout.text()) - len(badge)
-        line = layout.lineForTextPosition(start)
-        if not line.isValid():
-            return QRectF()
-        x1 = _cursor_x(line, start)
-        x2 = _cursor_x(line, len(layout.text()))
-        top, _ = self._padding()
-        if self._kind is RowKind.CHIP:
-            top += CHIP_PAD_Y
-        left = self._text_left() + (CHIP_PAD_X if self._kind is RowKind.CHIP else 0)
-        return QRectF(left + x1, top + line.y(), x2 - x1, line.height())
+        return self.span_rect(len(layout.text()) - len(badge), len(badge))
 
     def tag_rect(self) -> QRectF:
         if self.page is None:
@@ -334,6 +380,8 @@ class NodeRow(QWidget):
         painter = QPainter(self)
         try:
             painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+            if self.holds_current_match:
+                self._paint_match_tint(painter)
             if self.hasFocus():
                 ring = QPen(QColor(tokens.accent), 1.5)
                 painter.setPen(ring)
@@ -346,6 +394,20 @@ class NodeRow(QWidget):
                 self._paint_tag(painter)
         finally:
             painter.end()
+
+    def match_tint_rect(self) -> QRectF:
+        """The tinted area of the row holding the current match: from its indent on."""
+        return QRectF(self.rect()).adjusted(self._indent, 0, 0, 0)
+
+    def _paint_match_tint(self, painter: QPainter) -> None:
+        tokens = current_tokens()
+        area = self.match_tint_rect()
+        painter.setPen(Qt.PenStyle.NoPen)
+        painter.setBrush(QColor(tokens.accent_soft))
+        painter.drawRoundedRect(area, 8, 8)
+        bar = QRectF(area.left(), area.top() + 4, MATCH_BAR_WIDTH, max(area.height() - 8, 4))
+        painter.setBrush(QColor(tokens.accent))
+        painter.drawRoundedRect(bar, MATCH_BAR_WIDTH / 2, MATCH_BAR_WIDTH / 2)
 
     def _text_colour(self) -> QColor:
         tokens = current_tokens()
@@ -373,7 +435,27 @@ class NodeRow(QWidget):
             left += CHIP_PAD_X
             top += CHIP_PAD_Y
         painter.setPen(self._text_colour())
-        layout.draw(painter, QPointF(left, top))
+        layout.draw(painter, QPointF(left, top), self._highlight_ranges())
+
+    def _highlight_ranges(self) -> list[QTextLayout.FormatRange]:
+        """The search matches as selections drawn over the laid-out text."""
+        tokens = current_tokens()
+        size = len(self.text)
+        ranges = []
+        for index, (start, length) in enumerate(self._highlights):
+            length = min(length, size - start)
+            if start < 0 or length <= 0:
+                continue
+            look = QTextCharFormat()
+            if index == self._current_highlight:
+                look.setBackground(QColor(tokens.match_current_bg))
+                look.setForeground(QColor(tokens.on_match_current))
+            else:
+                look.setBackground(QColor(tokens.match_bg))
+            span = QTextLayout.FormatRange()
+            span.start, span.length, span.format = start, length, look
+            ranges.append(span)
+        return ranges
 
     def _paint_chevron(self, painter: QPainter) -> None:
         rect = self.chevron_rect()
@@ -544,11 +626,10 @@ class ImageRow(NodeRow):
         top, _ = self._padding()
         return QRectF(0, top, self.width(), 24.0)
 
-    def badge_rect(self) -> QRectF:
-        rect = super().badge_rect()
-        if rect.isNull():
-            return rect
-        return rect.translated(0, self.picture_size(self.width()).height() + IMAGE_GAP)
+    def _text_origin(self) -> QPointF:
+        """The caption sits under the picture."""
+        below = self.picture_size(self.width()).height() + IMAGE_GAP
+        return super()._text_origin() + QPointF(0, below)
 
     def _paint_content(self, painter: QPainter) -> None:
         tokens = current_tokens()

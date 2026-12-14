@@ -29,6 +29,9 @@ class ThemeTokens:
     on_accent: str  # text drawn on top of ``accent``
     accent_soft: str  # selected nav item / sidebar entry background
     danger: str
+    match_bg: str  # behind every search match on the page
+    match_current_bg: str  # behind the match Enter went to
+    on_match_current: str  # text drawn on top of ``match_current_bg``
     scrim: str  # dims the window behind a pop-up
     scrim_opacity: float  # 0..1, how strongly ``scrim`` covers the window
 
@@ -65,6 +68,9 @@ DARK = ThemeTokens(
     on_accent="#102642",
     accent_soft="#1f3043",
     danger="#f87171",
+    match_bg="#4a3f1c",
+    match_current_bg="#f5c451",
+    on_match_current="#1b1f24",
     scrim="#000000",
     scrim_opacity=0.5,
 )
@@ -84,6 +90,9 @@ LIGHT = ThemeTokens(
     on_accent="#ffffff",
     accent_soft="#dbe6f8",
     danger="#c62828",
+    match_bg="#fff0b3",
+    match_current_bg="#f5b700",
+    on_match_current="#1b1f24",
     scrim="#0b0e12",
     scrim_opacity=0.35,
 )

@@ -1,0 +1,116 @@
+"""Find text in the open note (task 3.3). Must not import Qt.
+
+Search reads the node tree in memory, not the database, so it sees what is on the page,
+including edits not saved yet. Every node's text is searched; for an image that is its
+caption, never its file path. Matching ignores case, and matches do not overlap.
+
+Matches come in reading order: the order of the nodes in the tree, then left to right in a
+node. That is the order Enter (next) and Shift+Enter (previous) step through.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Iterable, Sequence
+from dataclasses import dataclass
+
+from notes_helper.core.model import TreeNode
+
+
+@dataclass(frozen=True)
+class Match:
+    node_id: int
+    start: int  # index into the node's content
+    length: int
+
+    @property
+    def end(self) -> int:
+        return self.start + self.length
+
+
+def normalise_query(text: str) -> str:
+    """The query as searched: without spaces at either end. Blank means no search."""
+    return text.strip()
+
+
+def fold(text: str) -> str:
+    """``text`` in lower case, one character for one, so an index into the result is an
+    index into ``text``. A character whose lower case is longer (such as "İ") is kept."""
+    return "".join(c if len(low := c.lower()) != 1 else low for c in text)
+
+
+def find_in_text(text: str, query: str) -> list[tuple[int, int]]:
+    """``(start, length)`` of each match of ``query`` in ``text``, not overlapping."""
+    query = normalise_query(query)
+    if not query:
+        return []
+    haystack, needle = fold(text), fold(query)
+    spans: list[tuple[int, int]] = []
+    start = haystack.find(needle)
+    while start != -1:
+        spans.append((start, len(needle)))
+        start = haystack.find(needle, start + len(needle))
+    return spans
+
+
+def find_matches(forest: Iterable[TreeNode], query: str) -> list[Match]:
+    """Every match of ``query`` in the tree, in reading order."""
+    if not normalise_query(query):
+        return []
+    return [
+        Match(item.node.id, start, length)
+        for top in forest
+        for item in top.walk()
+        for start, length in find_in_text(item.node.content, query)
+    ]
+
+
+def reading_order(forest: Iterable[TreeNode]) -> dict[int, int]:
+    """Each node id's place in reading order, from 0."""
+    return {item.node.id: i for i, item in enumerate(i for top in forest for i in top.walk())}
+
+
+def _key(order: dict[int, int], node_id: int, start: int) -> tuple[int, int]:
+    return order.get(node_id, -1), start
+
+
+def match_at_or_after(
+    matches: Sequence[Match], order: dict[int, int], node_id: int, start: int = 0
+) -> int | None:
+    """The index of the first match at or after ``start`` in ``node_id``, in reading order.
+    Past the last match it wraps to the first. None if there are no matches."""
+    if not matches:
+        return None
+    place = _key(order, node_id, start)
+    for index, match in enumerate(matches):
+        if _key(order, match.node_id, match.start) >= place:
+            return index
+    return 0
+
+
+def match_before(
+    matches: Sequence[Match], order: dict[int, int], node_id: int, start: int = 0
+) -> int | None:
+    """The index of the last match before ``start`` in ``node_id``, in reading order.
+    Before the first match it wraps to the last. None if there are no matches."""
+    if not matches:
+        return None
+    place = _key(order, node_id, start)
+    for index in range(len(matches) - 1, -1, -1):
+        match = matches[index]
+        if _key(order, match.node_id, match.start) < place:
+            return index
+    return len(matches) - 1
+
+
+def step(index: int, count: int, forward: bool) -> int:
+    """The next (or previous) match index, wrapping around at either end."""
+    return (index + (1 if forward else -1)) % count
+
+
+def count_text(count: int, current: int | None) -> str:
+    """What the match count says: "3 of 12", "12 matches" before one is chosen."""
+    if count == 0:
+        return "No matches"
+    if current is None:
+        return "1 match" if count == 1 else f"{count:,} matches"
+    return f"{current + 1:,} of {count:,}"

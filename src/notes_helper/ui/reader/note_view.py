@@ -9,12 +9,17 @@ How nodes are drawn (``docs/design/General Notes.png``):
 - a picture is a card of its own, or sits inside the card of the block holding it.
 
 Collapse state and the scroll position are view state, kept per note in ``ReaderState``.
+Search matches (task 3.3) are painted by the rows; going to one opens the collapsed nodes
+above it and scrolls it into view. What search opens is a peek: going on to another match
+closes again what only the last one needed, so typing a query or stepping through matches
+leaves no trail of opened sections. The peek is kept, as ordinary expanded nodes, once the
+search ends or the student collapses or expands anything.
 """
 
 from __future__ import annotations
 
 import bisect
-from collections.abc import Callable, Iterator
+from collections.abc import Callable, Iterator, Sequence
 from pathlib import Path
 from typing import Final
 
@@ -29,6 +34,7 @@ from notes_helper.core.outline import (
     hidden_ids,
     prune_collapsed,
 )
+from notes_helper.core.search import Match
 from notes_helper.ui.reader.node_row import (
     GUTTER,
     INDENT_STEP,
@@ -101,6 +107,10 @@ class NoteView(QScrollArea):
         self._collapsed: set[int] = set()
         self._hidden: set[int] = set()
         self._current: NodeRow | None = None
+        self._matches: list[Match] = []
+        self._current_match: int | None = None
+        self._lit: set[int] = set()  # ids of rows showing matches
+        self._peek: set[int] = set()  # nodes opened only to show the current match
         self._top_chapter = 0
         self._content: QWidget | None = None
         self._page_layout: QVBoxLayout | None = None
@@ -134,6 +144,7 @@ class NoteView(QScrollArea):
         self._rows, self._by_id, self._cards, self._parent_of = [], {}, {}, {}
         self._chapter_rows: list[NodeRow] = []
         self._current = None
+        self._matches, self._current_match, self._lit, self._peek = [], None, set(), set()
         self._counts = hidden_counts(forest)
         self._collapsed = prune_collapsed(collapsed, forest)
         self._hidden = hidden_ids(forest, self._collapsed)
@@ -174,6 +185,7 @@ class NoteView(QScrollArea):
             card = self._cards.get(node_id)
             if card is not None:
                 card.hide()
+        self._paint_matches()
         self.setWidget(content)
         self._content = content
         self._settle()
@@ -312,6 +324,11 @@ class NoteView(QScrollArea):
         self.set_collapsed_ids(set())
 
     def set_collapsed_ids(self, ids: set[int]) -> None:
+        """Collapse exactly ``ids``. What search had opened to peek at a match stays open."""
+        self._peek = set()
+        self._apply_collapsed(ids)
+
+    def _apply_collapsed(self, ids: set[int]) -> None:
         self.ensure_built()
         ids = prune_collapsed(ids, self._forest)
         if ids == self._collapsed:
@@ -344,6 +361,91 @@ class NoteView(QScrollArea):
         if anchor is not None and anchor[0] not in hidden:
             self.scroll_to(*anchor)  # what was at the top stays there
         self.collapsed_changed.emit()
+
+    # Search matches
+
+    @property
+    def matches(self) -> list[Match]:
+        return list(self._matches)
+
+    @property
+    def current_match(self) -> int | None:
+        return self._current_match
+
+    def set_matches(self, matches: Sequence[Match], current: int | None = None) -> None:
+        """Highlight ``matches``, with ``matches[current]`` as the current one. They are
+        cleared by an empty list, and by ``set_note``."""
+        self._matches = list(matches)
+        self._current_match = (
+            current if current is not None and 0 <= current < len(matches) else None
+        )
+        if self._built:
+            self._paint_matches()
+
+    def _paint_matches(self) -> None:
+        spans: dict[int, list[tuple[int, int]]] = {}
+        current: dict[int, int] = {}
+        for index, match in enumerate(self._matches):
+            here = spans.setdefault(match.node_id, [])
+            if index == self._current_match:
+                current[match.node_id] = len(here)
+            here.append((match.start, match.length))
+        for node_id in self._lit - spans.keys():
+            row = self._by_id.get(node_id)
+            if row is not None:
+                row.set_highlights([])
+        for node_id, row_spans in spans.items():
+            row = self._by_id.get(node_id)
+            if row is not None:
+                row.set_highlights(row_spans, current.get(node_id))
+        self._lit = set(spans) & self._by_id.keys()
+
+    @property
+    def peek(self) -> set[int]:
+        """Nodes search opened to show the current match, to close when it moves on."""
+        return set(self._peek)
+
+    def keep_peek(self) -> None:
+        """Leave what search opened open, as if the student had: the search ended."""
+        self._peek = set()
+
+    def _ancestors(self, node_id: int) -> set[int]:
+        above: set[int] = set()
+        parent = self._parent_of.get(node_id)
+        while parent is not None:
+            above.add(parent)
+            parent = self._parent_of.get(parent)
+        return above
+
+    def _peek_at(self, node_id: int) -> None:
+        """Open every collapsed node above ``node_id``, so its row shows (its own text
+        shows either way), and close what the last peek opened that this one does not
+        need."""
+        above = self._ancestors(node_id)
+        target = (self._collapsed | (self._peek - above)) - above
+        self._peek = (self._peek & above) | (above & self._collapsed)
+        if prune_collapsed(target, self._forest) != self._collapsed:
+            self._apply_collapsed(target)
+
+    def show_match(self, index: int) -> bool:
+        """Make ``matches[index]`` the current one, open what hides it and scroll it into
+        view, about a third of the way down if it was out of sight. False if there is no
+        such match."""
+        self.ensure_built()
+        if not 0 <= index < len(self._matches):
+            return False
+        match = self._matches[index]
+        row = self._by_id.get(match.node_id)
+        if row is None:
+            return False
+        self._current_match = index
+        self._paint_matches()
+        self._peek_at(match.node_id)
+        self._settle()
+        rect = row.span_rect(match.start, match.length)
+        y = self.row_y(row) + (round(rect.center().y()) if not rect.isNull() else 0)
+        self.ensureVisible(0, y, 0, max(self.viewport().height() // 3, 24))
+        return True
 
     # RowHost
 

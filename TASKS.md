@@ -24,7 +24,7 @@
 ## 3. Library and reader
 - [x] 3.1 Notebooks grid: create, rename, cover, duplicate, delete, search, filter.
 - [x] 3.2 Reader with collapsible chapter sidebar.
-- [ ] 3.3 In-note search with next / previous.
+- [x] 3.3 In-note search with next / previous.
 
 ## 4. Editor
 - [ ] 4.1 Edit mode: inline text editing, Save, Cancel, autosave.

@@ -322,6 +322,10 @@ QLineEdit#readerSearch:focus {
 QLineEdit#readerSearch:disabled {
     color: $text_muted;
 }
+QLabel#matchCount {
+    font-size: 14px;
+    padding: 0 4px;
+}
 QToolButton[role="iconRound"]:disabled {
     background-color: $surface;
 }

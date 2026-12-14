@@ -1,17 +1,22 @@
-"""The reader (ui/reader/), task 3.2.
+"""The reader (ui/reader/), tasks 3.2 and 3.3.
 
 Checks: an empty notebook opens on the "No notes yet" line; the header shows the open
 note's reading time with the counts on hover, which change after Save and not on collapse;
 collapsing hides a subtree behind a [+N] badge, with Collapse All and Expand All from buttons
 and keys; a page tag opens the right page; a block spanning two pages stays one block; a
 long note opens and scrolls quickly.
+
+Search (3.3): every match is highlighted and counted; Enter, Shift+Enter and the buttons
+step through them, wrapping; going to a match opens the collapsed nodes above it and
+scrolls it into view; a blank search clears the highlights; the search follows the note
+when it is read again with changed text (how edits arrive, task 4.1).
 """
 
 from __future__ import annotations
 
 import time
 from collections.abc import Iterator
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 
 import pytest
@@ -748,3 +753,297 @@ def test_long_titles_wrap_left_aligned_and_open_from_the_keyboard(setup: Setup) 
     entry.setFocus()
     QTest.keyClick(entry, Qt.Key.Key_Return)
     assert setup.reader.note_id == long["note"]
+
+
+# Search (task 3.3)
+
+MEMORY_MATCHES = 8  # "memory" in the lecture, the picture's caption included
+
+
+def _lit(setup: Setup) -> dict[int, list[tuple[int, int]]]:
+    """The highlighted spans, by node id."""
+    return {row.node_id: row.highlights for row in setup.reader.note_view.rows() if row.highlights}
+
+
+def _search(setup: Setup, text: str) -> None:
+    setup.reader.search.setFocus()
+    setup.reader.search.selectAll()
+    QTest.keyClicks(setup.reader.search, text)
+
+
+def test_typing_highlights_every_match_and_counts_them(setup: Setup) -> None:
+    book = setup.repo.create_notebook("General Notes")
+    ids = _lecture(setup.repo, book.id)
+    _open(setup)
+    reader, view = setup.reader, setup.reader.note_view
+    assert not reader.match_count.isVisible()
+    assert not reader.next_button.isEnabled() and not reader.previous_button.isEnabled()
+    _search(setup, "MEMORY")
+    lit = _lit(setup)
+    assert sum(len(spans) for spans in lit.values()) == MEMORY_MATCHES
+    assert lit[ids["Internal memory is often main memory"]] == [(9, 6), (30, 6)]
+    assert lit[ids["Memory hierarchy"]] == [(0, 6)]  # a picture's caption
+    assert ids["Capacity"] not in lit
+    # The first match from the top of the page is the current one.
+    assert view.current_match == 0
+    chapter = view.row(ids["Chapter 4 Memory"])
+    assert chapter is not None and chapter.current_highlight == 0
+    assert reader.match_count.isVisible() and reader.match_count.text() == "1 of 8"
+    assert reader.next_button.isEnabled() and reader.previous_button.isEnabled()
+
+
+def test_enter_shift_enter_and_buttons_step_through_matches(setup: Setup) -> None:
+    book = setup.repo.create_notebook("General Notes")
+    _lecture(setup.repo, book.id)
+    _open(setup)
+    reader, view = setup.reader, setup.reader.note_view
+    _search(setup, "memory")
+    search = reader.search
+    QTest.keyClick(search, Qt.Key.Key_Return)
+    assert view.current_match == 1 and reader.match_count.text() == "2 of 8"
+    QTest.keyClick(search, Qt.Key.Key_Enter)  # the keypad's Enter too
+    assert view.current_match == 2
+    QTest.keyClick(search, Qt.Key.Key_Return, Qt.KeyboardModifier.ShiftModifier)
+    QTest.keyClick(search, Qt.Key.Key_Return, Qt.KeyboardModifier.ShiftModifier)
+    assert view.current_match == 0
+    QTest.keyClick(search, Qt.Key.Key_Return, Qt.KeyboardModifier.ShiftModifier)
+    assert view.current_match == MEMORY_MATCHES - 1  # wraps to the last
+    assert reader.match_count.text() == "8 of 8"
+    QTest.keyClick(search, Qt.Key.Key_Return)
+    assert view.current_match == 0  # and back to the first
+    QTest.mouseClick(reader.next_button, Qt.MouseButton.LeftButton)
+    assert view.current_match == 1
+    QTest.mouseClick(reader.previous_button, Qt.MouseButton.LeftButton)
+    QTest.mouseClick(reader.previous_button, Qt.MouseButton.LeftButton)
+    assert view.current_match == MEMORY_MATCHES - 1
+    assert search.text() == "memory"  # Enter never types into the field
+
+
+def test_going_to_a_match_opens_collapsed_nodes_and_scrolls_to_it(
+    qtbot: QtBot, setup: Setup
+) -> None:
+    book = setup.repo.create_notebook("General Notes")
+    note = _long_note(setup.repo, book.id, "Chapter 4", 40)
+    reader = setup.reader
+    reader.show_notebook(book.id, note)
+    view = reader.note_view
+    qtbot.waitUntil(lambda: view.verticalScrollBar().maximum() > 0, timeout=WAIT_MS)
+    view.collapse_all()
+    target = next(row for row in view.rows() if row.text.startswith("Line 3 of block 30:"))
+    block = next(row for row in view.rows() if row.text == "Block 30")
+    assert view.is_hidden(target.node_id)
+
+    _search(setup, "line 3 of block 30:")
+    assert reader.match_count.text() == "1 of 1"
+    assert not view.is_hidden(target.node_id) and target.isVisible()
+    # Only what hid the match opened, and that is remembered like any expand.
+    assert block.node_id not in view.collapsed
+    others = {row.node_id for row in view.rows() if row.text.startswith("Block ")}
+    assert others - {block.node_id} <= view.collapsed
+    assert block.node_id not in ReaderState(setup.settings).collapsed(note)
+    # In view, clear of the edges.
+    top = view.row_y(target) - view.verticalScrollBar().value()
+    assert top > 0 and top + target.height() < view.viewport().height()
+
+    # A match further down, out of sight, comes into view too.
+    view.scroll_to_top()
+    _search(setup, "line 4 of block 39:")
+    row = next(r for r in view.rows() if r.text.startswith("Line 4 of block 39:"))
+    top = view.row_y(row) - view.verticalScrollBar().value()
+    assert top > 0 and top + row.height() < view.viewport().height()
+
+
+def test_matches_start_from_the_page_in_view(qtbot: QtBot, setup: Setup) -> None:
+    book = setup.repo.create_notebook("General Notes")
+    note = _long_note(setup.repo, book.id, "Chapter 4", 40)
+    reader = setup.reader
+    reader.show_notebook(book.id, note)
+    view = reader.note_view
+    qtbot.waitUntil(lambda: view.verticalScrollBar().maximum() > 0, timeout=WAIT_MS)
+    block = next(row for row in view.rows() if row.text == "Block 20")
+    view.scroll_to(block.node_id)
+    _search(setup, "Line 0 of")
+    assert reader.match_count.text() == "21 of 40"
+    current = view.matches[view.current_match or 0]
+    assert current.node_id == block.item.children[0].node.id
+
+
+def test_blank_search_clears_the_highlights(setup: Setup) -> None:
+    book = setup.repo.create_notebook("General Notes")
+    _lecture(setup.repo, book.id)
+    _open(setup)
+    reader = setup.reader
+    for clear in ("", "   "):
+        _search(setup, "memory")
+        assert _lit(setup)
+        reader.search.setText(clear)
+        assert _lit(setup) == {}
+        assert all(row.current_highlight is None for row in reader.note_view.rows())
+        assert not reader.match_count.isVisible()
+        assert not reader.next_button.isEnabled() and not reader.previous_button.isEnabled()
+    # Escape clears the search as well.
+    _search(setup, "memory")
+    QTest.keyClick(reader.search, Qt.Key.Key_Escape)
+    assert reader.search.text() == "" and _lit(setup) == {}
+
+
+def test_no_matches_says_so(setup: Setup) -> None:
+    book = setup.repo.create_notebook("General Notes")
+    _lecture(setup.repo, book.id)
+    _open(setup)
+    reader = setup.reader
+    _search(setup, "flip-flop")
+    assert reader.match_count.text() == "No matches"
+    assert not reader.next_button.isEnabled()
+    QTest.keyClick(reader.search, Qt.Key.Key_Return)  # nothing to go to
+    assert reader.note_view.current_match is None
+
+
+def test_search_stays_when_another_note_opens(setup: Setup) -> None:
+    book = setup.repo.create_notebook("General Notes")
+    first = _lecture(setup.repo, book.id)
+    second = _lecture(setup.repo, book.id, "Chapter 5 Cache")
+    _open(setup, first)
+    reader, view = setup.reader, setup.reader.note_view
+    _search(setup, "cache")
+    reader.open_note(second["note"])
+    assert reader.search.text() == "cache"
+    assert set(_lit(setup)) == {
+        second["Chapter 5 Cache"],
+        second["Cache is another form of internal memory"],
+    }
+    # Nothing chosen in the new note until Enter, which starts from the page in view.
+    assert view.current_match is None and reader.match_count.text() == "2 matches"
+    QTest.keyClick(reader.search, Qt.Key.Key_Return)
+    assert view.current_match == 0 and reader.match_count.text() == "1 of 2"
+
+
+def test_search_follows_changed_text_when_the_note_is_read_again(setup: Setup) -> None:
+    """Edits reach the reader as a reload after Save (task 4.1) or, while editing, as a
+    changed tree on the page and ``refresh_search``."""
+    book = setup.repo.create_notebook("General Notes")
+    ids = _lecture(setup.repo, book.id)
+    _open(setup)
+    reader, view = setup.reader, setup.reader.note_view
+    _search(setup, "cache")
+    assert reader.match_count.text() == "1 of 1"
+    cache_line = ids["Cache is another form of internal memory"]
+
+    setup.repo.update_node(ids["Location"], content="Location of the cache")
+    reader.reload_note()
+    assert set(_lit(setup)) == {ids["Location"], cache_line}
+    # The current match is still the one it was, not the new one above it.
+    current = view.matches[view.current_match or 0]
+    assert current.node_id == cache_line and reader.match_count.text() == "2 of 2"
+
+    # Text changed on the page itself.
+    row = view.row(ids["Capacity"])
+    assert row is not None
+    row.item.node = replace(row.item.node, content="Capacity of a cache")
+    reader.refresh_search()
+    assert set(_lit(setup)) == {ids["Location"], cache_line, ids["Capacity"]}
+    assert view.matches[view.current_match or 0].node_id == cache_line
+    assert reader.match_count.text() == "2 of 3"  # Capacity comes after it
+
+
+def test_current_match_is_painted_in_its_own_colour(setup: Setup) -> None:
+    book = setup.repo.create_notebook("General Notes")
+    ids = _lecture(setup.repo, book.id)
+    _open(setup)
+    _search(setup, "registers")
+    row = setup.reader.note_view.row(ids["Registers are local memory"])
+    assert row is not None and row.current_highlight == 0
+
+    def share(colour: str) -> float:
+        image = row.grab().toImage()
+        ratio = image.devicePixelRatio()
+        rect = row.span_rect(0, len("Registers"))
+        target, hits, total = QColor(colour), 0, 0
+        for x in range(int(rect.left() * ratio) + 1, int(rect.right() * ratio) - 1):
+            for y in range(int(rect.top() * ratio) + 1, int(rect.bottom() * ratio) - 1):
+                total += 1
+                hits += image.pixelColor(x, y) == target
+        return hits / max(total, 1)
+
+    assert share(DARK.match_current_bg) > 0.4
+    setup.reader.search.setText("local")  # another match is current: this one is not lit
+    assert share(DARK.match_current_bg) == 0.0
+
+
+def test_a_caption_match_sits_under_the_picture(setup: Setup) -> None:
+    book = setup.repo.create_notebook("General Notes")
+    ids = _lecture(setup.repo, book.id)
+    _open(setup)
+    row = setup.reader.note_view.row(ids["Memory hierarchy"])
+    assert isinstance(row, ImageRow)
+    rect = row.span_rect(0, len("Memory"))
+    assert rect.top() >= row.picture_size(row.width()).height()
+    assert rect.width() > 0
+
+
+def test_stepping_on_closes_what_only_the_last_match_needed(qtbot: QtBot, setup: Setup) -> None:
+    book = setup.repo.create_notebook("General Notes")
+    note = _long_note(setup.repo, book.id, "Chapter 4", 5)
+    reader = setup.reader
+    reader.show_notebook(book.id, note)
+    view = reader.note_view
+    view.collapse_all()
+    blocks = [row.node_id for row in view.rows() if row.text.startswith("Block ")]
+    chapter = view.rows()[0].node_id
+
+    _search(setup, "Line 2 of")
+    assert view.collapsed == set(blocks[1:])  # the chapter and block 0 opened for the match
+    QTest.keyClick(reader.search, Qt.Key.Key_Return)
+    assert view.collapsed == {blocks[0], *blocks[2:]}  # block 0 closed again, block 1 open
+    assert view.peek == {chapter, blocks[1]}
+
+    # Collapsing or expanding anything keeps what is open: the peek ends.
+    view.collapse(blocks[4])
+    QTest.keyClick(reader.search, Qt.Key.Key_Return)
+    assert blocks[1] not in view.collapsed and blocks[2] not in view.collapsed
+
+    # So does ending the search: the last match stays in view.
+    QTest.keyClick(reader.search, Qt.Key.Key_Return)
+    assert view.peek == {blocks[3]}
+    reader.search.clear()
+    assert view.peek == set() and blocks[3] not in view.collapsed
+    assert blocks[3] not in ReaderState(setup.settings).collapsed(note)
+
+
+def test_the_row_holding_the_current_match_is_tinted(setup: Setup) -> None:
+    book = setup.repo.create_notebook("General Notes")
+    ids = _lecture(setup.repo, book.id)
+    _open(setup)
+    reader, view = setup.reader, setup.reader.note_view
+
+    def tinted() -> list[int]:
+        return [row.node_id for row in view.rows() if row.holds_current_match]
+
+    def bar_colour(node_id: int) -> QColor:
+        row = view.row(node_id)
+        assert row is not None
+        image = row.grab().toImage()
+        ratio = image.devicePixelRatio()
+        area = row.match_tint_rect()
+        return image.pixelColor(int((area.left() + 1.5) * ratio), int(area.center().y() * ratio))
+
+    refers = ids["Refers to whether memory is internal or external"]
+    internal = ids["Internal memory is often main memory"]
+    assert tinted() == []
+    _search(setup, "internal")
+    assert tinted() == [refers]  # only the current match's row, not every match's
+    assert bar_colour(refers) == QColor(DARK.accent)
+    refers_row = view.row(refers)
+    assert refers_row is not None
+    assert "current search match" in refers_row.accessibleDescription()
+    QTest.keyClick(reader.search, Qt.Key.Key_Return)
+    assert tinted() == [internal]
+    QTest.keyClick(reader.search, Qt.Key.Key_Return)
+    assert tinted() == [ids["Cache is another form of internal memory"]]
+    assert bar_colour(internal) != QColor(DARK.accent)
+
+    reader.search.clear()
+    assert tinted() == []
+    _search(setup, "internal")
+    QTest.keyClick(reader.search, Qt.Key.Key_Escape)
+    assert tinted() == []

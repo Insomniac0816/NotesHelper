@@ -1,9 +1,17 @@
 """The reader (task 3.2): one notebook, with its notes in the chapter sidebar and the open
 note on the page (``docs/design/General Notes.png``).
 
-The header holds Back, the open note's title, its reading time, the search bar (task 3.3
-makes it find), Collapse All and Expand All, and + (import a PDF into this notebook), Delete
-(the open note, after asking) and Edit (task 4.1).
+The header holds Back, the open note's title, its reading time, the search bar, Collapse
+All and Expand All, and + (import a PDF into this notebook), Delete (the open note, after
+asking) and Edit (task 4.1).
+
+Search (task 3.3) finds text in the open note as it is typed: every match is highlighted,
+the count shows beside the bar, and the first match from the top of the page in view
+becomes the current one. Enter or the down button goes to the next match, Shift+Enter or
+the up button to the previous, both wrapping around; going to a match opens the collapsed
+nodes above it, and closes again what only the match before needed. Escape or a blank
+search clears the highlights and leaves open what shows the last match. The search stays when
+another note opens or the note is read again (after Save), and finds in what is shown.
 
 A notebook opens on its first note, at the place that note was left, or at its first
 chapter the first time. A notebook with no notes shows one quiet line instead.
@@ -16,7 +24,14 @@ from pathlib import Path
 from typing import Final
 
 from PySide6.QtCore import QPoint, QSettings, QSize, Qt, QTimer, Signal, Slot
-from PySide6.QtGui import QFocusEvent, QKeySequence, QResizeEvent, QShortcut, QShowEvent
+from PySide6.QtGui import (
+    QFocusEvent,
+    QKeyEvent,
+    QKeySequence,
+    QResizeEvent,
+    QShortcut,
+    QShowEvent,
+)
 from PySide6.QtWidgets import (
     QFrame,
     QHBoxLayout,
@@ -33,6 +48,16 @@ from PySide6.QtWidgets import (
 from notes_helper.core.model import Note, TreeNode
 from notes_helper.core.outline import chapters, same_title
 from notes_helper.core.reading import EMPTY_STATS, ReadingStats, reading_stats
+from notes_helper.core.search import (
+    Match,
+    count_text,
+    find_matches,
+    match_at_or_after,
+    match_before,
+    normalise_query,
+    reading_order,
+    step,
+)
 from notes_helper.db.files import delete_note
 from notes_helper.db.repository import Repository
 from notes_helper.importer.pipeline import library_path
@@ -93,6 +118,29 @@ class ReadingPill(QLabel):
     def focusOutEvent(self, event: QFocusEvent) -> None:  # noqa: N802 (Qt name)
         super().focusOutEvent(event)
         QToolTip.hideText()
+
+
+class SearchField(QLineEdit):
+    """The reader's search bar: Enter asks for the next match, Shift+Enter for the
+    previous one, and Escape clears the search."""
+
+    next_requested = Signal()
+    previous_requested = Signal()
+
+    def keyPressEvent(self, event: QKeyEvent) -> None:  # noqa: N802 (Qt name)
+        key = event.key()
+        if key in (Qt.Key.Key_Return, Qt.Key.Key_Enter):
+            if event.modifiers() & Qt.KeyboardModifier.ShiftModifier:
+                self.previous_requested.emit()
+            else:
+                self.next_requested.emit()
+            event.accept()
+            return
+        if key == Qt.Key.Key_Escape and self.text():
+            self.clear()
+            event.accept()
+            return
+        super().keyPressEvent(event)
 
 
 class ElidedTitle(QLabel):
@@ -171,6 +219,7 @@ class ReaderScreen(QWidget):
         self._notebook_name = ""
         self._notes: list[Note] = []
         self._note: Note | None = None
+        self._shown_id: int | None = None  # the note on the page, kept while it is read again
         self._forest: list[TreeNode] = []
         self._pages: PageImages | None = None
         self._pending_scroll = False
@@ -182,8 +231,9 @@ class ReaderScreen(QWidget):
         self.title_label = ElidedTitle()
         self.title_label.setProperty("role", "readerTitle")
         self.reading_pill = ReadingPill()
-        self.search = QLineEdit()
+        self.search = SearchField()
         self.search.setObjectName("readerSearch")
+        self.search.setAccessibleName("Find in this note")
         self.search.setPlaceholderText(SEARCH_PLACEHOLDER)
         self.search.setClearButtonEnabled(True)
         self.search.setMinimumWidth(140)
@@ -191,10 +241,18 @@ class ReaderScreen(QWidget):
         self.search.addAction(
             icon("search", tokens.accent), QLineEdit.ActionPosition.LeadingPosition
         )
+        self.search.textChanged.connect(self._on_search_changed)
+        self.search.next_requested.connect(self.next_match)
+        self.search.previous_requested.connect(self.previous_match)
+        self.match_count = QLabel()
+        self.match_count.setObjectName("matchCount")
+        self.match_count.setProperty("role", "muted")
+        self.match_count.setAccessibleName("Matches")
+        self.match_count.hide()
         self.previous_button = _round_button("match_previous", "Previous match (Shift+Enter)")
+        self.previous_button.clicked.connect(self.previous_match)
         self.next_button = _round_button("match_next", "Next match (Enter)")
-        for button in (self.previous_button, self.next_button):
-            button.setEnabled(False)  # task 3.3
+        self.next_button.clicked.connect(self.next_match)
         collapse_keys = native_keys(COLLAPSE_ALL_KEYS[0])
         expand_keys = native_keys(EXPAND_ALL_KEYS[0])
         self.collapse_all_button = _round_button("collapse_all", f"Collapse all ({collapse_keys})")
@@ -217,6 +275,7 @@ class ReaderScreen(QWidget):
         header.addWidget(self.reading_pill, 0, Qt.AlignmentFlag.AlignVCenter)
         header.addSpacing(8)
         header.addWidget(self.search, 1)
+        header.addWidget(self.match_count)
         header.addWidget(self.previous_button)
         header.addWidget(self.next_button)
         header.addSpacing(4)
@@ -346,6 +405,7 @@ class ReaderScreen(QWidget):
 
     def _show_empty(self) -> None:
         self._forest = []
+        self._shown_id = None
         self.note_view.set_note([], set(), text_size=self._state.text_size(), show_pages=False)
         self._pages_stack.setCurrentWidget(self.empty_label)
         self._set_title(self._notebook_name)
@@ -363,6 +423,7 @@ class ReaderScreen(QWidget):
         ):
             widget.setEnabled(has_note)
         self.edit_button.setEnabled(False)  # task 4.1
+        self._show_count()
 
     def _set_title(self, title: str) -> None:
         self.title_label.set_title(title)
@@ -402,6 +463,9 @@ class ReaderScreen(QWidget):
             self._save_scroll()
 
     def _open(self, note: Note) -> None:
+        # Reading the same note again (after Save) keeps the current match where it was.
+        follow = self._current_match() if self._shown_id == note.id else None
+        self._shown_id = note.id
         self._note = note
         self._forest = self._repo.load_tree(note.id)
         self.note_view.set_note(
@@ -416,6 +480,7 @@ class ReaderScreen(QWidget):
         self.reading_pill.set_stats(reading_stats(self._forest))
         self._set_enabled(True)
         self.sidebar.set_current(note.id)
+        self._find(follow, jump=False)
         self._restore_scroll()
 
     def reload_note(self) -> None:
@@ -427,6 +492,81 @@ class ReaderScreen(QWidget):
         self.save_view_state()
         self._note = None  # so show_notebook opens it again
         self.show_notebook(self._notebook_id, note_id)
+
+    # Search
+
+    @property
+    def query(self) -> str:
+        return normalise_query(self.search.text())
+
+    def _current_match(self) -> Match | None:
+        index = self.note_view.current_match
+        return self.note_view.matches[index] if index is not None else None
+
+    @Slot(str)
+    def _on_search_changed(self, _text: str) -> None:
+        """Search again as the query changes. The current match moves on from where it
+        was, or starts from the top of the page in view, and comes into view."""
+        follow = self._current_match()
+        if follow is None:
+            top = self.note_view.row_at_top()
+            follow = Match(top.node_id, 0, 0) if top is not None else None
+        self._find(follow, jump=True)
+
+    def _find(self, follow: Match | None, *, jump: bool) -> None:
+        """Find the query in the open note. With ``follow``, the current match is the
+        first at or after it; with ``jump``, it is also brought into view."""
+        matches = find_matches(self._forest, self.query) if self._note is not None else []
+        if not self.query:
+            self.note_view.keep_peek()  # the search ended: what it opened stays open
+        current = None
+        if matches and follow is not None:
+            order = reading_order(self._forest)
+            current = match_at_or_after(matches, order, follow.node_id, follow.start)
+        self.note_view.set_matches(matches, current)
+        if jump and current is not None:
+            self.note_view.show_match(current)
+        self._show_count()
+
+    def refresh_search(self) -> None:
+        """Find again in the note as shown, keeping the current match where it was: for
+        edits made on the page (task 4.1)."""
+        self._find(self._current_match(), jump=False)
+
+    @Slot()
+    def next_match(self) -> None:
+        self._step(forward=True)
+
+    @Slot()
+    def previous_match(self) -> None:
+        self._step(forward=False)
+
+    def _step(self, *, forward: bool) -> None:
+        matches = self.note_view.matches
+        if not matches or popup_open(self):
+            return
+        index = self.note_view.current_match
+        if index is None:  # none chosen yet: from the top of the page in view
+            top = self.note_view.row_at_top()
+            node_id = top.node_id if top is not None else matches[0].node_id
+            order = reading_order(self._forest)
+            pick = match_at_or_after if forward else match_before
+            index = pick(matches, order, node_id, 0)
+        else:
+            index = step(index, len(matches), forward)
+        if index is not None:
+            self.note_view.show_match(index)
+        self._show_count()
+
+    def _show_count(self) -> None:
+        searching = bool(self.query) and self._note is not None
+        count = len(self.note_view.matches) if searching else 0
+        self.match_count.setVisible(searching)
+        self.match_count.setText(
+            count_text(count, self.note_view.current_match) if searching else ""
+        )
+        for button in (self.previous_button, self.next_button):
+            button.setEnabled(count > 0)
 
     # Scroll position
 
