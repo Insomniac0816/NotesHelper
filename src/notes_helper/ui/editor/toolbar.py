@@ -1,7 +1,8 @@
 """The edit toolbar (task 4.2), as in ``docs/design/General Notes — Edit mode.png``.
 
 Left to right: the selected count, Undo and Redo, the block type and size dropdowns, the
-text colour popover (five colours and Default), Indent and Outdent, the Insert popover
+text colour popover (five colours and Default), Indent, Outdent and Move under... (task
+4.4, not in the mockup: it opens the parent picker), the Insert popover
 (Heading, Block, Image) and the Delete popover (Remove Line, Drop Block), then Cancel and
 Save, all on one row that never wraps. A status message (a recovered draft, a picture that
 could not be read) shows in a full-width banner under that row, with a close button to dismiss it;
@@ -140,6 +141,7 @@ class EditToolbar(QFrame):
     colour_chosen = Signal(object)  # str | None
     indent_clicked = Signal()
     outdent_clicked = Signal()
+    move_under_clicked = Signal()
     insert_chosen = Signal(object)  # NodeType
     remove_line_clicked = Signal()
     drop_block_clicked = Signal()
@@ -147,7 +149,12 @@ class EditToolbar(QFrame):
     save_clicked = Signal()
 
     def __init__(
-        self, undo_tip: str, redo_tip: str, save_tip: str, parent: QWidget | None = None
+        self,
+        undo_tip: str,
+        redo_tip: str,
+        save_tip: str,
+        move_under_tip: str = "Move under...",
+        parent: QWidget | None = None,
     ) -> None:
         super().__init__(parent)
         self.setObjectName("editBar")
@@ -197,6 +204,8 @@ class EditToolbar(QFrame):
         self.indent_button.clicked.connect(self.indent_clicked)
         self.outdent_button = _icon_button("outdent", "Outdent")
         self.outdent_button.clicked.connect(self.outdent_clicked)
+        self.move_under_button = _icon_button("move_under", move_under_tip)
+        self.move_under_button.clicked.connect(self.move_under_clicked)
 
         self.insert_button = self._dropdown("+ Insert", "Insert")
         self.insert_popover = Popover("Insert", self)
@@ -237,6 +246,7 @@ class EditToolbar(QFrame):
             self.colour_button,
             self.indent_button,
             self.outdent_button,
+            self.move_under_button,
             _divider(),
             self.insert_button,
             self.delete_button,
@@ -285,6 +295,7 @@ class EditToolbar(QFrame):
             self.colour_button,
             self.indent_button,
             self.outdent_button,
+            self.move_under_button,
             self.insert_button,
             self.delete_button,
         ]

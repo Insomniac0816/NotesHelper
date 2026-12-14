@@ -326,6 +326,21 @@ class NoteEditor(QObject):
     def outdent(self, ids: Collection[int]) -> bool:
         return self.push_all("Outdent", toolbar.outdent(self.tree, ids), focus=self._focus(ids))
 
+    def move_under(self, ids: Collection[int], parent_id: int) -> bool:
+        """Move the selection to the end of ``parent_id``'s children, as one undo step.
+        The parent opens if it was collapsed, so the moved nodes show, and the first of
+        them takes the focus (the page was drawn again), keeping the selection, so the
+        keyboard carries on from there."""
+        if not self.push_all("Move under", toolbar.move_under(self.tree, ids, parent_id)):
+            return False
+        moved = toolbar.outermost(self.tree, ids)
+        if moved:
+            self._view.reveal(moved[0])
+            row = self._view.row(moved[0])
+            if row is not None:
+                self._view.focus_row(row)  # selected already: the selection stays
+        return True
+
     def remove_lines(self, ids: Collection[int]) -> bool:
         return self.push_all("Remove line", toolbar.remove_lines(self.tree, ids))
 

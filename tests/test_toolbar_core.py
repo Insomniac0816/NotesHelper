@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from dataclasses import replace
 from pathlib import Path
 
 import pytest
@@ -174,3 +175,67 @@ def test_size_scale() -> None:
     assert (
         toolbar.size_scale("small") < 1 < toolbar.size_scale("large") < toolbar.size_scale("huge")
     )
+
+
+# Move under... (task 4.4)
+
+
+def _ids(targets: list[toolbar.MoveTarget]) -> list[int]:
+    return [t.node_id for t in targets]
+
+
+def test_move_targets_hide_the_selection_its_subtrees_and_pictures() -> None:
+    tree = _tree()
+    assert _ids(toolbar.move_targets(tree, {2})) == [1, 5]  # not 2, 3, 4 (cycle) or 6
+    assert _ids(toolbar.move_targets(tree, {3, 5})) == [1, 2, 4]
+    assert toolbar.move_targets(tree, set()) == []
+    assert toolbar.move_targets(tree, {99}) == []
+
+
+def test_move_targets_carry_depth_type_and_one_line_text() -> None:
+    tree = Tree([*_tree().nodes(), replace(_node(7, None, 2), content="  two\nlines ")])
+    tree = Tree([*tree.nodes(), replace(_node(8, None, 3), content="")])
+    by_id = {t.node_id: t for t in toolbar.move_targets(tree, {6})}
+    assert (by_id[1].depth, by_id[2].depth, by_id[3].depth) == (0, 1, 2)
+    assert by_id[2].type is NodeType.BLOCK
+    assert by_id[7].text == "two lines"
+    assert by_id[8].text == toolbar.EMPTY_TARGET_TEXT
+
+
+def test_filter_targets_matches_every_word_ignoring_case() -> None:
+    tree = Tree([*_tree().nodes(), replace(_node(7, None, 2), content="Cache Memory levels")])
+    targets = toolbar.move_targets(tree, {6})
+    assert _ids(toolbar.filter_targets(targets, "  memory CACHE ")) == [7]
+    assert _ids(toolbar.filter_targets(targets, "")) == _ids(targets)
+    assert toolbar.filter_targets(targets, "nothing like it") == []
+
+
+def test_move_under_keeps_order_and_is_one_undo_step() -> None:
+    session = _session()
+    # Selected out of order, with 4 inside selected 2: 2 carries 4, 6 follows 2.
+    commands = toolbar.move_under(session.tree, [6, 4, 2], 5)
+    assert len(commands) == 1
+    session.push_all("Move under", commands)
+    tree = session.tree
+    assert [n.id for n in tree.children(5)] == [2, 6]
+    assert [n.id for n in tree.children(2)] == [3, 4]  # the subtree came along
+    assert session.history.undo_label == "Move under"
+    session.history.undo()
+    assert session.tree == _tree()
+    session.history.redo()
+    assert session.tree == tree
+
+
+def test_move_under_goes_after_the_parents_children() -> None:
+    session = _session()
+    session.push_all("Move under", toolbar.move_under(session.tree, [5], 2))
+    assert [n.id for n in session.tree.children(2)] == [3, 4, 5]
+
+
+def test_move_under_refuses_a_parent_that_is_not_a_target() -> None:
+    tree = _tree()
+    assert toolbar.move_under(tree, [2], 3) == []  # under its own child
+    assert toolbar.move_under(tree, [2], 2) == []  # under itself
+    assert toolbar.move_under(tree, [3], 6) == []  # under a picture
+    assert toolbar.move_under(tree, [3], 99) == []
+    assert toolbar.move_under(tree, [], 1) == []

@@ -57,6 +57,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from notes_helper.core import toolbar as toolbar_choices
 from notes_helper.core.editing import EditSummary
 from notes_helper.core.model import NodeType, Note, TreeNode
 from notes_helper.core.outline import chapters, same_title
@@ -75,6 +76,7 @@ from notes_helper.core.tree import Tree, TreeError
 from notes_helper.db.files import delete_note
 from notes_helper.db.repository import Repository
 from notes_helper.importer.pipeline import library_path
+from notes_helper.ui.editor.move_picker import MovePickerPopup
 from notes_helper.ui.editor.note_editor import NoteEditor
 from notes_helper.ui.editor.toolbar import EditToolbar
 from notes_helper.ui.icons import icon
@@ -100,6 +102,7 @@ EXPAND_ALL_KEYS: Final = ("Ctrl+Shift+]", "Ctrl+}", "Ctrl+Shift+}")
 SAVE_KEYS: Final = ("Ctrl+S",)
 UNDO_KEYS: Final = ("Ctrl+Z",)
 REDO_KEYS: Final = ("Ctrl+Shift+Z", "Ctrl+Y")
+MOVE_UNDER_KEYS: Final = ("Ctrl+Shift+M",)
 
 
 def native_keys(keys: str) -> str:
@@ -440,6 +443,7 @@ class ReaderScreen(QWidget):
         self._bind(UNDO_KEYS, self.undo, standard=QKeySequence.StandardKey.Undo)
         self._bind(REDO_KEYS, self.redo, standard=QKeySequence.StandardKey.Redo)
         self._bind((), self.paste_picture, standard=QKeySequence.StandardKey.Paste)
+        self._bind(MOVE_UNDER_KEYS, self._move_under_key)
         self._set_enabled(False)
 
     def _build_edit_bar(self) -> EditToolbar:
@@ -448,6 +452,7 @@ class ReaderScreen(QWidget):
             f"Undo ({native_keys(UNDO_KEYS[0])})",
             f"Redo ({native_keys(REDO_KEYS[0])})",
             f"Keep the changes ({native_keys(SAVE_KEYS[0])})",
+            f"Move under... ({native_keys(MOVE_UNDER_KEYS[0])})",
         )
         self.toolbar = bar
         self.undo_button = bar.undo_button
@@ -464,6 +469,7 @@ class ReaderScreen(QWidget):
         bar.colour_chosen.connect(lambda v: self._on_selection(lambda e, ids: e.set_colour(ids, v)))
         bar.indent_clicked.connect(lambda: self._on_selection(lambda e, ids: e.indent(ids)))
         bar.outdent_clicked.connect(lambda: self._on_selection(lambda e, ids: e.outdent(ids)))
+        bar.move_under_clicked.connect(self.move_under)
         bar.remove_line_clicked.connect(
             lambda: self._on_selection(lambda e, ids: e.remove_lines(ids))
         )
@@ -982,6 +988,33 @@ class ReaderScreen(QWidget):
         if editor is None or not ids or popup_open(self):
             return False
         return action(editor, ids)
+
+    def move_under(self) -> MovePickerPopup | None:
+        """Move under...: pick a parent for the selection in a searchable list. Picking
+        one moves the selection to the end of its children, as one undo step. None if
+        nothing is selected or the selection has nowhere to go."""
+        editor, ids = self._editor, self.selected_ids()
+        if editor is None or not ids or popup_open(self):
+            return None
+        targets = toolbar_choices.move_targets(editor.tree, ids)
+        if not targets:
+            self.edit_status.setText("There is no other node to move the selection under.")
+            return None
+        count = len(toolbar_choices.outermost(editor.tree, ids))
+        popup = MovePickerPopup(targets, count)
+
+        def apply() -> None:
+            if popup.chosen_id is not None and self._editor is editor:
+                editor.move_under(ids, popup.chosen_id)
+
+        show_popup(self, popup)
+        # After the overlay's own handler, which gives the focus back to the row that had
+        # it before the move redraws the page; the move then focuses the moved row.
+        popup.accepted.connect(apply)
+        return popup
+
+    def _move_under_key(self) -> None:
+        self.move_under()
 
     @Slot(object)
     def insert_node(self, node_type: NodeType) -> bool:

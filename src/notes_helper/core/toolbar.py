@@ -6,6 +6,9 @@ Every toolbar edit takes the selected node ids as a collection, so multi-select 
 or that sit inside another selected node's subtree where that would act twice (indent,
 outdent, delete), are skipped.
 
+"Move under..." (task 4.4) offers ``move_targets``: every node the selection could move
+under without going under itself, searchable with ``filter_targets``.
+
 Pictures pasted or picked while editing are files in the note's ``images`` folder.
 ``PastedPictures`` keeps their bytes and makes each file exist exactly while a node in
 the edited tree shows it: undo removes it, redo writes it back, Cancel removes every one
@@ -26,6 +29,7 @@ from notes_helper.core.history import (
     DropBlock,
     Indent,
     Insert,
+    MoveMany,
     Outdent,
     RemoveLine,
     SetStyle,
@@ -117,6 +121,53 @@ def remove_lines(tree: Tree, ids: Collection[int]) -> list[Command]:
 
 def drop_blocks(tree: Tree, ids: Collection[int]) -> list[Command]:
     return [DropBlock(i) for i in outermost(tree, ids)]
+
+
+@dataclass(frozen=True)
+class MoveTarget:
+    """A parent the selection can move under, as the "Move under..." picker lists it."""
+
+    node_id: int
+    depth: int  # 0 for a top-level node
+    type: NodeType
+    text: str  # the node's text on one line; "(empty)" if it has none
+
+
+EMPTY_TARGET_TEXT: Final = "(empty)"
+
+
+def move_targets(tree: Tree, ids: Collection[int]) -> list[MoveTarget]:
+    """Every node the selection can move under, in reading order: not a selected node or
+    anything inside one (that would make a cycle), and not a picture. Empty for an empty
+    selection."""
+    tops = outermost(tree, ids)
+    if not tops:
+        return []
+    moving = {n.id for i in tops for n in tree.subtree(i)}
+    targets: list[MoveTarget] = []
+    depth: dict[int | None, int] = {None: -1}
+    for node in tree.walk():
+        depth[node.id] = depth[node.parent_id] + 1
+        if node.id in moving or node.type is NodeType.IMAGE:
+            continue
+        text = " ".join(node.content.split()) or EMPTY_TARGET_TEXT
+        targets.append(MoveTarget(node.id, depth[node.id], node.type, text))
+    return targets
+
+
+def filter_targets(targets: Iterable[MoveTarget], query: str) -> list[MoveTarget]:
+    """The targets whose text holds every word of ``query``, ignoring case."""
+    words = query.casefold().split()
+    return [t for t in targets if all(w in t.text.casefold() for w in words)]
+
+
+def move_under(tree: Tree, ids: Collection[int], parent_id: int) -> list[Command]:
+    """Move the selection, each node with its subtree, to the end of ``parent_id``'s
+    children, keeping its reading order, as one command. Nothing if there is nothing to
+    move or ``parent_id`` is not a target (inside the selection, a picture, gone)."""
+    if parent_id not in {t.node_id for t in move_targets(tree, ids)}:
+        return []
+    return [MoveMany(tuple(outermost(tree, ids)), parent_id, label="Move under")]
 
 
 def new_node(

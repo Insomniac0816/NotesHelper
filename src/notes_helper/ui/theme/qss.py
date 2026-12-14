@@ -509,6 +509,25 @@ QFrame[role="popup"] QLabel, QFrame[role="popup"] QScrollArea,
 QFrame[role="popup"] #coverGrid, QFrame[role="popup"] #positionPanel {
     background-color: transparent;
 }
+QListWidget#movePickerList {
+    background-color: $surface_sunken;
+    color: $text;
+    border: 1px solid $border;
+    border-radius: 12px;
+    padding: 4px;
+    outline: none;
+}
+QListWidget#movePickerList::item {
+    border-radius: 8px;
+    padding: 6px 8px;
+}
+QListWidget#movePickerList::item:hover {
+    background-color: $surface_raised;
+}
+QListWidget#movePickerList::item:selected {
+    background-color: $accent_soft;
+    color: $text;
+}
 QLabel[role="popupTitle"] {
     font-size: 20px;
     font-weight: 600;
