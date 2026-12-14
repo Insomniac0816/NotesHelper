@@ -329,6 +329,52 @@ QLabel#matchCount {
 QToolButton[role="iconRound"]:disabled {
     background-color: $surface;
 }
+QToolButton[role="iconRound"][active="true"] {
+    border: 2px solid $accent;
+}
+QToolButton[role="iconSmall"] {
+    background-color: transparent;
+    border: none;
+    border-radius: 18px;
+}
+QToolButton[role="iconSmall"]:hover, QToolButton[role="iconSmall"]:focus {
+    background-color: $surface_raised;
+}
+QLabel#editingPill {
+    background-color: $accent_soft;
+    color: $accent;
+    border-radius: 15px;
+    padding: 5px 14px;
+    font-size: 14px;
+    font-weight: 500;
+}
+QFrame#editBar {
+    background-color: $surface;
+    border: 1px solid $border;
+    border-radius: 22px;
+}
+QFrame#editBar QLabel {
+    background-color: transparent;
+}
+QFrame#editBar QPushButton {
+    border-radius: 16px;
+    min-height: 20px;
+    padding: 8px 18px;
+    font-size: 14px;
+}
+QLineEdit#titleEdit {
+    background-color: transparent;
+    font-size: 30px;
+    font-weight: 600;
+    border: none;
+    border-bottom: 2px solid $accent;
+    border-radius: 0;
+    padding: 0 0 2px 0;
+}
+QTextEdit#inlineEditor, QTextEdit#inlineEditor > QWidget {
+    background-color: transparent;
+    border: none;
+}
 QToolButton[role="iconRoundPrimary"] {
     background-color: $accent;
     border: none;

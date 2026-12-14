@@ -14,6 +14,12 @@ above it and scrolls it into view. What search opens is a peek: going on to anot
 closes again what only the last one needed, so typing a query or stepping through matches
 leaves no trail of opened sections. The peek is kept, as ordinary expanded nodes, once the
 search ends or the student collapses or expands anything.
+
+In edit mode (task 4.1) every row is outlined and its text is edited in place by one
+``InlineEditor``, moved to whichever row is being edited. An edit that changes the tree's
+shape rebuilds the page with ``rebuild``, keeping what is collapsed, the scroll position
+and the search matches (the reader finds again right after). Nodes that differ from the
+saved note are marked (``set_changed_ids``); a collapsed row is marked when it hides one.
 """
 
 from __future__ import annotations
@@ -23,7 +29,7 @@ from collections.abc import Callable, Iterator, Sequence
 from pathlib import Path
 from typing import Final
 
-from PySide6.QtCore import QPoint, QRectF, Qt, QTimer, Signal, Slot
+from PySide6.QtCore import QPoint, QPointF, QRectF, Qt, QTimer, Signal, Slot
 from PySide6.QtGui import QColor, QFocusEvent, QPainter, QPaintEvent, QResizeEvent, QShowEvent
 from PySide6.QtWidgets import QFrame, QScrollArea, QSizePolicy, QVBoxLayout, QWidget
 
@@ -35,6 +41,7 @@ from notes_helper.core.outline import (
     prune_collapsed,
 )
 from notes_helper.core.search import Match
+from notes_helper.ui.editor.inline_editor import EditorHost, InlineEditor
 from notes_helper.ui.reader.node_row import (
     GUTTER,
     INDENT_STEP,
@@ -117,6 +124,14 @@ class NoteView(QScrollArea):
         self._card_width = 600
         self._built = False
         self._image_path: Callable[[str], Path] = Path
+        self._text_size, self._show_pages = 16, False
+        self._editing = False
+        self._handles = True
+        self._editor: InlineEditor | None = None
+        self._editor_row: NodeRow | None = None
+        self.editor_host: EditorHost | None = None
+        self._changed: frozenset[int] = frozenset()
+        self._marked: set[int] = set()  # rows showing the changed mark
         self._save_timer = QTimer(self)
         self._save_timer.setSingleShot(True)
         self._save_timer.setInterval(SAVE_SCROLL_MS)
@@ -141,6 +156,7 @@ class NoteView(QScrollArea):
         if image_path is not None:
             self._image_path = image_path
         self._forest = forest
+        self._release_editor()
         self._rows, self._by_id, self._cards, self._parent_of = [], {}, {}, {}
         self._chapter_rows: list[NodeRow] = []
         self._current = None
@@ -186,6 +202,8 @@ class NoteView(QScrollArea):
             if card is not None:
                 card.hide()
         self._paint_matches()
+        self._marked = set()
+        self._paint_changes()
         self.setWidget(content)
         self._content = content
         self._settle()
@@ -214,9 +232,18 @@ class NoteView(QScrollArea):
                 indent=indent,
                 text_size=self._text_size,
                 show_page=self._show_pages,
+                editing=self._editing,
+                handles=self._handles,
             )
         return NodeRow(
-            item, kind, self, indent=indent, text_size=self._text_size, show_page=self._show_pages
+            item,
+            kind,
+            self,
+            indent=indent,
+            text_size=self._text_size,
+            show_page=self._show_pages,
+            editing=self._editing,
+            handles=self._handles,
         )
 
     def _place(
@@ -265,6 +292,202 @@ class NoteView(QScrollArea):
         for row in self._rows:
             row.set_text_size(size)
         self._settle()
+        self.sync_editor()
+
+    # Edit mode
+
+    @property
+    def editing(self) -> bool:
+        return self._editing
+
+    @property
+    def forest(self) -> list[TreeNode]:
+        return self._forest
+
+    def set_editing(
+        self, editing: bool, *, handles: bool = True, forest: list[TreeNode] | None = None
+    ) -> None:
+        """Draw the page for edit mode (outlines, drag handles if ``handles``) or for
+        reading, showing ``forest`` if given. The rows are made again; nothing is edited
+        until a row is clicked."""
+        if (editing, handles) == (self._editing, self._handles) and forest is None:
+            return
+        self._editing, self._handles = editing, handles
+        self.rebuild(self._forest if forest is None else forest)
+
+    def rebuild(self, forest: list[TreeNode]) -> None:
+        """Show ``forest`` in place of the note shown, keeping collapsed nodes, the
+        scroll position and the matches (stale until the reader finds again)."""
+        anchor = self._anchor() if self._built else None
+        matches, current = self._matches, self._current_match
+        peek = self._peek
+        self.set_note(
+            forest, self._collapsed, text_size=self._text_size, show_pages=self._show_pages
+        )
+        self._matches, self._current_match = matches, current
+        self._peek = peek & self._collapsed
+        self.ensure_built()
+        if anchor is not None:
+            self.scroll_to(*anchor)
+
+    @property
+    def editor(self) -> InlineEditor | None:
+        """The inline editor, once something has been edited."""
+        return self._editor
+
+    @property
+    def editing_row(self) -> NodeRow | None:
+        """The row whose text is being edited, if any."""
+        return self._editor_row
+
+    def edit_row(self, row: NodeRow, point: QPointF | None) -> None:
+        """RowHost: edit the row's text, the cursor at ``point`` or the end."""
+        if point is None:
+            self.edit(row.node_id)
+            return
+        editor = self._open_editor(row)
+        if editor is not None:
+            local = point - QPointF(editor.pos())
+            editor.set_cursor_at(local.toPoint())
+
+    def edit(
+        self,
+        node_id: int,
+        position: int | None = None,
+        *,
+        x: int | None = None,
+        last_line: bool = False,
+    ) -> bool:
+        """Edit the node's text with the cursor at ``position`` (None: the end), or on
+        its first (or ``last_line``) line nearest ``x``. Collapsed nodes above it open.
+        False if the note has no such node or the view is not in edit mode."""
+        self.ensure_built()
+        row = self._by_id.get(node_id)
+        if row is None or not self._editing:
+            return False
+        if node_id in self._hidden:
+            self.set_collapsed_ids(self._collapsed - self._ancestors(node_id))
+        editor = self._open_editor(row)
+        if editor is None:
+            return False
+        if x is not None:
+            editor.set_cursor_on_line(x, last=last_line)
+        else:
+            editor.set_cursor(len(row.text) if position is None else position)
+        return True
+
+    def _open_editor(self, row: NodeRow) -> InlineEditor | None:
+        host = self.editor_host
+        if host is None or not self._editing:
+            return None
+        editor = self._editor
+        if editor is None:
+            editor = self._editor = InlineEditor(host)
+        editor.set_host(host)
+        old = self._editor_row
+        if old is not None and old is not row:
+            old.set_editor_active(False)
+        self._editor_row = row
+        self._current = row
+        if editor.parent() is not row:
+            editor.setParent(row)
+        editor.start(row.node_id, row.text, row.text_font, row.text_colour(), row.leading)
+        row.set_editor_active(True)
+        self.sync_editor()
+        self._paint_editor_matches()
+        editor.show()
+        editor.setFocus(Qt.FocusReason.OtherFocusReason)
+        self.ensureWidgetVisible(row, 0, 48)
+        return editor
+
+    def sync_editor(self) -> None:
+        """Fit the editor to its row again: the row's text changed or it was resized."""
+        editor, row = self._editor, self._editor_row
+        if editor is None or row is None:
+            return
+        self._settle()
+        rect = row.editor_rect()
+        top = round(rect.y() + row.leading / 2)
+        height = max(round(rect.height()), editor.content_height())
+        editor.place(QRectF(rect.x(), top, rect.width(), height).toRect())
+
+    def close_editor(self) -> None:
+        """Stop editing text; the row that was edited keeps the focus."""
+        row = self._editor_row
+        self._release_editor()
+        if row is not None:
+            self.focus_row(row)
+
+    def _release_editor(self) -> None:
+        editor, row = self._editor, self._editor_row
+        self._editor_row = None
+        if row is not None:
+            row.set_editor_active(False)
+        if editor is not None:
+            editor.finish()
+            editor.setParent(self)  # out of a row that may be deleted
+
+    # Changes since the last save
+
+    @property
+    def changed_ids(self) -> frozenset[int]:
+        return self._changed
+
+    def set_changed_ids(self, ids: frozenset[int]) -> None:
+        """Mark the nodes that differ from the saved note (edit mode)."""
+        if ids != self._changed:
+            self._changed = ids
+            if self._built:
+                self._paint_changes()
+
+    def marked_ids(self) -> set[int]:
+        """The rows showing the changed mark: changed nodes in view, and collapsed nodes
+        hiding one."""
+        return set(self._marked)
+
+    def _paint_changes(self) -> None:
+        marked: set[int] = set()
+        for node_id in self._changed:
+            shown: int | None = node_id
+            while shown is not None and shown in self._hidden:
+                shown = self._parent_of.get(shown)
+            if shown is not None and shown in self._by_id:
+                marked.add(shown)
+        for node_id in self._marked - marked:
+            row = self._by_id.get(node_id)
+            if row is not None:
+                row.set_changed(False)
+        for node_id in marked - self._marked:
+            self._by_id[node_id].set_changed(True)
+        self._marked = marked
+
+    def first_changed(self) -> int | None:
+        """The first changed node in reading order, if any."""
+        self.ensure_built()
+        return next((row.node_id for row in self._rows if row.node_id in self._changed), None)
+
+    def reveal(self, node_id: int) -> bool:
+        """Open the collapsed nodes above ``node_id`` and scroll its row into view, about
+        a third of the way down. False if the note has no such node."""
+        self.ensure_built()
+        row = self._by_id.get(node_id)
+        if row is None:
+            return False
+        if node_id in self._hidden:
+            self.set_collapsed_ids(self._collapsed - self._ancestors(node_id))
+        self._settle()
+        y = self.row_y(row)
+        self.ensureVisible(0, y, 0, max(self.viewport().height() // 3, 24))
+        return True
+
+    def neighbour(self, node_id: int, step: int) -> NodeRow | None:
+        """The row shown ``step`` places above (negative) or below the node's row."""
+        shown = self.visible_rows()
+        ids = [row.node_id for row in shown]
+        if node_id not in ids:
+            return None
+        index = ids.index(node_id) + step
+        return shown[index] if 0 <= index < len(shown) else None
 
     def _settle(self) -> None:
         """Lay the page out now, so positions are right before anything scrolls."""
@@ -355,6 +578,7 @@ class NoteView(QScrollArea):
                 if card is not None:
                     card.setVisible(node_id not in hidden)
             self._settle()
+            self._paint_changes()
         finally:
             if content is not None:
                 content.setUpdatesEnabled(True)
@@ -399,6 +623,12 @@ class NoteView(QScrollArea):
             if row is not None:
                 row.set_highlights(row_spans, current.get(node_id))
         self._lit = set(spans) & self._by_id.keys()
+        self._paint_editor_matches()
+
+    def _paint_editor_matches(self) -> None:
+        editor, row = self._editor, self._editor_row
+        if editor is not None and row is not None:
+            editor.set_highlights(row.highlights, row.current_highlight)
 
     @property
     def peek(self) -> set[int]:
@@ -584,5 +814,6 @@ class NoteView(QScrollArea):
         anchor = self._anchor() if self._built else None
         super().resizeEvent(event)
         self._settle()  # the page's height depends on its width
+        self.sync_editor()
         if anchor is not None and self.isVisible():
             self.scroll_to(*anchor)

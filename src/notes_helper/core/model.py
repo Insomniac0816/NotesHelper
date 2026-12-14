@@ -148,6 +148,17 @@ class Node:
     image_path: str | None  # image nodes only: the picture file, never searchable
 
 
+@dataclass(frozen=True)
+class NoteDraft:
+    """A note's autosaved edit session: its title and nodes as they were being edited.
+    Nodes added in edit mode have negative ids until the note is saved."""
+
+    note_id: int
+    title: str
+    nodes: tuple[Node, ...]
+    saved_at: str  # ISO 8601, UTC
+
+
 @dataclass
 class TreeNode:
     node: Node

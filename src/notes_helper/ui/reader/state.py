@@ -14,6 +14,7 @@ from notes_helper.core.outline import decode_ids, encode_ids
 
 TEXT_SIZE_SETTING: Final = "reader/text_size"  # pixels; set by the Settings screen (5.2)
 SIDEBAR_SETTING: Final = "reader/sidebar_open"
+DRAG_HANDLES_SETTING: Final = "editor/drag_handles"  # set by the Settings screen (5.2)
 DEFAULT_TEXT_SIZE: Final = 16
 MIN_TEXT_SIZE: Final = 11
 MAX_TEXT_SIZE: Final = 28
@@ -75,6 +76,10 @@ class ReaderState:
 
     def set_sidebar_open(self, open_: bool) -> None:
         self._set(SIDEBAR_SETTING, open_)
+
+    def drag_handles(self) -> bool:
+        """Edit mode shows a drag handle beside each node (on unless turned off)."""
+        return _as_bool(self._get(DRAG_HANDLES_SETTING), True)
 
     # Per note
 

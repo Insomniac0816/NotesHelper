@@ -27,7 +27,7 @@
 - [x] 3.3 In-note search with next / previous.
 
 ## 4. Editor
-- [ ] 4.1 Edit mode: inline text editing, Save, Cancel, autosave.
+- [x] 4.1 Edit mode: inline text editing, Save, Cancel, autosave.
 - [ ] 4.2 Toolbar: block type, size, colour, indent, outdent, insert, delete.
 - [ ] 4.3 Multi-select (Shift and Ctrl/Cmd click).
 - [ ] 4.4 "Move under..." to link selected nodes to a parent.
@@ -47,6 +47,20 @@
 ## Later (not v1)
 OCR, PPTX/DOCX import, PDF export.
 Flashcards (parent = question, children = answer; Ctrl/Cmd+Shift+F to flag a node).
+Version history, like Google Docs: see a note's past versions and restore one.
+- A version is a full copy of the note (title and node tree, with ids, style and
+  `source_page`), taken at each Save, plus one at import. Autosave drafts are not versions.
+  Store it in a new `note_versions` table (numbered migration) as JSON, never as Markdown.
+- History panel from the reader header: versions listed newest first with date and time;
+  the student can name a version. Clicking one shows it read-only in the reader.
+- Restore copies that version back as a new version, so nothing is lost and a restore can
+  itself be restored. Not allowed while in edit mode.
+- Versions are not searched or exported. Deleting a note deletes its versions; duplicating
+  a note starts a fresh history; backups (5.4) include them.
+- Keep image files that any version still uses.
+- Keep every version from the last 7 days, then one a day for a month, then one a week.
+  Named versions are always kept. Show history size under Settings > Storage.
+- Later still: highlight what changed between two versions.
 Hoist into a branch with a breadcrumb bar (check it does not clash with Alt+Up/Down moves).
 Branch viewer: an outline of the topics and subtopics (chapter and heading nodes, no body
 lines) under each chapter, expandable per level; clicking an entry scrolls the reader to it.

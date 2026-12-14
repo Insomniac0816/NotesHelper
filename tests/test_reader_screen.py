@@ -375,7 +375,7 @@ def test_collapse_all_and_expand_all(qtbot: QtBot, setup: Setup) -> None:
     # Windows sends Ctrl+Shift+[ as Ctrl+Shift+{ with the key's native code, which matches
     # two of the bound forms: Qt reports that as ambiguous. Test events carry no native
     # code, so the ambiguous signal is raised directly.
-    collapse, expand = reader._shortcuts
+    collapse, expand = reader._shortcuts[:2]  # then Save, Undo and Redo
     collapse.activatedAmbiguously.emit()
     assert len(view.visible_rows()) == 1
     expand.activatedAmbiguously.emit()

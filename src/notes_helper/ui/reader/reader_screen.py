@@ -15,6 +15,15 @@ another note opens or the note is read again (after Save), and finds in what is 
 
 A notebook opens on its first note, at the place that note was left, or at its first
 chapter the first time. A notebook with no notes shows one quiet line instead.
+
+Edit (task 4.1) puts the open note in edit mode (``docs/design/General Notes — Edit
+mode.png``): "Editing in place" shows in the header, the title becomes a field, a bar above
+the page holds Undo, Redo, Cancel and Save, and clicking any text edits it in place. Save
+(or Ctrl/Cmd+S, or the pencil again) keeps the changes and leaves edit mode; Cancel goes
+back to the note as it was. A draft is autosaved as the student works. Leaving the note
+any other way (another note, Back, closing the window, a crash) keeps the draft, and the
+note opens in edit mode on it next time, saying what changed and showing the first change.
+While editing, a bar inside the outline marks every node that differs from the saved note.
 """
 
 from __future__ import annotations
@@ -37,6 +46,7 @@ from PySide6.QtWidgets import (
     QHBoxLayout,
     QLabel,
     QLineEdit,
+    QPushButton,
     QSizePolicy,
     QStackedWidget,
     QToolButton,
@@ -45,6 +55,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from notes_helper.core.editing import EditSummary
 from notes_helper.core.model import Note, TreeNode
 from notes_helper.core.outline import chapters, same_title
 from notes_helper.core.reading import EMPTY_STATS, ReadingStats, reading_stats
@@ -58,9 +69,11 @@ from notes_helper.core.search import (
     reading_order,
     step,
 )
+from notes_helper.core.tree import Tree, TreeError
 from notes_helper.db.files import delete_note
 from notes_helper.db.repository import Repository
 from notes_helper.importer.pipeline import library_path
+from notes_helper.ui.editor.note_editor import NoteEditor
 from notes_helper.ui.icons import icon
 from notes_helper.ui.overlay import ConfirmPopup, popup_open, show_popup
 from notes_helper.ui.page_view import PageImages
@@ -72,16 +85,35 @@ from notes_helper.ui.theme import current_tokens
 
 NO_NOTES_TEXT: Final = "No notes yet. Use + to add one."
 SEARCH_PLACEHOLDER: Final = "Find block or keyword (Enter / Shift+Enter to cycle)..."
-EDIT_LATER_TEXT: Final = "Edit (arrives in a later version)"
+EDIT_TEXT: Final = "Edit this note"
+STOP_EDIT_TEXT: Final = "Save and stop editing"
+EDITING_TEXT: Final = "Editing in place"
 TITLE_MAX_WIDTH: Final = 420
 TITLE_MIN_WIDTH: Final = 80
+PAGE_BAR_MARGIN: Final = 18  # the edit bar lines up with the page's left edge
 # Ctrl is Cmd on macOS. Shift+[ types "{" on most layouts, so both forms are bound.
 COLLAPSE_ALL_KEYS: Final = ("Ctrl+Shift+[", "Ctrl+{", "Ctrl+Shift+{")
 EXPAND_ALL_KEYS: Final = ("Ctrl+Shift+]", "Ctrl+}", "Ctrl+Shift+}")
+SAVE_KEYS: Final = ("Ctrl+S",)
+UNDO_KEYS: Final = ("Ctrl+Z",)
+REDO_KEYS: Final = ("Ctrl+Shift+Z", "Ctrl+Y")
 
 
 def native_keys(keys: str) -> str:
     return QKeySequence(keys).toString(QKeySequence.SequenceFormat.NativeText)
+
+
+def recovered_text(changes: EditSummary, renamed: bool) -> str:
+    """The edit bar's line after a draft is recovered: what changed, and where to see it.
+    "Recovered unsaved changes (2 edited, 1 added; note renamed), marked ..."."""
+    parts = [] if changes.empty else [changes.text]
+    if renamed:
+        parts.append("note renamed")
+    detail = f" ({'; '.join(parts)})" if parts else ""
+    return (
+        f"Recovered unsaved changes{detail}, marked at the left of each changed row. "
+        "Save keeps them, Cancel discards them."
+    )
 
 
 def delete_note_message(title: str) -> str:
@@ -143,6 +175,45 @@ class SearchField(QLineEdit):
         super().keyPressEvent(event)
 
 
+class TitleField(QLineEdit):
+    """The note title while editing: plain text on one line. Enter or leaving the field
+    commits it (``committed``); Escape puts back the title it had."""
+
+    committed = Signal(str)
+
+    def __init__(self, parent: QWidget | None = None) -> None:
+        super().__init__(parent)
+        self._title = ""
+
+    def set_title(self, title: str) -> None:
+        self._title = title
+        self.setText(title)
+        self.setCursorPosition(0)
+
+    def revert(self) -> None:
+        self.setText(self._title)
+
+    def commit(self) -> None:
+        if self.text() != self._title:
+            self.committed.emit(self.text())
+
+    def keyPressEvent(self, event: QKeyEvent) -> None:  # noqa: N802 (Qt name)
+        key = event.key()
+        if key in (Qt.Key.Key_Return, Qt.Key.Key_Enter):
+            self.commit()
+            event.accept()
+            return
+        if key == Qt.Key.Key_Escape:
+            self.revert()
+            event.accept()
+            return
+        super().keyPressEvent(event)
+
+    def focusOutEvent(self, event: QFocusEvent) -> None:  # noqa: N802 (Qt name)
+        super().focusOutEvent(event)
+        self.commit()
+
+
 class ElidedTitle(QLabel):
     """A title that shortens with "…" when the header is narrow, instead of widening the
     window. The full title is in its tooltip and accessible name."""
@@ -185,6 +256,17 @@ class ElidedTitle(QLabel):
         self.setToolTip(self._full if shown != self._full else "")
 
 
+def _small_button(name: str, tip: str) -> QToolButton:
+    button = QToolButton()
+    button.setProperty("role", "iconSmall")
+    button.setIcon(icon(name, current_tokens().text))
+    button.setIconSize(QSize(18, 18))
+    button.setFixedSize(36, 36)
+    button.setToolTip(tip)
+    button.setAccessibleName(tip.split(" (")[0])
+    return button
+
+
 def _round_button(name: str, tip: str, *, colour: str | None = None) -> QToolButton:
     tokens = current_tokens()
     button = QToolButton()
@@ -223,6 +305,7 @@ class ReaderScreen(QWidget):
         self._forest: list[TreeNode] = []
         self._pages: PageImages | None = None
         self._pending_scroll = False
+        self._editor: NoteEditor | None = None
         tokens = current_tokens()
 
         # Header
@@ -230,6 +313,13 @@ class ReaderScreen(QWidget):
         self.back_button.clicked.connect(self._on_back)
         self.title_label = ElidedTitle()
         self.title_label.setProperty("role", "readerTitle")
+        self.title_edit = TitleField()
+        self.title_edit.setObjectName("titleEdit")
+        self.title_edit.setAccessibleName("Note title")
+        self.title_edit.setMinimumWidth(TITLE_MIN_WIDTH)
+        self.title_edit.setMaximumWidth(TITLE_MAX_WIDTH)
+        self.title_edit.committed.connect(self.rename_note)
+        self.title_edit.hide()
         self.reading_pill = ReadingPill()
         self.search = SearchField()
         self.search.setObjectName("readerSearch")
@@ -264,14 +354,20 @@ class ReaderScreen(QWidget):
         self.add_button.clicked.connect(self._on_add)
         self.delete_button = _round_button("delete", "Delete this note", colour=tokens.danger)
         self.delete_button.clicked.connect(self.delete_note)
-        self.edit_button = _round_button("edit", EDIT_LATER_TEXT)
-        self.edit_button.setEnabled(False)  # edit mode is task 4.1
+        self.edit_button = _round_button("edit", EDIT_TEXT)
+        self.edit_button.setProperty("active", False)
+        self.edit_button.clicked.connect(self._on_edit_button)
+        self.editing_pill = QLabel(EDITING_TEXT)
+        self.editing_pill.setObjectName("editingPill")
+        self.editing_pill.setFixedHeight(32)
+        self.editing_pill.hide()
 
         header = QHBoxLayout()
         header.setSpacing(8)
         header.addWidget(self.back_button)
         header.addSpacing(6)
         header.addWidget(self.title_label)
+        header.addWidget(self.title_edit)
         header.addWidget(self.reading_pill, 0, Qt.AlignmentFlag.AlignVCenter)
         header.addSpacing(8)
         header.addWidget(self.search, 1)
@@ -282,6 +378,7 @@ class ReaderScreen(QWidget):
         header.addWidget(self.collapse_all_button)
         header.addWidget(self.expand_all_button)
         header.addStretch()
+        header.addWidget(self.editing_pill, 0, Qt.AlignmentFlag.AlignVCenter)
         header.addWidget(self.add_button)
         header.addWidget(self.delete_button)
         header.addWidget(self.edit_button)
@@ -309,8 +406,14 @@ class ReaderScreen(QWidget):
         panel = QFrame()
         panel.setObjectName("readerPanel")
         panel.setProperty("role", "panel")
+        self.edit_bar = self._build_edit_bar()
         inner = QVBoxLayout(panel)
         inner.setContentsMargins(0, 6, 6, 6)
+        inner.setSpacing(10)
+        bar_row = QHBoxLayout()
+        bar_row.setContentsMargins(PAGE_BAR_MARGIN, 14, 18, 0)
+        bar_row.addWidget(self.edit_bar)
+        inner.addLayout(bar_row)
         inner.addWidget(self._pages_stack)
         body = QHBoxLayout()
         body.setSpacing(16)
@@ -326,14 +429,63 @@ class ReaderScreen(QWidget):
         self._shortcuts: list[QShortcut] = []
         self._bind(COLLAPSE_ALL_KEYS, self.collapse_all)
         self._bind(EXPAND_ALL_KEYS, self.expand_all)
+        self._bind(SAVE_KEYS, self._save_key, standard=QKeySequence.StandardKey.Save)
+        self._bind(UNDO_KEYS, self.undo, standard=QKeySequence.StandardKey.Undo)
+        self._bind(REDO_KEYS, self.redo, standard=QKeySequence.StandardKey.Redo)
         self._set_enabled(False)
 
-    def _bind(self, keys: Sequence[str], slot: Callable[[], None]) -> None:
+    def _build_edit_bar(self) -> QFrame:
+        """Undo, Redo, a status line, Cancel and Save: shown in edit mode. The block
+        type, size, colour and insert tools join it in task 4.2."""
+        bar = QFrame()
+        bar.setObjectName("editBar")
+        layout = QHBoxLayout(bar)
+        layout.setContentsMargins(14, 8, 10, 8)
+        layout.setSpacing(8)
+        undo_keys = native_keys(UNDO_KEYS[0])
+        redo_keys = native_keys(REDO_KEYS[0])
+        self.undo_button = _small_button("undo", f"Undo ({undo_keys})")
+        self.undo_button.clicked.connect(self.undo)
+        self.redo_button = _small_button("redo", f"Redo ({redo_keys})")
+        self.redo_button.clicked.connect(self.redo)
+        self.edit_status = QLabel()
+        self.edit_status.setObjectName("editStatus")
+        self.edit_status.setProperty("role", "muted")
+        self.edit_status.setWordWrap(True)
+        self.cancel_button = QPushButton("Cancel")
+        self.cancel_button.setObjectName("cancelEdit")
+        self.cancel_button.setToolTip("Discard the changes made since editing started")
+        self.cancel_button.clicked.connect(self.cancel_edits)
+        self.save_button = QPushButton("Save")
+        self.save_button.setObjectName("saveEdit")
+        self.save_button.setProperty("role", "primary")
+        self.save_button.setToolTip(f"Keep the changes ({native_keys(SAVE_KEYS[0])})")
+        self.save_button.clicked.connect(self.save_edits)
+        layout.addWidget(self.undo_button)
+        layout.addWidget(self.redo_button)
+        layout.addSpacing(8)
+        layout.addWidget(self.edit_status, 1)
+        layout.addWidget(self.cancel_button)
+        layout.addWidget(self.save_button)
+        bar.hide()
+        return bar
+
+    def _bind(
+        self,
+        keys: Sequence[str],
+        slot: Callable[[], None],
+        *,
+        standard: QKeySequence.StandardKey | None = None,
+    ) -> None:
         """One shortcut holding every form of the keys. Windows reports Ctrl+Shift+[ as
         Ctrl+Shift+{, which matches two forms; Qt calls that ambiguous and runs nothing, so
-        an ambiguous match runs the slot too: every form here means the same action."""
+        an ambiguous match runs the slot too: every form here means the same action.
+        ``standard`` adds the platform's own keys for that action."""
         shortcut = QShortcut(self)
-        shortcut.setKeys([QKeySequence(text) for text in keys])
+        sequences = [QKeySequence(text) for text in keys]
+        if standard is not None:
+            sequences += [k for k in QKeySequence.keyBindings(standard) if k not in sequences]
+        shortcut.setKeys(sequences)
         shortcut.setContext(Qt.ShortcutContext.WidgetWithChildrenShortcut)
         shortcut.activated.connect(lambda s=slot: self._run_shortcut(s))
         shortcut.activatedAmbiguously.connect(lambda s=slot: self._run_shortcut(s))
@@ -374,7 +526,9 @@ class ReaderScreen(QWidget):
 
     def show_notebook(self, notebook_id: int, note_id: int | None = None) -> bool:
         """Show the notebook, on ``note_id`` if it is one of its notes, else on its first
-        note. False if the notebook no longer exists."""
+        note. False if the notebook no longer exists. A note being edited is left with
+        its draft kept."""
+        self.leave_edit_mode()
         self.save_view_state()
         notebook = self._repo.get_notebook(notebook_id)
         if notebook is None:
@@ -396,12 +550,22 @@ class ReaderScreen(QWidget):
         return True
 
     def _sidebar_note(self, note: Note) -> SidebarNote:
+        editor = self._editor
+        if editor is not None and editor.note_id == note.id:
+            title, forest = editor.title, editor.forest  # as edited, before Save
+        else:
+            title, forest = note.title, self._repo.load_tree(note.id)
         listed = [
             SidebarChapter(item.node.id, item.node.content)
-            for item in chapters(self._repo.load_tree(note.id))
-            if not same_title(item.node.content, note.title)
+            for item in chapters(forest)
+            if not same_title(item.node.content, title)
         ]
-        return SidebarNote(note.id, note.title, listed)
+        return SidebarNote(note.id, title, listed)
+
+    def _show_sidebar(self) -> None:
+        self.sidebar.set_notebook(self._notebook_name, [self._sidebar_note(n) for n in self._notes])
+        if self._note is not None:
+            self.sidebar.set_current(self._note.id, self.note_view.top_chapter or None)
 
     def _show_empty(self) -> None:
         self._forest = []
@@ -420,9 +584,9 @@ class ReaderScreen(QWidget):
             self.delete_button,
             self.collapse_all_button,
             self.expand_all_button,
+            self.edit_button,
         ):
             widget.setEnabled(has_note)
-        self.edit_button.setEnabled(False)  # task 4.1
         self._show_count()
 
     def _set_title(self, title: str) -> None:
@@ -437,6 +601,7 @@ class ReaderScreen(QWidget):
         note = next((n for n in self._notes if n.id == note_id), None)
         if note is None:
             return
+        self.leave_edit_mode()
         self.save_view_state()
         self._close_pages()
         self._open(note)
@@ -448,9 +613,7 @@ class ReaderScreen(QWidget):
         if self._notebook_id is None or note_id not in {n.id for n in self._notes}:
             return
         self._notes = self._repo.move_note(note_id, index)
-        self.sidebar.set_notebook(self._notebook_name, [self._sidebar_note(n) for n in self._notes])
-        if self._note is not None:
-            self.sidebar.set_current(self._note.id, self.note_view.top_chapter or None)
+        self._show_sidebar()
 
     @Slot(int, int)
     def open_chapter(self, note_id: int, node_id: int) -> None:
@@ -482,6 +645,17 @@ class ReaderScreen(QWidget):
         self.sidebar.set_current(note.id)
         self._find(follow, jump=False)
         self._restore_scroll()
+        draft = self._repo.load_draft(note.id)
+        if draft is not None:  # an edit that never ended: carry on with it
+            stored = {item.node.id for root in self._forest for item in root.walk()}
+            try:
+                tree = Tree(draft.nodes)
+                if any(n.id > 0 and n.id not in stored for n in tree.walk()):
+                    raise TreeError("the draft names nodes the note no longer has")
+            except TreeError:  # unusable: the saved note is all there is
+                self._repo.delete_draft(note.id)
+            else:
+                self.enter_edit_mode(draft=(tree, draft.title))
 
     def reload_note(self) -> None:
         """Read the open note again, after Save (task 4.1): the page, the sidebar and the
@@ -657,12 +831,14 @@ class ReaderScreen(QWidget):
 
     @Slot()
     def _on_back(self) -> None:
+        self.leave_edit_mode()
         self.save_view_state()
         self.back_requested.emit()
 
     @Slot()
     def _on_add(self) -> None:
         if self._notebook_id is not None:
+            self.leave_edit_mode()
             self.save_view_state()
             self.import_requested.emit(self._notebook_id)
 
@@ -680,6 +856,7 @@ class ReaderScreen(QWidget):
             index = ids.index(note.id) if note.id in ids else 0
             rest = [i for i in ids if i != note.id]
             following = rest[min(index, len(rest) - 1)] if rest else None
+            self._end_edit_mode()  # the draft goes with the note
             self._close_pages()
             self._note = None
             delete_note(self._repo, note.id, self._library_dir)
@@ -693,6 +870,180 @@ class ReaderScreen(QWidget):
         return popup
 
     def shutdown(self) -> None:
-        """Keep the view state and let go of the PDF before the window closes."""
+        """Keep the view state (and the draft of a note being edited) and let go of the
+        PDF before the window closes."""
+        self.leave_edit_mode()
         self.save_view_state()
         self._close_pages()
+
+    # Edit mode
+
+    @property
+    def editor(self) -> NoteEditor | None:
+        """The open note's edit session, while in edit mode."""
+        return self._editor
+
+    def is_editing(self) -> bool:
+        return self._editor is not None
+
+    @Slot()
+    def _on_edit_button(self) -> None:
+        if self._editor is None:
+            self.enter_edit_mode()
+        else:
+            self.save_edits()
+
+    def enter_edit_mode(self, *, draft: tuple[Tree, str] | None = None) -> bool:
+        """Edit the open note. With ``draft`` (autosaved earlier), carry on with it and
+        say so. False if no note is open, or it is already being edited."""
+        note = self._note
+        if note is None or self._editor is not None or popup_open(self):
+            return False
+        tree = Tree.from_forest(self._forest)
+        editor = NoteEditor(self._repo, note, tree, self.note_view, draft=draft, parent=self)
+        editor.edited.connect(self._on_edited)
+        editor.save_requested.connect(self.save_edits)
+        self._editor = editor
+        self._forest = editor.forest
+        self.note_view.set_editing(True, handles=self._state.drag_handles(), forest=self._forest)
+        self.title_edit.set_title(editor.title)
+        self._set_title(editor.title)
+        self._show_edit_ui(True)
+        self.edit_status.setText("")
+        self.refresh_search()
+        if draft is not None:
+            self._show_sidebar()
+            changes = editor.session.summary()
+            renamed = editor.title != note.title
+            self.edit_status.setText(recovered_text(changes, renamed))
+            first = self.note_view.first_changed()
+            if first is not None:
+                self._pending_scroll = False  # show the change, not the place left
+                self.note_view.reveal(first)
+                return True
+        if len(editor.tree) == 1 and not any(n.content for n in editor.tree.walk()):
+            self.note_view.edit(next(editor.tree.walk()).id)  # somewhere to type
+        else:
+            self.note_view.setFocus(Qt.FocusReason.OtherFocusReason)
+        return True
+
+    def _show_edit_ui(self, editing: bool) -> None:
+        self.edit_bar.setVisible(editing)
+        self.editing_pill.setVisible(editing)
+        self.title_label.setVisible(not editing)
+        self.title_edit.setVisible(editing)
+        self.edit_button.setProperty("active", editing)
+        self.edit_button.setToolTip(STOP_EDIT_TEXT if editing else EDIT_TEXT)
+        self.edit_button.style().unpolish(self.edit_button)
+        self.edit_button.style().polish(self.edit_button)
+        self._show_history()
+
+    def _show_history(self) -> None:
+        editor = self._editor
+        self.undo_button.setEnabled(editor is not None and editor.can_undo)
+        self.redo_button.setEnabled(editor is not None and editor.can_redo)
+
+    @Slot(bool)
+    def _on_edited(self, title_changed: bool) -> None:
+        editor = self._editor
+        if editor is None:
+            return
+        self._forest = editor.forest
+        self.refresh_search()
+        self._show_history()
+        if title_changed:
+            if not self.title_edit.hasFocus() or self.title_edit.text() != editor.title:
+                self.title_edit.set_title(editor.title)
+            self._set_title(editor.title)
+            self._show_sidebar()
+
+    @Slot(str)
+    def rename_note(self, title: str) -> bool:
+        """Rename the open note in edit mode (one undo step, with the chapter that
+        repeats the title). A blank title goes back to the one it had."""
+        editor = self._editor
+        if editor is None:
+            return False
+        renamed = editor.rename(title)
+        self.title_edit.set_title(editor.title)
+        return renamed
+
+    @Slot()
+    def undo(self) -> None:
+        if self._editor is not None and not popup_open(self):
+            self._editor.undo()
+
+    @Slot()
+    def redo(self) -> None:
+        if self._editor is not None and not popup_open(self):
+            self._editor.redo()
+
+    def _save_key(self) -> None:
+        if self._editor is not None:
+            self.save_edits()
+
+    @Slot()
+    def save_edits(self) -> bool:
+        """Save: store the edited note and leave edit mode. False if not editing."""
+        editor = self._editor
+        note = self._note
+        if editor is None or note is None:
+            return False
+        if self.title_edit.hasFocus():
+            self.title_edit.commit()
+        session = editor.session
+        if session.changed:
+            title = session.title if session.title != note.title else None
+            ids = self._repo.save_tree(note.id, session.tree, title=title)
+            self._keep_view_state(note.id, ids)
+        else:
+            self._repo.delete_draft(note.id)
+        self._end_edit_mode()
+        self.reload_note()
+        return True
+
+    @Slot()
+    def cancel_edits(self) -> bool:
+        """Cancel: forget every change since editing started (and the draft), and leave
+        edit mode with the note as it was. False if not editing."""
+        editor = self._editor
+        note = self._note
+        if editor is None or note is None:
+            return False
+        self._repo.delete_draft(note.id)
+        self._end_edit_mode()
+        self.reload_note()
+        return True
+
+    def leave_edit_mode(self) -> None:
+        """Leave edit mode without Save or Cancel (another note, Back, closing): the
+        draft is written now, and the note carries on from it when next opened."""
+        editor = self._editor
+        if editor is None:
+            return
+        if self.title_edit.hasFocus():
+            self.title_edit.commit()
+        editor.autosave_now()
+        self._end_edit_mode()
+
+    def _end_edit_mode(self) -> None:
+        editor = self._editor
+        if editor is None:
+            return
+        editor.stop()
+        self._editor = None
+        editor.deleteLater()
+        self.note_view.close_editor()
+        self.note_view.set_editing(False)
+        self._show_edit_ui(False)
+
+    def _keep_view_state(self, note_id: int, ids: dict[int, int]) -> None:
+        """New nodes got real ids on Save: what was collapsed and the scroll position
+        follow them."""
+        collapsed = {ids.get(i, i) for i in self.note_view.collapsed}
+        self._state.set_collapsed(note_id, {i for i in collapsed if i > 0})
+        position = self.note_view.scroll_position()
+        if position is not None:
+            node_id, offset = position
+            self._state.set_scroll(note_id, ids.get(node_id, node_id), offset)
+            self._pending_scroll = True  # so nothing saves the old id meanwhile

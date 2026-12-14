@@ -19,12 +19,15 @@ from notes_helper.core.history import (
     HistoryError,
     Indent,
     Insert,
+    InsertMany,
+    Merge,
     Move,
     MoveMany,
     Outdent,
     RemoveLine,
     SetContent,
     SetStyle,
+    Split,
     _inserted,
 )
 from notes_helper.core.model import NodeType, Style
@@ -44,6 +47,9 @@ COMMANDS: list[tuple[str, Callable[[Ids], Command]]] = [
     ("change_type", lambda ids: ChangeType(ids["A1"], NodeType.HEADING)),
     ("set_content", lambda ids: SetContent(ids["A1"], "new text")),
     ("set_style", lambda ids: SetStyle(ids["A1"], Style(size="large", colour="red"))),
+    ("split", lambda ids: Split(ids["A1"], 1, -1)),
+    ("merge", lambda ids: Merge(ids["A2"], ids["A1a"])),
+    ("insert_many", lambda ids: InsertMany((node(50, "X"), node(51, "Y")), ids["A"], 1)),
 ]
 
 

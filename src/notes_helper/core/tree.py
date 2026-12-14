@@ -139,6 +139,10 @@ class Tree:
             parent_id = self._nodes[parent_id].parent_id
         return False
 
+    def nodes(self) -> list[Node]:
+        """Every node, in reading order."""
+        return list(self.walk())
+
     def to_forest(self) -> list[TreeNode]:
         """The tree as top-level ``TreeNode``s with their children, like ``load_tree``."""
 
@@ -332,6 +336,90 @@ def drop_block(tree: Tree, node_id: int) -> Tree:
     for i in doomed:
         del draft.nodes[i]
         draft.children.pop(i, None)
+    draft.renumber(parent_id)
+    return draft.done()
+
+
+def split(tree: Tree, node_id: int, at: int, new_id: int) -> Tree:
+    """Cut the node's text at ``at``: it keeps the text before, and a new childless node
+    ``new_id`` holding the text after goes right after it, as its next sibling, with the
+    same type and style. The node keeps its children.
+
+    Splitting a picture's caption makes a line (a picture is never copied). The new node
+    keeps the source page if it holds text from it, and has none if it starts empty (the
+    student will write it).
+    """
+    node = tree[node_id]
+    if not 0 <= at <= len(node.content):
+        raise TreeError(f"split position {at} is outside 0..{len(node.content)}")
+    if new_id in tree:
+        raise TreeError(f"node {new_id} is already in the tree")
+    after = node.content[at:]
+    image = node.type is NodeType.IMAGE
+    new = replace(
+        node,
+        id=new_id,
+        type=NodeType.LINE if image else node.type,
+        content=after,
+        source_page=node.source_page if after.strip() else None,
+        image_path=None,
+    )
+    draft = _Draft(tree)
+    draft.nodes[node_id] = replace(node, content=node.content[:at])
+    siblings = draft.take(node.parent_id)
+    siblings.insert(node.position + 1, new_id)
+    draft.nodes[new_id] = new
+    draft.renumber(node.parent_id)
+    return draft.done()
+
+
+def merge(tree: Tree, node_id: int, into_id: int) -> Tree:
+    """Join the node's text onto the end of ``into_id``'s text and delete the node.
+    ``into_id`` keeps its own type and style; the node's children move to the end of its
+    children, in order.
+
+    Pictures neither merge nor take a merge: raises ``TreeError`` if either is an image,
+    and ``TreeCycleError`` if ``into_id`` is inside the node's subtree.
+    """
+    node, into = tree[node_id], tree[into_id]
+    if node_id == into_id or tree.is_ancestor(node_id, into_id):
+        raise TreeCycleError(f"node {node_id} cannot merge into its own subtree")
+    if NodeType.IMAGE in (node.type, into.type):
+        raise TreeError("pictures cannot be merged")
+    draft = _Draft(tree)
+    draft.take(node.parent_id).remove(node_id)
+    draft.renumber(node.parent_id)
+    moving = draft.children.pop(node_id, [])
+    del draft.nodes[node_id]
+    draft.nodes[into_id] = replace(draft.nodes[into_id], content=into.content + node.content)
+    if moving:
+        draft.take(into_id).extend(moving)
+        draft.renumber(into_id)
+    return draft.done()
+
+
+def insert_many(
+    tree: Tree, nodes: Iterable[Node], parent_id: int | None = None, index: int | None = None
+) -> Tree:
+    """Add several new childless nodes next to each other under ``parent_id``, the first
+    at ``index`` among the siblings (None: after the last one)."""
+    new = list(nodes)
+    seen: set[int] = set()
+    for node in new:
+        if node.id in tree or node.id in seen:
+            raise TreeError(f"node {node.id} is already in the tree")
+        seen.add(node.id)
+        if tree.note_id is not None and node.note_id != tree.note_id:
+            raise TreeError(f"node {node.id} belongs to note {node.note_id}, not {tree.note_id}")
+    tree._require_parent(parent_id)
+    if not new:
+        return tree
+    draft = _Draft(tree)
+    siblings = draft.take(parent_id)
+    at = _check_index(index, len(siblings))
+    siblings[at:at] = [node.id for node in new]
+    for node in new:
+        draft.nodes[node.id] = node
     draft.renumber(parent_id)
     return draft.done()
 

@@ -58,6 +58,8 @@ _SHAPES: Final[dict[str, str]] = {
     "back": '<path d="M19 12H5"/><path d="m11 6-6 6 6 6"/>',
     "check": '<path d="m5 12.5 4.5 4.5L19 7.5"/>',
     "edit": '<path d="M15.5 4.5l4 4L9 19H5v-4z"/><path d="m13.5 6.5 4 4"/>',
+    "undo": '<path d="M9 13.5 4.5 9 9 4.5"/><path d="M4.5 9h10a5 5 0 0 1 0 10H11"/>',
+    "redo": '<path d="m15 13.5 4.5-4.5L15 4.5"/><path d="M19.5 9h-10a5 5 0 0 0 0 10H13"/>',
     "chevron_right": '<path d="m9.5 6 6 6-6 6"/>',
     "chevron_down": '<path d="m6 9.5 6 6 6-6"/>',
     "match_previous": '<path d="M12 7.5 17.5 16h-11z" fill="C"/>',

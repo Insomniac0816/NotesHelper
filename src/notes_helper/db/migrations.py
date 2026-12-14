@@ -124,12 +124,26 @@ UPDATE notes SET position = (
 );
 """
 
+# The autosaved draft of a note in edit mode (task 4.1): its title and every node, as
+# JSON, written as the student works and removed on Save or Cancel. A draft still here
+# when the note opens is an edit that never ended (the app crashed or was closed), and
+# the reader resumes it. Drafts are never searched: the nodes table stays the truth.
+_M0006_NOTE_DRAFTS: Final = f"""
+CREATE TABLE note_drafts (
+    note_id   INTEGER PRIMARY KEY REFERENCES notes(id) ON DELETE CASCADE,
+    title     TEXT NOT NULL,
+    nodes     TEXT NOT NULL CHECK (json_valid(nodes)),
+    saved_at  TEXT NOT NULL DEFAULT ({_NOW})
+);
+"""
+
 MIGRATIONS: Final[tuple[str, ...]] = (
     _M0001_INITIAL,
     _M0002_IMAGE_PATH,
     _M0003_COVER_IMAGES,
     _M0004_COVER_FOCUS,
     _M0005_NOTE_POSITION,
+    _M0006_NOTE_DRAFTS,
 )
 
 

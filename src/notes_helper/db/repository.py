@@ -7,10 +7,12 @@ can never become its own ancestor.
 
 from __future__ import annotations
 
+import json
 import sqlite3
 from collections import defaultdict
 from collections.abc import Iterator, Mapping
 from contextlib import contextmanager
+from dataclasses import replace
 from enum import Enum, auto
 from itertools import count
 from typing import Any, Final
@@ -23,12 +25,13 @@ from notes_helper.core.model import (
     Note,
     Notebook,
     NotebookSummary,
+    NoteDraft,
     Style,
     TreeNode,
     normalise_cover,
     normalise_focus,
 )
-from notes_helper.core.tree import TreeCycleError
+from notes_helper.core.tree import Tree, TreeCycleError
 
 _NOW: Final = "strftime('%Y-%m-%dT%H:%M:%SZ', 'now')"
 _NOTEBOOK_COLUMNS: Final = "id, name, cover, created_at, updated_at, cover_x, cover_y"  # Notebook
@@ -62,6 +65,33 @@ def _node(row: tuple[Any, ...]) -> Node:
         style=Style.from_json(style),
         source_page=source_page,
         image_path=image_path,
+    )
+
+
+def _node_to_dict(node: Node) -> dict[str, object]:
+    return {
+        "id": node.id,
+        "parent_id": node.parent_id,
+        "position": node.position,
+        "type": node.type.value,
+        "content": node.content,
+        "style": node.style.to_json(),
+        "source_page": node.source_page,
+        "image_path": node.image_path,
+    }
+
+
+def _node_from_dict(note_id: int, data: dict[str, Any]) -> Node:
+    return Node(
+        id=int(data["id"]),
+        note_id=note_id,
+        parent_id=None if data["parent_id"] is None else int(data["parent_id"]),
+        position=int(data["position"]),
+        type=NodeType(data["type"]),
+        content=str(data["content"]),
+        style=Style.from_json(str(data["style"])),
+        source_page=None if data["source_page"] is None else int(data["source_page"]),
+        image_path=None if data["image_path"] is None else str(data["image_path"]),
     )
 
 
@@ -377,6 +407,110 @@ class Repository:
         for item in items:
             item.children = children.get(item.node.id, [])
         return children.get(None, [])
+
+    def save_tree(self, note_id: int, tree: Tree, *, title: str | None = None) -> dict[int, int]:
+        """Store an edited tree as the note's nodes, in one transaction: nodes not in
+        ``tree`` are deleted, changed ones updated, and new ones (negative ids, see
+        ``EditSession.new_id``) inserted. Also sets the title if given, marks the note
+        changed and drops its draft.
+
+        Returns the real id of every new node, by its temporary id.
+        """
+        if tree.note_id not in (None, note_id):
+            raise ValueError(f"the tree belongs to note {tree.note_id}, not {note_id}")
+        with self.transaction():
+            self._require_note(note_id)
+            stored = {
+                item.node.id: item.node for root in self.load_tree(note_id) for item in root.walk()
+            }
+            ids: dict[int, int] = {}
+
+            def real(node_id: int | None) -> int | None:
+                return None if node_id is None else ids.get(node_id, node_id)
+
+            # Parents come before their children in reading order, so every new
+            # parent has its real id before a child needs it.
+            for node in tree.walk():
+                if node.id in stored:
+                    continue
+                if node.id > 0:
+                    raise ValueError(f"node {node.id} is not one of note {note_id}'s nodes")
+                cur = self._conn.execute(
+                    "INSERT INTO nodes(note_id, parent_id, position, type, content, style,"
+                    " source_page, image_path) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+                    (
+                        note_id,
+                        real(node.parent_id),
+                        node.position,
+                        node.type.value,
+                        node.content,
+                        node.style.to_json(),
+                        node.source_page,
+                        node.image_path,
+                    ),
+                )
+                ids[node.id] = _lastrowid(cur)
+            # Kept nodes move to their new parents before anything is deleted, so a
+            # deleted parent's cascade never takes a node that moved out from under it.
+            for node in tree.walk():
+                before = stored.get(node.id)
+                if before is None:
+                    continue
+                after = replace(node, parent_id=real(node.parent_id))
+                if after == before:
+                    continue
+                self._conn.execute(
+                    "UPDATE nodes SET parent_id = ?, position = ?, type = ?, content = ?,"
+                    " style = ?, source_page = ?, image_path = ? WHERE id = ?",
+                    (
+                        after.parent_id,
+                        after.position,
+                        after.type.value,
+                        after.content,
+                        after.style.to_json(),
+                        after.source_page,
+                        after.image_path,
+                        after.id,
+                    ),
+                )
+            gone = [(node_id,) for node_id in stored if node_id not in tree]
+            self._conn.executemany("DELETE FROM nodes WHERE id = ?", gone)
+            if title is not None:
+                self._conn.execute("UPDATE notes SET title = ? WHERE id = ?", (title, note_id))
+            self._conn.execute(f"UPDATE notes SET updated_at = {_NOW} WHERE id = ?", (note_id,))
+            self.delete_draft(note_id)
+        return ids
+
+    # Drafts
+
+    def save_draft(self, note_id: int, title: str, tree: Tree) -> None:
+        """Keep the note's edit session as it is now (autosave), replacing any draft."""
+        if tree.note_id not in (None, note_id):
+            raise ValueError(f"the tree belongs to note {tree.note_id}, not {note_id}")
+        nodes = json.dumps([_node_to_dict(node) for node in tree.walk()])
+        self._conn.execute(
+            "INSERT INTO note_drafts(note_id, title, nodes) VALUES (?, ?, ?)"
+            " ON CONFLICT(note_id) DO UPDATE SET title = excluded.title,"
+            f" nodes = excluded.nodes, saved_at = {_NOW}",
+            (note_id, title, nodes),
+        )
+
+    def load_draft(self, note_id: int) -> NoteDraft | None:
+        """The note's autosaved edit session, if one was left (never saved or cancelled)."""
+        row = self._conn.execute(
+            "SELECT title, nodes, saved_at FROM note_drafts WHERE note_id = ?", (note_id,)
+        ).fetchone()
+        if row is None:
+            return None
+        title, nodes, saved_at = row
+        items = json.loads(nodes)
+        return NoteDraft(
+            note_id, title, tuple(_node_from_dict(note_id, item) for item in items), saved_at
+        )
+
+    def delete_draft(self, note_id: int) -> None:
+        """Forget the note's draft, if it has one."""
+        self._conn.execute("DELETE FROM note_drafts WHERE note_id = ?", (note_id,))
 
     def search(self, query: str, note_id: int | None = None) -> list[Node]:
         """Nodes whose content contains every word of ``query`` (as a word or word

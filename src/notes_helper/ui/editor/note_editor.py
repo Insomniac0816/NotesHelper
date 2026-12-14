@@ -1,0 +1,248 @@
+"""One note in edit mode (task 4.1): its ``EditSession``, autosave, and what the inline
+editor's keys do to the tree.
+
+Every edit is a command pushed on the session, so it can be undone. Typing changes the
+row in place; an edit that changes the tree's shape (split, merge, paste, undo, redo)
+shows the page again. ``edited(title_changed)`` follows every change, for the reader to
+find again and, after a rename, show the new title.
+
+Autosave writes a draft ``AUTOSAVE_MS`` after the last change, and at once when the note
+is left without Save or Cancel. A draft is how an edit survives a crash; Save and Cancel
+remove it.
+"""
+
+from __future__ import annotations
+
+from typing import Final
+
+from PySide6.QtCore import QObject, QTimer, Signal, Slot
+
+from notes_helper.core.history import Command, EditSession, InsertMany, Merge, SetContent, Split
+from notes_helper.core.model import Node, NodeType, Note, Style, TreeNode
+from notes_helper.core.tree import Tree, TreeError, diff
+from notes_helper.db.repository import Repository
+from notes_helper.ui.reader.note_view import NoteView
+
+AUTOSAVE_MS: Final = 1000
+
+
+def _common_prefix(a: str, b: str) -> int:
+    size = min(len(a), len(b))
+    index = 0
+    while index < size and a[index] == b[index]:
+        index += 1
+    return index
+
+
+class NoteEditor(QObject):
+    edited = Signal(bool)  # True if the note's title changed
+    save_requested = Signal()
+
+    def __init__(
+        self,
+        repo: Repository,
+        note: Note,
+        tree: Tree,
+        view: NoteView,
+        *,
+        draft: tuple[Tree, str] | None = None,
+        autosave_ms: int = AUTOSAVE_MS,
+        parent: QObject | None = None,
+    ) -> None:
+        super().__init__(parent)
+        self._repo = repo
+        self._note_id = note.id
+        self._view = view
+        self.session = EditSession(tree, title=note.title, note_id=note.id, draft=draft)
+        self._forest: list[TreeNode] = self.session.tree.to_forest()
+        self._autosave = QTimer(self)
+        self._autosave.setSingleShot(True)
+        self._autosave.setInterval(autosave_ms)
+        self._autosave.timeout.connect(self.autosave_now)
+        view.editor_host = self
+        view.set_changed_ids(self.session.summary().marked)
+
+    # State
+
+    @property
+    def note_id(self) -> int:
+        return self._note_id
+
+    @property
+    def tree(self) -> Tree:
+        return self.session.tree
+
+    @property
+    def title(self) -> str:
+        return self.session.title
+
+    @property
+    def forest(self) -> list[TreeNode]:
+        """The tree as shown on the page (the same objects the rows show)."""
+        return self._forest
+
+    @property
+    def can_undo(self) -> bool:
+        return self.session.history.can_undo
+
+    @property
+    def can_redo(self) -> bool:
+        return self.session.history.can_redo
+
+    def show(self) -> None:
+        """Draw the page from the session's tree."""
+        self._forest = self.session.tree.to_forest()
+        self._view.set_changed_ids(self.session.summary().marked)
+        self._view.rebuild(self._forest)
+
+    # Autosave
+
+    def _changed(self, *, title_changed: bool = False) -> None:
+        self._view.set_changed_ids(self.session.summary().marked)
+        self._autosave.start()
+        self.edited.emit(title_changed)
+
+    @Slot()
+    def autosave_now(self) -> None:
+        """Write the draft now (or remove it if nothing differs from the saved note)."""
+        self._autosave.stop()
+        if self.session.changed:
+            self._repo.save_draft(self._note_id, self.session.title, self.session.tree)
+        else:
+            self._repo.delete_draft(self._note_id)
+
+    def stop(self) -> None:
+        """Edit mode ends: no more autosaves, and the page is no longer ours."""
+        self._autosave.stop()
+        self._view.set_changed_ids(frozenset())
+        if self._view.editor_host is self:
+            self._view.editor_host = None
+
+    # Edits
+
+    def push(self, command: Command, *, focus: tuple[int, int | None] | None = None) -> bool:
+        """Apply a command that changes the tree's shape and show the page again, with
+        the cursor in ``focus`` (node id, position; None: the end). False if it does not
+        apply."""
+        title = self.session.title
+        try:
+            self.session.push(command)
+        except TreeError:
+            return False
+        self.show()
+        if focus is not None:
+            self._view.edit(*focus)
+        self._changed(title_changed=self.session.title != title)
+        return True
+
+    def rename(self, title: str) -> bool:
+        """Rename the note (one undo step). False for a blank or unchanged title."""
+        before = self.session.tree
+        if not self.session.rename(title):
+            return False
+        # Only text changed (the chapter that repeats the title): the rows show it in
+        # place, so whatever is being edited stays as it is.
+        for node_id, node in diff(before, self.session.tree).items():
+            row = self._view.row(node_id)
+            if node is not None and row is not None:
+                row.set_node(node)
+        self._view.sync_editor()
+        self._changed(title_changed=True)
+        return True
+
+    # EditorHost
+
+    def text_edited(self, node_id: int, text: str) -> None:
+        if node_id not in self.session.tree:
+            return
+        self.session.push(SetContent(node_id, text))
+        row = self._view.row(node_id)
+        if row is not None:
+            row.set_node(self.session.tree[node_id])
+        self._view.sync_editor()
+        self._changed()
+
+    def split_node(self, node_id: int, at: int) -> None:
+        new_id = self.session.new_id()
+        self.push(Split(node_id, at, new_id), focus=(new_id, 0))
+
+    def merge_back(self, node_id: int) -> None:
+        """Backspace at the start: join onto the node above, as shown. Pictures neither
+        merge nor take a merge: the cursor only moves up. At the first node, nothing."""
+        above = self._view.neighbour(node_id, -1)
+        if above is None:
+            return
+        tree = self.session.tree
+        if NodeType.IMAGE in (tree[node_id].type, tree[above.node_id].type):
+            self._view.edit(above.node_id)
+            return
+        end = len(tree[above.node_id].content)
+        self.push(Merge(node_id, above.node_id), focus=(above.node_id, end))
+
+    def move_vertical(self, node_id: int, step: int, x: int) -> bool:
+        row = self._view.neighbour(node_id, step)
+        if row is None:
+            return False
+        self.session.history.end_typing()
+        here = self._view.row(node_id)
+        if here is not None:  # rows indent differently: keep the same place on screen
+            x += here.mapToGlobal(here.editor_rect().topLeft().toPoint()).x()
+            x -= row.mapToGlobal(row.editor_rect().topLeft().toPoint()).x()
+        return self._view.edit(row.node_id, x=x, last_line=step < 0)
+
+    def paste_lines(self, node_id: int, lines: list[str]) -> None:
+        """One new line per pasted line, after the node (and its subtree), as one step."""
+        if not lines:
+            return
+        node = self.session.tree[node_id]
+        nodes = tuple(
+            Node(
+                id=self.session.new_id(),
+                note_id=self._note_id,
+                parent_id=node.parent_id,
+                position=0,
+                type=NodeType.LINE,
+                content=line,
+                style=Style(),
+                source_page=None,
+                image_path=None,
+            )
+            for line in lines
+        )
+        self.push(InsertMany(nodes, node.parent_id, node.position + 1), focus=(nodes[-1].id, None))
+
+    def undo(self) -> None:
+        self._step(undo=True)
+
+    def redo(self) -> None:
+        self._step(undo=False)
+
+    def _step(self, *, undo: bool) -> None:
+        history = self.session.history
+        if not (history.can_undo if undo else history.can_redo):
+            return
+        before, title = history.tree, history.title
+        after = history.undo() if undo else history.redo()
+        self.show()
+        self._focus_change(before, after)
+        self._changed(title_changed=history.title != title)
+
+    def _focus_change(self, before: Tree, after: Tree) -> None:
+        """Put the cursor where undo or redo changed the text: the first changed node
+        still there, at the first changed character."""
+        changed = diff(before, after)
+        for node in after.walk():
+            if node.id in changed:
+                old = before[node.id].content if node.id in before else ""
+                self._view.edit(node.id, _common_prefix(old, node.content))
+                return
+
+    def save(self) -> None:
+        self.save_requested.emit()
+
+    def stop_editing(self) -> None:
+        self.session.history.end_typing()
+        self._view.close_editor()
+
+    def typing_paused(self) -> None:
+        self.session.history.end_typing()

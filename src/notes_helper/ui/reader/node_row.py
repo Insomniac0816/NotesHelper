@@ -13,6 +13,12 @@ buttons inside it. Around the text, also painted:
 Clicking the chevron or the badge collapses or expands; clicking the tag opens the page.
 From the keyboard: Space toggles, Left and Right collapse and expand (or go to the parent
 and the first child), Enter opens the page, Up and Down move between rows.
+
+In edit mode (task 4.1) the text sits in a dashed outline, with a drag handle at the left
+when that setting is on, and clicking the text (or Enter or F2) asks the view to edit it in
+place: an inline editor then covers the text, which the row stops painting. A bar inside
+the outline's left edge marks a node that differs from the saved note (or, collapsed,
+hides one that does).
 """
 
 from __future__ import annotations
@@ -42,7 +48,7 @@ from PySide6.QtGui import (
 )
 from PySide6.QtWidgets import QSizePolicy, QWidget
 
-from notes_helper.core.model import TreeNode
+from notes_helper.core.model import Node, TreeNode
 from notes_helper.ui.theme import current_tokens
 
 GUTTER: Final = 18  # room left of the text for the chevron
@@ -53,6 +59,10 @@ IMAGE_MAX_HEIGHT: Final = 360
 IMAGE_GAP: Final = 8  # between a picture and its caption
 LEADING: Final = 0.3  # extra space between lines of text, times the font size
 MATCH_BAR_WIDTH: Final = 3.0  # the accent bar left of the row holding the current match
+HANDLE_SPACE: Final = 16  # edit mode: room left of the chevron for the drag handle
+EDIT_PAD_X: Final = 10  # edit mode: between the dashed outline and the text
+EDIT_PAD_Y: Final = 5  # edit mode: extra room above and below the text
+CHANGED_BAR_WIDTH: Final = 3.0  # edit mode: the bar marking a node changed since Save
 
 
 class RowKind(StrEnum):
@@ -98,6 +108,16 @@ class RowHost(Protocol):
 
     def focus_first_child(self, row: NodeRow) -> None: ...
 
+    def edit_row(self, row: NodeRow, point: QPointF | None) -> None:
+        """Edit the row's text in place, with the cursor at ``point`` (row coordinates),
+        or at the end of the text for None. Only asked in edit mode."""
+
+
+def layout_text(text: str) -> str:
+    """The text as a ``QTextLayout`` draws it: a newline (Shift+Enter) breaks the line.
+    Every character keeps its place, so search spans still line up."""
+    return text.replace("\n", "\u2028")
+
 
 class NodeRow(QWidget):
     def __init__(
@@ -109,9 +129,15 @@ class NodeRow(QWidget):
         indent: int = 0,
         text_size: int = 16,
         show_page: bool = True,
+        editing: bool = False,
+        handles: bool = True,
         parent: QWidget | None = None,
     ) -> None:
         super().__init__(parent)
+        self._editing = editing
+        self._handles = handles
+        self._editor_active = False  # an inline editor covers the text
+        self._changed = False  # differs from the saved note (edit mode)
         self._item = item
         self._kind = kind
         self._host = host
@@ -164,6 +190,54 @@ class NodeRow(QWidget):
     @property
     def page(self) -> int | None:
         return self._item.node.source_page if self._show_page else None
+
+    @property
+    def editing(self) -> bool:
+        """True in edit mode: the text is outlined and can be edited in place."""
+        return self._editing
+
+    @property
+    def handles(self) -> bool:
+        """True if the drag handle shows in edit mode."""
+        return self._editing and self._handles
+
+    @property
+    def editor_active(self) -> bool:
+        return self._editor_active
+
+    def set_editor_active(self, active: bool) -> None:
+        """An inline editor covers the text (or stopped covering it)."""
+        if active != self._editor_active:
+            self._editor_active = active
+            self.update()
+
+    @property
+    def changed(self) -> bool:
+        """Edit mode: the node (or one it hides) differs from the saved note."""
+        return self._changed and self._editing
+
+    def set_changed(self, changed: bool) -> None:
+        if changed != self._changed:
+            self._changed = changed
+            self._update_accessible()
+            self.update()
+
+    def changed_rect(self) -> QRectF:
+        outline = self.outline_rect()
+        return QRectF(
+            outline.left() + 3, outline.top() + 6, CHANGED_BAR_WIDTH, max(outline.height() - 12, 4)
+        )
+
+    def set_node(self, node: Node) -> None:
+        """Show the node's new text (typed in edit mode). Its place, type and children
+        stay as they are."""
+        if node == self._item.node:
+            return
+        self._item.node = node
+        self._forget_layout()
+        self._update_accessible()
+        self.updateGeometry()
+        self.update()
 
     def badge(self) -> str:
         """The ``[+N]`` badge, or "" while expanded."""
@@ -240,27 +314,69 @@ class NodeRow(QWidget):
             parts.append(f"page {self.page}")
         if self.holds_current_match:
             parts.append("current search match")
+        if self.changed:
+            parts.append("changed since the last save")
         self.setAccessibleDescription(", ".join(parts))
 
     # Geometry
 
+    def _handle_space(self) -> int:
+        return HANDLE_SPACE if self._editing else 0
+
     def _text_left(self) -> int:
-        return self._indent + GUTTER
+        return self._indent + self._handle_space() + GUTTER + (EDIT_PAD_X if self._editing else 0)
 
     def _text_width(self, width: int) -> float:
         right = TAG_SPACE if self.page is not None else 8
+        if self._editing:
+            right += EDIT_PAD_X
         return max(float(width - self._text_left() - right), 40.0)
 
     def _padding(self) -> tuple[int, int]:
         _, _, top, bottom = _LOOK[self._kind]
+        if self._editing:
+            return top + EDIT_PAD_Y, bottom + EDIT_PAD_Y
         return top, bottom
+
+    def outline_rect(self) -> QRectF:
+        """Edit mode: the dashed outline around the text."""
+        left = self._text_left() - EDIT_PAD_X
+        return QRectF(left, 2.0, max(self.width() - left - 4.0, 10.0), self.height() - 4.0)
+
+    def handle_rect(self) -> QRectF:
+        """Edit mode: the drag handle, left of the chevron."""
+        line = self._first_line_box()
+        return QRectF(self._indent, line.center().y() - 8, HANDLE_SPACE, 16)
+
+    def editor_rect(self) -> QRectF:
+        """Where an inline editor goes: over the text, as wide as the text may run."""
+        origin = self._text_origin()
+        width = self._text_width(self.width())
+        if self._kind is RowKind.CHIP:
+            width -= 2 * CHIP_PAD_X
+        _, height = self._text_layout(self._text_width(self.width()))
+        if self._kind is RowKind.CHIP:
+            height -= 2 * CHIP_PAD_Y
+        return QRectF(origin.x(), origin.y(), max(width, 10.0), height)
+
+    @property
+    def text_font(self) -> QFont:
+        return QFont(self._font)
+
+    @property
+    def leading(self) -> int:
+        """Extra space between lines of text, in pixels."""
+        return round(self._font.pixelSize() * LEADING)
+
+    def text_colour(self) -> QColor:
+        return self._text_colour()
 
     def _text_layout(self, width: float) -> tuple[QTextLayout, float]:
         """The laid-out text (with the badge) and its height, for a text area ``width``."""
         key = round(width)
         if self._layout_cache is not None and self._layout_cache[0] == key:
             return self._layout_cache[1], self._layout_cache[2]
-        text = self.text
+        text = layout_text(self.text)
         badge = self.badge()
         full = f"{text}  {badge}" if badge and text else (badge or text)
         layout = QTextLayout(full, self._font)
@@ -334,7 +450,8 @@ class NodeRow(QWidget):
     def chevron_rect(self) -> QRectF:
         line = self._first_line_box()
         size = 16.0
-        return QRectF(self._indent + (GUTTER - size) / 2, line.center().y() - size / 2, size, size)
+        left = self._indent + self._handle_space() + (GUTTER - size) / 2
+        return QRectF(left, line.center().y() - size / 2, size, size)
 
     def _text_origin(self) -> QPointF:
         """Where the text layout is drawn, in row coordinates."""
@@ -382,7 +499,11 @@ class NodeRow(QWidget):
             painter.setRenderHint(QPainter.RenderHint.Antialiasing)
             if self.holds_current_match:
                 self._paint_match_tint(painter)
-            if self.hasFocus():
+            if self._editing:
+                self._paint_outline(painter)
+                if self.changed:
+                    self._paint_changed(painter)
+            elif self.hasFocus():
                 ring = QPen(QColor(tokens.accent), 1.5)
                 painter.setPen(ring)
                 painter.setBrush(Qt.BrushStyle.NoBrush)
@@ -390,10 +511,41 @@ class NodeRow(QWidget):
             self._paint_content(painter)
             if self.chevron_visible():
                 self._paint_chevron(painter)
+            if self.handles:
+                self._paint_handle(painter)
             if self.tag_visible():
                 self._paint_tag(painter)
         finally:
             painter.end()
+
+    def _paint_outline(self, painter: QPainter) -> None:
+        """Dashed while the row is not being edited; solid in the accent colour while
+        its text is (or the row has focus)."""
+        tokens = current_tokens()
+        if self._editor_active or self.hasFocus():
+            pen = QPen(QColor(tokens.accent), 1.5)
+        else:
+            pen = QPen(QColor(tokens.border), 1.0, Qt.PenStyle.DashLine)
+            pen.setDashPattern([3.0, 3.0])
+        painter.setPen(pen)
+        painter.setBrush(Qt.BrushStyle.NoBrush)
+        painter.drawRoundedRect(self.outline_rect().adjusted(0.5, 0.5, -0.5, -0.5), 8, 8)
+
+    def _paint_changed(self, painter: QPainter) -> None:
+        painter.setPen(Qt.PenStyle.NoPen)
+        painter.setBrush(QColor(current_tokens().changed_mark))
+        radius = CHANGED_BAR_WIDTH / 2
+        painter.drawRoundedRect(self.changed_rect(), radius, radius)
+
+    def _paint_handle(self, painter: QPainter) -> None:
+        """Six dots: a grip to drag the node by (dragging arrives in task 4.5)."""
+        rect = self.handle_rect()
+        painter.setPen(Qt.PenStyle.NoPen)
+        painter.setBrush(QColor(current_tokens().text_muted))
+        c = rect.center()
+        for dx in (-2.5, 2.5):
+            for dy in (-5.0, 0.0, 5.0):
+                painter.drawEllipse(QPointF(c.x() + dx, c.y() + dy), 1.2, 1.2)
 
     def match_tint_rect(self) -> QRectF:
         """The tinted area of the row holding the current match: from its indent on."""
@@ -434,6 +586,8 @@ class NodeRow(QWidget):
             painter.drawRoundedRect(chip, height / 2, height / 2)
             left += CHIP_PAD_X
             top += CHIP_PAD_Y
+        if self._editor_active:
+            return  # the inline editor shows the text
         painter.setPen(self._text_colour())
         layout.draw(painter, QPointF(left, top), self._highlight_ranges())
 
@@ -508,6 +662,8 @@ class NodeRow(QWidget):
             self._host.toggle(self.node_id)
         elif hit == "page":
             self._host.open_page(self.node_id)
+        elif self._editing:
+            self._host.edit_row(self, event.position())
         event.accept()
 
     def mouseMoveEvent(self, event: QMouseEvent) -> None:  # noqa: N802 (Qt name)
@@ -539,7 +695,9 @@ class NodeRow(QWidget):
         if not plain:
             super().keyPressEvent(event)
             return
-        if key == Qt.Key.Key_Space and self.has_children:
+        if self._editing and key in (Qt.Key.Key_Return, Qt.Key.Key_Enter, Qt.Key.Key_F2):
+            self._host.edit_row(self, None)
+        elif key == Qt.Key.Key_Space and self.has_children:
             self._host.toggle(self.node_id)
         elif key == Qt.Key.Key_Left:
             if self.has_children and not self._collapsed:
@@ -583,6 +741,8 @@ class ImageRow(NodeRow):
         indent: int = 0,
         text_size: int = 16,
         show_page: bool = True,
+        editing: bool = False,
+        handles: bool = True,
         parent: QWidget | None = None,
     ) -> None:
         self._file = image_file
@@ -597,6 +757,8 @@ class ImageRow(NodeRow):
             indent=indent,
             text_size=text_size,
             show_page=show_page,
+            editing=editing,
+            handles=handles,
             parent=parent,
         )
 
@@ -617,8 +779,12 @@ class ImageRow(NodeRow):
         scale = min(1.0, room / w, IMAGE_MAX_HEIGHT / h)
         return QSize(max(round(w * scale), 1), max(round(h * scale), 1))
 
+    def _shows_caption(self) -> bool:
+        """In edit mode the caption always has a line, so one can be typed."""
+        return bool(self.text or self.badge() or self._editing)
+
     def _content_height(self, width: int) -> float:
-        caption = self._text_height(self._text_width(width)) if self.text or self.badge() else 0.0
+        caption = self._text_height(self._text_width(width)) if self._shows_caption() else 0.0
         gap = IMAGE_GAP if caption else 0.0
         return self.picture_size(width).height() + gap + caption
 
@@ -645,7 +811,7 @@ class ImageRow(NodeRow):
             painter.drawRoundedRect(target, 8, 8)
             painter.setPen(QColor(tokens.text_muted))
             painter.drawText(target, Qt.AlignmentFlag.AlignCenter, "Picture not found")
-        if self.text or self.badge():
+        if self._shows_caption():
             self._paint_text(painter, top + size.height() + IMAGE_GAP)
 
     def _scaled(self, size: QSize) -> QPixmap | None:
