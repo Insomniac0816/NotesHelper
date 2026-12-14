@@ -86,12 +86,13 @@ def test_a_node_moved_out_of_a_deleted_parent_survives(repo: Repository) -> None
 def test_save_tree_sets_the_title_and_drops_the_draft(repo: Repository) -> None:
     note_id, ids = _note(repo)
     session = EditSession(_tree(repo, note_id), title="Memory", note_id=note_id)
-    session.push(Rename("Memory Systems", "Memory"))
+    session.push(Rename("Memory Systems"))
     repo.save_draft(note_id, session.title, session.tree)
     repo.save_tree(note_id, session.tree, title=session.title)
     note = repo.get_note(note_id)
     assert note is not None and note.title == "Memory Systems"
-    assert repo.get_node(ids["chapter"]).content == "Memory Systems"  # type: ignore[union-attr]
+    chapter = repo.get_node(ids["chapter"])
+    assert chapter is not None and chapter.content != "Memory Systems"  # the title only
     assert repo.load_draft(note_id) is None
 
 

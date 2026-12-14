@@ -1,11 +1,12 @@
 """Blank notes (task 4.6): a note written from scratch, with no lecture PDF.
 
-Checks the "Done when" list: New note from the + menu and from the empty notebook opens a
-note in edit mode with the cursor in an empty block under a chapter holding the title; a
-written and saved blank note is the same after a restart and is found by search; Cancel on
-an untouched new note leaves nothing, and asks after typing; a crash before the first Save
-recovers the note from its draft; and a blank note shows no page tags or PDF actions.
-Leaving an untouched new note any other way deletes it too.
+Checks the "Done when" list: New note from the + menu and from the empty notebook makes an
+"Untitled note" in edit mode, the cursor in its sidebar title (Enter goes on to its one
+empty block); a written and saved blank note is the same after a restart and is found by
+search; Cancel on an untouched new note leaves nothing, and asks after typing; a crash
+before the first Save recovers the note from its draft; and a blank note shows no page tags
+or PDF actions. Leaving an untouched new note any other way deletes it too. The note's title
+and its nodes are independent: no chapter renames it.
 """
 
 from __future__ import annotations
@@ -20,19 +21,12 @@ from PySide6.QtWidgets import QApplication
 from pytestqt.qtbot import QtBot
 
 from notes_helper.app import apply_theme
-from notes_helper.core.blank_note import (
-    BLOCK_ID,
-    CHAPTER_ID,
-    DEFAULT_TITLE,
-    is_new_note,
-    note_title,
-    starting_tree,
-)
+from notes_helper.core.blank_note import BLOCK_ID, DEFAULT_TITLE, is_new_note, starting_tree
 from notes_helper.core.model import NodeType, Note
 from notes_helper.core.tree import Tree
 from notes_helper.db import Repository, connect
 from notes_helper.ui.editor.inline_editor import InlineEditor
-from notes_helper.ui.overlay import ConfirmPopup, NamePopup, Popup, PopupOverlay
+from notes_helper.ui.overlay import ConfirmPopup, Popup, PopupOverlay
 from notes_helper.ui.reader.reader_screen import (
     DISCARD_TITLE,
     IMPORT_PDF_TEXT,
@@ -84,16 +78,17 @@ def popup_shown(reader: ReaderScreen) -> bool:
 
 
 def _create(qtbot: QtBot, setup: Setup, title: str | None = None) -> Note:
-    """New note > (title) > Enter. Returns the new note."""
+    """New note > (type a title in the sidebar) > Enter, which goes on to the empty block.
+    Returns the new note as stored: the typed title is an edit, kept by Save."""
     reader = setup.reader
-    popup = reader.new_note()
-    assert isinstance(popup, NamePopup)
+    note = reader.new_note()
+    assert note is not None and reader.note_id == note.id
+    field = reader.sidebar.rename_field()
+    assert field is not None and field.hasFocus()
     if title is not None:
-        popup.name_edit.setText(title)
-    QTest.keyClick(popup.name_edit, Qt.Key.Key_Return)
-    _gone(qtbot, reader)
-    note = reader.note
-    assert note is not None
+        field.selectAll()
+        QTest.keyClicks(field, title)
+    QTest.keyClick(field, Qt.Key.Key_Return)
     return note
 
 
@@ -115,28 +110,17 @@ def _stored(repo: Repository, note_id: int) -> list[tuple[object, ...]]:
 # The core
 
 
-def test_a_new_note_starts_with_a_chapter_holding_the_title_and_an_empty_block() -> None:
-    tree = starting_tree(7, "Cells")
-    chapter, block = tree.walk()
-    assert (chapter.id, chapter.type, chapter.content, chapter.parent_id) == (
-        CHAPTER_ID,
-        NodeType.CHAPTER,
-        "Cells",
-        None,
-    )
+def test_a_new_note_starts_with_one_empty_block() -> None:
+    tree = starting_tree(7)
+    (block,) = tree.walk()
     assert (block.id, block.type, block.content, block.parent_id) == (
         BLOCK_ID,
         NodeType.BLOCK,
         "",
-        CHAPTER_ID,
+        None,
     )
-    assert all(n.note_id == 7 and n.source_page is None for n in tree.walk())
-    assert starting_tree(7, "Cells") == tree  # the same every time, so drafts compare
-
-
-def test_a_blank_title_becomes_the_default() -> None:
-    assert note_title("  Cells ") == "Cells"
-    assert note_title("   ") == DEFAULT_TITLE == "Untitled note"
+    assert block.note_id == 7 and block.source_page is None
+    assert starting_tree(7) == tree  # the same every time, so drafts compare
 
 
 def test_only_a_note_with_no_pdf_and_no_nodes_is_new(setup: Setup) -> None:
@@ -165,55 +149,47 @@ def test_import_from_the_menu_asks_for_a_pdf(setup: Setup, qtbot: QtBot) -> None
     assert signal.args == [book_id]
 
 
-def test_new_note_asks_for_a_title_with_the_default_selected(setup: Setup) -> None:
-    _book(setup)
-    setup.reader.new_note_action.trigger()
-    popup = _popup(setup.reader)
-    assert isinstance(popup, NamePopup)
-    assert popup.name_edit.text() == DEFAULT_TITLE
-    assert popup.name_edit.hasFocus() and popup.name_edit.selectedText() == DEFAULT_TITLE
-    assert popup.confirm_button.text() == "Create"
-    popup.reject()
-
-
-def test_new_note_opens_in_edit_mode_on_an_empty_block_under_its_title(
-    qtbot: QtBot, setup: Setup
-) -> None:
+def test_new_note_puts_the_cursor_in_its_sidebar_title(setup: Setup) -> None:
     book_id = _book(setup, lecture=True)
     before = _note_ids(setup, book_id)
-    note = _create(qtbot, setup, "Cell structure")
     reader = setup.reader
+    reader.new_note_action.trigger()
+    assert not popup_shown(reader)  # no pop-up: the title is named in the sidebar
+    note = reader.note
+    assert note is not None and note.title == DEFAULT_TITLE and note.source_pdf is None
     assert _note_ids(setup, book_id) == [*before, note.id]  # after the other notes
-    assert note.title == "Cell structure" and note.source_pdf is None
     assert reader.is_editing() and reader.is_new_note()
-    assert reader.title_edit.text() == "Cell structure"
-    chapter, block = reader.note_view.rows()
-    assert chapter.item.node.type is NodeType.CHAPTER and chapter.text == "Cell structure"
+    field = reader.sidebar.rename_field()
+    assert field is not None and field.hasFocus()
+    assert field.text() == DEFAULT_TITLE == "Untitled note"
+    assert field.textCursor().selectedText() == DEFAULT_TITLE  # typing replaces it
+
+    QTest.keyClicks(field, "Cell structure")
+    QTest.keyClick(field, Qt.Key.Key_Return)  # named: Enter goes on to the page
+    assert reader.editor is not None and reader.editor.title == "Cell structure"
+    (block,) = reader.note_view.rows()  # one empty block: the title is not on the page
     assert block.item.node.type is NodeType.BLOCK and block.text == ""
-    assert block.item.node.parent_id == chapter.node_id
     box = _editor(setup)
-    assert box.node_id == block.node_id and box.hasFocus()
-    assert reader.note_view.marked_ids() == set()  # nothing changed yet
+    assert box.node_id == BLOCK_ID and box.hasFocus()
+    assert reader.sidebar.entry_texts()[-1] == "Cell structure"
     assert setup.repo.load_tree(note.id) == []  # nothing stored before Save
 
 
-def test_new_note_takes_the_default_title_when_left_blank(qtbot: QtBot, setup: Setup) -> None:
+def test_a_blank_title_keeps_the_default(qtbot: QtBot, setup: Setup) -> None:
     _book(setup)
-    assert _create(qtbot, setup, "   ").title == DEFAULT_TITLE
+    _create(qtbot, setup, "   ")
+    editor = setup.reader.editor
+    assert editor is not None and editor.title == DEFAULT_TITLE and not editor.session.changed
 
 
-def test_escape_or_cancel_makes_no_note(qtbot: QtBot, setup: Setup) -> None:
-    book_id = _book(setup, lecture=True)
-    before = _note_ids(setup, book_id)
-    popup = setup.reader.new_note()
-    assert popup is not None
-    QTest.keyClick(popup.name_edit, Qt.Key.Key_Escape)
-    _gone(qtbot, setup.reader)
-    popup = setup.reader.new_note()
-    assert popup is not None
-    QTest.mouseClick(popup.cancel_button, Qt.MouseButton.LeftButton)
-    _gone(qtbot, setup.reader)
-    assert _note_ids(setup, book_id) == before and not setup.reader.is_editing()
+def test_with_the_sidebar_collapsed_the_cursor_goes_to_the_block(setup: Setup) -> None:
+    _book(setup)
+    reader = setup.reader
+    reader.sidebar.set_open(False)
+    assert reader.new_note() is not None
+    assert not reader.sidebar.is_open  # nothing opens it by itself
+    box = _editor(setup)
+    assert box.node_id == BLOCK_ID and box.hasFocus()
 
 
 def test_the_empty_notebook_has_new_note_and_import_buttons(qtbot: QtBot, setup: Setup) -> None:
@@ -224,11 +200,11 @@ def test_the_empty_notebook_has_new_note_and_import_buttons(qtbot: QtBot, setup:
     with qtbot.waitSignal(reader.import_requested):
         QTest.mouseClick(reader.empty_import_button, Qt.MouseButton.LeftButton)
     QTest.mouseClick(reader.empty_new_button, Qt.MouseButton.LeftButton)
-    popup = _popup(reader)
-    assert isinstance(popup, NamePopup)
-    QTest.keyClick(popup.name_edit, Qt.Key.Key_Return)
-    _gone(qtbot, reader)
+    assert not popup_shown(reader)
     assert not reader.is_empty() and reader.is_editing()
+    field = reader.sidebar.rename_field()
+    assert field is not None and field.hasFocus()
+    QTest.keyClick(field, Qt.Key.Key_Return)
     assert _editor(setup).node_id == BLOCK_ID
     assert [n.title for n in setup.repo.list_notes(book_id)] == [DEFAULT_TITLE]
 
@@ -246,10 +222,11 @@ def test_typing_enter_and_the_toolbar_work_at_once(qtbot: QtBot, setup: Setup) -
     reader.toolbar.type_chosen.emit(NodeType.HEADING)  # Block type > Heading
     assert setup.reader.save_edits()
     assert _stored(setup.repo, note.id) == [
-        (NodeType.CHAPTER, "Cells", None),
         (NodeType.HEADING, "Organelles", None),
         (NodeType.BLOCK, "Mitochondria make energy", None),
     ]
+    stored = setup.repo.get_note(note.id)
+    assert stored is not None and stored.title == "Cells"  # the title, kept by Save
 
 
 # Save, restart and search
@@ -267,9 +244,8 @@ def test_a_saved_blank_note_survives_a_restart_and_is_found_by_search(
     reopened = _reader(qtbot, setup.repo, setup.folder, setup.settings)
     assert reopened.show_notebook(book_id, note.id)
     assert not reopened.is_editing()  # saved: it opens to read, like any note
-    assert reopened.title_label.full_text == "Photosynthesis"
+    assert reopened.sidebar.entry_texts()[-1] == "Photosynthesis"
     assert [(r.item.node.type, r.text) for r in reopened.note_view.rows()] == [
-        (NodeType.CHAPTER, "Photosynthesis"),
         (NodeType.BLOCK, "Chlorophyll absorbs light"),
     ]
     assert [n.content for n in setup.repo.search("chlorophyll")] == ["Chlorophyll absorbs light"]
@@ -282,10 +258,7 @@ def test_save_keeps_an_untouched_new_note(qtbot: QtBot, setup: Setup) -> None:
     note = _create(qtbot, setup, "To fill in")
     assert setup.reader.save_edits()
     assert note.id in _note_ids(setup, book_id)
-    assert _stored(setup.repo, note.id) == [
-        (NodeType.CHAPTER, "To fill in", None),
-        (NodeType.BLOCK, "", None),
-    ]
+    assert _stored(setup.repo, note.id) == [(NodeType.BLOCK, "", None)]
     # Saved once, it is a normal note: editing it again and cancelling keeps it.
     assert setup.reader.enter_edit_mode() and setup.reader.cancel_edits()
     assert note.id in _note_ids(setup, book_id)
@@ -354,7 +327,7 @@ def test_renaming_counts_as_typing(qtbot: QtBot, setup: Setup) -> None:
     _popup(setup.reader).reject()
 
 
-@pytest.mark.parametrize("leave", ["another note", "back", "close", "new note"])
+@pytest.mark.parametrize("leave", ["another note", "side rail", "close", "new note"])
 def test_leaving_an_untouched_new_note_deletes_it(qtbot: QtBot, setup: Setup, leave: str) -> None:
     book_id = _book(setup, lecture=True)
     lecture = _note_ids(setup, book_id)[0]
@@ -364,14 +337,14 @@ def test_leaving_an_untouched_new_note_deletes_it(qtbot: QtBot, setup: Setup, le
         reader.open_note(lecture)
         assert reader.note_id == lecture and not reader.is_editing()
         assert reader.sidebar.note_order() == [lecture]
-    elif leave == "back":
-        with qtbot.waitSignal(reader.back_requested):
-            QTest.mouseClick(reader.back_button, Qt.MouseButton.LeftButton)
+    elif leave == "side rail":  # what the window does (test_main_window clicks the rail)
+        reader.leave_edit_mode()
+        reader.save_view_state()
     elif leave == "close":
         reader.shutdown()
     else:
-        _create(qtbot, setup, "Second")  # SQLite may give it the deleted note's id
-        assert [n.title for n in setup.repo.list_notes(book_id)] == ["Lecture 1", "Second"]
+        second = _create(qtbot, setup)  # SQLite may give it the deleted note's id
+        assert _note_ids(setup, book_id) == [lecture, second.id]
         return
     assert setup.repo.get_note(note.id) is None
 
@@ -388,7 +361,7 @@ def test_leaving_a_new_note_after_typing_keeps_its_draft(qtbot: QtBot, setup: Se
     # Back to it: still new, still in edit mode, with what was typed.
     setup.reader.open_note(note.id)
     assert setup.reader.is_editing() and setup.reader.is_new_note()
-    assert [r.text for r in setup.reader.note_view.rows()] == [DEFAULT_TITLE, "Keep me"]
+    assert [r.text for r in setup.reader.note_view.rows()] == ["Keep me"]
 
 
 # Crash
@@ -407,29 +380,24 @@ def test_a_crash_before_the_first_save_recovers_the_new_note(qtbot: QtBot, setup
     reopened = _reader(qtbot, setup.repo, setup.folder, setup.settings)
     assert reopened.show_notebook(book_id, note.id)
     assert reopened.is_editing() and reopened.is_new_note()
-    assert [r.text for r in reopened.note_view.rows()] == [
-        "Enzymes",
-        "Catalysts",
-        "Lower activation energy",
-    ]
+    assert reopened.editor is not None and reopened.editor.title == "Enzymes"
+    assert reopened.sidebar.entry_texts() == ["Enzymes"]
+    assert [r.text for r in reopened.note_view.rows()] == ["Catalysts", "Lower activation energy"]
     assert "Recovered unsaved changes" in reopened.edit_status.text()
-    # Only what was typed is marked: the starting chapter is not a change.
-    view = reopened.note_view
-    marked = {row.text for row in view.rows() if row.node_id in view.marked_ids()}
-    assert "Enzymes" not in marked and "Lower activation energy" in marked
     assert reopened.save_edits()
     assert [c for _, c, _ in _stored(setup.repo, note.id)] == [
-        "Enzymes",
         "Catalysts",
         "Lower activation energy",
     ]
+    stored = setup.repo.get_note(note.id)
+    assert stored is not None and stored.title == "Enzymes"
 
 
 def test_a_crash_with_nothing_typed_reopens_the_new_note_to_write(
     qtbot: QtBot, setup: Setup
 ) -> None:
     book_id = _book(setup)
-    note = _create(qtbot, setup, "Later")
+    note = _create(qtbot, setup)
     reopened = _reader(qtbot, setup.repo, setup.folder, setup.settings)
     assert reopened.show_notebook(book_id, note.id)
     assert reopened.is_editing() and reopened.is_new_note()
@@ -467,30 +435,26 @@ def test_deleting_a_blank_note_does_not_mention_a_pdf(qtbot: QtBot, setup: Setup
     popup.reject()
 
 
-# The title chapter and the note title are one thing
+# The note title and the page are independent
 
 
-def test_editing_the_title_chapter_renames_the_note_with_no_extra_sidebar_entry(
-    qtbot: QtBot, setup: Setup
-) -> None:
+def test_editing_a_chapter_never_renames_the_note(qtbot: QtBot, setup: Setup) -> None:
     book_id = _book(setup)
-    note = _create(qtbot, setup)  # "Untitled note"
+    note = _create(qtbot, setup, "Cells")
     reader = setup.reader
-    box = _editor(setup)
-    QTest.keyClicks(box, "Cells")
-    assert reader.note_view.edit(CHAPTER_ID)
-    _editor(setup).selectAll()
     QTest.keyClicks(_editor(setup), "Chapter 1")
-    assert reader.title_edit.text() == "Chapter 1"
-    assert reader.sidebar.entry_texts() == ["Chapter 1"]
-    # Other chapters are not listed: the sidebar holds note titles only.
-    QTest.keyClick(_editor(setup), Qt.Key.Key_End)
-    QTest.keyClick(_editor(setup), Qt.Key.Key_Return)
-    QTest.keyClicks(_editor(setup), "Part 2")
-    part = reader.note_view.editing_row
-    assert part is not None and reader.editor is not None
-    reader.editor.set_type([part.node_id], NodeType.CHAPTER)
+    assert reader.editor is not None
+    reader.editor.set_type([BLOCK_ID], NodeType.CHAPTER)
+    assert reader.note_view.edit(BLOCK_ID)
+    _editor(setup).selectAll()
+    QTest.keyClicks(_editor(setup), "Cells")  # even reading as the title
+    QTest.keyClicks(_editor(setup), " and tissues")
+    assert reader.editor.title == "Cells"
+    field = reader.sidebar.rename_field()
+    assert field is not None and field.text() == "Cells"
+    assert reader.sidebar.entry_texts() == ["Cells"]  # note titles only, never chapters
+    assert reader.rename_note("Biology 1")  # and renaming leaves the chapter alone
+    assert [r.text for r in reader.note_view.rows()] == ["Cells and tissues"]
     assert reader.save_edits()
-    assert reader.sidebar.entry_texts() == ["Chapter 1"]
-    assert [n.title for n in setup.repo.list_notes(book_id)] == ["Chapter 1"]
-    assert reader.title_label.full_text == "Chapter 1" and reader.note_id == note.id
+    assert [n.title for n in setup.repo.list_notes(book_id)] == ["Biology 1"]
+    assert _stored(setup.repo, note.id) == [(NodeType.CHAPTER, "Cells and tissues", None)]

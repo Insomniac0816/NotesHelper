@@ -8,7 +8,7 @@ from pathlib import Path
 
 import pytest
 from PySide6.QtCore import QPoint, QSettings, Qt
-from PySide6.QtGui import QColor, QImage, QPainter
+from PySide6.QtGui import QColor, QContextMenuEvent, QImage, QPainter
 from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QApplication, QWidget
 from pytestqt.qtbot import QtBot
@@ -155,7 +155,7 @@ def test_clicking_a_card_opens_its_notebook(qtbot: QtBot, library: Library) -> N
     assert opened.args == [book.id]
     page = library.window.reader
     assert page is not None and library.window.current_page() is page
-    assert page.title_label.text() == "Lecture 1"
+    assert page.title_label.text() == "Computer"
     assert page.sidebar.title_label.text() == "COMPUTER"
     assert page.sidebar.entry_texts() == ["Lecture 1"]
 
@@ -252,6 +252,26 @@ def test_menu_opens_from_button_and_keys(qtbot: QtBot, library: Library) -> None
     assert card.menu is not None
     QTest.keyClick(card.menu, Qt.Key.Key_Escape)
     assert card.menu is None
+
+
+def test_right_click_opens_the_menu_at_the_pointer(library: Library) -> None:
+    book = library.repo.create_notebook("Computer")
+    library.screen.reload()
+    card = library.screen.card(book.id)
+    assert card is not None
+    local = QPoint(60, 120)
+    point = card.mapToGlobal(local)
+    QApplication.sendEvent(card, QContextMenuEvent(QContextMenuEvent.Reason.Mouse, local, point))
+    menu = card.menu
+    assert menu is not None and menu.pos() == point
+    menu.close()
+    # From the keyboard (the Menu key), it opens under the ⋮ button as before.
+    QApplication.sendEvent(card, QContextMenuEvent(QContextMenuEvent.Reason.Keyboard, local, point))
+    menu = card.menu
+    assert menu is not None
+    below = card.menu_button.mapToGlobal(QPoint(0, card.menu_button.height() + 8))
+    assert menu.pos() == below
+    menu.close()
 
 
 def test_rename(qtbot: QtBot, library: Library) -> None:

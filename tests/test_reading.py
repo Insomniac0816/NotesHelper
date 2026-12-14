@@ -15,7 +15,6 @@ from notes_helper.core.outline import (
     hidden_counts,
     hidden_ids,
     prune_collapsed,
-    same_title,
     subtree_size,
     visible_nodes,
 )
@@ -216,11 +215,6 @@ def test_chapters_in_reading_order() -> None:
         """
     )
     assert [c.node.content for c in chapters(roots)] == ["One", "Two", "Nested"]
-
-
-def test_same_title() -> None:
-    assert same_title("Chapter 4  Memory", " chapter 4 memory")
-    assert not same_title("Chapter 4", "Chapter 5")
 
 
 @pytest.mark.parametrize(

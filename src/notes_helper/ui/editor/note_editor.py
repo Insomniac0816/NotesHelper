@@ -168,17 +168,10 @@ class NoteEditor(QObject):
         return True
 
     def rename(self, title: str) -> bool:
-        """Rename the note (one undo step). False for a blank or unchanged title."""
-        before = self.session.tree
+        """Rename the note (one undo step). False for a blank or unchanged title. The
+        title is the note's alone: no row on the page changes."""
         if not self.session.rename(title):
             return False
-        # Only text changed (the chapter that repeats the title): the rows show it in
-        # place, so whatever is being edited stays as it is.
-        for node_id, node in diff(before, self.session.tree).items():
-            row = self._view.row(node_id)
-            if node is not None and row is not None:
-                row.set_node(node)
-        self._view.sync_editor()
         self._changed(title_changed=True)
         return True
 
@@ -187,13 +180,12 @@ class NoteEditor(QObject):
     def text_edited(self, node_id: int, text: str) -> None:
         if node_id not in self.session.tree:
             return
-        title = self.session.title
-        self.session.push(SetContent(node_id, text))  # the title chapter renames the note
+        self.session.push(SetContent(node_id, text))  # never the title, even in a chapter
         row = self._view.row(node_id)
         if row is not None:
             row.set_node(self.session.tree[node_id])
         self._view.sync_editor()
-        self._changed(title_changed=self.session.title != title)
+        self._changed()
 
     def split_node(self, node_id: int, at: int) -> None:
         new_id = self.session.new_id()

@@ -11,9 +11,9 @@ small, and undo and redo restore the tree exactly.
   a new word starts after a space or newline, after ``end_typing`` (the text box loses
   focus), and after any other command, undo or redo.
 - The history also holds the note's title, so renaming the note (``Rename``) is undone
-  and redone like any edit, together with the chapter node that repeats the title.
-  The link goes both ways: in an ``EditSession``, changing that chapter's text renames
-  the note in the same step (``EditSession.title_chapter``).
+  and redone like any edit. The title and the nodes are independent: renaming the note
+  changes no node, and no node's text renames the note (even a chapter that reads the
+  same).
 - ``EditSession`` is edit mode: Save keeps the tree and title, Cancel goes back to the
   snapshot taken on entry, and both clear the history. It also keeps one empty block in
   a note that would otherwise have no nodes, and hands out ids for new nodes.
@@ -25,12 +25,11 @@ import time
 from abc import ABC, abstractmethod
 from collections.abc import Callable, Iterator
 from contextlib import contextmanager
-from dataclasses import dataclass, replace
+from dataclasses import dataclass
 
 from notes_helper.core import tree as ops
 from notes_helper.core.editing import EditSummary, edit_summary, one_line
 from notes_helper.core.model import Node, NodeType, Style
-from notes_helper.core.outline import same_title
 from notes_helper.core.tree import Changes, Tree, diff, patch
 
 TYPING_PAUSE = 1.2
@@ -144,21 +143,14 @@ class ChangeType(Command):
 
 @dataclass(frozen=True)
 class SetContent(Command):
-    """Replace a node's whole text. Pushed on each keystroke; see ``History`` for merging.
-    With ``renames``, the node is the chapter holding the note's title, and the title
-    follows its text (a blank text keeps the title it had)."""
+    """Replace a node's whole text. Pushed on each keystroke; see ``History`` for merging."""
 
     node_id: int
     content: str
     label: str = "Typing"
-    renames: bool = False
 
     def apply(self, tree: Tree) -> Tree:
         return ops.set_content(tree, self.node_id, self.content)
-
-    def apply_note(self, tree: Tree, title: str) -> tuple[Tree, str]:
-        after = self.apply(tree)
-        return after, (one_line(self.content) or title) if self.renames else title
 
 
 @dataclass(frozen=True)
@@ -201,63 +193,17 @@ class InsertMany(Command):
 
 @dataclass(frozen=True)
 class Rename(Command):
-    """Rename the note from ``previous`` to ``title``. A chapter node whose text reads
-    as the previous title (the one the reader hides) is renamed with it, so the two
-    never drift apart. A title that is blank once trimmed changes nothing."""
+    """Rename the note to ``title``, on one line. No node changes, not even a chapter
+    that reads as the old title. A title that is blank once trimmed changes nothing."""
 
     title: str
-    previous: str
     label: str = "Rename"
 
     def apply(self, tree: Tree) -> Tree:
-        title = one_line(self.title)
-        if not title:
-            return tree
-        for node in tree.walk():
-            if node.type is NodeType.CHAPTER and same_title(node.content, self.previous):
-                tree = ops.set_content(tree, node.id, title)
         return tree
 
     def apply_note(self, tree: Tree, title: str) -> tuple[Tree, str]:
-        new_title = one_line(self.title)
-        if not new_title:
-            return tree, title
-        return self.apply(tree), new_title
-
-
-@dataclass(frozen=True)
-class TitleFollows(Command):
-    """``command``, and if it changes the text of chapter ``chapter_id`` (the one holding
-    the note's title: a split, a merge, a paste), the title follows that text. A blank
-    text keeps the title it had."""
-
-    command: Command
-    chapter_id: int
-
-    @property
-    def label(self) -> str:
-        return self.command.label
-
-    def apply(self, tree: Tree) -> Tree:
-        return self.command.apply(tree)
-
-    def apply_note(self, tree: Tree, title: str) -> tuple[Tree, str]:
-        after, title = self.command.apply_note(tree, title)
-        if self.chapter_id not in after or after[self.chapter_id].type is not NodeType.CHAPTER:
-            return after, title
-        text = after[self.chapter_id].content
-        if self.chapter_id in tree and tree[self.chapter_id].content == text:
-            return after, title  # its text did not change: nothing to follow
-        return after, one_line(text) or title
-
-
-def title_chapter(tree: Tree, title: str) -> int | None:
-    """The chapter holding the note's title: the first chapter whose text reads as
-    ``title``, or None."""
-    for node in tree.walk():
-        if node.type is NodeType.CHAPTER and same_title(node.content, title):
-            return node.id
-    return None
+        return tree, one_line(self.title) or title
 
 
 @dataclass(frozen=True)
@@ -523,10 +469,8 @@ class EditSession:
     in the same undo step. The block a note with no nodes starts with is not a change:
     leaving it untouched, the session has nothing to save.
 
-    The chapter holding the note's title (``title_chapter``) is linked to it both ways:
-    renaming the note renames the chapter, and changing the chapter's text renames the
-    note, in the same undo step. The link is to the node, so it holds while the text is
-    typed letter by letter; a cleared chapter keeps the last title.
+    The title is renamed only by ``rename``; editing any node, a chapter included, leaves
+    it as it is.
 
     New nodes take ids from ``new_id``: negative numbers, so they never meet a stored
     node's id. Storage gives them real ids on Save. ``draft`` (a tree and title autosaved
@@ -554,7 +498,6 @@ class EditSession:
         # count as a change.
         self._start = start_tree if draft is None else tree
         self.history = History(start_tree, title=start_title, clock=clock)
-        self._title_chapter = title_chapter(start_tree, start_title)
 
     def new_id(self) -> int:
         """An id for a new node, unused in this session."""
@@ -601,36 +544,9 @@ class EditSession:
             return summary
         return EditSummary(summary.added - blank, summary.edited, summary.removed)
 
-    @property
-    def title_chapter(self) -> int | None:
-        """The id of the chapter holding the note's title, if it has one: the same node
-        for as long as it is a chapter in the tree (an undo can bring it back), else the
-        first chapter that reads as the title."""
-        tree, chapter_id = self.history.tree, self._title_chapter
-        if (
-            chapter_id is not None
-            and chapter_id in tree
-            and tree[chapter_id].type is NodeType.CHAPTER
-        ):
-            return chapter_id
-        found = title_chapter(tree, self.history.title)
-        if found is not None:
-            self._title_chapter = found
-        return found
-
-    def _linked(self, command: Command) -> Command:
-        """``command``, with the note's title following the title chapter's text."""
-        chapter_id = self.title_chapter
-        if chapter_id is None or isinstance(command, Rename | TitleFollows):
-            return command
-        if isinstance(command, SetContent):  # kept as is, so typing still merges
-            return replace(command, renames=command.node_id == chapter_id)
-        return TitleFollows(command, chapter_id)
-
     def push(self, command: Command) -> Tree:
         """Apply the command as one undo step, keeping one empty block if it would leave
         the note with no nodes. Returns the new tree."""
-        command = self._linked(command)
         history = self.history
         if len(command.apply(history.tree)) or not len(history.tree):
             return history.push(command)
@@ -653,7 +569,7 @@ class EditSession:
         """Rename the note as one undo step. A blank title changes nothing. True if the
         title changed."""
         before = self.title
-        self.push(Rename(title, before))
+        self.push(Rename(title))
         return self.title != before
 
     def _blank(self) -> Node:

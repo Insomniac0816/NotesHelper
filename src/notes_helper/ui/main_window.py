@@ -83,7 +83,7 @@ class MainWindow(QMainWindow):
         rail.selected.connect(self._on_rail)
         self._rail = rail
         page = ReaderScreen(notebooks.repo, notebooks.library_dir, settings=notebooks.settings)
-        page.back_requested.connect(self.show_notebooks)
+        page.notebook_renamed.connect(self._on_library_changed)
         page.import_requested.connect(self.show_import)
         self._reader = page
         settings = QWidget()

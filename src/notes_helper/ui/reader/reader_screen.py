@@ -1,9 +1,16 @@
-"""The reader (task 3.2): one notebook, with its notes in the chapter sidebar and the open
-note on the page (``docs/design/General Notes.png``).
+"""The reader (task 3.2): one notebook, with its notes in the sidebar and the open note
+on the page (``docs/design/General Notes.png``).
 
-The header holds Back, the open note's title, its reading time, the search bar, Collapse
-All and Expand All, and + (a menu: New note, task 4.6, or Import PDF...), Delete (the open
-note, after asking) and Edit (task 4.1).
+The header holds the notebook's name, the open note's reading time, the search bar,
+Collapse All and Expand All, + (a menu: New note, task 4.6, or Import PDF...) and Edit
+(task 4.1). The side rail goes back to the notebooks. Double-click the name (or press
+Enter or F2 on it) to rename the notebook in place; not while a note is being edited,
+since Cancel could not take it back.
+
+Each note in the sidebar has a ⋮ menu: Rename and Delete note (after asking). Rename,
+or F2, opens the note in edit mode if it is not there already and puts the cursor in its
+title, which is a field in the sidebar while the note is edited (one undo step, taken back
+by Cancel). F2 opens a collapsed sidebar for it; nothing else does.
 
 Search (task 3.3) finds text in the open note as it is typed: every match is highlighted,
 the count shows beside the bar, and the first match from the top of the page in view
@@ -17,20 +24,25 @@ A notebook opens on its first note, at the place that note was left, or at its f
 chapter the first time. A notebook with no notes shows one quiet line instead, with New
 note and Import PDF... buttons under it.
 
-New note (task 4.6) asks for a title and makes a blank note with no PDF, after the
-notebook's other notes. Until its first Save it opens in edit mode on a chapter holding
-the title and one empty block, with the cursor in the block (``core.blank_note``). Leaving
-it untouched (Cancel, another note, Back, closing) deletes it; Cancel after typing asks
-first; Save keeps it, even empty. A note with no PDF shows no page tags or page preview.
+New note (task 4.6) makes an "Untitled note" with no PDF at once, after the notebook's
+other notes. Until its first Save it opens in edit mode on one empty block
+(``core.blank_note``), the cursor in its sidebar title to name it (Enter goes on to the
+block), or in the block if the sidebar is collapsed. Leaving it untouched (Cancel, another
+note, the side rail, closing) deletes it; Cancel after typing or renaming asks first; Save
+keeps it, even empty. A note with no PDF shows no page tags or page preview.
+
+A note's title and its nodes are independent: only the sidebar renames a note, and no
+chapter on the page follows the title.
 
 Edit (task 4.1) puts the open note in edit mode (``docs/design/General Notes — Edit
-mode.png``): "Editing in place" shows in the header, the title becomes a field, a bar above
-the page holds Undo, Redo, Cancel and Save, and clicking any text edits it in place. Save
-(or Ctrl/Cmd+S, or the pencil again) keeps the changes and leaves edit mode; Cancel goes
-back to the note as it was. A draft is autosaved as the student works. Leaving the note
-any other way (another note, Back, closing the window, a crash) keeps the draft, and the
-note opens in edit mode on it next time, saying what changed and showing the first change.
-While editing, a bar inside the outline marks every node that differs from the saved note.
+mode.png``): "Editing in place" shows in the header, the note's title in the sidebar
+becomes a field, a bar above the page holds Undo, Redo, Cancel and Save, and clicking any
+text edits it in place. Save (or Ctrl/Cmd+S, or the pencil again) keeps the changes and
+leaves edit mode; Cancel goes back to the note as it was. A draft is autosaved as the
+student works. Leaving the note any other way (another note, the side rail, closing the
+window, a crash) keeps the draft, and the note opens in edit mode on it next time, saying
+what changed and showing the first change. While editing, a bar inside the outline marks
+every node that differs from the saved note.
 """
 
 from __future__ import annotations
@@ -46,11 +58,13 @@ from PySide6.QtGui import (
     QImage,
     QKeyEvent,
     QKeySequence,
+    QMouseEvent,
     QResizeEvent,
     QShortcut,
     QShowEvent,
 )
 from PySide6.QtWidgets import (
+    QApplication,
     QFileDialog,
     QFrame,
     QHBoxLayout,
@@ -71,7 +85,6 @@ from notes_helper.core.blank_note import (
     BLOCK_ID,
     DEFAULT_TITLE,
     is_new_note,
-    note_title,
     starting_tree,
 )
 from notes_helper.core.editing import EditSummary
@@ -96,7 +109,7 @@ from notes_helper.ui.editor.move_picker import MovePickerPopup
 from notes_helper.ui.editor.note_editor import NoteEditor
 from notes_helper.ui.editor.toolbar import EditToolbar
 from notes_helper.ui.icons import icon
-from notes_helper.ui.overlay import ConfirmPopup, NamePopup, popup_open, show_popup
+from notes_helper.ui.overlay import ConfirmPopup, popup_open, show_popup
 from notes_helper.ui.page_view import PageImages
 from notes_helper.ui.reader.node_row import MOVE_DOWN_KEYS, MOVE_UP_KEYS
 from notes_helper.ui.reader.note_view import NoteView
@@ -115,6 +128,9 @@ SEARCH_PLACEHOLDER: Final = "Find block or keyword (Enter / Shift+Enter to cycle
 EDIT_TEXT: Final = "Edit this note"
 STOP_EDIT_TEXT: Final = "Save and stop editing"
 EDITING_TEXT: Final = "Editing in place"
+RENAME_NOTEBOOK_TIP: Final = "Double-click to rename the notebook"
+RENAME_BLOCKED_TIP: Final = "Save or Cancel the note first to rename the notebook"
+READING_TIP: Final = "Reading time for this note"
 TITLE_MAX_WIDTH: Final = 420
 TITLE_MIN_WIDTH: Final = 80
 PAGE_BAR_MARGIN: Final = 18  # the edit bar lines up with the page's left edge
@@ -168,8 +184,8 @@ class ReadingPill(QLabel):
     def set_stats(self, stats: ReadingStats) -> None:
         self._stats = stats
         self.setText(stats.label)
-        self.setToolTip(stats.detail)
-        self.setAccessibleName(f"Reading time {stats.label}")
+        self.setToolTip(f"{READING_TIP}\n{stats.detail}")
+        self.setAccessibleName(f"{READING_TIP} {stats.label}")
         self.setAccessibleDescription(stats.detail)
 
     def focusInEvent(self, event: QFocusEvent) -> None:  # noqa: N802 (Qt name)
@@ -205,10 +221,12 @@ class SearchField(QLineEdit):
 
 
 class TitleField(QLineEdit):
-    """The note title while editing: plain text on one line. Enter or leaving the field
-    commits it (``committed``); Escape puts back the title it had."""
+    """The notebook name while renaming it in the header: plain text on one line. Enter
+    or leaving the field commits it (``committed``); Escape puts back the name it had.
+    Enter, Escape and leaving all end the rename (``finished``)."""
 
     committed = Signal(str)
+    finished = Signal()
 
     def __init__(self, parent: QWidget | None = None) -> None:
         super().__init__(parent)
@@ -230,10 +248,12 @@ class TitleField(QLineEdit):
         key = event.key()
         if key in (Qt.Key.Key_Return, Qt.Key.Key_Enter):
             self.commit()
+            self.finished.emit()
             event.accept()
             return
         if key == Qt.Key.Key_Escape:
             self.revert()
+            self.finished.emit()
             event.accept()
             return
         super().keyPressEvent(event)
@@ -241,6 +261,7 @@ class TitleField(QLineEdit):
     def focusOutEvent(self, event: QFocusEvent) -> None:  # noqa: N802 (Qt name)
         super().focusOutEvent(event)
         self.commit()
+        self.finished.emit()
 
 
 class ElidedTitle(QLabel):
@@ -250,6 +271,7 @@ class ElidedTitle(QLabel):
     def __init__(self, parent: QWidget | None = None) -> None:
         super().__init__(parent)
         self._full = ""
+        self._hint = ""
         self.setTextFormat(Qt.TextFormat.PlainText)
         self.setSizePolicy(QSizePolicy.Policy.Preferred, QSizePolicy.Policy.Fixed)
 
@@ -282,7 +304,58 @@ class ElidedTitle(QLabel):
         shown = self.fontMetrics().elidedText(self._full, Qt.TextElideMode.ElideRight, room)
         if shown != self.text():
             self.setText(shown)
-        self.setToolTip(self._full if shown != self._full else "")
+        lines = [self._full if shown != self._full else "", self._hint]
+        self.setToolTip("\n".join(line for line in lines if line))
+
+    def set_hint(self, hint: str) -> None:
+        """A line for the tooltip, under the full title when it is shortened."""
+        self._hint = hint
+        self._elide()
+
+
+class NotebookTitle(ElidedTitle):
+    """The notebook name in the reader's header. Double-click it, or press Enter or F2 on
+    it, to rename the notebook (``rename_requested``) while ``renamable``."""
+
+    rename_requested = Signal()
+
+    def __init__(self, parent: QWidget | None = None) -> None:
+        super().__init__(parent)
+        self.setProperty("role", "readerTitle")
+        self.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
+        self.setAttribute(Qt.WidgetAttribute.WA_Hover)  # for the :hover style
+        self.set_renamable(True)
+
+    @property
+    def renamable(self) -> bool:
+        return bool(self.property("renamable"))
+
+    def set_renamable(self, renamable: bool) -> None:
+        self.set_hint(RENAME_NOTEBOOK_TIP if renamable else RENAME_BLOCKED_TIP)
+        if self.property("renamable") == renamable:
+            return
+        self.setProperty("renamable", renamable)
+        self.style().unpolish(self)
+        self.style().polish(self)
+
+    def set_title(self, title: str) -> None:
+        super().set_title(title)
+        self.setAccessibleName(f"Notebook {title}")
+        self.setAccessibleDescription(RENAME_NOTEBOOK_TIP)
+
+    def mouseDoubleClickEvent(self, event: QMouseEvent) -> None:  # noqa: N802 (Qt name)
+        if event.button() == Qt.MouseButton.LeftButton and self.renamable:
+            self.rename_requested.emit()
+        event.accept()
+
+    def keyPressEvent(self, event: QKeyEvent) -> None:  # noqa: N802 (Qt name)
+        plain = not (event.modifiers() & ~Qt.KeyboardModifier.KeypadModifier)
+        if plain and event.key() in (Qt.Key.Key_Return, Qt.Key.Key_Enter, Qt.Key.Key_F2):
+            if self.renamable:
+                self.rename_requested.emit()
+            event.accept()
+            return
+        super().keyPressEvent(event)
 
 
 PICTURE_FILTER: Final = "Images (*.png *.jpg *.jpeg *.gif *.bmp *.webp);;All files (*)"
@@ -312,9 +385,9 @@ def _round_button(name: str, tip: str, *, colour: str | None = None) -> QToolBut
 
 
 class ReaderScreen(QWidget):
-    back_requested = Signal()
     import_requested = Signal(int)  # notebook id
     note_deleted = Signal(int)  # note id
+    notebook_renamed = Signal(int)  # notebook id
 
     def __init__(
         self,
@@ -342,17 +415,16 @@ class ReaderScreen(QWidget):
         tokens = current_tokens()
 
         # Header
-        self.back_button = _round_button("back", "Back to Notebooks")
-        self.back_button.clicked.connect(self._on_back)
-        self.title_label = ElidedTitle()
-        self.title_label.setProperty("role", "readerTitle")
-        self.title_edit = TitleField()
-        self.title_edit.setObjectName("titleEdit")
-        self.title_edit.setAccessibleName("Note title")
-        self.title_edit.setMinimumWidth(TITLE_MIN_WIDTH)
-        self.title_edit.setMaximumWidth(TITLE_MAX_WIDTH)
-        self.title_edit.committed.connect(self.rename_note)
-        self.title_edit.hide()
+        self.title_label = NotebookTitle()
+        self.title_label.rename_requested.connect(self.start_notebook_rename)
+        self.name_edit = TitleField()
+        self.name_edit.setObjectName("titleEdit")
+        self.name_edit.setAccessibleName("Notebook name")
+        self.name_edit.setMinimumWidth(TITLE_MIN_WIDTH)
+        self.name_edit.setMaximumWidth(TITLE_MAX_WIDTH)
+        self.name_edit.committed.connect(self.rename_notebook)
+        self.name_edit.finished.connect(self._end_notebook_rename)
+        self.name_edit.hide()
         self.reading_pill = ReadingPill()
         self.search = SearchField()
         self.search.setObjectName("readerSearch")
@@ -390,8 +462,6 @@ class ReaderScreen(QWidget):
         self.import_action = self.add_menu.addAction(IMPORT_PDF_TEXT, self._on_add)
         self.add_button.setMenu(self.add_menu)
         self.add_button.setPopupMode(QToolButton.ToolButtonPopupMode.InstantPopup)
-        self.delete_button = _round_button("delete", "Delete this note", colour=tokens.danger)
-        self.delete_button.clicked.connect(self.delete_note)
         self.edit_button = _round_button("edit", EDIT_TEXT)
         self.edit_button.setProperty("active", False)
         self.edit_button.clicked.connect(self._on_edit_button)
@@ -402,10 +472,9 @@ class ReaderScreen(QWidget):
 
         header = QHBoxLayout()
         header.setSpacing(8)
-        header.addWidget(self.back_button)
-        header.addSpacing(6)
+        header.addSpacing(4)
         header.addWidget(self.title_label)
-        header.addWidget(self.title_edit)
+        header.addWidget(self.name_edit)
         header.addWidget(self.reading_pill, 0, Qt.AlignmentFlag.AlignVCenter)
         header.addSpacing(8)
         header.addWidget(self.search, 1)
@@ -418,7 +487,6 @@ class ReaderScreen(QWidget):
         header.addStretch()
         header.addWidget(self.editing_pill, 0, Qt.AlignmentFlag.AlignVCenter)
         header.addWidget(self.add_button)
-        header.addWidget(self.delete_button)
         header.addWidget(self.edit_button)
 
         # Body
@@ -427,6 +495,10 @@ class ReaderScreen(QWidget):
         self.sidebar.open_changed.connect(self._state.set_sidebar_open)
         self.sidebar.note_requested.connect(self.open_note)
         self.sidebar.note_moved.connect(self.move_note)
+        self.sidebar.rename_requested.connect(self.rename_from_sidebar)
+        self.sidebar.delete_requested.connect(self.delete_note)
+        self.sidebar.note_renamed.connect(self._on_sidebar_rename)
+        self.sidebar.rename_done.connect(self._on_rename_done)
         self.note_view = NoteView()
         self.note_view.set_select_blocks(self._state.select_blocks())
         self.note_view.scroll_saver = self._save_scroll
@@ -604,6 +676,7 @@ class ReaderScreen(QWidget):
         self._notebook_id = notebook_id
         self._notes = self._repo.list_notes(notebook_id)
         self._notebook_name = notebook.name
+        self._set_title(notebook.name)
         self.sidebar.set_notebook(notebook.name, [self._sidebar_note(n) for n in self._notes])
         target = next((n for n in self._notes if n.id == note_id), None)
         if target is None and self._notes:
@@ -633,7 +706,6 @@ class ReaderScreen(QWidget):
         self._shown_id = None
         self.note_view.set_note([], set(), text_size=self._state.text_size(), show_pages=False)
         self._pages_stack.setCurrentWidget(self.empty_state)
-        self._set_title(self._notebook_name)
         self.reading_pill.set_stats(EMPTY_STATS)
         self.sidebar.set_current(None)
         self._set_enabled(False)
@@ -642,7 +714,6 @@ class ReaderScreen(QWidget):
         for widget in (
             self.search,
             self.reading_pill,
-            self.delete_button,
             self.collapse_all_button,
             self.expand_all_button,
             self.edit_button,
@@ -692,7 +763,6 @@ class ReaderScreen(QWidget):
             image_path=lambda stored: library_path(self._library_dir, stored),
         )
         self._pages_stack.setCurrentWidget(self.note_view)
-        self._set_title(note.title)
         self.reading_pill.set_stats(reading_stats(self._forest))
         self._set_enabled(True)
         self.sidebar.set_current(note.id)
@@ -880,12 +950,6 @@ class ReaderScreen(QWidget):
     # Header actions
 
     @Slot()
-    def _on_back(self) -> None:
-        self.leave_edit_mode()
-        self.save_view_state()
-        self.back_requested.emit()
-
-    @Slot()
     def _on_add(self) -> None:
         if self._notebook_id is not None:
             self.leave_edit_mode()
@@ -893,42 +957,49 @@ class ReaderScreen(QWidget):
             self.import_requested.emit(self._notebook_id)
 
     @Slot()
-    def new_note(self) -> NamePopup | None:
-        """New note (task 4.6): ask for a title, then make a blank note after the
-        notebook's other notes and open it in edit mode, the cursor in its empty block.
-        Escape or Cancel makes nothing."""
-        if self._notebook_id is None or popup_open(self):
-            return None
-        popup = NamePopup("New note", DEFAULT_TITLE, "Create")
-        popup.setObjectName("newNotePopup")
+    def new_note(self) -> Note | None:
+        """New note (task 4.6): make a blank note called "Untitled note" after the
+        notebook's other notes and open it in edit mode. With the sidebar open, the cursor
+        goes to its title there, all of it selected, to name it at once (Enter then goes
+        to the empty block); with the sidebar collapsed, straight to the empty block."""
         notebook_id = self._notebook_id
+        if notebook_id is None or popup_open(self):
+            return None
+        self.leave_edit_mode()
+        self.save_view_state()
+        note = self._repo.create_note(notebook_id, DEFAULT_TITLE)
+        self.show_notebook(notebook_id, note.id)
+        if self.sidebar.is_open and self.is_editing() and self.note_id == note.id:
+            self.sidebar.focus_rename()
+        return note
 
-        def create() -> None:
-            if self._notebook_id != notebook_id:
-                return
-            self.leave_edit_mode()
-            self.save_view_state()
-            note = self._repo.create_note(notebook_id, note_title(popup.name))
-            self.show_notebook(notebook_id, note.id)
-
-        show_popup(self, popup)
-        # After the overlay's own handler, so the pop-up no longer counts as open and the
-        # cursor can go into the new note.
-        popup.accepted.connect(create)
-        return popup
-
-    @Slot()
-    def delete_note(self) -> ConfirmPopup | None:
-        """Ask, then delete the open note with its files. The next note opens, or the
-        previous one if it was the last; with none left, the empty notebook shows."""
-        note = self._note
+    @Slot(int)
+    def delete_note(self, note_id: int | None = None) -> ConfirmPopup | None:
+        """Ask, then delete a note (the open one by default) with its files. Deleting the
+        open note opens the next one, or the previous one if it was the last; with none
+        left, the empty notebook shows. Deleting another note leaves the open one, and
+        its edit, as they are."""
+        if note_id is None:
+            note = self._note
+        else:
+            note = next((n for n in self._notes if n.id == note_id), None)
         if note is None or self._notebook_id is None or popup_open(self):
             return None
         message = delete_note_message(note.title, has_pdf=note.source_pdf is not None)
         popup = ConfirmPopup("Delete note?", message, "Delete note")
-        popup.accepted.connect(lambda: self._remove_note(note))
+        popup.accepted.connect(lambda: self._delete_chosen(note))
         show_popup(self, popup)
         return popup
+
+    def _delete_chosen(self, note: Note) -> None:
+        if note.id not in {n.id for n in self._notes}:
+            return  # gone already
+        if self._note is not None and self._note.id == note.id:
+            self._remove_note(note)
+            return
+        self._forget(note)
+        self._show_sidebar()
+        self.note_deleted.emit(note.id)
 
     def _remove_note(self, note: Note) -> None:
         """Delete ``note`` with its files and its draft. The next note opens, or the
@@ -987,7 +1058,7 @@ class ReaderScreen(QWidget):
         if note is None or self._editor is not None or popup_open(self):
             return False
         new = self.is_new_note()
-        tree = starting_tree(note.id, note.title) if new else Tree.from_forest(self._forest)
+        tree = starting_tree(note.id) if new else Tree.from_forest(self._forest)
         editor = NoteEditor(
             self._repo,
             note,
@@ -1003,8 +1074,6 @@ class ReaderScreen(QWidget):
         self._forest = editor.forest
         self.note_view.set_select_blocks(self._state.select_blocks())
         self.note_view.set_editing(True, handles=self._state.drag_handles(), forest=self._forest)
-        self.title_edit.set_title(editor.title)
-        self._set_title(editor.title)
         self._show_edit_ui(True)
         self.edit_status.setText("")
         self.refresh_search()
@@ -1029,8 +1098,8 @@ class ReaderScreen(QWidget):
     def _show_edit_ui(self, editing: bool) -> None:
         self.edit_bar.setVisible(editing)
         self.editing_pill.setVisible(editing)
-        self.title_label.setVisible(not editing)
-        self.title_edit.setVisible(editing)
+        self.title_label.set_renamable(not editing)
+        self.sidebar.set_renaming(self._note.id if editing and self._note is not None else None)
         self.edit_button.setProperty("active", editing)
         self.edit_button.setToolTip(STOP_EDIT_TEXT if editing else EDIT_TEXT)
         self.edit_button.style().unpolish(self.edit_button)
@@ -1142,9 +1211,6 @@ class ReaderScreen(QWidget):
         self.refresh_search()
         self._show_history()
         if title_changed:
-            if not self.title_edit.hasFocus() or self.title_edit.text() != editor.title:
-                self.title_edit.set_title(editor.title)
-            self._set_title(editor.title)
             self._show_sidebar()
 
     @Slot(str)
@@ -1155,8 +1221,95 @@ class ReaderScreen(QWidget):
         if editor is None:
             return False
         renamed = editor.rename(title)
-        self.title_edit.set_title(editor.title)
+        field = self.sidebar.rename_field()
+        if field is not None:
+            field.set_title(editor.title)  # a blank title shows the one it had again
         return renamed
+
+    @Slot(int, str)
+    def _on_sidebar_rename(self, note_id: int, title: str) -> None:
+        if self._note is not None and self._note.id == note_id:
+            self.rename_note(title)
+
+    @Slot()
+    def _on_rename_done(self) -> None:
+        """Enter or Escape in the note's title field: back to the page. A new note's
+        cursor goes into its first node, to start writing."""
+        editor = self._editor
+        first = next(editor.tree.walk(), None) if editor is not None else None
+        if self.is_new_note() and first is not None and self.note_view.edit(first.id):
+            return
+        self.note_view.setFocus(Qt.FocusReason.OtherFocusReason)
+
+    @Slot(int)
+    def rename_from_sidebar(self, note_id: int) -> bool:
+        """Rename a note (its sidebar menu, or F2): open it if it is not open, start
+        editing it if it is not being edited, so the rename is one undo step that Cancel
+        takes back, and put the cursor in its title field, opening the sidebar if it is
+        collapsed. False if that could not happen."""
+        if popup_open(self):
+            return False
+        if self._note is None or self._note.id != note_id:
+            self.open_note(note_id)
+            if self._note is None or self._note.id != note_id:
+                return False
+        if self._editor is None and not self.enter_edit_mode():
+            return False
+        return self.sidebar.focus_rename()
+
+    def keyPressEvent(self, event: QKeyEvent) -> None:  # noqa: N802 (Qt name)
+        """F2 renames the open note, unless the page has the focus in edit mode: there
+        F2 edits the text of the row in focus."""
+        plain = not (event.modifiers() & ~Qt.KeyboardModifier.KeypadModifier)
+        if plain and event.key() == Qt.Key.Key_F2 and self._note is not None:
+            focus = QApplication.focusWidget()
+            view = self.note_view
+            in_page = focus is not None and (focus is view or view.isAncestorOf(focus))
+            if not (self._editor is not None and in_page):
+                self.rename_from_sidebar(self._note.id)
+                event.accept()
+                return
+        super().keyPressEvent(event)
+
+    @Slot()
+    def start_notebook_rename(self) -> bool:
+        """Show the notebook name as a field in the header, all of it selected. Not while
+        a note is being edited: Cancel could not take the new name back."""
+        if self._notebook_id is None or self._editor is not None or popup_open(self):
+            return False
+        self.name_edit.set_title(self._notebook_name)
+        self.title_label.hide()
+        self.name_edit.show()
+        self.name_edit.setFocus(Qt.FocusReason.OtherFocusReason)
+        self.name_edit.selectAll()
+        return True
+
+    @Slot(str)
+    def rename_notebook(self, name: str) -> bool:
+        """Store a new name for the notebook. A blank or unchanged name changes
+        nothing."""
+        name = name.strip()
+        notebook_id = self._notebook_id
+        if notebook_id is None or not name or name == self._notebook_name:
+            self.name_edit.set_title(self._notebook_name)
+            return False
+        self._repo.update_notebook(notebook_id, name=name)
+        self._notebook_name = name
+        self.name_edit.set_title(name)
+        self._set_title(name)
+        self.sidebar.set_notebook_name(name)
+        self.notebook_renamed.emit(notebook_id)
+        return True
+
+    @Slot()
+    def _end_notebook_rename(self) -> None:
+        if not self.name_edit.isVisible():
+            return
+        refocus = self.name_edit.hasFocus()
+        self.name_edit.hide()
+        self.title_label.show()
+        if refocus:
+            self.title_label.setFocus(Qt.FocusReason.OtherFocusReason)
 
     @Slot()
     def undo(self) -> None:
@@ -1179,8 +1332,7 @@ class ReaderScreen(QWidget):
         note = self._note
         if editor is None or note is None:
             return False
-        if self.title_edit.hasFocus():
-            self.title_edit.commit()
+        self.sidebar.commit_rename()
         session = editor.session
         if session.changed or self.is_new_note():  # a new note is kept even untouched
             title = session.title if session.title != note.title else None
@@ -1207,8 +1359,7 @@ class ReaderScreen(QWidget):
         if editor is None or note is None:
             return False
         if self.is_new_note():
-            if self.title_edit.hasFocus():
-                self.title_edit.commit()
+            self.sidebar.commit_rename()
             if editor.session.changed:
                 self.confirm_discard()
             else:
@@ -1240,8 +1391,7 @@ class ReaderScreen(QWidget):
         note = self._note
         if editor is None:
             return
-        if self.title_edit.hasFocus():
-            self.title_edit.commit()
+        self.sidebar.commit_rename()
         if note is not None and self.is_new_note() and not editor.session.changed:
             self._end_edit_mode()
             self._close_pages()

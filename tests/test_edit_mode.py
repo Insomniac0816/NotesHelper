@@ -17,7 +17,7 @@ from pathlib import Path
 import pytest
 from PySide6.QtCore import QMimeData, QPointF, QSettings, Qt
 from PySide6.QtTest import QTest
-from PySide6.QtWidgets import QApplication
+from PySide6.QtWidgets import QApplication, QWidget
 from pytestqt.qtbot import QtBot
 
 from notes_helper.app import apply_theme
@@ -90,7 +90,7 @@ def _texts(setup: Setup) -> list[str]:
     return [row.text for row in setup.reader.note_view.rows()]
 
 
-def _key(widget: InlineEditor, key: Qt.Key, mods: Qt.KeyboardModifier | None = None) -> None:
+def _key(widget: QWidget, key: Qt.Key, mods: Qt.KeyboardModifier | None = None) -> None:
     QTest.keyClick(widget, key, mods or Qt.KeyboardModifier.NoModifier)
 
 
@@ -112,8 +112,11 @@ def test_pencil_enters_edit_mode_with_label_outlines_and_handles(setup: Setup) -
     reader.edit_button.click()
     assert reader.is_editing()
     assert reader.editing_pill.isVisible() and reader.editing_pill.text() == EDITING_TEXT
-    assert reader.edit_bar.isVisible() and reader.title_edit.isVisible()
-    assert not reader.title_label.isVisible()
+    assert reader.edit_bar.isVisible()
+    # The note's title becomes a field in the sidebar; the header keeps the notebook name.
+    field = reader.sidebar.rename_field()
+    assert field is not None and field.isVisible() and field.text() == "Chapter 4 Memory"
+    assert reader.title_label.isVisible() and reader.title_label.full_text == "General Notes"
     assert reader.edit_button.property("active") is True
     rows = reader.note_view.rows()
     assert all(row.editing and row.handles for row in rows)
@@ -185,7 +188,8 @@ def test_cancel_after_many_edits_restores_the_original_exactly(setup: Setup) -> 
     note = setup.repo.get_note(note_id)
     assert note is not None and note.title == "Chapter 4 Memory"
     assert setup.repo.load_draft(note_id) is None
-    assert reader.title_label.full_text == "Chapter 4 Memory"
+    assert reader.sidebar.entry_texts() == ["Chapter 4 Memory"]
+    assert reader.sidebar.rename_field() is None
     assert LINE in _texts(setup) and CACHE in _texts(setup)
 
 
@@ -232,15 +236,16 @@ def test_crash_while_editing_recovers_the_draft(qtbot: QtBot, setup: Setup) -> N
     reopened = _reader(qtbot, setup.repo, setup.folder, setup.settings)
     assert reopened.show_notebook(setup.repo.list_notebooks()[0].id, ids["note"])
     assert reopened.is_editing()
-    # It says what changed, and marks it: the typed line, the line added by the split,
-    # and the chapter renamed with the note.
+    # It says what changed, and marks it: the typed line and the line added by the split.
+    # The rename changed no row: the title is the note's alone.
     status = reopened.edit_status.text()
-    assert status.startswith("Recovered unsaved changes (2 edited, 1 added; note renamed)")
+    assert status.startswith("Recovered unsaved changes (1 edited, 1 added; note renamed)")
     view = reopened.note_view
     added = next(row.node_id for row in view.rows() if row.text == "Written after a split")
-    assert view.marked_ids() == {ids[CACHE], added, ids["Chapter 4 Memory"]}
+    assert view.marked_ids() == {ids[CACHE], added}
     assert all(row.changed == (row.node_id in view.marked_ids()) for row in view.rows())
-    assert reopened.title_edit.text() == "Memory systems"
+    field = reopened.sidebar.rename_field()
+    assert field is not None and field.text() == "Memory systems"
     texts = [row.text for row in reopened.note_view.rows()]
     assert CACHE + " (L1, L2)" in texts and "Written after a split" in texts
     assert reopened.sidebar.note_entries()[ids["note"]].text() == "Memory systems"
@@ -256,7 +261,7 @@ def test_leaving_the_note_keeps_the_draft_for_next_time(qtbot: QtBot, setup: Set
     ids, _ = _start(setup)
     reader = setup.reader
     QTest.keyClicks(_edit(setup, ids[CACHE]), "!")
-    reader.back_button.click()
+    reader.leave_edit_mode()  # what the side rail does (Back is gone from the header)
     assert not reader.is_editing()
     assert setup.repo.load_draft(ids["note"]) is not None
     reader.show_notebook(setup.repo.list_notebooks()[0].id, ids["note"])
@@ -489,29 +494,32 @@ def test_pasting_one_line_goes_in_at_the_cursor(setup: Setup) -> None:
 # Rename
 
 
-def test_renaming_updates_header_sidebar_and_matching_chapter(qtbot: QtBot, setup: Setup) -> None:
+def test_renaming_in_the_sidebar_renames_the_note_only(qtbot: QtBot, setup: Setup) -> None:
     ids, editor = _start(setup)
     reader = setup.reader
-    field = reader.title_edit
+    field = reader.sidebar.rename_field()
+    assert field is not None
     field.setFocus()
     field.selectAll()
     QTest.keyClicks(field, "Memory Systems")
-    _key(field, Qt.Key.Key_Return)  # type: ignore[arg-type]
-    assert reader.title_label.full_text == "Memory Systems"
+    _key(field, Qt.Key.Key_Return)
+    assert reader.title_label.full_text == "General Notes"  # the notebook stays
     assert field.text() == "Memory Systems"
+    assert reader.sidebar.rename_field() is field  # the same field, not a new one
     assert reader.sidebar.note_entries()[ids["note"]].text() == "Memory Systems"
-    assert editor.tree[ids["Chapter 4 Memory"]].content == "Memory Systems"
+    # The chapter on the page that read as the old title is left as it was.
+    assert editor.tree[ids["Chapter 4 Memory"]].content == "Chapter 4 Memory"
+    assert not editor.session.summary().edited and reader.note_view.marked_ids() == set()
     assert reader.sidebar.entry_texts() == ["Memory Systems"]  # note titles only
 
-    reader.undo()  # one undo reverts both
+    reader.undo()  # one undo step
     assert editor.title == "Chapter 4 Memory" and field.text() == "Chapter 4 Memory"
-    assert editor.tree[ids["Chapter 4 Memory"]].content == "Chapter 4 Memory"
     assert reader.sidebar.note_entries()[ids["note"]].text() == "Chapter 4 Memory"
     reader.redo()
     assert editor.title == "Memory Systems"
 
     reader.cancel_edits()  # Cancel restores the old title
-    assert reader.title_label.full_text == "Chapter 4 Memory"
+    assert reader.sidebar.entry_texts() == ["Chapter 4 Memory"]
     note = setup.repo.get_note(ids["note"])
     assert note is not None and note.title == "Chapter 4 Memory"
 
@@ -520,29 +528,32 @@ def test_renaming_updates_header_sidebar_and_matching_chapter(qtbot: QtBot, setu
     reader.save_edits()
     reopened = _reader(qtbot, setup.repo, setup.folder, setup.settings)  # a restart
     reopened.show_notebook(setup.repo.list_notebooks()[0].id, ids["note"])
-    assert reopened.title_label.full_text == "Memory Systems"
+    assert reopened.sidebar.entry_texts() == ["Memory Systems"]
     node = setup.repo.get_node(ids["Chapter 4 Memory"])
-    assert node is not None and node.content == "Memory Systems"
+    assert node is not None and node.content == "Chapter 4 Memory"
 
 
 def test_escape_or_a_blank_title_puts_the_old_title_back(setup: Setup) -> None:
     _, editor = _start(setup)
-    field = setup.reader.title_edit
+    field = setup.reader.sidebar.rename_field()
+    assert field is not None
     field.setFocus()
     field.selectAll()
     QTest.keyClicks(field, "Oops")
-    _key(field, Qt.Key.Key_Escape)  # type: ignore[arg-type]
+    _key(field, Qt.Key.Key_Escape)
     assert field.text() == "Chapter 4 Memory" and not editor.can_undo
+    field.setFocus()
     field.selectAll()
     QTest.keyClicks(field, "   ")
-    _key(field, Qt.Key.Key_Return)  # type: ignore[arg-type]
+    _key(field, Qt.Key.Key_Return)
     assert field.text() == "Chapter 4 Memory" and editor.title == "Chapter 4 Memory"
     assert not editor.can_undo
 
 
 def test_leaving_the_title_field_commits_it(setup: Setup) -> None:
     ids, editor = _start(setup)
-    field = setup.reader.title_edit
+    field = setup.reader.sidebar.rename_field()
+    assert field is not None
     field.setFocus()
     field.selectAll()
     QTest.keyClicks(field, "Lecture 4")
@@ -550,26 +561,19 @@ def test_leaving_the_title_field_commits_it(setup: Setup) -> None:
     assert editor.title == "Lecture 4"
 
 
-def test_typing_in_the_title_chapter_renames_the_note(setup: Setup) -> None:
+def test_typing_in_the_first_chapter_leaves_the_note_title(setup: Setup) -> None:
     ids, editor = _start(setup)
     _edit(setup, ids["Chapter 4 Memory"]).selectAll()
     QTest.keyClicks(_editor(setup), "Chapter 4")
-    assert editor.title == "Chapter 4"
+    assert editor.tree[ids["Chapter 4 Memory"]].content == "Chapter 4"
+    assert editor.title == "Chapter 4 Memory"  # only the sidebar renames the note
     reader = setup.reader
-    assert reader.title_edit.text() == "Chapter 4"
-    assert reader.sidebar.entry_texts() == ["Chapter 4"]  # one entry, not a second chapter
-    # And the other way: renaming the note renames the chapter.
-    reader.rename_note("Memory")
-    assert editor.tree[ids["Chapter 4 Memory"]].content == "Memory"
-
-
-def test_a_chapter_that_does_not_match_the_title_is_left_alone(setup: Setup) -> None:
-    ids, editor = _start(setup)
-    assert editor.set_type([ids["Location"]], NodeType.CHAPTER)
-    setup.reader.rename_note("Memory")
-    assert editor.tree[ids["Location"]].content == "Location"
-    QTest.keyClicks(_edit(setup, ids["Location"]), "s")
-    assert editor.title == "Memory"
+    field = reader.sidebar.rename_field()
+    assert field is not None and field.text() == "Chapter 4 Memory"
+    assert reader.sidebar.entry_texts() == ["Chapter 4 Memory"]
+    assert reader.save_edits()
+    note = setup.repo.get_note(ids["note"])
+    assert note is not None and note.title == "Chapter 4 Memory"
 
 
 # Search while editing

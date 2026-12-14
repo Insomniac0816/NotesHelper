@@ -86,11 +86,6 @@ def chapters(forest: Iterable[TreeNode]) -> list[TreeNode]:
     return [item for top in forest for item in top.walk() if item.node.type is NodeType.CHAPTER]
 
 
-def same_title(a: str, b: str) -> bool:
-    """True if two titles read the same, ignoring case and spacing."""
-    return " ".join(a.split()).casefold() == " ".join(b.split()).casefold()
-
-
 def encode_ids(ids: Iterable[int]) -> str:
     """Node ids as text for settings: "3,7,12"."""
     return ",".join(str(i) for i in sorted(set(ids)))

@@ -23,6 +23,7 @@ import pytest
 from PySide6.QtCore import QEvent, QMimeData, QPoint, QPointF, QSettings, Qt
 from PySide6.QtGui import (
     QColor,
+    QContextMenuEvent,
     QDragEnterEvent,
     QDragMoveEvent,
     QDropEvent,
@@ -42,7 +43,13 @@ from notes_helper.ui.overlay import ConfirmPopup, PopupOverlay
 from notes_helper.ui.reader.node_row import ImageRow, RowKind
 from notes_helper.ui.reader.note_view import Card
 from notes_helper.ui.reader.page_preview import PagePreviewPopup
-from notes_helper.ui.reader.reader_screen import NO_NOTES_TEXT, ReaderScreen
+from notes_helper.ui.reader.reader_screen import (
+    NO_NOTES_TEXT,
+    READING_TIP,
+    RENAME_BLOCKED_TIP,
+    RENAME_NOTEBOOK_TIP,
+    ReaderScreen,
+)
 from notes_helper.ui.reader.sidebar import NOTE_MIME
 from notes_helper.ui.reader.state import TEXT_SIZE_SETTING, ReaderState
 from notes_helper.ui.theme import DARK
@@ -131,7 +138,8 @@ def test_empty_notebook_opens_on_the_no_notes_line(setup: Setup) -> None:
     assert not reader.note_view.isVisible()
     assert reader.sidebar.entry_texts() == []
     assert reader.sidebar.title_label.text() == "GENERAL NOTES"
-    for widget in (reader.search, reader.reading_pill, reader.delete_button, reader.edit_button):
+    assert reader.title_label.full_text == "General Notes"
+    for widget in (reader.search, reader.reading_pill, reader.edit_button):
         assert not widget.isEnabled()
     assert reader.add_button.isEnabled()
     assert reader.note is None
@@ -144,18 +152,20 @@ def test_missing_notebook_is_refused(setup: Setup) -> None:
 # Header and reading time
 
 
-def test_header_shows_the_open_notes_title_and_reading_time(setup: Setup) -> None:
+def test_header_shows_the_notebook_name_and_the_open_notes_reading_time(setup: Setup) -> None:
     book = setup.repo.create_notebook("General Notes")
     ids = _lecture(setup.repo, book.id)
     _open(setup)
     reader = setup.reader
-    assert reader.title_label.full_text == "Chapter 4 Memory"
+    assert reader.title_label.full_text == "General Notes"  # the subject, not the note
     stats = reading_stats(setup.repo.load_tree(ids["note"]))
     assert reader.stats == stats
     assert reader.reading_pill.text() == "<1 min read"
-    assert reader.reading_pill.toolTip() == stats.detail
+    assert reader.reading_pill.toolTip() == f"{READING_TIP}\n{stats.detail}"
     assert stats.sections == 4 and stats.figures == 2
-    assert reader.search.isEnabled() and reader.delete_button.isEnabled()
+    assert reader.search.isEnabled()
+    # No Back (the side rail goes back) and no Delete (each note's menu has it).
+    assert not hasattr(reader, "back_button") and not hasattr(reader, "delete_button")
 
 
 def test_focusing_the_pill_shows_the_detail(qtbot: QtBot, setup: Setup) -> None:
@@ -166,7 +176,7 @@ def test_focusing_the_pill_shows_the_detail(qtbot: QtBot, setup: Setup) -> None:
     # Sent directly: a test window is not always the active one, so setFocus() may not land.
     QApplication.sendEvent(pill, QFocusEvent(QEvent.Type.FocusIn, Qt.FocusReason.TabFocusReason))
     qtbot.waitUntil(QToolTip.isVisible, timeout=WAIT_MS)
-    assert QToolTip.text() == pill.stats.detail
+    assert QToolTip.text() == f"{READING_TIP}\n{pill.stats.detail}"
     assert pill.accessibleDescription() == pill.stats.detail
 
 
@@ -206,7 +216,7 @@ def test_sidebar_lists_note_titles_only(qtbot: QtBot, setup: Setup) -> None:
 
     QTest.mouseClick(sidebar.note_entries()[second["note"]], Qt.MouseButton.LeftButton)
     assert setup.reader.note_id == second["note"]
-    assert setup.reader.title_label.full_text == "Chapter 10 Parallelism"
+    assert setup.reader.title_label.full_text == "Computer Organization"
     assert sidebar.note_entries()[second["note"]].property("current")
     assert not sidebar.note_entries()[first["note"]].property("current")
     # Scrolling through the note keeps the note highlighted.
@@ -594,7 +604,7 @@ def test_delete_asks_then_opens_the_next_note(qtbot: QtBot, setup: Setup) -> Non
     popup.confirm_button.click()
     assert setup.repo.list_notes(book.id) == []
     assert reader.is_empty() and reader.empty_label.isVisible()
-    assert not reader.delete_button.isEnabled()
+    assert reader.sidebar.note_entries() == {}  # no note menu left to delete from
 
 
 # Settings
@@ -741,7 +751,7 @@ def test_long_titles_wrap_left_aligned_and_open_from_the_keyboard(setup: Setup) 
     entries = sidebar.note_entries()
     entry, one_line = entries[long["note"]], entries[short["note"]]
     assert entry.text() == long_title  # the whole title, never cut
-    assert entry.wordWrap() and entry.alignment() & Qt.AlignmentFlag.AlignLeft
+    assert entry.label.wordWrap() and entry.label.alignment() & Qt.AlignmentFlag.AlignLeft
     assert entry.width() <= sidebar.list_scroll.viewport().width()
     assert entry.height() > one_line.height() * 1.5  # it wraps onto more lines
     entry.setFocus()
@@ -1041,3 +1051,201 @@ def test_the_row_holding_the_current_match_is_tinted(setup: Setup) -> None:
     _search(setup, "internal")
     QTest.keyClick(reader.search, Qt.Key.Key_Escape)
     assert tinted() == []
+
+
+# Renaming the notebook in the header; each note's ⋮ menu (Rename, Delete note)
+
+
+def test_double_click_renames_the_notebook_in_place(qtbot: QtBot, setup: Setup) -> None:
+    book = setup.repo.create_notebook("General Notes")
+    _lecture(setup.repo, book.id)
+    _open(setup)
+    reader = setup.reader
+    title = reader.title_label
+    assert RENAME_NOTEBOOK_TIP in title.toolTip()
+    QTest.mouseDClick(title, Qt.MouseButton.LeftButton)
+    field = reader.name_edit
+    assert field.isVisible() and not title.isVisible()
+    assert field.text() == "General Notes" and field.selectedText() == "General Notes"
+    QTest.keyClicks(field, "Biology 101")
+    with qtbot.waitSignal(reader.notebook_renamed) as renamed:
+        QTest.keyClick(field, Qt.Key.Key_Return)
+    assert renamed.args == [book.id]
+    assert not field.isVisible() and title.isVisible()
+    assert title.full_text == "Biology 101"
+    assert reader.sidebar.title_label.text() == "BIOLOGY 101"
+    stored = setup.repo.get_notebook(book.id)
+    assert stored is not None and stored.name == "Biology 101"
+    assert reader.note_id is not None and not reader.is_editing()  # the note is untouched
+
+
+def test_escape_or_a_blank_name_keeps_the_notebook_name(setup: Setup) -> None:
+    book = setup.repo.create_notebook("General Notes")
+    setup.reader.show_notebook(book.id)  # an empty notebook can be renamed too
+    reader = setup.reader
+    title = reader.title_label
+    title.setFocus()
+    QTest.keyClick(title, Qt.Key.Key_F2)  # the keyboard way in (Enter works too)
+    field = reader.name_edit
+    assert field.isVisible()
+    QTest.keyClicks(field, "Oops")
+    QTest.keyClick(field, Qt.Key.Key_Escape)
+    assert not field.isVisible() and title.full_text == "General Notes"
+    QTest.keyClick(title, Qt.Key.Key_Return)
+    assert field.isVisible()
+    QTest.keyClicks(field, "   ")
+    QTest.keyClick(field, Qt.Key.Key_Return)
+    assert title.full_text == "General Notes"
+    stored = setup.repo.get_notebook(book.id)
+    assert stored is not None and stored.name == "General Notes"
+
+
+def test_the_notebook_cannot_be_renamed_while_a_note_is_edited(setup: Setup) -> None:
+    book = setup.repo.create_notebook("General Notes")
+    _lecture(setup.repo, book.id)
+    _open(setup)
+    reader = setup.reader
+    title = reader.title_label
+    assert reader.enter_edit_mode()
+    assert not title.renamable and RENAME_BLOCKED_TIP in title.toolTip()
+    QTest.mouseDClick(title, Qt.MouseButton.LeftButton)
+    assert not reader.name_edit.isVisible()
+    assert not reader.start_notebook_rename()
+    assert reader.save_edits()
+    assert title.renamable and RENAME_NOTEBOOK_TIP in title.toolTip()
+
+
+def test_each_note_has_a_menu_with_rename_and_delete(setup: Setup) -> None:
+    book = setup.repo.create_notebook("Computer Organization")
+    first = _lecture(setup.repo, book.id, "Chapter 4")
+    second = _lecture(setup.repo, book.id, "Chapter 5")
+    _open(setup)
+    entries = setup.reader.sidebar.note_entries()
+    # The open note shows its ⋮ button; the others show it under the mouse or the focus.
+    assert entries[first["note"]].menu_button.isVisible()
+    assert not entries[second["note"]].menu_button.isVisible()
+    entries[second["note"]].setFocus()
+    QApplication.sendEvent(
+        entries[second["note"]], QFocusEvent(QEvent.Type.FocusIn, Qt.FocusReason.TabFocusReason)
+    )
+    assert entries[second["note"]].menu_button.isVisible()
+    menu = entries[second["note"]].open_menu()
+    assert menu is not None
+    assert [b.text() for b in menu.buttons.values()] == ["Rename", "Delete note"]
+    assert entries[second["note"]].menu_button.property("open") is True
+    menu.close()
+    assert entries[second["note"]].menu is None
+
+
+def test_right_click_opens_a_notes_menu_at_the_pointer(setup: Setup) -> None:
+    book = setup.repo.create_notebook("Computer Organization")
+    _lecture(setup.repo, book.id, "Chapter 4")
+    second = _lecture(setup.repo, book.id, "Chapter 5")
+    _open(setup)
+    entry = setup.reader.sidebar.note_entries()[second["note"]]
+    local = QPoint(30, entry.height() // 2)
+    point = entry.mapToGlobal(local)
+    QApplication.sendEvent(entry, QContextMenuEvent(QContextMenuEvent.Reason.Mouse, local, point))
+    menu = entry.menu
+    assert menu is not None and menu.pos() == point
+    assert list(menu.buttons) == ["rename", "delete"]
+    menu.close()
+    # The Menu key opens it under the ⋮ button instead.
+    QApplication.sendEvent(
+        entry, QContextMenuEvent(QContextMenuEvent.Reason.Keyboard, local, point)
+    )
+    menu = entry.menu
+    assert menu is not None
+    assert menu.pos() == entry.menu_button.mapToGlobal(QPoint(0, entry.menu_button.height() + 6))
+    menu.close()
+
+
+def test_deleting_another_note_from_its_menu_keeps_the_edit(qtbot: QtBot, setup: Setup) -> None:
+    book = setup.repo.create_notebook("Computer Organization")
+    first = _lecture(setup.repo, book.id, "Chapter 4")
+    second = _lecture(setup.repo, book.id, "Chapter 5")
+    _open(setup)
+    reader = setup.reader
+    assert reader.enter_edit_mode()
+    assert reader.rename_note("Chapter 4 Memory")  # an edit in progress
+    menu = reader.sidebar.note_entries()[second["note"]].open_menu()
+    assert menu is not None
+    menu.buttons["delete"].click()
+    popup = reader.window().findChild(ConfirmPopup)
+    assert isinstance(popup, ConfirmPopup) and "Chapter 5" in popup.message_label.text()
+    popup.confirm_button.click()
+    assert [n.id for n in setup.repo.list_notes(book.id)] == [first["note"]]
+    assert reader.is_editing() and reader.note_id == first["note"]
+    assert reader.editor is not None and reader.editor.title == "Chapter 4 Memory"
+    assert reader.sidebar.entry_texts() == ["Chapter 4 Memory"]
+    qtbot.waitUntil(lambda: not reader.window().findChildren(PopupOverlay), timeout=WAIT_MS)
+
+    # Deleting the open note from its menu works as before: the notebook is left empty.
+    menu = reader.sidebar.note_entries()[first["note"]].open_menu()
+    assert menu is not None
+    menu.buttons["delete"].click()
+    popup = reader.window().findChild(ConfirmPopup)
+    assert isinstance(popup, ConfirmPopup)
+    popup.confirm_button.click()
+    assert reader.is_empty() and not reader.is_editing()
+
+
+def test_rename_from_the_menu_edits_that_note_with_its_title_ready(setup: Setup) -> None:
+    book = setup.repo.create_notebook("Computer Organization")
+    _lecture(setup.repo, book.id, "Chapter 4")
+    second = _lecture(setup.repo, book.id, "Chapter 5")
+    _open(setup)
+    reader = setup.reader
+    menu = reader.sidebar.note_entries()[second["note"]].open_menu()
+    assert menu is not None
+    menu.buttons["rename"].click()
+    # It opens, in edit mode, so the rename is one undo step that Cancel takes back.
+    assert reader.note_id == second["note"] and reader.is_editing()
+    field = reader.sidebar.rename_field()
+    assert field is not None and field.isVisible()
+    assert field.text() == "Chapter 5" and field.textCursor().selectedText() == "Chapter 5"
+    field.selectAll()
+    QTest.keyClicks(field, "Chapter 5 Pipelines")
+    QTest.keyClick(field, Qt.Key.Key_Return)
+    assert reader.editor is not None and reader.editor.title == "Chapter 5 Pipelines"
+    assert reader.cancel_edits()
+    assert reader.sidebar.entry_texts() == ["Chapter 4", "Chapter 5"]
+
+
+def test_f2_renames_the_open_note_and_opens_a_collapsed_sidebar(setup: Setup) -> None:
+    book = setup.repo.create_notebook("General Notes")
+    _lecture(setup.repo, book.id)
+    _open(setup)
+    reader = setup.reader
+    sidebar = reader.sidebar
+    QTest.mouseClick(sidebar.toggle_button, Qt.MouseButton.LeftButton)
+    assert not sidebar.is_open
+    assert reader.enter_edit_mode()
+    assert not sidebar.is_open  # entering edit mode does not move the page
+    assert reader.save_edits()
+
+    QTest.keyClick(reader, Qt.Key.Key_F2)
+    assert reader.is_editing() and sidebar.is_open
+    field = sidebar.rename_field()
+    assert field is not None and field.isVisible()
+    assert ReaderState(setup.settings).sidebar_open()  # opened on purpose, so it stays
+
+
+def test_the_title_field_wraps_and_joins_pasted_lines(setup: Setup) -> None:
+    book = setup.repo.create_notebook("General Notes")
+    _lecture(setup.repo, book.id, "Chapter 4")
+    _open(setup)
+    reader = setup.reader
+    assert reader.enter_edit_mode()
+    field = reader.sidebar.rename_field()
+    assert field is not None
+    one_line = field.height()
+    field.selectAll()
+    QTest.keyClicks(field, "Chapter 10 Parallel Processing and Multicore Computer Architectures")
+    assert field.height() > one_line * 1.5  # it grows instead of scrolling
+    assert field.width() <= reader.sidebar.list_scroll.viewport().width()
+    field.selectAll()
+    paste = QMimeData()
+    paste.setText("Memory\nSystems\n")
+    field.insertFromMimeData(paste)
+    assert field.text() == "Memory Systems"

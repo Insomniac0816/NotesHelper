@@ -13,7 +13,6 @@ from typing import Final
 
 from PySide6.QtCore import QPoint, QRect, QRectF, QSize, Qt, Signal, Slot
 from PySide6.QtGui import (
-    QCloseEvent,
     QColor,
     QContextMenuEvent,
     QFont,
@@ -25,11 +24,9 @@ from PySide6.QtGui import (
     QResizeEvent,
 )
 from PySide6.QtWidgets import (
-    QApplication,
     QFrame,
     QHBoxLayout,
     QLabel,
-    QPushButton,
     QSizePolicy,
     QToolButton,
     QVBoxLayout,
@@ -41,6 +38,7 @@ from notes_helper.core.model import CENTRE, NotebookSummary
 from notes_helper.ui.animation import CoverArt, Focus, PlaybackGate, paint_rounded
 from notes_helper.ui.icons import icon
 from notes_helper.ui.library.cover_gallery import is_animated
+from notes_helper.ui.more_menu import MenuAction, MoreMenu
 from notes_helper.ui.theme import current_tokens
 
 CARD_SIZE: Final = QSize(334, 452)
@@ -53,6 +51,12 @@ RENAME: Final = "rename"
 CHANGE_COVER: Final = "cover"
 DUPLICATE: Final = "duplicate"
 DELETE: Final = "delete"
+CARD_ACTIONS: Final = (
+    MenuAction(RENAME, "rename", "Rename"),
+    MenuAction(CHANGE_COVER, "image", "Change cover"),
+    MenuAction(DUPLICATE, "duplicate", "Duplicate"),
+    MenuAction(DELETE, "delete", "Delete notebook", danger=True),
+)
 
 
 class CoverView(QWidget):
@@ -175,82 +179,12 @@ class ElidedLabel(QLabel):
         self.setToolTip(self._full if shown != self._full else "")
 
 
-class CardMenu(QFrame):
-    """The three-dot menu: Rename, Change cover, Duplicate, then Delete notebook in red.
-    A small pop-up window; arrow keys move, Enter picks, Escape or a click outside closes.
-    ``chosen(action)`` fires with one of RENAME, CHANGE_COVER, DUPLICATE, DELETE."""
-
-    chosen = Signal(str)
-    closed = Signal()
+class CardMenu(MoreMenu):
+    """The card's three-dot menu: Rename, Change cover, Duplicate, then Delete notebook in
+    red. ``chosen(action)`` fires with one of RENAME, CHANGE_COVER, DUPLICATE, DELETE."""
 
     def __init__(self, parent: QWidget | None = None) -> None:
-        super().__init__(parent, Qt.WindowType.Popup | Qt.WindowType.FramelessWindowHint)
-        self.setObjectName("cardMenuPopup")
-        self.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose)
-        self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground, False)
-        tokens = current_tokens()
-        layout = QVBoxLayout(self)
-        layout.setContentsMargins(6, 6, 6, 6)
-        layout.setSpacing(2)
-        self.buttons: dict[str, QPushButton] = {}
-        entries = [
-            (RENAME, "rename", "Rename", tokens.text_muted),
-            (CHANGE_COVER, "image", "Change cover", tokens.text_muted),
-            (DUPLICATE, "duplicate", "Duplicate", tokens.text_muted),
-            (DELETE, "delete", "Delete notebook", tokens.danger),
-        ]
-        for action, icon_name, label, colour in entries:
-            if action == DELETE:
-                line = QFrame()
-                line.setProperty("role", "separator")
-                layout.addSpacing(3)
-                layout.addWidget(line)
-                layout.addSpacing(3)
-            button = QPushButton(icon(icon_name, colour, 18), label)
-            button.setProperty("role", "menuItemDanger" if action == DELETE else "menuItem")
-            button.setIconSize(QSize(18, 18))
-            button.setAutoDefault(False)
-            button.clicked.connect(lambda _=False, a=action: self._choose(a))
-            layout.addWidget(button)
-            self.buttons[action] = button
-        self.setMinimumWidth(200)
-
-    def popup_at(self, point: QPoint) -> None:
-        """Show with the top-left corner at global ``point``, kept on screen."""
-        self.adjustSize()
-        rect = QRect(point, self.sizeHint())
-        screen = QApplication.screenAt(point)
-        if screen is not None:
-            room = screen.availableGeometry()
-            rect.moveRight(min(rect.right(), room.right()))
-            rect.moveBottom(min(rect.bottom(), room.bottom()))
-        self.move(rect.topLeft())
-        self.show()
-        self.buttons[RENAME].setFocus(Qt.FocusReason.PopupFocusReason)
-
-    def _choose(self, action: str) -> None:
-        self.close()
-        self.chosen.emit(action)
-
-    def keyPressEvent(self, event: QKeyEvent) -> None:  # noqa: N802 (Qt name)
-        order = list(self.buttons.values())
-        focused = QApplication.focusWidget()
-        index = order.index(focused) if focused in order else -1
-        key = event.key()
-        if key in (Qt.Key.Key_Down, Qt.Key.Key_Tab):
-            order[(index + 1) % len(order)].setFocus()
-        elif key in (Qt.Key.Key_Up, Qt.Key.Key_Backtab):
-            order[(index - 1) % len(order)].setFocus()
-        elif key in (Qt.Key.Key_Return, Qt.Key.Key_Enter, Qt.Key.Key_Space) and index >= 0:
-            order[index].click()
-        elif key == Qt.Key.Key_Escape:
-            self.close()
-        else:
-            super().keyPressEvent(event)
-
-    def closeEvent(self, event: QCloseEvent) -> None:  # noqa: N802 (Qt name)
-        self.closed.emit()
-        super().closeEvent(event)
+        super().__init__(CARD_ACTIONS, parent)
 
 
 class NotebookCard(QFrame):
@@ -282,7 +216,7 @@ class NotebookCard(QFrame):
         self.menu_button.setFixedSize(32, 32)
         self.menu_button.setFocusPolicy(Qt.FocusPolicy.TabFocus)
         self.menu_button.setCursor(Qt.CursorShape.PointingHandCursor)
-        self.menu_button.clicked.connect(self.open_menu)
+        self.menu_button.clicked.connect(lambda: self.open_menu())
         self.date_label = QLabel()
         self.date_label.setProperty("role", "muted")
         self.notes_pill = QLabel()
@@ -343,7 +277,8 @@ class NotebookCard(QFrame):
         )
 
     @Slot()
-    def open_menu(self) -> None:
+    def open_menu(self, at: QPoint | None = None) -> None:
+        """Open the menu at global point ``at`` (a right-click), else under the button."""
         if self._menu is not None:
             return
         menu = CardMenu(self)
@@ -351,7 +286,9 @@ class NotebookCard(QFrame):
         menu.closed.connect(self._on_menu_closed)
         self._menu = menu
         self._set_menu_open(True)
-        menu.popup_at(self.menu_button.mapToGlobal(QPoint(0, self.menu_button.height() + 8)))
+        if at is None:
+            at = self.menu_button.mapToGlobal(QPoint(0, self.menu_button.height() + 8))
+        menu.popup_at(at)
 
     @Slot()
     def _on_menu_closed(self) -> None:
@@ -395,5 +332,6 @@ class NotebookCard(QFrame):
             super().keyPressEvent(event)
 
     def contextMenuEvent(self, event: QContextMenuEvent) -> None:  # noqa: N802 (Qt name)
-        self.open_menu()
+        mouse = event.reason() == QContextMenuEvent.Reason.Mouse
+        self.open_menu(event.globalPos() if mouse else None)  # a right-click: at the pointer
         event.accept()

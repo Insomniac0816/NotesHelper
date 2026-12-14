@@ -97,7 +97,9 @@ def test_import_from_a_notebook_and_back(
     assert screen.back_button.isVisible()
     QTest.mouseClick(screen.back_button, Qt.MouseButton.LeftButton)
     assert window.current_page() is page and page.notebook_id == book.id
-    QTest.mouseClick(page.back_button, Qt.MouseButton.LeftButton)
+    rail = window.side_rail  # the reader has no Back: the rail goes back
+    assert rail is not None
+    QTest.mouseClick(rail.button(NOTEBOOKS), Qt.MouseButton.LeftButton)
     assert window.current_page() is window.notebooks_screen
 
 
@@ -112,7 +114,8 @@ def test_import_and_back_returns_to_the_open_note(
     window.open_notebook(book.id)
     reader = window.reader
     assert reader is not None and window.current_page() is reader
-    assert reader.title_label.full_text == "Chapter 4"  # a notebook opens on its first note
+    assert reader.note_id == reader.sidebar.note_order()[0]  # it opens on its first note
+    assert reader.title_label.full_text == "Computer"  # the header names the notebook
     reader.open_note(second.id)
     reader.import_action.trigger()  # + > Import PDF...
     screen = window.import_screen
@@ -191,9 +194,7 @@ def test_leaving_an_untouched_new_note_by_the_rail_deletes_it(
     reader = window.reader
     rail = window.side_rail
     assert reader is not None and rail is not None
-    popup = reader.new_note()
-    assert popup is not None
-    popup.accept()
+    assert reader.new_note() is not None  # no pop-up: an "Untitled note" at once
     assert reader.is_editing() and reader.is_new_note()
     QTest.mouseClick(rail.button(NOTEBOOKS), Qt.MouseButton.LeftButton)
     assert window.current_page() is window.notebooks_screen

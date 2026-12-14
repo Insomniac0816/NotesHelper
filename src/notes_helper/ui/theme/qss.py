@@ -302,6 +302,10 @@ QLabel[role="readerTitle"] {
     border-bottom: 2px solid $text;
     padding-bottom: 2px;
 }
+QLabel[role="readerTitle"][renamable="true"]:hover,
+QLabel[role="readerTitle"][renamable="true"]:focus {
+    border-bottom-color: $accent;
+}
 QLabel[role="pill"]:focus {
     border: 1px solid $accent;
 }
@@ -481,20 +485,45 @@ QToolButton[role="sidebarToggle"] {
 QToolButton[role="sidebarToggle"]:hover, QToolButton[role="sidebarToggle"]:focus {
     background-color: $accent_soft;
 }
-QLabel[role="sidebarNote"] {
+QFrame[role="sidebarNote"] {
+    background-color: transparent;
+    border-radius: 16px;
+}
+QFrame[role="sidebarNote"]:hover, QFrame[role="sidebarNote"]:focus {
+    background-color: $surface_raised;
+}
+QFrame[role="sidebarNote"][current="true"] {
+    background-color: $accent_soft;
+}
+QLabel[role="sidebarNoteText"], QTextEdit#sidebarRename {
     background-color: transparent;
     color: $text;
-    border-radius: 16px;
-    padding: 9px 14px;
+    padding: 2px 0;
     font-size: 15px;
     font-weight: 600;
 }
-QLabel[role="sidebarNote"]:hover, QLabel[role="sidebarNote"]:focus {
-    background-color: $surface_raised;
-}
-QLabel[role="sidebarNote"][current="true"] {
-    background-color: $accent_soft;
+QLabel[role="sidebarNoteText"][current="true"] {
     color: $accent;
+}
+QTextEdit#sidebarRename {
+    border: none;
+    border-bottom: 2px solid $accent;
+    border-radius: 0;
+    padding: 0 0 2px 0;
+    selection-background-color: $accent;
+    selection-color: $on_accent;
+}
+QTextEdit#sidebarRename > QWidget {
+    background-color: transparent;
+}
+QToolButton[role="sidebarMenu"] {
+    background-color: transparent;
+    border: none;
+    border-radius: 8px;
+}
+QToolButton[role="sidebarMenu"]:hover, QToolButton[role="sidebarMenu"]:focus,
+QToolButton[role="sidebarMenu"][open="true"] {
+    background-color: $surface;
 }
 QFrame[role="popup"] {
     background-color: $surface;

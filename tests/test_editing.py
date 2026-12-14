@@ -251,13 +251,13 @@ def _titled() -> tuple[Tree, dict[str, int]]:
     return tree, ids
 
 
-def test_rename_changes_the_title_and_the_matching_chapter_in_one_step() -> None:
+def test_rename_changes_the_title_only_in_one_step() -> None:
     tree, ids = _titled()
     history = History(tree, title="chapter 4  memory", clock=Clock())
-    history.push(Rename("  Memory\nSystems ", history.title))
+    history.push(Rename("  Memory\nSystems "))
     assert history.title == "Memory Systems"
-    assert history.tree[ids["Chapter 4 Memory"]].content == "Memory Systems"
-    assert history.tree[ids["Other chapter"]].content == "Other chapter"
+    assert history.tree == tree  # not even the chapter reading as the old title changes
+    assert history.tree[ids["Chapter 4 Memory"]].content == "Chapter 4 Memory"
     assert history.undo_label == "Rename"
     history.undo()
     assert history.title == "chapter 4  memory"
@@ -266,10 +266,10 @@ def test_rename_changes_the_title_and_the_matching_chapter_in_one_step() -> None
     assert history.title == "Memory Systems"
 
 
-def test_rename_leaves_a_chapter_that_does_not_match() -> None:
+def test_rename_leaves_every_chapter() -> None:
     tree, _ = _titled()
     history = History(tree, title="Lecture 4", clock=Clock())
-    history.push(Rename("Memory", "Lecture 4"))
+    history.push(Rename("Memory"))
     assert history.title == "Memory"
     assert history.tree == tree
     assert history.can_undo
@@ -278,7 +278,7 @@ def test_rename_leaves_a_chapter_that_does_not_match() -> None:
 def test_a_blank_rename_changes_nothing() -> None:
     tree, _ = _titled()
     history = History(tree, title="Chapter 4 Memory", clock=Clock())
-    history.push(Rename("  \n ", "Chapter 4 Memory"))
+    history.push(Rename("  \n "))
     assert history.title == "Chapter 4 Memory"
     assert not history.can_undo
 
@@ -287,12 +287,12 @@ def test_rename_inside_a_group_and_a_failed_group_restores_the_title() -> None:
     tree, ids = _titled()
     history = History(tree, title="Chapter 4 Memory", clock=Clock())
     with history.group("Edit"):
-        history.push(Rename("New", history.title))
+        history.push(Rename("New"))
         history.push(SetContent(ids["CSNB123"], "X"))
     history.undo()
     assert history.title == "Chapter 4 Memory" and history.tree == tree
     with pytest.raises(TreeError), history.group("Edit"):
-        history.push(Rename("New", history.title))
+        history.push(Rename("New"))
         history.push(SetContent(999, "X"))
     assert history.title == "Chapter 4 Memory" and history.tree == tree
 
