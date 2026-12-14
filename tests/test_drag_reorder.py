@@ -282,10 +282,11 @@ def test_scroll_step_grows_towards_the_edges() -> None:
 
 def test_dragging_near_the_bottom_edge_scrolls_the_page(qtbot: QtBot, setup: Setup) -> None:
     ids, _ = _start(setup)
-    setup.reader.resize(1200, 420)  # the note no longer fits
+    setup.reader.resize(1400, 420)  # the note no longer fits
     view = setup.reader.note_view
     bar = view.verticalScrollBar()
     qtbot.waitUntil(lambda: bar.maximum() > 0, timeout=WAIT_MS)
+    qtbot.wait(100)  # the window settles at its minimum height (the edit bar's wrapping)
     bar.setValue(0)
     source = _grab(setup, ids[REFERS])
     viewport = view.viewport()

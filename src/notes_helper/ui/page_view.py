@@ -35,16 +35,27 @@ def to_qimage(rendered: RenderedPage) -> QImage:
     return image.copy()
 
 
+def scale_key(scale: float) -> float:
+    """``scale`` rounded, so drawings asked for at nearly the same scale share a cache
+    entry."""
+    return round(scale, 3)
+
+
 class PageImages:
-    """Draws pages of one PDF and keeps the last ``CACHED_PAGES`` of them.
+    """Draws pages of one PDF and keeps the last ``cached`` of them, keyed by page and
+    scale (task 5.8 draws at the zoom times the screen's pixel ratio).
 
     A PDF that cannot be opened (moved or deleted) gives no pages: ``image()`` returns None.
+    Use it on one thread only (``ui.reader.pdf_pages`` gives the reader its own worker).
     Call ``close()`` when done, so the file is not held open.
     """
 
-    def __init__(self, pdf_path: Path | None, scale: float = RENDER_SCALE) -> None:
+    def __init__(
+        self, pdf_path: Path | None, scale: float = RENDER_SCALE, *, cached: int = CACHED_PAGES
+    ) -> None:
         self._scale = scale
-        self._images: OrderedDict[int, QImage] = OrderedDict()
+        self._cached = cached
+        self._images: OrderedDict[tuple[int, float], QImage] = OrderedDict()
         self._renderer: PageRenderer | None = None
         if pdf_path is not None:
             try:
@@ -61,23 +72,34 @@ class PageImages:
 
     @property
     def scale(self) -> float:
-        """Pixels per point in the pictures."""
+        """Pixels per point in the pictures, unless ``image()`` is given another."""
         return self._scale
 
-    def image(self, number: int) -> QImage | None:
-        """Page ``number`` (counting from 1), or None if it cannot be drawn."""
-        if number in self._images:
-            self._images.move_to_end(number)
-            return self._images[number]
+    def page_sizes(self) -> list[tuple[float, float]]:
+        """Every page's size in points, or [] if the PDF cannot be read."""
+        if self._renderer is None:
+            return []
+        try:
+            return self._renderer.page_sizes()
+        except Exception:
+            return []
+
+    def image(self, number: int, scale: float | None = None) -> QImage | None:
+        """Page ``number`` (counting from 1) at ``scale`` pixels per point (by default
+        ``self.scale``), or None if it cannot be drawn."""
+        key = (number, scale_key(self._scale if scale is None else scale))
+        if key in self._images:
+            self._images.move_to_end(key)
+            return self._images[key]
         if self._renderer is None:
             return None
         try:
-            rendered = self._renderer.render(number, self._scale)
+            rendered = self._renderer.render(number, key[1])
         except Exception:
             return None
         image = to_qimage(rendered)
-        self._images[number] = image
-        while len(self._images) > CACHED_PAGES:
+        self._images[key] = image
+        while len(self._images) > self._cached:
             self._images.popitem(last=False)
         return image
 

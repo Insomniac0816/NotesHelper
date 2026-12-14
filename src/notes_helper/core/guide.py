@@ -183,6 +183,21 @@ def guide_notes(keys: Callable[[str], str], caps: Callable[[str], str]) -> list[
                     "and export. Everything stays on this computer: no accounts, no internet.",
                 ),
                 _heading(
+                    "Imported notes need checking",
+                    _line(
+                        "Importing a PDF is not always accurate: every lecture is laid out "
+                        "differently, and the app can only guess at its structure."
+                    ),
+                    _line(
+                        "Expect to adjust and edit an imported note by hand: a row at the "
+                        "wrong level, a heading read as a line, a missing or extra item."
+                    ),
+                    _line(
+                        "Compare it with the original as you go: Split shows the PDF beside "
+                        f"the note ({k('pdf_mode')} switches the view)."
+                    ),
+                ),
+                _heading(
                     "How it is organised",
                     _line("A notebook is a subject, such as Physics."),
                     _line("Each note in it is one lecture, or something you wrote yourself."),
@@ -221,6 +236,17 @@ def guide_notes(keys: Callable[[str], str], caps: Callable[[str], str]) -> list[
                         "contents are left out, but kept so you can restore them."
                     ),
                     _line("The original PDF is kept with the note. Each row remembers its page."),
+                ),
+                _heading(
+                    "Check the result",
+                    _line(
+                        "The import is a best guess, not always accurate: it often needs "
+                        "manual adjustment and editing."
+                    ),
+                    _line(
+                        "Fix the tree in edit mode (see Edit mode and Move under), and "
+                        "restore anything wrongly left out on the review screen."
+                    ),
                 ),
                 _block(
                     "A scanned PDF (pictures of pages, with no text) cannot be imported yet.",

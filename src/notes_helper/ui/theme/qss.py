@@ -359,7 +359,7 @@ QFrame#editBar {
     border: 1px solid $border;
     border-radius: 22px;
 }
-QFrame#editBar QLabel {
+QFrame#editBar QWidget#toolbarGroup, QFrame#editBar QLabel {
     background-color: transparent;
 }
 QFrame#editBar QPushButton {
@@ -817,6 +817,62 @@ QFrame#libraryIntro QLabel {
 QLabel#introTitle {
     font-size: 20px;
     font-weight: 600;
+}
+QFrame#viewModes {
+    background-color: $surface_raised;
+    border-radius: 24px;
+}
+QToolButton[role="viewMode"] {
+    background-color: transparent;
+    border: 2px solid transparent;
+    border-radius: 20px;
+}
+QToolButton[role="viewMode"]:hover {
+    background-color: $accent_soft;
+}
+QToolButton[role="viewMode"]:focus {
+    border-color: $accent;
+}
+QToolButton[role="viewMode"]:checked {
+    background-color: $accent_soft;
+}
+QSplitter#readerSplit::handle {
+    background-color: transparent;
+    border-radius: 3px;
+    margin: 40px 5px;
+}
+QSplitter#readerSplit::handle:hover, QSplitter#readerSplit::handle:pressed {
+    background-color: $border;
+}
+QFrame#pdfPane QScrollArea#pdfPageArea, QWidget#pdfViewport {
+    background-color: $surface_sunken;
+    border-radius: 12px;
+}
+QScrollArea#pdfPageArea:focus {
+    border: 2px solid $accent;
+}
+QWidget#pdfCanvas {
+    background-color: transparent;
+    qproperty-paperColour: $surface;
+    qproperty-edgeColour: $border;
+}
+QWidget#pdfToolbar, QWidget#pdfToolGroup {
+    background-color: transparent;
+}
+QLineEdit#pdfPageBox {
+    border-radius: 12px;
+    padding: 3px 6px;
+}
+QLabel#pdfZoom, QLabel#pdfMessage {
+    color: $text_muted;
+    font-size: 13px;
+}
+QToolButton[role="iconSmall"]:checked {
+    background-color: $accent_soft;
+}
+QToolButton[role="iconSmall"]::menu-indicator {
+    image: none;
+    width: 0;
 }
 """
 )

@@ -4,7 +4,9 @@ Left to right: the selected count, Undo and Redo, the block type and size dropdo
 text colour popover (five colours and Default), Indent, Outdent and Move under... (task
 4.4, not in the mockup: it opens the parent picker), the Insert popover
 (Heading, Block, Image) and the Delete popover (Remove Line, Drop Block), then Cancel,
-Save and "?" (task 5.3: the editing guide), all on one row that never wraps. A status
+Save and "?" (task 5.3: the editing guide), on one row. Only when that row does not fit
+(the note beside its PDF in Split, task 5.8) do the controls wrap onto a second row, a
+group at a time, with Cancel, Save and "?" still at the right end. A status
 message (a recovered draft, a picture that could not be read) shows in a full-width banner
 under that row, with a close button to dismiss it; the banner is hidden while there is no
 message, so the toolbar stays one row tall. A one-time tip (task 5.3) shows the same way,
@@ -20,12 +22,14 @@ from __future__ import annotations
 from collections.abc import Callable
 from typing import Final
 
-from PySide6.QtCore import QPoint, QSize, Qt, Signal, SignalInstance
+from PySide6.QtCore import QPoint, QRect, QSize, Qt, Signal, SignalInstance
 from PySide6.QtWidgets import (
     QAbstractButton,
     QFrame,
     QHBoxLayout,
     QLabel,
+    QLayout,
+    QLayoutItem,
     QMenu,
     QPushButton,
     QToolButton,
@@ -64,6 +68,131 @@ def _divider() -> QFrame:
     line.setObjectName("toolbarDivider")
     line.setFixedSize(1, 22)
     return line
+
+
+class WrapRow(QLayout):
+    """The toolbar's controls: groups left to right on one row, wrapping a group at a time
+    onto more rows when the bar is narrower than the row; the last item (Cancel, Save,
+    "?") sits at the right end of the last row. Each row's items are centred on it."""
+
+    def __init__(self, spacing: int = 8, gap: int = 24) -> None:
+        super().__init__()
+        self._items: list[QLayoutItem] = []
+        self._space = spacing
+        self._gap = gap  # at least this between the last group and the trailing one
+        self.setContentsMargins(0, 0, 0, 0)
+
+    def addItem(self, item: QLayoutItem) -> None:  # noqa: N802 (Qt name)
+        self._items.append(item)
+
+    def count(self) -> int:
+        return len(self._items)
+
+    def itemAt(self, index: int) -> QLayoutItem | None:  # noqa: N802 (Qt name)
+        return self._items[index] if 0 <= index < len(self._items) else None
+
+    def takeAt(self, index: int) -> QLayoutItem | None:  # noqa: N802 (Qt name)
+        return self._items.pop(index) if 0 <= index < len(self._items) else None
+
+    def expandingDirections(self) -> Qt.Orientation:  # noqa: N802 (Qt name)
+        return Qt.Orientation(0)
+
+    def hasHeightForWidth(self) -> bool:  # noqa: N802 (Qt name)
+        return True
+
+    def heightForWidth(self, width: int) -> int:  # noqa: N802 (Qt name)
+        return self._place(QRect(0, 0, width, 0), move=False)
+
+    def _shown(self) -> list[QLayoutItem]:
+        return [item for item in self._items if not item.isEmpty()]
+
+    def setGeometry(self, rect: QRect) -> None:  # noqa: N802 (Qt name)
+        super().setGeometry(rect)
+        self._place(rect, move=True)
+
+    def sizeHint(self) -> QSize:  # noqa: N802 (Qt name)
+        """Everything on one row."""
+        hints = [item.sizeHint() for item in self._shown()]
+        if not hints:
+            return QSize(0, 0)
+        width = sum(h.width() for h in hints) + self._space * max(len(hints) - 2, 0) + self._gap
+        return QSize(width, max(h.height() for h in hints))
+
+    def minimumSize(self) -> QSize:  # noqa: N802 (Qt name)
+        """The widest group: one group to a row."""
+        hints = [item.sizeHint() for item in self._shown()]
+        if not hints:
+            return QSize(0, 0)
+        return QSize(max(h.width() for h in hints), max(h.height() for h in hints))
+
+    def rows(self, width: int) -> int:
+        """How many rows the controls take at ``width`` (for tests)."""
+        return len(self._rows(QRect(0, 0, width, 0)))
+
+    def _rows(self, rect: QRect) -> list[list[QLayoutItem]]:
+        items = self._shown()
+        if not items:
+            return []
+        *leading, trailing = items
+        right = rect.x() + rect.width()
+        rows: list[list[QLayoutItem]] = [[]]
+        x = rect.x()
+        for item in leading:
+            width = item.sizeHint().width()
+            if rows[-1] and x + width > right:
+                rows.append([])
+                x = rect.x()
+            rows[-1].append(item)
+            x += width + self._space
+        end = x - self._space
+        if rows[-1] and end + self._gap + trailing.sizeHint().width() > right:
+            rows.append([])
+        rows[-1].append(trailing)
+        return rows
+
+    def _place(self, rect: QRect, *, move: bool) -> int:
+        rows = self._rows(rect)
+        right = rect.x() + rect.width()
+        trailing = rows[-1][-1] if rows else None
+        y = rect.y()
+        for index, row in enumerate(rows):
+            height = max(item.sizeHint().height() for item in row)
+            if move:
+                x = rect.x()
+                for item in row:
+                    hint = item.sizeHint()
+                    if item is trailing:
+                        x = max(right - hint.width(), x)
+                    top = y + (height - hint.height()) // 2
+                    item.setGeometry(QRect(QPoint(x, top), hint))
+                    x += hint.width() + self._space
+            y += height + (self._space if index < len(rows) - 1 else 0)
+        return y - rect.y()
+
+
+def _steady_width(widget: QLabel | QToolButton, texts: list[str]) -> None:
+    """Keep ``widget`` as wide as the widest of ``texts``, so changing its text (the
+    selection count, the block type) never moves the toolbar's wrap point."""
+    widget.ensurePolished()
+    current = widget.text()
+    widest = 0
+    for text in texts:
+        widget.setText(text)
+        widest = max(widest, widget.sizeHint().width())
+    widget.setText(current)
+    widget.setMinimumWidth(widest)
+
+
+def _cluster(*widgets: QWidget) -> QWidget:
+    """Controls that stay together on one row of the toolbar."""
+    box = QWidget()
+    box.setObjectName("toolbarGroup")
+    row = QHBoxLayout(box)
+    row.setContentsMargins(0, 0, 0, 0)
+    row.setSpacing(8)
+    for widget in widgets:
+        row.addWidget(widget, 0, Qt.AlignmentFlag.AlignVCenter)
+    return box
 
 
 class Popover(QFrame):
@@ -167,8 +296,8 @@ class EditToolbar(QFrame):
         outer = QVBoxLayout(self)
         outer.setContentsMargins(14, 8, 10, 8)
         outer.setSpacing(6)
-        layout = QHBoxLayout()  # the controls, on one row
-        layout.setSpacing(8)
+        layout = WrapRow()  # the controls, on one row while they fit
+        self.controls = layout
         outer.addLayout(layout)
 
         self.count_label = QLabel(selected_text(0))
@@ -244,28 +373,24 @@ class EditToolbar(QFrame):
         self.help_button.clicked.connect(self.help_clicked)
         self.tip_banner = TipBanner(self)
 
-        for widget in (
-            self.count_label,
-            _divider(),
-            self.undo_button,
-            self.redo_button,
-            _divider(),
-            self.type_button,
-            _divider(),
-            self.size_button,
-            self.colour_button,
-            self.indent_button,
-            self.outdent_button,
-            self.move_under_button,
-            _divider(),
-            self.insert_button,
-            self.delete_button,
+        for group in (
+            (self.count_label, _divider(), self.undo_button, self.redo_button, _divider()),
+            (self.type_button, _divider()),
+            (
+                self.size_button,
+                self.colour_button,
+                self.indent_button,
+                self.outdent_button,
+                self.move_under_button,
+                _divider(),
+            ),
+            (self.insert_button, self.delete_button),
+            (self.cancel_button, self.save_button, self.help_button),  # at the right end
         ):
-            layout.addWidget(widget)
-        layout.addStretch(1)
-        layout.addWidget(self.cancel_button)
-        layout.addWidget(self.save_button)
-        layout.addWidget(self.help_button)
+            layout.addWidget(_cluster(*group))
+        _steady_width(self.count_label, [selected_text(n) for n in (0, 88, 8_888)])
+        type_labels = [label for _, label in choices.BLOCK_TYPES]
+        _steady_width(self.type_button, ["Block type", *type_labels])
         outer.addWidget(self.status)
         outer.addWidget(self.tip_banner)
         self.set_selection([])

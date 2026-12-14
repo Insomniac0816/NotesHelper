@@ -30,7 +30,7 @@ TITLE: Final = "Keyboard shortcuts"
 INTRO: Final = "Change them in Settings > Shortcuts."
 # The groups in each column; Editing is the longest, so it has a column to itself.
 COLUMNS: Final = (
-    (Group.GENERAL, Group.LIBRARY, Group.READING, Group.SEARCH),
+    (Group.GENERAL, Group.LIBRARY, Group.READING, Group.SEARCH, Group.PDF),
     (Group.EDITING,),
 )
 

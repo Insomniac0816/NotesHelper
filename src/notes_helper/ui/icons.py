@@ -66,6 +66,40 @@ _SHAPES: Final[dict[str, str]] = {
     "redo": '<path d="m15 13.5 4.5-4.5L15 4.5"/><path d="M19.5 9h-10a5 5 0 0 0 0 10H13"/>',
     "chevron_right": '<path d="m9.5 6 6 6-6 6"/>',
     "chevron_down": '<path d="m6 9.5 6 6 6-6"/>',
+    "chevron_left": '<path d="m14.5 6-6 6 6 6"/>',
+    # The original PDF (task 5.8): the reader's three views and the pane's toolbar.
+    "view_notes": (
+        '<rect x="3.5" y="4.5" width="17" height="15" rx="2"/>'
+        '<path d="M7.5 9h9M7.5 12h9M7.5 15h5"/>'
+    ),
+    "view_split": (
+        '<rect x="3.5" y="4.5" width="17" height="15" rx="2"/><path d="M12 4.5v15"/>'
+        '<path d="M6.5 9h3M6.5 12h3M6.5 15h2"/><rect x="14.5" y="8" width="3" height="8" rx=".5"/>'
+    ),
+    "view_pdf": (
+        '<path d="M6.5 3.5h7.5l4 4v13h-11.5z"/><path d="M14 3.5v4h4"/>'
+        '<path d="M9.5 12h5M9.5 15.5h5"/>'
+    ),
+    "fit_width": (
+        '<path d="M3.5 5v14M20.5 5v14"/><path d="M7 12h10"/>'
+        '<path d="m9.5 9-3 3 3 3M14.5 9l3 3-3 3"/>'
+    ),
+    "fit_page": (
+        '<rect x="5.5" y="3.5" width="13" height="17" rx="1.5"/>'
+        '<path d="M9 10V8h2M15 10V8h-2M9 14v2h2M15 14v2h-2"/>'
+    ),
+    "zoom_in": (
+        '<circle cx="11" cy="11" r="6.5"/><path d="m20 20-4.4-4.4"/><path d="M8.5 11h5M11 8.5v5"/>'
+    ),
+    "zoom_out": '<circle cx="11" cy="11" r="6.5"/><path d="m20 20-4.4-4.4"/><path d="M8.5 11h5"/>',
+    "scroll_pages": (
+        '<rect x="6.5" y="2.5" width="11" height="8" rx="1"/>'
+        '<rect x="6.5" y="13.5" width="11" height="8" rx="1"/><path d="M20.5 9v6"/>'
+    ),
+    "locate": (
+        '<circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="1.6" fill="C"/>'
+        '<path d="M12 3v3M12 18v3M3 12h3M18 12h3"/>'
+    ),
     "match_previous": '<path d="M12 7.5 17.5 16h-11z" fill="C"/>',
     "match_next": '<path d="M6.5 8h11L12 16.5z" fill="C"/>',
     "sidebar_close": (

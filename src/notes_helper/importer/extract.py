@@ -44,6 +44,7 @@ from notes_helper.importer.items import (
 )
 from notes_helper.importer.layout import reading_order
 from notes_helper.importer.png import PngMode, bgr_to_rgb, encode_png
+from notes_helper.importer.render import PDFIUM_LOCK
 
 ProgressCallback = Callable[[int, int], None]
 
@@ -100,21 +101,24 @@ def _extract_pages(
     progress: ProgressCallback | None,
     written: list[Path],
 ) -> tuple[list[Page], list[Removed]]:
-    pdf = pdfium.PdfDocument(pdf_path)
+    with PDFIUM_LOCK:  # one pdfium call at a time, across threads (see importer.render)
+        pdf = pdfium.PdfDocument(pdf_path)
     try:
         pages: list[Page] = []
         removed: list[Removed] = []
         total = len(pdf)
         plain: dict[str, float] = {}  # plain share by image digest, to decode each once
         for index in range(total):
-            page, page_removed = _extract_page(pdf, index, image_dir, config, written, plain)
+            with PDFIUM_LOCK:  # a page at a time, so the reader can draw in between
+                page, page_removed = _extract_page(pdf, index, image_dir, config, written, plain)
             pages.append(page)
             removed.extend(page_removed)
             if progress is not None:
                 progress(index + 1, total)
         return pages, removed
     finally:
-        pdf.close()
+        with PDFIUM_LOCK:
+            pdf.close()
 
 
 # --- Geometry --------------------------------------------------------------------------

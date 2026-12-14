@@ -61,6 +61,21 @@ takes the focus, so typing goes on, and it stays open or closed as the student l
 (a setting). Its link asks for the Getting started notebook's editing chapter
 (``guide_chapter_requested``).
 The first time in edit mode a one-time tip points to the "?".
+
+The original PDF (task 5.8, ``docs/design/Reader — Split.svg`` and ``Reader — PDF
+only.svg``): three buttons in the header, after Collapse all and Expand all, choose Notes
+only, Split (the note on the left, the PDF pane on the right, a divider between) or PDF
+only (the pane across the reader, the sidebar kept); Ctrl/Cmd+\\ steps through them. The
+mode is the app's, kept in the view settings with the divider; a note with no PDF shows
+Notes only, and the mode comes back on the next note that has one. A blank note hides the
+buttons; a kept PDF that is missing or cannot be read disables them, saying why.
+
+The modes only show or hide the note's side, so the note keeps its place, selection,
+collapse state and edit session. In PDF only, search, Collapse/Expand all and Edit wait
+for the note to show again (Ctrl/Cmd+S still saves). Clicking a note in the sidebar there
+shows its first ``source_page``. While the pane shows, a page tag shows its page in the
+pane rather than the pop-up. Tab moves between the note and the pane; keys pressed in the
+pane never change the note.
 """
 
 from __future__ import annotations
@@ -71,9 +86,11 @@ from typing import Final
 
 from PySide6.QtCore import QPoint, QSettings, QSize, Qt, QTimer, QUrl, Signal, Slot
 from PySide6.QtGui import (
+    QCloseEvent,
     QDesktopServices,
     QFocusEvent,
     QGuiApplication,
+    QHideEvent,
     QImage,
     QKeyEvent,
     QKeySequence,
@@ -92,6 +109,7 @@ from PySide6.QtWidgets import (
     QMenu,
     QPushButton,
     QSizePolicy,
+    QSplitter,
     QStackedWidget,
     QToolButton,
     QToolTip,
@@ -138,6 +156,14 @@ from notes_helper.ui.reader.export_popup import ExportPopup, exported_message
 from notes_helper.ui.reader.node_row import COMPACT_LEADING, LEADING, TagMode
 from notes_helper.ui.reader.note_view import NoteView
 from notes_helper.ui.reader.page_preview import PDF_MISSING_MESSAGE, PagePreviewPopup
+from notes_helper.ui.reader.pdf_copy import make_copy
+from notes_helper.ui.reader.pdf_pages import Load, PdfPages
+from notes_helper.ui.reader.pdf_pane import (
+    GO_TO_SELECTED_TIP,
+    NO_SOURCE_PAGE_TIP,
+    PdfPane,
+)
+from notes_helper.ui.reader.pdf_place import PdfMode, PdfPlace, clamp_share, next_mode
 from notes_helper.ui.reader.sidebar import ChapterSidebar, SidebarNote
 from notes_helper.ui.reader.state import ReaderState
 from notes_helper.ui.settings import store
@@ -176,6 +202,31 @@ REMOVE_LINE_MESSAGE: Final = (
 DROP_BLOCK_MESSAGE: Final = (
     "The selected blocks are deleted with everything under them. Undo brings them back."
 )
+MODE_BUTTONS: Final = (
+    (PdfMode.NOTES, "view_notes", "Notes only"),
+    (PdfMode.SPLIT, "view_split", "Split: the note and its PDF side by side"),
+    (PdfMode.PDF, "view_pdf", "PDF only"),
+)
+PDF_UNREADABLE_MESSAGE: Final = (
+    "The original PDF can't be read, so its pages can't be shown. The note itself is safe."
+)
+COPY_FAILED_MESSAGE: Final = "The PDF could not be copied for the PDF viewer."
+MIN_NOTE_WIDTH: Final = 360
+# Keys that change the note: they do nothing while the PDF pane has the focus.
+NOTE_CHANGING_KEYS: Final = frozenset(
+    {"undo", "redo", "paste_picture", "move_under", "move_up", "move_down"}
+)
+
+
+def first_source_page(forest: list[TreeNode]) -> int | None:
+    """The first page of the PDF a note's nodes came from, or None (a blank note)."""
+    pages = [
+        item.node.source_page
+        for root in forest
+        for item in root.walk()
+        if item.node.source_page is not None
+    ]
+    return min(pages) if pages else None
 
 
 def native_keys(text: str) -> str:
@@ -453,6 +504,10 @@ class ReaderScreen(QWidget):
         self._from_start = False  # the next scroll restore goes to the first chapter
         self._editor: NoteEditor | None = None
         self._new_note_id: int | None = None  # the open note, if it was never saved
+        self._pdf_pages = PdfPages(self)  # the open note's PDF, drawn on a worker (5.8)
+        self._pdf_mode = self._state.pdf_mode()
+        self._hidden_anchor: tuple[int, int] | None = None  # the note's place, in PDF only
+        self.url_opener: Callable[[QUrl], object] = QDesktopServices.openUrl
 
         # Header
         self.title_label = NotebookTitle()
@@ -498,6 +553,23 @@ class ReaderScreen(QWidget):
         self.expand_all_button = _round_button("expand_all", "Expand all")
         set_tip(self.expand_all_button, "expand_all", "Expand all ({keys})")
         self.expand_all_button.clicked.connect(self.expand_all)
+        self.view_modes = QFrame()
+        self.view_modes.setObjectName("viewModes")
+        modes_row = QHBoxLayout(self.view_modes)
+        modes_row.setContentsMargins(4, 4, 4, 4)
+        modes_row.setSpacing(2)
+        self.mode_buttons: dict[PdfMode, QToolButton] = {}
+        for mode, icon_name, text in MODE_BUTTONS:
+            button = QToolButton()
+            button.setProperty("role", "viewMode")
+            button.setCheckable(True)
+            set_icon(button, icon_name, "text")
+            button.setIconSize(QSize(20, 20))
+            button.setFixedSize(40, 40)
+            button.setAccessibleName(text.split(":")[0])
+            button.clicked.connect(lambda _=False, m=mode: self.set_pdf_mode(m))
+            modes_row.addWidget(button)
+            self.mode_buttons[mode] = button
         self.add_button = _round_button("plus", ADD_TIP, colour="on_accent")
         self.add_button.setProperty("role", "iconRoundPrimary")
         self.add_menu = QMenu(self.add_button)
@@ -530,6 +602,8 @@ class ReaderScreen(QWidget):
         header.addSpacing(4)
         header.addWidget(self.collapse_all_button)
         header.addWidget(self.expand_all_button)
+        header.addSpacing(4)
+        header.addWidget(self.view_modes, 0, Qt.AlignmentFlag.AlignVCenter)
         header.addStretch()
         header.addWidget(self.editing_pill, 0, Qt.AlignmentFlag.AlignVCenter)
         header.addWidget(self.add_button)
@@ -539,7 +613,7 @@ class ReaderScreen(QWidget):
         self.sidebar = ChapterSidebar()
         self.sidebar.set_open(self._state.sidebar_open())
         self.sidebar.open_changed.connect(self._state.set_sidebar_open)
-        self.sidebar.note_requested.connect(self.open_note)
+        self.sidebar.note_requested.connect(self._on_sidebar_note)
         self.sidebar.note_moved.connect(self.move_note)
         self.sidebar.rename_requested.connect(self.rename_from_sidebar)
         self.sidebar.delete_requested.connect(self.delete_note)
@@ -578,10 +652,36 @@ class ReaderScreen(QWidget):
         page_row.addWidget(self._pages_stack, 1)
         page_row.addWidget(self.editing_guide)
         inner.addLayout(page_row)
+        self.note_panel = panel
+        # The note side keeps room to read in Split; the drop zone of an empty notebook
+        # (never beside a PDF) does not widen it.
+        self.note_view.setMinimumWidth(MIN_NOTE_WIDTH)
+        self.empty_state.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred)
+        self.pdf_pane = PdfPane(self._pdf_pages)
+        self.pdf_pane.place_changed.connect(self._on_pdf_place_changed)
+        self.pdf_pane.go_to_selected_requested.connect(self.go_to_selected)
+        self.pdf_pane.open_viewer_requested.connect(self.open_in_viewer)
+        self.pdf_pane.preset_requested.connect(self.set_split_share)
+        self.pdf_pane.set_scroll_mode(self._state.pdf_scroll_mode())
+        self.pdf_pane.scroll_mode_changed.connect(self._state.set_pdf_scroll_mode)
+        self.pdf_pane.hide()
+        self._pdf_pages.failed.connect(self._on_pdf_failed)
+        self._pdf_pages.opened.connect(self._on_pdf_opened)
+        self.splitter = QSplitter(Qt.Orientation.Horizontal)
+        self.splitter.setObjectName("readerSplit")
+        self.splitter.setChildrenCollapsible(False)  # the mode buttons hide a side instead
+        self.splitter.setHandleWidth(16)
+        self.splitter.addWidget(panel)
+        self.splitter.addWidget(self.pdf_pane)
+        self.splitter.setStretchFactor(0, 1)
+        self.splitter.setStretchFactor(1, 1)
+        self.splitter.splitterMoved.connect(self._on_divider_moved)
+        self.note_view.current_changed.connect(self._show_go_button)
+        self.note_view.selection_changed.connect(self._show_go_button)
         body = QHBoxLayout()
         body.setSpacing(16)
         body.addWidget(self.sidebar)
-        body.addWidget(panel, 1)
+        body.addWidget(self.splitter, 1)
 
         layout = QVBoxLayout(self)
         layout.setContentsMargins(28, 14, 28, 24)
@@ -590,7 +690,7 @@ class ReaderScreen(QWidget):
         layout.addLayout(body, 1)
 
         self._shortcuts: list[QShortcut] = [
-            bind(self, name, slot, guard=lambda: not popup_open(self))
+            bind(self, name, slot, guard=self._key_guard(name))
             for name, slot in (
                 ("collapse_all", self.collapse_all),
                 ("expand_all", self.expand_all),
@@ -602,9 +702,11 @@ class ReaderScreen(QWidget):
                 ("move_up", self.move_up),
                 ("move_down", self.move_down),
                 ("edit", self._edit_key),
+                ("pdf_mode", self.cycle_pdf_mode),
             )
         ]
         self._set_enabled(False)
+        self._apply_pdf_mode()
         self._show_editing_guide()
         self._prefs.changed.connect(self._on_setting)
         theme_signal().changed.connect(self.note_view.restyle)
@@ -791,6 +893,7 @@ class ReaderScreen(QWidget):
         self.leave_edit_mode()
         self._end_edit_mode()
         self._close_pages()
+        self._pdf_pages.close()
         self._note = None
         self._shown_id = None
         self._new_note_id = None
@@ -818,17 +921,22 @@ class ReaderScreen(QWidget):
         self._pages_stack.setCurrentWidget(self.empty_state)
         self.reading_pill.set_stats(EMPTY_STATS)
         self.sidebar.set_current(None)
+        self._pdf_pages.close()
+        self._apply_pdf_mode()
         self._set_enabled(False)
 
     def _set_enabled(self, has_note: bool) -> None:
+        """What needs a note; and, for all but the reading time, the note on show (not
+        in PDF only)."""
+        shown = has_note and self.effective_pdf_mode() is not PdfMode.PDF
+        self.reading_pill.setEnabled(has_note)
         for widget in (
             self.search,
-            self.reading_pill,
             self.collapse_all_button,
             self.expand_all_button,
             self.edit_button,
         ):
-            widget.setEnabled(has_note)
+            widget.setEnabled(shown)
         self._show_count()
 
     def _set_title(self, title: str) -> None:
@@ -879,6 +987,7 @@ class ReaderScreen(QWidget):
         )
         self._pages_stack.setCurrentWidget(self.note_view)
         self.reading_pill.set_stats(reading_stats(self._forest))
+        self._open_pdf(note, again=again)
         self._set_enabled(True)
         self.sidebar.set_current(note.id)
         self._find(follow, jump=False)
@@ -1027,6 +1136,9 @@ class ReaderScreen(QWidget):
 
     def showEvent(self, event: QShowEvent) -> None:  # noqa: N802 (Qt name)
         super().showEvent(event)
+        if not event.spontaneous() and self._note is not None:
+            self._pdf_pages.open(self.pdf_path())  # let go of while hidden
+            self._apply_pdf_mode()
         if self._pending_scroll:
             QTimer.singleShot(0, self._apply_scroll)
 
@@ -1055,6 +1167,9 @@ class ReaderScreen(QWidget):
         note = self._note
         row = self.note_view.row(node_id)
         if note is None or row is None or row.page is None or popup_open(self):
+            return None
+        if self.pdf_pane_shown():  # the pane shows it, beside the note
+            self.pdf_pane.show_page(row.page)
             return None
         pdf = library_path(self._library_dir, note.source_pdf) if note.source_pdf else None
         if self._pages is None:
@@ -1184,6 +1299,7 @@ class ReaderScreen(QWidget):
     def _forget(self, note: Note) -> None:
         """Delete ``note`` from the library and from what the reader holds."""
         if self._note is not None and self._note.id == note.id:
+            self._pdf_pages.close()  # the worker lets go of the file, so it can be deleted
             self._note = None
             self._shown_id = None
         if self._new_note_id == note.id:
@@ -1198,6 +1314,18 @@ class ReaderScreen(QWidget):
         self.leave_edit_mode()
         self.save_view_state()
         self._close_pages()
+        self._pdf_pages.shutdown()
+
+    def hideEvent(self, event: QHideEvent) -> None:  # noqa: N802 (Qt name)
+        """Leaving the reader lets go of the PDF, so the note or its notebook can be
+        deleted from elsewhere; it opens again when the reader shows."""
+        super().hideEvent(event)
+        if not event.spontaneous():
+            self._pdf_pages.close()
+
+    def closeEvent(self, event: QCloseEvent) -> None:  # noqa: N802 (Qt name)
+        self._pdf_pages.shutdown()  # the worker thread must end before the reader goes
+        super().closeEvent(event)
 
     # Edit mode
 
@@ -1671,3 +1799,245 @@ class ReaderScreen(QWidget):
             node_id, offset = position
             self._state.set_scroll(note_id, ids.get(node_id, node_id), offset)
             self._pending_scroll = True  # so nothing saves the old id meanwhile
+
+    # The original PDF (task 5.8)
+
+    @property
+    def pdf_pages(self) -> PdfPages:
+        return self._pdf_pages
+
+    def pdf_path(self) -> Path | None:
+        """The open note's kept PDF, or None (no note, or a blank note)."""
+        note = self._note
+        if note is None or not note.source_pdf:
+            return None
+        return library_path(self._library_dir, note.source_pdf)
+
+    def pdf_problem(self) -> str | None:
+        """Why the open note's PDF cannot be shown, or None if it can (or it has none)."""
+        path = self.pdf_path()
+        if path is None or self._pdf_pages.load is not Load.FAILED:
+            return None
+        return PDF_MISSING_MESSAGE if not path.is_file() else PDF_UNREADABLE_MESSAGE
+
+    def pdf_usable(self) -> bool:
+        return self.pdf_path() is not None and self._pdf_pages.load is not Load.FAILED
+
+    @property
+    def pdf_mode(self) -> PdfMode:
+        """The mode chosen for every note with a PDF."""
+        return self._pdf_mode
+
+    def effective_pdf_mode(self) -> PdfMode:
+        """The mode shown: Notes only for a note whose PDF cannot be shown."""
+        return self._pdf_mode if self.pdf_usable() else PdfMode.NOTES
+
+    def pdf_pane_shown(self) -> bool:
+        return self.effective_pdf_mode() is not PdfMode.NOTES
+
+    def note_shown(self) -> bool:
+        return self.effective_pdf_mode() is not PdfMode.PDF
+
+    def set_pdf_mode(self, mode: PdfMode) -> bool:
+        """Show the open note in ``mode``, and every note with a PDF after it. False if
+        the open note's PDF cannot be shown (the buttons say why)."""
+        if not self.pdf_usable():
+            self._apply_pdf_mode()
+            problem = self.pdf_problem()
+            if problem is not None and self.isVisible():
+                QToolTip.showText(
+                    self.view_modes.mapToGlobal(QPoint(0, self.view_modes.height() + 4)),
+                    problem,
+                    self.view_modes,
+                )
+            return False
+        if mode is not self._pdf_mode:
+            self._pdf_mode = mode
+            self._state.set_pdf_mode(mode)
+        self._apply_pdf_mode()
+        return True
+
+    @Slot()
+    def cycle_pdf_mode(self) -> bool:
+        """Ctrl/Cmd+\\: Notes only, Split, PDF only, and round again."""
+        if self.pdf_path() is None:
+            return False
+        return self.set_pdf_mode(next_mode(self._pdf_mode))
+
+    def _apply_pdf_mode(self) -> None:
+        """Show the note, the pane or both, as the effective mode says. The note is only
+        hidden, never rebuilt: its place, selection and edit session stay."""
+        mode = self.effective_pdf_mode()
+        show_note, show_pdf = mode is not PdfMode.PDF, mode is not PdfMode.NOTES
+        focus = QApplication.focusWidget()
+        focus_in_note = focus is not None and self.note_panel.isAncestorOf(focus)
+        focus_in_pane = self.pdf_pane.has_focus_inside()
+        note_was_shown = self.note_panel.isVisibleTo(self)
+        anchor = None
+        if note_was_shown and self._note is not None and not self._pending_scroll:
+            anchor = self.note_view.scroll_position()
+        if anchor is not None and not show_note:
+            self._hidden_anchor = anchor
+        self.pdf_pane.set_presets_visible(mode is PdfMode.SPLIT)
+        self.pdf_pane.setVisible(show_pdf)
+        self.note_panel.setVisible(show_note)
+        if mode is PdfMode.SPLIT:
+            self._apply_split_share(self._state.split_share())
+        self._show_mode_buttons()
+        self._set_enabled(self._note is not None and not self.is_empty())
+        if show_note and not note_was_shown:
+            kept, self._hidden_anchor = self._hidden_anchor, None
+            if kept is not None:
+                QTimer.singleShot(0, lambda: self.note_view.scroll_to(*kept))
+            if focus_in_pane and not show_pdf:
+                self.note_view.setFocus(Qt.FocusReason.TabFocusReason)
+        if show_pdf and not show_note and focus_in_note:
+            self.pdf_pane.focus_page()
+        self._show_go_button()
+
+    def _show_mode_buttons(self) -> None:
+        has_pdf = self.pdf_path() is not None
+        usable = self.pdf_usable()
+        problem = self.pdf_problem()
+        self.view_modes.setVisible(has_pdf)
+        mode = self.effective_pdf_mode()
+        for button_mode, _icon, text in MODE_BUTTONS:
+            button = self.mode_buttons[button_mode]
+            button.setEnabled(usable)
+            button.setChecked(button_mode is mode)
+            set_tip(button, "pdf_mode", problem or f"{text} ({{keys}} switches)")
+        self.view_modes.setToolTip(problem or "")
+        self.view_modes.setAccessibleDescription(problem or "")
+
+    def _open_pdf(self, note: Note, *, again: bool) -> None:
+        """A note opened: its PDF goes to the worker, and the pane to where this note's
+        PDF was left (or its first page with notes, the first time)."""
+        path = self.pdf_path()
+        self._pdf_pages.open(path)
+        if path is not None and not again:
+            if self._state.has_pdf_place(note.id):
+                place = self._state.pdf_place(note.id)
+            else:
+                place = PdfPlace(page=first_source_page(self._forest) or 1)
+            self.pdf_pane.set_place(place)
+        self._apply_pdf_mode()
+
+    @Slot()
+    def _on_pdf_failed(self) -> None:
+        self._apply_pdf_mode()
+
+    @Slot(int)
+    def _on_pdf_opened(self, _count: int) -> None:
+        self._show_go_button()
+
+    @Slot()
+    def _on_pdf_place_changed(self) -> None:
+        if self._note is not None and self.pdf_path() is not None:
+            self._state.set_pdf_place(self._note.id, self.pdf_pane.place)
+
+    @Slot(int)
+    def _on_sidebar_note(self, note_id: int) -> None:
+        """A note clicked in the sidebar. In PDF only, the pane goes to its first page
+        with notes, as a chapter's first ``source_page``."""
+        self.open_note(note_id)
+        if self.note_id != note_id or self.effective_pdf_mode() is not PdfMode.PDF:
+            return
+        page = first_source_page(self._forest)
+        if page is not None:
+            self.pdf_pane.show_page(page)
+
+    # Split's divider
+
+    def split_share(self) -> float:
+        """The note's share of Split's width, as laid out."""
+        sizes = self.splitter.sizes()
+        total = sum(sizes)
+        return sizes[0] / total if total > 0 and len(sizes) == 2 else self._state.split_share()
+
+    @Slot(float)
+    def set_split_share(self, share: float) -> None:
+        """A divider preset: Note wider, Half and half or PDF wider."""
+        self._state.set_split_share(share)
+        if self.effective_pdf_mode() is PdfMode.SPLIT:
+            self._apply_split_share(share)
+
+    def _apply_split_share(self, share: float) -> None:
+        share = clamp_share(share)
+        total = sum(self.splitter.sizes()) or 10_000
+        self.splitter.setSizes([round(total * share), round(total * (1 - share))])
+
+    @Slot(int, int)
+    def _on_divider_moved(self, _pos: int, _index: int) -> None:
+        if self.effective_pdf_mode() is PdfMode.SPLIT:
+            self._state.set_split_share(self.split_share())
+
+    # Go to selected, and Open in PDF viewer
+
+    def selected_source_page(self) -> int | None:
+        """The page of the first selected row (or the row in focus), or None."""
+        ids = self.selected_ids()
+        row = self.note_view.row(ids[0]) if ids else self.note_view.current_row
+        return row.page if row is not None else None
+
+    @Slot()
+    def _show_go_button(self) -> None:
+        page = self.selected_source_page() if self.note_shown() else None
+        usable = page is not None and self._pdf_pages.load is Load.READY
+        self.pdf_pane.set_go_enabled(usable, GO_TO_SELECTED_TIP if usable else NO_SOURCE_PAGE_TIP)
+
+    @Slot()
+    def go_to_selected(self) -> bool:
+        page = self.selected_source_page()
+        if page is None or not self.pdf_pane_shown():
+            return False
+        self.pdf_pane.show_page(page)
+        return True
+
+    @Slot()
+    def open_in_viewer(self) -> Path | None:
+        """Copy the kept PDF, read-only, to a temporary folder as ``<note title>.pdf`` and
+        open the copy in the system's PDF viewer. The library copy is never touched."""
+        note, path = self._note, self.pdf_path()
+        if note is None or path is None or not path.is_file():
+            return None
+        try:
+            copy = make_copy(path, note.title)
+        except OSError:
+            QToolTip.showText(
+                self.pdf_pane.more_button.mapToGlobal(QPoint(0, 40)),
+                COPY_FAILED_MESSAGE,
+                self.pdf_pane,
+            )
+            return None
+        self.url_opener(QUrl.fromLocalFile(str(copy)))
+        return copy
+
+    # Keys
+
+    def _key_guard(self, name: str) -> Callable[[], bool]:
+        """No shortcut runs under a pop-up; keys that change the note don't run while
+        the PDF pane has the focus."""
+        changes_note = name in NOTE_CHANGING_KEYS
+
+        def guard() -> bool:
+            if popup_open(self):
+                return False
+            return not (changes_note and self.pdf_pane.has_focus_inside())
+
+        return guard
+
+    def focusNextPrevChild(self, next: bool) -> bool:  # noqa: N802 (Qt name)
+        """In Split, Tab goes from the note to the PDF pane's page, and Shift+Tab from
+        the page back to the note."""
+        if self.effective_pdf_mode() is PdfMode.SPLIT and not popup_open(self):
+            focus = QApplication.focusWidget()
+            in_note = focus is not None and (
+                focus is self.note_view or self.note_view.isAncestorOf(focus)
+            )
+            if in_note and next:
+                self.pdf_pane.focus_page()
+                return True
+            if focus is self.pdf_pane.area and not next:
+                self.note_view.setFocus(Qt.FocusReason.BacktabFocusReason)
+                return True
+        return super().focusNextPrevChild(next)

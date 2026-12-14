@@ -43,13 +43,13 @@
 - [ ] 5.5 Test with a 200-page PDF; use model/view widgets or lazy loading if slow.
 - [ ] 5.6 Installers for macOS and Windows.
 - [ ] 5.7 README for users: install, quick start, screenshots, licence.
-- [ ] 5.8 Original PDF in the app: beside the note (Split) or across the reader (PDF only),
+- [x] 5.8 Original PDF in the app: beside the note (Split) or across the reader (PDF only),
       plus "Open in PDF viewer". *Check: every page can be reached, in reading and edit mode.*
 
 ## Later (not v1)
 OCR, PPTX/DOCX import, PDF export.
-PDF pane extras (after 5.8): continuous scrolling through all pages, and selecting and copying
-text from the original (pypdfium2 gives character boxes). Until then, 5.8's "Open in PDF viewer".
+PDF pane extras (after 5.8): selecting and copying text from the original (pypdfium2 gives
+character boxes). Until then, 5.8's "Open in PDF viewer". (Continuous scrolling was added to 5.8.)
 Flashcards (parent = question, children = answer; Ctrl/Cmd+Shift+F to flag a node).
 Version history, like Google Docs: see a note's past versions and restore one.
 - A version is a full copy of the note (title and node tree, with ids, style and

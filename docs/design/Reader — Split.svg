@@ -1,0 +1,72 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1440" height="900" viewBox="0 0 1440 900" font-family="Segoe UI, Inter, sans-serif">
+  <title>Task 5.8 wireframe: Split: the note beside its original PDF</title>
+  <rect width="1440" height="900" fill="#131618"/>
+  <rect width="60" height="900" fill="#1e2328"/>
+  <rect x="11" y="18" width="38" height="38" rx="10" fill="#f6e6c3"/>
+  <rect x="10" y="84" width="40" height="32" rx="16" fill="#1f3043"/>
+  <!-- Header: name, reading time, search, collapse/expand, the three view buttons, + and Edit -->
+  <text x="96" y="66" font-size="26" font-weight="700" fill="#e8eaed">General Notes</text>
+  <rect x="300" y="40" width="112" height="32" rx="16" fill="#2a3038"/>
+  <text x="356" y="61" font-size="14" fill="#bac1cb" text-anchor="middle">~25 min read</text>
+  <rect x="428" y="34" width="420" height="44" rx="22" fill="none" stroke="#39414d" stroke-width="2"/>
+  <text x="470" y="62" font-size="15" fill="#7d8590">Find block or keyword...</text>
+  <circle cx="886" cy="56" r="24" fill="#2a3038"/>
+  <circle cx="940" cy="56" r="24" fill="#2a3038"/>
+  <rect x="998" y="32" width="144" height="48" rx="24" fill="#2a3038"/>
+  <rect x="1004" y="38" width="40" height="40" rx="20" fill="none"/>
+  <rect x="1015" y="49" width="18" height="16" rx="2" fill="none" stroke="#e8eaed" stroke-width="1.8"/><path d="M1019 54h10M1019 58h10M1019 62h6" stroke="#e8eaed" stroke-width="1.6"/>
+  <rect x="1048" y="38" width="40" height="40" rx="20" fill="#1f3043"/>
+  <rect x="1059" y="49" width="18" height="16" rx="2" fill="none" stroke="#e8eaed" stroke-width="1.8"/><path d="M1068 49v16" stroke="#e8eaed" stroke-width="1.6"/>
+  <rect x="1092" y="38" width="40" height="40" rx="20" fill="none"/>
+  <path d="M1105 47h9l4 4v15h-13z" fill="none" stroke="#e8eaed" stroke-width="1.8"/>
+  <circle cx="1314" cy="56" r="24" fill="#a8c7fa"/>
+  <text x="1314" y="64" font-size="24" fill="#102642" text-anchor="middle">+</text>
+  <circle cx="1370" cy="56" r="24" fill="#2a3038"/>
+  <!-- Sidebar: the notes of the notebook -->
+  <rect x="88" y="104" width="260" height="772" rx="24" fill="#1e2328"/>
+  <text x="112" y="140" font-size="14" font-weight="600" fill="#bac1cb">GENERAL NOTES</text>
+  <rect x="104" y="160" width="228" height="44" rx="22" fill="#1f3043"/>
+  <text x="124" y="188" font-size="15" fill="#a8c7fa">Chapter4 Memory System</text>
+  <text x="124" y="236" font-size="15" fill="#e8eaed">Chapter5 Cache</text>
+  <!-- The note: reader or editor, edit toolbar included -->
+  <rect x="364" y="104" width="520" height="772" rx="24" fill="#1e2328"/>
+  <text x="396" y="160" font-size="26" font-weight="700" fill="#e8eaed">Chapter4 Memory System</text>
+  <rect x="396" y="190" width="456" height="150" rx="16" fill="#131618"/>
+  <text x="420" y="222" font-size="15" fill="#a8c7fa">Location</text>
+  <text x="420" y="252" font-size="15" fill="#e8eaed">Refers to whether memory is internal</text>
+  <text x="420" y="280" font-size="15" fill="#e8eaed">Internal memory is main memory</text>
+  <rect x="804" y="264" width="40" height="22" rx="11" fill="#2a3038"/>
+  <text x="824" y="280" font-size="12" fill="#bac1cb" text-anchor="middle">p. 14</text>
+  <text x="420" y="308" font-size="15" fill="#e8eaed">Cache is another form of internal memory</text>
+  <rect x="396" y="356" width="456" height="110" rx="16" fill="#131618"/>
+  <text x="420" y="388" font-size="15" fill="#a8c7fa">Capacity</text>
+  <!-- The divider: drag it, or ⋮ > Note wider / Half and half / PDF wider -->
+  <rect x="889" y="420" width="6" height="140" rx="3" fill="#39414d"/>
+  <!-- PDF pane: toolbar (wraps when narrow), the page on surface_sunken -->
+  <rect x="900" y="104" width="512" height="772" rx="24" fill="#1e2328"/>
+  <path d="M930 128l-6 6 6 6" stroke="#e8eaed" stroke-width="2" fill="none"/>
+  <text x="946" y="140" font-size="14" fill="#bac1cb">Page</text>
+  <rect x="984" y="120" width="48" height="28" rx="12" fill="none" stroke="#39414d" stroke-width="2"/>
+  <text x="1008" y="140" font-size="14" fill="#e8eaed" text-anchor="middle">14</text>
+  <text x="1040" y="140" font-size="14" fill="#bac1cb">of 52</text>
+  <path d="M1088 128l6 6-6 6" stroke="#e8eaed" stroke-width="2" fill="none"/>
+  <rect x="1114" y="118" width="34" height="34" rx="17" fill="#1f3043"/>
+  <text x="1131" y="140" font-size="11" fill="#e8eaed" text-anchor="middle">↔</text>
+  <text x="1166" y="140" font-size="11" fill="#e8eaed" text-anchor="middle">▯</text>
+  <text x="1200" y="140" font-size="16" fill="#e8eaed" text-anchor="middle">−</text>
+  <text x="1234" y="140" font-size="13" fill="#bac1cb" text-anchor="middle">110%</text>
+  <text x="1268" y="140" font-size="16" fill="#e8eaed" text-anchor="middle">+</text>
+  <rect x="1286" y="118" width="34" height="34" rx="17" fill="#1f3043"/>
+  <rect x="1296" y="124" width="14" height="9" rx="1.5" fill="none" stroke="#e8eaed" stroke-width="1.6"/>
+  <rect x="1296" y="137" width="14" height="9" rx="1.5" fill="none" stroke="#e8eaed" stroke-width="1.6"/>
+  <circle cx="1338" cy="135" r="8" fill="none" stroke="#e8eaed" stroke-width="1.8"/>
+  <circle cx="1338" cy="135" r="2" fill="#e8eaed"/>
+  <text x="1376" y="141" font-size="18" fill="#e8eaed" text-anchor="middle">⋮</text>
+  <rect x="916" y="168" width="480" height="692" rx="12" fill="#131618"/>
+  <rect x="940" y="192" width="432" height="324" fill="#f4f4f4"/>
+  <text x="970" y="240" font-size="22" font-weight="700" fill="#222">Memory hierarchy</text>
+  <path d="M970 270h312M970 296h272M970 322h292" stroke="#bbb" stroke-width="8"/>
+  <!-- Notes for the builder -->
+  <text x="924" y="556" font-size="13" fill="#7fd1ae">A page tag (p. 14) shows its page here. Tab: note ↔ page.</text>
+  <text x="924" y="576" font-size="13" fill="#7fd1ae">⋮: divider presets (Split only), Open in PDF viewer.</text>
+</svg>

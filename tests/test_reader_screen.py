@@ -75,7 +75,7 @@ def _theme(qapp: QApplication) -> Iterator[None]:
 def _reader(qtbot: QtBot, repo: Repository, folder: Path, settings: QSettings) -> ReaderScreen:
     reader = ReaderScreen(repo, folder, settings=settings)
     qtbot.addWidget(reader)
-    reader.resize(1200, 800)
+    reader.resize(1400, 800)  # the edit toolbar on one row, as before Split (5.8) let it wrap
     reader.show()
     qtbot.waitExposed(reader)
     return reader
@@ -486,6 +486,7 @@ def test_a_missing_pdf_shows_a_message(
     qtbot: QtBot, pdf_setup: tuple[Setup, dict[str, int]]
 ) -> None:
     setup, ids = pdf_setup
+    setup.reader.pdf_pages.close()  # the PDF pane's worker holds it open (task 5.8)
     (note_dir(setup.folder, ids["note"]) / "source.pdf").unlink()
     setup.reader.reload_note()
     popup = setup.reader.open_page(ids["Capacity"])

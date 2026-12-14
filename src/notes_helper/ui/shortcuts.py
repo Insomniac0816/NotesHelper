@@ -7,6 +7,9 @@ keys do. Task 5.3 reuses it for tooltips, the shortcuts overlay and the editing 
 Task 5.3 added Help (F1), Edit (Ctrl+E) and the typing keys of edit mode, which the
 inline editor handles itself (``widget``), so the editing guide can show them too.
 
+Task 5.8 added the Original PDF group: Ctrl+\\ steps through Notes only, Split and PDF
+only, and the PDF pane handles its own paging and zoom keys while it has the focus.
+
 Keys are written in Qt's portable form: "Ctrl" means Cmd on macOS. ``key_caps()`` gives the
 caps to show, with the platform's own names (Ctrl on Windows, ⌘ on macOS).
 
@@ -39,6 +42,7 @@ class Group(StrEnum):
     READING = "Reading"
     SEARCH = "Search"
     EDITING = "Editing"
+    PDF = "Original PDF"
 
 
 @dataclass(frozen=True)
@@ -121,6 +125,78 @@ SHORTCUTS: Final[tuple[Shortcut, ...]] = (
         "Previous match",
         "Jump back to the previous search result.",
         ("Shift+Return",),
+        widget=True,
+    ),
+    Shortcut(
+        "pdf_mode",
+        Group.PDF,
+        "Notes, Split or PDF",
+        "Step through Notes only, Split and PDF only, for a note with a PDF.",
+        ("Ctrl+\\",),
+    ),
+    Shortcut(
+        "pdf_focus",
+        Group.PDF,
+        "Note or PDF",
+        "In Split, move between the note and the PDF beside it.",
+        ("Tab", "Shift+Tab"),
+        widget=True,
+    ),
+    Shortcut(
+        "pdf_page_previous",
+        Group.PDF,
+        "Previous page",
+        "With the PDF in focus: the page before.",
+        ("Left", "PgUp"),
+        widget=True,
+    ),
+    Shortcut(
+        "pdf_page_next",
+        Group.PDF,
+        "Next page",
+        "With the PDF in focus: the page after.",
+        ("Right", "PgDown"),
+        widget=True,
+    ),
+    Shortcut(
+        "pdf_first_page",
+        Group.PDF,
+        "First page",
+        "With the PDF in focus: go to its first page.",
+        ("Home",),
+        widget=True,
+    ),
+    Shortcut(
+        "pdf_last_page",
+        Group.PDF,
+        "Last page",
+        "With the PDF in focus: go to its last page.",
+        ("End",),
+        widget=True,
+    ),
+    Shortcut(
+        "pdf_zoom_in",
+        Group.PDF,
+        "Zoom in",
+        "With the PDF in focus; Ctrl/Cmd+wheel zooms too.",
+        # Ctrl and the = key, or the + key: Shift+= on most layouts, or the keypad's.
+        ("Ctrl+=", "Ctrl++", "Ctrl+Shift++"),
+        widget=True,
+    ),
+    Shortcut(
+        "pdf_zoom_out",
+        Group.PDF,
+        "Zoom out",
+        "With the PDF in focus; Ctrl/Cmd+wheel zooms too.",
+        ("Ctrl+-",),
+        widget=True,
+    ),
+    Shortcut(
+        "pdf_fit_width",
+        Group.PDF,
+        "Fit width",
+        "With the PDF in focus: the page as wide as the pane.",
+        ("Ctrl+0",),
         widget=True,
     ),
     Shortcut(
@@ -411,9 +487,9 @@ def tip_keys(name: str, *, mac: bool | None = None) -> str:
 def shown_forms(item: Shortcut) -> list[str]:
     """The key combinations listed for ``item``: its first form, plus the other forms
     that are not just another way to type the same keys (Up and Down are both shown;
-    Ctrl+{ for Ctrl+Shift+[ is not)."""
+    Ctrl+{ for Ctrl+Shift+[ is not, nor Ctrl+Shift++ for Ctrl++)."""
     first, *others = keys(item.name)
-    rest = [k for k in others if "{" not in k and "}" not in k]
+    rest = [k for k in others if "{" not in k and "}" not in k and "Shift++" not in k]
     return [first, *rest]
 
 

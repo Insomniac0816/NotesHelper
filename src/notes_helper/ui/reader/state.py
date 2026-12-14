@@ -1,5 +1,6 @@
 """What the reader remembers between runs: view state kept in settings, never in the
-database. Collapsed nodes and the scroll position are kept per note.
+database. Collapsed nodes and the scroll position are kept per note, and so are the PDF
+pane's page and zoom (task 5.8); the PDF view mode and the split's divider are for the app.
 
 Without a ``QSettings`` (tests, or a window built without one) values live in memory.
 """
@@ -12,12 +13,22 @@ from typing import Final
 from PySide6.QtCore import QSettings, QStandardPaths
 
 from notes_helper.core.outline import decode_ids, encode_ids
+from notes_helper.ui.reader.pdf_place import (
+    HALF_AND_HALF,
+    PdfMode,
+    PdfPlace,
+    ScrollMode,
+    clamp_share,
+)
 
 TEXT_SIZE_SETTING: Final = "reader/text_size"  # pixels; set by the Settings screen (5.2)
 SIDEBAR_SETTING: Final = "reader/sidebar_open"
 DRAG_HANDLES_SETTING: Final = "editor/drag_handles"  # set by the Settings screen (5.2)
 SELECT_BLOCKS_SETTING: Final = "editor/select_blocks"  # set by the Settings screen (5.2)
 EXPORT_FOLDER_SETTING: Final = "export/folder"  # the last folder a note was exported to
+PDF_MODE_SETTING: Final = "reader/pdf_mode"  # task 5.8: Notes only, Split or PDF only
+SPLIT_SETTING: Final = "reader/pdf_split"  # the note's share of Split's width
+PDF_SCROLL_SETTING: Final = "reader/pdf_scroll"  # one page at a time, or Continuous
 DEFAULT_TEXT_SIZE: Final = 16
 MIN_TEXT_SIZE: Final = 11
 MAX_TEXT_SIZE: Final = 28
@@ -29,6 +40,10 @@ def collapsed_key(note_id: int) -> str:
 
 def scroll_key(note_id: int) -> str:
     return f"reader/scroll/{note_id}"
+
+
+def pdf_place_key(note_id: int) -> str:
+    return f"reader/pdf_place/{note_id}"
 
 
 def _as_bool(value: object, default: bool) -> bool:
@@ -90,6 +105,49 @@ class ReaderState:
         unless turned off)."""
         return _as_bool(self._get(SELECT_BLOCKS_SETTING), True)
 
+    # The original PDF (task 5.8)
+
+    def pdf_mode(self) -> PdfMode:
+        value = self._get(PDF_MODE_SETTING)
+        try:
+            return PdfMode(str(value)) if value is not None else PdfMode.NOTES
+        except ValueError:
+            return PdfMode.NOTES
+
+    def set_pdf_mode(self, mode: PdfMode) -> None:
+        self._set(PDF_MODE_SETTING, mode.value)
+
+    def pdf_scroll_mode(self) -> ScrollMode:
+        value = self._get(PDF_SCROLL_SETTING)
+        try:
+            return ScrollMode(str(value)) if value is not None else ScrollMode.SINGLE
+        except ValueError:
+            return ScrollMode.SINGLE
+
+    def set_pdf_scroll_mode(self, mode: ScrollMode) -> None:
+        self._set(PDF_SCROLL_SETTING, mode.value)
+
+    def split_share(self) -> float:
+        """The note's share of the width in Split (the divider's place)."""
+        value = self._get(SPLIT_SETTING)
+        try:
+            return clamp_share(float(str(value))) if value is not None else HALF_AND_HALF
+        except ValueError:
+            return HALF_AND_HALF
+
+    def set_split_share(self, share: float) -> None:
+        self._set(SPLIT_SETTING, f"{clamp_share(share):.4f}")
+
+    def pdf_place(self, note_id: int) -> PdfPlace:
+        """Where the PDF pane was left in the note's PDF: page and zoom."""
+        return PdfPlace.decode(self._get(pdf_place_key(note_id))) or PdfPlace()
+
+    def has_pdf_place(self, note_id: int) -> bool:
+        return PdfPlace.decode(self._get(pdf_place_key(note_id))) is not None
+
+    def set_pdf_place(self, note_id: int, place: PdfPlace) -> None:
+        self._set(pdf_place_key(note_id), place.encode())
+
     # Per note
 
     def collapsed(self, note_id: int) -> set[int]:
@@ -123,6 +181,7 @@ class ReaderState:
         """Drop everything kept for a deleted note."""
         self._remove(collapsed_key(note_id))
         self._remove(scroll_key(note_id))
+        self._remove(pdf_place_key(note_id))
 
     # Export
 

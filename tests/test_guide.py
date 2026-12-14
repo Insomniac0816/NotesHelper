@@ -164,3 +164,16 @@ def test_a_failure_leaves_no_half_made_notebook(monkeypatch: pytest.MonkeyPatch)
     with pytest.raises(RuntimeError):
         create_guide_notebook(repo, guide_notes(_keys, _caps))
     assert repo.list_notebooks() == []
+
+
+def test_the_guide_warns_that_imports_need_checking() -> None:
+    notes = {n.title: n for n in guide_notes(lambda name: name, lambda text: text)}
+
+    def text(title: str) -> str:
+        return " ".join(_texts(notes[title].nodes))
+
+    welcome = text("Welcome")
+    assert "not always accurate" in welcome and "adjust and edit" in welcome
+    assert "pdf_mode" in welcome  # the keys to show the PDF beside the note
+    imported = text("Import a lecture PDF")
+    assert "not always accurate" in imported and "manual adjustment and editing" in imported

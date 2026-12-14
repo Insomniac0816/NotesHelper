@@ -19,6 +19,7 @@ from notes_helper.ui.help.guide_notebook import reset_guide
 from notes_helper.ui.library.import_screen import ImportScreen
 from notes_helper.ui.library.notebooks_screen import NotebooksScreen
 from notes_helper.ui.main_window import APP_TITLE, MainWindow
+from notes_helper.ui.reader.pdf_copy import remove_old_copies
 from notes_helper.ui.settings.store import AppSettings, keep_local_values, local_values
 from notes_helper.ui.themed import apply_theme
 
@@ -77,6 +78,7 @@ def run(argv: Sequence[str] | None = None) -> int:
     try:
         repo = Repository(conn)
         remove_leftovers(repo, folder)  # folders a failed delete or import left behind
+        remove_old_copies()  # Open in PDF viewer's copies from earlier runs (task 5.8)
         # Settings live in the data folder with the library, so a backup holds both.
         settings = QSettings(str(folder / SETTINGS_NAME), QSettings.Format.IniFormat)
         prefs = AppSettings(settings)
