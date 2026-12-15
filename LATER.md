@@ -22,12 +22,14 @@ how many) are in the set. Cycle shows a new image from the set each time the Hom
 like a shuffle bag: every image once in random order before any repeats. Slideshow changes image
 while Home is open; choosing it reveals a speed setting (time before the next image). Respect the
 Play animations setting. New keys under `wallpaper/home/` in `ui/settings/store.py`; Reset to
-defaults returns to Default. Details to plan later.
+defaults returns to Default. Export the new settings to `docs/design/tokens.json` (see
+"Settings and theme out of Qt"). Details to plan later.
 
 **Theme presets:** named colour themes beyond Dark/Light/System (e.g. Sepia, High contrast, a few
 accent variants), each a set of theme-token values that builds the QSS. Picked in Settings >
 Appearance and in the Home appearance popover (below). Per-panel and per-card colours from UI
-polish override the preset. Details to plan later.
+polish override the preset. Export the new settings and presets to `docs/design/tokens.json`
+(see "Settings and theme out of Qt"). Details to plan later.
 
 **Appearance shortcut on Home:** a brush icon in a corner of the Home / Notebooks screen opening an
 appearance popover with theme presets and the wallpaper rotation set (above), so the look can be
@@ -42,7 +44,8 @@ customisation (colour, opacity up to a limit) and a colour per notebook card.
 **PDF pane extras** (after 5.8): selecting and copying text from the original (pypdfium2 gives
 character boxes). Until then, 5.8's "Open in PDF viewer". (Continuous scrolling was added to 5.8.)
 
-**Bookmarks.** Details to plan later (what gets bookmarked, where the list lives).
+**Bookmarks.** Details to plan later (what gets bookmarked, where the list lives). Update
+`docs/data-format.md`.
 
 **OCR** for scanned PDFs (new dependency: ask first).
 
@@ -63,22 +66,27 @@ keep per-card stability, difficulty and lapses with the `fsrs` library (MIT; ask
 adding). Cards and the review log go in SQLite (numbered migration) and point at the node id;
 plan what a card does when its node is deleted, undone or restored from version history.
 Drill a notebook, a note or one branch, and jump from a missed card to focus mode on it. The
-review screen is built here.
+review screen is built here. Update `docs/data-format.md`. Review history must merge between
+devices: two devices can each review the same card, and the rule for which review wins is decided
+in the sync work, not afterwards.
 
 **Links between notes and backlinks.** `[[…]]` stored as an inline mark holding the target
 node id, so the link text follows the target's title. A collapsible backlinks list shows where
 a heading is referenced; a link whose target is deleted shows as broken. Markdown export writes
-the link as plain text (Markdown cannot hold node ids).
+the link as plain text (Markdown cannot hold node ids). Update `docs/data-format.md`.
 
 **Drawing annotations** with a pen tablet or the mouse (Qt `QTabletEvent` gives pressure, tilt and
 eraser). Details to plan later; options: a `drawing` node type, ink on image nodes, or an ink
 layer over PDF pages. Strokes go in SQLite (numbered migration), export as an image. Freehand
-drawing needs an exception to the "every drag has a keyboard equivalent" rule.
+drawing needs an exception to the "every drag has a keyboard equivalent" rule. Update
+`docs/data-format.md`.
 
 **Notes side by side or in tabs.** When notes are side by side, turn off the split view of note
 and original PDF. Details to plan later.
 
-**Sync groundwork** (for syncing with a tablet or iPad app later; useful on its own). Sync
+**Sync groundwork** (for syncing with a phone or tablet app later; useful on its own). Do this
+before flashcards, links, drawing and bookmarks, so their new tables get UUIDs from the start.
+Every new feature's edits must also be written to the change log, or they won't sync. Sync
 sends changes, never the whole `.db` file. In build order:
 1. Migration: a UUID on each notebook, note and node (SQLite row ids clash between devices),
    and fractional sibling positions (keys that sort between neighbours, so an insert changes
@@ -86,12 +94,31 @@ sends changes, never the whole `.db` file. In build order:
 2. Change log: every command (edit, move, restyle, delete, undo) also writes
    `op_id, device_id, hybrid logical clock timestamp, target_uuid, kind, payload`. Undo writes
    a new reversing change, so it syncs like any edit.
-3. Merge engine, tested between two desktop databases in pytest, with no network yet. Text,
+3. Merge engine, tested between two desktop databases in pytest, with no network. Text,
    style and caption: the latest edit wins, per field. Deletes keep a marker (tombstone). Moves
    apply in timestamp order and skip any move under the node's own descendant. Maybe keep the
    losing text of a conflict as a flagged, restorable copy. PDFs and images are stored under a
    hash of their content and copied only when missing. Build it in-house, not with cr-sqlite
    (MIT licence, young; ask first if reconsidered).
+
+Preparing for the mobile port (all small):
+
+**Data format document.** Write `docs/data-format.md` covering the tables and columns (including
+the UUIDs), the position format, the backup zip layout and the `settings.ini` keys. Add a test
+that fails when a table or column is missing from it. Do this right after step 1 of the sync
+groundwork (that step changes the schema), then add a few lines whenever a feature adds a table.
+
+**Test vectors.** Export the tree operations, undo and redo, search, `initials()` and Markdown
+export as JSON files in `fixtures/vectors/`, and add a test that fails if they're out of date, so
+the mobile app can check it behaves the same. Do this after step 3 of the sync groundwork, so the
+vectors use the final ids.
+
+**Settings and theme out of Qt.** Move the settings definitions (key, default, valid range) into a
+Qt-free module, and export the theme tokens, size and colour names, shortcuts and icon names as
+`docs/design/tokens.json`. Do this before theme presets, since presets add more of both.
+
+**Layering test for `db/`.** `tests/test_layering.py` checks `core/` and `importer/` but not
+`db/`. Add `db/`, and check that none of the three imports `notes_helper.ui`. A few minutes.
 
 ## Low priority
 
@@ -105,16 +132,21 @@ others), separate from the Reader. Build it once a second tool needs it.
 directed edges across notes; clicking a node previews its branch or opens it in focus mode.
 Try generating it from note links first. Every drag needs a keyboard equivalent.
 
-**Sync transports and the mobile app** (after the sync groundwork). Needs a CLAUDE.md change to
-the "no network calls" rule, e.g. "network use only for sync with paired devices on the local
-network, or through a folder the student chooses". No accounts or servers.
+**Sync transports and the mobile app** (after the sync groundwork). Keep the "no network calls,
+accounts or telemetry" rule: the app itself never opens a network connection. Sync only reads and
+writes files; moving them between devices is left to tools the student already uses.
 - Folder transport: each device appends its own `sync/<device_id>/<n>.log` in a folder the
-  student picks (iCloud Drive, OneDrive, Dropbox) and only reads the others' files. Optionally
-  encrypt with a key shared at pairing.
-- Wi-Fi transport: the laptop shows a QR code (address and public key); the tablet scans it
-  once, then the devices find each other with mDNS/Bonjour and sync over TLS with the key pinned.
-  Pairings are listed and revocable in Settings.
-- Mobile app (Flutter for iPad and Android tablets; PySide6 has no supported iOS build). Version
-  1 is a companion: read, search, edit, reorder and sync; PDFs are imported on the laptop. It
-  uses the documented SQLite schema and the exported theme tokens.
-- PDF import on the tablet, checked against `fixtures/`.
+  student picks (iCloud Drive, OneDrive, Dropbox, a USB stick) and only reads the others' files.
+  The folder's own client does any transfer, not this app. Optionally encrypt with a key shared
+  at pairing (shown as a QR code or a short code typed on the other device; no network).
+- Sync file by hand: export a sync file and import it on the other device (AirDrop, Nearby
+  Share, USB, e-mail to self), for students with no shared folder.
+- No Wi-Fi transport, accounts or servers. Revisit only if the student asks for direct
+  device-to-device sync; that would need the CLAUDE.md rule changed first.
+- Mobile app (Flutter for iPhone, iPad, and Android phones and tablets; PySide6 has no
+  supported iOS build). Version 1 is a companion: read, search, edit, reorder and sync; PDFs
+  are imported on the laptop. It uses the documented SQLite schema and the exported theme
+  tokens, and follows the same offline rule.
+- PDF import on the phone or tablet, checked against `fixtures/`.
+
+Details of transports, pairing and the mobile app to plan later.
