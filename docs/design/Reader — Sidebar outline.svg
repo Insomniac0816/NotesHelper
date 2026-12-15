@@ -64,7 +64,7 @@
   <!-- Keys and actions -->
   <text x="108" y="790" font-size="12" fill="#7d8590">Click or Enter: go to section</text>
   <text x="108" y="808" font-size="12" fill="#7d8590">↑ ↓ move · → ← fold · Esc: back to note</text>
-  <text x="108" y="826" font-size="12" fill="#7d8590">Right-click / Menu key: Go to, Focus on section</text>
+  <text x="108" y="826" font-size="12" fill="#7d8590">Right-click / Menu key: Focus on section</text>
   <text x="108" y="844" font-size="12" fill="#7d8590">Alt+Right: focus mode · Ctrl+Shift+O: outline</text>
 
   <!-- The ⋮ menu, open: Outline is ticked (accent) while the open note's outline is on.

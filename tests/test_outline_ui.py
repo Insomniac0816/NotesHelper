@@ -25,7 +25,7 @@ from notes_helper.ui import shortcuts
 from notes_helper.ui.reader.note_view import FOCUS_ON_TEXT
 from notes_helper.ui.reader.pdf_place import PdfMode
 from notes_helper.ui.reader.reader_screen import HOIST_KEYS, OUTLINE_KEYS, STEP_OUT_KEYS
-from notes_helper.ui.reader.sidebar_outline import FOCUS_TEXT, GO_TEXT, SidebarOutline
+from notes_helper.ui.reader.sidebar_outline import FOCUS_TEXT, SidebarOutline
 from notes_helper.ui.theme import DARK
 from test_original_pdf import _kept_pdf, _ready
 from test_reader_screen import Setup, _lecture, _open, _reader
@@ -344,7 +344,7 @@ def test_the_outline_and_the_row_menu_use_the_same_words() -> None:
     assert FOCUS_TEXT == FOCUS_ON_TEXT == "Focus on section"
 
 
-def test_an_entrys_menu_goes_there_or_focuses_on_it(setup: Setup) -> None:
+def test_an_entrys_menu_holds_focus_on_section_alone(setup: Setup) -> None:
     ids = _start(setup)
     panel = _outline(setup)
     item = panel.item(ids[HEADING])
@@ -358,12 +358,11 @@ def test_an_entrys_menu_goes_there_or_focuses_on_it(setup: Setup) -> None:
     )
     menu = panel.menu
     assert menu is not None
-    actions = {a.text(): a for a in menu.actions()}
-    assert set(actions) == {GO_TEXT, FOCUS_TEXT}
+    (focus,) = menu.actions()  # going there is a plain click: the menu only focuses
+    assert focus.text() == FOCUS_TEXT
     menu.close()
-    actions[FOCUS_TEXT].trigger()
+    focus.trigger()
     assert setup.reader.note_view.hoist == ids[HEADING]
-    actions[GO_TEXT].trigger()
     assert _focused_row_id(setup) == ids[HEADING]
 
 
@@ -376,8 +375,8 @@ def test_focus_on_section_waits_while_a_version_is_on_show(setup: Setup) -> None
     assert reader.view_version(version.id)
     panel = _outline(setup)
     menu = panel.open_menu(ids[HEADING], QPoint(0, 0))
-    actions = {a.text(): a for a in menu.actions()}
-    assert not actions[FOCUS_TEXT].isEnabled() and actions[GO_TEXT].isEnabled()
+    (focus,) = menu.actions()
+    assert not focus.isEnabled()
     menu.close()
     assert not reader.focus_on_section(ids[HEADING])
     reader.view_current()

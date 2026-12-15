@@ -4,9 +4,10 @@ chapters and headings, folding out in the sidebar under the note's title.
 Each entry can be expanded or collapsed (the chevron, or Right / Left). Thin connector
 lines in the theme's border colour show the nesting, as in a file tree. Clicking an entry,
 or Enter on it, asks the reader to jump there (``jump_requested``). Its context menu (a
-right-click, the Menu key or Shift+F10) also offers "Focus on section", focus mode on it
-(``focus_requested``). Escape hands the keyboard back to the note (``escape_pressed``).
-The section the note is read at is drawn in the accent colour (``set_in_view``).
+right-click, the Menu key or Shift+F10) holds "Focus on section" alone: focus mode on it
+(``focus_requested``). Going there is a plain click, so the menu does not repeat it.
+Escape hands the keyboard back to the note (``escape_pressed``). The section the note is
+read at is drawn in the accent colour (``set_in_view``).
 
 The list is as tall as its entries: the sidebar's own scroll bar scrolls it with the
 notes. What is expanded is view state for this run only: a rebuilt list keeps it by id.
@@ -35,7 +36,6 @@ from notes_helper.ui.theme import current_tokens
 from notes_helper.ui.themed import theme_signal
 
 EMPTY_TEXT: Final = "No chapters or headings yet."
-GO_TEXT: Final = "Go to section"
 FOCUS_TEXT: Final = "Focus on section"
 INDENT: Final = 18  # one level of the tree; the connector lines sit in its middle
 CHEVRON: Final = 4  # half the chevron's size; the lines stop this far from its centre
@@ -371,12 +371,9 @@ class SidebarOutline(QFrame):
         self._focus_allowed = allowed
 
     def open_menu(self, node_id: int, point: QPoint) -> QMenu:
-        """The entry's menu: Go to section, Focus on section."""
+        """The entry's menu: Focus on section (a click already goes there)."""
         menu = QMenu(self)
         menu.setObjectName("outlineMenu")
-        go = menu.addAction(GO_TEXT)
-        go.setObjectName("goToSection")
-        go.triggered.connect(lambda: self.jump_requested.emit(node_id))
         focus = menu.addAction(FOCUS_TEXT)
         focus.setObjectName("focusOnSection")
         focus.setEnabled(self._focus_allowed)

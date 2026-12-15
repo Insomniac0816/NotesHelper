@@ -94,3 +94,20 @@ def test_section_at_before_any_section_is_none() -> None:
     forest = Tree([_node(1, None, 0, B, "Intro"), _node(2, None, 1, C, "Chapter")]).to_forest()
     assert section_at(forest, 1) is None
     assert section_at(forest, 2) == 2
+
+
+def test_headings_inside_headings_show_at_any_depth() -> None:
+    # 2 > 2.1 > (2.1.1, 2.1.2 > 2.1.2.1), 2.2 > 2.2.1: every level, as nested.
+    forest = Tree(
+        [
+            _node(1, None, 0, C, "2 Databases"),
+            _node(2, 1, 0, H, "2.1 Keys"),
+            _node(3, 2, 0, H, "2.1.1 Primary"),
+            _node(4, 3, 0, L, "Unique per row"),
+            _node(5, 2, 1, H, "2.1.2 Foreign"),
+            _node(6, 5, 0, H, "2.1.2.1 Cascades"),
+            _node(7, 1, 1, H, "2.2 Forms"),
+            _node(8, 7, 0, H, "2.2.1 First normal form"),
+        ]
+    ).to_forest()
+    assert _shape(sections(forest)) == [(1, [(2, [3, (5, [6])]), (7, [8])])]

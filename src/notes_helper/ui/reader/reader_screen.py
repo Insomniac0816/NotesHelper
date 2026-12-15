@@ -102,8 +102,8 @@ tree as it is edited, and draws the section at the top of the page in the accent
 Clicking an entry, or Enter on it, scrolls the note there (out of focus mode if it hides
 it, opening collapsed nodes above it) and puts the focus on its row. In PDF only, an entry
 with a ``source_page`` turns the pane to that page instead; one the student wrote shows
-Split, to scroll the note. "Focus on section" (an entry's menu, or Alt+Right in the
-outline) puts focus mode on it. Escape in the outline goes back to the note.
+Split, to scroll the note. "Focus on section" (an entry's right-click menu, or
+Alt+Right in the outline) puts focus mode on it. Escape in the outline goes back to the note.
 """
 
 from __future__ import annotations
