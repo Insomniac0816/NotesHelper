@@ -1,4 +1,10 @@
-"""A layout that places fixed-size items left to right and wraps them onto new rows."""
+"""A layout that places items left to right and wraps them onto new rows.
+
+Items keep their size hint, unless the layout is given ``item_width=(least, most)``: then
+every item gets the same width, between the two, so that as many fit on a row as can at
+``least`` and they share the row's spare width (the Notebooks grid, so four cards fit
+where three full-size ones would leave a gap). Their height stays their size hint's.
+"""
 
 from __future__ import annotations
 
@@ -7,10 +13,17 @@ from PySide6.QtWidgets import QLayout, QLayoutItem, QWidget
 
 
 class FlowLayout(QLayout):
-    def __init__(self, parent: QWidget | None = None, spacing: int = 20) -> None:
+    def __init__(
+        self,
+        parent: QWidget | None = None,
+        spacing: int = 20,
+        *,
+        item_width: tuple[int, int] | None = None,
+    ) -> None:
         super().__init__(parent)
         self._items: list[QLayoutItem] = []
         self._spacing = spacing
+        self._item_width = item_width
         self.setContentsMargins(QMargins(0, 0, 0, 0))
 
     def addItem(self, item: QLayoutItem) -> None:  # noqa: N802 (Qt name)
@@ -45,6 +58,8 @@ class FlowLayout(QLayout):
         size = QSize()
         for item in self._items:
             size = size.expandedTo(item.minimumSize())
+        if self._item_width is not None and self._items:
+            size.setWidth(self._item_width[0])
         margins = self.contentsMargins()
         return size + QSize(margins.left() + margins.right(), margins.top() + margins.bottom())
 
@@ -52,19 +67,36 @@ class FlowLayout(QLayout):
         """How many items fit on one row of ``width`` (at least one)."""
         if not self._items:
             return 1
-        item = self._items[0].sizeHint().width()
+        if self._item_width is not None:
+            item = self._item_width[0]
+        else:
+            item = self._items[0].sizeHint().width()
         margins = self.contentsMargins()
         room = width - margins.left() - margins.right()
         return max(1, (room + self._spacing) // (item + self._spacing))
+
+    def item_width_for(self, width: int) -> int | None:
+        """The width every item gets on rows of ``width`` (with ``item_width`` set), else
+        None: items keep their own."""
+        if self._item_width is None:
+            return None
+        least, most = self._item_width
+        margins = self.contentsMargins()
+        room = width - margins.left() - margins.right()
+        count = self.columns(width)
+        return max(least, min(most, (room - (count - 1) * self._spacing) // count))
 
     def _place(self, rect: QRect, *, move: bool) -> int:
         margins = self.contentsMargins()
         area = rect.adjusted(margins.left(), margins.top(), -margins.right(), -margins.bottom())
         x, y, row_height = area.x(), area.y(), 0
+        shared = self.item_width_for(rect.width())
         for item in self._items:
             if item.isEmpty():
                 continue
             hint = item.sizeHint()
+            if shared is not None:
+                hint.setWidth(shared)
             if x > area.x() and x + hint.width() > area.right() + 1:
                 x = area.x()
                 y += row_height + self._spacing

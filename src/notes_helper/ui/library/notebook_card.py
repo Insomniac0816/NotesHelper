@@ -41,8 +41,9 @@ from notes_helper.ui.more_menu import MenuAction, MoreMenu
 from notes_helper.ui.theme import current_tokens
 from notes_helper.ui.themed import set_icon
 
-CARD_SIZE: Final = QSize(334, 452)
-COVER_AREA: Final = QSize(CARD_SIZE.width() - 48, 278)  # the cover inside the card
+CARD_SIZE: Final = QSize(334, 452)  # the full size; the grid narrows a card to fit four
+CARD_MIN_WIDTH: Final = 280  # the narrowest the grid makes a card (see NotebooksScreen)
+COVER_AREA: Final = QSize(CARD_SIZE.width() - 48, 278)  # the cover inside a full-size card
 COVER_RADIUS: Final = 16.0
 BADGE_SIZE: Final = 52
 
@@ -198,7 +199,11 @@ class NotebookCard(QFrame):
     ) -> None:
         super().__init__(parent)
         self.setProperty("role", "notebookCard")
-        self.setFixedSize(CARD_SIZE)
+        # The height is fixed; the Notebooks grid sets the width, CARD_MIN_WIDTH to full.
+        self.setFixedHeight(CARD_SIZE.height())
+        self.setMinimumWidth(CARD_MIN_WIDTH)
+        self.setMaximumWidth(CARD_SIZE.width())
+        self.resize(CARD_SIZE)
         self.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
         self.setCursor(Qt.CursorShape.PointingHandCursor)
         self._summary = summary
@@ -206,7 +211,7 @@ class NotebookCard(QFrame):
         self._pressed = False
 
         self.cover = CoverView(covers_dir)
-        self.cover.setFixedSize(COVER_AREA)
+        self.cover.setFixedHeight(COVER_AREA.height())  # as wide as the card allows
         self.name_label = ElidedLabel()
         self.name_label.setProperty("role", "cardTitle")
         self.menu_button = QToolButton()

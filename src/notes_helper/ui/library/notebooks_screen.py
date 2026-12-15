@@ -47,6 +47,8 @@ from notes_helper.ui.flow_layout import FlowLayout
 from notes_helper.ui.library.cover_dialog import ChangeCoverPopup
 from notes_helper.ui.library.cover_gallery import CoverGallery
 from notes_helper.ui.library.notebook_card import (
+    CARD_MIN_WIDTH,
+    CARD_SIZE,
     CHANGE_COVER,
     DELETE,
     DUPLICATE,
@@ -175,7 +177,10 @@ class NotebooksScreen(QWidget):
         self.no_match_row.hide()
         self._grid_host = QWidget()
         self._grid_host.setObjectName("notebookGrid")
-        self._flow = FlowLayout(self._grid_host, spacing=20)
+        # Cards narrow from full size to fit one more on a row (four at the mockup's width).
+        self._flow = FlowLayout(
+            self._grid_host, spacing=20, item_width=(CARD_MIN_WIDTH, CARD_SIZE.width())
+        )
         self.intro_box = self._build_intro()
         content = QWidget()
         content.setObjectName("notebookGridContent")
