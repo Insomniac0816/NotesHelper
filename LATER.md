@@ -41,19 +41,74 @@ customisation (colour, opacity up to a limit) and a colour per notebook card.
 
 **Multi-file import.**
 
-**PDF pane extras** (after 5.8): selecting and copying text from the original (pypdfium2 gives
-character boxes). Until then, 5.8's "Open in PDF viewer". (Continuous scrolling was added to 5.8.)
+**PDF pane extras: crop tool** (after 5.8). A crop mode in the original PDF pane: drag a
+rectangle on a page (with a keyboard or button equivalent), then pick what to do with it.
+Until then, 5.8's "Open in PDF viewer". (Continuous scrolling was added to 5.8.)
+1. **Insert as cropped image** (no new dependency). Render just that box with pypdfium2 at 2x
+   to 3x zoom into a PNG, so diagrams, schematics and formulas stay sharp, and insert it
+   through the 6.5 picture paste path (`PastedPictures` in `core/toolbar.py`) with
+   `source_page` set. One undo step.
+2. **Extract text in box** (no new dependency). Keep the characters whose pypdfium2 boxes
+   (`PdfTextPage`) fall inside the rectangle and insert them as lines with `source_page` set.
+   Works on tables, side-by-side columns and callouts, where normal text selection runs
+   across both columns. Apply the import rules: skip invisible text and text covered by an
+   image drawn on top.
+3. **Text from a picture** (scanned pages, or a box with no text layer): needs OCR, so it
+   waits for the **OCR** item below. Until then, a box with no text offers only option 1
+   and says why.
+
+Edge cases (each one gets a test):
+- **No text in the box** (empty area, or only a picture): check before offering the actions.
+  Disable "Extract text" with a tooltip saying the box has no selectable text (after OCR:
+  offer option 3 instead). Never insert an empty line.
+- **Only hidden text** (invisible, or under an image on top): treat as no text, same message.
+- **Box cuts through characters or words:** keep a character when most of its box (its
+  centre) is inside, so the result does not depend on a pixel either way.
+- **Mixed text and picture:** extract only the text; the student can crop again as an image.
+- **Tiny box** (a click or a few pixels): ignore it and stay in crop mode, nothing inserted.
+- **Box off the page or across two pages** (continuous scroll): clip to the page where the
+  drag started.
+- **Huge image** (whole page at 3x): cap the pixel size so the PNG stays reasonable.
+- **Rotated page:** map the box through the page rotation before reading characters.
+- **Reading order:** follow the PDF's text order (top to bottom within a column). For a box
+  spanning two columns, decide when planning whether to keep that order or sort by position.
+- **No PDF** (blank note) or original missing: the crop tool is not offered.
+- **Not in edit mode:** inserting enters edit mode first (or the action is disabled; decide
+  when planning), and focus ends on the inserted row.
 
 **Bookmarks.** Details to plan later (what gets bookmarked, where the list lives). Update
 `docs/data-format.md`.
 
-**OCR** for scanned PDFs (new dependency: ask first).
+**OCR** for scanned PDFs and the crop tool's option 3 (new dependency: ask first). Fully
+offline on CPU, English and Chinese, no PyTorch in the PyInstaller build. Candidates:
+RapidOCR (`rapidocr_onnxruntime`, Apache-2.0) or Tesseract (Apache-2.0, but an external
+binary to bundle). Check licences and installer size before choosing.
 
 **PPTX/DOCX import.**
 
 **PDF export.**
 
 ## Medium priority
+
+**Fonts per language** (after 6.11). Let students choose how each language in their notes
+looks from Settings, without touching code. Under 6.11's note font, a short list "Font for
+other languages": each entry is a writing system (Chinese, Japanese, Korean, Arabic,
+Cyrillic, ...) and a font, with Add and Remove (default: empty, the system's choice). Rows
+then get `setFamilies([note_font, *language_fonts])`, so each character draws in the font for
+its language, even within one sentence. Qt already falls back per character on its own
+(Chinese in Segoe UI shows in Microsoft YaHei on Windows), so this is about *which* font, not
+about text showing at all. For each language, list only fonts that hold it (`QFontDatabase`
+writing systems), and skip a font that is not installed, as 6.11's `resolve_family` does.
+Show a sample line in each language so the choice is visible before saving. Put it in
+`settings.ini` and the 5.4 backup. No font per selection: two fonts for one language inside a
+note is rare, and it would clutter the Format menu and not survive Markdown export.
+
+**Font per notebook** (after fonts per language). An optional font for a whole
+notebook, set from its ⋮ menu (empty: use the Settings font). Per notebook, not per note: a
+notebook is a subject, and a Mandarin course wants the same font in every chapter. Needs a
+numbered migration (a nullable column on `notebooks`), an entry in `docs/data-format.md`, and
+a fallback when the font is not installed on this computer (a restored backup on another
+machine). Markdown export drops it.
 
 **Cover initials for numbered names:** `initials()` in `core/library.py` takes the first letters
 of the first two words, so "Programming II" gives "PI", the same as "Physics I". Skip a
