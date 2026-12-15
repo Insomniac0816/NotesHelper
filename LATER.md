@@ -24,6 +24,11 @@ while Home is open; choosing it reveals a speed setting (time before the next im
 Play animations setting. New keys under `wallpaper/home/` in `ui/settings/store.py`; Reset to
 defaults returns to Default. Details to plan later.
 
+**Theme presets:** named colour themes beyond Dark/Light/System (e.g. Sepia, High contrast, a few
+accent variants), each a set of theme-token values that builds the QSS. Picked in Settings >
+Appearance and in the Home appearance popover (below). Per-panel and per-card colours from UI
+polish override the preset. Details to plan later.
+
 **Appearance shortcut on Home:** a brush icon in a corner of the Home / Notebooks screen opening an
 appearance popover with theme presets and the wallpaper rotation set (above), so the look can be
 changed without going to Settings. Details to plan later.
