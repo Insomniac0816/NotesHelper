@@ -134,6 +134,20 @@ def test_required_qt_plugins_are_in_the_build_environment() -> None:
         ("PySide6/Qt/plugins/imageformats/libqpdf.dylib", False),
         ("PySide6/Qt/lib/QtPdf.framework/Versions/A/QtPdf", False),
         ("PySide6/Qt/lib/QtGui.framework/Versions/A/QtGui", True),
+        # QML helpers and the virtual keyboard need QML and Qt Quick, which are left out
+        ("PySide6/Qt6QmlMeta.dll", False),
+        ("PySide6/Qt6QmlModels.dll", False),
+        ("PySide6/Qt6QmlWorkerScript.dll", False),
+        ("PySide6/Qt6VirtualKeyboard.dll", False),
+        ("PySide6/plugins/platforminputcontexts/qtvirtualkeyboardplugin.dll", False),
+        ("PySide6/Qt/lib/QtQmlModels.framework/Versions/A/QtQmlModels", False),
+        ("PySide6/Qt/plugins/platforminputcontexts/libqtvirtualkeyboardplugin.dylib", False),
+        # kept: the rest of Qt the app uses
+        ("PySide6/Qt6Widgets.dll", True),
+        ("PySide6/Qt6Network.dll", True),  # one running copy (task 5.10)
+        ("PySide6/Qt6Svg.dll", True),
+        ("PySide6/plugins/platforms/qwindows.dll", True),
+        ("PySide6/Qt/plugins/platforms/libqcocoa.dylib", True),
     ],
 )
 def test_unused_qt_parts_are_dropped(dest: str, kept: bool) -> None:

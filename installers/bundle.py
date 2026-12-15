@@ -14,7 +14,9 @@ Bundled, beyond what PyInstaller finds by following imports:
 - The ``notes-helper`` package metadata, so Settings > About shows the real version.
 
 Left out: optional pypdfium2 extras (Pillow, NumPy), the dev tools, and Qt parts the app does
-not use (Qt Quick, QML, Qt PDF and the PDF picture plugin, the software OpenGL fallback).
+not use (Qt Quick, QML, Qt PDF and the PDF picture plugin, the virtual keyboard, the software
+OpenGL fallback). The QML helper libraries and the virtual keyboard came in with Qt's hooks but
+need Qt Quick and QML, which are left out, so they could never load.
 """
 
 from __future__ import annotations
@@ -57,8 +59,20 @@ EXCLUDES = [
     "PySide6.QtWebEngineWidgets",
 ]
 
-# Files with these name stems are dropped from the bundle even if a Qt hook collects them.
-UNWANTED_BINARIES = ("qpdf", "Qt6Pdf", "QtPdf", "Qt6Qml", "QtQml", "Qt6Quick", "QtQuick")
+# Files whose names start with these are dropped from the bundle even if a Qt hook collects
+# them: Qt6Qml covers Qt6QmlMeta, Qt6QmlModels and Qt6QmlWorkerScript too.
+UNWANTED_BINARIES = (
+    "qpdf",
+    "Qt6Pdf",
+    "QtPdf",
+    "Qt6Qml",
+    "QtQml",
+    "Qt6Quick",
+    "QtQuick",
+    "Qt6VirtualKeyboard",
+    "QtVirtualKeyboard",
+    "qtvirtualkeyboardplugin",  # the input method plugin that loads it
+)
 UNWANTED_BINARY_NAMES = ("opengl32sw.dll",)
 
 
@@ -183,12 +197,9 @@ def keep_binary(dest_name: str) -> bool:
     name = Path(dest_name).name
     if name in UNWANTED_BINARY_NAMES:
         return False
-    stem = name.removeprefix("lib").split(".")[0]
-    parts = Path(dest_name).parts
-    return stem not in UNWANTED_BINARIES and not any(
-        part.split(".")[0] in UNWANTED_BINARIES
-        for part in parts  # macOS QtPdf.framework/...
-    )
+    parts = [part.removeprefix("lib") for part in Path(dest_name).parts]
+    # Any part of the path: macOS keeps Qt in QtPdf.framework/... folders.
+    return not any(part.startswith(UNWANTED_BINARIES) for part in parts)
 
 
 def drop_unwanted[T: tuple[str, ...]](toc: list[T]) -> list[T]:
