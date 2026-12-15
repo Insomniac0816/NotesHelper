@@ -24,7 +24,8 @@ v1.0.0 (sections 0-5) is done and released; its task list is in Git history.
 - [ ] 6.11 Note font family.
 - [ ] 6.12 PDF pane resumes its page.
 - [ ] 6.13 Paste a picture into the selected block.
-- [ ] 6.14 v1.1 Settings updates.
+- [ ] 6.14 PDF pane mouse scrolling.
+- [ ] 6.15 v1.1 Settings updates.
 
 ## Later
 See `LATER.md` (grouped by priority).
