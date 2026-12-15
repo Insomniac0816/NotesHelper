@@ -168,6 +168,12 @@ class InlineEditor(QTextEdit):
         self.document().setDefaultFont(font)
         self.set_text(text, marks)
 
+    def set_font(self, font: QFont) -> None:
+        """Draw the text in ``font`` (the row's font changed), keeping the text, marks
+        and cursor."""
+        self.setFont(font)
+        self.document().setDefaultFont(font)
+
     def set_text(self, text: str, marks: Marks = ()) -> None:
         """Show ``text`` with ``marks`` without reporting it as an edit. The cursor and
         selection stay where they are if the text is the same."""

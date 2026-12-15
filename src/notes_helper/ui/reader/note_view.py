@@ -293,6 +293,7 @@ class NoteView(QScrollArea):
         self._built = False
         self._image_path: Callable[[str], Path] = Path
         self._text_size, self._show_pages = 16, False
+        self._font_family: str | None = None  # None: the default font (task 6.11)
         self._tags = TagMode.HOVER
         self._leading = LEADING
         self._narrow = False
@@ -447,6 +448,7 @@ class NoteView(QScrollArea):
                 self._image_path(stored) if stored else None,
                 indent=indent,
                 text_size=self._text_size,
+                font_family=self._font_family,
                 show_page=self._show_pages,
                 editing=self._editing,
                 handles=self._handles,
@@ -459,6 +461,7 @@ class NoteView(QScrollArea):
             self,
             indent=indent,
             text_size=self._text_size,
+            font_family=self._font_family,
             show_page=self._show_pages,
             editing=self._editing,
             handles=self._handles,
@@ -532,6 +535,23 @@ class NoteView(QScrollArea):
     @property
     def text_size(self) -> int:
         return self._text_size
+
+    def set_font_family(self, family: str | None) -> None:
+        """Draw every row, and the open editor, in ``family`` (None: the default font).
+        Pass an installed family: see ``note_font.resolve_family``."""
+        if family == self._font_family:
+            return
+        self._font_family = family
+        for row in self._rows:
+            row.set_font_family(family)
+        editor, open_row = self._editor, self._editor_row
+        if editor is not None and open_row is not None:
+            editor.set_font(open_row.text_font)
+        self._relayout()
+
+    @property
+    def font_family(self) -> str | None:
+        return self._font_family
 
     @property
     def tag_mode(self) -> TagMode:

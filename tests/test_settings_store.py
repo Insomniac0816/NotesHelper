@@ -93,6 +93,7 @@ def test_reset_restores_every_setting(tmp_path: Path) -> None:
         store.THEME: Theme.LIGHT,
         store.ANIMATIONS: False,
         store.TEXT_SIZE: 22,
+        store.NOTE_FONT: "Arial",
         store.SIDEBAR_START: store.SidebarStart.COLLAPSED,
         store.READER_WIDTH: store.ReaderWidth.NARROW,
         store.LINE_SPACING: store.LineSpacing.COMPACT,

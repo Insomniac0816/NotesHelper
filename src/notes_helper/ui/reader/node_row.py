@@ -216,6 +216,7 @@ class NodeRow(QWidget):
         *,
         indent: int = 0,
         text_size: int = 16,
+        font_family: str | None = None,
         show_page: bool = True,
         editing: bool = False,
         handles: bool = True,
@@ -246,6 +247,9 @@ class NodeRow(QWidget):
         self._highlights: list[tuple[int, int]] = []  # (start, length) in the text
         self._current_highlight: int | None = None  # index into _highlights
         self._font = QFont(self.font())
+        self._default_families = self._font.families() or [self._font.family()]
+        if font_family is not None:
+            self._font.setFamilies([font_family])
         self._tag_font = QFont(self.font())
         self._layout_cache: tuple[int, QTextLayout, float] | None = None
         self._heights: dict[int, float] = {}  # text height by text width
@@ -466,6 +470,16 @@ class NodeRow(QWidget):
         self._font.setPixelSize(max(round(size * scale), 8))
         self._font.setWeight(weight)
         self._tag_font.setPixelSize(TAG_FONT_PX)
+        self._forget_layout()
+        self.updateGeometry()
+        self.update()
+
+    def set_font_family(self, family: str | None) -> None:
+        """Draw the text in ``family`` (None: the default font). Size and weight stay."""
+        families = [family] if family is not None else self._default_families
+        if self._font.families() == families:
+            return
+        self._font.setFamilies(families)
         self._forget_layout()
         self.updateGeometry()
         self.update()
@@ -1046,6 +1060,7 @@ class ImageRow(NodeRow):
         *,
         indent: int = 0,
         text_size: int = 16,
+        font_family: str | None = None,
         show_page: bool = True,
         editing: bool = False,
         handles: bool = True,
@@ -1064,6 +1079,7 @@ class ImageRow(NodeRow):
             host,
             indent=indent,
             text_size=text_size,
+            font_family=font_family,
             show_page=show_page,
             editing=editing,
             handles=handles,

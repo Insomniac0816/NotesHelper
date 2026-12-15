@@ -142,6 +142,8 @@ ANIMATIONS: Final = Setting("appearance/animations", True, _bool)
 TEXT_SIZE: Final = Setting(
     TEXT_SIZE_SETTING, DEFAULT_TEXT_SIZE, _int_in(MIN_TEXT_SIZE, MAX_TEXT_SIZE)
 )
+# Task 6.11: the font family of note text; "" for the default. The control comes in 6.15.
+NOTE_FONT: Final = Setting("reader/font_family", "", _text)
 SIDEBAR_START: Final = Setting("reader/sidebar_start", SidebarStart.EXPANDED, _enum(SidebarStart))
 READER_WIDTH: Final = Setting("reader/width", ReaderWidth.WIDE, _enum(ReaderWidth))
 LINE_SPACING: Final = Setting("reader/line_spacing", LineSpacing.COMFORTABLE, _enum(LineSpacing))
@@ -225,6 +227,7 @@ ALL_SETTINGS: Final[tuple[Setting[Any], ...]] = (
     THEME,
     ANIMATIONS,
     TEXT_SIZE,
+    NOTE_FONT,
     SIDEBAR_START,
     READER_WIDTH,
     LINE_SPACING,

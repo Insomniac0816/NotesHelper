@@ -196,6 +196,7 @@ from notes_helper.ui.editor.note_editor import KeptEdit, NoteEditor
 from notes_helper.ui.editor.toolbar import FORMAT_SHORTCUTS, EditToolbar
 from notes_helper.ui.help.editing_guide import EditingGuidePanel
 from notes_helper.ui.help.tips import EDIT_TIP, offer_tip
+from notes_helper.ui.note_font import resolve_family
 from notes_helper.ui.overlay import ConfirmPopup, popup_open, show_popup
 from notes_helper.ui.page_view import PageImages
 from notes_helper.ui.reader.breadcrumb import HoistBar
@@ -961,6 +962,7 @@ class ReaderScreen(QWidget):
         prefs, view = self._prefs, self.note_view
         view.set_select_blocks(prefs.get(store.SELECT_BLOCKS))
         view.set_text_size(prefs.get(store.TEXT_SIZE))
+        view.set_font_family(resolve_family(prefs.get(store.NOTE_FONT)))
         view.set_reader_width(narrow=prefs.get(store.READER_WIDTH) is ReaderWidth.NARROW)
         compact = prefs.get(store.LINE_SPACING) is LineSpacing.COMPACT
         view.set_line_spacing(COMPACT_LEADING if compact else LEADING)
