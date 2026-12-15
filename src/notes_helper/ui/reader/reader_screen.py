@@ -82,6 +82,14 @@ Version history (task 6.1): the clock in the header opens the history panel besi
 waits; nothing of the note's place or collapse state is kept for it); "Current note",
 closing the panel, another note or Edit go back. Restore copies the version back as a new
 version; it is unavailable in edit mode.
+
+Hoisting (task 6.2, ``docs/design/Reader — Hoisted.svg``): the Hoist button in the header,
+a row's context menu or Alt+Right shows only the focused row's branch, reading or editing
+(``NoteView.set_hoist``). The breadcrumb bar above the page leads back out: the note's
+title shows the whole note, an ancestor hoists there; Alt+Left or Escape (once nothing
+else uses it) steps out one level. Search stays in the branch and the count says how many
+matches are outside. The hoist is view state, kept per note with the scroll position;
+deleting the hoisted node leaves the reader on its parent.
 """
 
 from __future__ import annotations
@@ -131,6 +139,7 @@ from notes_helper.core.blank_note import (
     starting_tree,
 )
 from notes_helper.core.editing import EditSummary
+from notes_helper.core.hoist import branch_forest, in_branch, path_to
 from notes_helper.core.model import NodeType, Note, TreeNode
 from notes_helper.core.outline import chapters
 from notes_helper.core.reading import EMPTY_STATS, ReadingStats, reading_stats
@@ -157,6 +166,7 @@ from notes_helper.ui.help.editing_guide import EditingGuidePanel
 from notes_helper.ui.help.tips import EDIT_TIP, offer_tip
 from notes_helper.ui.overlay import ConfirmPopup, popup_open, show_popup
 from notes_helper.ui.page_view import PageImages
+from notes_helper.ui.reader.breadcrumb import HoistBar
 from notes_helper.ui.reader.drop_zone import PdfDropZone
 from notes_helper.ui.reader.export_popup import ExportPopup, exported_message
 from notes_helper.ui.reader.history_panel import HistoryPanel
@@ -192,6 +202,12 @@ RENAME_NOTEBOOK_TIP: Final = "Double-click to rename the notebook"
 RENAME_BLOCKED_TIP: Final = "Save or Cancel the note first to rename the notebook"
 READING_TIP: Final = "Reading time for this note"
 HISTORY_TIP: Final = "Version history"
+HOIST_TIP: Final = "Hoist: show only the selected row's branch"
+HOIST_PICK_TEXT: Final = "Click a row first: Hoist shows only that row's branch."
+# Hoist keys (task 6.2). Not in the shortcut table yet: task 6.10 makes them recordable.
+# Alt+Up/Down and Ctrl+Shift+Up/Down move rows; Alt+Left/Right are free.
+HOIST_KEYS: Final = ("Alt+Right",)
+STEP_OUT_KEYS: Final = ("Alt+Left",)
 TITLE_MAX_WIDTH: Final = 420
 TITLE_MIN_WIDTH: Final = 80
 PAGE_BAR_MARGIN: Final = 18  # the edit bar lines up with the page's left edge
@@ -517,6 +533,7 @@ class ReaderScreen(QWidget):
         self._pdf_mode = self._state.pdf_mode()
         self._hidden_anchor: tuple[int, int] | None = None  # the note's place, in PDF only
         self._viewing: int | None = None  # the version on show read-only (task 6.1)
+        self._outside = 0  # search matches outside the hoisted branch (task 6.2)
         self.url_opener: Callable[[QUrl], object] = QDesktopServices.openUrl
 
         # Header
@@ -563,6 +580,10 @@ class ReaderScreen(QWidget):
         self.expand_all_button = _round_button("expand_all", "Expand all")
         set_tip(self.expand_all_button, "expand_all", "Expand all ({keys})")
         self.expand_all_button.clicked.connect(self.expand_all)
+        self.hoist_button = _round_button("hoist", HOIST_TIP)
+        self.hoist_button.setObjectName("hoistButton")
+        self.hoist_button.setToolTip(f"{HOIST_TIP} ({native_keys(HOIST_KEYS[0])})")
+        self.hoist_button.clicked.connect(self.hoist_selected)
         self.view_modes = QFrame()
         self.view_modes.setObjectName("viewModes")
         modes_row = QHBoxLayout(self.view_modes)
@@ -621,6 +642,7 @@ class ReaderScreen(QWidget):
         header.addSpacing(4)
         header.addWidget(self.collapse_all_button)
         header.addWidget(self.expand_all_button)
+        header.addWidget(self.hoist_button)
         header.addSpacing(4)
         header.addWidget(self.view_modes, 0, Qt.AlignmentFlag.AlignVCenter)
         header.addStretch()
@@ -646,6 +668,11 @@ class ReaderScreen(QWidget):
         self.note_view.scroll_saver = self._save_scroll
         self.note_view.collapsed_changed.connect(self._on_collapsed_changed)
         self.note_view.page_requested.connect(self.open_page)
+        self.note_view.hoist_changed.connect(self._on_hoist_changed)
+        self.note_view.hoist_requested.connect(self.hoist)
+        self.hoist_bar = HoistBar()
+        self.hoist_bar.crumb_chosen.connect(self.hoist)
+        self.hoist_bar.hide()
         self.empty_state = self._build_empty_state()
         self._pages_stack = QStackedWidget()
         self._pages_stack.addWidget(self.note_view)
@@ -661,6 +688,10 @@ class ReaderScreen(QWidget):
         bar_row.setContentsMargins(PAGE_BAR_MARGIN, 14, 18, 0)
         bar_row.addWidget(self.edit_bar)
         inner.addLayout(bar_row)
+        crumb_row = QHBoxLayout()
+        crumb_row.setContentsMargins(PAGE_BAR_MARGIN, 0, 18, 0)
+        crumb_row.addWidget(self.hoist_bar)
+        inner.addLayout(crumb_row)
         # The editing guide sits beside the note, under the edit bar: the bar keeps the
         # page's full width, so none of its controls get squeezed.
         self.editing_guide = EditingGuidePanel()
@@ -734,6 +765,12 @@ class ReaderScreen(QWidget):
                 ("pdf_mode", self.cycle_pdf_mode),
             )
         ]
+        for keys_, slot in ((HOIST_KEYS, self.hoist_selected), (STEP_OUT_KEYS, self.step_out)):
+            hoist_key = QShortcut(self)
+            hoist_key.setKeys([QKeySequence(k) for k in keys_])
+            hoist_key.setContext(Qt.ShortcutContext.WidgetWithChildrenShortcut)
+            hoist_key.activated.connect(lambda s=slot: s() if self._hoist_key_allowed() else None)
+            self._shortcuts.append(hoist_key)
         self._set_enabled(False)
         self._apply_pdf_mode()
         self._guide_while_reading = False
@@ -956,6 +993,8 @@ class ReaderScreen(QWidget):
         self._forest = []
         self._shown_id = None
         self._viewing = None
+        self.note_view.preset_hoist(None)
+        self.hoist_bar.set_path("", [])
         self.history_panel.hide()  # no note: no history
         self.history_button.setChecked(False)
         self.note_view.set_note(
@@ -978,6 +1017,7 @@ class ReaderScreen(QWidget):
             self.collapse_all_button,
             self.expand_all_button,
             self.history_button,
+            self.hoist_button,
         ):
             widget.setEnabled(shown)
         self.edit_button.setEnabled(shown and self._viewing is None)  # a version is read-only
@@ -1023,6 +1063,7 @@ class ReaderScreen(QWidget):
         remember = again or self._prefs.get(store.REMEMBER_COLLAPSED)
         self._from_start = not again and self._prefs.get(store.OPEN_AT) is OpenAt.FIRST_CHAPTER
         self._apply_view_settings()
+        self.note_view.preset_hoist(self._state.hoist(note.id))
         self.note_view.set_note(
             self._forest,
             self._state.collapsed(note.id) if remember else set(),
@@ -1031,6 +1072,7 @@ class ReaderScreen(QWidget):
             image_path=lambda stored: library_path(self._library_dir, stored),
         )
         self._pages_stack.setCurrentWidget(self.note_view)
+        self._show_hoist()
         self.reading_pill.set_stats(reading_stats(self._forest))
         self._open_pdf(note, again=again)
         self._set_enabled(True)
@@ -1086,7 +1128,14 @@ class ReaderScreen(QWidget):
     def _find(self, follow: Match | None, *, jump: bool) -> None:
         """Find the query in the open note. With ``follow``, the current match is the
         first at or after it; with ``jump``, it is also brought into view."""
-        matches = find_matches(self._forest, self.query) if self._note is not None else []
+        shown = branch_forest(self._forest, self.note_view.hoist)
+        matches = find_matches(shown, self.query) if self._note is not None else []
+        # Hoisted, search stays in the branch; the count says what is outside (6.2).
+        self._outside = (
+            len(find_matches(self._forest, self.query)) - len(matches)
+            if shown is not self._forest and self.query
+            else 0
+        )
         if not self.query:
             self.note_view.keep_peek()  # the search ended: what it opened stays open
         current = None
@@ -1138,9 +1187,10 @@ class ReaderScreen(QWidget):
         count = len(self.note_view.matches) if searching else 0
         self.match_count.setVisible(searching)
         self.clear_search_button.setVisible(searching and count == 0)
-        self.match_count.setText(
-            count_text(count, self.note_view.current_match) if searching else ""
-        )
+        text = count_text(count, self.note_view.current_match) if searching else ""
+        if searching and self._outside:
+            text += f" · {self._outside} more outside this branch"
+        self.match_count.setText(text)
         for button in (self.previous_button, self.next_button):
             button.setEnabled(count > 0)
 
@@ -1579,6 +1629,9 @@ class ReaderScreen(QWidget):
         if editor is None or not ids or popup_open(self):
             return None
         targets = toolbar_choices.move_targets(editor.tree, ids)
+        root = self.note_view.hoist
+        if root is not None:  # hoisted: only somewhere in the branch (task 6.2)
+            targets = [t for t in targets if in_branch(editor.tree, root, t.node_id)]
         if not targets:
             self.edit_status.setText("There is no other node to move the selection under.")
             return None
@@ -1646,6 +1699,7 @@ class ReaderScreen(QWidget):
         self._forest = editor.forest
         self.refresh_search()
         self._show_history()
+        self._show_hoist()  # the breadcrumb follows renamed or moved ancestors
         if title_changed:
             self._show_sidebar()
 
@@ -1872,11 +1926,76 @@ class ReaderScreen(QWidget):
         follow them."""
         collapsed = {ids.get(i, i) for i in self.note_view.collapsed}
         self._state.set_collapsed(note_id, {i for i in collapsed if i > 0})
+        hoist = self.note_view.hoist
+        if hoist is not None:  # a hoisted new node keeps its hoist under its real id
+            self._state.set_hoist(note_id, ids.get(hoist, hoist))
         position = self.note_view.scroll_position()
         if position is not None:
             node_id, offset = position
             self._state.set_scroll(note_id, ids.get(node_id, node_id), offset)
             self._pending_scroll = True  # so nothing saves the old id meanwhile
+
+    # Hoisting (task 6.2)
+
+    @Slot(object)
+    def hoist(self, node_id: int | None) -> bool:
+        """Show only ``node_id`` and its subtree (None: the whole note). False if there is
+        no note on show, or a version is."""
+        if self._note is None or self._viewing is not None:
+            return False
+        return self.note_view.set_hoist(node_id)
+
+    @Slot()
+    def hoist_selected(self) -> bool:
+        """Hoist the row the student is on (focused, current or selected). With none,
+        say how to pick one. The focus stays on the page, on that row."""
+        view = self.note_view
+        node_id = view.focused_node()
+        if node_id is None:
+            QToolTip.showText(
+                self.hoist_button.mapToGlobal(self.hoist_button.rect().bottomLeft()),
+                HOIST_PICK_TEXT,
+                self.hoist_button,
+            )
+            return False
+        if not self.hoist(node_id):
+            return False
+        row = view.row(node_id)
+        if row is not None:
+            view.focus_row(row)  # the keyboard carries on in the branch, no click needed
+        return True
+
+    @Slot()
+    def step_out(self) -> bool:
+        """One level out of the hoisted branch. False if nothing is hoisted."""
+        return self._viewing is None and self.note_view.step_out()
+
+    def _hoist_key_allowed(self) -> bool:
+        return (
+            self.isVisible()
+            and not popup_open(self)
+            and not self.pdf_pane.has_focus_inside()
+            and self.note_shown()
+        )
+
+    @Slot()
+    def _on_hoist_changed(self) -> None:
+        """Keep the hoist with the note's view state, show the breadcrumb, and find
+        again in what is shown."""
+        if self._note is None or self._viewing is not None:
+            return
+        self._state.set_hoist(self._note.id, self.note_view.hoist)
+        self._show_hoist()
+        self.refresh_search()
+
+    def _show_hoist(self) -> None:
+        root = self.note_view.hoist
+        note = self._note
+        if root is None or note is None or self._viewing is not None:
+            self.hoist_bar.set_path("", [])
+            return
+        title = self._editor.title if self._editor is not None else note.title
+        self.hoist_bar.set_path(title, path_to(self._forest, root))
 
     # Version history (task 6.1)
 
@@ -1913,6 +2032,8 @@ class ReaderScreen(QWidget):
             self.save_view_state()  # the note's own place, before the version replaces it
         self._viewing = version_id
         self._forest = self._repo.version_tree(version_id).to_forest()
+        self.note_view.preset_hoist(None)  # a version shows whole
+        self.hoist_bar.set_path("", [])
         self.note_view.set_note(
             self._forest,
             set(),

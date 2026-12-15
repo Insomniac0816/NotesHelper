@@ -42,6 +42,10 @@ def scroll_key(note_id: int) -> str:
     return f"reader/scroll/{note_id}"
 
 
+def hoist_key(note_id: int) -> str:
+    return f"reader/hoist/{note_id}"
+
+
 def pdf_place_key(note_id: int) -> str:
     return f"reader/pdf_place/{note_id}"
 
@@ -177,10 +181,25 @@ class ReaderState:
     def clear_scroll(self, note_id: int) -> None:
         self._remove(scroll_key(note_id))
 
+    def hoist(self, note_id: int) -> int | None:
+        """The node the note was left hoisted on (task 6.2), or None."""
+        value = self._get(hoist_key(note_id))
+        try:
+            return int(value) if isinstance(value, str | int) and value != "" else None
+        except ValueError:
+            return None
+
+    def set_hoist(self, note_id: int, node_id: int | None) -> None:
+        if node_id is None:
+            self._remove(hoist_key(note_id))
+        else:
+            self._set(hoist_key(note_id), str(node_id))
+
     def forget_note(self, note_id: int) -> None:
         """Drop everything kept for a deleted note."""
         self._remove(collapsed_key(note_id))
         self._remove(scroll_key(note_id))
+        self._remove(hoist_key(note_id))
         self._remove(pdf_place_key(note_id))
 
     # Export

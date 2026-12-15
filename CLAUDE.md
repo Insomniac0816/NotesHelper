@@ -70,6 +70,11 @@ Node: `id, note_id, parent_id, position, type, content, style, source_page, imag
 - Shortcuts: Enter / Shift+Enter (next / previous match), Ctrl/Cmd+S (save), Ctrl/Cmd+Z (undo),
   Ctrl/Cmd+N (new notebook, on the Notebooks screen).
 - Every drag action also has a keyboard or button equivalent.
+- Keep the keyboard focus on the note after every action (button, menu, shortcut, delete,
+  undo, hoist), above all in edit mode: on the row acted on, else the nearest row still
+  shown. Never leave it on nothing, so the student goes on without clicking the page again.
+- Test buttons and focus with real input (`QTest.mouseClick`, `QTest.keyClick`) and assert
+  where the focus ends up: calling a slot or `button.click()` skips the focus changes.
 
 ## How to work
 - Never block the UI thread: run PDF import in a worker and report progress with signals.

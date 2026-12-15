@@ -47,6 +47,13 @@ the last top-level block. An accent line or ring (``DropIndicator``) shows the p
 where ``drop_host`` refuses the drop, nothing shows and the cursor says no. Near the top
 or bottom edge the page scrolls. Letting go asks ``drop_host`` to move the nodes (one undo
 step); Escape, or anything that redraws the page, cancels with no change.
+
+Hoisting (task 6.2): with a hoisted node (``set_hoist``) the page shows only it and its
+subtree, as if it were the whole note; ``forest`` stays the whole note, so the reader and
+the editor never need to know. If a redraw no longer has the hoisted node (deleted, undone,
+cancelled), the page falls back to its nearest ancestor still there, and says so with
+``hoist_changed``. Escape steps out one level once nothing else uses it: after typing
+stops and the selection is cleared. A row's context menu hoists it (``hoist_requested``).
 """
 
 from __future__ import annotations
@@ -61,6 +68,7 @@ from typing import Final, Protocol
 from PySide6.QtCore import QPoint, QPointF, QRect, QRectF, Qt, QTimer, Signal, Slot
 from PySide6.QtGui import (
     QColor,
+    QContextMenuEvent,
     QFocusEvent,
     QKeyEvent,
     QPainter,
@@ -69,8 +77,17 @@ from PySide6.QtGui import (
     QResizeEvent,
     QShowEvent,
 )
-from PySide6.QtWidgets import QFrame, QScrollArea, QSizePolicy, QVBoxLayout, QWidget
+from PySide6.QtWidgets import (
+    QApplication,
+    QFrame,
+    QMenu,
+    QScrollArea,
+    QSizePolicy,
+    QVBoxLayout,
+    QWidget,
+)
 
+from notes_helper.core.hoist import branch_forest, fallback, find, path_to
 from notes_helper.core.model import NodeType, TreeNode
 from notes_helper.core.outline import (
     collapsible_ids,
@@ -227,6 +244,8 @@ class NoteView(QScrollArea):
     page_requested = Signal(int)
     current_changed = Signal()  # the row in use (focused or edited) changed
     selection_changed = Signal()  # the selected nodes changed
+    hoist_changed = Signal()  # the hoisted node changed (see ``hoist``)
+    hoist_requested = Signal(object)  # node id, or None for the whole note: asked by a menu
 
     def __init__(self, parent: QWidget | None = None) -> None:
         super().__init__(parent)
@@ -239,6 +258,10 @@ class NoteView(QScrollArea):
         self.setVerticalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOn)
         self.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
         self._forest: list[TreeNode] = []
+        self._hoist: int | None = None  # the node shown as the whole note (task 6.2)
+        self._hoist_path: list[int] = []  # its ancestors from the top, then itself
+        self._hoist_position = 0  # its place among its siblings, for the focus if it goes
+        self._focus_hint: int | None = None  # where the focus goes if its row went (6.2)
         self._rows: list[NodeRow] = []  # reading order
         self._by_id: dict[int, NodeRow] = {}
         self._parent_of: dict[int, int | None] = {}
@@ -306,6 +329,7 @@ class NoteView(QScrollArea):
         if image_path is not None:
             self._image_path = image_path
         self._forest = forest
+        hoist_changed = self._follow_hoist()
         self._end_drag()
         self._release_editor()
         self._rows, self._by_id, self._cards, self._parent_of = [], {}, {}, {}
@@ -314,8 +338,8 @@ class NoteView(QScrollArea):
         self._set_selection(Selection())
         self._matches, self._current_match, self._lit, self._peek = [], None, set(), set()
         self._counts = hidden_counts(forest)
-        self._collapsed = prune_collapsed(collapsed, forest)
-        self._hidden = hidden_ids(forest, self._collapsed)
+        self._collapsed = prune_collapsed(collapsed, forest) - {self._hoist}  # root stays open
+        self._hidden = hidden_ids(self.shown_forest, self._collapsed)
         self._text_size, self._show_pages = text_size, show_pages
         old = self.takeWidget()
         if old is not None:
@@ -324,6 +348,8 @@ class NoteView(QScrollArea):
         self._built = False
         if self.isVisible():
             self.ensure_built()
+        if hoist_changed:
+            self.hoist_changed.emit()
 
     def ensure_built(self) -> None:
         """Make the rows now. Otherwise they are made when the view is first shown, at
@@ -345,7 +371,7 @@ class NoteView(QScrollArea):
         # its rows in one go.
         content.resize(self.viewport().width(), self.viewport().height())
         self._card_width = max(content.width() - 2 * PAGE_MARGIN_X - 8 - 2 * side, 100)
-        for top in self._forest:
+        for top in self.shown_forest:
             self._place(top, None, page, None, 0)
         page.addStretch(1)
         for node_id in self._collapsed:
@@ -518,7 +544,135 @@ class NoteView(QScrollArea):
 
     @property
     def forest(self) -> list[TreeNode]:
+        """The whole note, hoisted or not."""
         return self._forest
+
+    # Hoisting (task 6.2)
+
+    @property
+    def shown_forest(self) -> list[TreeNode]:
+        """What the page shows: the hoisted branch, or the whole note."""
+        return branch_forest(self._forest, self._hoist)
+
+    def focused_node(self) -> int | None:
+        """The row the student is on: the focused row (reading frames it), the current
+        row, else the first selected; None if none."""
+        focused = QApplication.focusWidget()
+        while focused is not None and focused is not self:
+            if isinstance(focused, NodeRow) and focused in self._rows:
+                return focused.node_id
+            focused = focused.parentWidget()
+        if self._framed is not None and self._framed in self._by_id:
+            return self._framed
+        if self._current is not None and self._current in self._rows:
+            return self._current.node_id
+        selected = self.selected_ids
+        return selected[0] if selected else None
+
+    @property
+    def hoist(self) -> int | None:
+        """The node shown as the whole note, or None."""
+        return self._hoist
+
+    @property
+    def hoist_path(self) -> list[int]:
+        """The hoisted node's ancestors from the top, then itself; [] when not hoisted."""
+        return list(self._hoist_path)
+
+    def set_hoist(self, node_id: int | None) -> bool:
+        """Show only ``node_id`` and its subtree (None: the whole note). The node opens if
+        it was collapsed. False if it is not in the note or already hoisted."""
+        path = [n.id for n in path_to(self._forest, node_id)] if node_id is not None else []
+        if node_id is not None and not path:
+            return False
+        if node_id == self._hoist:
+            return False
+        self._hoist, self._hoist_path = node_id, path
+        opened = node_id is not None and node_id in self._collapsed
+        if node_id is not None:
+            self._collapsed.discard(node_id)
+        self._redraw_whole()
+        if opened:
+            self.collapsed_changed.emit()
+        self.hoist_changed.emit()
+        return True
+
+    def preset_hoist(self, node_id: int | None) -> None:
+        """Hoist ``node_id`` in the next ``set_note`` (a note being opened), with no
+        redraw now. A node that note does not have means the whole note, unless it is
+        the node hoisted now: then its nearest ancestor (Cancel took a new node away)."""
+        if node_id != self._hoist:
+            self._hoist_path = []
+        self._hoist = node_id
+
+    def step_out(self) -> bool:
+        """Hoist the parent of the hoisted node (the whole note at the top). False if
+        nothing is hoisted."""
+        if self._hoist is None:
+            return False
+        parent = self._hoist_path[-2] if len(self._hoist_path) > 1 else None
+        node_id = self._hoist
+        self.set_hoist(parent)
+        row = self._by_id.get(node_id)
+        if row is not None:
+            self.focus_row(row)  # where the student was, now among its siblings
+        return True
+
+    def _follow_hoist(self) -> bool:
+        """After the forest changed: keep the hoisted node's path up to date, or fall back
+        to its nearest ancestor still there. True if the hoisted node changed."""
+        if self._hoist is None:
+            return False
+        path = path_to(self._forest, self._hoist)
+        if path:
+            self._hoist_path = [n.id for n in path]
+            self._hoist_position = path[-1].position
+            return False
+        present = {item.node.id for root in self._forest for item in root.walk()}
+        node_id = fallback(self._hoist_path, present)
+        self._hoist = node_id
+        self._hoist_path = [n.id for n in path_to(self._forest, node_id)] if node_id else []
+        # The focus goes to the row that took the old node's place, else the new root.
+        item = find(self._forest, node_id) if node_id is not None else None
+        siblings = item.children if item is not None else self._forest
+        if siblings:
+            self._focus_hint = siblings[min(self._hoist_position, len(siblings) - 1)].node.id
+        else:
+            self._focus_hint = node_id
+        return True
+
+    def _redraw_whole(self) -> None:
+        """Draw the page again for another branch: from the top, selection cleared."""
+        self.set_note(
+            self._forest, self._collapsed, text_size=self._text_size, show_pages=self._show_pages
+        )
+        self.ensure_built()
+        self.scroll_to_top()
+
+    def row_menu(self, row: NodeRow) -> QMenu:
+        """The context menu of a row: hoist into it, or step back out."""
+        menu = QMenu(self)
+        menu.setObjectName("rowMenu")
+        hoist = menu.addAction("Hoist into this branch")
+        hoist.setEnabled(row.node_id != self._hoist)
+        hoist.triggered.connect(lambda: self.hoist_requested.emit(row.node_id))
+        if self._hoist is not None:
+            parent = self._hoist_path[-2] if len(self._hoist_path) > 1 else None
+            out = menu.addAction("Step out one level")
+            out.triggered.connect(lambda: self.hoist_requested.emit(parent))
+            whole = menu.addAction("Show the whole note")
+            whole.triggered.connect(lambda: self.hoist_requested.emit(None))
+        return menu
+
+    def contextMenuEvent(self, event: QContextMenuEvent) -> None:  # noqa: N802 (Qt name)
+        widget = QApplication.widgetAt(event.globalPos())
+        while widget is not None and not isinstance(widget, NodeRow):
+            widget = widget.parentWidget()
+        if widget is None or widget not in self._rows:
+            super().contextMenuEvent(event)
+            return
+        self.row_menu(widget).exec(event.globalPos())
+        event.accept()
 
     def set_editing(
         self, editing: bool, *, handles: bool = True, forest: list[TreeNode] | None = None
@@ -601,7 +755,18 @@ class NoteView(QScrollArea):
                     if row is not None and other not in self._hidden:
                         self.focus_row(row)
                         return
-            self.setFocus(Qt.FocusReason.OtherFocusReason)
+            # Nothing near survived (a hoisted branch went with its rows): the row that
+            # took its place, else the first row shown. Never nowhere: the keyboard
+            # carries on without a click.
+            hint, self._focus_hint = self._focus_hint, None
+            row = self._by_id.get(hint) if hint is not None else None
+            if row is None or hint in self._hidden:
+                visible = self.visible_rows()
+                row = visible[0] if visible else None
+            if row is not None:
+                self.focus_row(row)
+            else:
+                self.setFocus(Qt.FocusReason.OtherFocusReason)
         finally:
             self._selecting = False
 
@@ -826,7 +991,7 @@ class NoteView(QScrollArea):
         self.set_collapsed_ids(self._collapsed - {node_id})
 
     def collapse_all(self) -> None:
-        self.set_collapsed_ids(collapsible_ids(self._forest))
+        self.set_collapsed_ids(collapsible_ids(self.shown_forest))
 
     def expand_all(self) -> None:
         self.set_collapsed_ids(set())
@@ -838,13 +1003,13 @@ class NoteView(QScrollArea):
 
     def _apply_collapsed(self, ids: set[int]) -> None:
         self.ensure_built()
-        ids = prune_collapsed(ids, self._forest)
+        ids = prune_collapsed(ids, self._forest) - {self._hoist}  # the hoisted node stays open
         if ids == self._collapsed:
             return
         anchor = self._anchor()
         changed = ids ^ self._collapsed
         self._collapsed = ids
-        hidden = hidden_ids(self._forest, ids)
+        hidden = hidden_ids(self.shown_forest, ids)
         flipped = hidden ^ self._hidden
         self._hidden = hidden
         content = self._content
@@ -1115,8 +1280,12 @@ class NoteView(QScrollArea):
         """RowHost: Escape on a row. The first clears the selection and keeps the focus
         (and its ring) on the row. With nothing selected and ``escape_leaves_rows`` on,
         the next takes the focus off the rows, onto the page."""
-        if self._selection.ids or not self.escape_leaves_rows:
+        if self._selection.ids:
             self.clear_selection()
+            return
+        if self.step_out():
+            return
+        if not self.escape_leaves_rows:
             return
         self._left_row = row
         self.setFocus(Qt.FocusReason.OtherFocusReason)
@@ -1125,6 +1294,9 @@ class NoteView(QScrollArea):
         """In edit mode, Up or Down on the page (after Escape left the rows) goes back to
         the row left, or the first one in view."""
         mods = event.modifiers() & ~Qt.KeyboardModifier.KeypadModifier
+        if not mods and event.key() == Qt.Key.Key_Escape and self.step_out():
+            event.accept()  # reading, or the page itself in edit mode: out one level
+            return
         if self._editing and not mods and event.key() in (Qt.Key.Key_Up, Qt.Key.Key_Down):
             row = self._left_row if self._left_row in self._rows else self._current
             if row is None or row.node_id in self._hidden or row not in self._rows:

@@ -12,6 +12,12 @@ remove it.
 
 It is also the view's drop host (task 4.5): a dragged selection lands where it is dropped
 as one undo step, and Ctrl/Cmd+Shift+Up/Down move it a place up or down.
+
+While the view is hoisted (task 6.2) an edit that would take a node of the branch, or a
+new one, outside it is refused (``core.hoist.keeps_branch``): outdenting the hoisted
+node's children past it, moving a block up past it. Enter in the hoisted node's own text,
+and a multi-line paste there, make its first children instead of siblings no one would
+see.
 """
 
 from __future__ import annotations
@@ -24,7 +30,16 @@ from PySide6.QtCore import QBuffer, QIODevice, QObject, QTimer, Signal, Slot
 from PySide6.QtGui import QImage
 
 from notes_helper.core import toolbar
-from notes_helper.core.history import Command, EditSession, InsertMany, Merge, SetContent, Split
+from notes_helper.core.history import (
+    Command,
+    EditSession,
+    InsertMany,
+    Merge,
+    Move,
+    SetContent,
+    Split,
+)
+from notes_helper.core.hoist import keeps_branch
 from notes_helper.core.model import Node, NodeType, Note, Style, TreeNode
 from notes_helper.core.tree import Tree, TreeError, diff
 from notes_helper.db.repository import Repository
@@ -154,6 +169,8 @@ class NoteEditor(QObject):
         if not commands:
             return False
         title, before = self.session.title, self.session.tree
+        if not self._stays_in_branch(before, commands):
+            return False
         try:
             self.session.push_all(label, commands)
         except TreeError:
@@ -166,6 +183,19 @@ class NoteEditor(QObject):
             self._view.edit(*focus)
         self._changed(title_changed=self.session.title != title)
         return True
+
+    def _stays_in_branch(self, before: Tree, commands: list[Command]) -> bool:
+        """False if the commands would take part of the hoisted branch outside it."""
+        root = self._view.hoist
+        if root is None:
+            return True
+        after = before
+        try:
+            for command in commands:
+                after = command.apply(after)
+        except TreeError:
+            return True  # the session refuses it anyway
+        return keeps_branch(before, after, root)
 
     def rename(self, title: str) -> bool:
         """Rename the note (one undo step). False for a blank or unchanged title. The
@@ -189,6 +219,10 @@ class NoteEditor(QObject):
 
     def split_node(self, node_id: int, at: int) -> None:
         new_id = self.session.new_id()
+        if node_id == self._view.hoist:  # a sibling would leave the branch: a first child
+            split = [Split(node_id, at, new_id), Move(new_id, node_id, 0)]
+            self.push_all("Split", split, focus=(new_id, 0))
+            return
         self.push(Split(node_id, at, new_id), focus=(new_id, 0))
 
     def merge_back(self, node_id: int) -> None:
@@ -220,11 +254,13 @@ class NoteEditor(QObject):
         if not lines:
             return
         node = self.session.tree[node_id]
+        root = node_id == self._view.hoist  # inside the hoisted node, not beside it
+        parent_id = node_id if root else node.parent_id
         nodes = tuple(
             Node(
                 id=self.session.new_id(),
                 note_id=self._note_id,
-                parent_id=node.parent_id,
+                parent_id=parent_id,
                 position=0,
                 type=NodeType.LINE,
                 content=line,
@@ -234,7 +270,8 @@ class NoteEditor(QObject):
             )
             for line in lines
         )
-        self.push(InsertMany(nodes, node.parent_id, node.position + 1), focus=(nodes[-1].id, None))
+        index = 0 if root else node.position + 1
+        self.push(InsertMany(nodes, parent_id, index), focus=(nodes[-1].id, None))
 
     def undo(self) -> None:
         self._step(undo=True)

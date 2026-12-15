@@ -764,6 +764,31 @@ QPushButton#helpLink {
 QPushButton#helpLink:hover {
     color: $text;
 }
+QFrame#hoistBar {
+    background-color: $surface_sunken;
+    border: 1px solid $border;
+    border-radius: 12px;
+}
+QPushButton#hoistCrumb {
+    background-color: transparent;
+    color: $accent;
+    border: none;
+    padding: 4px 6px;
+    font-size: 14px;
+}
+QPushButton#hoistCrumb:hover, QPushButton#hoistCrumb:focus {
+    background-color: $surface_raised;
+    border-radius: 8px;
+    color: $text;
+}
+QFrame#hoistBar QLabel {
+    background-color: transparent;
+    font-size: 14px;
+}
+QLabel#hoistCurrent {
+    font-weight: 600;
+    padding: 4px 6px;
+}
 QFrame#tipBanner {
     background-color: $accent_soft;
     border: 1px solid $border;
