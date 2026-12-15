@@ -315,6 +315,20 @@ def test_open_at_first_chapter_and_expanded_notes(app: App) -> None:
     assert reader.note_view.verticalScrollBar().value() == 0
 
 
+def test_open_at_first_chapter_opens_the_first_note(app: App) -> None:
+    ids = _open_lecture(app)
+    book = app.repo.list_notebooks()[0]
+    later = _lecture(app.repo, book.id)["note"]
+    app.window.open_notebook(book.id, later)
+    app.window.show_notebooks()
+    app.window.open_notebook(book.id)
+    assert app.reader.note_id == later  # where I left off, by default
+    app.prefs.set(store.OPEN_AT, store.OpenAt.FIRST_CHAPTER)
+    app.window.show_notebooks()
+    app.window.open_notebook(book.id)
+    assert app.reader.note_id == ids["note"]
+
+
 def test_sidebar_start_state_applies_when_a_notebook_opens(app: App) -> None:
     _open_lecture(app)
     reader = app.reader

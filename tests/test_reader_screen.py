@@ -546,6 +546,34 @@ def test_opens_on_the_first_chapter_and_remembers_the_place(qtbot: QtBot, setup:
     )
 
 
+def test_a_notebook_reopens_on_the_note_it_was_left_on(qtbot: QtBot, setup: Setup) -> None:
+    book = setup.repo.create_notebook("Computer Organization")
+    _long_note(setup.repo, book.id, "Chapter 4", 40)
+    second = _long_note(setup.repo, book.id, "Chapter 5", 40)
+    reader = setup.reader
+    reader.show_notebook(book.id)
+    view = reader.note_view
+    reader.open_note(second)
+    qtbot.waitUntil(lambda: view.verticalScrollBar().maximum() > 0, timeout=WAIT_MS)
+    target = view.rows()[60]
+    view.scroll_to(target.node_id, 5)
+    qtbot.waitUntil(lambda: view.scroll_position() == (target.node_id, 5), timeout=WAIT_MS)
+    other = setup.repo.create_notebook("Other")
+    _long_note(setup.repo, other.id, "Elsewhere", 5)
+    reader.show_notebook(other.id)
+    reader.show_notebook(book.id)
+    assert reader.note_id == second
+    qtbot.waitUntil(lambda: view.scroll_position() == (target.node_id, 5), timeout=WAIT_MS)
+    reader.shutdown()
+    # Still there after a restart.
+    again = _reader(qtbot, setup.repo, setup.folder, setup.settings)
+    again.show_notebook(book.id)
+    assert again.note_id == second
+    qtbot.waitUntil(
+        lambda: again.note_view.scroll_position() == (target.node_id, 5), timeout=WAIT_MS
+    )
+
+
 def test_a_139_section_note_opens_and_scrolls_quickly(qtbot: QtBot, setup: Setup) -> None:
     book = setup.repo.create_notebook("General Notes")
     note = _long_note(setup.repo, book.id, "Chapter 4", 138)  # + the chapter: 139 sections

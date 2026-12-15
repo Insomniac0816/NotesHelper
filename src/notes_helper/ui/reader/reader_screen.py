@@ -21,8 +21,9 @@ nodes above it, and closes again what only the match before needed. Escape or a 
 search clears the highlights and leaves open what shows the last match. The search stays when
 another note opens or the note is read again (after Save), and finds in what is shown.
 
-A notebook opens on its first note, at the place that note was left, or at its first
-chapter the first time. A notebook with no notes shows a PDF drop zone instead (task 5.3):
+A notebook opens on the note it was last left on, at the place that note was left, or on
+its first note at its first chapter the first time ("The first chapter" in Settings always
+opens the first note). A notebook with no notes shows a PDF drop zone instead (task 5.3):
 "Drop a lecture PDF here or choose a file" imports the PDF into the notebook at once
 (``pdf_import_requested``), and a New note button beside it starts a blank note.
 
@@ -1025,9 +1026,9 @@ class ReaderScreen(QWidget):
         return self._pages_stack.currentWidget() is self.empty_state
 
     def show_notebook(self, notebook_id: int, note_id: int | None = None) -> bool:
-        """Show the notebook, on ``note_id`` if it is one of its notes, else on its first
-        note. False if the notebook no longer exists. A note being edited is left with
-        its draft kept."""
+        """Show the notebook, on ``note_id`` if it is one of its notes, else (with "Where
+        I left off") on the note it was last left on, else on its first note. False if
+        the notebook no longer exists. A note being edited is left with its draft kept."""
         self.leave_edit_mode()
         self.save_view_state()
         notebook = self._repo.get_notebook(notebook_id)
@@ -1039,6 +1040,8 @@ class ReaderScreen(QWidget):
         self._notebook_name = notebook.name
         self._set_title(notebook.name)
         self.sidebar.set_notebook(notebook.name, [self._sidebar_note(n) for n in self._notes])
+        if note_id is None and self._prefs.get(store.OPEN_AT) is OpenAt.LAST_PLACE:
+            note_id = self._state.last_note(notebook_id)  # where the notebook was left
         target = next((n for n in self._notes if n.id == note_id), None)
         if target is None and self._notes:
             target = self._notes[0]
@@ -1146,6 +1149,7 @@ class ReaderScreen(QWidget):
         self._viewing = None
         self._shown_id = note.id
         self._note = note
+        self._state.set_last_note(note.notebook_id, note.id)
         self._forest = self._repo.load_tree(note.id)
         self._new_note_id = note.id if is_new_note(note, self._forest) else None
         # Opened afresh, a note may start fully expanded and at its first chapter (the

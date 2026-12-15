@@ -1,5 +1,6 @@
 """What the reader remembers between runs: view state kept in settings, never in the
-database. Collapsed nodes and the scroll position are kept per note, and so are the PDF
+database. The note last open is kept per notebook. Collapsed nodes and the scroll
+position are kept per note, and so are the PDF
 pane's page and zoom (task 5.8); the PDF view mode and the split's divider are for the app.
 
 Without a ``QSettings`` (tests, or a window built without one) values live in memory.
@@ -49,6 +50,10 @@ def hoist_key(note_id: int) -> str:
 
 def pdf_place_key(note_id: int) -> str:
     return f"reader/pdf_place/{note_id}"
+
+
+def last_note_key(notebook_id: int) -> str:
+    return f"reader/last_note/{notebook_id}"
 
 
 def _as_bool(value: object, default: bool) -> bool:
@@ -159,6 +164,19 @@ class ReaderState:
 
     def set_pdf_place(self, note_id: int, place: PdfPlace) -> None:
         self._set(pdf_place_key(note_id), place.encode())
+
+    # Per notebook
+
+    def last_note(self, notebook_id: int) -> int | None:
+        """The note the notebook was last left on, or None."""
+        value = self._get(last_note_key(notebook_id))
+        try:
+            return int(value) if isinstance(value, str | int) and value != "" else None
+        except ValueError:
+            return None
+
+    def set_last_note(self, notebook_id: int, note_id: int) -> None:
+        self._set(last_note_key(notebook_id), str(note_id))
 
     # Per note
 
