@@ -78,6 +78,21 @@ drawing needs an exception to the "every drag has a keyboard equivalent" rule.
 **Notes side by side or in tabs.** When notes are side by side, turn off the split view of note
 and original PDF. Details to plan later.
 
+**Sync groundwork** (for syncing with a tablet or iPad app later; useful on its own). Sync
+sends changes, never the whole `.db` file. In build order:
+1. Migration: a UUID on each notebook, note and node (SQLite row ids clash between devices),
+   and fractional sibling positions (keys that sort between neighbours, so an insert changes
+   one row and doesn't renumber its siblings).
+2. Change log: every command (edit, move, restyle, delete, undo) also writes
+   `op_id, device_id, hybrid logical clock timestamp, target_uuid, kind, payload`. Undo writes
+   a new reversing change, so it syncs like any edit.
+3. Merge engine, tested between two desktop databases in pytest, with no network yet. Text,
+   style and caption: the latest edit wins, per field. Deletes keep a marker (tombstone). Moves
+   apply in timestamp order and skip any move under the node's own descendant. Maybe keep the
+   losing text of a conflict as a flagged, restorable copy. PDFs and images are stored under a
+   hash of their content and copied only when missing. Build it in-house, not with cr-sqlite
+   (MIT licence, young; ask first if reconsidered).
+
 ## Low priority
 
 **Postpone for flashcards.** In a heavy week, defer the most stable cards first to shrink the
@@ -89,3 +104,17 @@ others), separate from the Reader. Build it once a second tool needs it.
 **Concept map.** A board where chapter and heading nodes are placed and joined by labeled,
 directed edges across notes; clicking a node previews its branch or opens it in focus mode.
 Try generating it from note links first. Every drag needs a keyboard equivalent.
+
+**Sync transports and the mobile app** (after the sync groundwork). Needs a CLAUDE.md change to
+the "no network calls" rule, e.g. "network use only for sync with paired devices on the local
+network, or through a folder the student chooses". No accounts or servers.
+- Folder transport: each device appends its own `sync/<device_id>/<n>.log` in a folder the
+  student picks (iCloud Drive, OneDrive, Dropbox) and only reads the others' files. Optionally
+  encrypt with a key shared at pairing.
+- Wi-Fi transport: the laptop shows a QR code (address and public key); the tablet scans it
+  once, then the devices find each other with mDNS/Bonjour and sync over TLS with the key pinned.
+  Pairings are listed and revocable in Settings.
+- Mobile app (Flutter for iPad and Android tablets; PySide6 has no supported iOS build). Version
+  1 is a companion: read, search, edit, reorder and sync; PDFs are imported on the laptop. It
+  uses the documented SQLite schema and the exported theme tokens.
+- PDF import on the tablet, checked against `fixtures/`.
