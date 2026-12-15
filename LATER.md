@@ -3,59 +3,6 @@ Features for after v1, grouped by priority. Within a group, items are in suggest
 
 ## High priority
 
-**Version history**, like Google Docs: see a note's past versions and restore one.
-- A version is a full copy of the note (title and node tree, with ids, style and
-  `source_page`), taken at each Save, plus one at import. Autosave drafts are not versions.
-  Store it in a new `note_versions` table (numbered migration) as JSON, never as Markdown.
-- History panel from the reader header: versions listed newest first with date and time;
-  the student can name a version. Clicking one shows it read-only in the reader.
-- Restore copies that version back as a new version, so nothing is lost and a restore can
-  itself be restored. Not allowed while in edit mode.
-- Versions are not searched or exported. Deleting a note deletes its versions; duplicating
-  a note starts a fresh history; backups (5.4) include them.
-- Keep image files that any version still uses.
-- Keep every version from the last 7 days, then one a day for a month, then one a week.
-  Named versions are always kept. Show history size under Settings > Storage.
-- Later still: highlight what changed between two versions.
-
-**Hoist** into a branch with a breadcrumb bar (check it does not clash with Alt+Up/Down moves).
-
-**Branch viewer:** an outline of the topics and subtopics (chapter and heading nodes, no body
-lines) under each chapter, expandable per level; clicking an entry scrolls the reader to it.
-The 3.2 sidebar lists note titles only (not the chapters inside a note), so this is where
-chapter jumping lives. Pairs with hoist.
-
-**Inline formatting** (bold, italic, code, formulas): needs a rich-text `content` format, which
-affects search, Markdown export and typing undo. Decide the format before copy/paste and tables,
-which both depend on it.
-
-**Copy, cut and paste rows:** with rows selected, Ctrl/Cmd+C/X/V copies the subtree (type, style,
-children) in an app clipboard format plus plain text for other apps; inside a row it stays text
-copy. Pasted rows get new ids, go after the current row and are one undo step. `source_page` is
-kept only within the same note. Image files are copied into the target note; undo deletes them.
-Cut and paste across notes acts as a move between notes. Details to plan later.
-
-**Quality of life:** keyboard shortcuts to insert a heading, a normal block, or any new node type
-(such as table). `# ` at the start of a node also turns it into a heading. No other Markdown
-triggers: there are no list or quote types, and imported text really does start with `1.`.
-
-**Drag-and-drop responsiveness:** treat each row's top and bottom halves as continuous drop
-targets (no tiny gap-only hitboxes) and draw a clear, full-width accent drop line with a leading
-dot whose left offset previews the target indent level as the cursor moves sideways. Add a subtle
-ghost of the dragged row and auto-scroll at the viewport edges. Also covers the items left open
-in 4.5 (change bar after a reorder, macOS keys).
-
-**Next note:** at the end of a note, a quick way to move to the next note. In PDF-only view,
-show a similar button on the top toolbar.
-
-**Tables:** one `table` node per table (new node type, numbered migration if the type is
-constrained). `content` is a JSON grid of plain-text cells with an optional header row; no
-merged cells or per-cell style. Moves, indents and deletes as one unit; no children. Search
-indexes the cell text, not the JSON. Exports as a Markdown pipe table. Detecting tables on
-PDF import is a separate later step.
-
-## Medium priority
-
 **Equations** (calculus, chemistry). No schema change needed; re-importing the kept PDF upgrades
 old notes. Needs a calculus and a chemistry fixture first.
 - Sub/superscripts: detect smaller, raised or lowered characters and convert them to Unicode
@@ -66,7 +13,7 @@ old notes. Needs a calculus and a chemistry fixture first.
   the caption.
 - Equation pictures drawn over their own text (spike problem 7, fixture B): keep the picture and
   use the covered text as its caption instead of flagging it removed. This changes the CLAUDE.md
-  import rule. Until then, 2.2 applies the current rule (removed, flagged, restorable).
+  import rule. Until then, task 2.2 (v1.0.0) applies the current rule (removed, flagged, restorable).
 
 **Home wallpaper rotation** (Home / Notebooks screen only; the notebook wallpaper stays one image).
 With several images in the wallpaper gallery, a mode setting: Default (one chosen image, as
@@ -98,7 +45,7 @@ character boxes). Until then, 5.8's "Open in PDF viewer". (Continuous scrolling 
 
 **PDF export.**
 
-## Low priority
+## Medium priority
 
 **Cover initials for numbered names:** `initials()` in `core/library.py` takes the first letters
 of the first two words, so "Programming II" gives "PI", the same as "Physics I". Skip a

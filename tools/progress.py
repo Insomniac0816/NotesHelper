@@ -143,7 +143,7 @@ def format_report(report: Report) -> str:
     tasks = report.tasks
     done = sum(t.done for t in tasks)
     pct = round(100 * done / len(tasks)) if tasks else 0
-    out = [f"Notes Helper v1: {done}/{len(tasks)} tasks done {_bar(done, len(tasks))} {pct}%", ""]
+    out = [f"Notes Helper: {done}/{len(tasks)} tasks done {_bar(done, len(tasks))} {pct}%", ""]
     width = max((len(name) for name, _ in report.sections), default=0)
     for name, ts in report.sections:
         d = sum(t.done for t in ts)
@@ -158,7 +158,7 @@ def format_report(report: Report) -> str:
         if len(ready) > 1:
             out.append("Also ready: " + ", ".join(f"{t.number} {t.title}" for t in ready[1:]))
     elif done == len(tasks):
-        out.append("All v1 tasks are done.")
+        out.append("All tasks are done.")
     else:
         out.append("No task is ready: every unfinished task waits on another.")
 
