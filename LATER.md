@@ -57,7 +57,18 @@ of the first two words, so "Programming II" gives "PI", the same as "Physics I".
 trailing Roman numeral or number ("Programming II" gives "PR", like a one-word name), and keep
 other words as now.
 
-**Flashcards** (parent = question, children = answer; Ctrl/Cmd+Shift+F to flag a node).
+**Flashcards with spaced repetition (FSRS).** Ctrl/Cmd+Shift+F flags a node as a card: the
+parent is the question, its children the answer. Grade each review Missed, Hard, Good or Easy;
+keep per-card stability, difficulty and lapses with the `fsrs` library (MIT; ask before
+adding). Cards and the review log go in SQLite (numbered migration) and point at the node id;
+plan what a card does when its node is deleted, undone or restored from version history.
+Drill a notebook, a note or one branch, and jump from a missed card to focus mode on it. The
+review screen is built here.
+
+**Links between notes and backlinks.** `[[…]]` stored as an inline mark holding the target
+node id, so the link text follows the target's title. A collapsible backlinks list shows where
+a heading is referenced; a link whose target is deleted shows as broken. Markdown export writes
+the link as plain text (Markdown cannot hold node ids).
 
 **Drawing annotations** with a pen tablet or the mouse (Qt `QTabletEvent` gives pressure, tilt and
 eraser). Details to plan later; options: a `drawing` node type, ink on image nodes, or an ink
@@ -66,3 +77,15 @@ drawing needs an exception to the "every drag has a keyboard equivalent" rule.
 
 **Notes side by side or in tabs.** When notes are side by side, turn off the split view of note
 and original PDF. Details to plan later.
+
+## Low priority
+
+**Postpone for flashcards.** In a heavy week, defer the most stable cards first to shrink the
+backlog.
+
+**Workshop screen.** A top-level screen that gathers the study tools (flashcard review and
+others), separate from the Reader. Build it once a second tool needs it.
+
+**Concept map.** A board where chapter and heading nodes are placed and joined by labeled,
+directed edges across notes; clicking a node previews its branch or opens it in focus mode.
+Try generating it from note links first. Every drag needs a keyboard equivalent.
