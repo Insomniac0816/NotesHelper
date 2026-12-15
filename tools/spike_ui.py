@@ -374,7 +374,7 @@ class SpikeWindow(QScrollArea):
         col.setContentsMargins(24, 24, 40, 24)
         col.setSpacing(8)
         col.addWidget(LineRow("Chapter4 Memory System", tokens, "chapter", 24))
-        col.addWidget(LineRow("CSNB123:", tokens, "heading", 10.5))
+        col.addWidget(LineRow("CS1234:", tokens, "heading", 10.5))
         col.addWidget(LineRow("1. Key Characteristics of Computer Memory", tokens, "heading", 15))
         self.cards: list[Card] = []
         for title, lines in CARDS:

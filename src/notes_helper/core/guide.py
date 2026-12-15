@@ -392,10 +392,14 @@ def guide_notes(keys: Callable[[str], str], caps: Callable[[str], str]) -> list[
                 _heading(
                     "Backup",
                     _line(
-                        "All your notebooks, PDFs and settings live in one data folder: "
-                        "Settings > Storage > Open folder."
+                        "Settings > Storage > Back up... saves all your notebooks, PDFs, "
+                        "pictures and settings in one .zip file."
                     ),
-                    _line("Copy that folder, with the app closed, to back everything up."),
+                    _line(
+                        "Automatic backups: choose Daily or Weekly and a folder. The newest "
+                        "backups are kept there and older ones deleted."
+                    ),
+                    _line("Restore... replaces your library with a backup and restarts the app."),
                 ),
             ),
         ),

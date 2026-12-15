@@ -59,7 +59,7 @@ def test_a_note_reads_as_expected() -> None:
         n(
             "chapter",
             "Chapter 4 Memory",
-            n("line", "CSNB123: Computer Organization"),
+            n("line", "CS1234: Computer Organization"),
             n(
                 "heading",
                 "1. Key Characteristics",
@@ -77,7 +77,7 @@ def test_a_note_reads_as_expected() -> None:
     assert text == (
         "# Chapter 4 Memory\n"
         "\n"
-        "- CSNB123: Computer Organization\n"
+        "- CS1234: Computer Organization\n"
         "\n"
         "## 1. Key Characteristics\n"
         "\n"

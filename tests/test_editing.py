@@ -242,7 +242,7 @@ def _titled() -> tuple[Tree, dict[str, int]]:
     tree, ids = make(
         """
         Chapter 4 Memory
-          CSNB123
+          CS1234
         Other chapter
         """
     )
@@ -288,7 +288,7 @@ def test_rename_inside_a_group_and_a_failed_group_restores_the_title() -> None:
     history = History(tree, title="Chapter 4 Memory", clock=Clock())
     with history.group("Edit"):
         history.push(Rename("New"))
-        history.push(SetContent(ids["CSNB123"], "X"))
+        history.push(SetContent(ids["CS1234"], "X"))
     history.undo()
     assert history.title == "Chapter 4 Memory" and history.tree == tree
     with pytest.raises(TreeError), history.group("Edit"):
@@ -303,8 +303,8 @@ def test_rename_inside_a_group_and_a_failed_group_restores_the_title() -> None:
 def test_cancel_after_many_edits_restores_the_original_exactly() -> None:
     tree, ids = _titled()
     session = EditSession(tree, title="Chapter 4 Memory", clock=Clock())
-    session.push(Split(ids["CSNB123"], 2, session.new_id()))
-    session.push(Merge(ids["Other chapter"], ids["CSNB123"]))
+    session.push(Split(ids["CS1234"], 2, session.new_id()))
+    session.push(Merge(ids["Other chapter"], ids["CS1234"]))
     session.push(SetContent(ids["Chapter 4 Memory"], "typed"))
     session.rename("Renamed")
     session.push(InsertMany((node(session.new_id(), "pasted"),)))
@@ -371,7 +371,7 @@ def test_the_session_needs_a_note_id_for_an_empty_block() -> None:
 
 def test_a_draft_resumes_the_edits_and_cancel_still_goes_to_the_snapshot() -> None:
     tree, ids = _titled()
-    edited = split(tree, ids["CSNB123"], 2, -3)
+    edited = split(tree, ids["CS1234"], 2, -3)
     session = EditSession(tree, title="Chapter 4 Memory", draft=(edited, "Renamed"))
     assert session.tree == edited and session.title == "Renamed"
     assert session.changed and not session.history.can_undo
@@ -384,8 +384,8 @@ def test_typing_still_merges_through_push() -> None:
     tree, ids = _titled()
     clock = Clock()
     session = EditSession(tree, clock=clock)
-    node_id = ids["CSNB123"]
-    for text in ("CSNB123x", "CSNB123xy"):
+    node_id = ids["CS1234"]
+    for text in ("CS1234x", "CS1234xy"):
         clock.now += 0.1
         session.push(SetContent(node_id, text))
     session.history.undo()
@@ -395,12 +395,12 @@ def test_typing_still_merges_through_push() -> None:
 def test_split_undo_is_one_step() -> None:
     tree, ids = _titled()
     session = EditSession(tree)
-    session.push(Split(ids["CSNB123"], 4, session.new_id()))
+    session.push(Split(ids["CS1234"], 4, session.new_id()))
     assert len(session.tree) == len(tree) + 1
     session.history.undo()
     assert session.tree == tree
     session.history.redo()
-    assert session.tree[ids["CSNB123"]].content == "CSNB"
+    assert session.tree[ids["CS1234"]].content == "CS12"
 
 
 # What changed since Save

@@ -62,7 +62,7 @@ def forest(outline: str) -> tuple[list[TreeNode], dict[str, int]]:
 
 NOTE = """
 chapter: Chapter 4 Memory
-  line: CSNB123 Computer Organization
+  line: CS1234 Computer Organization
   heading: Key characteristics
     block: Location
       line: Internal or external
@@ -188,7 +188,7 @@ def test_visible_nodes_skip_collapsed_subtrees() -> None:
     ]
     assert shown == [
         ("Chapter 4 Memory", 0),
-        ("CSNB123 Computer Organization", 1),
+        ("CS1234 Computer Organization", 1),
         ("Key characteristics", 1),
         ("Cache", 1),
         ("Small and fast", 2),

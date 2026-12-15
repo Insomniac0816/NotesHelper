@@ -168,7 +168,7 @@ def test_a_chapter_n_title_is_the_chapter_and_text_above_it_goes_under_it() -> N
     result = build_tree(
         doc(
             [
-                ln(1, "CSNB123:", 56, 68, 44, bold=True),
+                ln(1, "CS1234:", 56, 68, 44, bold=True),
                 ln(1, "Computer Organization", 56, 115, 44, bold=True),
                 ln(1, "Chapter 4", 110, 313, 32),
                 ln(1, "Cache Memory", 72, 358, 32),
@@ -178,7 +178,7 @@ def test_a_chapter_n_title_is_the_chapter_and_text_above_it_goes_under_it() -> N
     )
     assert outline(result) == [
         "chapter: Chapter 4 Cache Memory @1",
-        "  line: CSNB123: Computer Organization @1",
+        "  line: CS1234: Computer Organization @1",
         "  line: Body text that is long enough to set the body size. @2",
     ]
 

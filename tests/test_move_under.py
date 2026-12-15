@@ -142,7 +142,7 @@ def test_parents_that_would_make_a_cycle_are_hidden(setup: Setup) -> None:
         assert ids[inside] not in shown
     for picture in ("Memory hierarchy", "A diagram on its own"):
         assert ids[picture] not in shown
-    assert shown == [ids[CHAPTER], ids["CSNB123:"], ids[HEADING], ids[CAPACITY], ids[BYTES]]
+    assert shown == [ids[CHAPTER], ids["CS1234:"], ids[HEADING], ids[CAPACITY], ids[BYTES]]
     texts = [popup.list.item(i).text() for i in range(popup.list.count())]
     assert texts[3] == INDENT * 2 + CAPACITY  # indented as in the note
     popup.reject()

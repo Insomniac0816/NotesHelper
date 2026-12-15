@@ -4,7 +4,8 @@ An offline desktop notebook app for students. Import a lecture PDF and get a cle
 tree of notes (chapters, headings, blocks, lines and pictures). Read it, search it, fix it up,
 and export it as Markdown.
 
-**Version 1.0** for Windows and macOS. Free and open source ([MIT License](LICENSE)).
+**Version 1.0** for Windows; macOS is coming soon. Free and open source
+([MIT License](LICENSE)).
 Everything stays on your computer: no accounts, no internet, no telemetry.
 
 ![The Notebooks screen](docs/screenshots/notebooks.png)
@@ -39,12 +40,10 @@ Download the installer for your computer from the
 | Computer | File |
 |----------|------|
 | Windows 10 or 11 (64-bit) | `NotesHelper-1.0.0-windows-x64-setup.exe` |
-| Mac with Apple silicon (M1 or later), macOS 14 Sonoma or later | `NotesHelper-1.0.0-macos-arm64.dmg` |
-| Mac with an Intel processor, macOS 14 Sonoma or later | `NotesHelper-1.0.0-macos-x86_64.dmg` |
+| Mac with Apple silicon (M1 or later), macOS 14 Sonoma or later | Coming soon |
+| Mac with an Intel processor, macOS 14 Sonoma or later | Coming soon |
 
-Not sure which Mac you have? Apple menu > **About This Mac**: "Chip: Apple M…" means Apple
-silicon, "Processor: Intel…" means Intel. The app needs about 100 MB of disk space, plus room
-for your notes.
+The app needs about 100 MB of disk space, plus room for your notes.
 
 ### Windows
 
@@ -61,7 +60,11 @@ To uninstall, find Notes Helper in **Settings > Apps** and choose **Uninstall**.
 notebooks stay in the data folder (see [Privacy and your data](#privacy-and-your-data)) until
 you delete it yourself.
 
-### macOS
+### macOS (coming soon)
+
+The macOS version is not released yet. When it is, there will be one `.dmg` file for Macs with
+Apple silicon and one for Intel Macs. Not sure which Mac you have? Apple menu > **About This
+Mac**: "Chip: Apple M…" means Apple silicon, "Processor: Intel…" means Intel.
 
 1. Open the `.dmg` file and drag **Notes Helper** into the **Applications** folder.
 2. The app is not notarised by Apple yet, so the first time you open it macOS says it "cannot be

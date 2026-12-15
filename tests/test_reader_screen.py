@@ -105,7 +105,7 @@ def _lecture(repo: Repository, notebook_id: int, title: str = "Chapter 4 Memory"
         ids[text] = node.id
 
     add(NodeType.CHAPTER, title)
-    add(NodeType.LINE, "CSNB123:", title)
+    add(NodeType.LINE, "CS1234:", title)
     add(NodeType.HEADING, "1. Key Characteristics of Computer Memory", title, 2)
     heading = "1. Key Characteristics of Computer Memory"
     add(NodeType.BLOCK, "Location", heading, 3)
@@ -249,7 +249,7 @@ def test_nodes_are_drawn_as_in_the_mockup(setup: Setup) -> None:
         return row.kind
 
     assert kind("Chapter 4 Memory") is RowKind.CHAPTER
-    assert kind("CSNB123:") is RowKind.CHIP
+    assert kind("CS1234:") is RowKind.CHIP
     assert kind("1. Key Characteristics of Computer Memory") is RowKind.HEADING
     assert kind("Location") is RowKind.BLOCK_TITLE
     assert kind("Refers to whether memory is internal or external") is RowKind.LINE
