@@ -14,18 +14,24 @@ small, and undo and redo restore the tree exactly.
   and redone like any edit. The title and the nodes are independent: renaming the note
   changes no node, and no node's text renames the note (even a chapter that reads the
   same).
+- Save keeps the history (task 6.10): ``History.mark_save`` remembers where the last Save
+  was, and an undo that steps back past it says so in its label ("Typing (before last
+  Save)"). ``History.keep`` gives the history as it is (``SavedHistory``), to carry on
+  with the next time the note is edited, and ``History.renumber`` follows the real ids
+  new nodes get when they are stored.
 - ``EditSession`` is edit mode: Save keeps the tree and title, Cancel goes back to the
-  snapshot taken on entry, and both clear the history. It also keeps one empty block in
-  a note that would otherwise have no nodes, and hands out ids for new nodes.
+  last Save (the tree, the title and the history as they were then). It also keeps one
+  empty block in a note that would otherwise have no nodes, and hands out ids for new
+  nodes.
 """
 
 from __future__ import annotations
 
 import time
 from abc import ABC, abstractmethod
-from collections.abc import Callable, Iterator
+from collections.abc import Callable, Iterator, Mapping
 from contextlib import contextmanager
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 from notes_helper.core import tree as ops
 from notes_helper.core.editing import EditSummary, edit_summary, one_line
@@ -35,6 +41,9 @@ from notes_helper.core.tree import Changes, Tree, diff, patch
 
 TYPING_PAUSE = 1.2
 """Seconds without typing after which the next keystroke starts a new undo step."""
+
+BEFORE_SAVE = " (before last Save)"
+"""Added to the label of an undo step that would go back past the last Save."""
 
 
 class HistoryError(RuntimeError):
@@ -270,6 +279,18 @@ class _Step:
             title_redo=title_after if renamed else None,
         )
 
+    def renumbered(self, ids: Mapping[int, int]) -> _Step:
+        return replace(
+            self, undo=_renumber_changes(self.undo, ids), redo=_renumber_changes(self.redo, ids)
+        )
+
+    def node_ids(self) -> Iterator[int]:
+        for changes in (self.undo, self.redo):
+            for node_id, node in changes.items():
+                yield node_id
+                if node is not None and node.parent_id is not None:
+                    yield node.parent_id
+
     def then(self, later: _Step) -> _Step:
         """This step followed by ``later``, as one step with this step's label."""
         return _Step(
@@ -279,6 +300,47 @@ class _Step:
             title_undo=self.title_undo if self.title_undo is not None else later.title_undo,
             title_redo=later.title_redo if later.title_redo is not None else self.title_redo,
         )
+
+
+def _renumber_node(node: Node, ids: Mapping[int, int]) -> Node:
+    parent_id = node.parent_id
+    new_parent = None if parent_id is None else ids.get(parent_id, parent_id)
+    if node.id not in ids and new_parent == parent_id:
+        return node
+    return replace(node, id=ids.get(node.id, node.id), parent_id=new_parent)
+
+
+def _renumber_changes(changes: Changes, ids: Mapping[int, int]) -> Changes:
+    return {
+        ids.get(node_id, node_id): None if node is None else _renumber_node(node, ids)
+        for node_id, node in changes.items()
+    }
+
+
+def renumbered(tree: Tree, ids: Mapping[int, int]) -> Tree:
+    """The tree with its node ids changed as ``ids`` says (old id: new id)."""
+    if not ids:
+        return tree
+    return Tree(_renumber_node(node, ids) for node in tree.walk())
+
+
+@dataclass(frozen=True)
+class SavedHistory:
+    """A note's history as it was at a Save, to carry on with when the note is edited
+    again (task 6.10). ``tree`` and ``title`` are the note as saved."""
+
+    tree: Tree
+    title: str
+    undo: tuple[_Step, ...]
+    redo: tuple[_Step, ...]
+    saved_depth: int  # the undo steps made before the last Save
+
+    def lowest_id(self) -> int:
+        """The lowest node id the history knows, or 0 if none is below it: new nodes
+        take ids below it so they never meet a node an undo or redo brings back."""
+        ids = [n.id for n in self.tree.walk()]
+        ids += [i for step in (*self.undo, *self.redo) for i in step.node_ids()]
+        return min([0, *ids])
 
 
 class History:
@@ -300,6 +362,7 @@ class History:
         self._title = title
         self._undo: list[_Step] = []
         self._redo: list[_Step] = []
+        self._saved_depth = 0  # undo steps made before the last Save (task 6.10)
         self._clock = clock
         self._typing_pause = typing_pause
         self._typing_node: int | None = None  # SetContent on it merges into the top step
@@ -330,8 +393,16 @@ class History:
 
     @property
     def undo_label(self) -> str | None:
-        """Label of the step Undo would revert, e.g. "Indent"; None if there is none."""
-        return self._undo[-1].label if self._undo else None
+        """Label of the step Undo would revert, e.g. "Indent"; None if there is none.
+        A step made before the last Save says so: "Indent (before last Save)"."""
+        if not self._undo:
+            return None
+        return self._undo[-1].label + (BEFORE_SAVE if self.undo_before_save else "")
+
+    @property
+    def undo_before_save(self) -> bool:
+        """True if Undo would go back past the last Save."""
+        return 0 < len(self._undo) <= self._saved_depth
 
     @property
     def redo_label(self) -> str | None:
@@ -372,7 +443,7 @@ class History:
             if all(step.undo.get(i) == node for i, node in step.redo.items()):
                 self._typing_node = None  # typed back to the text the step started from
                 return after
-        self._undo.append(step)
+        self._record(step)
         self._typing_node = typing
         self._typed_at = now
         self._word_ended = inserted[-1:].isspace()
@@ -417,9 +488,15 @@ class History:
             self._tree, self._title = start, self._group_title
             self._redo = redo
         elif self._tree != start or self._title != self._group_title:
-            self._undo.append(
+            self._record(
                 _Step.between(self._group_label, start, self._tree, self._group_title, self._title)
             )
+
+    def _record(self, step: _Step) -> None:
+        """A new undo step. Made after undoing past the last Save, it is not before that
+        Save; the steps still below it are."""
+        self._saved_depth = min(self._saved_depth, len(self._undo))
+        self._undo.append(step)
 
     def undo(self) -> Tree:
         """Revert the last step and return the tree. Raises ``HistoryError`` if there is
@@ -457,7 +534,56 @@ class History:
             self._title = title
         self._undo.clear()
         self._redo.clear()
+        self._saved_depth = 0
         self.end_typing()
+
+    def mark_save(self) -> None:
+        """The note was saved as it is now: undoing the steps made so far goes back past
+        a Save. The next keystroke starts a new step."""
+        if self._group_depth:
+            raise HistoryError("cannot save inside a group")
+        self.end_typing()
+        self._saved_depth = len(self._undo)
+
+    def keep(self) -> SavedHistory:
+        """The history as it is now, to carry on with later (``resume``)."""
+        if self._group_depth:
+            raise HistoryError("cannot keep the history inside a group")
+        return SavedHistory(
+            self._tree, self._title, tuple(self._undo), tuple(self._redo), self._saved_depth
+        )
+
+    def resume(self, saved: SavedHistory) -> None:
+        """Carry on from a kept history: its tree, title, steps and last Save."""
+        if self._group_depth:
+            raise HistoryError("cannot resume a history inside a group")
+        self._tree, self._title = saved.tree, saved.title
+        self._undo, self._redo = list(saved.undo), list(saved.redo)
+        self._saved_depth = saved.saved_depth
+        self.end_typing()
+
+    def renumber(self, ids: Mapping[int, int]) -> bool:
+        """Nodes stored on Save got real ids (old id: new id): follow them in the tree
+        and in every step, so undo and redo still apply.
+
+        Storage can give a new node the id of a node it deleted earlier. If the steps
+        still know that node, the two could meet in one tree: the steps are forgotten
+        then (the tree is kept) and False returned."""
+        if self._group_depth:
+            raise HistoryError("cannot renumber inside a group")
+        self.end_typing()
+        if not ids:
+            return True
+        known = {i for step in (*self._undo, *self._redo) for i in step.node_ids()}
+        known |= {n.id for n in self._tree.walk()}
+        clash = any(new in known and new not in ids for new in ids.values())
+        self._tree = renumbered(self._tree, ids)
+        if clash:
+            self.clear()
+            return False
+        self._undo = [step.renumbered(ids) for step in self._undo]
+        self._redo = [step.renumbered(ids) for step in self._redo]
+        return True
 
 
 def _inserted(old: str, new: str) -> str:
@@ -490,9 +616,11 @@ def blank_block(node_id: int, note_id: int) -> Node:
 class EditSession:
     """Edit mode for one note: a snapshot taken on entry and the history of edits since.
 
-    Save keeps the edited tree and title, Cancel restores the snapshot; both clear the
-    history, so undo never reaches back past an earlier Save or Cancel. Writing the result
-    to the database (and autosaving drafts) is up to the caller.
+    Save keeps the edited tree and title and marks the Save in the history, so undo can
+    still go back past it (task 6.10). Cancel restores the snapshot, and the history as
+    it was at the last Save. ``kept`` (``kept`` of an earlier session, saved as ``tree``
+    and ``title``) carries on with that session's history. Writing the result to the
+    database (and autosaving drafts) is up to the caller.
 
     There is always somewhere to type: a note with no nodes gets one empty block, and an
     edit pushed through ``push`` that would leave no nodes leaves one empty block instead,
@@ -515,19 +643,25 @@ class EditSession:
         title: str = "",
         note_id: int | None = None,
         draft: tuple[Tree, str] | None = None,
+        kept: SavedHistory | None = None,
         clock: Callable[[], float] = time.monotonic,
     ) -> None:
+        if kept is not None and (draft is not None or kept.tree != tree or kept.title != title):
+            raise ValueError("a kept history goes only with the note as it was saved")
         self._snapshot = tree
         self._snapshot_title = title
         self._note_id = note_id if note_id is not None else tree.note_id
+        self._kept = kept if kept is not None and len(tree) else None
         start_tree, start_title = draft if draft is not None else (tree, title)
         ids = [n.id for n in tree.walk()] + [n.id for n in start_tree.walk()]
-        self._last_id = min([0, *ids])
+        self._last_id = min([0, *ids, self._kept.lowest_id() if self._kept else 0])
         start_tree = self._with_block(start_tree)
         # With a draft, what was saved is the baseline: an empty block of its own would
         # count as a change.
         self._start = start_tree if draft is None else tree
         self.history = History(start_tree, title=start_title, clock=clock)
+        if self._kept is not None:
+            self.history.resume(self._kept)
 
     def new_id(self) -> int:
         """An id for a new node, unused in this session."""
@@ -610,16 +744,46 @@ class EditSession:
     def _with_block(self, tree: Tree) -> Tree:
         return tree if len(tree) else ops.insert(tree, self._blank())
 
+    @property
+    def kept(self) -> SavedHistory | None:
+        """The history as it was at the last Save (with the ids storage gave, once
+        ``renumber`` has run), to carry on with next time; None before any Save."""
+        return self._kept
+
     def save(self) -> Tree:
-        """Keep the edits and clear the history. Returns the tree to store."""
+        """Keep the edits and mark the Save in the history: undo can still go back past
+        it. Returns the tree to store.
+
+        A node an undo brought back after an earlier Save deleted it is not stored any
+        more: it takes a new id (as a new node does) so storage inserts it again."""
+        stored = {n.id for n in self._snapshot.walk()}
+        back = [n.id for n in self.history.tree.walk() if n.id > 0 and n.id not in stored]
+        if back:
+            self.history.renumber({old: self.new_id() for old in back})
+        self.history.mark_save()
         tree = self.history.tree
-        self.history.clear()
         self._snapshot = self._start = tree
         self._snapshot_title = self.history.title
+        self._kept = self.history.keep()
         return tree
 
+    def renumber(self, ids: Mapping[int, int]) -> None:
+        """The saved tree was stored and its new nodes got real ids (old id: new id).
+        In the rare case the history cannot follow them (``History.renumber``), it is
+        forgotten and only the saved tree goes on."""
+        self.history.renumber(ids)
+        self._snapshot = renumbered(self._snapshot, ids)
+        self._start = renumbered(self._start, ids)
+        if self._kept is not None:
+            self._kept = self.history.keep() if self.tree == self._snapshot else None
+
     def cancel(self) -> Tree:
-        """Throw away the edits and clear the history. Returns the snapshot."""
-        self.history.clear(self._with_block(self._snapshot), self._snapshot_title)
+        """Throw away the edits since the last Save: the tree, the title and the history
+        go back to how they were then (no history if there was no Save, or no kept
+        history to start from). Returns the snapshot."""
+        if self._kept is not None:
+            self.history.resume(self._kept)
+        else:
+            self.history.clear(self._with_block(self._snapshot), self._snapshot_title)
         self._start = self.history.tree
         return self._snapshot

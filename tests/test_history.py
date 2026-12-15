@@ -494,10 +494,10 @@ def test_random_do_undo_redo_sequences_match_a_list_of_snapshots() -> None:
 # Edit session (Save and Cancel)
 
 
-def test_save_keeps_the_edits_and_clears_the_history() -> None:
+def test_save_keeps_the_edits_and_the_history() -> None:
     tree, ids = make(BASIC)
     session = EditSession(tree)
-    assert not session.changed
+    assert not session.changed and session.kept is None
     session.history.push(Indent(ids["A2"]))
     session.history.push(DropBlock(ids["C"]))
     session.history.undo()
@@ -505,7 +505,9 @@ def test_save_keeps_the_edits_and_clears_the_history() -> None:
     saved = session.save()
     assert saved == session.tree == session.snapshot == Indent(ids["A2"]).apply(tree)
     assert not session.changed
-    assert not session.history.can_undo and not session.history.can_redo
+    # Undo and redo carry on past the Save (task 6.10).
+    assert session.history.can_undo and session.history.can_redo
+    assert session.kept is not None and session.kept.tree == saved
 
 
 def test_cancel_restores_the_snapshot_and_clears_the_history() -> None:
@@ -528,6 +530,140 @@ def test_cancel_after_save_goes_back_to_the_save() -> None:
     saved = session.save()
     session.history.push(DropBlock(ids["A"]))
     assert session.cancel() == saved != tree
+
+
+# Undo across Save (task 6.10)
+
+
+def test_undo_past_a_save_says_so_and_redo_comes_back() -> None:
+    tree, ids = make(BASIC)
+    clock = Clock()
+    session = EditSession(tree, clock=clock)
+    type_text(session.history, ids["A1"], "x", clock)
+    session.history.push(Indent(ids["A2"]))
+    session.save()
+    session.history.push(DropBlock(ids["C"]))
+    history = session.history
+    assert history.undo_label == "Drop block" and not history.undo_before_save
+    history.undo()
+    assert history.undo_label == "Indent (before last Save)" and history.undo_before_save
+    history.undo()
+    assert history.undo_label == "Typing (before last Save)"
+    history.undo()
+    assert history.tree == tree and history.undo_label is None
+    redo_all(history)
+    assert history.tree == DropBlock(ids["C"]).apply(session.snapshot)
+
+
+def test_typing_after_a_save_starts_a_new_step() -> None:
+    tree, ids = make(BASIC)
+    clock = Clock()
+    session = EditSession(tree, clock=clock)
+    type_text(session.history, ids["A1"], "ab", clock)
+    session.save()
+    type_text(session.history, ids["A1"], "cd", clock)  # no pause, still one word
+    assert session.history.undo_label == "Typing"
+    session.history.undo()
+    assert session.tree == session.snapshot
+    assert session.history.undo_label == "Typing (before last Save)"
+
+
+def test_a_new_edit_after_undoing_past_a_save_clears_redo_and_stays_after_it() -> None:
+    tree, ids = make(BASIC)
+    session = EditSession(tree)
+    history = session.history
+    history.push(Indent(ids["A2"]))
+    history.push(SetStyle(ids["A1"], Style(colour="red"), label="Make red"))
+    session.save()
+    history.undo()
+    history.push(DropBlock(ids["C"]))
+    assert not history.can_redo
+    assert history.undo_label == "Drop block"  # made after the Save
+    history.undo()
+    assert history.undo_label == "Indent (before last Save)"
+
+
+def test_cancel_goes_back_to_the_last_save_with_its_history() -> None:
+    tree, ids = make(BASIC)
+    session = EditSession(tree)
+    session.history.push(Indent(ids["A2"]))
+    saved = session.save()
+    session.history.undo()  # past the Save
+    session.history.push(DropBlock(ids["A"]))
+    assert session.cancel() == saved
+    assert session.tree == saved and not session.changed
+    assert session.history.undo_label == "Indent (before last Save)"
+    assert not session.history.can_redo
+    session.history.undo()
+    assert session.tree == tree  # undo may reach further back than Cancel
+
+
+def test_a_kept_history_carries_on_in_the_next_session() -> None:
+    tree, ids = make(BASIC)
+    first = EditSession(tree, title="Memory")
+    first.history.push(Indent(ids["A2"]))
+    first.rename("Memory 2")
+    first.history.push(DropBlock(ids["C"]))
+    first.history.undo()
+    saved = first.save()
+    kept = first.kept
+    assert kept is not None
+
+    second = EditSession(saved, title="Memory 2", kept=kept)
+    assert not second.changed and second.history.can_redo
+    assert second.history.undo_label == "Rename (before last Save)"
+    second.history.undo()
+    assert second.title == "Memory" and second.changed
+    second.history.redo()
+    second.history.redo()  # the redo carried over too
+    assert second.tree == DropBlock(ids["C"]).apply(saved)
+
+    with pytest.raises(ValueError, match="as it was saved"):
+        EditSession(tree, title="Memory 2", kept=kept)  # not the tree it was saved as
+
+
+def test_new_ids_never_meet_a_node_the_kept_history_can_bring_back() -> None:
+    tree, ids = make(BASIC)
+    first = EditSession(tree)
+    gone = first.new_id()
+    first.history.push(Insert(node(gone, "pasted"), ids["A"]))
+    first.history.undo()  # only the redo step knows the new node now
+    saved = first.save()
+    second = EditSession(saved, kept=first.kept)
+    assert second.new_id() < gone
+
+
+def test_renumber_follows_the_ids_storage_gives() -> None:
+    tree, ids = make(BASIC)
+    session = EditSession(tree)
+    new = session.new_id()
+    session.history.push(Insert(node(new, "new"), ids["A"], 0))
+    session.history.push(Indent(ids["A1"]))  # under the new node
+    session.save()
+    session.renumber({new: 90})
+    assert 90 in session.tree and new not in session.tree
+    assert session.tree[ids["A1"]].parent_id == 90
+    assert session.snapshot == session.tree
+    assert session.kept is not None and session.kept.tree == session.tree
+    undo_all(session.history)
+    assert session.tree == tree
+    redo_all(session.history)
+    assert session.tree == session.snapshot
+
+
+def test_renumber_onto_an_id_the_history_knows_forgets_the_steps() -> None:
+    tree, ids = make(BASIC)
+    session = EditSession(tree)
+    new = session.new_id()
+    session.history.push(DropBlock(ids["C1"]))
+    session.history.push(Insert(node(new, "new"), ids["A"], 0))
+    saved = session.save()
+    # Storage reused the dropped node's id for the new one: they could meet in a tree.
+    session.renumber({new: ids["C1"]})
+    assert session.tree[ids["C1"]].content == "new"
+    assert not session.history.can_undo and not session.history.can_redo
+    assert session.kept is not None and not session.kept.undo
+    assert len(session.tree) == len(saved)
 
 
 def test_history_cannot_be_cleared_inside_a_group() -> None:

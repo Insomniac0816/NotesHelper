@@ -5,7 +5,15 @@ from __future__ import annotations
 
 import pytest
 
-from notes_helper.core.history import EditSession, Insert, Merge, Rename, SetContent, Split
+from notes_helper.core.history import (
+    DropBlock,
+    EditSession,
+    Insert,
+    Merge,
+    Rename,
+    SetContent,
+    Split,
+)
 from notes_helper.core.model import NodeType, Style
 from notes_helper.core.tree import Tree, change_type, drop_block, insert, move, set_style
 from notes_helper.db import Repository, connect
@@ -146,3 +154,30 @@ def test_drafts_are_not_searched(repo: Repository) -> None:
     session.push(SetContent(ids["a1"], "zebra"))
     repo.save_draft(note_id, session.title, session.tree)
     assert repo.search("zebra") == []
+
+
+def test_undo_past_a_save_stores_a_deleted_node_again_with_its_children(
+    repo: Repository,
+) -> None:
+    """Task 6.10: a node a Save deleted comes back by undo; the next Save stores it
+    (with its children) as new nodes, and the history follows their new ids."""
+    note_id, ids = _note(repo)
+    session = EditSession(_tree(repo, note_id), title="Memory")
+    session.push(DropBlock(ids["a"]))
+    repo.save_tree(note_id, session.save())
+    assert ids["a"] not in _tree(repo, note_id)
+
+    session.history.undo()  # past the Save: "Location" and its two lines are back
+    assert session.history.undo_label is None
+    tree = session.save()
+    back = [n for n in tree.walk() if n.content in ("Location", "Internal", "External")]
+    assert all(n.id < 0 for n in back)  # stored as new nodes
+    new_ids = repo.save_tree(note_id, tree)
+    session.renumber(new_ids)
+    stored = _tree(repo, note_id)
+    assert stored == session.tree == session.snapshot
+    location = next(n.id for n in stored.walk() if n.content == "Location")
+    assert [n.content for n in stored.walk(location)] == ["Internal", "External"]
+    session.history.redo()  # drop it again, under its new id
+    repo.save_tree(note_id, session.save())
+    assert location not in _tree(repo, note_id)

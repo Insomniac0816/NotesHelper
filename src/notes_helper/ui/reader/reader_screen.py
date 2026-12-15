@@ -166,7 +166,9 @@ from notes_helper.core.blank_note import (
     starting_tree,
 )
 from notes_helper.core.editing import EditSummary
+from notes_helper.core.history import BEFORE_SAVE
 from notes_helper.core.hoist import branch_forest, find, in_branch, path_to
+from notes_helper.core.kept_history import KeptHistories
 from notes_helper.core.marks import Format
 from notes_helper.core.model import NodeType, Note, TreeNode
 from notes_helper.core.note_order import neighbour_note
@@ -190,7 +192,7 @@ from notes_helper.db.repository import Repository
 from notes_helper.importer.pipeline import library_path
 from notes_helper.ui import shortcuts
 from notes_helper.ui.editor.move_picker import MovePickerPopup
-from notes_helper.ui.editor.note_editor import NoteEditor
+from notes_helper.ui.editor.note_editor import KeptEdit, NoteEditor
 from notes_helper.ui.editor.toolbar import FORMAT_SHORTCUTS, EditToolbar
 from notes_helper.ui.help.editing_guide import EditingGuidePanel
 from notes_helper.ui.help.tips import EDIT_TIP, offer_tip
@@ -250,6 +252,7 @@ COLLAPSE_ALL_KEYS: Final = keys("collapse_all")
 EXPAND_ALL_KEYS: Final = keys("expand_all")
 SAVE_KEYS: Final = keys("save")
 UNDO_KEYS: Final = keys("undo")
+UNDO_TIP: Final = "Undo ({keys})"
 REDO_KEYS: Final = keys("redo")
 MOVE_UNDER_KEYS: Final = keys("move_under")
 REMOVE_LINE_TITLE: Final = "Remove this line?"
@@ -583,6 +586,9 @@ class ReaderScreen(QWidget):
         self._from_start = False  # the next scroll restore goes to the first chapter
         self._open_at_top = False  # the next scroll restore goes to the top (6.8)
         self._editor: NoteEditor | None = None
+        # Undo history kept after Save, for the next time a note is edited (task 6.10)
+        self._kept: KeptHistories[KeptEdit] = KeptHistories()
+        self._undo_notice = ""  # the edit status, if it says an undo went back past a Save
         self._new_note_id: int | None = None  # the open note, if it was never saved
         self._pdf_pages = PdfPages(self)  # the open note's PDF, drawn on a worker (5.8)
         self._pdf_mode = self._state.pdf_mode()
@@ -912,7 +918,7 @@ class ReaderScreen(QWidget):
         """The edit toolbar (task 4.2): shown in edit mode, acting on the selection."""
         bar = EditToolbar("Undo", "Redo", "Keep the changes", "Move under...")
         # The keys in these follow the keys the student records in Settings.
-        set_tip(bar.undo_button, "undo", "Undo ({keys})")
+        set_tip(bar.undo_button, "undo", UNDO_TIP)
         set_tip(bar.redo_button, "redo", "Redo ({keys})")
         set_tip(bar.save_button, "save", "Keep the changes ({keys})")
         set_tip(bar.move_under_button, "move_under", "Move under... ({keys})")
@@ -1500,6 +1506,7 @@ class ReaderScreen(QWidget):
         if self._new_note_id == note.id:
             self._new_note_id = None
         delete_note(self._repo, note.id, self._library_dir)
+        self._kept.drop(note.id)
         self._state.forget_note(note.id)
         self._notes = [n for n in self._notes if n.id != note.id]
 
@@ -1578,17 +1585,24 @@ class ReaderScreen(QWidget):
             self.view_current()
         new = self.is_new_note()
         tree = starting_tree(note.id) if new else Tree.from_forest(self._forest)
+        kept = None
+        if new or draft is not None:  # a draft goes on from its own edits, not a Save
+            self._kept.drop(note.id)
+        else:  # the history kept at the last Save, if the note is still as saved
+            kept = self._kept.get(note.id, tree, note.title)
         editor = NoteEditor(
             self._repo,
             note,
             tree,
             self.note_view,
             draft=draft,
+            kept=kept,
             library_dir=self._library_dir,
             parent=self,
         )
         editor.edited.connect(self._on_edited)
         editor.save_requested.connect(self.save_edits)
+        editor.undone.connect(self._on_undone)
         self._editor = editor
         self._forest = editor.forest
         self._apply_view_settings()
@@ -1638,7 +1652,20 @@ class ReaderScreen(QWidget):
         self.toolbar.set_history(
             editor is not None and editor.can_undo, editor is not None and editor.can_redo
         )
+        label = editor.session.history.undo_label if editor is not None else None
+        # "Undo Typing (Ctrl+Z)"; "Undo Typing (before last Save) (Ctrl+Z)" past a Save
+        set_tip(self.undo_button, "undo", f"Undo {label} ({{keys}})" if label else UNDO_TIP)
         self._show_selection()
+
+    @Slot(str)
+    def _on_undone(self, label: str) -> None:
+        """An undo that went back past the last Save says so in the edit bar (task
+        6.10); the next undo that does not takes the message away."""
+        if label.endswith(BEFORE_SAVE):
+            self._undo_notice = f"Undo {label}"
+            self.edit_status.setText(self._undo_notice)
+        elif self._undo_notice and self.edit_status.text() == self._undo_notice:
+            self.edit_status.clear()
 
     # The selection (task 4.3): the rows picked by click, Shift+click and Ctrl/Cmd+click
 
@@ -1978,12 +2005,16 @@ class ReaderScreen(QWidget):
         session = editor.session
         if session.changed or self.is_new_note():  # a new note is kept even untouched
             title = session.title if session.title != note.title else None
-            ids = self._repo.save_tree(note.id, session.tree, title=title)
+            ids = self._repo.save_tree(note.id, session.save(), title=title)
+            session.renumber(ids)
             self._keep_view_state(note.id, ids)
+            self._keep_history(note.id, editor)
             editor.saved()
             self._new_note_id = None
         else:
             self._repo.delete_draft(note.id)
+            session.save()  # nothing to store; undo and redo may have moved
+            self._keep_history(note.id, editor)
         editor.cancelled()
         self._end_edit_mode()
         self.reload_note()
@@ -2072,6 +2103,15 @@ class ReaderScreen(QWidget):
         self.edit_status.clear()  # Save, Cancel or leaving edit mode: the message is done
         self.toolbar.tip_banner.hide()
         self._show_edit_ui(False)
+
+    def _keep_history(self, note_id: int, editor: NoteEditor) -> None:
+        """Save: keep the note's undo history for the next time it is edited (task
+        6.10), with the note as saved, so any change made outside edit mode drops it."""
+        kept = editor.kept()
+        if kept is None:
+            self._kept.drop(note_id)
+        else:
+            self._kept.put(note_id, kept.history.tree, kept.history.title, kept)
 
     def _keep_view_state(self, note_id: int, ids: dict[int, int]) -> None:
         """New nodes got real ids on Save: what was collapsed and the scroll position
@@ -2382,6 +2422,7 @@ class ReaderScreen(QWidget):
         version = self._repo.get_version(version_id)
         if note is None or version is None or version.note_id != note.id or self._editor:
             return False
+        self._kept.drop(note.id)  # undo across Save ends here (task 6.10)
         self._repo.restore_version(version_id)
         self.reload_note()  # the note, its title in the sidebar and the history again
         return True

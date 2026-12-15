@@ -23,7 +23,7 @@ since the last Save. Pictures the importer saved are never touched.
 from __future__ import annotations
 
 import uuid
-from collections.abc import Collection, Iterable
+from collections.abc import Collection, Iterable, Mapping
 from dataclasses import dataclass, replace
 from enum import StrEnum
 from pathlib import Path, PurePosixPath
@@ -372,6 +372,17 @@ class PastedPictures:
                     path.write_bytes(data)
             else:
                 path.unlink(missing_ok=True)
+
+    def unshown(self, tree: Tree) -> dict[str, bytes]:
+        """The pasted pictures no node of ``tree`` shows (undone, or deleted), by stored
+        path: an undo or redo kept past Save can still bring them back (task 6.10)."""
+        shown = {n.image_path for n in tree.walk()}
+        return {stored: data for stored, data in self._pictures.items() if stored not in shown}
+
+    def track(self, pictures: Mapping[str, bytes]) -> None:
+        """Pictures pasted before (``unshown`` of a kept history) are ours again: shown
+        by an undo or redo, ``sync`` writes them back."""
+        self._pictures.update(pictures)
 
     def forget(self) -> None:
         """Save: the files shown now belong to the note; stop tracking them."""

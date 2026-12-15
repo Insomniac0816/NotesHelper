@@ -10,6 +10,10 @@ Autosave writes a draft ``AUTOSAVE_MS`` after the last change, and at once when 
 is left without Save or Cancel. A draft is how an edit survives a crash; Save and Cancel
 remove it.
 
+Save keeps the history (task 6.10): ``kept`` gives it, with the pasted pictures it can
+bring back, to keep for the next time the note is edited, and ``undone`` says which step an
+undo took back, so the reader can tell when it went back past the last Save.
+
 It is also the view's drop host (task 4.5): a dragged selection lands where it is dropped
 as one undo step, and Ctrl/Cmd+Shift+Up/Down move it a place up or down.
 
@@ -22,7 +26,8 @@ see.
 
 from __future__ import annotations
 
-from collections.abc import Collection
+from collections.abc import Collection, Mapping
+from dataclasses import dataclass
 from pathlib import Path
 from typing import Final
 
@@ -38,6 +43,7 @@ from notes_helper.core.history import (
     InsertTree,
     Merge,
     Move,
+    SavedHistory,
     SetContent,
     SetMarks,
     Split,
@@ -52,6 +58,16 @@ from notes_helper.ui.reader.note_view import NoteView
 AUTOSAVE_MS: Final = 1000
 
 
+@dataclass(frozen=True)
+class KeptEdit:
+    """A note's undo history kept after Save (task 6.10), and the bytes of the pictures
+    pasted in it that its undo or redo can bring back (no node shows them, so their
+    files are gone)."""
+
+    history: SavedHistory
+    pictures: Mapping[str, bytes]
+
+
 def _common_prefix(a: str, b: str) -> int:
     size = min(len(a), len(b))
     index = 0
@@ -63,6 +79,7 @@ def _common_prefix(a: str, b: str) -> int:
 class NoteEditor(QObject):
     edited = Signal(bool)  # True if the note's title changed
     save_requested = Signal()
+    undone = Signal(str)  # the label of the step undone, "(before last Save)" included
 
     def __init__(
         self,
@@ -72,6 +89,7 @@ class NoteEditor(QObject):
         view: NoteView,
         *,
         draft: tuple[Tree, str] | None = None,
+        kept: KeptEdit | None = None,
         library_dir: Path | None = None,
         autosave_ms: int = AUTOSAVE_MS,
         parent: QObject | None = None,
@@ -81,13 +99,21 @@ class NoteEditor(QObject):
         self._note_id = note.id
         self._view = view
         self._library_dir = library_dir
-        self.session = EditSession(tree, title=note.title, note_id=note.id, draft=draft)
+        self.session = EditSession(
+            tree,
+            title=note.title,
+            note_id=note.id,
+            draft=draft,
+            kept=kept.history if kept is not None else None,
+        )
         self._forest: list[TreeNode] = self.session.tree.to_forest()
         self.pictures: toolbar.PastedPictures | None = None
         if library_dir is not None:
             self.pictures = toolbar.PastedPictures(library_dir, note.id)
             if draft is not None:
                 self.pictures.adopt(draft[0], tree)
+            if kept is not None:
+                self.pictures.track(kept.pictures)
         self._autosave = QTimer(self)
         self._autosave.setSingleShot(True)
         self._autosave.setInterval(autosave_ms)
@@ -302,12 +328,14 @@ class NoteEditor(QObject):
         history = self.session.history
         if not (history.can_undo if undo else history.can_redo):
             return
-        before, title = history.tree, history.title
+        before, title, label = history.tree, history.title, history.undo_label
         after = history.undo() if undo else history.redo()
         self._sync_pictures()
         self.show()
         self._focus_change(before, after)
         self._changed(title_changed=history.title != title)
+        if undo and label is not None:
+            self.undone.emit(label)
 
     def _focus_change(self, before: Tree, after: Tree) -> None:
         """Put the cursor where undo or redo changed the text: the first changed node
@@ -327,6 +355,15 @@ class NoteEditor(QObject):
     def _sync_pictures(self) -> None:
         if self.pictures is not None:
             self.pictures.sync(self.session.tree)
+
+    def kept(self) -> KeptEdit | None:
+        """The history to keep after Save (call after ``session.save`` and before
+        ``saved``), or None if there is nothing to undo or redo."""
+        saved = self.session.kept
+        if saved is None or not (saved.undo or saved.redo):
+            return None
+        pictures = self.pictures.unshown(saved.tree) if self.pictures is not None else {}
+        return KeptEdit(saved, pictures)
 
     def saved(self) -> None:
         """The edited tree was stored: its pasted pictures now belong to the note."""
