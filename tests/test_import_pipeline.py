@@ -91,6 +91,9 @@ def test_import_saves_the_tree_under_a_new_notebook(
     # Siblings are numbered 0, 1, 2, ... in order.
     for tree in chapter.walk():
         assert [c.node.position for c in tree.children] == list(range(len(tree.children)))
+    # The note as imported is the first version of its history (task 6.1).
+    (version,) = repo.list_versions(note.id)
+    assert len(list(repo.version_tree(version.id).walk())) == LECTURE_NODES
 
 
 def test_import_keeps_the_pdf_and_images_in_the_note_folder(

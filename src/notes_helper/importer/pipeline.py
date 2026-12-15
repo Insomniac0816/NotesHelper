@@ -289,6 +289,7 @@ def _save(
             for name, staged in pictures.items():
                 shutil.copyfile(staged, note_dir / IMAGES_DIR_NAME / name)
             note = repo.update_note(note.id, source_pdf=(relative / SOURCE_PDF_NAME).as_posix())
+            repo.add_version(note.id)  # the note as imported: the first of its history
     except BaseException:
         if note_dir is not None:
             shutil.rmtree(note_dir, ignore_errors=True)

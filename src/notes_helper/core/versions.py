@@ -1,0 +1,79 @@
+"""Version history (task 6.1): which versions of a note to keep. Must not import Qt.
+
+A version is a full copy of a note (its title and every node) stored as JSON, taken at
+import, at each Save and at each restore; autosaved drafts are not versions. Pruning keeps
+
+- every version from the last ``RECENT_DAYS`` days;
+- then the newest version of each day, up to ``DAILY_DAYS`` days old;
+- then the newest version of each week (ISO weeks, Monday to Sunday);
+- and every named version, whatever its age. Named versions do not stand in for a day or
+  a week: the pattern above holds for the unnamed ones on their own.
+
+Days and weeks are counted in UTC, as the times are stored.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Iterable
+from dataclasses import dataclass
+from datetime import UTC, datetime, timedelta
+from typing import Final
+
+RECENT_DAYS: Final = 7
+DAILY_DAYS: Final = 30
+TIME_FORMAT: Final = "%Y-%m-%dT%H:%M:%SZ"  # how ``created_at`` is stored
+
+
+def parse_time(stamp: str) -> datetime:
+    """A stored ``created_at`` as an aware UTC datetime."""
+    return datetime.strptime(stamp, TIME_FORMAT).replace(tzinfo=UTC)
+
+
+def format_time(moment: datetime) -> str:
+    """An aware datetime as a stored ``created_at``."""
+    return moment.astimezone(UTC).strftime(TIME_FORMAT)
+
+
+@dataclass(frozen=True)
+class NoteVersion:
+    """One version of a note, without its nodes (see ``Repository.version_tree``)."""
+
+    id: int
+    note_id: int
+    created_at: str  # UTC, ``TIME_FORMAT``
+    name: str | None
+    title: str  # the note's title in this version
+    # A restore: the version it copied back, by its time and its name then (if any).
+    restored_from_at: str | None = None
+    restored_from_name: str | None = None
+
+    @property
+    def created(self) -> datetime:
+        return parse_time(self.created_at)
+
+    @property
+    def restored_from(self) -> datetime | None:
+        """When the version this one restored was taken; None if not a restore."""
+        return None if self.restored_from_at is None else parse_time(self.restored_from_at)
+
+
+def versions_to_keep(versions: Iterable[NoteVersion], now: datetime) -> set[int]:
+    """The ids of the versions pruning keeps, as of ``now`` (aware)."""
+    keep: set[int] = set()
+    buckets: set[tuple[object, ...]] = set()
+    # Newest first, so the first version met in a day or week is the one kept.
+    for version in sorted(versions, key=lambda v: (v.created_at, v.id), reverse=True):
+        created = version.created
+        age = now - created
+        if version.name or age < timedelta(days=RECENT_DAYS):
+            keep.add(version.id)
+            continue
+        if age < timedelta(days=DAILY_DAYS):
+            bucket: tuple[object, ...] = ("day", created.date())
+        else:
+            year, week, _ = created.isocalendar()
+            bucket = ("week", year, week)
+        if bucket not in buckets:
+            buckets.add(bucket)
+            keep.add(version.id)
+    return keep

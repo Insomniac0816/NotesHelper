@@ -536,7 +536,7 @@ QFrame[role="popup"] QLabel, QFrame[role="popup"] QScrollArea,
 QFrame[role="popup"] #coverGrid, QFrame[role="popup"] #positionPanel {
     background-color: transparent;
 }
-QListWidget#movePickerList {
+QListWidget#movePickerList, QListWidget#historyList {
     background-color: $surface_sunken;
     color: $text;
     border: 1px solid $border;
@@ -544,14 +544,14 @@ QListWidget#movePickerList {
     padding: 4px;
     outline: none;
 }
-QListWidget#movePickerList::item {
+QListWidget#movePickerList::item, QListWidget#historyList::item {
     border-radius: 8px;
     padding: 6px 8px;
 }
-QListWidget#movePickerList::item:hover {
+QListWidget#movePickerList::item:hover, QListWidget#historyList::item:hover {
     background-color: $surface_raised;
 }
-QListWidget#movePickerList::item:selected {
+QListWidget#movePickerList::item:selected, QListWidget#historyList::item:selected {
     background-color: $accent_soft;
     color: $text;
 }
@@ -777,7 +777,7 @@ QFrame#tipBanner QLabel {
 QToolButton#editHelp:checked {
     background-color: $accent_soft;
 }
-QFrame#editingGuide {
+QFrame#editingGuide, QFrame#historyPanel {
     background-color: $surface_sunken;
     border: 1px solid $border;
     border-radius: 20px;

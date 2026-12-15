@@ -61,6 +61,7 @@ def duplicate_notebook(repo: Repository, notebook_id: int, library_dir: Path) ->
                     repo.update_note(new.id, source_pdf=_moved(note.source_pdf, prefixes))
                 for top in repo.load_tree(note.id):
                     _copy_subtree(repo, new.id, None, top, prefixes)
+                repo.add_version(new.id)  # a fresh history: the copy as it starts (6.1)
                 src_dir = note_dir(library_dir, note.id)
                 if src_dir.is_dir():
                     dst_dir = note_dir(library_dir, new.id)

@@ -13,6 +13,7 @@ from collections import defaultdict
 from collections.abc import Iterator, Mapping
 from contextlib import contextmanager
 from dataclasses import replace
+from datetime import UTC, datetime
 from enum import Enum, auto
 from itertools import count
 from typing import Any, Final
@@ -32,10 +33,15 @@ from notes_helper.core.model import (
     normalise_focus,
 )
 from notes_helper.core.tree import Tree, TreeCycleError
+from notes_helper.core.versions import NoteVersion, format_time, versions_to_keep
 
 _NOW: Final = "strftime('%Y-%m-%dT%H:%M:%SZ', 'now')"
 _NOTEBOOK_COLUMNS: Final = "id, name, cover, created_at, updated_at, cover_x, cover_y"  # Notebook
 _DEFAULT_STYLE: Final = Style()
+_VERSION_COLUMNS: Final = (
+    "id, note_id, created_at, name, json_extract(data, '$.title'),"
+    " restored_from_at, restored_from_name"  # NoteVersion
+)
 _NODE_COLUMNS: Final = (
     "id, note_id, parent_id, position, type, content, style, source_page, image_path"
 )
@@ -412,11 +418,20 @@ class Repository:
             item.children = children.get(item.node.id, [])
         return children.get(None, [])
 
-    def save_tree(self, note_id: int, tree: Tree, *, title: str | None = None) -> dict[int, int]:
+    def save_tree(
+        self,
+        note_id: int,
+        tree: Tree,
+        *,
+        title: str | None = None,
+        now: datetime | None = None,
+        restored_from: NoteVersion | None = None,
+    ) -> dict[int, int]:
         """Store an edited tree as the note's nodes, in one transaction: nodes not in
         ``tree`` are deleted, changed ones updated, and new ones (negative ids, see
         ``EditSession.new_id``) inserted. Also sets the title if given, marks the note
-        changed and drops its draft.
+        changed, drops its draft and records the result as a new version (task 6.1);
+        ``restored_from`` is the version a restore copied back, for that version's label.
 
         Returns the real id of every new node, by its temporary id.
         """
@@ -483,7 +498,139 @@ class Repository:
                 self._conn.execute("UPDATE notes SET title = ? WHERE id = ?", (title, note_id))
             self._conn.execute(f"UPDATE notes SET updated_at = {_NOW} WHERE id = ?", (note_id,))
             self.delete_draft(note_id)
+            self.add_version(note_id, now=now, restored_from=restored_from)
         return ids
+
+    # Versions (task 6.1)
+
+    def add_version(
+        self,
+        note_id: int,
+        *,
+        now: datetime | None = None,
+        restored_from: NoteVersion | None = None,
+    ) -> NoteVersion:
+        """Record the note as stored now (title and every node) as a new version, then
+        prune its history (`core.versions`). ``restored_from``: the version a restore
+        copied back; its time and name are kept with the new version for its label."""
+        moment = now or datetime.now(UTC)
+        source = restored_from
+        with self.transaction():
+            cur = self._conn.execute(
+                "INSERT INTO note_versions(note_id, created_at, data,"
+                " restored_from_at, restored_from_name) VALUES (?, ?, ?, ?, ?)",
+                (
+                    note_id,
+                    format_time(moment),
+                    self._version_data(note_id),
+                    source.created_at if source is not None else None,
+                    source.name if source is not None else None,
+                ),
+            )
+            version_id = _lastrowid(cur)
+            self.prune_versions(note_id, moment)
+        version = self.get_version(version_id)
+        assert version is not None
+        return version
+
+    def list_versions(self, note_id: int) -> list[NoteVersion]:
+        """The note's versions, newest first."""
+        rows = self._conn.execute(
+            f"SELECT {_VERSION_COLUMNS} FROM note_versions WHERE note_id = ?"
+            " ORDER BY created_at DESC, id DESC",
+            (note_id,),
+        )
+        return [NoteVersion(*row) for row in rows]
+
+    def get_version(self, version_id: int) -> NoteVersion | None:
+        row = self._conn.execute(
+            f"SELECT {_VERSION_COLUMNS} FROM note_versions WHERE id = ?", (version_id,)
+        ).fetchone()
+        return None if row is None else NoteVersion(*row)
+
+    def version_tree(self, version_id: int) -> Tree:
+        """A version's nodes as a tree, with the ids they had when it was taken."""
+        version = self._require_version(version_id)
+        (data,) = self._conn.execute(
+            "SELECT data FROM note_versions WHERE id = ?", (version_id,)
+        ).fetchone()
+        items = json.loads(data)["nodes"]
+        return Tree(_node_from_dict(version.note_id, item) for item in items)
+
+    def rename_version(self, version_id: int, name: str | None) -> NoteVersion:
+        """Name a version, or clear its name (None or blank). Named versions are kept."""
+        name = (name or "").strip() or None
+        self._update("note_versions", version_id, {"name": name}, touch=False)
+        return self._require_version(version_id)
+
+    def restore_version(
+        self, version_id: int, *, now: datetime | None = None
+    ) -> tuple[NoteVersion, dict[int, int]]:
+        """Copy a version back as the note's title and nodes, and record that as a new
+        version, so the restore can itself be undone by restoring. Nodes the note still
+        has keep their ids; the others come back with new ones.
+
+        Returns the new version and the new id of every node that got one, by its id in
+        the version."""
+        version = self._require_version(version_id)
+        with self.transaction():
+            # A note last saved before version history (or changed some other way) is
+            # kept as a version first, so the restore loses nothing.
+            row = self._conn.execute(
+                "SELECT data FROM note_versions WHERE note_id = ?"
+                " ORDER BY created_at DESC, id DESC LIMIT 1",
+                (version.note_id,),
+            ).fetchone()
+            if row is None or json.loads(row[0]) != json.loads(self._version_data(version.note_id)):
+                self.add_version(version.note_id, now=now)
+            stored = {
+                item.node.id for root in self.load_tree(version.note_id) for item in root.walk()
+            }
+            old = self.version_tree(version_id)
+            temporary = {
+                node.id: -n for n, node in enumerate(old.walk(), start=1) if node.id not in stored
+            }
+
+            def mapped(node_id: int | None) -> int | None:
+                return None if node_id is None else temporary.get(node_id, node_id)
+
+            tree = Tree(
+                replace(node, id=temporary.get(node.id, node.id), parent_id=mapped(node.parent_id))
+                for node in old.walk()
+            )
+            ids = self.save_tree(
+                version.note_id, tree, title=version.title, now=now, restored_from=version
+            )
+            latest = self.list_versions(version.note_id)[0]
+        new_ids = {old_id: ids[temp] for old_id, temp in temporary.items()}
+        return latest, new_ids
+
+    def prune_versions(self, note_id: int, now: datetime | None = None) -> int:
+        """Delete the note's versions that pruning does not keep; returns how many."""
+        versions = self.list_versions(note_id)
+        keep = versions_to_keep(versions, now or datetime.now(UTC))
+        gone = [(v.id,) for v in versions if v.id not in keep]
+        self._conn.executemany("DELETE FROM note_versions WHERE id = ?", gone)
+        return len(gone)
+
+    def history_size(self) -> tuple[int, int]:
+        """How many versions the library keeps, and the bytes of their data."""
+        count_, size = self._conn.execute(
+            "SELECT COUNT(*), COALESCE(SUM(LENGTH(CAST(data AS BLOB))), 0) FROM note_versions"
+        ).fetchone()
+        return int(count_), int(size)
+
+    def _version_data(self, note_id: int) -> str:
+        """The note as stored now, as a version's ``data``: its title and every node."""
+        note = self._require_note(note_id)
+        nodes = [item.node for root in self.load_tree(note_id) for item in root.walk()]
+        return json.dumps({"title": note.title, "nodes": [_node_to_dict(n) for n in nodes]})
+
+    def _require_version(self, version_id: int) -> NoteVersion:
+        version = self.get_version(version_id)
+        if version is None:
+            raise NotFoundError(f"no version {version_id}")
+        return version
 
     # Drafts
 
@@ -517,8 +664,9 @@ class Repository:
         self._conn.execute("DELETE FROM note_drafts WHERE note_id = ?", (note_id,))
 
     def image_paths(self) -> set[str]:
-        """Every picture path a node or an autosaved draft refers to (task 5.10: the
-        pictures not in this set are unused)."""
+        """Every picture path a node, an autosaved draft or a version refers to (task
+        5.10: the pictures not in this set are unused; task 6.1 keeps old versions'
+        pictures so a restore can bring them back)."""
         found = {
             row[0]
             for row in self._conn.execute(
@@ -529,6 +677,14 @@ class Repository:
             found.update(
                 str(item["image_path"]) for item in json.loads(nodes) if item.get("image_path")
             )
+        found.update(
+            row[0]
+            for row in self._conn.execute(
+                "SELECT DISTINCT json_extract(item.value, '$.image_path')"
+                " FROM note_versions, json_each(note_versions.data, '$.nodes') AS item"
+                " WHERE json_extract(item.value, '$.image_path') IS NOT NULL"
+            )
+        )
         return found
 
     def search(

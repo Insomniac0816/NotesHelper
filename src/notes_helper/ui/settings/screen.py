@@ -145,6 +145,23 @@ CATEGORIES: Final = (
 )
 
 
+HISTORY_KEPT_TEXT: Final = (
+    "Kept: every version from the last 7 days, then one a day for a month, then one a "
+    "week. Named versions are always kept."
+)
+
+
+def history_text(count: int, size: int) -> str:
+    """The Version history row: "12 versions, 340 KB. Kept: ..."."""
+    if count == 0:
+        return f"No versions yet. {HISTORY_KEPT_TEXT}"
+    amount = f"{size / 1024:.0f} KB" if size < 1024 * 1024 else f"{size / 1024 / 1024:.1f} MB"
+    if size < 1024:
+        amount = f"{size} bytes"
+    noun = "version" if count == 1 else "versions"
+    return f"{count} {noun}, {amount}. {HISTORY_KEPT_TEXT}"
+
+
 def app_version() -> str:
     try:
         return version("notes-helper")
@@ -792,6 +809,8 @@ class SettingsScreen(QWidget):
         self.data_folder_row.title_label.setTextInteractionFlags(
             Qt.TextInteractionFlag.TextSelectableByMouse
         )
+        self.history_row = self._row(data, "history", "Version history", HISTORY_KEPT_TEXT)
+        self._refreshers.append(self._show_history_size)
         export = self._section(layout, "Export")
         self._row(
             export,
@@ -816,6 +835,11 @@ class SettingsScreen(QWidget):
         )
         self._refreshers.append(self._show_export_folder)
         self._build_backup(layout)
+
+    def _show_history_size(self) -> None:
+        """How much the notes' version history (task 6.1) takes in the library."""
+        count, size = self._repo.history_size() if self._repo is not None else (0, 0)
+        self.history_row.description_label.setText(history_text(count, size))
 
     def _show_export_folder(self) -> None:
         """The Folder row: the chosen folder's path, "None chosen", or a warning if the

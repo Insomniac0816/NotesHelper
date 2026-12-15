@@ -2,7 +2,7 @@
 v1.0.0 (sections 0-5) is done and released; its task list is in Git history.
 
 ## 6. Version 1.1 (high priority from LATER.md)
-- [ ] 6.1 Version history.
+- [x] 6.1 Version history.
 - [ ] 6.2 Hoist into a branch.
 - [ ] 6.3 Branch viewer outline.
 - [ ] 6.4 Inline formatting.

@@ -44,7 +44,15 @@ from notes_helper.db.backup import (
 from notes_helper.db.files import note_dir
 from notes_helper.db.migrations import MIGRATIONS
 
-TABLES = ("notebooks", "notes", "nodes", "cover_images", "note_drafts", "schema_migrations")
+TABLES = (
+    "notebooks",
+    "notes",
+    "nodes",
+    "cover_images",
+    "note_drafts",
+    "note_versions",
+    "schema_migrations",
+)
 
 
 def _make_library(folder: Path) -> Path:
@@ -74,6 +82,8 @@ def _make_library(folder: Path) -> Path:
             parent_id=top.id,
             image_path=f"notes/{note.id}/images/fig.png",
         )
+        version = repo.add_version(note.id)  # version history (task 6.1)
+        repo.rename_version(version.id, "Before the exam")
         blank = repo.create_note(physics.id, "Own notes")
         repo.add_node(blank.id, NodeType.LINE, "Written by me")
         repo.save_draft(blank.id, "Own notes", Tree.from_forest(repo.load_tree(blank.id)))
@@ -171,6 +181,7 @@ def test_round_trip_gives_identical_notebooks(tmp_path: Path) -> None:
 
     _restore(made, library)
     assert _rows(library) == rows
+    assert rows["note_versions"]  # the version history comes back too
     assert _files(library) == files
     assert (library / SETTINGS).read_text(encoding="utf-8") == settings
     assert not (library / STAGING).exists() and not (library / MOVED_ASIDE).exists()

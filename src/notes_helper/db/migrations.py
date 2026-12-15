@@ -137,6 +137,28 @@ CREATE TABLE note_drafts (
 );
 """
 
+# Version history (task 6.1): a full copy of a note, its title and every node as JSON,
+# taken at import, at each Save and at each restore. Never searched or exported; the
+# nodes table stays the truth. ``name`` is set by the student; named versions are never
+# pruned.
+_M0007_NOTE_VERSIONS: Final = f"""
+CREATE TABLE note_versions (
+    id          INTEGER PRIMARY KEY,
+    note_id     INTEGER NOT NULL REFERENCES notes(id) ON DELETE CASCADE,
+    created_at  TEXT NOT NULL DEFAULT ({_NOW}),
+    name        TEXT,
+    data        TEXT NOT NULL CHECK (json_valid(data))
+);
+CREATE INDEX note_versions_note ON note_versions(note_id, created_at);
+"""
+
+# Which version a restore copied back (task 6.1): its time and, if it had one, its name
+# then, so the history can say "Restored from ...". Not a name: restores are pruned as usual.
+_M0008_VERSION_RESTORED_FROM: Final = """
+ALTER TABLE note_versions ADD COLUMN restored_from_at TEXT;
+ALTER TABLE note_versions ADD COLUMN restored_from_name TEXT;
+"""
+
 MIGRATIONS: Final[tuple[str, ...]] = (
     _M0001_INITIAL,
     _M0002_IMAGE_PATH,
@@ -144,6 +166,8 @@ MIGRATIONS: Final[tuple[str, ...]] = (
     _M0004_COVER_FOCUS,
     _M0005_NOTE_POSITION,
     _M0006_NOTE_DRAFTS,
+    _M0007_NOTE_VERSIONS,
+    _M0008_VERSION_RESTORED_FROM,
 )
 
 

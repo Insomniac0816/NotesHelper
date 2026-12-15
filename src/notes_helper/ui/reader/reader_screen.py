@@ -76,6 +76,12 @@ for the note to show again (Ctrl/Cmd+S still saves). Clicking a note in the side
 shows its first ``source_page``. While the pane shows, a page tag shows its page in the
 pane rather than the pop-up. Tab moves between the note and the pane; keys pressed in the
 pane never change the note.
+
+Version history (task 6.1): the clock in the header opens the history panel beside the note
+(``HistoryPanel``): the note's versions newest first. Choosing one shows it read-only (Edit
+waits; nothing of the note's place or collapse state is kept for it); "Current note",
+closing the panel, another note or Edit go back. Restore copies the version back as a new
+version; it is unavailable in edit mode.
 """
 
 from __future__ import annotations
@@ -153,6 +159,7 @@ from notes_helper.ui.overlay import ConfirmPopup, popup_open, show_popup
 from notes_helper.ui.page_view import PageImages
 from notes_helper.ui.reader.drop_zone import PdfDropZone
 from notes_helper.ui.reader.export_popup import ExportPopup, exported_message
+from notes_helper.ui.reader.history_panel import HistoryPanel
 from notes_helper.ui.reader.node_row import COMPACT_LEADING, LEADING, TagMode
 from notes_helper.ui.reader.note_view import NoteView
 from notes_helper.ui.reader.page_preview import PDF_MISSING_MESSAGE, PagePreviewPopup
@@ -184,6 +191,7 @@ EDITING_TEXT: Final = "Editing in place"
 RENAME_NOTEBOOK_TIP: Final = "Double-click to rename the notebook"
 RENAME_BLOCKED_TIP: Final = "Save or Cancel the note first to rename the notebook"
 READING_TIP: Final = "Reading time for this note"
+HISTORY_TIP: Final = "Version history"
 TITLE_MAX_WIDTH: Final = 420
 TITLE_MIN_WIDTH: Final = 80
 PAGE_BAR_MARGIN: Final = 18  # the edit bar lines up with the page's left edge
@@ -508,6 +516,7 @@ class ReaderScreen(QWidget):
         self._pdf_pages = PdfPages(self)  # the open note's PDF, drawn on a worker (5.8)
         self._pdf_mode = self._state.pdf_mode()
         self._hidden_anchor: tuple[int, int] | None = None  # the note's place, in PDF only
+        self._viewing: int | None = None  # the version on show read-only (task 6.1)
         self.url_opener: Callable[[QUrl], object] = QDesktopServices.openUrl
 
         # Header
@@ -579,6 +588,10 @@ class ReaderScreen(QWidget):
         self.import_action = self.add_menu.addAction(IMPORT_PDF_TEXT, self._on_add)
         self.add_button.setMenu(self.add_menu)
         self.add_button.setPopupMode(QToolButton.ToolButtonPopupMode.InstantPopup)
+        self.history_button = _round_button("history", HISTORY_TIP)
+        self.history_button.setObjectName("historyButton")
+        self.history_button.setCheckable(True)
+        self.history_button.clicked.connect(self.set_history_open)
         self.edit_button = _round_button("edit", EDIT_TEXT)
         set_tip(self.edit_button, "edit", f"{EDIT_TEXT} ({{keys}})")
         self.edit_button.setProperty("active", False)
@@ -613,6 +626,7 @@ class ReaderScreen(QWidget):
         header.addStretch()
         header.addWidget(self.editing_pill, 0, Qt.AlignmentFlag.AlignVCenter)
         header.addWidget(self.add_button)
+        header.addWidget(self.history_button)
         header.addWidget(self.edit_button)
         header.addWidget(self.close_guide_button)
 
@@ -653,11 +667,19 @@ class ReaderScreen(QWidget):
         self.editing_guide.closed.connect(lambda: self.set_editing_guide_open(False))
         self.editing_guide.chapter_requested.connect(self.guide_chapter_requested)
         self.editing_guide.hide()
+        self.history_panel = HistoryPanel()
+        self.history_panel.closed.connect(lambda: self.set_history_open(False))
+        self.history_panel.version_chosen.connect(self.view_version)
+        self.history_panel.current_chosen.connect(self.view_current)
+        self.history_panel.rename_requested.connect(self.rename_version)
+        self.history_panel.restore_requested.connect(self.restore_version)
+        self.history_panel.hide()
         page_row = QHBoxLayout()
         page_row.setContentsMargins(0, 0, 0, 0)
         page_row.setSpacing(8)
         page_row.addWidget(self._pages_stack, 1)
         page_row.addWidget(self.editing_guide)
+        page_row.addWidget(self.history_panel)
         inner.addLayout(page_row)
         self.note_panel = panel
         # The note side keeps room to read in Split; the drop zone of an empty notebook
@@ -914,6 +936,7 @@ class ReaderScreen(QWidget):
         self._note = None
         self._shown_id = None
         self._new_note_id = None
+        self._viewing = None
         self._notebook_id = None
         self._notes = []
 
@@ -932,6 +955,9 @@ class ReaderScreen(QWidget):
     def _show_empty(self) -> None:
         self._forest = []
         self._shown_id = None
+        self._viewing = None
+        self.history_panel.hide()  # no note: no history
+        self.history_button.setChecked(False)
         self.note_view.set_note(
             [], set(), text_size=self._prefs.get(store.TEXT_SIZE), show_pages=False
         )
@@ -951,9 +977,10 @@ class ReaderScreen(QWidget):
             self.search,
             self.collapse_all_button,
             self.expand_all_button,
-            self.edit_button,
+            self.history_button,
         ):
             widget.setEnabled(shown)
+        self.edit_button.setEnabled(shown and self._viewing is None)  # a version is read-only
         self._show_count()
 
     def _set_title(self, title: str) -> None:
@@ -986,6 +1013,7 @@ class ReaderScreen(QWidget):
         # Reading the same note again (after Save) keeps the current match where it was.
         again = self._shown_id == note.id
         follow = self._current_match() if again else None
+        self._viewing = None
         self._shown_id = note.id
         self._note = note
         self._forest = self._repo.load_tree(note.id)
@@ -1009,6 +1037,7 @@ class ReaderScreen(QWidget):
         self.sidebar.set_current(note.id)
         self._find(follow, jump=False)
         self._restore_scroll()
+        self._show_versions()
         draft = self._repo.load_draft(note.id)
         if draft is not None:  # an edit that never ended: carry on with it
             stored = {item.node.id for root in self._forest for item in root.walk()}
@@ -1140,7 +1169,7 @@ class ReaderScreen(QWidget):
             self.note_view.scroll_to_top()
 
     def _save_scroll(self) -> None:
-        if self._note is None or self._pending_scroll:
+        if self._note is None or self._pending_scroll or self._viewing is not None:
             return
         position = self.note_view.scroll_position()
         if position is not None:
@@ -1148,7 +1177,7 @@ class ReaderScreen(QWidget):
 
     def save_view_state(self) -> None:
         """Keep the open note's scroll position now (also done while scrolling)."""
-        if self._note is not None and not self._pending_scroll:
+        if self._note is not None and not self._pending_scroll and self._viewing is None:
             self.note_view.flush_scroll()
 
     def showEvent(self, event: QShowEvent) -> None:  # noqa: N802 (Qt name)
@@ -1173,7 +1202,7 @@ class ReaderScreen(QWidget):
 
     @Slot()
     def _on_collapsed_changed(self) -> None:
-        if self._note is not None:
+        if self._note is not None and self._viewing is None:
             self._state.set_collapsed(self._note.id, self.note_view.collapsed)
 
     # Page preview
@@ -1396,6 +1425,8 @@ class ReaderScreen(QWidget):
         note = self._note
         if note is None or self._editor is not None or popup_open(self):
             return False
+        if self._viewing is not None:  # a version is read-only: edit the note as it is
+            self.view_current()
         new = self.is_new_note()
         tree = starting_tree(note.id) if new else Tree.from_forest(self._forest)
         editor = NoteEditor(
@@ -1449,6 +1480,7 @@ class ReaderScreen(QWidget):
         set_tip(self.edit_button, "edit", f"{STOP_EDIT_TEXT if editing else EDIT_TEXT} ({{keys}})")
         self.edit_button.style().unpolish(self.edit_button)
         self.edit_button.style().polish(self.edit_button)
+        self.history_panel.set_editing(editing)
         self._show_history()
 
     def _show_history(self) -> None:
@@ -1845,6 +1877,77 @@ class ReaderScreen(QWidget):
             node_id, offset = position
             self._state.set_scroll(note_id, ids.get(node_id, node_id), offset)
             self._pending_scroll = True  # so nothing saves the old id meanwhile
+
+    # Version history (task 6.1)
+
+    def is_history_open(self) -> bool:
+        return self.history_panel.isVisibleTo(self)
+
+    def viewing_version(self) -> int | None:
+        """The version on show read-only, or None for the note as it is."""
+        return self._viewing
+
+    @Slot(bool)
+    def set_history_open(self, open_: bool) -> None:
+        """Open or close the history panel. Closing it goes back to the note as it is."""
+        open_ = open_ and self._note is not None
+        if not open_:
+            self.view_current()
+        self.history_panel.setVisible(open_)
+        self.history_button.setChecked(open_)
+        if open_:
+            self._show_versions()
+
+    def _show_versions(self) -> None:
+        if self.is_history_open() and self._note is not None:
+            self.history_panel.set_versions(self._repo.list_versions(self._note.id), self._viewing)
+
+    @Slot(int)
+    def view_version(self, version_id: int) -> bool:
+        """Show one of the open note's versions read-only. Not in edit mode."""
+        note = self._note
+        version = self._repo.get_version(version_id)
+        if note is None or version is None or version.note_id != note.id or self._editor:
+            return False
+        if self._viewing is None:
+            self.save_view_state()  # the note's own place, before the version replaces it
+        self._viewing = version_id
+        self._forest = self._repo.version_tree(version_id).to_forest()
+        self.note_view.set_note(
+            self._forest,
+            set(),
+            text_size=self._prefs.get(store.TEXT_SIZE),
+            show_pages=note.source_pdf is not None,
+            image_path=lambda stored: library_path(self._library_dir, stored),
+        )
+        self.reading_pill.set_stats(reading_stats(self._forest))
+        self._set_enabled(True)
+        self._find(None, jump=False)
+        self.note_view.scroll_to_top()
+        return True
+
+    @Slot()
+    def view_current(self) -> None:
+        """Back from a version to the note as it is, where it was left."""
+        if self._viewing is None or self._note is None:
+            return
+        self._viewing = None
+        self._open(self._note)
+
+    @Slot(int, str)
+    def rename_version(self, version_id: int, name: str) -> None:
+        self.history_panel.update_version(self._repo.rename_version(version_id, name))
+
+    @Slot(int)
+    def restore_version(self, version_id: int) -> bool:
+        """Copy a version back as the note, recorded as a new version. Not in edit mode."""
+        note = self._note
+        version = self._repo.get_version(version_id)
+        if note is None or version is None or version.note_id != note.id or self._editor:
+            return False
+        self._repo.restore_version(version_id)
+        self.reload_note()  # the note, its title in the sidebar and the history again
+        return True
 
     # The original PDF (task 5.8)
 
