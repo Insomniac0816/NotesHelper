@@ -156,6 +156,7 @@ from notes_helper.core.editing import EditSummary
 from notes_helper.core.hoist import branch_forest, find, in_branch, path_to
 from notes_helper.core.marks import Format
 from notes_helper.core.model import NodeType, Note, TreeNode
+from notes_helper.core.note_order import neighbour_note
 from notes_helper.core.outline import chapters
 from notes_helper.core.reading import EMPTY_STATS, ReadingStats, reading_stats
 from notes_helper.core.search import (
@@ -565,6 +566,7 @@ class ReaderScreen(QWidget):
         self._pages: PageImages | None = None
         self._pending_scroll = False
         self._from_start = False  # the next scroll restore goes to the first chapter
+        self._open_at_top = False  # the next scroll restore goes to the top (6.8)
         self._editor: NoteEditor | None = None
         self._new_note_id: int | None = None  # the open note, if it was never saved
         self._pdf_pages = PdfPages(self)  # the open note's PDF, drawn on a worker (5.8)
@@ -772,6 +774,10 @@ class ReaderScreen(QWidget):
         self.pdf_pane = PdfPane(self._pdf_pages)
         self.pdf_pane.place_changed.connect(self._on_pdf_place_changed)
         self.pdf_pane.go_to_selected_requested.connect(self.go_to_selected)
+        self.pdf_pane.note_previous_requested.connect(self.previous_note)
+        self.pdf_pane.note_next_requested.connect(self.next_note)
+        self.note_view.note_nav.previous_requested.connect(self.previous_note)
+        self.note_view.note_nav.next_requested.connect(self.next_note)
         self.pdf_pane.open_viewer_requested.connect(self.open_in_viewer)
         self.pdf_pane.preset_requested.connect(self.set_split_share)
         self.pdf_pane.set_scroll_mode(self._state.pdf_scroll_mode())
@@ -817,6 +823,10 @@ class ReaderScreen(QWidget):
                 ("pdf_mode", self.cycle_pdf_mode),
                 *((name, lambda f=fmt: self.toggle_format(f)) for name, fmt in FORMAT_KEYS.items()),
             )
+        ]
+        self._shortcuts += [
+            bind(self, "note_previous", self.previous_note, guard=self._note_key_guard),
+            bind(self, "note_next", self.next_note, guard=self._note_key_guard),
         ]
         for keys_, slot in ((HOIST_KEYS, self.hoist_selected), (STEP_OUT_KEYS, self.step_out)):
             hoist_key = QShortcut(self)
@@ -1048,6 +1058,7 @@ class ReaderScreen(QWidget):
         self.sidebar.set_notebook(self._notebook_name, [self._sidebar_note(n) for n in self._notes])
         if self._note is not None:
             self.sidebar.set_current(self._note.id)
+        self._show_note_nav()  # the order or a title may have changed
 
     def _show_empty(self) -> None:
         self._forest = []
@@ -1063,6 +1074,7 @@ class ReaderScreen(QWidget):
         self._pages_stack.setCurrentWidget(self.empty_state)
         self.reading_pill.set_stats(EMPTY_STATS)
         self.sidebar.set_current(None)
+        self._show_note_nav()
         self._pdf_pages.close()
         self._apply_pdf_mode()
         self._set_enabled(False)
@@ -1141,6 +1153,7 @@ class ReaderScreen(QWidget):
         self._find(follow, jump=False)
         self._restore_scroll()
         self._show_versions()
+        self._show_note_nav()
         draft = self._repo.load_draft(note.id)
         if draft is not None:  # an edit that never ended: carry on with it
             stored = {item.node.id for root in self._forest for item in root.walk()}
@@ -1267,6 +1280,10 @@ class ReaderScreen(QWidget):
     def _apply_scroll(self) -> None:
         note = self._note
         if note is None or not self._pending_scroll or not self.isVisible():
+            return
+        if self._open_at_top:  # Previous / Next note: read it from the start
+            self._open_at_top = self._from_start = self._pending_scroll = False
+            self.note_view.scroll_to_top()
             return
         saved = None if self._from_start else self._state.scroll(note.id)
         self._from_start = False
@@ -1593,6 +1610,7 @@ class ReaderScreen(QWidget):
         self.edit_button.style().polish(self.edit_button)
         self.history_panel.set_editing(editing)
         self._show_history()
+        self._show_note_nav()
 
     def _show_history(self) -> None:
         editor = self._editor
@@ -2270,6 +2288,7 @@ class ReaderScreen(QWidget):
         self._set_enabled(True)
         self._find(None, jump=False)
         self.note_view.scroll_to_top()
+        self._show_note_nav()
         return True
 
     @Slot()
@@ -2379,6 +2398,7 @@ class ReaderScreen(QWidget):
         if mode is PdfMode.SPLIT:
             self._apply_split_share(self._state.split_share())
         self._show_mode_buttons()
+        self._show_note_nav()
         self._set_enabled(self._note is not None and not self.is_empty())
         if show_note and not note_was_shown:
             kept, self._hidden_anchor = self._hidden_anchor, None
@@ -2429,6 +2449,58 @@ class ReaderScreen(QWidget):
     def _on_pdf_place_changed(self) -> None:
         if self._note is not None and self.pdf_path() is not None:
             self._state.set_pdf_place(self._note.id, self.pdf_pane.place)
+
+    # Previous and next note (task 6.8)
+
+    def neighbour(self, step: int) -> Note | None:
+        """The note ``step`` places from the open one in the sidebar (-1 or 1), or None."""
+        note_id = self._note.id if self._note is not None else None
+        return neighbour_note(self._notes, note_id, step)
+
+    def _show_note_nav(self) -> None:
+        """The end-of-note bar and the PDF only buttons, for the note now open."""
+        before, after = self.neighbour(-1), self.neighbour(1)
+        titles = (
+            before.title if before is not None else None,
+            after.title if after is not None else None,
+        )
+        # Not while editing: leaving by accident could lose the changes (Autosave off).
+        reading = self._note is not None and self._viewing is None and self._editor is None
+        self.note_view.set_neighbours(*titles, allowed=reading)
+        pdf_only = reading and self.effective_pdf_mode() is PdfMode.PDF
+        self.pdf_pane.set_note_nav(pdf_only, *titles)
+
+    @Slot()
+    def previous_note(self) -> bool:
+        return self.go_to_note(-1)
+
+    @Slot()
+    def next_note(self) -> bool:
+        return self.go_to_note(1)
+
+    def go_to_note(self, step: int) -> bool:
+        """Previous (-1) or Next (1) note: opened as from the sidebar, at its top, the focus
+        on its first row (in PDF only, on the page, at the note's first page). False if
+        there is none, or in edit mode or a version: Save or Cancel first, so a key
+        pressed by accident never leaves an edit (with Autosave off that would drop it)."""
+        target = self.neighbour(step)
+        if target is None or self._viewing is not None or self._editor is not None:
+            return False
+        self._open_at_top = True
+        self._on_sidebar_note(target.id)
+        if self.note_id != target.id:
+            self._open_at_top = False
+            return False
+        self._apply_scroll()
+        if self.effective_pdf_mode() is PdfMode.PDF:
+            self.pdf_pane.focus_page()
+        elif self._editor is None:
+            rows = self.note_view.visible_rows()
+            if rows:
+                self.note_view.focus_row(rows[0])
+            else:
+                self.note_view.setFocus(Qt.FocusReason.OtherFocusReason)
+        return True
 
     @Slot(int)
     def _on_sidebar_note(self, note_id: int) -> None:
@@ -2508,6 +2580,13 @@ class ReaderScreen(QWidget):
         return copy
 
     # Keys
+
+    def _note_key_guard(self) -> bool:
+        """Previous / Next note: not under a pop-up, nor from the PDF pane in Split (its
+        keys are its own) but from anywhere in PDF only."""
+        if popup_open(self):
+            return False
+        return not self.pdf_pane.has_focus_inside() or self.effective_pdf_mode() is PdfMode.PDF
 
     def _key_guard(self, name: str) -> Callable[[], bool]:
         """No shortcut runs under a pop-up; keys that change the note don't run while

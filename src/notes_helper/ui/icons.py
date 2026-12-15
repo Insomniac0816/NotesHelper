@@ -128,6 +128,8 @@ _SHAPES: Final[dict[str, str]] = {
     '<path d="M5 12h14"/>',
     "indent": '<path d="M4 12h11"/><path d="m11 8 4 4-4 4"/><path d="M20 5v14"/>',
     "outdent": '<path d="M20 12H9"/><path d="m13 8-4 4 4 4"/><path d="M4 5v14"/>',
+    "note_previous": '<path d="m12.5 6-6 6 6 6"/><path d="m18.5 6-6 6 6 6"/>',
+    "note_next": '<path d="m5.5 6 6 6-6 6"/><path d="m11.5 6 6 6-6 6"/>',
     "bold": (
         '<path d="M7.5 5h5.5a3.5 3.5 0 0 1 0 7H7.5z"/>'
         '<path d="M7.5 12h6.5a3.5 3.5 0 0 1 0 7H7.5z"/>'

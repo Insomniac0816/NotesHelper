@@ -83,3 +83,5 @@ Node: `id, note_id, parent_id, position, type, content, style, source_page, imag
 - Unit test all tree operations and import filters.
 - Ask before adding a dependency. Avoid AGPL and GPL runtime libraries (including PyMuPDF).
 - Database changes go through numbered migrations.
+- Never commit on your own. Finish, run lint, types and tests, read their results, report,
+  and leave the changes uncommitted: the user checks them by hand and says when to commit.

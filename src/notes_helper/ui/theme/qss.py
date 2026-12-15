@@ -82,6 +82,13 @@ QPushButton[role="primary"] {
     background-color: $accent;
     color: $on_accent;
 }
+QPushButton#notePrevious, QPushButton#noteNext {
+    border: 1px solid transparent;
+    padding: 7px 14px;
+}
+QPushButton#notePrevious:focus, QPushButton#noteNext:focus {
+    border: 1px solid $accent;
+}
 QPushButton[role="danger"] {
     color: $danger;
 }

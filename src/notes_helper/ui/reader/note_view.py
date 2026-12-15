@@ -110,6 +110,7 @@ from notes_helper.ui.reader.node_row import (
     SelectMode,
     TagMode,
 )
+from notes_helper.ui.reader.note_nav import NoteNav
 from notes_helper.ui.theme import current_tokens
 
 FOCUS_ON_TEXT: Final = "Focus on section"  # focus mode (task 6.2: hoisting in the code)
@@ -318,6 +319,10 @@ class NoteView(QScrollArea):
         self.scroll_saver: Callable[[], None] | None = None
         self._save_timer.timeout.connect(self._save_scroll)
         self.verticalScrollBar().valueChanged.connect(self._on_scrolled)
+        # Previous / Next note at the end of the page (task 6.8): kept across redraws.
+        self.note_nav = NoteNav(self)
+        self.note_nav.hide()
+        self._nav_allowed = True  # False while the reader shows a version
         self.set_note([], set(), text_size=16, show_pages=False)
 
     # Building
@@ -348,6 +353,7 @@ class NoteView(QScrollArea):
         self._collapsed = prune_collapsed(collapsed, forest) - {self._hoist}  # root stays open
         self._hidden = hidden_ids(self.shown_forest, self._collapsed)
         self._text_size, self._show_pages = text_size, show_pages
+        self.note_nav.setParent(self)  # out of the page about to be deleted
         old = self.takeWidget()
         if old is not None:
             old.deleteLater()
@@ -358,6 +364,27 @@ class NoteView(QScrollArea):
         if hoist_changed:
             self.hoist_changed.emit()
         self.tree_shown.emit()
+
+    def set_neighbours(
+        self, previous: str | None, next_: str | None, *, allowed: bool = True
+    ) -> None:
+        """The titles of the notes before and after this one (None: none that way), for
+        the bar at the end of the page. ``allowed`` False hides it (a version on show)."""
+        self.note_nav.set_titles(previous, next_)
+        self._nav_allowed = allowed
+        self._show_nav()
+
+    def _show_nav(self) -> None:
+        """The bar shows at the end of a whole note being read: not in edit mode, in focus
+        mode (the branch's end is not the note's) or a version."""
+        shown = (
+            self._built
+            and self.note_nav.has_notes
+            and self._nav_allowed
+            and not self._editing
+            and self._hoist is None
+        )
+        self.note_nav.setVisible(shown)
 
     def ensure_built(self) -> None:
         """Make the rows now. Otherwise they are made when the view is first shown, at
@@ -382,6 +409,8 @@ class NoteView(QScrollArea):
         for top in self.shown_forest:
             self._place(top, None, page, None, 0)
         page.addStretch(1)
+        page.addWidget(self.note_nav)
+        self._show_nav()
         for node_id in self._collapsed:
             self._by_id[node_id].set_collapsed(True, self._counts.get(node_id, 0))
         for node_id in self._hidden:  # shown is the default: only hide

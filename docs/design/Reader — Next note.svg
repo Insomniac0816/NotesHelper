@@ -1,0 +1,53 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1440" height="900" viewBox="0 0 1440 900" font-family="Segoe UI, Inter, sans-serif">
+  <title>Task 6.8 wireframe: Previous / Next note at the end of a note, and on the PDF only toolbar (Dark, then Light)</title>
+
+  <!-- Dark: the end of a note, read in Notes only -->
+  <rect width="1440" height="450" fill="#131618"/>
+  <text x="40" y="36" font-size="14" fill="#bac1cb">Dark · end of a note (Notes only and Split). Hidden in edit mode, focus mode and a viewed version.</text>
+  <rect x="40" y="56" width="900" height="360" rx="20" fill="#1e2328"/>
+  <rect x="72" y="84" width="836" height="150" rx="14" fill="#181c20"/>
+  <text x="96" y="118" font-size="17" font-weight="600" fill="#a8c7fa">Capacity</text>
+  <text x="96" y="152" font-size="17" fill="#e8eaed">Internal memory capacity is typically expressed in terms of bytes</text>
+  <text x="96" y="186" font-size="17" fill="#e8eaed">Common word lengths are 8, 16, and 32 bits</text>
+  <text x="96" y="218" font-size="13" fill="#bac1cb">(the last row of the note)</text>
+  <!-- The bar: 24 px below the last row. Previous on the left, Next on the right. -->
+  <rect x="72" y="262" width="236" height="36" rx="10" fill="#2a3038"/>
+  <path d="M94 272l-6 8 6 8M101 272l-6 8 6 8" fill="none" stroke="#e8eaed" stroke-width="1.8"/>
+  <text x="112" y="286" font-size="15" fill="#e8eaed">Previous: Memory</text>
+  <rect x="612" y="262" width="296" height="36" rx="10" fill="#2a3038" stroke="#a8c7fa" stroke-width="1.5"/>
+  <text x="630" y="286" font-size="15" fill="#e8eaed">Next: Virtual memory and paging</text>
+  <path d="M876 272l6 8-6 8M883 272l6 8-6 8" fill="none" stroke="#e8eaed" stroke-width="1.8"/>
+  <text x="612" y="326" font-size="12" fill="#bac1cb">Focused (Tab after the last row): accent outline. Enter or Space opens it.</text>
+  <text x="72" y="356" font-size="12" fill="#bac1cb">Tooltip: "Next note: &lt;full title&gt; (Ctrl+PgDown)". Titles over 260 px are elided "…".</text>
+  <text x="72" y="378" font-size="12" fill="#bac1cb">First note: no Previous. Last note: no Next. Opens the note at its top, focus on its first row.</text>
+
+  <!-- Dark: the PDF only toolbar -->
+  <text x="980" y="36" font-size="14" fill="#bac1cb">Dark · PDF only toolbar</text>
+  <rect x="980" y="56" width="420" height="200" rx="20" fill="#1e2328"/>
+  <text x="1004" y="96" font-size="13" fill="#bac1cb">‹ Page [1] of 52 › · fit · zoom · scroll · locate · ⋮</text>
+  <rect x="1004" y="118" width="34" height="34" rx="8" fill="#2a3038" opacity="0.5"/>
+  <path d="M1020 127l-6 8 6 8M1027 127l-6 8 6 8" fill="none" stroke="#7d8590" stroke-width="1.8"/>
+  <rect x="1042" y="118" width="34" height="34" rx="8" fill="#2a3038"/>
+  <path d="M1052 127l6 8-6 8M1059 127l6 8-6 8" fill="none" stroke="#e8eaed" stroke-width="1.8"/>
+  <text x="1090" y="140" font-size="13" fill="#bac1cb">Previous / Next note, last group;</text>
+  <text x="1004" y="180" font-size="12" fill="#bac1cb">disabled at either end (Previous here: the first note).</text>
+  <text x="1004" y="202" font-size="12" fill="#bac1cb">Opens the note at its first source page, stays in PDF only.</text>
+  <text x="1004" y="224" font-size="12" fill="#bac1cb">Not shown in Split or Notes only (the bar does it there).</text>
+
+  <!-- Light -->
+  <rect y="450" width="1440" height="450" fill="#f6f7f9"/>
+  <text x="40" y="486" font-size="14" fill="#5a6470">Light · the same bar and buttons</text>
+  <rect x="40" y="506" width="900" height="200" rx="20" fill="#ffffff"/>
+  <text x="96" y="552" font-size="17" fill="#1b1f24">Common word lengths are 8, 16, and 32 bits</text>
+  <rect x="72" y="592" width="236" height="36" rx="10" fill="#e3e7ec"/>
+  <path d="M94 602l-6 8 6 8M101 602l-6 8 6 8" fill="none" stroke="#1b1f24" stroke-width="1.8"/>
+  <text x="112" y="616" font-size="15" fill="#1b1f24">Previous: Memory</text>
+  <rect x="612" y="592" width="296" height="36" rx="10" fill="#e3e7ec"/>
+  <text x="630" y="616" font-size="15" fill="#1b1f24">Next: Virtual memory and paging</text>
+  <path d="M876 602l6 8-6 8M883 602l6 8-6 8" fill="none" stroke="#1b1f24" stroke-width="1.8"/>
+  <rect x="980" y="506" width="420" height="120" rx="20" fill="#ffffff"/>
+  <rect x="1004" y="548" width="34" height="34" rx="8" fill="#e3e7ec" opacity="0.5"/>
+  <path d="M1020 557l-6 8 6 8M1027 557l-6 8 6 8" fill="none" stroke="#5a6470" stroke-width="1.8"/>
+  <rect x="1042" y="548" width="34" height="34" rx="8" fill="#e3e7ec"/>
+  <path d="M1052 557l6 8-6 8M1059 557l6 8-6 8" fill="none" stroke="#1b1f24" stroke-width="1.8"/>
+</svg>

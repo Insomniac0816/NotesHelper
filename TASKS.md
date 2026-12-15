@@ -18,7 +18,7 @@ v1.0.0 (sections 0-5) is done and released; its task list is in Git history.
 - [ ] 6.5 Copy, cut and paste rows.
 - [ ] 6.6 Quick insert shortcuts.
 - [ ] 6.7 Drag-and-drop responsiveness.
-- [ ] 6.8 Next note button.
+- [x] 6.8 Next note button.
 - [ ] 6.9 Tables.
 - [ ] 6.10 Undo across Save.
 - [ ] 6.11 Note font family.

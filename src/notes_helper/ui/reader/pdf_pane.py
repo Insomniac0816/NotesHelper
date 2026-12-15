@@ -95,7 +95,7 @@ from notes_helper.ui.reader.pdf_place import (
     zoom_out,
     zoom_text,
 )
-from notes_helper.ui.shortcuts import set_tip
+from notes_helper.ui.shortcuts import set_tip, tip_keys
 from notes_helper.ui.themed import set_icon
 
 PAGE_MARGIN: Final = 16  # pixels round the page
@@ -294,6 +294,8 @@ class PdfPane(QFrame):
     go_to_selected_requested = Signal()
     open_viewer_requested = Signal()
     preset_requested = Signal(float)
+    note_previous_requested = Signal()  # PDF only (task 6.8): the note before
+    note_next_requested = Signal()  # and after, in the sidebar
 
     def __init__(self, pages: PdfPages, parent: QWidget | None = None) -> None:
         super().__init__(parent)
@@ -372,6 +374,16 @@ class PdfPane(QFrame):
         self.more_button.setMenu(self.more_menu)
         self.more_button.setPopupMode(QToolButton.ToolButtonPopupMode.InstantPopup)
 
+        # Previous / Next note, shown in PDF only (task 6.8), where the note is hidden.
+        self.note_previous_button = _tool_button("note_previous", "Previous note")
+        self.note_previous_button.setObjectName("pdfNotePrevious")
+        self.note_previous_button.clicked.connect(self.note_previous_requested)
+        self.note_next_button = _tool_button("note_next", "Next note")
+        self.note_next_button.setObjectName("pdfNoteNext")
+        self.note_next_button.clicked.connect(self.note_next_requested)
+        self._note_group = _group(self.note_previous_button, self.note_next_button)
+        self._note_group.hide()
+
         toolbar = QWidget()
         toolbar.setObjectName("pdfToolbar")
         flow = FlowLayout(toolbar, spacing=10)
@@ -391,6 +403,7 @@ class PdfPane(QFrame):
             )
         )
         flow.addWidget(_group(self.scroll_button, self.go_button, self.more_button))
+        flow.addWidget(self._note_group)
 
         self.canvas = PageCanvas()
         self.canvas.set_source(self._pages.drawing)
@@ -429,6 +442,8 @@ class PdfPane(QFrame):
             self.scroll_button,
             self.go_button,
             self.more_button,
+            self.note_previous_button,
+            self.note_next_button,
         ]
         for first, second in itertools.pairwise(chain):
             QWidget.setTabOrder(first, second)
@@ -541,6 +556,21 @@ class PdfPane(QFrame):
     def set_go_enabled(self, enabled: bool, tip: str = GO_TO_SELECTED_TIP) -> None:
         self.go_button.setEnabled(enabled)
         self.go_button.setToolTip(tip)
+
+    def set_note_nav(
+        self, visible: bool, previous: str | None = None, next_: str | None = None
+    ) -> None:
+        """Previous / Next note on the toolbar (PDF only): shown if ``visible``, each
+        disabled when there is no note that way (``previous`` and ``next_`` are the
+        titles), its tooltip naming the note and the keys."""
+        self._note_group.setVisible(visible)
+        for button, title, name, key in (
+            (self.note_previous_button, previous, "Previous note", "note_previous"),
+            (self.note_next_button, next_, "Next note", "note_next"),
+        ):
+            button.setEnabled(title is not None)
+            suffix = f": {title}" if title is not None else ""
+            button.setToolTip(f"{name}{suffix} ({tip_keys(key)})")
 
     def focus_page(self) -> None:
         self.area.setFocus(Qt.FocusReason.TabFocusReason)

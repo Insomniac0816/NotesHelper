@@ -12,6 +12,8 @@ Task 5.11 added Settings (Ctrl+,), which opens Settings and leaves it again.
 Task 5.8 added the Original PDF group: Ctrl+\\ steps through Notes only, Split and PDF
 only, and the PDF pane handles its own paging and zoom keys while it has the focus.
 
+Task 6.8 added Previous note and Next note (Ctrl+PgUp, Ctrl+PgDown).
+
 Task 6.4 added Bold, Italic, Code and Formula (Ctrl+B, Ctrl+I, Ctrl+Shift+C, Ctrl+Shift+E).
 
 Keys are written in Qt's portable form: "Ctrl" means Cmd on macOS. ``key_caps()`` gives the
@@ -210,6 +212,20 @@ SHORTCUTS: Final[tuple[Shortcut, ...]] = (
         "With the PDF in focus: the page as wide as the pane.",
         ("Ctrl+0",),
         widget=True,
+    ),
+    Shortcut(
+        "note_previous",
+        Group.READING,
+        "Previous note",
+        "Open the note before this one in the sidebar.",
+        ("Ctrl+PgUp",),
+    ),
+    Shortcut(
+        "note_next",
+        Group.READING,
+        "Next note",
+        "Open the note after this one in the sidebar.",
+        ("Ctrl+PgDown",),
     ),
     Shortcut(
         "edit",
