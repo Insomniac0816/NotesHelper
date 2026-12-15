@@ -15,12 +15,11 @@ dist/
 .coverage
 htmlcov/
 
-# pyside6-deploy output
-deployment/
+# Installer output (task 5.6): PyInstaller and Inno Setup write to build/ and dist/ (above)
 *.bin
 *.exe
 *.app/
-pysidedeploy.spec
+*.dmg
 
 # Sample lecture PDFs and their expected files: copyrighted course material that can name
 # lecturers, universities and courses, kept on each developer's machine only.

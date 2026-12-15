@@ -9,13 +9,14 @@ from collections.abc import Sequence
 from pathlib import Path
 
 from PySide6.QtCore import QProcess, QSettings, QStandardPaths, Qt
+from PySide6.QtGui import QIcon
 from PySide6.QtWidgets import QApplication, QWidget
 
 from notes_helper.db import Repository, connect
 from notes_helper.db.backup import RestoreResult, apply_pending_restore
 from notes_helper.db.files import remove_leftovers
 from notes_helper.single_instance import SingleInstance
-from notes_helper.ui import shortcuts
+from notes_helper.ui import icons, shortcuts
 from notes_helper.ui.help.guide_notebook import reset_guide
 from notes_helper.ui.library.import_screen import ImportScreen
 from notes_helper.ui.library.notebooks_screen import NotebooksScreen
@@ -24,7 +25,7 @@ from notes_helper.ui.reader.pdf_copy import remove_old_copies
 from notes_helper.ui.settings.store import AppSettings, keep_local_values, local_values
 from notes_helper.ui.themed import apply_theme
 
-__all__ = ["apply_theme", "bring_to_front", "library_dir", "run"]
+__all__ = ["app_icon", "apply_theme", "bring_to_front", "library_dir", "run"]
 
 DATABASE_NAME = "library.db"
 SETTINGS_NAME = "settings.ini"
@@ -66,6 +67,15 @@ def relaunch_command(argv: Sequence[str] | None = None) -> tuple[str, list[str]]
     return sys.executable, ["-m", "notes_helper", *args[1:]]
 
 
+def app_icon() -> QIcon:
+    """The logo as the window and taskbar icon, sharp at every size the OS asks for. The
+    packaged app's file icon is made from the same logo (``installers/make_icons.py``)."""
+    result = QIcon()
+    for size in (16, 24, 32, 48, 64, 128, 256):
+        result.addPixmap(icons.logo(size, ratio=1.0))
+    return result
+
+
 def bring_to_front(window: QWidget) -> None:
     """Show ``window`` above the others, un-minimised, as it was (maximised stays so):
     what a second launch asks the running copy for (task 5.10)."""
@@ -80,6 +90,7 @@ def run(argv: Sequence[str] | None = None) -> int:
     """Start the Qt event loop and return its exit code."""
     app = QApplication(list(argv) if argv is not None else sys.argv)
     app.setApplicationName(APP_TITLE)
+    app.setWindowIcon(app_icon())
     folder = library_dir()
     instance = SingleInstance(folder)
     if not instance.claim():  # another copy runs: it shows its window instead

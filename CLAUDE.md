@@ -8,7 +8,8 @@ tree of notes, and export it as Markdown.
 - SQLite through the built-in `sqlite3` module (FTS5 for search)
 - PDF extraction: `pypdfium2`, with `pdfplumber` if line or table detail is needed
 - `uv` for dependencies, `pytest` (+ `pytest-qt`), `ruff`, `mypy`
-- Packaging: `pyside6-deploy`
+- Packaging: PyInstaller (one folder, never one file: Qt is LGPL), Inno Setup on Windows, a DMG
+  on macOS. See `installers/README.md`
 - Targets: macOS and Windows
 - No network calls, accounts or telemetry
 
@@ -18,6 +19,8 @@ Run: `uv run python -m notes_helper`. Test: `uv run pytest`.
 Lint: `uv run ruff check` and `uv run ruff format --check` (fix with `uv run ruff format`).
 Types: `uv run mypy` (strict; checks `src` and `tests`, configured in `pyproject.toml`).
 Progress: `uv run python tools/progress.py` (tasks done, next task, mismatches).
+Installers: `installers\windows\build.ps1` on Windows, `installers/macos/build.sh` on a Mac
+(PyInstaller is in the `build` dependency group; plain `uv sync` removes it again).
 
 ## Layout
 - `src/notes_helper/core/` node model and tree operations, no Qt imports
