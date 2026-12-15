@@ -142,6 +142,32 @@ def _add_image(doc: pdfium.PdfDocument, page: pdfium.PdfPage, spec: PageSpec, op
     bitmap.close()
 
 
+def lecture_pages(count: int, picture_px: tuple[int, int] = (480, 320)) -> list[PageSpec]:
+    """A long slide lecture for timing the import (task 5.5): on each slide a title (a
+    few run over two slides, "(cont.)"), bullets, a footer with the course and page
+    number, and a logo in the corner; every second slide has a picture of its own."""
+    pages: list[PageSpec] = []
+    for index in range(count):
+        number = index + 1
+        topic = index // 2 + 1
+        title = f"Topic {topic}" + (" (cont.)" if index % 2 else "")
+        page = PageSpec(width=960, height=540).text(title, 60, 40, 28)
+        for bullet in range(6):
+            page.text(
+                f"- Point {bullet + 1} about topic {topic}, slide {number}",
+                80,
+                110 + 34 * bullet,
+                16,
+            )
+        page.image(880, 20, 50, 50, px=(64, 64), colour=(20, 60, 160))  # logo, every slide
+        if index % 2 == 0:  # a picture of its own: a colour no other slide has
+            colour = (index % 251, (index * 7) % 253, (index * 13) % 255)
+            page.image(560, 120, 340, 220, px=picture_px, colour=colour, frame=6, mark=True)
+        page.text("Course 101: Lecture notes", 60, 505, 10).text(str(number), 900, 505, 10)
+        pages.append(page)
+    return pages
+
+
 @dataclass(frozen=True)
 class Png:
     width: int

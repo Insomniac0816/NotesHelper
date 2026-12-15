@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import subprocess
 import sys
+from collections.abc import Callable
 from pathlib import Path
 
 import pypdfium2 as pdfium
@@ -333,3 +334,70 @@ def test_transparent_image_keeps_its_alpha_channel(tmp_path: Path) -> None:
     # The transparent half stays transparent instead of turning black.
     assert png.pixel(5, 10)[3] == 0
     assert png.pixel(png.width - 5, 10) == (0, 0, 255, 255)
+
+
+@pytest.mark.parametrize("width", [30, 33, 40])  # rows padded by PDFium (30, 33) or not (40)
+def test_image_rows_come_out_whole_at_any_width(tmp_path: Path, width: int) -> None:
+    page = PageSpec().text("Photo", 50, 40).image(50, 100, 200, 150, px=(width, 20), frame=2)
+    result = extract(build_pdf(tmp_path / "w.pdf", [page]), tmp_path / "img")
+    path = result.pages[0].images[0].path
+    assert path is not None
+    png = read_png(path)
+    assert (png.width, png.height, png.channels) == (width, 20, 3)
+    for x, y in [(0, 0), (width - 1, 19), (1, 10), (width - 2, 10)]:  # the frame, every edge
+        assert png.pixel(x, y) == (150, 150, 150)
+    assert png.pixel(width // 2, 10) == (200, 30, 30)
+
+
+def _pages_with_pictures(count: int) -> list[PageSpec]:
+    return [
+        PageSpec()
+        .text(f"Slide {i}", 50, 40)
+        .image(50, 100, 200, 150, px=(60, 40), colour=(i, 9, 9))
+        for i in range(count)
+    ]
+
+
+def test_cancelling_after_pictures_were_handed_over_leaves_no_files(tmp_path: Path) -> None:
+    pdf = build_pdf(tmp_path / "pics.pdf", _pages_with_pictures(4))
+    image_dir = tmp_path / "img"
+
+    def progress(done: int, total: int) -> None:
+        if done == 3:
+            raise KeyboardInterrupt  # stands for the import's cancel
+
+    with pytest.raises(KeyboardInterrupt):
+        extract(pdf, image_dir, progress=progress)
+    assert list(image_dir.iterdir()) == []
+
+
+def test_a_picture_that_cannot_be_written_fails_the_read_and_leaves_no_files(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from notes_helper.importer import image_files
+
+    real = image_files._write
+    calls: list[Path] = []
+
+    def write(path: Path, make: Callable[[], bytes]) -> None:
+        calls.append(path)
+        if len(calls) == 2:
+            raise OSError("disk full")
+        real(path, make)
+
+    monkeypatch.setattr(image_files, "_write", write)
+    pdf = build_pdf(tmp_path / "pics.pdf", _pages_with_pictures(3))
+    image_dir = tmp_path / "img"
+    with pytest.raises(OSError, match="disk full"):
+        extract(pdf, image_dir)
+    assert list(image_dir.iterdir()) == []
+
+
+def test_every_picture_is_written_by_the_time_extract_returns(tmp_path: Path) -> None:
+    pdf = build_pdf(tmp_path / "pics.pdf", _pages_with_pictures(12))
+    result = extract(pdf, tmp_path / "img")
+    paths = [image.path for page in result.pages for image in page.images]
+    assert len(set(paths)) == 12
+    for i, path in enumerate(paths):
+        assert path is not None
+        assert read_png(path).pixel(30, 20) == (i, 9, 9)

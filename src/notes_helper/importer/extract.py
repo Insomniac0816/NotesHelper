@@ -31,6 +31,7 @@ from typing import Any, Final
 import pypdfium2 as pdfium
 import pypdfium2.raw as raw
 
+from notes_helper.importer.image_files import ImageWriter
 from notes_helper.importer.items import (
     Box,
     ExtractConfig,
@@ -73,7 +74,9 @@ def extract(
 
     Images are saved as PNG files in ``image_dir`` (created if needed), named by a hash of
     their data, so a picture repeated on many pages is stored once. Pass None to skip
-    saving. ``progress(done, total)`` is called after each page.
+    saving. The files are written on background threads (``image_files``) while the next
+    pages are read; all are written by the time this returns. ``progress(done, total)`` is
+    called after each page.
 
     Raises ``ScannedPdfError`` if no page has visible text, or if every page with text is
     only a picture (see ``Page.scanned``). ``pypdfium2.PdfiumError`` means the file could
@@ -81,14 +84,16 @@ def extract(
     this call are deleted again.
     """
     config = config or ExtractConfig()
-    written: list[Path] = []
+    writer = ImageWriter()
     try:
-        pages, removed = _extract_pages(pdf_path, image_dir, config, progress, written)
+        pages, removed = _extract_pages(pdf_path, image_dir, config, progress, writer)
+        writer.finish()
         if all(page.scanned or not page.lines for page in pages):
             raise ScannedPdfError()
     except BaseException:
         # Nothing is imported, so leave no image files behind.
-        for path in written:
+        writer.abort()
+        for path in writer.paths:
             path.unlink(missing_ok=True)
         raise
     return ExtractResult(pages=tuple(pages), removed=tuple(removed))
@@ -99,7 +104,7 @@ def _extract_pages(
     image_dir: Path | None,
     config: ExtractConfig,
     progress: ProgressCallback | None,
-    written: list[Path],
+    writer: ImageWriter,
 ) -> tuple[list[Page], list[Removed]]:
     with PDFIUM_LOCK:  # one pdfium call at a time, across threads (see importer.render)
         pdf = pdfium.PdfDocument(pdf_path)
@@ -110,7 +115,7 @@ def _extract_pages(
         plain: dict[str, float] = {}  # plain share by image digest, to decode each once
         for index in range(total):
             with PDFIUM_LOCK:  # a page at a time, so the reader can draw in between
-                page, page_removed = _extract_page(pdf, index, image_dir, config, written, plain)
+                page, page_removed = _extract_page(pdf, index, image_dir, config, writer, plain)
             pages.append(page)
             removed.extend(page_removed)
             if progress is not None:
@@ -521,23 +526,25 @@ def _is_decorative(img: _ImageObj, config: ExtractConfig) -> bool:
     )
 
 
-def _save_image(img: _ImageObj, image_dir: Path | None, written: list[Path]) -> Path | None:
+def _save_image(img: _ImageObj, image_dir: Path | None, writer: ImageWriter) -> Path | None:
+    """The file the picture is saved to. It is decoded now (PDFium) and handed to
+    ``writer``, which turns it into a PNG file in the background."""
     if image_dir is None:
         return None
     path = image_dir / f"{img.digest[:16]}.png"
-    if path.exists():
+    if path in writer or path.exists():
         return path
-    png = _png_bytes(img.obj)
-    if png is None:
+    pixels = _png_pixels(img.obj)
+    if pixels is None:
         return None
     image_dir.mkdir(parents=True, exist_ok=True)
-    path.write_bytes(png)
-    written.append(path)
+    writer.submit(path, pixels.png)
     return path
 
 
-def _png_bytes(obj: pdfium.PdfImage) -> bytes | None:
-    """The image as PNG at its own pixel size; None if PDFium cannot decode it.
+def _png_pixels(obj: pdfium.PdfImage) -> _Pixels | None:
+    """The pixels to save the image with, at its own pixel size; None if PDFium cannot
+    decode it.
 
     The plain decode ignores the image's mask (SMask), so transparent areas would come out
     black. PDFium's rendered copy applies the mask and keeps the alpha channel, but can be a
@@ -546,22 +553,31 @@ def _png_bytes(obj: pdfium.PdfImage) -> bytes | None:
     """
     rendered = _pixels(obj, render=True)
     if rendered is not None and rendered.mode == "RGBA" and _has_inner_transparency(rendered):
-        return rendered.png()
+        return rendered
     plain = _pixels(obj, render=False)
-    if plain is not None:
-        return plain.png()
-    return rendered.png() if rendered is not None else None
+    return plain if plain is not None else rendered
 
 
 @dataclass(frozen=True)
 class _Pixels:
+    """Pixels as PDFium decoded them, rows top to bottom with no padding. ``data`` is in
+    PDFium's order (gray, BGR, BGRx or BGRA: ``channels`` bytes a pixel); ``mode`` is what
+    ``rgb()`` turns it into. The alpha byte is in the same place in BGRA and RGBA."""
+
     width: int
     height: int
     mode: PngMode
-    data: bytes  # rows top to bottom, no padding
+    channels: int
+    data: bytes
+
+    def rgb(self) -> bytes:
+        """``data`` in ``mode``'s order (L, RGB or RGBA)."""
+        if self.mode == "L":
+            return self.data
+        return bgr_to_rgb(self.data, self.channels, keep_alpha=self.mode == "RGBA")
 
     def png(self) -> bytes:
-        return encode_png(self.width, self.height, self.mode, self.data)
+        return encode_png(self.width, self.height, self.mode, self.rgb())
 
 
 def _pixels(obj: pdfium.PdfImage, render: bool) -> _Pixels | None:
@@ -583,13 +599,15 @@ def _pixels(obj: pdfium.PdfImage, render: bool) -> _Pixels | None:
         return None
     buffer = bytes(bitmap.buffer)
     row = width * channels
-    data = b"".join(buffer[y * stride : y * stride + row] for y in range(height))
+    if stride == row:
+        data = buffer[: row * height]
+    else:  # rows padded to a multiple of 4 bytes: drop the padding
+        view = memoryview(buffer)
+        data = b"".join(view[y * stride : y * stride + row] for y in range(height))
     if channels == 1:
-        return _Pixels(width, height, "L", data)
-    keep_alpha = bitmap.format == raw.FPDFBitmap_BGRA
-    return _Pixels(
-        width, height, "RGBA" if keep_alpha else "RGB", bgr_to_rgb(data, channels, keep_alpha)
-    )
+        return _Pixels(width, height, "L", 1, data)
+    mode: PngMode = "RGBA" if bitmap.format == raw.FPDFBitmap_BGRA else "RGB"
+    return _Pixels(width, height, mode, channels, data)
 
 
 def _has_inner_transparency(pixels: _Pixels) -> bool:
@@ -613,12 +631,13 @@ def _plain_share(obj: pdfium.PdfImage) -> float:
     if pixels is None:
         return 0.0
     channels = len(pixels.mode)  # "L", "RGB" or "RGBA"
+    data = pixels.rgb()
     short = min(pixels.width, pixels.height)
     x0, x1 = _inner(pixels.width, short)
     y0, y1 = _inner(pixels.height, short)
     row = pixels.width * channels
     inside = b"".join(
-        pixels.data[y * row + x0 * channels : y * row + x1 * channels] for y in range(y0, y1)
+        data[y * row + x0 * channels : y * row + x1 * channels] for y in range(y0, y1)
     )
     if not inside:
         return 0.0
@@ -646,7 +665,7 @@ def _extract_page(
     index: int,
     image_dir: Path | None,
     config: ExtractConfig,
-    written: list[Path],
+    writer: ImageWriter,
     plain: dict[str, float],
 ) -> tuple[Page, list[Removed]]:
     number = index + 1
@@ -690,7 +709,7 @@ def _extract_page(
                 z=obj.z,
                 pixel_size=obj.pixel_size,
                 digest=obj.digest,
-                path=_save_image(obj, image_dir, written),
+                path=_save_image(obj, image_dir, writer),
                 plain_share=plain.get(obj.digest, 0.0),
             )
             if decorative:
