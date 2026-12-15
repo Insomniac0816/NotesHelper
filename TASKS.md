@@ -11,6 +11,7 @@ v1.0.0 (sections 0-5) is done and released; its task list is in Git history.
 - [ ] 6.7 Drag-and-drop responsiveness.
 - [ ] 6.8 Next note button.
 - [ ] 6.9 Tables.
+- [ ] 6.10 v1.1 Settings updates.
 
 ## Later
 See `LATER.md` (grouped by priority).
