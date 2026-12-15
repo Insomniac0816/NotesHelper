@@ -1,0 +1,91 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1440" height="900" viewBox="0 0 1440 900" font-family="Segoe UI, Inter, sans-serif">
+  <title>Task 6.3 wireframe: the open note's outline folding out in the sidebar, and its toggle in the note's ⋮ menu</title>
+  <rect width="1440" height="900" fill="#131618"/>
+  <rect width="60" height="900" fill="#1e2328"/>
+  <rect x="11" y="18" width="38" height="38" rx="10" fill="#f6e6c3"/>
+  <rect x="10" y="84" width="40" height="32" rx="16" fill="#1f3043"/>
+  <!-- Header: unchanged (the outline adds no header button) -->
+  <text x="96" y="66" font-size="26" font-weight="700" fill="#e8eaed">General Notes</text>
+  <rect x="300" y="40" width="112" height="32" rx="16" fill="#2a3038"/>
+  <text x="356" y="61" font-size="14" fill="#bac1cb" text-anchor="middle">~25 min read</text>
+  <rect x="428" y="34" width="420" height="44" rx="22" fill="none" stroke="#39414d" stroke-width="2"/>
+  <text x="470" y="62" font-size="15" fill="#7d8590">Find block or keyword...</text>
+  <circle cx="886" cy="56" r="24" fill="#2a3038"/>
+  <circle cx="940" cy="56" r="24" fill="#2a3038"/>
+  <circle cx="994" cy="56" r="24" fill="#2a3038"/>
+  <circle cx="1258" cy="56" r="24" fill="#a8c7fa"/>
+  <text x="1258" y="64" font-size="24" fill="#102642" text-anchor="middle">+</text>
+  <circle cx="1314" cy="56" r="24" fill="#2a3038"/>
+  <circle cx="1370" cy="56" r="24" fill="#2a3038"/>
+
+  <!-- Sidebar -->
+  <rect x="88" y="104" width="264" height="772" rx="24" fill="#1e2328"/>
+  <text x="112" y="140" font-size="14" font-weight="600" fill="#bac1cb">GENERAL NOTES</text>
+  <!-- The open note, with its ⋮ button -->
+  <rect x="102" y="160" width="236" height="44" rx="22" fill="#1f3043"/>
+  <text x="122" y="188" font-size="15" fill="#a8c7fa">Chapter 4 Memory</text>
+  <rect x="302" y="168" width="28" height="28" rx="8" fill="#2a3038"/>
+  <circle cx="316" cy="175" r="1.6" fill="#bac1cb"/><circle cx="316" cy="182" r="1.6" fill="#bac1cb"/><circle cx="316" cy="189" r="1.6" fill="#bac1cb"/>
+
+  <!-- Its outline, folding out under the title while Outline is on: chapters (bold) and
+       headings only, nested as in the note. Thin connector lines in the border colour,
+       chevrons to fold a level. As tall as its entries: the sidebar scrolls it with the notes.
+       It moves to whichever note is open. -->
+  <g stroke="#39414d" stroke-width="1" fill="none">
+    <line x1="117.5" y1="236" x2="117.5" y2="296"/>
+    <line x1="123" y1="221.5" x2="130" y2="221.5"/>
+    <line x1="135.5" y1="236" x2="135.5" y2="255.5"/>
+    <line x1="135.5" y1="255.5" x2="148" y2="255.5"/>
+    <line x1="123" y1="289.5" x2="130" y2="289.5"/>
+    <line x1="135.5" y1="304" x2="135.5" y2="391.5"/>
+    <line x1="141" y1="323.5" x2="148" y2="323.5"/>
+    <line x1="153.5" y1="338" x2="153.5" y2="357.5"/>
+    <line x1="153.5" y1="357.5" x2="166" y2="357.5"/>
+    <line x1="135.5" y1="391.5" x2="148" y2="391.5"/>
+  </g>
+  <g stroke="#bac1cb" stroke-width="1.5" fill="none" stroke-linecap="round">
+    <path d="M114.5 220l3 3 3-3"/>
+    <path d="M114.5 288l3 3 3-3"/>
+    <path d="M132.5 322l3 3 3-3"/>
+  </g>
+  <text x="134" y="226" font-size="14" font-weight="600" fill="#e8eaed">Chapter 4 Memory</text>
+  <text x="152" y="260" font-size="14" fill="#e8eaed">1. Key Characteristics…</text>
+  <text x="134" y="294" font-size="14" font-weight="600" fill="#e8eaed">Chapter 5 Cache</text>
+  <!-- The section at the top of the page: accent text. The chosen entry: soft accent band. -->
+  <rect x="148" y="310" width="186" height="28" rx="6" fill="#1f3043"/>
+  <text x="152" y="328" font-size="14" fill="#a8c7fa">2. Mapping functions</text>
+  <text x="170" y="362" font-size="14" fill="#e8eaed">My exam summary</text>
+  <text x="152" y="396" font-size="14" fill="#e8eaed">3. Replacement</text>
+
+  <!-- The next notes follow below the outline -->
+  <text x="122" y="446" font-size="15" fill="#e8eaed">Chapter 6 Buses</text>
+  <text x="122" y="496" font-size="15" fill="#e8eaed">Chapter 7 I/O</text>
+
+  <!-- Keys and actions -->
+  <text x="108" y="790" font-size="12" fill="#7d8590">Click or Enter: go to section</text>
+  <text x="108" y="808" font-size="12" fill="#7d8590">↑ ↓ move · → ← fold · Esc: back to note</text>
+  <text x="108" y="826" font-size="12" fill="#7d8590">Right-click / Menu key: Go to, Focus on section</text>
+  <text x="108" y="844" font-size="12" fill="#7d8590">Alt+Right: focus mode · Ctrl+Shift+O: outline</text>
+
+  <!-- The ⋮ menu, open: Outline is ticked (accent) while the open note's outline is on.
+       On another note it opens that note with its outline. Ctrl/Cmd+Shift+O does the same
+       from the keyboard, opening a collapsed sidebar, and puts the keyboard in the outline. -->
+  <rect x="302" y="204" width="216" height="186" rx="12" fill="#1e2328" stroke="#39414d"/>
+  <text x="346" y="238" font-size="14" fill="#e8eaed">Rename</text>
+  <text x="346" y="276" font-size="14" fill="#e8eaed">Export as Markdown...</text>
+  <rect x="308" y="292" width="204" height="32" rx="6" fill="#2a3038"/>
+  <path d="M320 309l3.5 3.5 7-7.5" fill="none" stroke="#a8c7fa" stroke-width="1.8"/>
+  <text x="346" y="314" font-size="14" fill="#a8c7fa">Outline</text>
+  <line x1="314" y1="338" x2="506" y2="338" stroke="#39414d"/>
+  <text x="346" y="368" font-size="14" fill="#f28b82">Delete note</text>
+
+  <!-- The note: scrolled to the entry clicked, the focus on its row -->
+  <rect x="368" y="104" width="1048" height="772" rx="24" fill="#1e2328"/>
+  <rect x="548" y="140" width="836" height="300" rx="16" fill="#131618"/>
+  <text x="572" y="178" font-size="22" font-weight="700" fill="#e8eaed">2. Mapping functions</text>
+  <rect x="564" y="196" width="804" height="40" rx="10" fill="none" stroke="#a8c7fa" stroke-width="2"/>
+  <text x="580" y="222" font-size="17" font-weight="600" fill="#e8eaed">My exam summary</text>
+  <text x="580" y="270" font-size="17" font-weight="600" fill="#a8c7fa">Direct mapping</text>
+  <text x="580" y="304" font-size="15" fill="#e8eaed">Each block of main memory maps to one cache line</text>
+  <text x="580" y="334" font-size="15" fill="#e8eaed">The line is the block number modulo the number of lines</text>
+</svg>

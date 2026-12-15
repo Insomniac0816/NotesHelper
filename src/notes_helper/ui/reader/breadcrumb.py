@@ -20,7 +20,7 @@ from notes_helper.core.model import Node
 CRUMB_MAX: Final = 32  # characters of a crumb's text before "…"
 SEPARATOR: Final = chr(0x203A)  # a single right-pointing angle quotation mark
 EMPTY_TEXT: Final = "(empty)"
-WHOLE_NOTE_TIP: Final = "Show the whole note"
+WHOLE_NOTE_TIP: Final = "Leave focus mode: show the whole note"
 
 
 def crumb_text(text: str) -> str:
@@ -35,7 +35,7 @@ class HoistBar(QFrame):
     def __init__(self, parent: QWidget | None = None) -> None:
         super().__init__(parent)
         self.setObjectName("hoistBar")
-        self.setAccessibleName("Hoisted branch")
+        self.setAccessibleName("Focus mode")
         self._row = QHBoxLayout(self)
         self._row.setContentsMargins(12, 4, 12, 4)
         self._row.setSpacing(4)
@@ -58,7 +58,7 @@ class HoistBar(QFrame):
         self._add_crumb(crumb_text(title), None, WHOLE_NOTE_TIP)
         for node in path[:-1]:
             self._add_separator()
-            self._add_crumb(crumb_text(node.content), node.id, "Hoist here")
+            self._add_crumb(crumb_text(node.content), node.id, "Focus here")
         self._add_separator()
         self.current_label.setText(crumb_text(path[-1].content))
         self.current_label.setToolTip(path[-1].content)

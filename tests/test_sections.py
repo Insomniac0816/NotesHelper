@@ -1,4 +1,4 @@
-"""The outline panel's sections (task 6.3): the pure rules in ``core.sections``."""
+"""The outline's sections (task 6.3): the pure rules in ``core.sections``."""
 
 from __future__ import annotations
 

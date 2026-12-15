@@ -1,6 +1,6 @@
 """The reader's sidebar: the notebook (a subject) at the top, then the title of each
-note in it (a chapter or lecture), and nothing else: the chapter nodes inside a note are
-not listed: the outline panel beside the sidebar does that (task 6.3). The open note is
+note in it (a chapter or lecture). Under the open note's title, its chapters and headings
+fold out as a tree while its outline is on (task 6.3, ``set_outline``). The open note is
 highlighted. It collapses to a narrow strip holding only its toggle button.
 
 Notes can be put in any order (an earlier chapter is often uploaded after a later one):
@@ -10,7 +10,7 @@ notebook again.
 
 Each note has a ⋮ menu (a right-click opens it too): Rename (``rename_requested``),
 Export as Markdown (``export_requested``), Outline (``outline_requested``: a toggle, ticked
-on the open note while its outline shows, see ``set_outline_open``) and Delete note
+on the open note while its outline is on, see ``set_outline_open``) and Delete note
 (``delete_requested``). While a note is edited, its title is a field
 (``set_renaming``); what is typed there is sent as ``note_renamed(note id, title)`` on
 Enter or on leaving the field, and Enter or Escape send ``rename_done``.
@@ -49,6 +49,7 @@ from PySide6.QtWidgets import (
 )
 
 from notes_helper.ui.more_menu import MenuAction, MoreMenu
+from notes_helper.ui.reader.sidebar_outline import SidebarOutline
 from notes_helper.ui.themed import set_icon
 
 SIDEBAR_WIDTH: Final = 264
@@ -468,7 +469,8 @@ class ChapterSidebar(QFrame):
         self._order: list[int] = []  # note ids, top to bottom
         self._refocus: int | None = None  # a note moved from the keyboard keeps the focus
         self._renaming: int | None = None  # the note whose title is a field
-        self.outline_open = False  # the outline panel shows: Outline is ticked on the open note
+        self.outline_open = False  # the open note's outline folds out under its title
+        self._outline: SidebarOutline | None = None
 
         self.title_label = QLabel()
         self.title_label.setProperty("role", "sidebarTitle")
@@ -538,6 +540,8 @@ class ChapterSidebar(QFrame):
                 self._notes[note.note_id].set_title(note.title)
             self._set_reorder_hints()
             return
+        if self._outline is not None:
+            self._list.removeWidget(self._outline)  # kept: only the entries go
         while self._list.count() > 1:
             item = self._list.takeAt(0)
             widget = item.widget() if item is not None else None
@@ -558,6 +562,7 @@ class ChapterSidebar(QFrame):
             for widget in self._notes.values():
                 widget.show()
             self._list.activate()
+        self._place_outline()
         refocus, self._refocus = self._refocus, None
         if refocus in self._notes:
             self._notes[refocus].setFocus(Qt.FocusReason.OtherFocusReason)
@@ -700,9 +705,45 @@ class ChapterSidebar(QFrame):
         """Highlight the open note (none for None)."""
         for nid, note_entry in self._notes.items():
             note_entry.set_current(nid == note_id)
+        self._place_outline()
         current = self._notes.get(note_id) if note_id is not None else None
         if current is not None:
             self.list_scroll.ensureWidgetVisible(current, 0, 24)
+
+    # The outline (task 6.3)
+
+    def set_outline(self, outline: SidebarOutline) -> None:
+        """The widget that folds out under the open note's title while its outline is on."""
+        self._outline = outline
+        outline.setParent(self._list_host)
+        outline.hide()
+        self._place_outline()
+
+    def set_outline_open(self, open_: bool) -> None:
+        self.outline_open = open_
+        self._place_outline()
+
+    def outline_shown(self) -> bool:
+        """The outline is on show: on, a note open and the sidebar expanded."""
+        return self._outline is not None and self._outline.isVisibleTo(self)
+
+    def _place_outline(self) -> None:
+        outline = self._outline
+        if outline is None:
+            return
+        self._list.removeWidget(outline)
+        current = self.current_entry()
+        shown = self.outline_open and current is not None
+        if current is not None and shown:
+            self._list.insertWidget(self._list.indexOf(current) + 1, outline)
+            # Tab goes from the note's title into its outline, then on to the next note.
+            QWidget.setTabOrder(current.menu_button, outline.tree)
+            index = self._order.index(current.note_id)
+            if index + 1 < len(self._order):
+                QWidget.setTabOrder(outline.tree, self._notes[self._order[index + 1]])
+        outline.setVisible(shown)
+        if self._list_host.isVisible():
+            self._list.activate()  # laid out now, so positions are right at once
 
     def current_entry(self) -> _NoteEntry | None:
         for entry in self._notes.values():

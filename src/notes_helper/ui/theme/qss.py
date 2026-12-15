@@ -805,10 +805,13 @@ QFrame#tipBanner QLabel {
 QToolButton#editHelp:checked {
     background-color: $accent_soft;
 }
-QFrame#editingGuide, QFrame#historyPanel, QFrame#outlinePanel {
+QFrame#editingGuide, QFrame#historyPanel {
     background-color: $surface_sunken;
     border: 1px solid $border;
     border-radius: 20px;
+}
+QFrame#sidebarOutline {
+    background-color: transparent;
 }
 QTreeWidget#outlineTree {
     background-color: transparent;

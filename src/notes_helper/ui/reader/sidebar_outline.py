@@ -1,15 +1,15 @@
-"""The outline panel (task 6.3, ``docs/design/Reader — Outline.svg``): the open note's
-chapters and headings, nested as in the note, beside the sidebar.
+"""The outline (task 6.3, ``docs/design/Reader — Sidebar outline.svg``): the open note's
+chapters and headings, folding out in the sidebar under the note's title.
 
 Each entry can be expanded or collapsed (the chevron, or Right / Left). Thin connector
 lines in the theme's border colour show the nesting, as in a file tree. Clicking an entry,
-or Enter on it, asks the reader to jump there (``jump_requested``). "Focus on section"
-(the button under the list, or the entry's context menu, which a right-click, the Menu key
-or Shift+F10 opens) asks to hoist it (``focus_requested``). Escape hands the keyboard back
-to the note (``escape_pressed``). The section the note is read at is drawn in the accent
-colour (``set_in_view``).
+or Enter on it, asks the reader to jump there (``jump_requested``). Its context menu (a
+right-click, the Menu key or Shift+F10) also offers "Focus on section", focus mode on it
+(``focus_requested``). Escape hands the keyboard back to the note (``escape_pressed``).
+The section the note is read at is drawn in the accent colour (``set_in_view``).
 
-What is expanded is view state for this run only: a rebuilt list keeps it by node id.
+The list is as tall as its entries: the sidebar's own scroll bar scrolls it with the
+notes. What is expanded is view state for this run only: a rebuilt list keeps it by id.
 """
 
 from __future__ import annotations
@@ -20,11 +20,9 @@ from PySide6.QtCore import QModelIndex, QPersistentModelIndex, QPoint, QPointF, 
 from PySide6.QtGui import QBrush, QColor, QContextMenuEvent, QFont, QKeyEvent, QPainter, QPen
 from PySide6.QtWidgets import (
     QFrame,
-    QHBoxLayout,
     QLabel,
     QMenu,
-    QPushButton,
-    QToolButton,
+    QSizePolicy,
     QTreeWidget,
     QTreeWidgetItem,
     QVBoxLayout,
@@ -34,16 +32,11 @@ from PySide6.QtWidgets import (
 from notes_helper.core.model import NodeType
 from notes_helper.core.sections import Section
 from notes_helper.ui.theme import current_tokens
-from notes_helper.ui.themed import set_icon, theme_signal
+from notes_helper.ui.themed import theme_signal
 
-TITLE: Final = "Outline"
-EMPTY_TEXT: Final = "No chapters or headings in this note yet."
+EMPTY_TEXT: Final = "No chapters or headings yet."
 GO_TEXT: Final = "Go to section"
 FOCUS_TEXT: Final = "Focus on section"
-FOCUS_TIP: Final = "Focus on section: show only the chosen section and what is under it"
-FOCUS_BLOCKED_TIP: Final = "Go back to the current note to focus on a section"
-CLOSE_TIP: Final = "Close the outline"
-PANEL_WIDTH: Final = 264
 INDENT: Final = 18  # one level of the tree; the connector lines sit in its middle
 CHEVRON: Final = 4  # half the chevron's size; the lines stop this far from its centre
 ID_ROLE: Final = int(Qt.ItemDataRole.UserRole)
@@ -85,10 +78,25 @@ class OutlineTree(QTreeWidget):
         self.setExpandsOnDoubleClick(False)
         self.setAnimated(False)
         self.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        self.setVerticalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        self.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Fixed)
         self.setTextElideMode(Qt.TextElideMode.ElideRight)
         self.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
         self.setSelectionMode(QTreeWidget.SelectionMode.SingleSelection)
         self.itemClicked.connect(lambda item, _column: self.jump_requested.emit(node_id_of(item)))
+        self.itemExpanded.connect(lambda _item: self.fit_height())
+        self.itemCollapsed.connect(lambda _item: self.fit_height())
+
+    def fit_height(self) -> None:
+        """As tall as the entries shown, so it never scrolls inside the sidebar."""
+        rows = 0
+        item = self.topLevelItem(0)
+        while item is not None:
+            rows += 1
+            item = self.itemBelow(item)
+        row_height = self.sizeHintForRow(0) if rows else 0
+        frame = 2 * self.frameWidth()
+        self.setFixedHeight(rows * max(row_height, 1) + frame + (4 if rows else 0))
 
     def keyPressEvent(self, event: QKeyEvent) -> None:  # noqa: N802 (Qt name)
         """Enter jumps to the current entry and Escape goes back to the note; the arrow
@@ -186,17 +194,17 @@ class OutlineTree(QTreeWidget):
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, False)
 
 
-class OutlinePanel(QFrame):
-    closed = Signal()
+class SidebarOutline(QFrame):
+    """The tree and, for a note with no sections, a line saying so."""
+
     jump_requested = Signal(int)  # node id: scroll the note there
-    focus_requested = Signal(int)  # node id: hoist it (task 6.2)
+    focus_requested = Signal(int)  # node id: focus mode on it (task 6.2)
     escape_pressed = Signal()  # the keyboard goes back to the note
 
     def __init__(self, parent: QWidget | None = None) -> None:
         super().__init__(parent)
-        self.setObjectName("outlinePanel")
-        self.setProperty("role", "panel")
-        self.setFixedWidth(PANEL_WIDTH)
+        self.setObjectName("sidebarOutline")
+        self.setAccessibleName("Outline")
         self._entries: tuple[Section, ...] = ()
         self._items: dict[int, QTreeWidgetItem] = {}
         self._collapsed: set[int] = set()
@@ -205,47 +213,28 @@ class OutlinePanel(QFrame):
         self._building = False
         self.menu: QMenu | None = None  # the context menu, while it is open
 
-        title = QLabel(TITLE)
-        title.setObjectName("helpPanelTitle")
-        self.close_button = QToolButton()
-        self.close_button.setProperty("role", "iconSmall")
-        set_icon(self.close_button, "close", "text", 18)
-        self.close_button.setFixedSize(32, 32)
-        self.close_button.setToolTip(CLOSE_TIP)
-        self.close_button.setAccessibleName(CLOSE_TIP)
-        self.close_button.setFocusPolicy(Qt.FocusPolicy.TabFocus)
-        self.close_button.clicked.connect(self.closed)
-        top = QHBoxLayout()
-        top.addWidget(title, 1)
-        top.addWidget(self.close_button)
-
         self.tree = OutlineTree()
         self.tree.jump_requested.connect(self.jump_requested)
         self.tree.escape_pressed.connect(self.escape_pressed)
         self.tree.menu_requested.connect(self.open_menu)
         self.tree.itemExpanded.connect(lambda item: self._on_expanded(item, True))
         self.tree.itemCollapsed.connect(lambda item: self._on_expanded(item, False))
-        self.tree.currentItemChanged.connect(lambda *_: self._show_button())
         self.empty_label = QLabel(EMPTY_TEXT)
         self.empty_label.setProperty("role", "muted")
         self.empty_label.setWordWrap(True)
         self.empty_label.hide()
-        self.focus_button = QPushButton(FOCUS_TEXT)
-        self.focus_button.setObjectName("focusSection")
-        self.focus_button.setFocusPolicy(Qt.FocusPolicy.TabFocus)
-        set_icon(self.focus_button, "hoist", "text", 18)
-        self.focus_button.clicked.connect(self._on_focus_button)
 
         layout = QVBoxLayout(self)
-        layout.setContentsMargins(16, 16, 12, 14)
-        layout.setSpacing(10)
-        layout.addLayout(top)
-        layout.addWidget(self.tree, 1)
+        layout.setContentsMargins(6, 0, 0, 4)  # under the title, a little in
+        layout.setSpacing(0)
+        layout.addWidget(self.tree)
         layout.addWidget(self.empty_label)
-        layout.addStretch(0)
-        layout.addWidget(self.focus_button)
-        self._show_button()
-        theme_signal().changed.connect(self._paint_in_view)
+        self.tree.fit_height()
+        theme_signal().changed.connect(self._on_theme)
+
+    def _on_theme(self) -> None:
+        self._paint_in_view()
+        self.tree.fit_height()  # the font may differ
 
     # The entries
 
@@ -269,7 +258,7 @@ class OutlinePanel(QFrame):
             self._rebuild(entries)
         self._entries = entries
         self._paint_in_view()
-        self._show_button()
+        self.tree.fit_height()
 
     def _rebuild(self, entries: tuple[Section, ...]) -> None:
         current = self.current_id()
@@ -338,7 +327,6 @@ class OutlinePanel(QFrame):
         item = self._items.get(node_id) if node_id is not None else None
         if item is not None:
             self.tree.setCurrentItem(item)
-            self.tree.scrollToItem(item)
 
     @property
     def in_view(self) -> int | None:
@@ -360,9 +348,6 @@ class OutlinePanel(QFrame):
             else:
                 item.setData(0, Qt.ItemDataRole.ForegroundRole, None)
                 item.setData(0, Qt.ItemDataRole.AccessibleDescriptionRole, None)
-        shown = self._items.get(self._in_view) if self._in_view is not None else None
-        if shown is not None and not self.tree.hasFocus():
-            self.tree.scrollToItem(shown)
 
     def focus_list(self) -> None:
         """Give the list the keyboard, on the current entry, else the one in view, else
@@ -377,19 +362,13 @@ class OutlinePanel(QFrame):
 
     # Focus on section
 
+    @property
+    def focus_allowed(self) -> bool:
+        return self._focus_allowed
+
     def set_focus_allowed(self, allowed: bool) -> None:
         """Focus on section works (False while a version is on show)."""
         self._focus_allowed = allowed
-        self._show_button()
-
-    def _show_button(self) -> None:
-        self.focus_button.setEnabled(self._focus_allowed and self.current_id() is not None)
-        self.focus_button.setToolTip(FOCUS_TIP if self._focus_allowed else FOCUS_BLOCKED_TIP)
-
-    def _on_focus_button(self) -> None:
-        node_id = self.current_id()
-        if node_id is not None:
-            self.focus_requested.emit(node_id)
 
     def open_menu(self, node_id: int, point: QPoint) -> QMenu:
         """The entry's menu: Go to section, Focus on section."""

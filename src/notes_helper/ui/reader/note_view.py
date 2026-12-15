@@ -112,6 +112,9 @@ from notes_helper.ui.reader.node_row import (
 )
 from notes_helper.ui.theme import current_tokens
 
+FOCUS_ON_TEXT: Final = "Focus on section"  # focus mode (task 6.2: hoisting in the code)
+STEP_OUT_TEXT: Final = "Step out one level"
+LEAVE_FOCUS_TEXT: Final = "Leave focus mode"
 PAGE_MARGIN_X: Final = 18  # plus the row gutter: text starts 36 px in, as in the mockup
 PAGE_MARGIN_Y: Final = 28
 CARD_GAP: Final = 12
@@ -671,17 +674,17 @@ class NoteView(QScrollArea):
         self.scroll_to_top()
 
     def row_menu(self, row: NodeRow) -> QMenu:
-        """The context menu of a row: hoist into it, or step back out."""
+        """The context menu of a row: focus mode on it, or step back out."""
         menu = QMenu(self)
         menu.setObjectName("rowMenu")
-        hoist = menu.addAction("Hoist into this branch")
+        hoist = menu.addAction(FOCUS_ON_TEXT)
         hoist.setEnabled(row.node_id != self._hoist)
         hoist.triggered.connect(lambda: self.hoist_requested.emit(row.node_id))
         if self._hoist is not None:
             parent = self._hoist_path[-2] if len(self._hoist_path) > 1 else None
-            out = menu.addAction("Step out one level")
+            out = menu.addAction(STEP_OUT_TEXT)
             out.triggered.connect(lambda: self.hoist_requested.emit(parent))
-            whole = menu.addAction("Show the whole note")
+            whole = menu.addAction(LEAVE_FOCUS_TEXT)
             whole.triggered.connect(lambda: self.hoist_requested.emit(None))
         if self._editing and row.item.node.type is NodeType.LINE:
             chosen = self.selected_ids if row.node_id in self._selection else ()

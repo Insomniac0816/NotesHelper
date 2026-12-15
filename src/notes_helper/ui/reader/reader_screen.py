@@ -83,26 +83,27 @@ waits; nothing of the note's place or collapse state is kept for it); "Current n
 closing the panel, another note or Edit go back. Restore copies the version back as a new
 version; it is unavailable in edit mode.
 
-Hoisting (task 6.2, ``docs/design/Reader — Hoisted.svg``): the Hoist button in the header,
-a row's context menu or Alt+Right shows only the focused row's branch, reading or editing
+Focus mode (task 6.2, "hoisting" in the code, ``docs/design/Reader — Hoisted.svg``): the
+focus mode button in the header, a row's context menu ("Focus on section") or Alt+Right
+shows only the focused row's branch, reading or editing
 (``NoteView.set_hoist``). The breadcrumb bar above the page leads back out: the note's
 title shows the whole note, an ancestor hoists there; Alt+Left or Escape (once nothing
 else uses it) steps out one level. Search stays in the branch and the count says how many
 matches are outside. The hoist is view state, kept per note with the scroll position;
 deleting the hoisted node leaves the reader on its parent.
 
-The outline (task 6.3, ``docs/design/Reader — Outline.svg``): a panel between the sidebar
-and the note lists the open note's chapters and headings (``OutlinePanel``), so it works
-with the sidebar collapsed and in every view mode. Outline in a note's ⋮ menu in the
-sidebar (or a right-click on the note) shows or hides it, opening that note first if it
-is another; Ctrl/Cmd+Shift+O opens it and puts the keyboard in it, or hands the keyboard
-back to the note and closes it. It is the app's, kept in the view settings. It follows the
+The outline (task 6.3, ``docs/design/Reader — Sidebar outline.svg``): the open note's
+chapters and headings fold out in the sidebar under its title (``SidebarOutline``), in
+every view mode. Outline in a note's ⋮ menu (or a right-click on the note) turns it on or
+off, opening that note first if it is another; Ctrl/Cmd+Shift+O turns it on, opening a
+collapsed sidebar, and puts the keyboard in it, or, from inside it, turns it off and hands
+the keyboard back to the note. It is the app's, kept in the view settings. It follows the
 tree as it is edited, and draws the section at the top of the page in the accent colour.
-Clicking an entry, or Enter on it, scrolls the note there (out of a hoist that hides it,
-opening collapsed nodes above it) and puts the focus on its row. In PDF only, an entry
+Clicking an entry, or Enter on it, scrolls the note there (out of focus mode if it hides
+it, opening collapsed nodes above it) and puts the focus on its row. In PDF only, an entry
 with a ``source_page`` turns the pane to that page instead; one the student wrote shows
-Split, to scroll the note. "Focus on section" (the panel's button or an entry's menu)
-hoists it. Escape in the outline goes back to the note.
+Split, to scroll the note. "Focus on section" (an entry's menu, or Alt+Right in the
+outline) puts focus mode on it. Escape in the outline goes back to the note.
 """
 
 from __future__ import annotations
@@ -186,7 +187,6 @@ from notes_helper.ui.reader.export_popup import ExportPopup, exported_message
 from notes_helper.ui.reader.history_panel import HistoryPanel
 from notes_helper.ui.reader.node_row import COMPACT_LEADING, LEADING, TagMode
 from notes_helper.ui.reader.note_view import NoteView
-from notes_helper.ui.reader.outline_panel import OutlinePanel
 from notes_helper.ui.reader.page_preview import PDF_MISSING_MESSAGE, PagePreviewPopup
 from notes_helper.ui.reader.pdf_copy import make_copy
 from notes_helper.ui.reader.pdf_pages import Load, PdfPages
@@ -197,6 +197,7 @@ from notes_helper.ui.reader.pdf_pane import (
 )
 from notes_helper.ui.reader.pdf_place import PdfMode, PdfPlace, clamp_share, next_mode
 from notes_helper.ui.reader.sidebar import ChapterSidebar, SidebarNote
+from notes_helper.ui.reader.sidebar_outline import SidebarOutline
 from notes_helper.ui.reader.state import ReaderState
 from notes_helper.ui.settings import store
 from notes_helper.ui.settings.store import AppSettings, LineSpacing, OpenAt, ReaderWidth
@@ -217,8 +218,8 @@ RENAME_NOTEBOOK_TIP: Final = "Double-click to rename the notebook"
 RENAME_BLOCKED_TIP: Final = "Save or Cancel the note first to rename the notebook"
 READING_TIP: Final = "Reading time for this note"
 HISTORY_TIP: Final = "Version history"
-HOIST_TIP: Final = "Hoist: show only the selected row's branch"
-HOIST_PICK_TEXT: Final = "Click a row first: Hoist shows only that row's branch."
+HOIST_TIP: Final = "Focus mode: show only the selected row and what is under it"
+HOIST_PICK_TEXT: Final = "Click a row first: focus mode shows only that row and what is under it."
 # Hoist keys (task 6.2). Not in the shortcut table yet: task 6.10 makes them recordable.
 # Alt+Up/Down and Ctrl+Shift+Up/Down move rows; Alt+Left/Right are free.
 HOIST_KEYS: Final = ("Alt+Right",)
@@ -687,13 +688,12 @@ class ReaderScreen(QWidget):
         self.sidebar.note_renamed.connect(self._on_sidebar_rename)
         self.sidebar.rename_done.connect(self._on_rename_done)
         self.sidebar.outline_requested.connect(self.toggle_outline_for)
-        self.sidebar.outline_open = self._state.outline_open()
-        self.outline_panel = OutlinePanel()
-        self.outline_panel.closed.connect(lambda: self.set_outline_open(False))
-        self.outline_panel.jump_requested.connect(self.go_to_section)
-        self.outline_panel.focus_requested.connect(self.focus_on_section)
-        self.outline_panel.escape_pressed.connect(self._focus_note)
-        self.outline_panel.hide()
+        self.outline = SidebarOutline()
+        self.outline.jump_requested.connect(self.go_to_section)
+        self.outline.focus_requested.connect(self.focus_on_section)
+        self.outline.escape_pressed.connect(self._focus_note)
+        self.sidebar.set_outline(self.outline)
+        self.sidebar.set_outline_open(self._state.outline_open())
         self._in_view_timer = QTimer(self)
         self._in_view_timer.setSingleShot(True)
         self._in_view_timer.setInterval(IN_VIEW_DELAY_MS)
@@ -779,7 +779,6 @@ class ReaderScreen(QWidget):
         body = QHBoxLayout()
         body.setSpacing(16)
         body.addWidget(self.sidebar)
-        body.addWidget(self.outline_panel)
         body.addWidget(self.splitter, 1)
 
         layout = QVBoxLayout(self)
@@ -1067,7 +1066,7 @@ class ReaderScreen(QWidget):
             widget.setEnabled(shown)
         self.edit_button.setEnabled(shown and self._viewing is None)  # a version is read-only
         self._show_count()
-        self._show_outline_panel(has_note)
+        self._show_outline_state()
 
     def _set_title(self, title: str) -> None:
         self.title_label.set_title(title)
@@ -1235,7 +1234,7 @@ class ReaderScreen(QWidget):
         self.clear_search_button.setVisible(searching and count == 0)
         text = count_text(count, self.note_view.current_match) if searching else ""
         if searching and self._outside:
-            text += f" · {self._outside} more outside this branch"
+            text += f" · {self._outside} more outside this section"
         self.match_count.setText(text)
         for button in (self.previous_button, self.next_button):
             button.setEnabled(count > 0)
@@ -2011,6 +2010,9 @@ class ReaderScreen(QWidget):
         """Hoist the row the student is on (focused, current or selected). With none,
         say how to pick one. The focus stays on the page, on that row."""
         view = self.note_view
+        chosen = self.outline.current_id() if self._outline_has_focus() else None
+        if chosen is not None:  # Alt+Right in the outline: its entry
+            return self.focus_on_section(chosen)
         node_id = view.focused_node()
         if node_id is None:
             QToolTip.showText(
@@ -2061,16 +2063,16 @@ class ReaderScreen(QWidget):
     # The outline (task 6.3)
 
     def is_outline_open(self) -> bool:
-        """The outline panel is chosen to show (it waits while no note is open)."""
+        """The outline is on (it shows under the open note's title in the sidebar)."""
         return self._state.outline_open()
 
     def set_outline_open(self, open_: bool) -> None:
-        """Show or hide the outline panel, for every note after this one too. Closing it
+        """Turn the outline on or off, for every note after this one too. Turning it off
         with the keyboard in it hands the keyboard back to the note."""
         had_focus = self._outline_has_focus()
         self._state.set_outline_open(open_)
-        self.sidebar.outline_open = open_
-        self._show_outline_panel(self._note is not None and not self.is_empty())
+        self.sidebar.set_outline_open(open_)
+        self._show_outline_state()
         if not open_ and had_focus:
             self._focus_note()
 
@@ -2088,45 +2090,45 @@ class ReaderScreen(QWidget):
         self._focus_note()
 
     def _outline_key(self) -> None:
-        """Ctrl/Cmd+Shift+O: open the outline with the keyboard in it; in it, close it
-        (the keyboard goes back to the note)."""
+        """Ctrl/Cmd+Shift+O: turn the outline on, opening a collapsed sidebar, with the
+        keyboard in it; from inside it, turn it off (the keyboard goes back to the note)."""
         if popup_open(self) or self._note is None or self.is_empty():
             return
         if self._outline_has_focus():
             self.set_outline_open(False)
             return
+        self.sidebar.set_open(True, notify=True)
         self.set_outline_open(True)
-        self.outline_panel.focus_list()
+        self.outline.focus_list()
+        self.sidebar.list_scroll.ensureWidgetVisible(self.outline.tree, 0, 24)
 
     def _outline_has_focus(self) -> bool:
         focus = QApplication.focusWidget()
-        panel = self.outline_panel
-        return focus is not None and (focus is panel or panel.isAncestorOf(focus))
+        outline = self.outline
+        return focus is not None and (focus is outline or outline.isAncestorOf(focus))
 
-    def _show_outline_panel(self, has_note: bool) -> None:
-        shown = has_note and self.is_outline_open()
-        self.outline_panel.setVisible(shown)
-        self.outline_panel.set_focus_allowed(self._viewing is None)
-        if shown:
-            self._show_outline()
+    def _show_outline_state(self) -> None:
+        self.outline.set_focus_allowed(self._viewing is None)
+        self._show_outline()
 
     @Slot()
     def _show_outline(self) -> None:
-        """List the shown tree's chapters and headings (the whole note, hoisted or not)."""
-        if not self.outline_panel.isVisibleTo(self):
+        """List the shown tree's chapters and headings (the whole note, in focus mode or
+        not). Kept up to date while the sidebar is collapsed, to show as it opens."""
+        if not self.is_outline_open() or self._note is None:
             return
-        self.outline_panel.set_sections(sections(self.note_view.forest))
+        self.outline.set_sections(sections(self.note_view.forest))
         self._in_view_timer.start()
 
     @Slot()
     def _show_in_view(self) -> None:
         """The section of the row at the top of the page. Kept while the note is hidden
         (PDF only): there is no page to read it from."""
-        if not self.outline_panel.isVisibleTo(self) or not self.note_view.isVisibleTo(self):
+        if not self.is_outline_open() or not self.note_view.isVisibleTo(self):
             return
         row = self.note_view.row_at_top()
         found = section_at(self.note_view.forest, row.node_id) if row is not None else None
-        self.outline_panel.set_in_view(found)
+        self.outline.set_in_view(found)
 
     @Slot(int)
     def go_to_section(self, node_id: int) -> bool:
@@ -2140,7 +2142,7 @@ class ReaderScreen(QWidget):
             page = item.node.source_page
             if page is not None:
                 self.pdf_pane.show_page(page)
-                self.outline_panel.set_in_view(node_id)
+                self.outline.set_in_view(node_id)
                 return True
             self.set_pdf_mode(PdfMode.SPLIT)
         view = self.note_view
@@ -2152,8 +2154,8 @@ class ReaderScreen(QWidget):
         row = view.row(node_id)
         if row is not None:
             view.focus_row(row)
-        self.outline_panel.set_current(node_id)
-        self.outline_panel.set_in_view(node_id)
+        self.outline.set_current(node_id)
+        self.outline.set_in_view(node_id)
         return True
 
     @Slot(int)

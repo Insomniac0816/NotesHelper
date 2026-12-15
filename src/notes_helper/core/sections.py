@@ -1,11 +1,11 @@
-"""The outline panel's sections (task 6.3): a note's chapters and headings, nested as in
+"""The outline's sections (task 6.3): a note's chapters and headings, nested as in
 the note, with the body left out. Must not import Qt.
 
 - ``sections`` builds the entries. A chapter or heading under a block or line (not under
   another chapter or heading) still shows, under the nearest chapter or heading above it
   in the tree: only the body is left out, never a section.
 - ``section_at`` is the section a node is read in: the last chapter or heading at or
-  before it in reading order. The panel highlights it for the row at the top of the page.
+  before it in reading order. The outline highlights it for the row at the top of the page.
 """
 
 from __future__ import annotations

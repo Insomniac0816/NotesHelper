@@ -171,8 +171,8 @@ def test_the_row_menu_hoists_and_steps_out(setup: Setup) -> None:
     row = view.row(ids[INTERNAL])
     assert row is not None
     actions = {a.text(): a for a in view.row_menu(row).actions()}
-    assert set(actions) == {"Hoist into this branch", "Step out one level", "Show the whole note"}
-    actions["Show the whole note"].trigger()
+    assert set(actions) == {"Focus on section", "Step out one level", "Leave focus mode"}
+    actions["Leave focus mode"].trigger()
     assert view.hoist is None
 
 
@@ -202,7 +202,7 @@ def test_search_stays_in_the_branch_and_says_what_is_outside(setup: Setup) -> No
     reader.hoist(ids[LOCATION])
     reader.search.setText("memory")
     assert all(m.node_id != ids[HEADING] for m in reader.note_view.matches)
-    assert "more outside this branch" in reader.match_count.text()
+    assert "more outside this section" in reader.match_count.text()
     reader.hoist(None)
     assert "outside" not in reader.match_count.text()
 
