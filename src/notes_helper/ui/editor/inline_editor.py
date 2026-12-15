@@ -37,6 +37,9 @@ from notes_helper.ui.shortcuts import matches
 from notes_helper.ui.theme import current_tokens
 
 _NOTE_KEYS: Final = ("undo", "redo", "save")  # the note's, not the text box's
+# Room right of the wrap width: the text wraps exactly where the row's does, but a glyph's
+# ink or the cursor after a full line may run a little past it and must not be clipped.
+RIGHT_SLACK: Final = 4
 
 
 class EditorHost(Protocol):
@@ -89,7 +92,7 @@ class InlineEditor(QTextEdit):
         self.setFrameShape(QFrame.Shape.NoFrame)
         self.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
         self.setVerticalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
-        self.setLineWrapMode(QTextEdit.LineWrapMode.WidgetWidth)
+        self.setLineWrapMode(QTextEdit.LineWrapMode.FixedPixelWidth)  # see place()
         self.setWordWrapMode(QTextOption.WrapMode.WrapAtWordBoundaryOrAnywhere)
         self.setTabChangesFocus(True)
         self.setContentsMargins(0, 0, 0, 0)
@@ -143,6 +146,12 @@ class InlineEditor(QTextEdit):
                 float(self._leading), QTextBlockFormat.LineHeightTypes.LineDistanceHeight.value
             )
             cursor.mergeBlockFormat(spacing)
+            # The row puts half the leading (whole pixels) above each line: so does the
+            # editor, above the first; the block's line height adds the rest after each.
+            root = self.document().rootFrame()
+            frame = root.frameFormat()
+            frame.setTopMargin(self._leading // 2)
+            root.setFrameFormat(frame)
         finally:
             self._loading = False
 
@@ -192,7 +201,10 @@ class InlineEditor(QTextEdit):
         self.setExtraSelections(selections)
 
     def place(self, rect: QRect) -> None:
-        self.setGeometry(rect)
+        """Cover ``rect``, the row's text area: wrap at its exact width, with
+        ``RIGHT_SLACK`` more room so nothing at the right edge is clipped."""
+        self.setLineWrapColumnOrWidth(max(rect.width(), 1))
+        self.setGeometry(rect.adjusted(0, 0, RIGHT_SLACK, 0))
 
     def content_height(self) -> int:
         return round(self.document().size().height())

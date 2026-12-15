@@ -904,9 +904,9 @@ class NoteView(QScrollArea):
             return
         self._settle()
         rect = row.editor_rect()
-        top = round(rect.y() + row.leading / 2)
-        height = max(round(rect.height()), editor.content_height())
-        editor.place(QRectF(rect.x(), top, rect.width(), height).toRect())
+        # The editor's top margin holds the half leading above the first line, as the row.
+        height = max(round(rect.height()) + row.leading // 2, editor.content_height())
+        editor.place(QRect(round(rect.x()), round(rect.y()), round(rect.width()), height))
 
     def close_editor(self) -> None:
         """Stop editing text; the row that was edited keeps the focus."""

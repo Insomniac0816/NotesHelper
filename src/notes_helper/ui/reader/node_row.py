@@ -580,8 +580,13 @@ class NodeRow(QWidget):
             line = layout.createLine()
             if not line.isValid():
                 break
+            # As QTextDocument (the inline editor) does: the font's own line gap counts,
+            # else lines mixing scripts (CJK with Latin punctuation) grow taller on editing.
+            line.setLeadingIncluded(True)
             line.setLineWidth(max(width, 10.0))
-            line.setPosition(QPointF(0, y + leading / 2))
+            # Half the leading above the line, in whole pixels: the inline editor can only
+            # match whole pixels (QTextDocument rounds its margins).
+            line.setPosition(QPointF(0, y + leading // 2))
             y += line.height() + leading
         layout.endLayout()
         if y == 0:  # empty text: still one line high
@@ -626,7 +631,7 @@ class NodeRow(QWidget):
         if self._kind is RowKind.CHIP:
             top += CHIP_PAD_Y
         leading = round(self._font.pixelSize() * self._leading)
-        return QRectF(0, top + leading / 2, self.width(), height)
+        return QRectF(0, top + leading // 2, self.width(), height)
 
     def chevron_rect(self) -> QRectF:
         line = self._first_line_box()

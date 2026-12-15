@@ -15,7 +15,8 @@ from dataclasses import replace
 from pathlib import Path
 
 import pytest
-from PySide6.QtCore import QMimeData, QPointF, QSettings, Qt
+from PySide6.QtCore import QMimeData, QPoint, QPointF, QSettings, Qt
+from PySide6.QtGui import QTextLayout
 from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QApplication, QWidget
 from pytestqt.qtbot import QtBot
@@ -276,6 +277,66 @@ def test_untouched_edit_mode_leaves_no_draft(setup: Setup) -> None:
     ids, editor = _start(setup)
     editor.autosave_now()
     assert setup.repo.load_draft(ids["note"]) is None
+
+
+# Traditional Chinese lecture prose (written for the test), fullwidth punctuation included.
+CJK = (
+    "記憶體是電腦中用來儲存資料與程式的硬體元件，依存取速度與容量分為暫存器、快取記憶體、"  # noqa: RUF001
+    "主記憶體以及輔助記憶體等層級，越接近處理器的層級速度越快但容量越小而且每位元成本越高。"  # noqa: RUF001
+) * 3
+# Prose as PDFs give it: Latin commas and stray spaces between the CJK. 絕 (in 絕對位址) is
+# missing from the usual Windows CJK fallback, so a third font with its own line gap draws
+# it: that gap once made the editor's lines taller than the row's.
+MIXED = (
+    "作業系統負責管理硬體資源, 並提供程式執行的環境。程式使用絕對位址或相對位址存取資料。"
+    "行程排 程決定哪個工作先使用處理器, "
+    "常見的方法有先到先服務、最短工作優先以及輪流排程, 各有優點與限制。記憶體管理則以分頁 "
+    "與分段配置空間, 讓多個程式能同時執行, 而虛擬記憶體使程式可使用比實體記憶體更大的位址空間, "
+    "但頻繁的分頁置換會 降低效能。"
+) * 2
+
+
+def _line_places(layout: QTextLayout, x: float, y: float) -> list[tuple[int, float, float]]:
+    return [
+        (layout.lineAt(i).textStart(), x + layout.lineAt(i).x(), y + layout.lineAt(i).y())
+        for i in range(layout.lineCount())
+    ]
+
+
+@pytest.mark.parametrize("width", [520, 1000])  # 520: as narrow as the note gets in split
+@pytest.mark.parametrize("text", [CJK, MIXED])
+@pytest.mark.parametrize("size", [14, 16, 18])
+def test_the_editor_lays_long_cjk_text_out_exactly_as_the_row(
+    setup: Setup, size: int, text: str, width: int
+) -> None:
+    ids, _ = _start(setup)
+    view = setup.reader.note_view
+    view.set_text_size(size)
+    setup.reader.resize(width, 800)
+    for node_id in ids.values():
+        editor = _edit(setup, node_id)
+        editor.selectAll()
+        editor.textCursor().insertText(text)
+        QApplication.processEvents()  # the row grows to the new text
+        row = view.row(node_id)
+        assert row is not None
+        layout, _ = row._text_layout(row._text_width(row.width()))
+        origin = row._text_origin()
+        block = editor.document().firstBlock()
+        top = editor.mapTo(row, QPoint(0, 0))
+        block_y = editor.document().documentLayout().blockBoundingRect(block).y()
+        # Same line breaks, at the same places to the pixel: no jump on starting to edit.
+        assert _line_places(block.layout(), top.x(), top.y() + block_y) == _line_places(
+            layout, origin.x(), origin.y()
+        )
+        # It wraps at the row's width, with room to the right so no glyph is clipped.
+        wrap = editor.lineWrapColumnOrWidth()
+        assert wrap == round(row.editor_rect().width())
+        assert editor.viewport().width() > wrap
+        # And its text is no taller than the row makes room for: no last line cut off.
+        room = round(row.editor_rect().height()) + row.leading // 2
+        assert editor.content_height() <= room
+        view.close_editor()
 
 
 # Keyboard flow

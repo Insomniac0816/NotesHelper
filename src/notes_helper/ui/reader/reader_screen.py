@@ -220,11 +220,11 @@ READING_TIP: Final = "Reading time for this note"
 HISTORY_TIP: Final = "Version history"
 HOIST_TIP: Final = "Focus mode: show only the selected row and what is under it"
 HOIST_PICK_TEXT: Final = "Click a row first: focus mode shows only that row and what is under it."
-# Hoist keys (task 6.2). Not in the shortcut table yet: task 6.11 makes them recordable.
+# Hoist keys (task 6.2). Not in the shortcut table yet: task 6.14 makes them recordable.
 # Alt+Up/Down and Ctrl+Shift+Up/Down move rows; Alt+Left/Right are free.
 HOIST_KEYS: Final = ("Alt+Right",)
 STEP_OUT_KEYS: Final = ("Alt+Left",)
-# The outline (task 6.3). Not in the shortcut table yet: task 6.11 makes it recordable.
+# The outline (task 6.3). Not in the shortcut table yet: task 6.14 makes it recordable.
 OUTLINE_KEYS: Final = ("Ctrl+Shift+O",)
 IN_VIEW_DELAY_MS: Final = 60  # the section in view follows the scrolling after this pause
 TITLE_MAX_WIDTH: Final = 420

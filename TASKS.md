@@ -21,7 +21,11 @@ v1.0.0 (sections 0-5) is done and released; its task list is in Git history.
 - [ ] 6.8 Next note button.
 - [ ] 6.9 Tables.
 - [ ] 6.10 Undo across Save.
-- [ ] 6.11 v1.1 Settings updates.
+- [ ] 6.11 Note font family.
+- [ ] 6.12 PDF pane resumes its page.
+- [ ] 6.13 Paste a picture into the selected block.
+- [ ] 6.14 v1.1 Settings updates.
 
 ## Later
 See `LATER.md` (grouped by priority).
+
