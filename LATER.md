@@ -100,6 +100,11 @@ character boxes). Until then, 5.8's "Open in PDF viewer". (Continuous scrolling 
 
 ## Low priority
 
+**Cover initials for numbered names:** `initials()` in `core/library.py` takes the first letters
+of the first two words, so "Programming II" gives "PI", the same as "Physics I". Skip a
+trailing Roman numeral or number ("Programming II" gives "PR", like a one-word name), and keep
+other words as now.
+
 **Flashcards** (parent = question, children = answer; Ctrl/Cmd+Shift+F to flag a node).
 
 **Drawing annotations** with a pen tablet or the mouse (Qt `QTabletEvent` gives pressure, tilt and
