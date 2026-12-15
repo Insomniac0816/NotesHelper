@@ -61,5 +61,5 @@ Redistributable, which Microsoft allows to be distributed with applications.
 
 Notes Helper
 ------------
-Notes Helper itself: Copyright (c) 2026 Insomniac0816. Its licence is set in the `LICENSE` file
-of its source repository.
+Notes Helper itself: Copyright (c) 2026 Insomniac0816. MIT License, in the `LICENSE` file of
+its source repository: https://github.com/Insomniac0816/NotesHelper

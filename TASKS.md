@@ -42,7 +42,7 @@
 - [x] 5.4 Backup and restore, with automatic backups.
 - [x] 5.5 Test with a 200-page PDF; use model/view widgets or lazy loading if slow.
 - [x] 5.6 Installers for macOS and Windows.
-- [ ] 5.7 README for users: install, quick start, screenshots, licence.
+- [x] 5.7 README for users: install, quick start, screenshots, licence.
 - [x] 5.8 Original PDF in the app: beside the note (Split) or across the reader (PDF only),
       plus "Open in PDF viewer". *Check: every page can be reached, in reading and edit mode.*
 - [x] 5.9 Edit mode polish: the focus stays in the note after toolbar actions, the edit bar stands

@@ -1,8 +1,10 @@
 [project]
 name = "notes-helper"
-version = "0.1.0"
+version = "1.0.0"
 description = "Offline desktop notebook app: turn lecture PDFs into editable note trees."
 readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
 authors = [
     { name = "Insomniac0816", email = "leon.ng807@gmail.com" }
 ]
