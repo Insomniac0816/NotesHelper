@@ -52,8 +52,9 @@ for your notes.
 2. The app is not signed yet, so Windows may show **"Windows protected your PC"**. Choose
    **More info**, then **Run anyway**.
 3. Follow the installer. By default it installs for you only, with no administrator prompt.
-   Tick "Create a desktop shortcut" if you want one. At the end, leave **Launch Notes Helper**
-   ticked and choose **Finish**.
+   It shows the licence (MIT): choose **I accept the agreement**, then **Next**. Tick "Create
+   a desktop shortcut" if you want one. At the end, leave **Launch Notes Helper** ticked and
+   choose **Finish**.
 
 To update, run the new installer: it installs over the old version and keeps your notebooks.
 To uninstall, find Notes Helper in **Settings > Apps** and choose **Uninstall**. Your
