@@ -24,6 +24,12 @@ A line break inside a node (Shift+Enter) stays inside that heading, bullet or bo
 All text is escaped so that it shows as typed: ``1. Intro`` stays text instead of
 becoming a numbered list, ``#include <stdio.h>`` keeps its ``<stdio.h>``, ``2 * 3`` is not
 emphasis.
+
+Inline formatting (task 6.4, ``core.marks``) is written as ``**bold**``, ``*italic*``,
+`` `code` `` and ``$formula$``. Emphasis nests properly however the spans overlap (closed
+and opened again where needed); spaces at the edge of a span go outside it, where
+Markdown needs them. Code and formulas are written as typed, not escaped (a ``$`` in a
+formula excepted). Bold inside a bold block title adds nothing and is left out.
 """
 
 from __future__ import annotations
@@ -32,6 +38,7 @@ import re
 from collections.abc import Mapping, Sequence
 from typing import Final
 
+from notes_helper.core.marks import Format, FormatSet, Marks, formats_per_char
 from notes_helper.core.model import NodeType, TreeNode
 
 MAX_HEADING_LEVEL: Final = 6
@@ -48,11 +55,96 @@ _ORDERED: Final = re.compile(r"^(\d{1,9})([.)])")  # "1." or "1)" would start a 
 _BREAKS: Final = re.compile("\r\n|[\r\n\v\f\u2028\u2029]")
 
 
+Line = list[tuple[str, FormatSet]]
+"""One line of a node's text as runs of characters with the same formats."""
+
+_EMPHASIS: Final = ((Format.BOLD, "**"), (Format.ITALIC, "*"))
+
+
 def text_lines(content: str) -> list[str]:
     """A node's text as the lines the student typed (split at Shift+Enter), each without
     surrounding spaces, empty lines left out."""
     lines = (" ".join(part.split()) for part in _BREAKS.split(content))
     return [line for line in lines if line]
+
+
+def formatted_lines(content: str, marks: Marks = ()) -> list[Line]:
+    """``text_lines`` with the formats of each run. A space left between two words keeps
+    only the formats on both sides of it, so no span starts or ends with a space."""
+    formats = formats_per_char(len(content), marks)
+    lines: list[Line] = []
+    start = 0
+    for stop, after in [(m.start(), m.end()) for m in _BREAKS.finditer(content)] + [
+        (len(content), len(content))
+    ]:
+        words: list[list[tuple[str, FormatSet]]] = [[]]
+        for i in range(start, stop):
+            if content[i].isspace():
+                if words[-1]:
+                    words.append([])
+            else:
+                words[-1].append((content[i], formats[i]))
+        words = [word for word in words if word]
+        chars: list[tuple[str, FormatSet]] = []
+        for word in words:
+            if chars:
+                chars.append((" ", chars[-1][1] & word[0][1]))
+            chars.extend(word)
+        line: Line = []
+        for char, fs in chars:
+            if line and line[-1][1] == fs:
+                line[-1] = (line[-1][0] + char, fs)
+            else:
+                line.append((char, fs))
+        if line:
+            lines.append(line)
+        start = after
+    return lines
+
+
+def _code(text: str) -> str:
+    """``text`` as a code span: a fence longer than any run of backticks in it."""
+    longest = max((len(run) for run in re.findall("`+", text)), default=0)
+    fence = "`" * (longest + 1)
+    pad = " " if text.startswith("`") or text.endswith("`") else ""
+    return f"{fence}{pad}{text}{pad}{fence}"
+
+
+def render(line: Line, *, line_start: bool = True, bold: bool = False) -> str:
+    """One formatted line as Markdown. ``line_start``: it starts a Markdown line (more
+    characters are special there). ``bold``: it is already inside ``**`` (a block
+    title), so bold adds nothing."""
+    marks = dict(_EMPHASIS)
+    out: list[str] = []
+    open_: list[Format] = []  # emphasis open, innermost last
+    for index, (text, formats) in enumerate(line):
+        want = [f for f in marks if f in formats and not (bold and f is Format.BOLD)]
+        while any(f not in want for f in open_):  # close up to the one that ends
+            out.append(marks[open_.pop()])
+        opening = [f for f in want if f not in open_]
+        if text.startswith(" ") and opening:
+            out.append(" ")  # an opening mark must touch the text it opens
+            text = text[1:]
+        # The one that goes on longer opens first (outside), so it need not reopen.
+        for f in sorted(opening, key=lambda f: -_reach(line, index, f)):
+            open_.append(f)
+            out.append(marks[f])
+        if Format.CODE in formats:
+            out.append(_code(text))
+        elif Format.MATH in formats:
+            out.append("$" + text.replace("$", "\\$") + "$")
+        else:
+            out.append(escape(text, line_start=line_start and not out))
+    out.extend(marks[f] for f in reversed(open_))
+    return "".join(out)
+
+
+def _reach(line: Line, index: int, fmt: Format) -> int:
+    """How many runs from ``index`` on have ``fmt``, one after another."""
+    count = 0
+    while index + count < len(line) and fmt in line[index + count][1]:
+        count += 1
+    return count
 
 
 def escape(text: str, *, line_start: bool = True) -> str:
@@ -64,24 +156,33 @@ def escape(text: str, *, line_start: bool = True) -> str:
     return text
 
 
-def _heading_text(lines: Sequence[str]) -> str:
-    text = "<br>".join(escape(line, line_start=False) for line in lines)
+def _heading_text(lines: Sequence[Line]) -> str:
+    text = "<br>".join(render(line, line_start=False) for line in lines)
     if text.endswith("#"):  # "Item #" would lose its "#" as a closing sequence
         text = text[:-1] + "\\#"
     return text
 
 
 def _wrapped(lines: Sequence[str], mark: str) -> list[str]:
-    """Lines joined by hard line breaks, the whole run wrapped in ``mark`` (``**`` bold,
-    ``*`` italics). The first line follows ``mark``, so only later ones start a line."""
+    """Plain lines joined by hard line breaks, the whole run wrapped in ``mark`` (``*``
+    italics, for a caption). The first line follows ``mark``, so only later ones start a
+    line."""
     out = [escape(line, line_start=i > 0) for i, line in enumerate(lines)]
     out[0] = mark + out[0]
     out[-1] += mark
     return [line + "\\" for line in out[:-1]] + out[-1:]
 
 
-def _plain(lines: Sequence[str]) -> list[str]:
-    out = [escape(line) for line in lines]
+def _bold(lines: Sequence[Line]) -> list[str]:
+    """Formatted lines joined by hard line breaks, all of it bold: a block title."""
+    out = [render(line, line_start=i > 0, bold=True) for i, line in enumerate(lines)]
+    out[0] = "**" + out[0]
+    out[-1] += "**"
+    return [line + "\\" for line in out[:-1]] + out[-1:]
+
+
+def _plain(lines: Sequence[Line]) -> list[str]:
+    out = [render(line) for line in lines]
     return [line + "\\" for line in out[:-1]] + out[-1:]
 
 
@@ -135,7 +236,7 @@ class _Writer:
         """``items`` under a heading at ``level`` (0: the top of the note)."""
         for item in items:
             node = item.node
-            lines = text_lines(node.content)
+            lines = formatted_lines(node.content, node.marks)
             if node.type is NodeType.IMAGE:
                 self._paragraph(self._picture(item))
                 self.bullets(item.children, 0)
@@ -145,10 +246,10 @@ class _Writer:
                 if level + 1 <= MAX_HEADING_LEVEL:
                     self._paragraph(["#" * (level + 1) + " " + _heading_text(lines)])
                 else:
-                    self._paragraph(_wrapped(lines, "**"))
+                    self._paragraph(_bold(lines))
                 self.section(item.children, level + 1)
             elif node.type is NodeType.BLOCK:
-                self._paragraph(_wrapped(lines, "**"))
+                self._paragraph(_bold(lines))
                 self.bullets(item.children, 0)
             else:
                 self._bullet(0, _plain(lines))
@@ -159,7 +260,7 @@ class _Writer:
     def bullets(self, items: Sequence[TreeNode], depth: int) -> None:
         for item in items:
             node = item.node
-            lines = text_lines(node.content)
+            lines = formatted_lines(node.content, node.marks)
             if node.type is NodeType.IMAGE:
                 self._bullet(depth, self._picture(item))
             elif not lines:
@@ -168,7 +269,7 @@ class _Writer:
             elif node.type is NodeType.LINE:
                 self._bullet(depth, _plain(lines))
             else:
-                self._bullet(depth, _wrapped(lines, "**"))
+                self._bullet(depth, _bold(lines))
             self.bullets(item.children, depth + 1)
 
 

@@ -1,0 +1,208 @@
+"""Inline formatting inside a node's text (task 6.4). Must not import Qt.
+
+A node's ``content`` is always plain text, exactly what the student reads. Bold, italic,
+code and formulas are kept beside it as *marks*: spans ``[start, end)`` counted in
+characters of ``content`` (Python string indices), each with one format. So the full-text
+index, search spans, splitting and joining all work on plain text, and the markup can
+never be matched by a search.
+
+Stored in ``nodes.marks`` (and in drafts and versions) as a JSON list of
+``[start, end, format]``, for example ``[[0, 4, "bold"], [6, 9, "math"]]``; ``[]`` for
+plain text.
+
+Marks are kept normalised (``normalise``): inside the text, never empty, spans of the same
+format neither overlapping nor touching, sorted by start, then end, then format. Code and
+formula never overlap: a formula is not code. Bold and italic combine with anything.
+"""
+
+from __future__ import annotations
+
+import json
+from collections.abc import Iterable, Sequence
+from dataclasses import dataclass
+from enum import StrEnum
+from typing import Final
+
+
+class Format(StrEnum):
+    BOLD = "bold"
+    ITALIC = "italic"
+    CODE = "code"
+    MATH = "math"
+
+
+ORDER: Final = (Format.BOLD, Format.ITALIC, Format.CODE, Format.MATH)
+_RANK: Final = {f: i for i, f in enumerate(ORDER)}
+# Formats that cannot share a character: applying one takes the other away.
+_EXCLUSIVE: Final = {Format.CODE: Format.MATH, Format.MATH: Format.CODE}
+
+
+@dataclass(frozen=True)
+class Mark:
+    start: int
+    end: int
+    format: Format
+
+
+Marks = tuple[Mark, ...]
+FormatSet = frozenset[Format]
+PLAIN: Final[FormatSet] = frozenset()
+
+
+def _sort_key(mark: Mark) -> tuple[int, int, int]:
+    return (mark.start, mark.end, _RANK[mark.format])
+
+
+def formats_per_char(length: int, marks: Iterable[Mark]) -> list[FormatSet]:
+    """The formats of each of ``length`` characters."""
+    sets: list[set[Format]] = [set() for _ in range(length)]
+    for mark in marks:
+        for i in range(max(mark.start, 0), min(mark.end, length)):
+            sets[i].add(Format(mark.format))
+    return [frozenset(s) for s in sets]
+
+
+def from_formats(sets: Sequence[FormatSet]) -> Marks:
+    """Marks from the formats of each character: one mark per run of a format."""
+    marks: list[Mark] = []
+    for fmt in ORDER:
+        start: int | None = None
+        for i, formats in enumerate([*sets, PLAIN]):
+            if fmt in formats and start is None:
+                start = i
+            elif fmt not in formats and start is not None:
+                marks.append(Mark(start, i, fmt))
+                start = None
+    return tuple(sorted(marks, key=_sort_key))
+
+
+def normalise(marks: Iterable[Mark], length: int) -> Marks:
+    """``marks`` kept inside a text of ``length`` characters, merged and sorted. Where
+    code and formula overlap, the formula wins (it is the more specific)."""
+    sets = formats_per_char(length, marks)
+    for i, formats in enumerate(sets):
+        if Format.CODE in formats and Format.MATH in formats:
+            sets[i] = formats - {Format.CODE}
+    return from_formats(sets)
+
+
+def with_format(formats: FormatSet, fmt: Format) -> FormatSet:
+    """``formats`` plus ``fmt``, less the format it cannot share a character with."""
+    other = _EXCLUSIVE.get(fmt)
+    return (formats - {other} if other else formats) | {fmt}
+
+
+def covers(marks: Iterable[Mark], start: int, end: int, fmt: Format) -> bool:
+    """True if every character in ``[start, end)`` has ``fmt`` (False for an empty range)."""
+    if end <= start:
+        return False
+    return all(fmt in s for s in formats_per_char(end, marks)[start:end])
+
+
+def toggle(marks: Iterable[Mark], length: int, start: int, end: int, fmt: Format) -> Marks:
+    """Toolbar or key on ``[start, end)``: take ``fmt`` away if all of the range has it,
+    else give it to all of the range (taking away code from a formula, or the reverse)."""
+    marks = tuple(marks)
+    start, end = max(start, 0), min(end, length)
+    if end <= start:
+        return normalise(marks, length)
+    remove = covers(marks, start, end, fmt)
+    sets = formats_per_char(length, marks)
+    for i in range(start, end):
+        if remove:
+            sets[i] = sets[i] - {fmt}
+        else:
+            sets[i] = with_format(sets[i], fmt)
+    return from_formats(sets)
+
+
+def set_format(marks: Iterable[Mark], length: int, fmt: Format, *, on: bool) -> Marks:
+    """``fmt`` on (or off) over the whole text."""
+    sets = formats_per_char(length, marks)
+    for i, formats in enumerate(sets):
+        sets[i] = with_format(formats, fmt) if on else formats - {fmt}
+    return from_formats(sets)
+
+
+def cut(marks: Iterable[Mark], start: int, end: int) -> Marks:
+    """The marks of the text ``[start, end)``, counted from ``start``."""
+    out = [
+        Mark(max(m.start, start) - start, min(m.end, end) - start, m.format)
+        for m in marks
+        if m.end > start and m.start < end
+    ]
+    return tuple(sorted((m for m in out if m.end > m.start), key=_sort_key))
+
+
+def join(first: Iterable[Mark], length: int, second: Iterable[Mark], second_length: int) -> Marks:
+    """The marks of two texts put together: ``second`` starts after ``length`` characters."""
+    moved = (Mark(m.start + length, m.end + length, m.format) for m in second)
+    return normalise((*first, *moved), length + second_length)
+
+
+def adjust(marks: Iterable[Mark], old: str, new: str) -> Marks:
+    """Marks of ``old`` moved along with an edit that turned it into ``new``: the edit is
+    taken as one replaced stretch between the common start and end. A mark around the
+    whole stretch covers what replaced it; text typed just before or after a mark stays
+    outside it; a mark partly inside the stretch loses that part."""
+    marks = tuple(marks)
+    if old == new or not marks:
+        return normalise(marks, len(new))
+    size = min(len(old), len(new))
+    head = 0
+    while head < size and old[head] == new[head]:
+        head += 1
+    tail = 0
+    while tail < size - head and old[-1 - tail] == new[-1 - tail]:
+        tail += 1
+    old_end, new_end = len(old) - tail, len(new) - tail
+
+    def start(pos: int) -> int:
+        if pos < head:
+            return pos
+        return pos - old_end + new_end if pos >= old_end else new_end
+
+    def end(pos: int) -> int:
+        if pos <= head:
+            return pos
+        return pos - old_end + new_end if pos >= old_end else head
+
+    moved = (Mark(start(m.start), end(m.end), m.format) for m in marks)
+    return normalise(moved, len(new))
+
+
+def runs(text: str, marks: Iterable[Mark]) -> list[tuple[str, FormatSet]]:
+    """``text`` cut into runs of characters with the same formats, in order."""
+    out: list[tuple[str, FormatSet]] = []
+    for char, formats in zip(text, formats_per_char(len(text), marks), strict=True):
+        if out and out[-1][1] == formats:
+            out[-1] = (out[-1][0] + char, formats)
+        else:
+            out.append((char, formats))
+    return out
+
+
+# Storage
+
+
+def to_json(marks: Iterable[Mark]) -> str:
+    return json.dumps([[m.start, m.end, m.format.value] for m in marks], separators=(",", ":"))
+
+
+def from_json(text: str | None) -> Marks:
+    """Marks from their stored JSON ("" or None: none). Raises ``ValueError`` if bad."""
+    if not text:
+        return ()
+    data = json.loads(text)
+    if not isinstance(data, list):
+        raise ValueError(f"marks must be a JSON list, got {text!r}")
+    marks = []
+    for item in data:
+        if (
+            not isinstance(item, list)
+            or len(item) != 3
+            or not all(isinstance(n, int) and not isinstance(n, bool) for n in item[:2])
+        ):
+            raise ValueError(f"a mark must be [start, end, format], got {item!r}")
+        marks.append(Mark(item[0], item[1], Format(item[2])))
+    return tuple(sorted(marks, key=_sort_key))

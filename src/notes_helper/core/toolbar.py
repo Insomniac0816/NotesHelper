@@ -29,6 +29,7 @@ from enum import StrEnum
 from pathlib import Path, PurePosixPath
 from typing import Final
 
+from notes_helper.core import marks
 from notes_helper.core.history import (
     ChangeType,
     Command,
@@ -39,8 +40,10 @@ from notes_helper.core.history import (
     MoveMany,
     Outdent,
     RemoveLine,
+    SetMarks,
     SetStyle,
 )
+from notes_helper.core.marks import Format
 from notes_helper.core.model import Node, NodeType, Style
 from notes_helper.core.tree import Tree, move_many
 
@@ -56,6 +59,13 @@ SIZES: Final[tuple[tuple[str | None, str], ...]] = (
     ("small", "Small"),
     ("large", "Large"),
     ("huge", "Huge"),
+)
+# Inline formatting (task 6.4): (format, label), in the toolbar's order.
+FORMATS: Final[tuple[tuple[Format, str], ...]] = (
+    (Format.BOLD, "Bold"),
+    (Format.ITALIC, "Italic"),
+    (Format.CODE, "Code"),
+    (Format.MATH, "Formula"),
 )
 SIZE_SCALE: Final[dict[str, float]] = {"small": 0.85, "large": 1.25, "huge": 1.6}
 COLOURS: Final[tuple[tuple[str, str], ...]] = (
@@ -120,6 +130,21 @@ def set_pill(tree: Tree, ids: Collection[int], pill: bool | None) -> list[Comman
         SetStyle(i, replace(tree[i].style, pill=pill), label="Change pill")
         for i in in_order(tree, ids)
         if tree[i].type is NodeType.LINE and tree[i].style.pill != pill
+    ]
+
+
+def set_format(tree: Tree, ids: Collection[int], fmt: Format) -> list[Command]:
+    """``fmt`` over the whole text of each selected node, as rows (none being typed in)
+    are selected: off if every one already has it throughout, else on for all. Pictures
+    and empty rows are left alone: a caption stays plain text."""
+    chosen = [
+        i for i in in_order(tree, ids) if tree[i].type is not NodeType.IMAGE and tree[i].content
+    ]
+    on = not all(marks.covers(tree[i].marks, 0, len(tree[i].content), fmt) for i in chosen)
+    label = dict(FORMATS)[fmt]
+    return [
+        SetMarks(i, marks.set_format(tree[i].marks, len(tree[i].content), fmt, on=on), label=label)
+        for i in chosen
     ]
 
 

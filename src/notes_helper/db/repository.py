@@ -18,6 +18,7 @@ from enum import Enum, auto
 from itertools import count
 from typing import Any, Final
 
+from notes_helper.core.marks import Marks, from_json, to_json
 from notes_helper.core.model import (
     CENTRE,
     CoverImage,
@@ -43,7 +44,7 @@ _VERSION_COLUMNS: Final = (
     " restored_from_at, restored_from_name"  # NoteVersion
 )
 _NODE_COLUMNS: Final = (
-    "id, note_id, parent_id, position, type, content, style, source_page, image_path"
+    "id, note_id, parent_id, position, type, content, style, source_page, image_path, marks"
 )
 
 
@@ -60,7 +61,7 @@ class NotFoundError(LookupError):
 
 
 def _node(row: tuple[Any, ...]) -> Node:
-    id_, note_id, parent_id, position, type_, content, style, source_page, image_path = row
+    id_, note_id, parent_id, position, type_, content, style, source_page, image_path, marks = row
     return Node(
         id=id_,
         note_id=note_id,
@@ -71,6 +72,7 @@ def _node(row: tuple[Any, ...]) -> Node:
         style=Style.from_json(style),
         source_page=source_page,
         image_path=image_path,
+        marks=from_json(marks),
     )
 
 
@@ -84,6 +86,7 @@ def _node_to_dict(node: Node) -> dict[str, object]:
         "style": node.style.to_json(),
         "source_page": node.source_page,
         "image_path": node.image_path,
+        "marks": to_json(node.marks),
     }
 
 
@@ -98,6 +101,7 @@ def _node_from_dict(note_id: int, data: dict[str, Any]) -> Node:
         style=Style.from_json(str(data["style"])),
         source_page=None if data["source_page"] is None else int(data["source_page"]),
         image_path=None if data["image_path"] is None else str(data["image_path"]),
+        marks=from_json(data.get("marks")),  # none in drafts and versions before 6.4
     )
 
 
@@ -320,6 +324,7 @@ class Repository:
         style: Style = _DEFAULT_STYLE,
         source_page: int | None = None,
         image_path: str | None = None,
+        marks: Marks = (),
     ) -> Node:
         """Insert one node. Without ``position`` it goes after its last sibling.
 
@@ -339,7 +344,7 @@ class Repository:
                 position = int(row[0])
             cur = self._conn.execute(
                 "INSERT INTO nodes(note_id, parent_id, position, type, content, style,"
-                " source_page, image_path) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+                " source_page, image_path, marks) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
                 (
                     note_id,
                     parent_id,
@@ -349,6 +354,7 @@ class Repository:
                     style.to_json(),
                     source_page,
                     image_path,
+                    to_json(marks),
                 ),
             )
             return self._require_node(_lastrowid(cur))
@@ -370,6 +376,7 @@ class Repository:
         style: Style | _Unset = UNSET,
         source_page: int | _Unset | None = UNSET,
         image_path: str | _Unset | None = UNSET,
+        marks: Marks | _Unset = UNSET,
     ) -> Node:
         """Change the given fields of one node. Its children stay attached to it.
 
@@ -395,6 +402,7 @@ class Repository:
                 "style": style if isinstance(style, _Unset) else style.to_json(),
                 "source_page": source_page,
                 "image_path": image_path,
+                "marks": marks if isinstance(marks, _Unset) else to_json(marks),
             }
             self._update("nodes", node_id, fields, touch=False)
             return self._require_node(node_id)
@@ -456,7 +464,7 @@ class Repository:
                     raise ValueError(f"node {node.id} is not one of note {note_id}'s nodes")
                 cur = self._conn.execute(
                     "INSERT INTO nodes(note_id, parent_id, position, type, content, style,"
-                    " source_page, image_path) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+                    " source_page, image_path, marks) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
                     (
                         note_id,
                         real(node.parent_id),
@@ -466,6 +474,7 @@ class Repository:
                         node.style.to_json(),
                         node.source_page,
                         node.image_path,
+                        to_json(node.marks),
                     ),
                 )
                 ids[node.id] = _lastrowid(cur)
@@ -480,7 +489,7 @@ class Repository:
                     continue
                 self._conn.execute(
                     "UPDATE nodes SET parent_id = ?, position = ?, type = ?, content = ?,"
-                    " style = ?, source_page = ?, image_path = ? WHERE id = ?",
+                    " style = ?, source_page = ?, image_path = ?, marks = ? WHERE id = ?",
                     (
                         after.parent_id,
                         after.position,
@@ -489,6 +498,7 @@ class Repository:
                         after.style.to_json(),
                         after.source_page,
                         after.image_path,
+                        to_json(after.marks),
                         after.id,
                     ),
                 )

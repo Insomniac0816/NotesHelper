@@ -16,6 +16,7 @@ from __future__ import annotations
 
 import hashlib
 import itertools
+import math
 import os
 import stat
 import threading
@@ -521,7 +522,8 @@ def test_pages_are_drawn_at_zoom_times_the_pixel_ratio(
         drawing = reader.pdf_pages.drawing(pane.page)
         assert drawing is not None
         page_width = reader.pdf_pages.page_size(pane.page)[0]  # type: ignore[index]
-        assert drawing[1].width() == round(page_width * drawing[0])  # pixels, not scaled up
+        # Pixels, not scaled up; pdfium rounds the size up.
+        assert drawing[1].width() == math.ceil(page_width * drawing[0])
 
 
 # Remembered

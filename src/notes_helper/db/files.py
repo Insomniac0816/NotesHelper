@@ -93,6 +93,7 @@ def _copy_subtree(
         style=node.style,
         source_page=node.source_page,
         image_path=_moved(node.image_path, prefixes),
+        marks=node.marks,
     )
     for child in item.children:
         _copy_subtree(repo, note_id, new.id, child, prefixes)

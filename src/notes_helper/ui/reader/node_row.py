@@ -60,9 +60,11 @@ from PySide6.QtGui import (
 )
 from PySide6.QtWidgets import QApplication, QSizePolicy, QWidget
 
+from notes_helper.core.marks import Marks
 from notes_helper.core.model import Node, TreeNode
 from notes_helper.core.toolbar import size_scale
 from notes_helper.ui.shortcuts import keys, tip_keys
+from notes_helper.ui.text_formats import format_ranges
 from notes_helper.ui.theme import ThemeTokens, current_tokens
 
 GUTTER: Final = 18  # room left of the text for the chevron
@@ -273,6 +275,11 @@ class NodeRow(QWidget):
     @property
     def text(self) -> str:
         return self._item.node.content
+
+    @property
+    def marks(self) -> Marks:
+        """The text's bold, italic, code and formula spans (task 6.4)."""
+        return self._item.node.marks
 
     @property
     def has_children(self) -> bool:
@@ -564,13 +571,16 @@ class NodeRow(QWidget):
         option = QTextOption()
         option.setWrapMode(QTextOption.WrapMode.WrapAtWordBoundaryOrAnywhere)
         layout.setTextOption(option)
+        formats = format_ranges(self.text, self.marks)  # layout_text keeps every place
         if badge:
             muted = QTextCharFormat()
             muted.setForeground(QColor(current_tokens().text_muted))
             muted.setFontWeight(QFont.Weight.Normal)
             span = QTextLayout.FormatRange()
             span.start, span.length, span.format = len(full) - len(badge), len(badge), muted
-            layout.setFormats([span])
+            formats.append(span)
+        if formats:
+            layout.setFormats(formats)
         if self._kind is RowKind.CHIP:
             width -= 2 * CHIP_PAD_X
         leading = round(self._font.pixelSize() * self._leading)

@@ -1,8 +1,10 @@
 """The edit toolbar (task 4.2), as in ``docs/design/General Notes — Edit mode.png``.
 
-Left to right: the selected count, Undo and Redo, the block type and size dropdowns, the
-text colour popover (five colours and Default), Indent, Outdent and Move under... (task
-4.4, not in the mockup: it opens the parent picker), the Insert popover
+Left to right: the selected count, Undo and Redo, the block type dropdown, the Format
+dropdown (task 6.4, not in the mockup: Bold, Italic, Code, Formula), the size dropdown, the
+text colour popover
+(five colours and Default), Indent, Outdent and Move under... (task 4.4, not in the
+mockup: it opens the parent picker), the Insert popover
 (Heading, Block, Image) and the Delete popover (Remove Line, Drop Block), then Cancel,
 Save and "?" (task 5.3: the editing guide), on one row. Only when that row does not fit
 (the note beside its PDF in Split, task 5.8) do the controls wrap onto a second row, a
@@ -25,7 +27,7 @@ from collections.abc import Callable
 from typing import Final
 
 from PySide6.QtCore import QPoint, QRect, QSize, Qt, Signal, SignalInstance
-from PySide6.QtGui import QHideEvent
+from PySide6.QtGui import QAction, QHideEvent
 from PySide6.QtWidgets import (
     QAbstractButton,
     QFrame,
@@ -41,12 +43,27 @@ from PySide6.QtWidgets import (
 )
 
 from notes_helper.core import toolbar as choices
+from notes_helper.core.marks import Format
 from notes_helper.core.model import NodeType, Style
 from notes_helper.ui.help.tips import TipBanner
+from notes_helper.ui.shortcuts import tip_keys
 from notes_helper.ui.theme import current_tokens
 from notes_helper.ui.themed import set_icon
 
 SWATCH: Final = 30
+# Each format's icon in the Format menu, and its shortcut (``ui.shortcuts``).
+FORMAT_SHORTCUTS: Final = {
+    Format.BOLD: "bold",
+    Format.ITALIC: "italic",
+    Format.CODE: "code",
+    Format.MATH: "formula",
+}
+FORMAT_ICONS: Final = {
+    Format.BOLD: "bold",
+    Format.ITALIC: "italic",
+    Format.CODE: "code",
+    Format.MATH: "formula",
+}
 
 
 def selected_text(count: int) -> str:
@@ -281,6 +298,7 @@ class EditToolbar(QFrame):
     undo_clicked = Signal()
     redo_clicked = Signal()
     type_chosen = Signal(object)  # NodeType
+    format_chosen = Signal(object)  # core.marks.Format
     pill_toggled = Signal()  # "Toggle pill" in the block type menu
     size_chosen = Signal(object)  # str | None
     colour_chosen = Signal(object)  # str | None
@@ -329,6 +347,20 @@ class EditToolbar(QFrame):
         self.pill_action.setObjectName("togglePill")
         self.type_button.setMenu(type_menu)
         type_menu.aboutToHide.connect(self.focus_return)
+
+        # One dropdown, not four buttons: the toolbar still fits one row beside the
+        # sidebar. Its keys (Ctrl/Cmd+B, I, Shift+C, Shift+E) are the one-press way.
+        self.format_button = self._dropdown("Format", "Bold, italic, code or formula")
+        self.format_menu = QMenu(self.format_button)
+        self.format_actions: dict[Format, QAction] = {}
+        for fmt, label in choices.FORMATS:
+            action = self.format_menu.addAction(label, self._emitter(self.format_chosen, fmt))
+            action.setObjectName(f"format_{fmt.value}")
+            set_icon(action, FORMAT_ICONS[fmt], "text")
+            self.format_actions[fmt] = action
+        self.format_menu.aboutToShow.connect(self._show_format_keys)
+        self.format_button.setMenu(self.format_menu)
+        self.format_menu.aboutToHide.connect(self.focus_return)
 
         self.size_button = self._dropdown("Size", "Text size")
         size_menu = QMenu(self.size_button)
@@ -398,6 +430,7 @@ class EditToolbar(QFrame):
             (self.count_label, _divider(), self.undo_button, self.redo_button, _divider()),
             (self.type_button, _divider()),
             (
+                self.format_button,
                 self.size_button,
                 self.colour_button,
                 self.indent_button,
@@ -415,6 +448,11 @@ class EditToolbar(QFrame):
         outer.addWidget(self.status)
         outer.addWidget(self.tip_banner)
         self.set_selection([])
+
+    def _show_format_keys(self) -> None:
+        """Each format's keys beside it in the menu, as recorded now."""
+        for fmt, label in choices.FORMATS:
+            self.format_actions[fmt].setText(f"{label}\t{tip_keys(FORMAT_SHORTCUTS[fmt])}")
 
     @staticmethod
     def _emitter(signal: SignalInstance, value: object) -> Callable[[], None]:
@@ -450,6 +488,7 @@ class EditToolbar(QFrame):
         """The controls that act on the selection."""
         return [
             self.type_button,
+            self.format_button,
             self.size_button,
             self.colour_button,
             self.indent_button,
@@ -467,6 +506,7 @@ class EditToolbar(QFrame):
             control.setEnabled(bool(nodes))
         text_types = {t for t, _ in nodes if t is not NodeType.IMAGE}
         self.type_button.setEnabled(bool(text_types))
+        self.format_button.setEnabled(bool(text_types))  # a caption stays plain text
         labels = dict(choices.BLOCK_TYPES)
         only = next(iter(text_types)) if len(text_types) == 1 else None
         self.type_button.setText(labels.get(only, "Block type") if only else "Block type")

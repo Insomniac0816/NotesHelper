@@ -888,7 +888,15 @@ class NoteView(QScrollArea):
         self._set_current(row)
         if editor.parent() is not row:
             editor.setParent(row)
-        editor.start(row.node_id, row.text, row.text_font, row.text_colour(), row.leading)
+        editor.start(
+            row.node_id,
+            row.text,
+            row.text_font,
+            row.text_colour(),
+            row.leading,
+            row.marks,
+            formatting=row.item.node.type is not NodeType.IMAGE,
+        )
         row.set_editor_active(True)
         self.sync_editor()
         self._paint_editor_matches()

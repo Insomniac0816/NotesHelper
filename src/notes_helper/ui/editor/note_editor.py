@@ -37,9 +37,11 @@ from notes_helper.core.history import (
     Merge,
     Move,
     SetContent,
+    SetMarks,
     Split,
 )
 from notes_helper.core.hoist import keeps_branch
+from notes_helper.core.marks import Format, Marks
 from notes_helper.core.model import Node, NodeType, Note, Style, TreeNode
 from notes_helper.core.tree import Tree, TreeError, diff
 from notes_helper.db.repository import Repository
@@ -207,10 +209,24 @@ class NoteEditor(QObject):
 
     # EditorHost
 
-    def text_edited(self, node_id: int, text: str) -> None:
+    def text_edited(self, node_id: int, text: str, marks: Marks = ()) -> None:
         if node_id not in self.session.tree:
             return
-        self.session.push(SetContent(node_id, text))  # never the title, even in a chapter
+        # Never the title, even in a chapter.
+        self.session.push(SetContent(node_id, text, marks=marks))
+        self._show_row(node_id)
+
+    def marks_changed(self, node_id: int, marks: Marks, label: str) -> None:
+        """A format key or button over the text selected in the editor: one undo step.
+        The editor shows it already; the row (under it) follows."""
+        if node_id not in self.session.tree:
+            return
+        before = self.session.tree
+        self.session.push(SetMarks(node_id, marks, label=label))
+        if self.session.tree is not before:
+            self._show_row(node_id)
+
+    def _show_row(self, node_id: int) -> None:
         row = self._view.row(node_id)
         if row is not None:
             row.set_node(self.session.tree[node_id])
@@ -355,6 +371,11 @@ class NoteEditor(QObject):
 
     def set_colour(self, ids: Collection[int], colour: str | None) -> bool:
         return self.push_all("Change colour", toolbar.set_colour(self.tree, ids, colour))
+
+    def set_format(self, ids: Collection[int], fmt: Format) -> bool:
+        """Bold, italic, code or formula over the whole text of each selected row (none
+        being typed in): one undo step. The row that had the focus keeps it."""
+        return self._shift(dict(toolbar.FORMATS)[fmt], toolbar.set_format(self.tree, ids, fmt), ids)
 
     def set_pill(self, ids: Collection[int], pill: bool | None) -> bool:
         """Lines as pills (True), plain text (False) or automatic (None): one undo step."""

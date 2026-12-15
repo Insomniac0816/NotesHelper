@@ -75,7 +75,9 @@ def _theme(qapp: QApplication) -> Iterator[None]:
 def _reader(qtbot: QtBot, repo: Repository, folder: Path, settings: QSettings) -> ReaderScreen:
     reader = ReaderScreen(repo, folder, settings=settings)
     qtbot.addWidget(reader)
-    reader.resize(1400, 800)  # the edit toolbar on one row, as before Split (5.8) let it wrap
+    # The edit toolbar on one row, as before Split (5.8) let it wrap; 1500 since the Format
+    # dropdown (6.4) made it wider.
+    reader.resize(1500, 800)
     reader.show()
     qtbot.waitExposed(reader)
     return reader

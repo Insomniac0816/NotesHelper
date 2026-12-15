@@ -29,6 +29,7 @@ from dataclasses import dataclass
 
 from notes_helper.core import tree as ops
 from notes_helper.core.editing import EditSummary, edit_summary, one_line
+from notes_helper.core.marks import Marks
 from notes_helper.core.model import Node, NodeType, Style
 from notes_helper.core.tree import Changes, Tree, diff, patch
 
@@ -143,14 +144,29 @@ class ChangeType(Command):
 
 @dataclass(frozen=True)
 class SetContent(Command):
-    """Replace a node's whole text. Pushed on each keystroke; see ``History`` for merging."""
+    """Replace a node's whole text. Pushed on each keystroke; see ``History`` for merging.
+    ``marks``: the formatting of the new text, or None to move the old along."""
 
     node_id: int
     content: str
     label: str = "Typing"
+    marks: Marks | None = None
 
     def apply(self, tree: Tree) -> Tree:
-        return ops.set_content(tree, self.node_id, self.content)
+        return ops.set_content(tree, self.node_id, self.content, self.marks)
+
+
+@dataclass(frozen=True)
+class SetMarks(Command):
+    """Bold, italic, code or formula on or off: a node's formatting, its text unchanged.
+    Never merged with typing: a format change is an undo step of its own."""
+
+    node_id: int
+    marks: Marks
+    label: str = "Format"
+
+    def apply(self, tree: Tree) -> Tree:
+        return ops.set_marks(tree, self.node_id, self.marks)
 
 
 @dataclass(frozen=True)

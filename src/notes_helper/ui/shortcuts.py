@@ -12,6 +12,8 @@ Task 5.11 added Settings (Ctrl+,), which opens Settings and leaves it again.
 Task 5.8 added the Original PDF group: Ctrl+\\ steps through Notes only, Split and PDF
 only, and the PDF pane handles its own paging and zoom keys while it has the focus.
 
+Task 6.4 added Bold, Italic, Code and Formula (Ctrl+B, Ctrl+I, Ctrl+Shift+C, Ctrl+Shift+E).
+
 Keys are written in Qt's portable form: "Ctrl" means Cmd on macOS. ``key_caps()`` gives the
 caps to show, with the platform's own names (Ctrl on Windows, ⌘ on macOS).
 
@@ -239,6 +241,34 @@ SHORTCUTS: Final[tuple[Shortcut, ...]] = (
         "Make the change you took back again.",
         ("Ctrl+Shift+Z", "Ctrl+Y"),
         QKeySequence.StandardKey.Redo,
+    ),
+    Shortcut(
+        "bold",
+        Group.EDITING,
+        "Bold",
+        "The selected text, or the selected rows, bold; again to undo it.",
+        ("Ctrl+B",),
+    ),
+    Shortcut(
+        "italic",
+        Group.EDITING,
+        "Italic",
+        "The selected text, or the selected rows, in italics; again to undo it.",
+        ("Ctrl+I",),
+    ),
+    Shortcut(
+        "code",
+        Group.EDITING,
+        "Code",
+        "The selected text, or the selected rows, as code; again to undo it.",
+        ("Ctrl+Shift+C",),
+    ),
+    Shortcut(
+        "formula",
+        Group.EDITING,
+        "Formula",
+        "The selected text, or the selected rows, as a formula; again to undo it.",
+        ("Ctrl+Shift+E",),
     ),
     Shortcut(
         "paste_picture",

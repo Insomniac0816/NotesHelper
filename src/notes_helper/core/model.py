@@ -9,6 +9,8 @@ from dataclasses import dataclass, field
 from enum import StrEnum
 from typing import Final
 
+from notes_helper.core.marks import Marks
+
 COVER_COLOUR_PREFIX: Final = "color:"
 _HEX_COLOUR: Final = re.compile(r"#[0-9a-fA-F]{6}")
 
@@ -157,6 +159,9 @@ class Node:
     style: Style
     source_page: int | None  # counting from 1; None for nodes the student added
     image_path: str | None  # image nodes only: the picture file, never searchable
+    # Bold, italic, code and formula spans in ``content`` (``core.marks``); always ()
+    # for an image, whose caption stays plain text.
+    marks: Marks = ()
 
 
 @dataclass(frozen=True)

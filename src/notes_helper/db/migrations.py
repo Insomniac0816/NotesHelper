@@ -159,6 +159,14 @@ ALTER TABLE note_versions ADD COLUMN restored_from_at TEXT;
 ALTER TABLE note_versions ADD COLUMN restored_from_name TEXT;
 """
 
+# Inline formatting (task 6.4): bold, italic, code and formula spans of a node's text, as
+# a JSON list of [start, end, format] (``core.marks``). ``content`` stays plain text, so
+# the full-text index never sees formatting and existing notes need no conversion: their
+# nodes start with no marks.
+_M0009_NODE_MARKS: Final = """
+ALTER TABLE nodes ADD COLUMN marks TEXT NOT NULL DEFAULT '[]' CHECK (json_valid(marks));
+"""
+
 MIGRATIONS: Final[tuple[str, ...]] = (
     _M0001_INITIAL,
     _M0002_IMAGE_PATH,
@@ -168,6 +176,7 @@ MIGRATIONS: Final[tuple[str, ...]] = (
     _M0006_NOTE_DRAFTS,
     _M0007_NOTE_VERSIONS,
     _M0008_VERSION_RESTORED_FROM,
+    _M0009_NODE_MARKS,
 )
 
 

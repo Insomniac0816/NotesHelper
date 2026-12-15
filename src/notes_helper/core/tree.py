@@ -18,6 +18,8 @@ from __future__ import annotations
 from collections.abc import Iterable, Iterator, Mapping
 from dataclasses import replace
 
+from notes_helper.core import marks as fmt
+from notes_helper.core.marks import Marks
 from notes_helper.core.model import Node, NodeType, Style, TreeNode
 
 
@@ -343,7 +345,8 @@ def drop_block(tree: Tree, node_id: int) -> Tree:
 def split(tree: Tree, node_id: int, at: int, new_id: int) -> Tree:
     """Cut the node's text at ``at``: it keeps the text before, and a new childless node
     ``new_id`` holding the text after goes right after it, as its next sibling, with the
-    same type and style. The node keeps its children.
+    same type and style. The node keeps its children. The formatting is cut at ``at``
+    too.
 
     Splitting a picture's caption makes a line (a picture is never copied). The new node
     keeps the source page if it holds text from it, and has none if it starts empty (the
@@ -363,9 +366,12 @@ def split(tree: Tree, node_id: int, at: int, new_id: int) -> Tree:
         content=after,
         source_page=node.source_page if after.strip() else None,
         image_path=None,
+        marks=fmt.cut(node.marks, at, len(node.content)),
     )
     draft = _Draft(tree)
-    draft.nodes[node_id] = replace(node, content=node.content[:at])
+    draft.nodes[node_id] = replace(
+        node, content=node.content[:at], marks=fmt.cut(node.marks, 0, at)
+    )
     siblings = draft.take(node.parent_id)
     siblings.insert(node.position + 1, new_id)
     draft.nodes[new_id] = new
@@ -391,7 +397,8 @@ def merge(tree: Tree, node_id: int, into_id: int) -> Tree:
     draft.renumber(node.parent_id)
     moving = draft.children.pop(node_id, [])
     del draft.nodes[node_id]
-    draft.nodes[into_id] = replace(draft.nodes[into_id], content=into.content + node.content)
+    joined = fmt.join(into.marks, len(into.content), node.marks, len(node.content))
+    draft.nodes[into_id] = replace(into, content=into.content + node.content, marks=joined)
     if moving:
         draft.take(into_id).extend(moving)
         draft.renumber(into_id)
@@ -426,24 +433,47 @@ def insert_many(
 
 def change_type(tree: Tree, node_id: int, type: NodeType) -> Tree:
     """Change the node's type, keeping its place and children. A node that stops being
-    an image loses its ``image_path`` (its caption stays as the text)."""
+    an image loses its ``image_path`` (its caption stays as the text); a node that
+    becomes one loses its formatting (captions are plain text)."""
     node = tree[node_id]
     type = NodeType(type)
     if type == node.type:
         return tree
-    image_path = node.image_path if type == NodeType.IMAGE else None
+    image = type == NodeType.IMAGE
+    image_path = node.image_path if image else None
     draft = _Draft(tree)
-    draft.nodes[node_id] = replace(node, type=type, image_path=image_path)
+    marks = () if image else node.marks
+    draft.nodes[node_id] = replace(node, type=type, image_path=image_path, marks=marks)
     return draft.done()
 
 
-def set_content(tree: Tree, node_id: int, content: str) -> Tree:
-    """Change the node's text (for an image, its caption)."""
+def set_content(tree: Tree, node_id: int, content: str, marks: Marks | None = None) -> Tree:
+    """Change the node's text (for an image, its caption) and its formatting: ``marks``
+    as given, or None to move the formatting it had along with the edit. A picture's
+    caption stays plain text."""
     node = tree[node_id]
-    if content == node.content:
+    if node.type is NodeType.IMAGE:
+        new_marks: Marks = ()
+    elif marks is None:
+        new_marks = fmt.adjust(node.marks, node.content, content)
+    else:
+        new_marks = fmt.normalise(marks, len(content))
+    if content == node.content and new_marks == node.marks:
         return tree
     draft = _Draft(tree)
-    draft.nodes[node_id] = replace(node, content=content)
+    draft.nodes[node_id] = replace(node, content=content, marks=new_marks)
+    return draft.done()
+
+
+def set_marks(tree: Tree, node_id: int, marks: Marks) -> Tree:
+    """Change the node's formatting (bold, italic, code, formula), keeping its text.
+    A picture's caption stays plain: nothing changes."""
+    node = tree[node_id]
+    new_marks = () if node.type is NodeType.IMAGE else fmt.normalise(marks, len(node.content))
+    if new_marks == node.marks:
+        return tree
+    draft = _Draft(tree)
+    draft.nodes[node_id] = replace(node, marks=new_marks)
     return draft.done()
 
 

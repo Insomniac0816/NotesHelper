@@ -154,6 +154,7 @@ from notes_helper.core.blank_note import (
 )
 from notes_helper.core.editing import EditSummary
 from notes_helper.core.hoist import branch_forest, find, in_branch, path_to
+from notes_helper.core.marks import Format
 from notes_helper.core.model import NodeType, Note, TreeNode
 from notes_helper.core.outline import chapters
 from notes_helper.core.reading import EMPTY_STATS, ReadingStats, reading_stats
@@ -176,7 +177,7 @@ from notes_helper.importer.pipeline import library_path
 from notes_helper.ui import shortcuts
 from notes_helper.ui.editor.move_picker import MovePickerPopup
 from notes_helper.ui.editor.note_editor import NoteEditor
-from notes_helper.ui.editor.toolbar import EditToolbar
+from notes_helper.ui.editor.toolbar import FORMAT_SHORTCUTS, EditToolbar
 from notes_helper.ui.help.editing_guide import EditingGuidePanel
 from notes_helper.ui.help.tips import EDIT_TIP, offer_tip
 from notes_helper.ui.overlay import ConfirmPopup, popup_open, show_popup
@@ -257,8 +258,21 @@ COPY_FAILED_MESSAGE: Final = "The PDF could not be copied for the PDF viewer."
 MIN_NOTE_WIDTH: Final = 360
 # Keys that change the note: they do nothing while the PDF pane has the focus.
 NOTE_CHANGING_KEYS: Final = frozenset(
-    {"undo", "redo", "paste_picture", "move_under", "move_up", "move_down"}
+    {
+        "undo",
+        "redo",
+        "paste_picture",
+        "move_under",
+        "move_up",
+        "move_down",
+        "bold",
+        "italic",
+        "code",
+        "formula",
+    }
 )
+# Inline formatting keys (task 6.4), by the format they toggle.
+FORMAT_KEYS: Final = {name: fmt for fmt, name in FORMAT_SHORTCUTS.items()}
 
 
 def first_source_page(forest: list[TreeNode]) -> int | None:
@@ -801,6 +815,7 @@ class ReaderScreen(QWidget):
                 ("move_down", self.move_down),
                 ("edit", self._edit_key),
                 ("pdf_mode", self.cycle_pdf_mode),
+                *((name, lambda f=fmt: self.toggle_format(f)) for name, fmt in FORMAT_KEYS.items()),
             )
         ]
         for keys_, slot in ((HOIST_KEYS, self.hoist_selected), (STEP_OUT_KEYS, self.step_out)):
@@ -873,6 +888,7 @@ class ReaderScreen(QWidget):
         set_tip(bar.redo_button, "redo", "Redo ({keys})")
         set_tip(bar.save_button, "save", "Keep the changes ({keys})")
         set_tip(bar.move_under_button, "move_under", "Move under... ({keys})")
+        bar.format_chosen.connect(self.toggle_format)
         self.toolbar = bar
         self.undo_button = bar.undo_button
         self.redo_button = bar.redo_button
@@ -1991,6 +2007,19 @@ class ReaderScreen(QWidget):
         if editor is None or not ids:
             return False
         return editor.set_pill(ids, pill)
+
+    @Slot(object)
+    def toggle_format(self, fmt: Format) -> bool:
+        """Bold, Italic, Code or Formula (key or button): over the text selected in the
+        row being typed in (with none, for what is typed next), else over the whole text
+        of each selected row. One undo step; the focus stays where it was."""
+        if self._editor is None or popup_open(self):
+            return False
+        view = self.note_view
+        editor = view.editor
+        if editor is not None and view.editing_row is not None and editor.node_id is not None:
+            return editor.toggle_format(fmt)
+        return self._on_selection(lambda e, ids: e.set_format(ids, fmt))
 
     def toggle_pill(self) -> bool:
         """Turn the selected lines into pills, or back into plain text if the first of

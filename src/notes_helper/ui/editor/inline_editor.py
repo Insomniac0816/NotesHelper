@@ -11,6 +11,12 @@ make a tree of nodes type like one document are passed to its host:
 - Ctrl/Cmd+Z, Shift+Ctrl/Cmd+Z (or Ctrl+Y) and Ctrl/Cmd+S are the note's undo, redo and
   Save, never the text box's own: every edit is a command in the note's history;
 - Escape stops editing and leaves the row focused.
+
+Inline formatting (task 6.4): the text shows its marks, and ``toggle_format`` turns bold,
+italic, code or formula on or off over the selection, as one undo step of the note's
+(``EditorHost.marks_changed``). With nothing selected it sets the format of what is typed
+next, as word processors do. Typed text takes the format of the text before it; each
+keystroke reports the text with its marks. A picture's caption stays plain text.
 """
 
 from __future__ import annotations
@@ -33,7 +39,16 @@ from PySide6.QtGui import (
 from PySide6.QtWidgets import QFrame, QTextEdit, QWidget
 
 from notes_helper.core.editing import is_multiline, pasted_lines
+from notes_helper.core.marks import Format, Marks, toggle, with_format
+from notes_helper.core.toolbar import FORMATS
 from notes_helper.ui.shortcuts import matches
+from notes_helper.ui.text_formats import (
+    char_format,
+    format_ranges,
+    formats_of,
+    from_qt,
+    read_marks,
+)
 from notes_helper.ui.theme import current_tokens
 
 _NOTE_KEYS: Final = ("undo", "redo", "save")  # the note's, not the text box's
@@ -45,7 +60,9 @@ RIGHT_SLACK: Final = 4
 class EditorHost(Protocol):
     """What the inline editor asks of the note being edited."""
 
-    def text_edited(self, node_id: int, text: str) -> None: ...
+    def text_edited(self, node_id: int, text: str, marks: Marks) -> None: ...
+
+    def marks_changed(self, node_id: int, marks: Marks, label: str) -> None: ...
 
     def split_node(self, node_id: int, at: int) -> None: ...
 
@@ -87,6 +104,7 @@ class InlineEditor(QTextEdit):
         self._node_id: int | None = None
         self._loading = False
         self._leading = 0
+        self._formatting = True  # False for a picture's caption: plain text only
         self.setAcceptRichText(False)
         self.setUndoRedoEnabled(False)  # undo is the note's, not the text box's
         self.setFrameShape(QFrame.Shape.NoFrame)
@@ -115,14 +133,31 @@ class InlineEditor(QTextEdit):
         return self.toPlainText()
 
     @property
+    def marks(self) -> Marks:
+        """The text's formatting, by Python index into ``text``."""
+        return read_marks(self.document()) if self._formatting else ()
+
+    @property
     def position(self) -> int:
         return self.textCursor().position()
 
-    def start(self, node_id: int, text: str, font: QFont, colour: QColor, leading: int) -> None:
-        """Edit ``text`` of ``node_id``, drawn like the row: ``font``, ``colour`` and
-        ``leading`` pixels between lines."""
+    def start(
+        self,
+        node_id: int,
+        text: str,
+        font: QFont,
+        colour: QColor,
+        leading: int,
+        marks: Marks = (),
+        *,
+        formatting: bool = True,
+    ) -> None:
+        """Edit ``text`` of ``node_id`` with its ``marks``, drawn like the row: ``font``,
+        ``colour`` and ``leading`` pixels between lines. ``formatting`` False: plain text
+        only (a picture's caption)."""
         self._node_id = node_id
         self._leading = leading
+        self._formatting = formatting
         tokens = current_tokens()
         self.setStyleSheet(
             f"QTextEdit#inlineEditor {{ color: {colour.name()};"
@@ -131,10 +166,11 @@ class InlineEditor(QTextEdit):
         )
         self.setFont(font)
         self.document().setDefaultFont(font)
-        self.set_text(text)
+        self.set_text(text, marks)
 
-    def set_text(self, text: str) -> None:
-        """Show ``text`` without reporting it as an edit."""
+    def set_text(self, text: str, marks: Marks = ()) -> None:
+        """Show ``text`` with ``marks`` without reporting it as an edit. The cursor and
+        selection stay where they are if the text is the same."""
         self._loading = True
         try:
             if text != self.toPlainText():
@@ -152,8 +188,42 @@ class InlineEditor(QTextEdit):
             frame = root.frameFormat()
             frame.setTopMargin(self._leading // 2)
             root.setFrameFormat(frame)
+            self._show_marks(marks if self._formatting else ())
         finally:
             self._loading = False
+
+    def _show_marks(self, marks: Marks) -> None:
+        cursor = QTextCursor(self.document())
+        cursor.select(QTextCursor.SelectionType.Document)
+        cursor.setCharFormat(char_format(frozenset()))
+        for span in format_ranges(self.toPlainText(), marks):
+            cursor.setPosition(span.start)
+            cursor.setPosition(span.start + span.length, QTextCursor.MoveMode.KeepAnchor)
+            cursor.setCharFormat(span.format)
+        # Typing goes on in the format of the text before the cursor.
+        here = self.textCursor()
+        if not here.hasSelection():
+            self.setCurrentCharFormat(here.charFormat())
+
+    def toggle_format(self, fmt: Format) -> bool:
+        """The format key or button: ``fmt`` on or off over the selection, as one undo
+        step; with no selection, for what is typed next. False for a caption."""
+        node_id = self._node_id
+        if node_id is None or not self._formatting:
+            return False
+        cursor = self.textCursor()
+        text = self.toPlainText()
+        if not cursor.hasSelection():
+            now = formats_of(self.currentCharFormat())
+            after = now - {fmt} if fmt in now else with_format(now, fmt)
+            self.setCurrentCharFormat(char_format(after))
+            return True
+        start = from_qt(text, cursor.selectionStart())
+        end = from_qt(text, cursor.selectionEnd())
+        marks = toggle(self.marks, len(text), start, end, fmt)
+        self.set_text(text, marks)
+        self._host.marks_changed(node_id, marks, dict(FORMATS)[fmt])
+        return True
 
     def finish(self) -> None:
         """Stop editing: the editor hides and forgets its node."""
@@ -213,7 +283,7 @@ class InlineEditor(QTextEdit):
 
     def _on_text_changed(self) -> None:
         if not self._loading and self._node_id is not None:
-            self._host.text_edited(self._node_id, self.toPlainText())
+            self._host.text_edited(self._node_id, self.toPlainText(), self.marks)
 
     def event(self, event: QEvent) -> bool:
         # Claim the note's own keys before window shortcuts (or the text box) see them.
