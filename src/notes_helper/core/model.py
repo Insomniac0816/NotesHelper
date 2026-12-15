@@ -27,13 +27,21 @@ class Style:
 
     Both are names, not raw values (for example size "large", colour "red"), so the
     theme decides what they look like in Dark and Light.
+
+    ``pill`` is for lines only: True draws the line as a pill, False as plain text, and
+    None leaves it to the automatic rule (``core.pill.shows_as_pill``).
     """
 
     size: str | None = None
     colour: str | None = None
+    pill: bool | None = None
 
     def to_json(self) -> str:
-        data = {k: v for k, v in (("size", self.size), ("colour", self.colour)) if v is not None}
+        data: dict[str, str | bool] = {
+            k: v
+            for k, v in (("size", self.size), ("colour", self.colour), ("pill", self.pill))
+            if v is not None
+        }
         return json.dumps(data, sort_keys=True)
 
     @classmethod
@@ -46,7 +54,10 @@ class Style:
             colour is None or isinstance(colour, str)
         ):
             raise ValueError(f"style values must be strings, got {text!r}")
-        return cls(size=size, colour=colour)
+        pill = data.get("pill")
+        if not (pill is None or isinstance(pill, bool)):
+            raise ValueError(f"style pill must be true or false, got {text!r}")
+        return cls(size=size, colour=colour, pill=pill)
 
 
 CENTRE: Final = (0.5, 0.5)

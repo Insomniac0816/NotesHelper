@@ -670,6 +670,7 @@ class ReaderScreen(QWidget):
         self.note_view.page_requested.connect(self.open_page)
         self.note_view.hoist_changed.connect(self._on_hoist_changed)
         self.note_view.hoist_requested.connect(self.hoist)
+        self.note_view.pill_requested.connect(self.set_pill)
         self.hoist_bar = HoistBar()
         self.hoist_bar.crumb_chosen.connect(self.hoist)
         self.hoist_bar.hide()
@@ -844,6 +845,7 @@ class ReaderScreen(QWidget):
         bar.help_clicked.connect(self.toggle_editing_guide)
         set_tip(bar.help_button, "help", "Editing guide ({keys})")
         bar.type_chosen.connect(lambda t: self._on_selection(lambda e, ids: e.set_type(ids, t)))
+        bar.pill_toggled.connect(self.toggle_pill)
         bar.size_chosen.connect(lambda v: self._on_selection(lambda e, ids: e.set_size(ids, v)))
         bar.colour_chosen.connect(lambda v: self._on_selection(lambda e, ids: e.set_colour(ids, v)))
         bar.indent_clicked.connect(lambda: self._on_selection(lambda e, ids: e.indent(ids)))
@@ -1938,6 +1940,20 @@ class ReaderScreen(QWidget):
     # Hoisting (task 6.2)
 
     @Slot(object)
+    def set_pill(self, ids: tuple[int, ...], pill: bool | None) -> bool:
+        """Draw the lines ``ids`` as pills (True), plain text (False) or automatically
+        (None), as one undo step (edit mode only)."""
+        editor = self._editor
+        if editor is None or not ids:
+            return False
+        return editor.set_pill(ids, pill)
+
+    def toggle_pill(self) -> bool:
+        """Turn the selected lines into pills, or back into plain text if the first of
+        them is a pill now ("Toggle pill" in the block type menu)."""
+        ids, pill = self.note_view.pill_toggle(self.selected_ids())
+        return self.set_pill(ids, pill)
+
     def hoist(self, node_id: int | None) -> bool:
         """Show only ``node_id`` and its subtree (None: the whole note). False if there is
         no note on show, or a version is."""

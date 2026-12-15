@@ -99,6 +99,11 @@ EDITING_GUIDE: Final[tuple[GuideGroup, ...]] = (
                 icon="delete",
                 button="Delete > Drop Block",
             ),
+            GuideRow(
+                "Toggle pill: show the selected lines as small pills, or as plain text again; "
+                "right-click a line for Pill: automatic, the app's own choice",
+                button="Block type > Toggle pill",
+            ),
         ),
     ),
     GuideGroup(

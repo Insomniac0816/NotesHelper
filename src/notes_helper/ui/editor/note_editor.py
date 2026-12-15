@@ -356,6 +356,10 @@ class NoteEditor(QObject):
     def set_colour(self, ids: Collection[int], colour: str | None) -> bool:
         return self.push_all("Change colour", toolbar.set_colour(self.tree, ids, colour))
 
+    def set_pill(self, ids: Collection[int], pill: bool | None) -> bool:
+        """Lines as pills (True), plain text (False) or automatic (None): one undo step."""
+        return self.push_all("Change pill", toolbar.set_pill(self.tree, ids, pill))
+
     def indent(self, ids: Collection[int]) -> bool:
         return self.push_all("Indent", toolbar.indent(self.tree, ids), focus=self._focus(ids))
 

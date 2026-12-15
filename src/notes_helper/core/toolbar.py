@@ -113,6 +113,16 @@ def set_colour(tree: Tree, ids: Collection[int], colour: str | None) -> list[Com
     ]
 
 
+def set_pill(tree: Tree, ids: Collection[int], pill: bool | None) -> list[Command]:
+    """Draw each selected line as a pill (True), as plain text (False) or by the
+    automatic rule (None). Other nodes are left alone: only lines can be pills."""
+    return [
+        SetStyle(i, replace(tree[i].style, pill=pill), label="Change pill")
+        for i in in_order(tree, ids)
+        if tree[i].type is NodeType.LINE and tree[i].style.pill != pill
+    ]
+
+
 def indent(tree: Tree, ids: Collection[int]) -> list[Command]:
     return [Indent(i) for i in outermost(tree, ids)]
 

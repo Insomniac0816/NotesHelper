@@ -281,6 +281,7 @@ class EditToolbar(QFrame):
     undo_clicked = Signal()
     redo_clicked = Signal()
     type_chosen = Signal(object)  # NodeType
+    pill_toggled = Signal()  # "Toggle pill" in the block type menu
     size_chosen = Signal(object)  # str | None
     colour_chosen = Signal(object)  # str | None
     indent_clicked = Signal()
@@ -323,6 +324,9 @@ class EditToolbar(QFrame):
         type_menu = QMenu(self.type_button)
         for node_type, label in choices.BLOCK_TYPES:
             type_menu.addAction(label, self._emitter(self.type_chosen, node_type))
+        type_menu.addSeparator()
+        self.pill_action = type_menu.addAction("Toggle pill", self.pill_toggled.emit)
+        self.pill_action.setObjectName("togglePill")
         self.type_button.setMenu(type_menu)
         type_menu.aboutToHide.connect(self.focus_return)
 

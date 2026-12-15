@@ -95,6 +95,7 @@ from notes_helper.core.outline import (
     hidden_ids,
     prune_collapsed,
 )
+from notes_helper.core.pill import shows_as_pill
 from notes_helper.core.search import Match
 from notes_helper.core.selection import Selection
 from notes_helper.core.toolbar import DropPlace
@@ -246,6 +247,8 @@ class NoteView(QScrollArea):
     selection_changed = Signal()  # the selected nodes changed
     hoist_changed = Signal()  # the hoisted node changed (see ``hoist``)
     hoist_requested = Signal(object)  # node id, or None for the whole note: asked by a menu
+    # Line ids and True (pill), False (plain text) or None (automatic): asked by a menu.
+    pill_requested = Signal(object, object)
 
     def __init__(self, parent: QWidget | None = None) -> None:
         super().__init__(parent)
@@ -429,6 +432,19 @@ class NoteView(QScrollArea):
             leading=self._leading,
         )
 
+    def _is_pill(self, item: TreeNode, parent: TreeNode | None) -> bool:
+        """``shows_as_pill`` for ``item``, a child of ``parent`` (None: a root)."""
+        node = item.node
+        if node.type is not NodeType.LINE:
+            return False
+        if node.style.pill is not None:
+            return node.style.pill
+        if parent is None or parent.node.type is not NodeType.CHAPTER:
+            return False
+        siblings = parent.children
+        index = next(i for i, s in enumerate(siblings) if s is item)
+        return shows_as_pill(node, parent.node, [s.node for s in siblings[:index]])
+
     def _place(
         self,
         item: TreeNode,
@@ -452,7 +468,10 @@ class NoteView(QScrollArea):
                 self._place(child, item, card.rows, card, 0)
             return
         if card is not None:
-            row_kind = RowKind.LINE if kind is NodeType.LINE else RowKind.BLOCK_TITLE
+            if kind is NodeType.LINE:
+                row_kind = RowKind.CHIP if self._is_pill(item, parent) else RowKind.LINE
+            else:
+                row_kind = RowKind.BLOCK_TITLE
             self._add_row(self._row(item, row_kind, indent), layout, parent_id)
             for child in item.children:
                 self._place(child, item, layout, card, indent + INDENT_STEP)
@@ -461,7 +480,7 @@ class NoteView(QScrollArea):
             row_kind = RowKind.CHAPTER
         elif kind is NodeType.HEADING:
             row_kind = RowKind.HEADING
-        elif parent is not None and parent.node.type is NodeType.CHAPTER:
+        elif self._is_pill(item, parent):
             row_kind = RowKind.CHIP
         else:
             row_kind = RowKind.LINE
@@ -662,9 +681,40 @@ class NoteView(QScrollArea):
             out.triggered.connect(lambda: self.hoist_requested.emit(parent))
             whole = menu.addAction("Show the whole note")
             whole.triggered.connect(lambda: self.hoist_requested.emit(None))
+        if self._editing and row.item.node.type is NodeType.LINE:
+            chosen = self.selected_ids if row.node_id in self._selection else ()
+            ids, pill = self.pill_toggle(chosen or (row.node_id,))
+            menu.addSeparator()
+            toggle = menu.addAction("Show as plain text" if not pill else "Show as pill")
+            toggle.setObjectName("togglePill")
+            toggle.triggered.connect(lambda: self.pill_requested.emit(ids, pill))
+            if any(self._by_id[i].item.node.style.pill is not None for i in ids):
+                auto = menu.addAction("Pill: automatic")
+                auto.setObjectName("autoPill")
+                auto.triggered.connect(lambda: self.pill_requested.emit(ids, None))
         return menu
 
+    def pill_toggle(self, ids: Collection[int]) -> tuple[tuple[int, ...], bool]:
+        """The lines among ``ids`` (shown rows) and the look that toggles them: plain
+        text if the first of them is a pill now, else a pill."""
+        lines = tuple(
+            i for i in ids if i in self._by_id and self._by_id[i].item.node.type is NodeType.LINE
+        )
+        first = self._by_id[lines[0]] if lines else None
+        return lines, not (first is not None and first.kind is RowKind.CHIP)
+
     def contextMenuEvent(self, event: QContextMenuEvent) -> None:  # noqa: N802 (Qt name)
+        """A right-click opens the menu of the row under the pointer; the Menu key (or
+        Shift+F10) opens the current row's, below the start of its text."""
+        if event.reason() is QContextMenuEvent.Reason.Keyboard:
+            row = self.current_row
+            if row is None or row not in self._rows or self.is_hidden(row.node_id):
+                super().contextMenuEvent(event)
+                return
+            below = row.editor_rect().bottomLeft().toPoint()
+            self.row_menu(row).exec(row.mapToGlobal(below))
+            event.accept()
+            return
         widget = QApplication.widgetAt(event.globalPos())
         while widget is not None and not isinstance(widget, NodeRow):
             widget = widget.parentWidget()
