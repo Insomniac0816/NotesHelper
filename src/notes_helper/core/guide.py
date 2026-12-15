@@ -215,6 +215,7 @@ def guide_notes(keys: Callable[[str], str], caps: Callable[[str], str]) -> list[
                         f"Open it again any time: Help > Getting started (the ? on the left, "
                         f"or {k('help')})."
                     ),
+                    _line("Close it with the ✕ at the top right to go back to where you were."),
                 ),
             ),
         ),

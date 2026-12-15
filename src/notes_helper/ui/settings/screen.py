@@ -13,6 +13,9 @@ Storage holds backups (task 5.4, ``docs/design/Settings — Backup.svg``): Back 
 zip the student names), Restore (after a warning; the app then restarts to swap it in), and
 automatic backups: Off, Daily or Weekly into a chosen folder, keeping the last N. The work
 runs in ``BackupManager``'s worker.
+
+The header has a close button at the top right (task 5.11, ``docs/design/Settings — Close
+button.svg``). It, and Esc, ask the window to go back to where Settings was opened from.
 """
 
 from __future__ import annotations
@@ -40,6 +43,7 @@ from PySide6.QtWidgets import (
     QScrollArea,
     QSlider,
     QStackedWidget,
+    QToolButton,
     QVBoxLayout,
     QWidget,
 )
@@ -73,6 +77,10 @@ from notes_helper.ui.shortcuts import SHORTCUTS, Group, shown_forms
 from notes_helper.ui.themed import set_icon, theme_signal
 
 APP_NAME: Final = "Notes Helper"
+# Where leaving Settings goes (task 5.11), on the close button and the rail's Settings icon.
+BACK_TO_NOTE: Final = "Back to your note"
+BACK_TO_NOTEBOOKS: Final = "Back to Notebooks"
+BACK_TO_IMPORT: Final = "Back to Import"
 TEXT_SIZES: Final = (12, 13, 14, 15, 16, 17, 18, 20, 22, 24)
 RESET_TITLE: Final = "Reset every setting?"
 RESET_MESSAGE: Final = (
@@ -153,9 +161,14 @@ def platform_name() -> str:
 
 
 class SettingsScreen(QWidget):
-    """``category_changed(key)`` fires when another category is shown."""
+    """``category_changed(key)`` fires when another category is shown.
+
+    ``close_requested`` (task 5.11) fires when the student asks to leave: the close button
+    at the top right, or Esc when nothing inside the screen used it. The window decides
+    where to go back to, and names it with ``set_back_tip``."""
 
     category_changed = Signal(str)
+    close_requested = Signal()
 
     def __init__(
         self,
@@ -188,6 +201,21 @@ class SettingsScreen(QWidget):
 
         title = QLabel("Settings")
         title.setProperty("role", "screenTitle")
+        self.close_button = QToolButton()
+        self.close_button.setObjectName("settingsCloseButton")
+        self.close_button.setProperty("role", "iconRound")
+        set_icon(self.close_button, "close", "text")
+        self.close_button.setIconSize(QSize(22, 22))
+        self.close_button.setFixedSize(48, 48)
+        self.close_button.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.close_button.setAccessibleName("Close Settings")
+        self.close_button.clicked.connect(self.close_requested)
+        self.set_back_tip(BACK_TO_NOTEBOOKS)
+        header = QHBoxLayout()
+        header.setContentsMargins(0, 0, 0, 0)
+        header.addWidget(title, 0, Qt.AlignmentFlag.AlignVCenter)
+        header.addStretch(1)
+        header.addWidget(self.close_button, 0, Qt.AlignmentFlag.AlignVCenter)
 
         # Left column: the categories
         self.nav = QFrame()
@@ -244,7 +272,7 @@ class SettingsScreen(QWidget):
         layout = QVBoxLayout(self)
         layout.setContentsMargins(36, 28, 24, 24)
         layout.setSpacing(24)
-        layout.addWidget(title)
+        layout.addLayout(header)
         layout.addLayout(columns, 1)
 
         prefs.changed.connect(self._on_setting)
@@ -271,8 +299,20 @@ class SettingsScreen(QWidget):
         self._pages[key].verticalScrollBar().setValue(0)
         self.category_changed.emit(key)
 
+    def set_back_tip(self, text: str) -> None:
+        """Name where leaving goes on the close button: "Back to your note", say. The
+        keys of the Settings shortcut follow, as recorded."""
+        shortcuts.set_tip(self.close_button, "settings", f"{text} ({{keys}})")
+
     def keyPressEvent(self, event: QKeyEvent) -> None:  # noqa: N802 (Qt name)
-        """Up and Down on a category move to the one above or below."""
+        """Up and Down on a category move to the one above or below. Esc leaves Settings
+        when it reaches the screen: a key recorder, an open dropdown or a pop-up keeps
+        it for itself."""
+        if event.key() == Qt.Key.Key_Escape and not event.modifiers():
+            if not popup_open(self):
+                self.close_requested.emit()
+            event.accept()
+            return
         step = {Qt.Key.Key_Up: -1, Qt.Key.Key_Down: 1}.get(Qt.Key(event.key()))
         focused = self.focusWidget()
         if step is not None and isinstance(focused, CategoryButton):

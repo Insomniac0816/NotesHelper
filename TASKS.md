@@ -49,7 +49,7 @@
       out from the note, and the edit button shows a checkmark while editing.
 - [x] 5.10 Hardening from docs/edge-cases.md: database busy timeout, one running copy,
       delete unused pictures. *Check: two launches give one window; unused pictures go at startup.*
-- [ ] 5.11 Leave Settings back to where you were: the rail icon again, Ctrl/Cmd+, , Esc or the
+- [x] 5.11 Leave Settings back to where you were: the rail icon again, Ctrl/Cmd+, , Esc or the
       close button. *Check: a note comes back at the same place; a deleted notebook leads to Notebooks.*
 
 ## Later (not v1)

@@ -53,8 +53,9 @@ class _RailButton(QToolButton):
 
 
 class SideRail(QFrame):
-    """``selected(key)`` fires when the student picks Notebooks or Settings;
-    ``help_requested`` when they press Help, which opens a menu rather than a screen."""
+    """``selected(key)`` fires when the student picks Notebooks or Settings (Settings
+    again while it is shown, to leave it); ``help_requested`` when they press Help, which
+    opens a menu rather than a screen."""
 
     selected = Signal(str)
     help_requested = Signal()
@@ -76,6 +77,7 @@ class SideRail(QFrame):
         for button in self._buttons.values():
             group.addButton(button)
             button.clicked.connect(lambda _=False, key=button.key: self.selected.emit(key))
+        self.set_settings_tip("Settings")
         self.help_button = _RailButton(HELP, "help", "Help")
         self.help_button.setCheckable(False)
         set_tip(self.help_button, "help", "Help ({keys})")
@@ -98,3 +100,12 @@ class SideRail(QFrame):
     def set_current(self, key: str) -> None:
         """Highlight ``key`` without emitting ``selected``."""
         self._buttons[key].setChecked(True)
+
+    def current(self) -> str:
+        """The key highlighted now."""
+        return next((k for k, b in self._buttons.items() if b.isChecked()), NOTEBOOKS)
+
+    def set_settings_tip(self, text: str) -> None:
+        """The Settings icon's tooltip, with the Settings keys: "Settings (Ctrl+,)", or
+        while Settings is shown, where pressing it again goes (task 5.11)."""
+        set_tip(self._buttons[SETTINGS], "settings", f"{text} ({{keys}})")

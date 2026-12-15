@@ -1,0 +1,38 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1440" height="900" viewBox="0 0 1440 900" font-family="Segoe UI, Helvetica, Arial, sans-serif">
+  <!-- Getting started opened from Help (task 5.11). Dark theme tokens.
+       A round close button at the right end of the reader header, after Edit, shown only
+       in the Getting started notebook. It goes back to where Help was used: the note at
+       the same place, Notebooks, Import or Settings. -->
+  <rect width="1440" height="900" fill="#14181c"/>
+  <rect width="60" height="900" fill="#1e2328"/>
+  <rect x="11" y="18" width="38" height="38" rx="10" fill="#f6e6c3"/>
+  <rect x="10" y="84" width="40" height="32" rx="16" fill="#1f3043"/>
+  <path d="M22 100l8-7 8 7v9h-16z" fill="none" stroke="#a8c7fa" stroke-width="2" stroke-linejoin="round"/>
+
+  <!-- Header -->
+  <text x="96" y="66" font-size="24" font-weight="600" fill="#e8eaed">Getting started</text>
+  <rect x="340" y="38" width="520" height="44" rx="22" fill="#1e2328"/>
+  <text x="372" y="66" font-size="15" fill="#bac1cb">Search this note</text>
+  <circle cx="1240" cy="60" r="24" fill="#a8c7fa"/>
+  <path d="M1240 50v20M1230 60h20" stroke="#14181c" stroke-width="2" stroke-linecap="round"/>
+  <circle cx="1296" cy="60" r="24" fill="#2a3038"/>
+  <path d="M1289 67l3-9 9-9 5 5-9 9z" fill="none" stroke="#e8eaed" stroke-width="2" stroke-linejoin="round"/>
+  <circle cx="1352" cy="60" r="24" fill="#1f3043"/>
+  <path d="M1345.5 53.5l13 13M1358.5 53.5l-13 13" stroke="#e8eaed" stroke-width="2" stroke-linecap="round"/>
+  <rect x="1200" y="94" width="176" height="32" rx="8" fill="#2a3038"/>
+  <text x="1214" y="115" font-size="13" fill="#e8eaed">Back to your note</text>
+  <text x="1200" y="146" font-size="12" fill="#bac1cb">or Notebooks / Import / Settings</text>
+
+  <!-- Sidebar and note -->
+  <rect x="80" y="110" width="260" height="760" rx="20" fill="#1e2328"/>
+  <text x="104" y="146" font-size="12" font-weight="600" fill="#bac1cb">GETTING STARTED</text>
+  <rect x="96" y="160" width="228" height="40" rx="20" fill="#1f3043"/>
+  <text x="116" y="186" font-size="14" fill="#e8eaed">Welcome</text>
+  <text x="116" y="230" font-size="14" fill="#e8eaed">Import a lecture PDF</text>
+  <text x="116" y="270" font-size="14" fill="#e8eaed">Edit mode</text>
+  <rect x="360" y="170" width="1040" height="190" rx="20" fill="#1e2328"/>
+  <text x="392" y="206" font-size="18" font-weight="600" fill="#e8eaed">This notebook is a sandbox</text>
+  <text x="412" y="240" font-size="15" fill="#e8eaed">Each note here explains one part of the app. Try things out in it.</text>
+  <text x="412" y="270" font-size="15" fill="#e8eaed">It starts again clean each time you open it.</text>
+  <text x="412" y="300" font-size="15" fill="#e8eaed">Close it with the ✕ at the top right to go back to where you were.</text>
+</svg>

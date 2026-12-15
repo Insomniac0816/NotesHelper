@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from dataclasses import dataclass
 from functools import partial
 from pathlib import Path
 
@@ -25,7 +26,13 @@ from notes_helper.ui.overlay import MessagePopup, popup_open, show_popup
 from notes_helper.ui.reader.reader_screen import ReaderScreen
 from notes_helper.ui.settings import store
 from notes_helper.ui.settings.backup import BackupManager
-from notes_helper.ui.settings.screen import SettingsScreen, app_version
+from notes_helper.ui.settings.screen import (
+    BACK_TO_IMPORT,
+    BACK_TO_NOTE,
+    BACK_TO_NOTEBOOKS,
+    SettingsScreen,
+    app_version,
+)
 from notes_helper.ui.settings.store import AppSettings, Place, Theme
 from notes_helper.ui.settings.wallpaper import WallpaperGallery, WallpaperLayer
 from notes_helper.ui.side_rail import NOTEBOOKS, SETTINGS, SideRail
@@ -35,6 +42,21 @@ APP_TITLE = "Notes Helper"
 RESTORED_TITLE = "Backup restored"
 RESTORED_MESSAGE = "Your library is now as it was in the backup."
 NOT_RESTORED_TITLE = "Backup not restored"
+SETTINGS_TIP = "Settings"
+BACK_TO_SETTINGS = "Back to Settings"
+
+
+@dataclass(frozen=True)
+class ReturnPlace:
+    """Where leaving Settings, or closing Getting started, goes (task 5.11): the screen
+    it was opened from, the rail icon that screen had, for the reader the notebook and
+    note it showed, and for Settings, where Settings itself goes back to."""
+
+    page: QWidget
+    rail_key: str
+    notebook_id: int | None = None
+    note_id: int | None = None
+    settings: ReturnPlace | None = None
 
 
 class MainWindow(QMainWindow):
@@ -49,6 +71,12 @@ class MainWindow(QMainWindow):
 
     Settings (task 5.2) live in ``prefs``; the window applies the app-wide ones as they
     change (theme, Play animations, the two wallpapers) and the screens apply their own.
+
+    Settings opens from the rail or Ctrl/Cmd+, (task 5.11), and remembers the screen it
+    was opened from. The rail icon again, Ctrl/Cmd+, , Esc or the close button go back to
+    it (``leave_settings``): the note at the same place, in reading mode, the Notebooks
+    screen or the import screen. In the same way, Getting started opened from Help has a
+    close button that goes back to where Help was used (``close_guide``).
 
     Help (task 5.3): the rail's "?" and F1 open the Help menu (in edit mode, F1 opens the
     editing guide instead): Getting started, Editing guide, Keyboard shortcuts (a pop-up)
@@ -82,6 +110,8 @@ class MainWindow(QMainWindow):
         self._review: ReviewScreen | None = None
         self._save_fn = save_fn
         self._return_to: QWidget | None = None  # where Back on the import screen goes
+        self._settings_return: ReturnPlace | None = None  # where leaving Settings goes
+        self._guide_return: ReturnPlace | None = None  # where closing Getting started goes
         self._shown = False
         self._stack = QStackedWidget()
         self._stack.setObjectName("central")
@@ -127,6 +157,13 @@ class MainWindow(QMainWindow):
             context=Qt.ShortcutContext.WindowShortcut,
             guard=lambda: not popup_open(self) and self._review is None,
         )
+        shortcuts.bind(
+            self,
+            "settings",
+            self.toggle_settings,
+            context=Qt.ShortcutContext.WindowShortcut,
+            guard=lambda: not popup_open(self) and self._review is None,
+        )
         page = ReaderScreen(
             notebooks.repo, notebooks.library_dir, settings=notebooks.settings, prefs=self._prefs
         )
@@ -134,6 +171,7 @@ class MainWindow(QMainWindow):
         page.import_requested.connect(self.show_import)
         page.pdf_import_requested.connect(self.import_pdf)
         page.guide_chapter_requested.connect(self.open_guide_chapter)
+        page.guide_close_requested.connect(self.close_guide)
         self._reader = page
         self._gallery = WallpaperGallery(notebooks.library_dir)
         self.backups = BackupManager(
@@ -162,6 +200,7 @@ class MainWindow(QMainWindow):
         row.addWidget(self._stack, 1)
         self.setCentralWidget(central)
         self._stack.setCurrentWidget(notebooks)
+        self._stack.currentChanged.connect(self._on_page_changed)
 
     # Pages
 
@@ -194,6 +233,7 @@ class MainWindow(QMainWindow):
                 wallpapers=self._gallery,
                 backups=self.backups,
             )
+            self._settings_page.close_requested.connect(self.leave_settings)
             self._stack.addWidget(self._settings_page)
         return self._settings_page
 
@@ -276,6 +316,7 @@ class MainWindow(QMainWindow):
         self._stack.setCurrentWidget(page)
         if self._rail is not None:
             self._rail.set_current(NOTEBOOKS)
+        self._sync_guide_close()  # the reader may have been on screen already
         focus = page.add_button if page.is_empty() else page.note_view
         focus.setFocus(Qt.FocusReason.OtherFocusReason)
 
@@ -321,17 +362,139 @@ class MainWindow(QMainWindow):
 
     @Slot(str)
     def _on_rail(self, key: str) -> None:
+        if key == SETTINGS:
+            self.toggle_settings()
+            return
+        self._leave_reader()
+        self.show_notebooks()
+
+    def _leave_reader(self) -> None:
         page = self._reader
         if page is not None and self._stack.currentWidget() is page:
             # Leaving the reader, as Back does: a draft is kept, and a new note left
             # untouched (task 4.6) is deleted before the notebooks count their notes.
             page.leave_edit_mode()
             page.save_view_state()
-        settings = self.settings_screen if key == SETTINGS else None
-        if settings is not None:
-            self._stack.setCurrentWidget(settings)
+
+    @Slot()
+    def _on_page_changed(self) -> None:
+        """Any way out of Settings (Notebooks on the rail, Help, a dropped PDF): the rail
+        stops showing Settings, and there is nothing to go back to any more."""
+        self._sync_guide_close()
+        if self.settings_shown():
+            return
+        self._settings_return = None
+        rail = self._rail
+        if rail is not None:
+            rail.set_settings_tip(SETTINGS_TIP)
+            if rail.current() == SETTINGS:
+                rail.set_current(NOTEBOOKS)
+
+    def _here(self) -> ReturnPlace | None:
+        """The screen shown now, as a place to come back to. Leaves the reader first, as
+        Back does, so a new note left untouched is gone before its id is kept."""
+        rail = self._rail
+        current = self.current_page()
+        if rail is None or current is None:
+            return None
+        # A click on the rail's Settings icon has highlighted it already; only Settings
+        # itself has that key, so any other screen had Notebooks.
+        rail_key = rail.current() if rail.current() != SETTINGS else NOTEBOOKS
+        self._leave_reader()
+        page = self._reader
+        if page is not None and current is page:
+            return ReturnPlace(page, rail_key, page.notebook_id, page.note_id)
+        if self.settings_shown():
+            return ReturnPlace(current, SETTINGS, settings=self._settings_return)
+        return ReturnPlace(current, rail_key)
+
+    def _go_back(self, back: ReturnPlace | None) -> None:
+        """Show ``back`` again. A note opens in reading mode, at its saved place and with
+        the sidebar as it was. A note deleted meanwhile opens its notebook on the first
+        note; a notebook deleted meanwhile, or nowhere known, leads to Notebooks."""
+        page, screen, rail = self._reader, self._import_screen, self._rail
+        if back is not None and page is not None and back.page is page:
+            if back.notebook_id is not None and page.show_notebook(back.notebook_id, back.note_id):
+                self._stack.setCurrentWidget(page)
+                if rail is not None:
+                    rail.set_current(back.rail_key)
+                self._sync_guide_close()
+                focus = page.add_button if page.is_empty() else page.note_view
+                focus.setFocus(Qt.FocusReason.OtherFocusReason)
+                return
+        elif back is not None and screen is not None and back.page is screen:
+            # As it was: an import running carries on, and its Back target stays.
+            self._stack.setCurrentWidget(screen)
+            if rail is not None:
+                rail.set_current(back.rail_key)
+            target: QWidget = screen.choose_button
+            (target if target.isEnabled() else screen).setFocus(Qt.FocusReason.OtherFocusReason)
+            return
+        elif back is not None and back.page is self._settings_page:
+            self._show_settings(back.settings)
+            return
+        self.show_notebooks()
+
+    def _back_text(self, back: ReturnPlace) -> str:
+        if back.page is self._reader and back.notebook_id is not None:
+            return BACK_TO_NOTE
+        if back.page is self._import_screen:
+            return BACK_TO_IMPORT
+        if back.page is self._settings_page:
+            return BACK_TO_SETTINGS
+        return BACK_TO_NOTEBOOKS
+
+    # Settings and back (task 5.11)
+
+    def settings_shown(self) -> bool:
+        return self._settings_page is not None and self.current_page() is self._settings_page
+
+    @Slot()
+    def toggle_settings(self) -> None:
+        """The rail's Settings icon and Ctrl/Cmd+, : open Settings, or leave it."""
+        if self.settings_shown():
+            self.leave_settings()
         else:
-            self.show_notebooks()
+            self.open_settings()
+
+    @Slot()
+    def open_settings(self) -> None:
+        """Show Settings, remembering the screen it was opened from. The reader leaves
+        edit mode first (the draft is kept) and keeps its view state."""
+        if self.settings_shown():
+            return
+        back = self._here()
+        if back is not None:
+            self._show_settings(back)
+
+    def _show_settings(self, back: ReturnPlace | None) -> None:
+        """Show Settings, leaving it going to ``back``."""
+        settings, rail = self.settings_screen, self._rail
+        if settings is None or rail is None:
+            return
+        self._settings_return = back
+        self._stack.setCurrentWidget(settings)
+        rail.set_current(SETTINGS)
+        tip = self._back_text(back) if back is not None else BACK_TO_NOTEBOOKS
+        settings.set_back_tip(tip)
+        rail.set_settings_tip(tip)
+        settings.category_buttons[settings.category].setFocus(Qt.FocusReason.OtherFocusReason)
+
+    @property
+    def settings_return(self) -> ReturnPlace | None:
+        """Where leaving Settings goes, while it is shown."""
+        return self._settings_return
+
+    @Slot()
+    def leave_settings(self) -> None:
+        """Go back to the screen Settings was opened from. A note opens again in reading
+        mode, at its saved place and with the sidebar as it was, so changed settings
+        apply. A note deleted meanwhile opens its notebook on the first note; a notebook
+        deleted meanwhile leads to the Notebooks screen."""
+        if not self.settings_shown():
+            return
+        back, self._settings_return = self._settings_return, None
+        self._go_back(back)
 
     @Slot()
     def _on_library_changed(self) -> None:
@@ -390,6 +553,7 @@ class MainWindow(QMainWindow):
             return None
         if self._in_guide():
             return page.notebook_id
+        self._guide_return = self._here()  # where its close button goes back to
         old = self._guide_id()
         if old is not None:
             if page.notebook_id == old:
@@ -397,6 +561,35 @@ class MainWindow(QMainWindow):
             for note in notebooks.repo.list_notes(old):
                 page.state.forget_note(note.id)
         return reset_guide(notebooks.repo, self._prefs, notebooks.library_dir).id
+
+    def _sync_guide_close(self) -> None:
+        """Getting started shows its close button while there is somewhere to go back
+        to. Back on the Notebooks screen, or in another notebook, there is not."""
+        page = self._reader
+        if page is None:
+            return
+        current = self.current_page()
+        in_guide = self._in_guide()
+        if current is self._notebooks or (current is page and not in_guide):
+            self._guide_return = None
+        back = self._guide_return
+        page.set_guide_close(self._back_text(back) if in_guide and back is not None else None)
+
+    @property
+    def guide_return(self) -> ReturnPlace | None:
+        """Where closing Getting started goes."""
+        return self._guide_return
+
+    @Slot()
+    def close_guide(self) -> None:
+        """The close button of Getting started: back to the screen Help opened it from,
+        as Settings goes back (the note at the same place, in reading mode). Whatever was
+        done in the sandbox is thrown away the next time it is opened."""
+        if not self._in_guide():
+            return
+        self._leave_reader()
+        back, self._guide_return = self._guide_return, None
+        self._go_back(back)
 
     @Slot()
     def open_getting_started(self) -> None:

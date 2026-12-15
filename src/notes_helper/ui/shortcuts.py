@@ -7,6 +7,8 @@ keys do. Task 5.3 reuses it for tooltips, the shortcuts overlay and the editing 
 Task 5.3 added Help (F1), Edit (Ctrl+E) and the typing keys of edit mode, which the
 inline editor handles itself (``widget``), so the editing guide can show them too.
 
+Task 5.11 added Settings (Ctrl+,), which opens Settings and leaves it again.
+
 Task 5.8 added the Original PDF group: Ctrl+\\ steps through Notes only, Split and PDF
 only, and the PDF pane handles its own paging and zoom keys while it has the focus.
 
@@ -63,6 +65,14 @@ SHORTCUTS: Final[tuple[Shortcut, ...]] = (
         "Help",
         "Open the Help menu; in edit mode, the editing guide.",
         ("F1",),
+    ),
+    Shortcut(
+        "settings",
+        Group.GENERAL,
+        "Settings",
+        "Open Settings; again to go back to where you were.",
+        ("Ctrl+,",),
+        QKeySequence.StandardKey.Preferences,
     ),
     Shortcut(
         "new_notebook",

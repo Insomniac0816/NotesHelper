@@ -475,6 +475,7 @@ class ReaderScreen(QWidget):
     import_requested = Signal(int)  # notebook id
     pdf_import_requested = Signal(int, object)  # notebook id, the PDF's Path: import it now
     guide_chapter_requested = Signal()  # the editing guide's link to Getting started
+    guide_close_requested = Signal()  # the close button of Getting started (task 5.11)
     note_deleted = Signal(int)  # note id
     notebook_renamed = Signal(int)  # notebook id
 
@@ -582,6 +583,11 @@ class ReaderScreen(QWidget):
         set_tip(self.edit_button, "edit", f"{EDIT_TEXT} ({{keys}})")
         self.edit_button.setProperty("active", False)
         self.edit_button.clicked.connect(self._on_edit_button)
+        # Getting started only: back to where Help opened it from (the window sets the tip).
+        self.close_guide_button = _round_button("close", "Close Getting started")
+        self.close_guide_button.setObjectName("closeGuideButton")
+        self.close_guide_button.clicked.connect(self.guide_close_requested)
+        self.close_guide_button.hide()
         self.editing_pill = QLabel(EDITING_TEXT)
         self.editing_pill.setObjectName("editingPill")
         self.editing_pill.setFixedHeight(32)
@@ -608,6 +614,7 @@ class ReaderScreen(QWidget):
         header.addWidget(self.editing_pill, 0, Qt.AlignmentFlag.AlignVCenter)
         header.addWidget(self.add_button)
         header.addWidget(self.edit_button)
+        header.addWidget(self.close_guide_button)
 
         # Body
         self.sidebar = ChapterSidebar()
@@ -818,6 +825,14 @@ class ReaderScreen(QWidget):
         self._apply_view_settings()
         if key == store.DRAG_HANDLES.key and self._editor is not None:
             self.note_view.set_editing(True, handles=self._prefs.get(store.DRAG_HANDLES))
+
+    def set_guide_close(self, tip: str | None) -> None:
+        """Show the close button of Getting started with ``tip`` ("Back to your note"),
+        or hide it (None)."""
+        button = self.close_guide_button
+        if tip is not None:
+            button.setToolTip(tip)
+        button.setVisible(tip is not None)
 
     def apply_sidebar_start(self) -> None:
         """Open or collapse the sidebar as the Chapter sidebar setting says, when a

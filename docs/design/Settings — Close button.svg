@@ -1,0 +1,48 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1440" height="900" viewBox="0 0 1440 900" font-family="Segoe UI, Helvetica, Arial, sans-serif">
+  <!-- Settings header with the close button (task 5.11). Dark theme tokens.
+       Leaving Settings goes back to the screen it was opened from: the open note at the
+       same place, the Notebooks screen or the import screen. Four ways out: the close
+       button, Esc, Ctrl/Cmd+, and the rail's Settings icon pressed again. -->
+  <rect width="1440" height="900" fill="#14181c"/>
+
+  <!-- Rail: Settings stays highlighted while it is shown -->
+  <rect width="60" height="900" fill="#1e2328"/>
+  <rect x="11" y="18" width="38" height="38" rx="10" fill="#f6e6c3"/>
+  <path d="M22 100l8-7 8 7v9h-16z" fill="none" stroke="#bac1cb" stroke-width="2" stroke-linejoin="round"/>
+  <circle cx="30" cy="806" r="9" fill="none" stroke="#bac1cb" stroke-width="2"/>
+  <text x="30" y="811" font-size="12" fill="#bac1cb" text-anchor="middle">?</text>
+  <rect x="10" y="836" width="40" height="32" rx="16" fill="#1f3043"/>
+  <circle cx="30" cy="852" r="7" fill="none" stroke="#a8c7fa" stroke-width="2"/>
+  <circle cx="30" cy="852" r="2.5" fill="#a8c7fa"/>
+  <!-- Rail tooltip while Settings is shown -->
+  <rect x="62" y="836" width="188" height="32" rx="8" fill="#2a3038"/>
+  <text x="76" y="857" font-size="13" fill="#e8eaed">Back to your note (Ctrl+,)</text>
+
+  <!-- Header: the title at the left, the close button at the right, level with it -->
+  <text x="96" y="70" font-size="30" font-weight="600" fill="#e8eaed">Settings</text>
+  <circle cx="1392" cy="60" r="24" fill="#2a3038"/>
+  <path d="M1385.5 53.5l13 13M1398.5 53.5l-13 13" stroke="#e8eaed" stroke-width="2" stroke-linecap="round"/>
+  <!-- Close button hover: accent_soft, with its tooltip -->
+  <rect x="1196" y="94" width="220" height="32" rx="8" fill="#2a3038"/>
+  <text x="1210" y="115" font-size="13" fill="#e8eaed">Back to your note (Ctrl+,)</text>
+  <text x="1210" y="146" font-size="12" fill="#bac1cb">or "Back to Notebooks" / "Back to Import"</text>
+
+  <!-- Categories -->
+  <text x="96" y="132" font-size="12" font-weight="600" fill="#bac1cb">GENERAL</text>
+  <rect x="96" y="144" width="246" height="44" rx="22" fill="#1f3043"/>
+  <text x="132" y="172" font-size="15" font-weight="600" fill="#e8eaed">Appearance</text>
+  <text x="132" y="216" font-size="15" fill="#e8eaed">Wallpaper</text>
+  <text x="96" y="266" font-size="12" font-weight="600" fill="#bac1cb">NOTES</text>
+  <text x="132" y="302" font-size="15" fill="#e8eaed">Reader</text>
+  <text x="132" y="346" font-size="15" fill="#e8eaed">Editor</text>
+  <text x="132" y="390" font-size="15" fill="#e8eaed">Shortcuts</text>
+
+  <!-- Page -->
+  <text x="390" y="132" font-size="22" font-weight="600" fill="#e8eaed">Appearance</text>
+  <rect x="374" y="156" width="1034" height="72" rx="20" fill="#1e2328"/>
+  <text x="434" y="188" font-size="17" fill="#e8eaed">Theme</text>
+  <text x="434" y="212" font-size="14" fill="#bac1cb">Dark, Light, or follow the system.</text>
+  <rect x="374" y="232" width="1034" height="72" rx="20" fill="#1e2328"/>
+  <text x="434" y="264" font-size="17" fill="#e8eaed">Play animations</text>
+  <text x="434" y="288" font-size="14" fill="#bac1cb">Smooth motion when panels open and close.</text>
+</svg>
