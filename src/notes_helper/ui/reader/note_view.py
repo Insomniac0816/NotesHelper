@@ -247,6 +247,7 @@ class NoteView(QScrollArea):
     selection_changed = Signal()  # the selected nodes changed
     hoist_changed = Signal()  # the hoisted node changed (see ``hoist``)
     hoist_requested = Signal(object)  # node id, or None for the whole note: asked by a menu
+    tree_shown = Signal()  # ``set_note`` showed a forest: opened, redrawn, edited (6.3)
     # Line ids and True (pill), False (plain text) or None (automatic): asked by a menu.
     pill_requested = Signal(object, object)
 
@@ -353,6 +354,7 @@ class NoteView(QScrollArea):
             self.ensure_built()
         if hoist_changed:
             self.hoist_changed.emit()
+        self.tree_shown.emit()
 
     def ensure_built(self) -> None:
         """Make the rows now. Otherwise they are made when the view is first shown, at

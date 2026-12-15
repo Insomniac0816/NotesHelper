@@ -1134,6 +1134,7 @@ def test_each_note_has_a_menu_with_rename_and_delete(setup: Setup) -> None:
     assert [b.text() for b in menu.buttons.values()] == [
         "Rename",
         "Export as Markdown...",
+        "Outline",
         "Delete note",
     ]
     assert entries[second["note"]].menu_button.property("open") is True
@@ -1152,7 +1153,7 @@ def test_right_click_opens_a_notes_menu_at_the_pointer(setup: Setup) -> None:
     QApplication.sendEvent(entry, QContextMenuEvent(QContextMenuEvent.Reason.Mouse, local, point))
     menu = entry.menu
     assert menu is not None and menu.pos() == point
-    assert list(menu.buttons) == ["rename", "export", "delete"]
+    assert list(menu.buttons) == ["rename", "export", "outline", "delete"]
     menu.close()
     # The Menu key opens it under the ⋮ button instead.
     QApplication.sendEvent(

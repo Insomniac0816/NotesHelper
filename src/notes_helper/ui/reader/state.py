@@ -23,6 +23,7 @@ from notes_helper.ui.reader.pdf_place import (
 
 TEXT_SIZE_SETTING: Final = "reader/text_size"  # pixels; set by the Settings screen (5.2)
 SIDEBAR_SETTING: Final = "reader/sidebar_open"
+OUTLINE_SETTING: Final = "reader/outline_open"  # task 6.3: the outline panel shows
 DRAG_HANDLES_SETTING: Final = "editor/drag_handles"  # set by the Settings screen (5.2)
 SELECT_BLOCKS_SETTING: Final = "editor/select_blocks"  # set by the Settings screen (5.2)
 EXPORT_FOLDER_SETTING: Final = "export/folder"  # the last folder a note was exported to
@@ -98,6 +99,13 @@ class ReaderState:
 
     def set_sidebar_open(self, open_: bool) -> None:
         self._set(SIDEBAR_SETTING, open_)
+
+    def outline_open(self) -> bool:
+        """The outline panel shows (task 6.3); closed until first opened."""
+        return _as_bool(self._get(OUTLINE_SETTING), False)
+
+    def set_outline_open(self, open_: bool) -> None:
+        self._set(OUTLINE_SETTING, open_)
 
     def drag_handles(self) -> bool:
         """Edit mode shows a drag handle beside each node (on unless turned off)."""

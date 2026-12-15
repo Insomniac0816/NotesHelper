@@ -1,14 +1,16 @@
 """The reader's sidebar: the notebook (a subject) at the top, then the title of each
 note in it (a chapter or lecture), and nothing else: the chapter nodes inside a note are
-not listed (jumping to them is for the branch viewer, see "Later" in TASKS.md). The open
-note is highlighted. It collapses to a narrow strip holding only its toggle button.
+not listed: the outline panel beside the sidebar does that (task 6.3). The open note is
+highlighted. It collapses to a narrow strip holding only its toggle button.
 
 Notes can be put in any order (an earlier chapter is often uploaded after a later one):
 drag a note's title to where a line shows it will go, or press Alt+Up / Alt+Down on it.
 ``note_moved(note id, index)`` asks for the move; the reader stores it and shows the
 notebook again.
 
-Each note has a ⋮ menu: Rename (``rename_requested``) and Delete note
+Each note has a ⋮ menu (a right-click opens it too): Rename (``rename_requested``),
+Export as Markdown (``export_requested``), Outline (``outline_requested``: a toggle, ticked
+on the open note while its outline shows, see ``set_outline_open``) and Delete note
 (``delete_requested``). While a note is edited, its title is a field
 (``set_renaming``); what is typed there is sent as ``note_renamed(note id, title)`` on
 Enter or on leaving the field, and Enter or Escape send ``rename_done``.
@@ -16,7 +18,7 @@ Enter or on leaving the field, and Enter or Escape send ``rename_done``.
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Final
 
 from PySide6.QtCore import QEvent, QMimeData, QObject, QPoint, QSize, Qt, Signal
@@ -60,11 +62,22 @@ MENU_BUTTON_SIZE: Final = 28
 RENAME_NOTE: Final = "rename"
 DELETE_NOTE: Final = "delete"
 EXPORT_NOTE: Final = "export"
+OUTLINE_NOTE: Final = "outline"
+OUTLINE_TEXT: Final = "Outline"
 NOTE_ACTIONS: Final = (
     MenuAction(RENAME_NOTE, "rename", "Rename"),
     MenuAction(EXPORT_NOTE, "export", "Export as Markdown..."),
+    MenuAction(OUTLINE_NOTE, "outline", OUTLINE_TEXT, checked=False),
     MenuAction(DELETE_NOTE, "delete", "Delete note", danger=True),
 )
+
+
+def note_actions(outline_shown: bool) -> tuple[MenuAction, ...]:
+    """A note's ⋮ menu, Outline ticked if ``outline_shown`` (the open note, its outline
+    on show)."""
+    return tuple(
+        replace(a, checked=outline_shown) if a.key == OUTLINE_NOTE else a for a in NOTE_ACTIONS
+    )
 
 
 @dataclass(frozen=True)
@@ -272,7 +285,8 @@ class _NoteEntry(QFrame):
         """Open the menu at global point ``at`` (a right-click), else under the button."""
         if self._menu is not None:
             return self._menu
-        menu = MoreMenu(NOTE_ACTIONS, self)
+        shown = self._sidebar.outline_open and bool(self.property("current"))
+        menu = MoreMenu(note_actions(shown), self)
         menu.chosen.connect(self._on_chosen)
         menu.closed.connect(self._on_menu_closed)
         self._menu = menu
@@ -287,6 +301,8 @@ class _NoteEntry(QFrame):
             self._sidebar.rename_requested.emit(self.note_id)
         elif action == EXPORT_NOTE:
             self._sidebar.export_requested.emit(self.note_id)
+        elif action == OUTLINE_NOTE:
+            self._sidebar.outline_requested.emit(self.note_id)
         elif action == DELETE_NOTE:
             self._sidebar.delete_requested.emit(self.note_id)
 
@@ -439,6 +455,7 @@ class ChapterSidebar(QFrame):
     rename_requested = Signal(int)  # note id: its menu's Rename, or F2 on it
     delete_requested = Signal(int)  # note id: its menu's Delete note
     export_requested = Signal(int)  # note id: its menu's Export as Markdown
+    outline_requested = Signal(int)  # note id: its menu's Outline toggle
     note_renamed = Signal(int, str)  # note id, the title typed in its field
     rename_done = Signal()  # Enter or Escape in the title field
 
@@ -451,6 +468,7 @@ class ChapterSidebar(QFrame):
         self._order: list[int] = []  # note ids, top to bottom
         self._refocus: int | None = None  # a note moved from the keyboard keeps the focus
         self._renaming: int | None = None  # the note whose title is a field
+        self.outline_open = False  # the outline panel shows: Outline is ticked on the open note
 
         self.title_label = QLabel()
         self.title_label.setProperty("role", "sidebarTitle")

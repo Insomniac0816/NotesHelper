@@ -54,6 +54,10 @@ _SHAPES: Final[dict[str, str]] = {
         '<rect x="4.5" y="4.5" width="15" height="15" rx="2"/>'
         '<path d="M8.5 15.5l7-7"/><path d="M10 8.5h5.5V14"/>'
     ),
+    "outline": (
+        '<path d="M4.5 5.5h7"/><path d="M6.5 5.5v12"/><path d="M6.5 11.5h3M6.5 17.5h3"/>'
+        '<path d="M12 11.5h7.5M12 17.5h7.5"/>'
+    ),
     "history": (
         '<path d="M4.5 12a7.5 7.5 0 1 0 2.2-5.3"/><path d="M4.5 4.5V8H8"/>'
         '<path d="M12 8v4.2l2.8 1.8"/>'

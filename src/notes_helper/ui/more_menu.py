@@ -1,6 +1,7 @@
 """The three-dot (⋮) menu shared by notebook cards and the reader's sidebar notes.
 
-A small pop-up window listing actions, a red one last under a separator. Arrow keys or Tab
+A small pop-up window listing actions, a red one last under a separator. An action with a
+``checked`` state is a toggle: a check mark in the accent colour while on. Arrow keys or Tab
 move, Enter or Space picks, Escape or a click outside closes. ``chosen(action)`` fires
 with the picked action's key after the menu has closed.
 """
@@ -24,6 +25,7 @@ class MenuAction:
     icon: str
     label: str
     danger: bool = False  # red, after a separator
+    checked: bool | None = None  # a toggle, on or off; None: a plain action
 
 
 class MoreMenu(QFrame):
@@ -48,8 +50,14 @@ class MoreMenu(QFrame):
                 layout.addWidget(line)
                 layout.addSpacing(3)
             colour = tokens.danger if action.danger else tokens.text_muted
-            button = QPushButton(icon(action.icon, colour, 18), action.label)
+            name = action.icon
+            if action.checked:
+                name, colour = "check", tokens.accent
+            button = QPushButton(icon(name, colour, 18), action.label)
             button.setProperty("role", "menuItemDanger" if action.danger else "menuItem")
+            if action.checked is not None:
+                button.setCheckable(True)
+                button.setChecked(action.checked)
             button.setIconSize(QSize(18, 18))
             button.setAutoDefault(False)
             button.clicked.connect(lambda _=False, key=action.key: self._choose(key))

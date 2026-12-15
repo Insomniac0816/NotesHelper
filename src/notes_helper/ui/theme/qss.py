@@ -276,6 +276,9 @@ QPushButton[role="menuItem"], QPushButton[role="menuItemDanger"] {
 QPushButton[role="menuItemDanger"] {
     color: $danger;
 }
+QPushButton[role="menuItem"]:checked {
+    color: $accent;
+}
 QPushButton[role="menuItem"]:hover, QPushButton[role="menuItem"]:focus,
 QPushButton[role="menuItemDanger"]:hover, QPushButton[role="menuItemDanger"]:focus {
     background-color: $surface_raised;
@@ -802,10 +805,30 @@ QFrame#tipBanner QLabel {
 QToolButton#editHelp:checked {
     background-color: $accent_soft;
 }
-QFrame#editingGuide, QFrame#historyPanel {
+QFrame#editingGuide, QFrame#historyPanel, QFrame#outlinePanel {
     background-color: $surface_sunken;
     border: 1px solid $border;
     border-radius: 20px;
+}
+QTreeWidget#outlineTree {
+    background-color: transparent;
+    border: none;
+    padding: 0px;
+    outline: none;
+    font-size: 14px;
+}
+QTreeWidget#outlineTree::item {
+    border-radius: 6px;
+    padding: 5px 4px;
+}
+QTreeWidget#outlineTree::item:hover {
+    background-color: $surface_raised;
+}
+QTreeWidget#outlineTree::item:selected {
+    background-color: $accent_soft;
+}
+QTreeWidget#outlineTree::branch {
+    background-color: transparent;
 }
 QFrame#editingGuide QWidget#editingGuideBody, QFrame#editingGuide QWidget#helpButtonChip {
     background-color: transparent;
