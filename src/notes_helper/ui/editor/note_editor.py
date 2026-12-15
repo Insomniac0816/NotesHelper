@@ -29,11 +29,13 @@ from typing import Final
 from PySide6.QtCore import QBuffer, QIODevice, QObject, QTimer, Signal, Slot
 from PySide6.QtGui import QImage
 
-from notes_helper.core import toolbar
+from notes_helper.core import clipboard, toolbar
 from notes_helper.core.history import (
     Command,
+    DropBlock,
     EditSession,
     InsertMany,
+    InsertTree,
     Merge,
     Move,
     SetContent,
@@ -78,6 +80,7 @@ class NoteEditor(QObject):
         self._repo = repo
         self._note_id = note.id
         self._view = view
+        self._library_dir = library_dir
         self.session = EditSession(tree, title=note.title, note_id=note.id, draft=draft)
         self._forest: list[TreeNode] = self.session.tree.to_forest()
         self.pictures: toolbar.PastedPictures | None = None
@@ -359,6 +362,75 @@ class NoteEditor(QObject):
             self._sync_pictures()
             return False
         self._view.close_editor()
+        return True
+
+    # Copy, cut and paste rows (task 6.5)
+
+    def copy_rows(self, ids: Collection[int], *, cut: bool = False) -> clipboard.Copied | None:
+        """The selected rows with their subtrees, for the clipboard, or None if there
+        are none. ``cut`` also deletes them, as one undo step (None if it cannot, as for
+        the hoisted node itself); the focus stays on the nearest row still shown."""
+        copied = clipboard.copy_rows(self.tree, ids, self._read_picture, cut=cut)
+        if copied is None or not cut:
+            return copied
+        commands: list[Command] = [
+            DropBlock(i, label="Cut") for i in toolbar.outermost(self.tree, ids)
+        ]
+        return copied if self.push_all("Cut", commands) else None
+
+    def _read_picture(self, stored: str) -> bytes | None:
+        if self._library_dir is None:
+            return None
+        try:
+            return (self._library_dir / Path(stored)).read_bytes()
+        except OSError:
+            return None
+
+    def paste_rows(self, after_id: int, copied: clipboard.Copied) -> bool:
+        """Copied rows after ``after_id`` (and its subtree), as one undo step, the
+        pasted rows selected with the focus on the first. Rows cut from this note and
+        still gone keep their ids: a move."""
+        if after_id not in self.tree:
+            return False
+        move = clipboard.is_move(self.tree, copied, self._note_id)
+        nodes = clipboard.paste_nodes(
+            copied,
+            note_id=self._note_id,
+            new_id=None if move else self.session.new_id,
+            picture=lambda node: self._pasted_picture(node, keep=move),
+        )
+        return self._paste(after_id, nodes, "Move" if move else "Paste")
+
+    def paste_text(self, after_id: int, text: str) -> bool:
+        """Text from another app after ``after_id``: a block per non-empty line."""
+        if after_id not in self.tree:
+            return False
+        nodes = clipboard.text_rows(text, note_id=self._note_id, new_id=self.session.new_id)
+        return self._paste(after_id, nodes, "Paste")
+
+    def _pasted_picture(self, node: clipboard.CopiedNode, *, keep: bool) -> str | None:
+        """A pasted picture's path: a new file in this note's images folder holding the
+        copied bytes, so undo removes it. A move keeps its file if it is still there; a
+        picture whose bytes could not be read keeps its path."""
+        stored = node.image_path
+        if self.pictures is None or node.image is None:
+            return stored
+        if keep and stored is not None and self.pictures.path(stored).is_file():
+            return stored
+        suffix = Path(stored).suffix.lower() if stored else ""
+        return self.pictures.new(node.image, suffix or ".png").stored
+
+    def _paste(self, after_id: int, nodes: tuple[Node, ...], label: str) -> bool:
+        if not nodes:
+            return False
+        parent_id, index = clipboard.placement(self.tree, after_id, self._view.hoist)
+        self.session.history.end_typing()
+        if not self.push(InsertTree(nodes, parent_id, index, label=label)):
+            self._sync_pictures()  # forget nothing written: no node shows them
+            return False
+        self._view.close_editor()
+        pasted = {n.id for n in nodes}
+        self._view.select_nodes([n.id for n in nodes if n.parent_id not in pasted])
         return True
 
     # Toolbar: each acts on the selected node ids, as one undo step

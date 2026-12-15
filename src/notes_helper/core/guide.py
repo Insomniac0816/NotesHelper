@@ -50,7 +50,8 @@ EDITING_GUIDE: Final[tuple[GuideGroup, ...]] = (
             GuideRow("At the start of a row, join it to the row above", ("join_rows",)),
             GuideRow("Go to the row above or below", ("row_moves",)),
             GuideRow("Paste several lines: one row for each", ("paste_lines",)),
-            GuideRow("Paste a screenshot: it becomes a picture row", ("paste_picture",)),
+            GuideRow("Paste a screenshot: it becomes a picture row", ("paste_rows",)),
+            GuideRow("Open the row's menu (focus mode, pills)", ("row_menu",)),
         ),
     ),
     GuideGroup(
@@ -88,6 +89,13 @@ EDITING_GUIDE: Final[tuple[GuideGroup, ...]] = (
                 mouse="Drag",
                 icon="grip",
                 button="Handle",
+            ),
+            GuideRow("Copy the selected rows with everything under them", ("copy_rows",)),
+            GuideRow("Cut them: copy, then delete; paste to move them", ("cut_rows",)),
+            GuideRow(
+                "Paste below the selected row: copied rows (into any note), a picture, or "
+                "text from another app as a block per line",
+                ("paste_rows",),
             ),
             GuideRow(
                 "Remove line: delete the row; what is under it moves up",

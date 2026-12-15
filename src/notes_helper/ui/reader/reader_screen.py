@@ -112,7 +112,18 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import Final
 
-from PySide6.QtCore import QPoint, QSettings, QSize, Qt, QTimer, QUrl, Signal, Slot
+from PySide6.QtCore import (
+    QByteArray,
+    QMimeData,
+    QPoint,
+    QSettings,
+    QSize,
+    Qt,
+    QTimer,
+    QUrl,
+    Signal,
+    Slot,
+)
 from PySide6.QtGui import (
     QCloseEvent,
     QDesktopServices,
@@ -145,6 +156,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from notes_helper.core import clipboard
 from notes_helper.core import toolbar as toolbar_choices
 from notes_helper.core.blank_note import (
     BLOCK_ID,
@@ -262,7 +274,9 @@ NOTE_CHANGING_KEYS: Final = frozenset(
     {
         "undo",
         "redo",
-        "paste_picture",
+        "copy_rows",
+        "cut_rows",
+        "paste_rows",
         "move_under",
         "move_up",
         "move_down",
@@ -815,7 +829,10 @@ class ReaderScreen(QWidget):
                 ("save", self._save_key),
                 ("undo", self.undo),
                 ("redo", self.redo),
-                ("paste_picture", self.paste_picture),
+                ("copy_rows", self.copy_rows),
+                ("cut_rows", self.cut_rows),
+                ("paste_rows", self.paste_rows),
+                ("row_menu", self.note_view.open_row_menu),
                 ("move_under", self._move_under_key),
                 ("move_up", self.move_up),
                 ("move_down", self.move_down),
@@ -1762,13 +1779,64 @@ class ReaderScreen(QWidget):
         """A new picture node after the selection, its PNG in the note's images folder."""
         return self._on_selection(lambda e, ids: e.paste_image(ids[-1], image))
 
+    # Copy, cut and paste rows (task 6.5)
+
+    def _rows_in_focus(self) -> bool:
+        """The focus is on a row or the page, not typing in a row: the row keys act on
+        the selected rows. Typing, the inline editor copies and pastes text itself."""
+        view = self.note_view
+        window = self.window()
+        focused = window.focusWidget() if window is not None else None
+        if focused is None or not (focused is view or view.isAncestorOf(focused)):
+            return False
+        return view.editor is None or focused is not view.editor
+
     @Slot()
-    def paste_picture(self) -> None:
-        """Ctrl/Cmd+V on a selected row (not typing in it) with a picture on the
-        clipboard. Typing, the inline editor handles the paste itself."""
-        image = QGuiApplication.clipboard().image()
-        if not image.isNull():
-            self.insert_picture(image)
+    def copy_rows(self) -> bool:
+        """Ctrl/Cmd+C on selected rows: they and their subtrees go on the clipboard, as
+        rows for this app and as plain text for others."""
+        return self._copy_rows(cut=False)
+
+    @Slot()
+    def cut_rows(self) -> bool:
+        """Ctrl/Cmd+X: copy the selected rows, then delete them (one undo step)."""
+        return self._copy_rows(cut=True)
+
+    def _copy_rows(self, *, cut: bool) -> bool:
+        editor, ids = self._editor, self.selected_ids()
+        if editor is None or not ids or popup_open(self) or not self._rows_in_focus():
+            return False
+        copied = editor.copy_rows(ids, cut=cut)
+        if copied is None:
+            return False
+        data = QMimeData()
+        data.setData(clipboard.MIME_TYPE, QByteArray(clipboard.to_json(copied).encode()))
+        data.setText(clipboard.plain_text(copied))
+        QGuiApplication.clipboard().setMimeData(data)
+        return True
+
+    @Slot()
+    def paste_rows(self) -> bool:
+        """Ctrl/Cmd+V on a selected row: rows copied in this app, else a picture, else
+        text from another app (a block per line), after the last selected row."""
+        editor, ids = self._editor, self.selected_ids()
+        if editor is None or not ids or popup_open(self) or not self._rows_in_focus():
+            return False
+        after = toolbar_choices.last_selected(editor.tree, ids)
+        data = QGuiApplication.clipboard().mimeData()
+        if after is None or data is None:
+            return False
+        if data.hasFormat(clipboard.MIME_TYPE):
+            copied = clipboard.from_json(bytes(data.data(clipboard.MIME_TYPE).data()))
+            if copied is not None:
+                return editor.paste_rows(after, copied)
+        if data.hasImage():
+            image = QGuiApplication.clipboard().image()
+            if not image.isNull():
+                return self.insert_picture(image)
+        if data.hasText():
+            return editor.paste_text(after, data.text())
+        return False
 
     @Slot(bool)
     def _on_edited(self, title_changed: bool) -> None:

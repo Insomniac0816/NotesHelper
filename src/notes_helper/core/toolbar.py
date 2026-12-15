@@ -331,10 +331,11 @@ class PastedPictures:
         self._note_id = note_id
         self._pictures: dict[str, bytes] = {}
 
-    def new(self, data: bytes) -> Picture:
-        """A name for a new pasted PNG in the note's images folder. Nothing is written
-        until ``sync`` sees a node showing it."""
-        name = f"{PASTED_PREFIX}{uuid.uuid4().hex[:12]}.png"
+    def new(self, data: bytes, suffix: str = ".png") -> Picture:
+        """A name for a new pasted picture in the note's images folder (a PNG, or a
+        copied file keeping its ``suffix``). Nothing is written until ``sync`` sees a node
+        showing it."""
+        name = f"{PASTED_PREFIX}{uuid.uuid4().hex[:12]}{suffix}"
         stored = str(PurePosixPath(NOTES_DIR, str(self._note_id), IMAGES_DIR, name))
         self._pictures[stored] = data
         return Picture(stored, data)

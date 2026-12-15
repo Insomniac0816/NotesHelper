@@ -431,6 +431,47 @@ def insert_many(
     return draft.done()
 
 
+def insert_tree(
+    tree: Tree, nodes: Iterable[Node], parent_id: int | None = None, index: int | None = None
+) -> Tree:
+    """Add new nodes with children of their own (pasted rows, task 6.5) as one change.
+
+    ``nodes`` come in reading order. A node whose ``parent_id`` names an earlier node of
+    ``nodes`` stays under it, after its earlier children; the others are the roots, which
+    go next to each other under ``parent_id``, the first at ``index`` among the siblings
+    (None: after the last one). The roots' own ``parent_id`` and every ``position`` are
+    ignored.
+    """
+    new = list(nodes)
+    seen: set[int] = set()
+    kids: dict[int, list[int]] = {}
+    roots: list[int] = []
+    for node in new:
+        if node.id in tree or node.id in seen:
+            raise TreeError(f"node {node.id} is already in the tree")
+        if tree.note_id is not None and node.note_id != tree.note_id:
+            raise TreeError(f"node {node.id} belongs to note {node.note_id}, not {tree.note_id}")
+        if node.parent_id in seen:
+            kids.setdefault(node.parent_id, []).append(node.id)
+        else:
+            roots.append(node.id)
+        seen.add(node.id)
+    tree._require_parent(parent_id)
+    if not new:
+        return tree
+    draft = _Draft(tree)
+    siblings = draft.take(parent_id)
+    at = _check_index(index, len(siblings))
+    siblings[at:at] = roots
+    for node in new:
+        draft.nodes[node.id] = node
+    for owner, children in kids.items():
+        draft.children[owner] = children
+        draft.renumber(owner)
+    draft.renumber(parent_id)
+    return draft.done()
+
+
 def change_type(tree: Tree, node_id: int, type: NodeType) -> Tree:
     """Change the node's type, keeping its place and children. A node that stops being
     an image loses its ``image_path`` (its caption stays as the text); a node that

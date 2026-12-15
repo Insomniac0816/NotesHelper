@@ -45,7 +45,7 @@ def test_the_guide_shows_only_shortcuts_of_the_table() -> None:
     names = {s.name for s in SHORTCUTS}
     assert guide_shortcuts() <= names
     # The typing keys the task lists are all in the table, so the guide can show them.
-    assert {"split_row", "line_break", "join_rows", "paste_lines", "paste_picture"} <= (
+    assert {"split_row", "line_break", "join_rows", "paste_lines", "paste_rows"} <= (
         guide_shortcuts()
     )
 

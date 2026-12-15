@@ -728,6 +728,20 @@ class NoteView(QScrollArea):
                 auto.triggered.connect(lambda: self.pill_requested.emit(ids, None))
         return menu
 
+    def open_row_menu(self) -> bool:
+        """Ctrl/Cmd+Shift+F10 (task 6.5): the menu of the row being typed in, else of the
+        current row, below the start of its text, as the Menu key opens it on a row.
+        While typing, the Menu key opens the text menu instead. When the menu closes the
+        focus goes back where it was. False if there is no row to open it on."""
+        row = self._editor_row if self._editor is not None else None
+        if row is None:
+            row = self.current_row
+        if row is None or row not in self._rows or self.is_hidden(row.node_id):
+            return False
+        below = row.editor_rect().bottomLeft().toPoint()
+        self.row_menu(row).exec(row.mapToGlobal(below))
+        return True
+
     def pill_toggle(self, ids: Collection[int]) -> tuple[tuple[int, ...], bool]:
         """The lines among ``ids`` (shown rows) and the look that toggles them: plain
         text if the first of them is a pill now, else a pill."""
@@ -1367,6 +1381,20 @@ class NoteView(QScrollArea):
 
     def clear_selection(self) -> None:
         self._set_selection(Selection())
+
+    def select_nodes(self, ids: Collection[int]) -> bool:
+        """Edit mode: select the rows ``ids`` and focus the first (pasted rows, task 6.5),
+        opening a collapsed parent so it shows. False if none of them is on the page."""
+        wanted = set(ids)
+        shown = [i for i in self._by_id if i in wanted]
+        if not self._editing or not shown:
+            return False
+        self.reveal(shown[0])
+        chosen = Selection()
+        chosen.restore(shown, shown[0])
+        self._set_selection(chosen)
+        self._focus_keeping_selection(self._by_id[shown[0]])
+        return True
 
     def escape_row(self, row: NodeRow) -> None:
         """RowHost: Escape on a row. The first clears the selection and keeps the focus

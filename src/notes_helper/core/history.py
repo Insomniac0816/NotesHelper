@@ -208,6 +208,20 @@ class InsertMany(Command):
 
 
 @dataclass(frozen=True)
+class InsertTree(Command):
+    """New nodes with their children, as one step (pasted rows, task 6.5). See
+    ``tree.insert_tree``."""
+
+    nodes: tuple[Node, ...]
+    parent_id: int | None = None
+    index: int | None = None
+    label: str = "Paste"
+
+    def apply(self, tree: Tree) -> Tree:
+        return ops.insert_tree(tree, self.nodes, self.parent_id, self.index)
+
+
+@dataclass(frozen=True)
 class Rename(Command):
     """Rename the note to ``title``, on one line. No node changes, not even a chapter
     that reads as the old title. A title that is blank once trimmed changes nothing."""

@@ -16,6 +16,9 @@ Task 6.8 added Previous note and Next note (Ctrl+PgUp, Ctrl+PgDown).
 
 Task 6.4 added Bold, Italic, Code and Formula (Ctrl+B, Ctrl+I, Ctrl+Shift+C, Ctrl+Shift+E).
 
+Task 6.5 added Copy rows, Cut rows and Paste (Ctrl+C, Ctrl+X, Ctrl+V on selected rows;
+Paste took over Paste a picture) and Row menu (Ctrl+Shift+F10, for while typing).
+
 Keys are written in Qt's portable form: "Ctrl" means Cmd on macOS. ``key_caps()`` gives the
 caps to show, with the platform's own names (Ctrl on Windows, ⌘ on macOS).
 
@@ -287,12 +290,35 @@ SHORTCUTS: Final[tuple[Shortcut, ...]] = (
         ("Ctrl+Shift+E",),
     ),
     Shortcut(
-        "paste_picture",
+        "copy_rows",
         Group.EDITING,
-        "Paste a picture",
-        "Add the picture you copied below the selected row.",
+        "Copy rows",
+        "Copy the selected rows with everything under them. While typing: copy the text.",
+        ("Ctrl+C",),
+        QKeySequence.StandardKey.Copy,
+    ),
+    Shortcut(
+        "cut_rows",
+        Group.EDITING,
+        "Cut rows",
+        "Copy the selected rows with everything under them, then delete them.",
+        ("Ctrl+X",),
+        QKeySequence.StandardKey.Cut,
+    ),
+    Shortcut(
+        "paste_rows",
+        Group.EDITING,
+        "Paste",
+        "Below the selected row: the rows you copied, a picture, or text (a block per line).",
         ("Ctrl+V",),
         QKeySequence.StandardKey.Paste,
+    ),
+    Shortcut(
+        "row_menu",
+        Group.EDITING,
+        "Row menu",
+        "While typing in a row: open its menu (the Menu key opens the text menu there).",
+        ("Ctrl+Shift+F10",),
     ),
     Shortcut(
         "paste_lines",
