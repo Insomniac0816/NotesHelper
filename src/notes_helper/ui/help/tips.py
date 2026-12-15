@@ -1,6 +1,7 @@
 """One-time tips (task 5.3): each shows once, can be dismissed, and is remembered with
 the other settings (``AppSettings.tip_seen``). Show tips again (Help menu, Settings) makes
-them all show once more.
+them all show once more, and says where they will (``tips_again_text``); with no tip seen
+yet there is nothing to show again, so both are disabled (``AppSettings.seen_tips``).
 
 A tip counts as seen as soon as it shows, so it does not come back even if the student
 leaves it without dismissing it.
@@ -23,6 +24,7 @@ from notes_helper.ui.themed import set_icon
 class Tip:
     name: str
     text: str  # may hold {help}: the keys of Help
+    where: str  # when it shows, for "Show tips again": "when you edit a note"
 
     def message(self) -> str:
         return self.text.format(help=tip_keys("help"))
@@ -31,13 +33,24 @@ class Tip:
 REVIEW_TIP: Final = Tip(
     "review_restore",
     "Tip: items left out are kept, not deleted. Restore brings one back into the note.",
+    "when you review an imported PDF",
 )
 EDIT_TIP: Final = Tip(
     "editing_guide",
     "Tip: the ? at the end of this bar, or {help}, opens the editing guide. "
     "It stays open beside the note while you type.",
+    "when you edit a note",
 )
 TIPS: Final = (REVIEW_TIP, EDIT_TIP)
+ALL_TIPS_ON_TEXT: Final = "Every tip will show the next time it applies."
+
+
+def tips_again_text() -> str:
+    """What Show tips again just did: "Tips will show again: when you edit a note and
+    when you review an imported PDF."."""
+    places = [tip.where for tip in sorted(TIPS, key=lambda tip: tip.where)]
+    joined = places[0] if len(places) == 1 else ", ".join(places[:-1]) + " and " + places[-1]
+    return f"Tips will show again: {joined}."
 
 
 class TipBanner(QFrame):

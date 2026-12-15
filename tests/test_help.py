@@ -38,7 +38,16 @@ from notes_helper.ui.help.guide_notebook import (
     reset_guide,
 )
 from notes_helper.ui.help.shortcuts_popup import ShortcutsPopup, intro_text
-from notes_helper.ui.help.tips import EDIT_TIP, REVIEW_TIP, TIPS, Tip, TipBanner, offer_tip
+from notes_helper.ui.help.tips import (
+    ALL_TIPS_ON_TEXT,
+    EDIT_TIP,
+    REVIEW_TIP,
+    TIPS,
+    Tip,
+    TipBanner,
+    offer_tip,
+    tips_again_text,
+)
 from notes_helper.ui.library.import_screen import ImportScreen
 from notes_helper.ui.library.notebooks_screen import NotebooksScreen
 from notes_helper.ui.main_window import MainWindow
@@ -651,6 +660,34 @@ def test_the_review_tip_shows_once(qtbot: QtBot, app: App) -> None:
     assert settings is not None
     settings.show_tips_button.click()  # Settings > About > Show tips again
     assert review_once() is REVIEW_TIP
+
+
+def test_show_tips_again_says_where_the_tips_will_show(qtbot: QtBot, app: App) -> None:
+    app.window.open_settings()  # as the student does, then About
+    settings = app.window.settings_screen
+    assert settings is not None
+    settings.show_category("about")
+    button, label = settings.show_tips_button, settings.tips_row.description_label
+    assert not button.isEnabled() and label.text() == ALL_TIPS_ON_TEXT  # nothing seen yet
+    app.prefs.set_tip_seen(EDIT_TIP.name)  # a tip shows somewhere: the button wakes up
+    assert button.isEnabled()
+    assert button.isVisible()
+    QTest.mouseClick(button, Qt.MouseButton.LeftButton)  # a real click, as in use
+    assert label.text() == tips_again_text()
+    assert "when you edit a note" in label.text()
+    assert "when you review an imported PDF" in label.text()
+    assert not button.isEnabled() and app.prefs.seen_tips() == frozenset()
+
+
+def test_the_help_menu_item_waits_for_a_seen_tip(qtbot: QtBot, app: App) -> None:
+    menu = app.window.help_menu
+    menu.aboutToShow.emit()
+    assert not menu.show_tips_action.isEnabled()
+    app.prefs.set_tip_seen(REVIEW_TIP.name)
+    menu.aboutToShow.emit()
+    assert menu.show_tips_action.isEnabled()
+    menu.show_tips_action.trigger()
+    assert app.prefs.seen_tips() == frozenset()
 
 
 def test_show_tips_again_survives_a_restart(tmp_path: Path) -> None:

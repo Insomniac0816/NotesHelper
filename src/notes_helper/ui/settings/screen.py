@@ -53,6 +53,7 @@ from notes_helper.db.repository import Repository
 from notes_helper.ui import shortcuts
 from notes_helper.ui.help.guide_notebook import guide_id
 from notes_helper.ui.help.menu import SHOW_TIPS_TEXT
+from notes_helper.ui.help.tips import ALL_TIPS_ON_TEXT, tips_again_text
 from notes_helper.ui.overlay import ConfirmPopup, popup_open, show_popup
 from notes_helper.ui.settings import store
 from notes_helper.ui.settings.backup import BackupManager, Job, parse_time
@@ -145,6 +146,7 @@ CATEGORIES: Final = (
 )
 
 
+TIPS_ROW_TEXT: Final = "Tips show once each. Show them all again, once more."
 HISTORY_KEPT_TEXT: Final = (
     "Kept: every version from the last 7 days, then one a day for a month, then one a "
     "week. Named versions are always kept."
@@ -836,6 +838,25 @@ class SettingsScreen(QWidget):
         self._refreshers.append(self._show_export_folder)
         self._build_backup(layout)
 
+    @Slot()
+    def show_tips_again(self) -> None:
+        """Show tips again, and say where they will show: the tips appear later, on the
+        screen each belongs to, so the click needs words of its own."""
+        self._prefs.show_tips_again()
+        self._show_tips_state()
+        self.tips_row.description_label.setText(tips_again_text())
+
+    @Slot(str)
+    def _on_tip_changed(self, key: str) -> None:
+        if key.startswith(store.TIP_PREFIX):
+            self._show_tips_state()
+
+    def _show_tips_state(self) -> None:
+        """The button works only with a tip to show again; with none, the row says so."""
+        seen = bool(self._prefs.seen_tips())
+        self.show_tips_button.setEnabled(seen)
+        self.tips_row.description_label.setText(TIPS_ROW_TEXT if seen else ALL_TIPS_ON_TEXT)
+
     def _show_history_size(self) -> None:
         """How much the notes' version history (task 6.1) takes in the library."""
         count, size = self._repo.history_size() if self._repo is not None else (0, 0)
@@ -1073,14 +1094,13 @@ class SettingsScreen(QWidget):
         help_section = self._section(layout, "Help")
         self.show_tips_button = QPushButton(SHOW_TIPS_TEXT)
         self.show_tips_button.setObjectName("showTips")
-        self.show_tips_button.clicked.connect(self._prefs.show_tips_again)
-        self._row(
-            help_section,
-            "help",
-            "Tips",
-            "Tips show once each. Show them all again, once more.",
-            self.show_tips_button,
+        self.show_tips_button.clicked.connect(self.show_tips_again)
+        self.tips_row = self._row(
+            help_section, "help", "Tips", TIPS_ROW_TEXT, self.show_tips_button
         )
+        self._refreshers.append(self._show_tips_state)
+        # A tip seen while Settings is open (or built) re-enables the button at once.
+        self._prefs.changed.connect(self._on_tip_changed)
         about = self._section(layout, "About")
         for icon_name, title, description, value in (
             ("notebook", "Application", "Organize notebooks, notes, and figures.", APP_NAME),

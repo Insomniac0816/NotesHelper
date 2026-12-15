@@ -8,7 +8,14 @@ from pathlib import Path
 
 from PySide6.QtCore import QPoint, Qt, Signal, Slot
 from PySide6.QtGui import QCloseEvent, QDragEnterEvent, QDropEvent, QGuiApplication, QShowEvent
-from PySide6.QtWidgets import QApplication, QHBoxLayout, QMainWindow, QStackedWidget, QWidget
+from PySide6.QtWidgets import (
+    QApplication,
+    QHBoxLayout,
+    QMainWindow,
+    QStackedWidget,
+    QToolTip,
+    QWidget,
+)
 
 from notes_helper.db.backup import Manifest, RestoreResult
 from notes_helper.importer.pipeline import ImportOutcome, save_draft
@@ -17,7 +24,7 @@ from notes_helper.ui.animation import set_animations_enabled
 from notes_helper.ui.help.guide_notebook import editing_note_id, guide_id, reset_guide
 from notes_helper.ui.help.menu import HelpMenu
 from notes_helper.ui.help.shortcuts_popup import ShortcutsPopup
-from notes_helper.ui.help.tips import REVIEW_TIP, offer_tip
+from notes_helper.ui.help.tips import REVIEW_TIP, offer_tip, tips_again_text
 from notes_helper.ui.library.import_screen import ImportScreen, pdf_from_mime
 from notes_helper.ui.library.import_worker import PendingImport, SaveFunction
 from notes_helper.ui.library.notebooks_screen import NotebooksScreen
@@ -148,7 +155,8 @@ class MainWindow(QMainWindow):
         self.help_menu.getting_started_action.triggered.connect(self.open_getting_started)
         self.help_menu.editing_guide_action.triggered.connect(self.open_editing_guide)
         self.help_menu.shortcuts_action.triggered.connect(self.show_shortcuts)
-        self.help_menu.show_tips_action.triggered.connect(self._prefs.show_tips_again)
+        self.help_menu.show_tips_action.triggered.connect(self.show_tips_again)
+        self.help_menu.aboutToShow.connect(self._show_tips_state)
         rail.help_requested.connect(self.show_help_menu)
         shortcuts.bind(
             self,
@@ -522,6 +530,22 @@ class MainWindow(QMainWindow):
         menu = self.help_menu
         height = menu.sizeHint().height()
         menu.popup(button.mapToGlobal(QPoint(button.width() + 8, button.height() - height)))
+
+    def _show_tips_state(self) -> None:
+        """Show tips again works only with a tip to show again."""
+        self.help_menu.show_tips_action.setEnabled(bool(self._prefs.seen_tips()))
+
+    @Slot()
+    def show_tips_again(self) -> None:
+        """Help > Show tips again: the tips show later, on their own screens, so a short
+        message beside the rail's "?" says where."""
+        self._prefs.show_tips_again()
+        rail = self._rail
+        if rail is not None:
+            button = rail.help_button
+            QToolTip.showText(
+                button.mapToGlobal(QPoint(button.width() + 8, 0)), tips_again_text(), button
+            )
 
     @Slot()
     def _on_help_key(self) -> None:
