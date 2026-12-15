@@ -1,7 +1,7 @@
 """The Settings screen (task 5.2).
 
-Two columns, as in ``docs/design/settings_reference.png``, in the look of
-``docs/design/Settings.png``: the categories at the left under small group labels, with
+Two columns (from a reference screenshot of another app, kept locally, not in git), in the
+look of ``docs/design/Settings.png``: the categories at the left under small group labels, with
 Reset to defaults at the bottom; the chosen category's sections of setting rows at the
 right, scrolling on their own. Up and Down move between categories.
 

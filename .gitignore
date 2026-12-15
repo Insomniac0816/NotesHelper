@@ -31,6 +31,9 @@ fixtures/expected/*.json
 # Golden Markdown exports of the fixtures (task 5.1) hold the same course text.
 fixtures/expected/markdown/
 
+# Reference screenshots of other apps' UI: not ours to publish, kept locally only.
+docs/design/settings_reference.png
+
 # Local app data written during development
 *.sqlite3
 *.db

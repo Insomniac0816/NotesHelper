@@ -1,5 +1,5 @@
-"""The pieces of the Settings screen (``docs/design/Settings.png`` for the look,
-``settings_reference.png`` for the layout).
+"""The pieces of the Settings screen (``docs/design/Settings.png`` for the look; the layout
+is described in ``screen.py``).
 
 - ``ToggleSwitch``: the pill switch; Space toggles it.
 - ``SegmentedControl``: a row of choices in one pill (Light, Dark, System); the arrow keys
