@@ -8,6 +8,7 @@ from pathlib import Path
 from notes_helper.db.migrations import migrate
 
 MEMORY = ":memory:"
+BUSY_TIMEOUT_SECONDS = 10  # how long a write waits for another connection's (task 5.10)
 
 
 def connect(path: str | Path = MEMORY) -> sqlite3.Connection:
@@ -16,9 +17,14 @@ def connect(path: str | Path = MEMORY) -> sqlite3.Connection:
     The connection is in autocommit mode: use ``Repository.transaction()`` to group
     statements. Foreign keys are on, so deleting a notebook, note or node also deletes
     everything under it.
+
+    Background backups and imports open connections of their own, so a write that finds
+    the database locked waits up to ``BUSY_TIMEOUT_SECONDS`` for the other one to finish
+    instead of failing with "database is locked".
     """
-    conn = sqlite3.connect(path, isolation_level=None)
+    conn = sqlite3.connect(path, timeout=BUSY_TIMEOUT_SECONDS, isolation_level=None)
     try:
+        conn.execute(f"PRAGMA busy_timeout = {BUSY_TIMEOUT_SECONDS * 1000}")
         conn.execute("PRAGMA foreign_keys = ON")
         if str(path) != MEMORY:
             conn.execute("PRAGMA journal_mode = WAL")

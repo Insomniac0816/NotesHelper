@@ -47,7 +47,7 @@
       plus "Open in PDF viewer". *Check: every page can be reached, in reading and edit mode.*
 - [x] 5.9 Edit mode polish: the focus stays in the note after toolbar actions, the edit bar stands
       out from the note, and the edit button shows a checkmark while editing.
-- [ ] 5.10 Hardening from docs/edge-cases.md: database busy timeout, one running copy,
+- [x] 5.10 Hardening from docs/edge-cases.md: database busy timeout, one running copy,
       delete unused pictures. *Check: two launches give one window; unused pictures go at startup.*
 - [ ] 5.11 Leave Settings back to where you were: the rail icon again, Ctrl/Cmd+, , Esc or the
       close button. *Check: a note comes back at the same place; a deleted notebook leads to Notebooks.*

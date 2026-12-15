@@ -9,21 +9,25 @@ The library folder sits next to the database and holds:
 
 A failed delete (a file locked by a sync tool or antivirus on Windows) can leave a note's
 folder behind; ``remove_leftovers()`` clears such folders, and the staging folder of an
-import that never finished, at the next start.
+import that never finished, at the next start. It also deletes pictures no node and no
+draft uses any more (task 5.10): a picture block deleted in an edit session after its
+picture was saved leaves its file behind, and every backup would carry it.
 
 Paths stored in the database are relative to the library folder, with forward slashes.
 """
 
 from __future__ import annotations
 
+import contextlib
 import shutil
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 from typing import Final
 
 from notes_helper.core.model import Notebook, TreeNode
 from notes_helper.db.repository import NotFoundError, Repository
 
 NOTES_DIR: Final = "notes"
+IMAGES_DIR: Final = "images"  # in a note's folder: its pictures
 COVERS_DIR: Final = "covers"
 WALLPAPERS_DIR: Final = "wallpapers"
 STAGING_DIR: Final = ".importing"
@@ -102,22 +106,45 @@ def _moved(path: str | None, prefixes: tuple[str, str]) -> str | None:
 
 
 def remove_leftovers(repo: Repository, library_dir: Path) -> list[Path]:
-    """At startup: delete every ``notes/<id>/`` folder whose note no longer exists, and
-    the ``.importing/`` staging folder (no import runs yet). Folders still locked stay, to
-    be tried again next time. Returns the folders found."""
+    """At startup: delete every ``notes/<id>/`` folder whose note no longer exists, the
+    ``.importing/`` staging folder (no import runs yet), and every file in a note's
+    ``images/`` folder that no node and no draft refers to. Startup has no live undo
+    history, so no Undo can bring such a picture back. Files still locked stay, to be
+    tried again next time. Returns the folders and pictures found."""
     found: list[Path] = []
+    unused: list[Path] = []
     notes = library_dir / NOTES_DIR
     if notes.is_dir():
         known = repo.note_ids()
+        used = {_normal(path) for path in repo.image_paths()}
         for folder in notes.iterdir():
-            if folder.is_dir() and folder.name.isdigit() and int(folder.name) not in known:
+            if not folder.is_dir() or not folder.name.isdigit():
+                continue
+            if int(folder.name) not in known:
                 found.append(folder)
+                continue
+            images = folder / IMAGES_DIR
+            if images.is_dir():
+                stored = PurePosixPath(NOTES_DIR, folder.name, IMAGES_DIR)
+                unused += [
+                    file
+                    for file in images.iterdir()
+                    if file.is_file() and str(stored / file.name) not in used
+                ]
     staging = library_dir / STAGING_DIR
     if staging.is_dir():
         found.append(staging)
     for folder in found:
         shutil.rmtree(folder, ignore_errors=True)
-    return found
+    for file in unused:
+        with contextlib.suppress(OSError):  # locked: next time
+            file.unlink()
+    return found + unused
+
+
+def _normal(path: str) -> str:
+    """A stored path in the form ``remove_leftovers`` compares: forward slashes."""
+    return str(PurePosixPath(path.replace("\\", "/")))
 
 
 def delete_notebook(repo: Repository, notebook_id: int, library_dir: Path) -> None:

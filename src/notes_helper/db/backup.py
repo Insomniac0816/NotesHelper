@@ -45,7 +45,7 @@ from enum import StrEnum
 from pathlib import Path, PurePosixPath
 from typing import Final
 
-from notes_helper.db.connection import connect
+from notes_helper.db.connection import BUSY_TIMEOUT_SECONDS, connect
 from notes_helper.db.files import COVERS_DIR, NOTES_DIR, WALLPAPERS_DIR
 from notes_helper.db.migrations import MIGRATIONS, SchemaTooNewError
 
@@ -142,7 +142,7 @@ def backup_file_name(now: datetime) -> str:
 def snapshot_database(db_path: Path, target: Path) -> int:
     """Copy the database at ``db_path`` into ``target``, consistently, while other
     connections keep writing. Returns its schema version."""
-    source = sqlite3.connect(db_path)
+    source = sqlite3.connect(db_path, timeout=BUSY_TIMEOUT_SECONDS)
     try:
         copy = sqlite3.connect(target)
         try:

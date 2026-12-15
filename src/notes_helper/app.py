@@ -8,12 +8,13 @@ import tempfile
 from collections.abc import Sequence
 from pathlib import Path
 
-from PySide6.QtCore import QProcess, QSettings, QStandardPaths
-from PySide6.QtWidgets import QApplication
+from PySide6.QtCore import QProcess, QSettings, QStandardPaths, Qt
+from PySide6.QtWidgets import QApplication, QWidget
 
 from notes_helper.db import Repository, connect
 from notes_helper.db.backup import RestoreResult, apply_pending_restore
 from notes_helper.db.files import remove_leftovers
+from notes_helper.single_instance import SingleInstance
 from notes_helper.ui import shortcuts
 from notes_helper.ui.help.guide_notebook import reset_guide
 from notes_helper.ui.library.import_screen import ImportScreen
@@ -23,7 +24,7 @@ from notes_helper.ui.reader.pdf_copy import remove_old_copies
 from notes_helper.ui.settings.store import AppSettings, keep_local_values, local_values
 from notes_helper.ui.themed import apply_theme
 
-__all__ = ["apply_theme", "library_dir", "run"]
+__all__ = ["apply_theme", "bring_to_front", "library_dir", "run"]
 
 DATABASE_NAME = "library.db"
 SETTINGS_NAME = "settings.ini"
@@ -65,45 +66,63 @@ def relaunch_command(argv: Sequence[str] | None = None) -> tuple[str, list[str]]
     return sys.executable, ["-m", "notes_helper", *args[1:]]
 
 
+def bring_to_front(window: QWidget) -> None:
+    """Show ``window`` above the others, un-minimised, as it was (maximised stays so):
+    what a second launch asks the running copy for (task 5.10)."""
+    state = window.windowState() & ~Qt.WindowState.WindowMinimized
+    window.setWindowState(state | Qt.WindowState.WindowActive)
+    window.show()
+    window.raise_()
+    window.activateWindow()
+
+
 def run(argv: Sequence[str] | None = None) -> int:
     """Start the Qt event loop and return its exit code."""
     app = QApplication(list(argv) if argv is not None else sys.argv)
     app.setApplicationName(APP_TITLE)
-    apply_theme(app)
     folder = library_dir()
-    restored = restore_at_start(folder)  # a backup chosen before the last restart
-    db_path = folder / DATABASE_NAME
-    conn = connect(db_path)
+    instance = SingleInstance(folder)
+    if not instance.claim():  # another copy runs: it shows its window instead
+        instance.notify_running()
+        return 0
     restart = False
     try:
-        repo = Repository(conn)
-        remove_leftovers(repo, folder)  # folders a failed delete or import left behind
-        remove_old_copies()  # Open in PDF viewer's copies from earlier runs (task 5.8)
-        # Settings live in the data folder with the library, so a backup holds both.
-        settings = QSettings(str(folder / SETTINGS_NAME), QSettings.Format.IniFormat)
-        prefs = AppSettings(settings)
-        shortcuts.set_custom(prefs.custom_shortcuts())  # the guide is written with them
-        reset_guide(repo, prefs, folder)  # the Getting started sandbox, clean and current
-        window = MainWindow(
-            ImportScreen(repo, db_path, folder, prefs=prefs),
-            notebooks_screen=NotebooksScreen(repo, folder, settings=settings),
-            prefs=prefs,
-        )
-        window.apply_app_settings()
-        window.show()
-        if restored is not None:
-            window.show_restore_result(restored)
-        if window.backups is not None:
-            window.backups.start()  # automatic backups, when due
+        apply_theme(app)
+        restored = restore_at_start(folder)  # a backup chosen before the last restart
+        db_path = folder / DATABASE_NAME
+        conn = connect(db_path)
+        try:
+            repo = Repository(conn)
+            remove_leftovers(repo, folder)  # files a failed delete, import or edit left behind
+            remove_old_copies()  # Open in PDF viewer's copies from earlier runs (task 5.8)
+            # Settings live in the data folder with the library, so a backup holds both.
+            settings = QSettings(str(folder / SETTINGS_NAME), QSettings.Format.IniFormat)
+            prefs = AppSettings(settings)
+            shortcuts.set_custom(prefs.custom_shortcuts())  # the guide is written with them
+            reset_guide(repo, prefs, folder)  # the Getting started sandbox, clean and current
+            window = MainWindow(
+                ImportScreen(repo, db_path, folder, prefs=prefs),
+                notebooks_screen=NotebooksScreen(repo, folder, settings=settings),
+                prefs=prefs,
+            )
+            window.apply_app_settings()
+            window.show()
+            instance.activated.connect(lambda: bring_to_front(window))
+            if restored is not None:
+                window.show_restore_result(restored)
+            if window.backups is not None:
+                window.backups.start()  # automatic backups, when due
 
-        def request_restart() -> None:
-            nonlocal restart
-            restart = True
+            def request_restart() -> None:
+                nonlocal restart
+                restart = True
 
-        window.restart_requested.connect(request_restart)
-        return app.exec()
+            window.restart_requested.connect(request_restart)
+            return app.exec()
+        finally:
+            conn.close()
     finally:
-        conn.close()
+        instance.release()  # before a restart: the new copy must get the lock
         if restart:  # a restore waits: start again, now the database is closed
             program, arguments = relaunch_command(argv)
             QProcess.startDetached(program, arguments)

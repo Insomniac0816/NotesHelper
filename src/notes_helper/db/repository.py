@@ -516,9 +516,30 @@ class Repository:
         """Forget the note's draft, if it has one."""
         self._conn.execute("DELETE FROM note_drafts WHERE note_id = ?", (note_id,))
 
-    def search(self, query: str, note_id: int | None = None) -> list[Node]:
+    def image_paths(self) -> set[str]:
+        """Every picture path a node or an autosaved draft refers to (task 5.10: the
+        pictures not in this set are unused)."""
+        found = {
+            row[0]
+            for row in self._conn.execute(
+                "SELECT DISTINCT image_path FROM nodes WHERE image_path IS NOT NULL"
+            )
+        }
+        for (nodes,) in self._conn.execute("SELECT nodes FROM note_drafts"):
+            found.update(
+                str(item["image_path"]) for item in json.loads(nodes) if item.get("image_path")
+            )
+        return found
+
+    def search(
+        self, query: str, note_id: int | None = None, *, skip_notebook: int | None = None
+    ) -> list[Node]:
         """Nodes whose content contains every word of ``query`` (as a word or word
-        prefix, ignoring case and accents), best match first."""
+        prefix, ignoring case and accents), best match first.
+
+        A search across every note (no ``note_id``) should pass the Getting started
+        notebook's id as ``skip_notebook``: the sandbox is not one of the student's
+        notebooks (task 5.10)."""
         words = query.split()
         if not words:
             return []
@@ -532,6 +553,9 @@ class Repository:
         if note_id is not None:
             sql += " AND n.note_id = ?"
             params += (note_id,)
+        if skip_notebook is not None:
+            sql += " AND n.note_id NOT IN (SELECT id FROM notes WHERE notebook_id = ?)"
+            params += (skip_notebook,)
         sql += " ORDER BY nodes_fts.rank, n.id"
         return [_node(row) for row in self._conn.execute(sql, params)]
 

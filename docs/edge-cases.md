@@ -1,6 +1,6 @@
 # Edge cases: audit (2026-12-15)
 
-Each edge case on the list was checked against the code. Task 5.10 covers the real risks.
+Each edge case on the list was checked against the code. Task 5.10 fixed the real risks.
 
 ## Already handled
 - **Wallpaper or cover from outside the app folder**: the picture is copied into the app's
@@ -29,13 +29,17 @@ Each edge case on the list was checked against the code. Task 5.10 covers the re
   repaint until the next zoom or scroll.
 - **Multi-column or messy lecture PDFs**: `importer/layout.py` handles columns, and the review
   screen lets the student fix mistakes. Task 5.5 tests a 200-page deck.
-- **Global search and the sandbox**: `Repository.search` does not leave out the guide
-  notebook. This matters only if some caller searches with `note_id=None`.
+- **Global search and the sandbox**: no caller searches across all notes today (the
+  reader searches the open note). `Repository.search` takes `skip_notebook`: a search with
+  `note_id=None` passes the Getting started notebook's id (`ui/help/guide_notebook.guide_id`).
 
-## Real risks (task 5.10)
-1. **"database is locked"**: `db/connection.py` turns on WAL but keeps sqlite3's default
-   5 s wait. Background backups and imports open their own connections.
-2. **Two copies of the app at once**: there is no single-instance guard. Two windows would
-   write to the same `library.db` and `settings.ini`, and both would run automatic backups.
-3. **Unused pictures pile up**: after Save, deleting a picture block in a later edit
-   session leaves its file in `notes/<id>/images/`, and every backup includes it.
+## Real risks (fixed in task 5.10)
+1. **"database is locked"**: `db/connection.py` opens every connection with `timeout=10`
+   and `PRAGMA busy_timeout = 10000` (the backup's snapshot connection too), so a write
+   waits for a background backup or import instead of failing.
+2. **Two copies of the app at once**: `single_instance.py` holds a `QLockFile` in the data
+   folder and listens on a `QLocalServer`. A second launch asks the first copy to bring its
+   window to the front, then exits. A lock left by a crash is taken over; the lock is let go
+   before a restore restarts the app.
+3. **Unused pictures pile up**: `db/files.py` `remove_leftovers` also deletes, at startup,
+   the files in `notes/<id>/images/` that no node and no draft refers to.
