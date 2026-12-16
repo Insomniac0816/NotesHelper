@@ -3,7 +3,8 @@
 Left to right: the selected count, Undo and Redo, the block type dropdown, the Format
 dropdown (task 6.4, not in the mockup: Bold, Italic, Code, Formula), the size dropdown, the
 text colour popover
-(five colours and Default), Indent, Outdent and Move under... (task 4.4, not in the
+(five colours and Default), the Highlight popover (task 6.16: five highlight colours and No
+highlight), Indent, Outdent and Move under... (task 4.4, not in the
 mockup: it opens the parent picker), the Insert popover
 (Heading, Block, Image) and the Delete popover (Remove Line, Drop Block), then Cancel,
 Save and "?" (task 5.3: the editing guide), on one row. Only when that row does not fit
@@ -27,7 +28,7 @@ from collections.abc import Callable
 from typing import Final
 
 from PySide6.QtCore import QPoint, QRect, QSize, Qt, Signal, SignalInstance
-from PySide6.QtGui import QAction, QHideEvent
+from PySide6.QtGui import QAction, QColor, QHideEvent, QPainter, QPaintEvent, QPen
 from PySide6.QtWidgets import (
     QAbstractButton,
     QFrame,
@@ -66,6 +67,39 @@ FORMAT_ICONS: Final = {
 }
 
 
+HIGHLIGHT_TIP: Final = "Highlight"
+NO_HIGHLIGHT: Final = "No highlight"
+
+
+class NoColourSwatch(QToolButton):
+    """The "no colour" swatch: a hollow rounded square crossed by a diagonal slash, so it
+    reads as "none" and not as one more colour. Default in Text color, No highlight in
+    Highlight."""
+
+    def __init__(self, label: str) -> None:
+        super().__init__()
+        self.setObjectName("swatch")
+        self.setProperty("shape", "none")
+        self.setFixedSize(SWATCH, SWATCH)
+        self.setToolTip(label)
+        self.setAccessibleName(label)
+        self.setFocusPolicy(Qt.FocusPolicy.NoFocus)
+        self.setAttribute(Qt.WidgetAttribute.WA_Hover)  # repaint as the mouse comes and goes
+
+    def paintEvent(self, event: QPaintEvent) -> None:  # noqa: N802 (Qt name)
+        tokens = current_tokens()
+        painter = QPainter(self)
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+        hovered = self.underMouse()
+        box = self.rect().adjusted(5, 5, -5, -5)
+        painter.setBrush(Qt.BrushStyle.NoBrush)
+        painter.setPen(QPen(QColor(tokens.text if hovered else tokens.text_muted), 1.6))
+        painter.drawRoundedRect(box, 4, 4)
+        painter.setPen(QPen(QColor(tokens.danger), 1.8))
+        painter.drawLine(box.bottomLeft() + QPoint(2, -2), box.topRight() + QPoint(-2, 2))
+        painter.end()
+
+
 def selected_text(count: int) -> str:
     return f"{count:,} selected"
 
@@ -95,7 +129,7 @@ class WrapRow(QLayout):
     onto more rows when the bar is narrower than the row; the last item (Cancel, Save,
     "?") sits at the right end of the last row. Each row's items are centred on it."""
 
-    def __init__(self, spacing: int = 8, gap: int = 24) -> None:
+    def __init__(self, spacing: int = 8, gap: int = 16) -> None:
         super().__init__()
         self._items: list[QLayoutItem] = []
         self._space = spacing
@@ -299,6 +333,8 @@ class EditToolbar(QFrame):
     redo_clicked = Signal()
     type_chosen = Signal(object)  # NodeType
     format_chosen = Signal(object)  # core.marks.Format
+    highlight_chosen = Signal(object)  # a core.marks.HIGHLIGHTS format, or None
+    highlight_toggled = Signal()  # Highlight in the Format menu: the last colour, or off
     pill_toggled = Signal()  # "Toggle pill" in the block type menu
     size_chosen = Signal(object)  # str | None
     colour_chosen = Signal(object)  # str | None
@@ -358,6 +394,13 @@ class EditToolbar(QFrame):
             action.setObjectName(f"format_{fmt.value}")
             set_icon(action, FORMAT_ICONS[fmt], "text")
             self.format_actions[fmt] = action
+        self.format_menu.addSeparator()
+        self.highlight_action = self.format_menu.addAction(
+            choices.HIGHLIGHT_LABEL, self.highlight_toggled.emit
+        )
+        self.highlight_action.setObjectName("format_highlight")
+        set_icon(self.highlight_action, "highlight", "text")
+        self._highlight_keys = ""
         self.format_menu.aboutToShow.connect(self._show_format_keys)
         self.format_button.setMenu(self.format_menu)
         self.format_menu.aboutToHide.connect(self.focus_return)
@@ -370,7 +413,6 @@ class EditToolbar(QFrame):
         size_menu.aboutToHide.connect(self.focus_return)
 
         self.colour_button = _icon_button("palette", "Text color")
-        self.colour_button.setFixedWidth(48)
         self.colour_popover = Popover("Text color", self)
         swatches = QHBoxLayout()
         swatches.setSpacing(10)
@@ -378,11 +420,38 @@ class EditToolbar(QFrame):
         for colour, label in choices.COLOURS:
             value = getattr(tokens, f"note_{colour}")
             swatches.addWidget(self._swatch(colour, label, value, round_=True))
-        swatches.addWidget(self._swatch(None, "Default", tokens.accent, round_=False))
+        default = NoColourSwatch("Default color")
+        default.clicked.connect(self.colour_popover.close)
+        default.clicked.connect(self._emitter(self.colour_chosen, None))
+        self.swatches[None] = default
+        swatches.addWidget(default)
         self.colour_popover.body.addLayout(swatches)
         self.colour_popover.closed.connect(self.focus_return)
         self.colour_button.clicked.connect(
             lambda: self.colour_popover.show_under(self.colour_button)
+        )
+
+        self.highlight_button = _icon_button("highlight", HIGHLIGHT_TIP)
+        self.highlight_popover = Popover(HIGHLIGHT_TIP, self)
+        marks_row = QHBoxLayout()
+        marks_row.setSpacing(10)
+        self.highlight_swatches: dict[Format | None, QToolButton] = {}
+        for colour, label in choices.HIGHLIGHT_COLOURS:
+            value = getattr(tokens, colour.value)
+            button = self._swatch_button(label, value, round_=True)
+            button.clicked.connect(self.highlight_popover.close)
+            button.clicked.connect(self._emitter(self.highlight_chosen, colour))
+            self.highlight_swatches[colour] = button
+            marks_row.addWidget(button)
+        none = NoColourSwatch(NO_HIGHLIGHT)
+        none.clicked.connect(self.highlight_popover.close)
+        none.clicked.connect(self._emitter(self.highlight_chosen, None))
+        self.highlight_swatches[None] = none
+        marks_row.addWidget(none)
+        self.highlight_popover.body.addLayout(marks_row)
+        self.highlight_popover.closed.connect(self.focus_return)
+        self.highlight_button.clicked.connect(
+            lambda: self.highlight_popover.show_under(self.highlight_button)
         )
 
         self.indent_button = _icon_button("indent", "Indent")
@@ -433,6 +502,7 @@ class EditToolbar(QFrame):
                 self.format_button,
                 self.size_button,
                 self.colour_button,
+                self.highlight_button,
                 self.indent_button,
                 self.outdent_button,
                 self.move_under_button,
@@ -453,6 +523,13 @@ class EditToolbar(QFrame):
         """Each format's keys beside it in the menu, as recorded now."""
         for fmt, label in choices.FORMATS:
             self.format_actions[fmt].setText(f"{label}\t{tip_keys(FORMAT_SHORTCUTS[fmt])}")
+        keys = f"\t{self._highlight_keys}" if self._highlight_keys else ""
+        self.highlight_action.setText(f"{choices.HIGHLIGHT_LABEL}{keys}")
+
+    def set_highlight_keys(self, keys: str) -> None:
+        """Show ``keys`` (native text) as Highlight's in the Format menu and its tooltip."""
+        self._highlight_keys = keys
+        self.highlight_button.setToolTip(f"{HIGHLIGHT_TIP} ({keys})" if keys else HIGHLIGHT_TIP)
 
     @staticmethod
     def _emitter(signal: SignalInstance, value: object) -> Callable[[], None]:
@@ -470,6 +547,14 @@ class EditToolbar(QFrame):
         return button
 
     def _swatch(self, colour: str | None, label: str, value: str, *, round_: bool) -> QToolButton:
+        button = self._swatch_button(label, value, round_=round_)
+        button.clicked.connect(self.colour_popover.close)
+        button.clicked.connect(self._emitter(self.colour_chosen, colour))
+        self.swatches[colour] = button
+        return button
+
+    @staticmethod
+    def _swatch_button(label: str, value: str, *, round_: bool) -> QToolButton:
         button = QToolButton()
         button.setObjectName("swatch")
         button.setProperty("shape", "round" if round_ else "square")
@@ -478,9 +563,6 @@ class EditToolbar(QFrame):
         button.setAccessibleName(label)
         button.setFocusPolicy(Qt.FocusPolicy.NoFocus)
         button.setStyleSheet(f"QToolButton#swatch {{ background-color: {value}; }}")
-        button.clicked.connect(self.colour_popover.close)
-        button.clicked.connect(self._emitter(self.colour_chosen, colour))
-        self.swatches[colour] = button
         return button
 
     @property
@@ -491,6 +573,7 @@ class EditToolbar(QFrame):
             self.format_button,
             self.size_button,
             self.colour_button,
+            self.highlight_button,
             self.indent_button,
             self.outdent_button,
             self.move_under_button,
@@ -507,11 +590,13 @@ class EditToolbar(QFrame):
         text_types = {t for t, _ in nodes if t is not NodeType.IMAGE}
         self.type_button.setEnabled(bool(text_types))
         self.format_button.setEnabled(bool(text_types))  # a caption stays plain text
+        self.highlight_button.setEnabled(bool(text_types))
         labels = dict(choices.BLOCK_TYPES)
         only = next(iter(text_types)) if len(text_types) == 1 else None
         self.type_button.setText(labels.get(only, "Block type") if only else "Block type")
         if not nodes:
             self.colour_popover.close()
+            self.highlight_popover.close()
             self.insert_popover.close()
             self.delete_popover.close()
 

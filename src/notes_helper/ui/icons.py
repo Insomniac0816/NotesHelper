@@ -138,6 +138,11 @@ _SHAPES: Final[dict[str, str]] = {
     "code": '<path d="m8 7-5 5 5 5"/><path d="m16 7 5 5-5 5"/><path d="m13.5 5-3 14"/>',
     "formula": '<path d="M17.5 5.5h-11l6 6.5-6 6.5h11"/>',
     "move_under": '<path d="M6 4v7.5a3 3 0 0 0 3 3h10"/><path d="m15 10.5 4 4-4 4"/>',
+    # A highlighter pen, tip down-left, over the stroke it draws (task 6.16).
+    "highlight": (
+        '<path d="m14.5 4.5 5 5-7 7-3-.5-1.5-1.5-.5-3z"/><path d="m8 14.5-3 3 2 1 2.5-2"/>'
+        '<path d="M4 21h16"/>'
+    ),
     "palette": (
         '<path d="M12 4a8 8 0 1 0 0 16c1.2 0 1.8-.8 1.8-1.7 0-1.3-1-1.6-1-2.6'
         ' 0-.9.7-1.5 1.6-1.5H17a3 3 0 0 0 3-3C20 7.3 16.4 4 12 4z"/>'

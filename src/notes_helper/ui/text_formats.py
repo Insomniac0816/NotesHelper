@@ -2,7 +2,8 @@
 editor, and the bridge between marks and Qt's text.
 
 Bold and italic are the font's own. Code is the system's fixed-width font and a formula a
-serif italic, each on a ``surface_raised`` tint so its extent shows. Every format also
+serif italic, each on a ``surface_raised`` tint so its extent shows. A highlight (task
+6.16) is its colour's theme token behind the text, over any code or formula tint. Every format also
 records which formats it stands for (``FORMATS_PROPERTY``), so the editor reads marks
 back from its document without guessing from fonts.
 
@@ -27,7 +28,16 @@ from PySide6.QtGui import (
     QTextLayout,
 )
 
-from notes_helper.core.marks import ORDER, Format, FormatSet, Mark, Marks, from_formats, runs
+from notes_helper.core.marks import (
+    ORDER,
+    Format,
+    FormatSet,
+    Mark,
+    Marks,
+    from_formats,
+    highlight_of,
+    runs,
+)
 from notes_helper.ui.theme import current_tokens
 
 FORMATS_PROPERTY: Final = int(QTextFormat.Property.UserProperty) + 64
@@ -54,6 +64,9 @@ def char_format(formats: FormatSet) -> QTextCharFormat:
     elif Format.MATH in formats:
         look.setFontFamilies(MATH_FAMILIES)
         look.setFontItalic(True)
+    colour = highlight_of(formats)
+    if colour is not None:
+        look.setBackground(QColor(getattr(current_tokens(), colour.value)))
     return look
 
 

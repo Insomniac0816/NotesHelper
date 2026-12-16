@@ -17,6 +17,7 @@ italic, code or formula on or off over the selection, as one undo step of the no
 (``EditorHost.marks_changed``). With nothing selected it sets the format of what is typed
 next, as word processors do. Typed text takes the format of the text before it; each
 keystroke reports the text with its marks. A picture's caption stays plain text.
+``highlight`` does the same for a highlight colour (task 6.16).
 """
 
 from __future__ import annotations
@@ -39,8 +40,17 @@ from PySide6.QtGui import (
 from PySide6.QtWidgets import QFrame, QTextEdit, QWidget
 
 from notes_helper.core.editing import is_multiline, pasted_lines
-from notes_helper.core.marks import Format, Marks, toggle, with_format
-from notes_helper.core.toolbar import FORMATS
+from notes_helper.core.marks import (
+    HIGHLIGHTS,
+    Format,
+    Marks,
+    highlight_of,
+    highlighted,
+    set_highlight,
+    toggle,
+    with_format,
+)
+from notes_helper.core.toolbar import FORMATS, HIGHLIGHT_LABEL
 from notes_helper.ui.shortcuts import matches
 from notes_helper.ui.text_formats import (
     char_format,
@@ -159,10 +169,12 @@ class InlineEditor(QTextEdit):
         self._leading = leading
         self._formatting = formatting
         tokens = current_tokens()
+        # Selected text in the strong accent, not the soft row tint: it must be plain at a
+        # glance which words a drag took (task 6.16), over a highlight or a colour too.
         self.setStyleSheet(
             f"QTextEdit#inlineEditor {{ color: {colour.name()};"
-            f" selection-background-color: {tokens.accent_soft};"
-            f" selection-color: {tokens.text}; }}"
+            f" selection-background-color: {tokens.accent};"
+            f" selection-color: {tokens.on_accent}; }}"
         )
         self.setFont(font)
         self.document().setDefaultFont(font)
@@ -229,6 +241,34 @@ class InlineEditor(QTextEdit):
         marks = toggle(self.marks, len(text), start, end, fmt)
         self.set_text(text, marks)
         self._host.marks_changed(node_id, marks, dict(FORMATS)[fmt])
+        return True
+
+    def highlight(self, colour: Format | None, *, toggle_: bool = False) -> bool:
+        """Highlight the selection in ``colour`` (None: take the highlight away), as one
+        undo step; with no selection, for what is typed next. ``toggle_`` (the key): take
+        it away instead if all of the selection is highlighted. False for a caption, or
+        if nothing changes."""
+        node_id = self._node_id
+        if node_id is None or not self._formatting:
+            return False
+        cursor = self.textCursor()
+        text = self.toPlainText()
+        if not cursor.hasSelection():
+            now = formats_of(self.currentCharFormat())
+            if toggle_ and highlight_of(now) is not None:
+                colour = None
+            plain = now - set(HIGHLIGHTS)
+            self.setCurrentCharFormat(char_format(plain | {colour} if colour else plain))
+            return True
+        start = from_qt(text, cursor.selectionStart())
+        end = from_qt(text, cursor.selectionEnd())
+        if toggle_ and highlighted(self.marks, start, end):
+            colour = None
+        marks = set_highlight(self.marks, len(text), start, end, colour)
+        if marks == self.marks:
+            return False
+        self.set_text(text, marks)
+        self._host.marks_changed(node_id, marks, HIGHLIGHT_LABEL)
         return True
 
     def finish(self) -> None:

@@ -40,6 +40,13 @@ class ThemeTokens:
     note_green: str
     note_yellow: str
     note_red: str
+    # Behind highlighted text (task 6.16), named as the highlight's format: soft enough
+    # that ``text`` stays readable, apart from ``accent_soft`` (selection) and ``match_bg``.
+    highlight_yellow: str
+    highlight_green: str
+    highlight_blue: str
+    highlight_pink: str
+    highlight_orange: str
     scrim: str  # dims the window behind a pop-up
     scrim_opacity: float  # 0..1, how strongly ``scrim`` covers the window
 
@@ -87,6 +94,11 @@ DARK = ThemeTokens(
     note_green="#6ee0b0",
     note_yellow="#fcc45a",
     note_red="#f87171",
+    highlight_yellow="#6b5a12",
+    highlight_green="#2b6440",
+    highlight_blue="#1d5577",
+    highlight_pink="#6a2a52",
+    highlight_orange="#74401a",
     scrim="#000000",
     scrim_opacity=0.5,
 )
@@ -117,6 +129,11 @@ LIGHT = ThemeTokens(
     note_green="#1f8a5c",
     note_yellow="#9a6a00",
     note_red="#c62828",
+    highlight_yellow="#ffe45c",
+    highlight_green="#b7ecc6",
+    highlight_blue="#a9d1ff",
+    highlight_pink="#ffc4e1",
+    highlight_orange="#ffcf99",
     scrim="#0b0e12",
     scrim_opacity=0.35,
 )

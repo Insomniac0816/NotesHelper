@@ -196,7 +196,13 @@ def test_the_format_menu_acts_like_the_keys(qtbot: QtBot, window: Window) -> Non
     QTest.mouseClick(bar.format_button, LEFT)
     # The dropdown opens once the click is handled, then the choice is made in it.
     qtbot.waitUntil(lambda: bool(window.editor.tree[node_id].marks))
-    assert seen == ["Bold\tCtrl+B", "Italic\tCtrl+I", "Code\tCtrl+Shift+C", "Formula\tCtrl+Shift+E"]
+    assert seen == [
+        "Bold\tCtrl+B",
+        "Italic\tCtrl+I",
+        "Code\tCtrl+Shift+C",
+        "Formula\tCtrl+Shift+E",
+        "Highlight\tCtrl+Shift+H",
+    ]
     assert window.editor.tree[node_id].marks == (Mark(len(CACHE) - 6, len(CACHE), C),)
     assert window.editor.session.history.undo_label == "Code"
     window.assert_editing(node_id)  # the menu gave the focus back to the text

@@ -30,6 +30,11 @@ Inline formatting (task 6.4, ``core.marks``) is written as ``**bold**``, ``*ital
 and opened again where needed); spaces at the edge of a span go outside it, where
 Markdown needs them. Code and formulas are written as typed, not escaped (a ``$`` in a
 formula excepted). Bold inside a bold block title adds nothing and is left out.
+
+A highlight (task 6.16), of any colour, is written as ``==text==`` (Obsidian, Typora and
+others show it; plain CommonMark shows the marks as typed). Its colour is lost, like a
+text colour. So a highlight cannot start in typed text, ``==`` there is escaped where it
+touches text (``a==b``), not where spaces stand around it (``a == b``).
 """
 
 from __future__ import annotations
@@ -38,7 +43,7 @@ import re
 from collections.abc import Mapping, Sequence
 from typing import Final
 
-from notes_helper.core.marks import Format, FormatSet, Marks, formats_per_char
+from notes_helper.core.marks import HIGHLIGHTS, Format, FormatSet, Marks, formats_per_char
 from notes_helper.core.model import NodeType, TreeNode
 
 MAX_HEADING_LEVEL: Final = 6
@@ -48,6 +53,8 @@ MISSING_PICTURE: Final = "Picture missing"
 # Characters that mean something anywhere in a line: emphasis, code, links, raw HTML,
 # strikethrough and maths ($ in viewers such as GitHub, Obsidian and Typora).
 _INLINE: Final = re.compile(r"([\\`*_\[\]<~$])")
+# "==" touching text opens or closes a highlight; "a == b", spaced out, does not.
+_DOUBLE_EQUALS: Final = re.compile(r"(?<!=)={2,}(?!=)")
 _ENTITY: Final = re.compile(r"&(?=#?\w+;)")  # "&amp;" would show as "&"
 # At the start of a line: headings, quotes, bullets, setext underlines ("===", "---").
 _LINE_START: Final = re.compile(r"^([#>+=-])")
@@ -58,7 +65,16 @@ _BREAKS: Final = re.compile("\r\n|[\r\n\v\f\u2028\u2029]")
 Line = list[tuple[str, FormatSet]]
 """One line of a node's text as runs of characters with the same formats."""
 
-_EMPHASIS: Final = ((Format.BOLD, "**"), (Format.ITALIC, "*"))
+# Every highlight colour is written the same: the first stands for them all.
+_HIGHLIGHT: Final = HIGHLIGHTS[0]
+_EMPHASIS: Final = ((Format.BOLD, "**"), (Format.ITALIC, "*"), (_HIGHLIGHT, "=="))
+
+
+def _one_highlight(formats: FormatSet) -> FormatSet:
+    """``formats`` with any highlight colour as ``_HIGHLIGHT``."""
+    if formats.isdisjoint(HIGHLIGHTS):
+        return formats
+    return (formats - set(HIGHLIGHTS)) | {_HIGHLIGHT}
 
 
 def text_lines(content: str) -> list[str]:
@@ -115,6 +131,7 @@ def render(line: Line, *, line_start: bool = True, bold: bool = False) -> str:
     characters are special there). ``bold``: it is already inside ``**`` (a block
     title), so bold adds nothing."""
     marks = dict(_EMPHASIS)
+    line = [(text, _one_highlight(formats)) for text, formats in line]
     out: list[str] = []
     open_: list[Format] = []  # emphasis open, innermost last
     for index, (text, formats) in enumerate(line):
@@ -147,10 +164,19 @@ def _reach(line: Line, index: int, fmt: Format) -> int:
     return count
 
 
+def _escape_equals(match: re.Match[str]) -> str:
+    """A run of "=" escaped if it touches text or the edge of ``text`` (a run of text may
+    meet another there), so it cannot open or close a highlight."""
+    whole, start, end = match.string, match.start(), match.end()
+    spaced = start > 0 and whole[start - 1].isspace() and end < len(whole) and whole[end].isspace()
+    return match.group() if spaced else "\\=" * (end - start)
+
+
 def escape(text: str, *, line_start: bool = True) -> str:
     """``text`` (one line) with every Markdown character escaped, so it shows as typed.
     ``line_start``: the text starts a line, where more characters are special."""
     text = _ENTITY.sub(r"\\&", _INLINE.sub(r"\\\1", text))
+    text = _DOUBLE_EQUALS.sub(_escape_equals, text)
     if line_start:
         text = _ORDERED.sub(r"\1\\\2", _LINE_START.sub(r"\\\1", text))
     return text

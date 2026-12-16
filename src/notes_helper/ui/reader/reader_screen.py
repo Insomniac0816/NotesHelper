@@ -244,6 +244,9 @@ HOIST_KEYS: Final = ("Alt+Right",)
 STEP_OUT_KEYS: Final = ("Alt+Left",)
 # The outline (task 6.3). Not in the shortcut table yet: task 6.15 makes it recordable.
 OUTLINE_KEYS: Final = ("Ctrl+Shift+O",)
+# Highlight (task 6.16): the last colour used, or off. Not in the shortcut table yet: task
+# 6.15 makes it recordable.
+HIGHLIGHT_KEYS: Final = ("Ctrl+Shift+H",)
 IN_VIEW_DELAY_MS: Final = 60  # the section in view follows the scrolling after this pause
 TITLE_MAX_WIDTH: Final = 420
 TITLE_MIN_WIDTH: Final = 80
@@ -864,9 +867,15 @@ class ReaderScreen(QWidget):
         outline_key.setContext(Qt.ShortcutContext.WidgetWithChildrenShortcut)
         outline_key.activated.connect(self._outline_key)
         self._shortcuts.append(outline_key)
+        highlight_key = QShortcut(self)
+        highlight_key.setKeys([QKeySequence(k) for k in HIGHLIGHT_KEYS])
+        highlight_key.setContext(Qt.ShortcutContext.WidgetWithChildrenShortcut)
+        highlight_key.activated.connect(self._highlight_key)
+        self._shortcuts.append(highlight_key)
         self._set_enabled(False)
         self._apply_pdf_mode()
         self._guide_while_reading = False
+        self._highlight_colour = Format.HIGHLIGHT_YELLOW  # Ctrl/Cmd+Shift+H's colour
         self._show_editing_guide()
         self._prefs.changed.connect(self._on_setting)
         theme_signal().changed.connect(self.note_view.restyle)
@@ -924,6 +933,9 @@ class ReaderScreen(QWidget):
         set_tip(bar.save_button, "save", "Keep the changes ({keys})")
         set_tip(bar.move_under_button, "move_under", "Move under... ({keys})")
         bar.format_chosen.connect(self.toggle_format)
+        bar.highlight_chosen.connect(self.highlight)
+        bar.highlight_toggled.connect(self.toggle_highlight)
+        bar.set_highlight_keys(native_keys(HIGHLIGHT_KEYS[0]))
         self.toolbar = bar
         self.undo_button = bar.undo_button
         self.redo_button = bar.redo_button
@@ -2152,6 +2164,35 @@ class ReaderScreen(QWidget):
         if editor is not None and view.editing_row is not None and editor.node_id is not None:
             return editor.toggle_format(fmt)
         return self._on_selection(lambda e, ids: e.set_format(ids, fmt))
+
+    def highlight(self, colour: Format | None) -> bool:
+        """A Highlight swatch: ``colour`` (None: no highlight) over the text selected in
+        the row being typed in (with none, for what is typed next), else over the whole
+        text of each selected row. One undo step; the colour becomes the key's."""
+        if colour is not None:
+            self._highlight_colour = colour
+        return self._apply_highlight(colour, toggle=False)
+
+    def toggle_highlight(self) -> bool:
+        """Ctrl/Cmd+Shift+H, or Highlight in the Format menu: the last colour used (yellow
+        first), or no highlight if what it acts on is highlighted throughout already."""
+        return self._apply_highlight(self._highlight_colour, toggle=True)
+
+    def _apply_highlight(self, colour: Format | None, *, toggle: bool) -> bool:
+        if self._editor is None or popup_open(self):
+            return False
+        view = self.note_view
+        editor = view.editor
+        if editor is not None and view.editing_row is not None and editor.node_id is not None:
+            return editor.highlight(colour, toggle_=toggle)
+        if toggle and colour is not None:
+            return self._on_selection(lambda e, ids: e.toggle_highlight(ids, colour))
+        return self._on_selection(lambda e, ids: e.set_highlight(ids, colour))
+
+    @Slot()
+    def _highlight_key(self) -> None:
+        if self.isVisible() and not self.pdf_pane.has_focus_inside():
+            self.toggle_highlight()
 
     def toggle_pill(self) -> bool:
         """Turn the selected lines into pills, or back into plain text if the first of

@@ -13,6 +13,10 @@ plain text.
 Marks are kept normalised (``normalise``): inside the text, never empty, spans of the same
 format neither overlapping nor touching, sorted by start, then end, then format. Code and
 formula never overlap: a formula is not code. Bold and italic combine with anything.
+
+Highlights (task 6.16) are marks too, one format per colour (``highlight_yellow``...): the
+colour is a key, its look a theme token of the same name. A character has at most one
+highlight colour; a new one replaces the old. They combine with every other format.
 """
 
 from __future__ import annotations
@@ -29,12 +33,28 @@ class Format(StrEnum):
     ITALIC = "italic"
     CODE = "code"
     MATH = "math"
+    HIGHLIGHT_YELLOW = "highlight_yellow"
+    HIGHLIGHT_GREEN = "highlight_green"
+    HIGHLIGHT_BLUE = "highlight_blue"
+    HIGHLIGHT_PINK = "highlight_pink"
+    HIGHLIGHT_ORANGE = "highlight_orange"
 
 
-ORDER: Final = (Format.BOLD, Format.ITALIC, Format.CODE, Format.MATH)
+HIGHLIGHTS: Final = (
+    Format.HIGHLIGHT_YELLOW,
+    Format.HIGHLIGHT_GREEN,
+    Format.HIGHLIGHT_BLUE,
+    Format.HIGHLIGHT_PINK,
+    Format.HIGHLIGHT_ORANGE,
+)
+ORDER: Final = (Format.BOLD, Format.ITALIC, Format.CODE, Format.MATH, *HIGHLIGHTS)
 _RANK: Final = {f: i for i, f in enumerate(ORDER)}
-# Formats that cannot share a character: applying one takes the other away.
-_EXCLUSIVE: Final = {Format.CODE: Format.MATH, Format.MATH: Format.CODE}
+# Formats that cannot share a character: applying one takes the others away.
+_EXCLUSIVE: Final[dict[Format, frozenset[Format]]] = {
+    Format.CODE: frozenset({Format.MATH}),
+    Format.MATH: frozenset({Format.CODE}),
+    **{h: frozenset(HIGHLIGHTS) - {h} for h in HIGHLIGHTS},
+}
 
 
 @dataclass(frozen=True)
@@ -82,14 +102,17 @@ def normalise(marks: Iterable[Mark], length: int) -> Marks:
     sets = formats_per_char(length, marks)
     for i, formats in enumerate(sets):
         if Format.CODE in formats and Format.MATH in formats:
-            sets[i] = formats - {Format.CODE}
+            formats = formats - {Format.CODE}
+        colours = [h for h in HIGHLIGHTS if h in formats]
+        if len(colours) > 1:  # the last colour in ``HIGHLIGHTS`` wins: any rule will do
+            formats = formats - set(colours[:-1])
+        sets[i] = formats
     return from_formats(sets)
 
 
 def with_format(formats: FormatSet, fmt: Format) -> FormatSet:
     """``formats`` plus ``fmt``, less the format it cannot share a character with."""
-    other = _EXCLUSIVE.get(fmt)
-    return (formats - {other} if other else formats) | {fmt}
+    return (formats - _EXCLUSIVE.get(fmt, frozenset())) | {fmt}
 
 
 def covers(marks: Iterable[Mark], start: int, end: int, fmt: Format) -> bool:
@@ -114,6 +137,44 @@ def toggle(marks: Iterable[Mark], length: int, start: int, end: int, fmt: Format
         else:
             sets[i] = with_format(sets[i], fmt)
     return from_formats(sets)
+
+
+def highlight_of(formats: FormatSet) -> Format | None:
+    """The highlight colour among ``formats``, or None."""
+    return next((h for h in HIGHLIGHTS if h in formats), None)
+
+
+def highlighted(marks: Iterable[Mark], start: int, end: int) -> bool:
+    """True if every character in ``[start, end)`` has a highlight, whatever its colour
+    (False for an empty range)."""
+    if end <= start:
+        return False
+    sets = formats_per_char(end, marks)[start:end]
+    return all(highlight_of(s) is not None for s in sets)
+
+
+def set_highlight(
+    marks: Iterable[Mark], length: int, start: int, end: int, colour: Format | None
+) -> Marks:
+    """``[start, end)`` highlighted in ``colour`` (a ``HIGHLIGHTS`` format), replacing any
+    other colour there; None takes every highlight away from it."""
+    marks = tuple(marks)
+    start, end = max(start, 0), min(end, length)
+    sets = formats_per_char(length, marks)
+    for i in range(start, end):
+        plain = sets[i] - set(HIGHLIGHTS)
+        sets[i] = plain | {colour} if colour is not None else plain
+    return from_formats(sets)
+
+
+def toggle_highlight(
+    marks: Iterable[Mark], length: int, start: int, end: int, colour: Format
+) -> Marks:
+    """Ctrl/Cmd+Shift+H on ``[start, end)``: take the highlight away if all of the range has
+    one (any colour), else highlight all of it in ``colour``."""
+    marks = tuple(marks)
+    on = not highlighted(marks, max(start, 0), min(end, length))
+    return set_highlight(marks, length, start, end, colour if on else None)
 
 
 def set_format(marks: Iterable[Mark], length: int, fmt: Format, *, on: bool) -> Marks:

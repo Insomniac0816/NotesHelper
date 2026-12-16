@@ -486,6 +486,17 @@ class NoteEditor(QObject):
         being typed in): one undo step. The row that had the focus keeps it."""
         return self._shift(dict(toolbar.FORMATS)[fmt], toolbar.set_format(self.tree, ids, fmt), ids)
 
+    def set_highlight(self, ids: Collection[int], colour: Format | None) -> bool:
+        """The whole text of each selected row highlighted in ``colour`` (None: none), as
+        one undo step (task 6.16). The row that had the focus keeps it."""
+        commands = toolbar.set_highlight(self.tree, ids, colour)
+        return self._shift(toolbar.HIGHLIGHT_LABEL, commands, ids)
+
+    def toggle_highlight(self, ids: Collection[int], colour: Format) -> bool:
+        """Ctrl/Cmd+Shift+H on selected rows: ``toolbar.toggle_highlight``, one undo step."""
+        commands = toolbar.toggle_highlight(self.tree, ids, colour)
+        return self._shift(toolbar.HIGHLIGHT_LABEL, commands, ids)
+
     def set_pill(self, ids: Collection[int], pill: bool | None) -> bool:
         """Lines as pills (True), plain text (False) or automatic (None): one undo step."""
         return self.push_all("Change pill", toolbar.set_pill(self.tree, ids, pill))

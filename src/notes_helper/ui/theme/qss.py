@@ -187,7 +187,7 @@ QLabel[role="pill"] {
     background-color: $surface_raised;
     color: $text_muted;
     border-radius: 15px;
-    padding: 5px 14px;
+    padding: 5px 12px;
     font-size: 14px;
     font-weight: 500;
 }
@@ -402,7 +402,7 @@ QToolButton#toolbarDropdown {
     color: $text;
     border: none;
     border-radius: 16px;
-    padding: 7px 14px;
+    padding: 7px 12px;
     font-size: 14px;
 }
 QToolButton#toolbarDropdown:hover {

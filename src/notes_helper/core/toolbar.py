@@ -67,6 +67,16 @@ FORMATS: Final[tuple[tuple[Format, str], ...]] = (
     (Format.CODE, "Code"),
     (Format.MATH, "Formula"),
 )
+# Highlights (task 6.16): (format, label), in the popover's order. Yellow comes first: it
+# is what Ctrl/Cmd+Shift+H uses until another colour is chosen.
+HIGHLIGHT_COLOURS: Final[tuple[tuple[Format, str], ...]] = (
+    (Format.HIGHLIGHT_YELLOW, "Yellow"),
+    (Format.HIGHLIGHT_GREEN, "Green"),
+    (Format.HIGHLIGHT_BLUE, "Blue"),
+    (Format.HIGHLIGHT_PINK, "Pink"),
+    (Format.HIGHLIGHT_ORANGE, "Orange"),
+)
+HIGHLIGHT_LABEL: Final = "Highlight"
 SIZE_SCALE: Final[dict[str, float]] = {"small": 0.85, "large": 1.25, "huge": 1.6}
 COLOURS: Final[tuple[tuple[str, str], ...]] = (
     ("white", "White"),
@@ -146,6 +156,33 @@ def set_format(tree: Tree, ids: Collection[int], fmt: Format) -> list[Command]:
         SetMarks(i, marks.set_format(tree[i].marks, len(tree[i].content), fmt, on=on), label=label)
         for i in chosen
     ]
+
+
+def _text_rows(tree: Tree, ids: Collection[int]) -> list[int]:
+    return [
+        i for i in in_order(tree, ids) if tree[i].type is not NodeType.IMAGE and tree[i].content
+    ]
+
+
+def set_highlight(tree: Tree, ids: Collection[int], colour: Format | None) -> list[Command]:
+    """The whole text of each selected row highlighted in ``colour`` (None: no highlight).
+    Rows it would not change, pictures and empty rows are left alone."""
+    commands: list[Command] = []
+    for i in _text_rows(tree, ids):
+        node = tree[i]
+        size = len(node.content)
+        new = marks.set_highlight(node.marks, size, 0, size, colour)
+        if new != marks.normalise(node.marks, size):
+            commands.append(SetMarks(i, new, label=HIGHLIGHT_LABEL))
+    return commands
+
+
+def toggle_highlight(tree: Tree, ids: Collection[int], colour: Format) -> list[Command]:
+    """Ctrl/Cmd+Shift+H on selected rows: no highlight if every one is highlighted
+    throughout already, else all of them in ``colour``."""
+    chosen = _text_rows(tree, ids)
+    on = not all(marks.highlighted(tree[i].marks, 0, len(tree[i].content)) for i in chosen)
+    return set_highlight(tree, chosen, colour if on else None)
 
 
 def indent(tree: Tree, ids: Collection[int]) -> list[Command]:
