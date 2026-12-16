@@ -94,6 +94,8 @@ binary to bundle). Check licences and installer size before choosing.
 
 **PDF export.**
 
+**Optimisation according to `CLEANUP.md`.**
+
 ## Medium priority
 
 **Fonts per language** (after 6.11). Let students choose how each language in their notes
