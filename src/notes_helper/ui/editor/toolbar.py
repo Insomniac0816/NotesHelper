@@ -335,6 +335,7 @@ class EditToolbar(QFrame):
     format_chosen = Signal(object)  # core.marks.Format
     highlight_chosen = Signal(object)  # a core.marks.HIGHLIGHTS format, or None
     highlight_toggled = Signal()  # Highlight in the Format menu: the last colour, or off
+    hidden_toggled = Signal()  # the eye toggle (task 6.17): hide or show in study mode
     pill_toggled = Signal()  # "Toggle pill" in the block type menu
     size_chosen = Signal(object)  # str | None
     colour_chosen = Signal(object)  # str | None
@@ -400,6 +401,11 @@ class EditToolbar(QFrame):
         )
         self.highlight_action.setObjectName("format_highlight")
         set_icon(self.highlight_action, "highlight", "text")
+        # Whether the highlight at hand is hidden in study mode (None: no highlight there):
+        # the reader's answer, asked as the menu or the popover opens.
+        self.hidden_state: Callable[[], bool | None] = lambda: None
+        self.hide_action = self.format_menu.addAction(choices.HIDE_LABEL, self.hidden_toggled.emit)
+        self.hide_action.setObjectName("format_hidden")
         self._highlight_keys = ""
         self.format_menu.aboutToShow.connect(self._show_format_keys)
         self.format_button.setMenu(self.format_menu)
@@ -448,11 +454,22 @@ class EditToolbar(QFrame):
         none.clicked.connect(self._emitter(self.highlight_chosen, None))
         self.highlight_swatches[None] = none
         marks_row.addWidget(none)
+        line = QFrame()
+        line.setObjectName("popoverDivider")
+        line.setFrameShape(QFrame.Shape.VLine)
+        marks_row.addWidget(line)
+        self.hide_button = QToolButton()
+        self.hide_button.setObjectName("hideToggle")
+        self.hide_button.setFixedSize(SWATCH, SWATCH)
+        self.hide_button.setIconSize(QSize(20, 20))
+        self.hide_button.setFocusPolicy(Qt.FocusPolicy.NoFocus)
+        self.hide_button.setAutoRaise(True)
+        self.hide_button.clicked.connect(self.highlight_popover.close)
+        self.hide_button.clicked.connect(self.hidden_toggled.emit)
+        marks_row.addWidget(self.hide_button)
         self.highlight_popover.body.addLayout(marks_row)
         self.highlight_popover.closed.connect(self.focus_return)
-        self.highlight_button.clicked.connect(
-            lambda: self.highlight_popover.show_under(self.highlight_button)
-        )
+        self.highlight_button.clicked.connect(self._show_highlight_popover)
 
         self.indent_button = _icon_button("indent", "Indent")
         self.indent_button.clicked.connect(self.indent_clicked)
@@ -519,8 +536,26 @@ class EditToolbar(QFrame):
         outer.addWidget(self.tip_banner)
         self.set_selection([])
 
+    def _show_highlight_popover(self) -> None:
+        self.show_hidden_state()
+        self.highlight_popover.show_under(self.highlight_button)
+
+    def show_hidden_state(self) -> None:
+        """The eye toggle as things are now. Icon and tooltip both show what a click
+        does (eye-off: hide it, eye: show it again), disabled with no highlight at hand."""
+        state = self.hidden_state()
+        text = choices.SHOW_LABEL if state else choices.HIDE_LABEL
+        icon = "eye" if state else "eye_off"
+        for item in (self.hide_button, self.hide_action):
+            item.setEnabled(state is not None)
+            set_icon(item, icon, "text")
+        self.hide_button.setToolTip(text)
+        self.hide_button.setAccessibleName(text)
+        self.hide_action.setText(text)
+
     def _show_format_keys(self) -> None:
         """Each format's keys beside it in the menu, as recorded now."""
+        self.show_hidden_state()
         for fmt, label in choices.FORMATS:
             self.format_actions[fmt].setText(f"{label}\t{tip_keys(FORMAT_SHORTCUTS[fmt])}")
         keys = f"\t{self._highlight_keys}" if self._highlight_keys else ""

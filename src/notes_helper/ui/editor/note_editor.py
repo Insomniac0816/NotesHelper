@@ -579,6 +579,12 @@ class NoteEditor(QObject):
         commands = toolbar.toggle_highlight(self.tree, ids, colour)
         return self._shift(toolbar.HIGHLIGHT_LABEL, commands, ids)
 
+    def toggle_hidden(self, ids: Collection[int]) -> bool:
+        """The eye toggle on selected rows (task 6.17): every highlight in their text
+        hidden in study mode, or shown again if all are hidden. One undo step."""
+        commands, label = toolbar.toggle_hidden(self.tree, ids)
+        return self._shift(label, commands, ids)
+
     def set_pill(self, ids: Collection[int], pill: bool | None) -> bool:
         """Lines as pills (True), plain text (False) or automatic (None): one undo step."""
         return self.push_all("Change pill", toolbar.set_pill(self.tree, ids, pill))

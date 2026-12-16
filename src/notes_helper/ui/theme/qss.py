@@ -78,6 +78,16 @@ QPushButton {
     border-radius: 10px;
     padding: 6px 14px;
 }
+QPushButton#studyToggle:checked {
+    background-color: $accent;
+    color: $on_accent;
+}
+QPushButton#studyToggle:disabled {
+    background-color: transparent;
+    color: $border;
+    border: 1px dashed $border;
+    padding: 5px 13px;
+}
 QPushButton[role="primary"] {
     background-color: $accent;
     color: $on_accent;

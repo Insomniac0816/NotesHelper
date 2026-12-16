@@ -202,6 +202,7 @@ def test_the_format_menu_acts_like_the_keys(qtbot: QtBot, window: Window) -> Non
         "Code\tCtrl+Shift+C",
         "Formula\tCtrl+Shift+E",
         "Highlight\tCtrl+Shift+H",
+        "Hide in study mode",  # task 6.17: off here, with no highlight at the cursor
     ]
     assert window.editor.tree[node_id].marks == (Mark(len(CACHE) - 6, len(CACHE), C),)
     assert window.editor.session.history.undo_label == "Code"

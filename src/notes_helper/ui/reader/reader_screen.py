@@ -105,11 +105,17 @@ it, opening collapsed nodes above it) and puts the focus on its row. In PDF only
 with a ``source_page`` turns the pane to that page instead; one the student wrote shows
 Split, to scroll the note. "Focus on section" (an entry's right-click menu, or
 Alt+Right in the outline) puts focus mode on it. Escape in the outline goes back to the note.
+
+Study mode (task 6.17): the Study toggle in the header, while reading, covers each hidden
+highlight with a block to fill in (``NoteView.set_study``); Reset, Reveal all and the
+"7 / 10 correct" count show beside it while it is on. It is not kept: editing, opening a
+note (or a version) and Save turn it off, and nothing of the attempts is stored. Search
+skips hidden text while it is on.
 """
 
 from __future__ import annotations
 
-from collections.abc import Callable
+from collections.abc import Callable, Collection
 from pathlib import Path
 from typing import Final
 
@@ -185,12 +191,15 @@ from notes_helper.core.search import (
     step,
 )
 from notes_helper.core.sections import section_at, sections
+from notes_helper.core.study import BlankKey, StudySession
+from notes_helper.core.study import count_text as study_count_text
 from notes_helper.core.tree import Tree, TreeError
 from notes_helper.db.export import ExportResult, write_markdown
 from notes_helper.db.files import delete_note
 from notes_helper.db.repository import Repository
 from notes_helper.importer.pipeline import library_path
 from notes_helper.ui import shortcuts
+from notes_helper.ui.editor.inline_editor import InlineEditor
 from notes_helper.ui.editor.move_picker import MovePickerPopup
 from notes_helper.ui.editor.note_editor import KeptEdit, NoteEditor
 from notes_helper.ui.editor.toolbar import FORMAT_SHORTCUTS, EditToolbar
@@ -247,6 +256,12 @@ OUTLINE_KEYS: Final = ("Ctrl+Shift+O",)
 # Highlight (task 6.16): the last colour used, or off. Not in the shortcut table yet: task
 # 6.15 makes it recordable.
 HIGHLIGHT_KEYS: Final = ("Ctrl+Shift+H",)
+# Study mode (task 6.17)
+STUDY_TEXT: Final = "Study"
+STUDY_TIP: Final = "Study: cover hidden highlights and fill them in"
+NO_BLANKS_TIP: Final = "Study: hide highlights in edit mode (the eye in Highlight) to make blanks"
+RESET_STUDY_TEXT: Final = "Reset"
+REVEAL_ALL_TEXT: Final = "Reveal all"
 IN_VIEW_DELAY_MS: Final = 60  # the section in view follows the scrolling after this pause
 TITLE_MAX_WIDTH: Final = 420
 TITLE_MIN_WIDTH: Final = 80
@@ -650,6 +665,26 @@ class ReaderScreen(QWidget):
         self.hoist_button.setObjectName("hoistButton")
         self.hoist_button.setToolTip(f"{HOIST_TIP} ({native_keys(HOIST_KEYS[0])})")
         self.hoist_button.clicked.connect(self.hoist_selected)
+        self.study_button = QPushButton(STUDY_TEXT)
+        self.study_button.setObjectName("studyToggle")
+        self.study_button.setCheckable(True)
+        self.study_button.setFocusPolicy(Qt.FocusPolicy.NoFocus)
+        self.study_button.setToolTip(STUDY_TIP)
+        self.study_button.clicked.connect(self.set_study_mode)
+        self.reset_study_button = QPushButton(RESET_STUDY_TEXT)
+        self.reset_study_button.setObjectName("resetStudy")
+        self.reset_study_button.setFocusPolicy(Qt.FocusPolicy.NoFocus)
+        self.reset_study_button.setToolTip("Cover every blank again and clear the answers")
+        self.reset_study_button.clicked.connect(self.reset_study)
+        self.reveal_all_button = QPushButton(REVEAL_ALL_TEXT)
+        self.reveal_all_button.setObjectName("revealAll")
+        self.reveal_all_button.setFocusPolicy(Qt.FocusPolicy.NoFocus)
+        self.reveal_all_button.setToolTip("Show every answer")
+        self.reveal_all_button.clicked.connect(self.reveal_all_blanks)
+        self.study_count = QLabel()
+        self.study_count.setObjectName("studyCount")
+        self.study_count.setProperty("role", "muted")
+        self.study_count.setAccessibleName("Correct answers")
         self.view_modes = QFrame()
         self.view_modes.setObjectName("viewModes")
         modes_row = QHBoxLayout(self.view_modes)
@@ -710,6 +745,11 @@ class ReaderScreen(QWidget):
         header.addWidget(self.expand_all_button)
         header.addWidget(self.hoist_button)
         header.addSpacing(4)
+        header.addWidget(self.study_button)
+        header.addWidget(self.reset_study_button)
+        header.addWidget(self.reveal_all_button)
+        header.addWidget(self.study_count)
+        header.addSpacing(4)
         header.addWidget(self.view_modes, 0, Qt.AlignmentFlag.AlignVCenter)
         header.addStretch()
         header.addWidget(self.editing_pill, 0, Qt.AlignmentFlag.AlignVCenter)
@@ -748,6 +788,8 @@ class ReaderScreen(QWidget):
         self.note_view.hoist_changed.connect(self._on_hoist_changed)
         self.note_view.hoist_requested.connect(self.hoist)
         self.note_view.pill_requested.connect(self.set_pill)
+        self.note_view.hide_requested.connect(self.toggle_hidden)
+        self.note_view.study_changed.connect(self._show_study)
         self.note_view.tree_shown.connect(self._show_outline)
         self.note_view.verticalScrollBar().valueChanged.connect(self._in_view_timer.start)
         self.hoist_bar = HoistBar()
@@ -938,6 +980,8 @@ class ReaderScreen(QWidget):
         bar.format_chosen.connect(self.toggle_format)
         bar.highlight_chosen.connect(self.highlight)
         bar.highlight_toggled.connect(self.toggle_highlight)
+        bar.hidden_toggled.connect(self.toggle_hidden)
+        bar.hidden_state = self.hidden_state
         bar.set_highlight_keys(native_keys(HIGHLIGHT_KEYS[0]))
         self.toolbar = bar
         self.undo_button = bar.undo_button
@@ -1138,6 +1182,7 @@ class ReaderScreen(QWidget):
         ):
             widget.setEnabled(shown)
         self.edit_button.setEnabled(shown and self._viewing is None)  # a version is read-only
+        self._show_study()
         self._show_count()
         self._show_outline_state()
 
@@ -1168,6 +1213,7 @@ class ReaderScreen(QWidget):
         self._show_sidebar()
 
     def _open(self, note: Note) -> None:
+        self.note_view.set_study(None)  # study mode is not kept (task 6.17)
         # Reading the same note again (after Save) keeps the current match where it was.
         again = self._shown_id == note.id
         follow = self._current_match() if again else None
@@ -1249,10 +1295,11 @@ class ReaderScreen(QWidget):
         """Find the query in the open note. With ``follow``, the current match is the
         first at or after it; with ``jump``, it is also brought into view."""
         shown = branch_forest(self._forest, self.note_view.hoist)
-        matches = find_matches(shown, self.query) if self._note is not None else []
+        skip = self.studying  # study mode: hidden text is no match (task 6.17)
+        matches = find_matches(shown, self.query, skip_hidden=skip) if self._note else []
         # Hoisted, search stays in the branch; the count says what is outside (6.2).
         self._outside = (
-            len(find_matches(self._forest, self.query)) - len(matches)
+            len(find_matches(self._forest, self.query, skip_hidden=skip)) - len(matches)
             if shown is not self._forest and self.query
             else 0
         )
@@ -1602,6 +1649,7 @@ class ReaderScreen(QWidget):
             return False
         if self._viewing is not None:  # a version is read-only: edit the note as it is
             self.view_current()
+        self.note_view.set_study(None)  # study mode is for reading (task 6.17)
         new = self.is_new_note()
         tree = starting_tree(note.id) if new else Tree.from_forest(self._forest)
         kept = None
@@ -1663,6 +1711,7 @@ class ReaderScreen(QWidget):
         self.edit_button.style().unpolish(self.edit_button)
         self.edit_button.style().polish(self.edit_button)
         self.history_panel.set_editing(editing)
+        self._show_study()
         self._show_history()
         self._show_note_nav()
 
@@ -2199,6 +2248,40 @@ class ReaderScreen(QWidget):
             return self._on_selection(lambda e, ids: e.toggle_highlight(ids, colour))
         return self._on_selection(lambda e, ids: e.set_highlight(ids, colour))
 
+    def _typing(self) -> InlineEditor | None:
+        """The text editor, while typing in a row of the note being edited."""
+        view = self.note_view
+        editor = view.editor
+        if editor is not None and view.editing_row is not None and editor.node_id is not None:
+            return editor
+        return None
+
+    def hidden_state(self) -> bool | None:
+        """The eye toggle's state (task 6.17): whether the highlight at the cursor (or every
+        highlight of the selected rows) is hidden in study mode; None if there is none."""
+        editor = self._editor
+        if editor is None:
+            return None
+        typing = self._typing()
+        if typing is not None:
+            return typing.hidden_state()
+        return toolbar_choices.rows_hidden_state(editor.tree, self.selected_ids())
+
+    def toggle_hidden(self, ids: Collection[int] | None = None) -> bool:
+        """The eye toggle: hide the highlight at the cursor in study mode, or show it
+        again; with no typing, every highlight of ``ids`` (default: the selected rows).
+        One undo step, the focus kept on the note."""
+        if self._editor is None or popup_open(self):
+            return False
+        typing = self._typing()
+        if typing is not None and ids is None:
+            return typing.toggle_hidden()
+        if ids is not None:
+            done = self._editor.toggle_hidden(ids)
+            self._return_focus_to_note()
+            return done
+        return self._on_selection(lambda e, chosen: e.toggle_hidden(chosen))
+
     @Slot()
     def _highlight_key(self) -> None:
         if self.isVisible() and not self.pdf_pane.has_focus_inside():
@@ -2405,6 +2488,86 @@ class ReaderScreen(QWidget):
         else:
             view.setFocus(Qt.FocusReason.OtherFocusReason)
 
+    # Study mode (task 6.17)
+
+    @property
+    def studying(self) -> bool:
+        return self.note_view.study is not None
+
+    def _can_study(self) -> bool:
+        return (
+            self._note is not None
+            and self._editor is None
+            and self.effective_pdf_mode() is not PdfMode.PDF
+            and bool(self.note_view.study_keys())
+        )
+
+    def set_study_mode(self, on: bool) -> bool:
+        """The Study toggle: cover the hidden highlights to fill them in, or show them as
+        ordinary highlights again. The keyboard goes to the first covered blank from the
+        row in use, or stays on the note. False if study mode cannot start."""
+        if popup_open(self) or (on and not self._can_study()):
+            self._show_study()
+            return False
+        if on != self.studying:
+            self.note_view.set_study(StudySession() if on else None)
+            self.refresh_search()
+        self._show_study()
+        if not on or not self._focus_first_blank():
+            self._focus_note()
+        return True
+
+    def _focus_first_blank(self) -> bool:
+        key = self.note_view.first_covered_blank()
+        if key is None:
+            key = next((k for k in self.note_view.study_keys() if self._covered(k)), None)
+        return key is not None and self.note_view.focus_blank(key)
+
+    def _covered(self, key: BlankKey) -> bool:
+        session = self.note_view.study
+        return session is not None and session.state(key).covered
+
+    def reset_study(self) -> bool:
+        """Reset: every blank covered again, every attempt forgotten."""
+        session = self.note_view.study
+        if session is None or popup_open(self):
+            return False
+        session.reset()
+        self.note_view.repaint_study()
+        if not self._focus_first_blank():
+            self._focus_note()
+        return True
+
+    def reveal_all_blanks(self) -> bool:
+        """Reveal all: every covered blank shows its answer (answered ones stay so)."""
+        session = self.note_view.study
+        if session is None or popup_open(self):
+            return False
+        session.reveal_all(self.note_view.study_keys())
+        self.note_view.repaint_study()
+        self._focus_note()
+        return True
+
+    @Slot()
+    def _show_study(self) -> None:
+        on = self.studying
+        reading = self._editor is None and self._note is not None
+        self.study_button.setVisible(reading)
+        self.study_button.setEnabled(on or self._can_study())
+        self.study_button.setChecked(on)
+        self.study_button.setToolTip(STUDY_TIP if on or self._can_study() else NO_BLANKS_TIP)
+        for widget in (self.reset_study_button, self.reveal_all_button, self.study_count):
+            widget.setVisible(on and reading)
+        session = self.note_view.study
+        if session is not None:
+            keys = self.note_view.study_keys()
+            text = study_count_text(session.correct(keys), len(keys))
+            self.study_count.setText(text)
+            # The header never squeezes it (the style sheet's font, once polished).
+            self.study_count.ensurePolished()
+            width = self.study_count.fontMetrics().horizontalAdvance(text)
+            self.study_count.setMinimumWidth(width + 6)
+
     # Version history (task 6.1)
 
     def is_history_open(self) -> bool:
@@ -2439,6 +2602,7 @@ class ReaderScreen(QWidget):
         if self._viewing is None:
             self.save_view_state()  # the note's own place, before the version replaces it
         self._viewing = version_id
+        self.note_view.set_study(None)
         self._forest = self._repo.version_tree(version_id).to_forest()
         self.note_view.preset_hoist(None)  # a version shows whole
         self.hoist_bar.set_path("", [])

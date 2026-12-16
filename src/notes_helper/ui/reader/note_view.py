@@ -60,6 +60,15 @@ the editor never need to know. If a redraw no longer has the hoisted node (delet
 cancelled), the page falls back to its nearest ancestor still there, and says so with
 ``hoist_changed``. Escape steps out one level once nothing else uses it: after typing
 stops and the selection is cleared. A row's context menu hoists it (``hoist_requested``).
+
+Study mode (task 6.17, ``set_study``): each hidden highlight is a blank, drawn covered,
+right, wrong or revealed as the ``StudySession`` says (``core.study.display``). One
+``BlankEditor`` sits over the covered blank being answered, and the block grows as it is
+typed in; a click on a covered blank, or Tab from a row, puts it there. The eye at a
+block's end shows the answer under the pointer, and a click on it reveals the blank.
+After a check the next covered blank shown takes the keyboard; past the last one the
+focus stays on the row. Tab and Shift+Tab go from blank to blank; blanks in collapsed
+sections are skipped.
 """
 
 from __future__ import annotations
@@ -93,6 +102,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from notes_helper.core import marks
 from notes_helper.core.hoist import branch_forest, fallback, find, path_to
 from notes_helper.core.model import NodeType, TreeNode
 from notes_helper.core.outline import (
@@ -104,9 +114,11 @@ from notes_helper.core.outline import (
 from notes_helper.core.pill import shows_as_pill
 from notes_helper.core.search import Match
 from notes_helper.core.selection import Selection
-from notes_helper.core.toolbar import DropPlace
+from notes_helper.core.study import Blank, BlankKey, StudySession, blanks, display, note_blanks
+from notes_helper.core.toolbar import HIDE_LABEL, SHOW_LABEL, DropPlace
 from notes_helper.ui.editor.cell_editor import CellEditor, CellHost
 from notes_helper.ui.editor.inline_editor import InlineEditor
+from notes_helper.ui.reader.blank_editor import BlankEditor
 from notes_helper.ui.reader.node_row import (
     GUTTER,
     INDENT_STEP,
@@ -120,6 +132,7 @@ from notes_helper.ui.reader.node_row import (
 from notes_helper.ui.reader.note_nav import NoteNav
 from notes_helper.ui.reader.table_row import TableRow
 from notes_helper.ui.theme import current_tokens
+from notes_helper.ui.themed import set_icon
 
 FOCUS_ON_TEXT: Final = "Focus on section"  # focus mode (task 6.2: hoisting in the code)
 STEP_OUT_TEXT: Final = "Step out one level"
@@ -262,6 +275,9 @@ class NoteView(QScrollArea):
     tree_shown = Signal()  # ``set_note`` showed a forest: opened, redrawn, edited (6.3)
     # Line ids and True (pill), False (plain text) or None (automatic): asked by a menu.
     pill_requested = Signal(object, object)
+    study_changed = Signal()  # study mode: a blank was answered or revealed (task 6.17)
+    # The eye toggle in a row menu (task 6.17): line ids, or None for the text being typed.
+    hide_requested = Signal(object)
 
     def __init__(self, parent: QWidget | None = None) -> None:
         super().__init__(parent)
@@ -334,6 +350,8 @@ class NoteView(QScrollArea):
         self.note_nav = NoteNav(self)
         self.note_nav.hide()
         self._nav_allowed = True  # False while the reader shows a version
+        self._study: StudySession | None = None  # study mode (task 6.17)
+        self._blank_editor = BlankEditor(self, self)
         self.set_note([], set(), text_size=16, show_pages=False)
 
     # Building
@@ -355,6 +373,7 @@ class NoteView(QScrollArea):
         hoist_changed = self._follow_hoist()
         self._end_drag()
         self._release_editor()
+        self._release_blank()
         self._rows, self._by_id, self._cards, self._parent_of = [], {}, {}, {}
         self._set_current(None)
         self._framed = None
@@ -429,6 +448,8 @@ class NoteView(QScrollArea):
             card = self._cards.get(node_id)
             if card is not None:
                 card.hide()
+        for row in self._rows:
+            self._paint_row_study(row)
         self._paint_matches()
         self._paint_selection()
         self._marked = set()
@@ -773,7 +794,42 @@ class NoteView(QScrollArea):
                 auto.triggered.connect(lambda: self.pill_requested.emit(ids, None))
         if self._editing and isinstance(row, TableRow):
             self._table_actions(menu, row)
+        if self._editing and not isinstance(row, (TableRow, ImageRow)):
+            self._hide_action(menu, row)
         return menu
+
+    def _hide_action(self, menu: QMenu, row: NodeRow) -> None:
+        """Edit mode, on a highlight (task 6.17): hide it in study mode, or show it. While
+        typing in the row it acts on the highlight at the cursor, else on the highlights
+        of the selected rows (or of this row)."""
+        editor = self._editor
+        typing = editor is not None and self._editor_row is row and row.editor_active
+        ids: tuple[int, ...] | None = None
+        if typing and editor is not None:
+            state = editor.hidden_state()
+        else:
+            chosen = self.selected_ids if row.node_id in self._selection else ()
+            ids = chosen or (row.node_id,)
+            known = [
+                marks.hidden_state(r.marks, len(r.text), 0, len(r.text))
+                for r in (self._by_id[i] for i in ids if i in self._by_id)
+                if r.item.node.type is not NodeType.IMAGE
+            ]
+            states = [k for k in known if k is not None]
+            state = all(states) if states else None
+        if state is None:
+            return
+        menu.addSeparator()
+        action = menu.addAction(SHOW_LABEL if state else HIDE_LABEL)
+        action.setObjectName("toggleHidden")
+        set_icon(action, "eye" if state else "eye_off", "text")
+        action.triggered.connect(lambda: self.hide_requested.emit(ids))
+
+    def _text_menu(self, menu: QMenu) -> None:
+        """The text editor's own menu (cut, copy, paste) gets the eye toggle."""
+        row = self._editor_row
+        if row is not None and self._editing and not isinstance(row, (TableRow, ImageRow)):
+            self._hide_action(menu, row)
 
     def _table_actions(self, menu: QMenu, row: TableRow) -> None:
         """Edit mode: a table's rows, columns and header row, around the cell being (or
@@ -1107,6 +1163,7 @@ class NoteView(QScrollArea):
         else:
             if self._text_editor is None:
                 self._text_editor = InlineEditor(host)
+                self._text_editor.extend_menu = self._text_menu
             editor = self._text_editor
         if self._editor is not None and self._editor is not editor:
             self._editor.finish()
@@ -1445,10 +1502,189 @@ class NoteView(QScrollArea):
         self._paint_matches()
         self._peek_at(match.node_id)
         self._settle()
-        rect = row.span_rect(match.start, match.length)
+        rect = row.span_rect(row.text_place(match.start), match.length)
         y = self.row_y(row) + (round(rect.center().y()) if not rect.isNull() else 0)
         self.ensureVisible(0, y, 0, max(self.viewport().height() // 3, 24))
         return True
+
+    # Study mode (task 6.17)
+
+    @property
+    def study(self) -> StudySession | None:
+        return self._study
+
+    @property
+    def blank_editor(self) -> BlankEditor:
+        return self._blank_editor
+
+    def set_study(self, session: StudySession | None) -> None:
+        """Study mode on with ``session`` (what happened to each blank), or off (None)."""
+        self._release_blank()
+        self._study = session
+        if self._built:
+            self._paint_study()
+        self.study_changed.emit()
+
+    def repaint_study(self) -> None:
+        """Draw every blank again, after the session changed (Reset, Reveal all)."""
+        self._release_blank()
+        if self._built:
+            self._paint_study()
+        self.study_changed.emit()
+
+    def study_keys(self) -> list[BlankKey]:
+        """Every blank of the whole note, in reading order."""
+        return note_blanks(self._forest)
+
+    @staticmethod
+    def _row_blanks(row: NodeRow) -> list[Blank]:
+        if isinstance(row, (TableRow, ImageRow)) or not row.marks:
+            return []
+        return blanks(row.text, row.marks)
+
+    def _paint_row_study(self, row: NodeRow) -> None:
+        session = self._study
+        spans = self._row_blanks(row) if session is not None else []
+        if session is None or not spans:
+            row.set_study(None)
+            return
+        states = [session.state((row.node_id, b.start)) for b in spans]
+        row.set_study(display(row.text, spans, states))
+
+    def _paint_study(self) -> None:
+        for row in self._rows:
+            self._paint_row_study(row)
+        self._settle()
+
+    def _release_blank(self) -> None:
+        self._blank_editor.finish(self)
+
+    def _shown_blanks(self) -> list[tuple[NodeRow, int, BlankKey]]:
+        """The blanks in rows shown, in reading order: (row, index in the row, key)."""
+        return [
+            (row, index, (row.node_id, blank.start))
+            for row in self.visible_rows()
+            for index, blank in enumerate(self._row_blanks(row))
+        ]
+
+    def _covered(self, key: BlankKey) -> bool:
+        return self._study is not None and self._study.state(key).covered
+
+    def focus_blank(self, key: BlankKey) -> bool:
+        """Put the blank editor over covered blank ``key`` and the keyboard in it. False if
+        it is not a covered blank shown."""
+        session = self._study
+        if session is None or not self._covered(key):
+            return False
+        for row, index, found in self._shown_blanks():
+            if found == key:
+                self._set_current(row)
+                self.ensureWidgetVisible(row, 0, 48)
+                self._blank_editor.start(row, index, key, session.state(key).typed)
+                return True
+        return False
+
+    def _covered_after(self, key: BlankKey, *, forward: bool) -> BlankKey | None:
+        keys = [k for _, _, k in self._shown_blanks()]
+        if key not in keys:
+            return None
+        at = keys.index(key)
+        later = keys[at + 1 :] if forward else list(reversed(keys[:at]))
+        return next((k for k in later if self._covered(k)), None)
+
+    def _covered_from_row(self, row: NodeRow, *, forward: bool) -> BlankKey | None:
+        """Tab from a row: the first covered blank in it or after it (Shift+Tab: the last
+        before it)."""
+        shown = self.visible_rows()
+        if row not in shown:
+            return None
+        at = shown.index(row)
+        rows = shown[at:] if forward else list(reversed(shown[:at]))
+        for other in rows:
+            keys = [(other.node_id, b.start) for b in self._row_blanks(other)]
+            for key in keys if forward else reversed(keys):
+                if self._covered(key):
+                    return key
+        return None
+
+    def first_covered_blank(self) -> BlankKey | None:
+        """The first covered blank from the row in use (or the top of the page in view)."""
+        row = self.current_row if self.current_row in self.visible_rows() else None
+        row = row or self.row_at_top()
+        return self._covered_from_row(row, forward=True) if row is not None else None
+
+    def _answered(self, key: BlankKey, *, move: bool) -> None:
+        """A blank was checked (``move``: on to the next covered one) or revealed."""
+        row = self._by_id.get(key[0])
+        self._release_blank()
+        if row is not None:
+            self._paint_row_study(row)
+            self._settle()
+        self.study_changed.emit()
+        following = self._covered_after(key, forward=True) if move else None
+        if following is not None and self.focus_blank(following):
+            return
+        if row is not None:
+            self.focus_row(row)
+
+    # BlankHost
+
+    def blank_typed(self, key: BlankKey, text: str) -> None:
+        """The block grows (or shrinks) with what is typed, so all of it shows."""
+        row = self._by_id.get(key[0])
+        if self._study is None or row is None:
+            return
+        self._study.type(key, text)
+        self._paint_row_study(row)  # the editor follows the block (``NodeRow.place_blank``)
+
+    def blank_checked(self, key: BlankKey, text: str) -> None:
+        """Enter in a blank: right or wrong, then on to the next covered blank. Enter with
+        nothing typed only reveals the answer."""
+        session, row = self._study, self._by_id.get(key[0])
+        if session is None or row is None:
+            return
+        answer = row.text[key[1] : next(b.end for b in self._row_blanks(row) if b.start == key[1])]
+        if text.strip():
+            session.check(key, text, answer)
+        else:
+            session.reveal(key)
+        self._answered(key, move=True)
+
+    def blank_revealed(self, key: BlankKey) -> None:
+        if self._study is not None:
+            self._study.reveal(key)
+            self._answered(key, move=False)
+
+    def blank_tab(self, key: BlankKey, *, forward: bool) -> bool:
+        """Tab or Shift+Tab in a blank: to the next or previous covered blank shown. At
+        either end the editor stays where it is."""
+        target = self._covered_after(key, forward=forward)
+        return target is not None and self.focus_blank(target)
+
+    def blank_peeked(self, row: NodeRow, focus_before: QWidget | None) -> None:
+        """Peeking moves no focus: back into the blank being typed, or to the row or
+        widget that had it (else it stays on the row pressed)."""
+        key = self._blank_editor.key
+        if focus_before is self._blank_editor and key is not None:
+            self.focus_blank(key)
+        elif focus_before is not None and focus_before.isVisible():
+            focus_before.setFocus(Qt.FocusReason.OtherFocusReason)
+
+    def blank_clicked(self, row: NodeRow, blank: int) -> None:
+        spans = self._row_blanks(row)
+        if 0 <= blank < len(spans):
+            self.focus_blank((row.node_id, spans[blank].start))
+
+    def focusNextPrevChild(self, next: bool) -> bool:  # noqa: N802 (Qt name)
+        """Study mode: Tab from a row goes to the next covered blank (Shift+Tab, the one
+        before), if there is one; otherwise as usual."""
+        if self._study is not None:
+            focus = QApplication.focusWidget()
+            if isinstance(focus, NodeRow) and focus in self._rows:
+                target = self._covered_from_row(focus, forward=next)
+                if target is not None and self.focus_blank(target):
+                    return True
+        return super().focusNextPrevChild(next)
 
     # RowHost
 

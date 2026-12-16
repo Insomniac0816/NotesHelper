@@ -28,7 +28,7 @@ v1.0.0 (sections 0-5) is done and released; its task list is in Git history.
 - [ ] 6.13 Paste a picture into the selected block.
 - [x] 6.14 PDF pane mouse scrolling.
 - [x] 6.16 Highlights.
-- [ ] 6.17 Study mode (hidden highlights).
+- [x] 6.17 Study mode (hidden highlights).
 - [ ] 6.15 v1.1 Settings updates.
 
 ## Later

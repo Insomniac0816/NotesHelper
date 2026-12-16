@@ -19,12 +19,12 @@ again after a redraw.
 
 from __future__ import annotations
 
-from collections.abc import Callable, Sequence
+from collections.abc import Sequence
 from typing import Protocol, cast
 
 from PySide6.QtCore import QMimeData, Qt
-from PySide6.QtGui import QColor, QContextMenuEvent, QFont, QKeyEvent, QTextCursor
-from PySide6.QtWidgets import QMenu, QWidget
+from PySide6.QtGui import QColor, QFont, QKeyEvent, QTextCursor
+from PySide6.QtWidgets import QWidget
 
 from notes_helper.core.marks import Marks
 from notes_helper.core.table import clean_cell
@@ -63,8 +63,7 @@ class CellEditor(InlineEditor):
         self._column = 0
         self._offset = 0  # where the cell starts in the table's cell text
         self.setTabChangesFocus(False)  # Tab moves between cells
-        # Adds the table's rows and columns actions to the context menu (``NoteView``).
-        self.extend_menu: Callable[[QMenu], None] | None = None
+        # ``extend_menu`` adds the table's rows and columns actions (``NoteView``).
 
     def set_host(self, host: EditorHost) -> None:
         """Report to ``host`` from now on: a ``CellHost``."""
@@ -149,15 +148,6 @@ class CellEditor(InlineEditor):
             host.stop_editing()
             return True
         return False
-
-    def contextMenuEvent(self, event: QContextMenuEvent) -> None:  # noqa: N802 (Qt name)
-        """One menu: the text box's actions, then the table's."""
-        menu = self.createStandardContextMenu(event.pos())
-        if self.extend_menu is not None:
-            self.extend_menu(menu)
-        menu.exec(event.globalPos())
-        menu.deleteLater()
-        event.accept()
 
     def canInsertFromMimeData(self, source: QMimeData) -> bool:  # noqa: N802 (Qt name)
         return source.hasText()

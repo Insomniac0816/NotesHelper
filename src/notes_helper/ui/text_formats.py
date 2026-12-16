@@ -10,6 +10,9 @@ back from its document without guessing from fonts.
 Qt counts text in UTF-16 units and Python in code points; the two differ after a
 character outside the Basic Multilingual Plane (most emoji). ``to_qt`` and ``from_qt``
 convert, so marks stay right in such text.
+
+In study mode (task 6.17) a row draws ``core.study.display``'s text: ``study_ranges``
+gives its look, the marks moved along with the text and each blank's own look.
 """
 
 from __future__ import annotations
@@ -38,6 +41,7 @@ from notes_helper.core.marks import (
     highlight_of,
     runs,
 )
+from notes_helper.core.study import Display, Piece, Result
 from notes_helper.ui.theme import current_tokens
 
 FORMATS_PROPERTY: Final = int(QTextFormat.Property.UserProperty) + 64
@@ -126,3 +130,43 @@ def read_marks(document: QTextDocument) -> Marks:
             it += 1
         block = block.next()
     return from_formats(sets[: len(text)])
+
+
+def _study_look(piece: Piece, result: Result, colour: Format | None) -> QTextCharFormat:
+    tokens = current_tokens()
+    look = QTextCharFormat()
+    if piece is Piece.ATTEMPT:
+        look.setFontStrikeOut(True)
+        look.setForeground(QColor(tokens.text_muted))
+        return look
+    if result is Result.RIGHT:
+        look.setBackground(QColor(tokens.study_right))
+    elif result is Result.WRONG:
+        look.setBackground(QColor(tokens.study_wrong))
+    elif colour is not None:  # covered, or revealed without an answer
+        look.setBackground(QColor(getattr(tokens, colour.value)))
+    look.setForeground(QColor(tokens.text))
+    return look
+
+
+def study_ranges(text: str, marks: Iterable[Mark], shown: Display) -> list[QTextLayout.FormatRange]:
+    """The look of ``shown`` (study mode's version of ``text``) for a ``QTextLayout``:
+    the text's own formats where it is unchanged, each blank's look over its pieces."""
+    ranges = []
+
+    def add(start: int, end: int, look: QTextCharFormat) -> None:
+        span = QTextLayout.FormatRange()
+        span.start = to_qt(shown.text, start)
+        span.length = to_qt(shown.text, end) - span.start
+        span.format = look
+        ranges.append(span)
+
+    at = 0
+    for part, formats in runs(text, marks):
+        if formats and Format.HIDDEN not in formats:  # hidden text is in a blank
+            start = shown.place(at)
+            add(start, start + len(part), char_format(formats))
+        at += len(part)
+    for piece in shown.spans:
+        add(piece.start, piece.end, _study_look(piece.piece, piece.result, piece.colour))
+    return ranges

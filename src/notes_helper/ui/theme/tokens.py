@@ -47,6 +47,9 @@ class ThemeTokens:
     highlight_blue: str
     highlight_pink: str
     highlight_orange: str
+    # Study mode (task 6.17): behind a revealed blank answered right, or wrong.
+    study_right: str
+    study_wrong: str
     scrim: str  # dims the window behind a pop-up
     scrim_opacity: float  # 0..1, how strongly ``scrim`` covers the window
 
@@ -99,6 +102,8 @@ DARK = ThemeTokens(
     highlight_blue="#1d5577",
     highlight_pink="#6a2a52",
     highlight_orange="#74401a",
+    study_right="#1f6b45",
+    study_wrong="#7a2a2a",
     scrim="#000000",
     scrim_opacity=0.5,
 )
@@ -134,6 +139,8 @@ LIGHT = ThemeTokens(
     highlight_blue="#a9d1ff",
     highlight_pink="#ffc4e1",
     highlight_orange="#ffcf99",
+    study_right="#a8e6bf",
+    study_wrong="#ffc2c2",
     scrim="#0b0e12",
     scrim_opacity=0.35,
 )

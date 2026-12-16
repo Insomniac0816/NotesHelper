@@ -17,17 +17,20 @@ italic, code or formula on or off over the selection, as one undo step of the no
 (``EditorHost.marks_changed``). With nothing selected it sets the format of what is typed
 next, as word processors do. Typed text takes the format of the text before it; each
 keystroke reports the text with its marks. A picture's caption stays plain text.
-``highlight`` does the same for a highlight colour (task 6.16).
+``highlight`` does the same for a highlight colour (task 6.16), and ``toggle_hidden``
+hides the highlight the cursor is in from study mode, or shows it again (task 6.17).
+Its context menu holds the text box's own actions, then what ``extend_menu`` adds.
 """
 
 from __future__ import annotations
 
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from typing import Final, Protocol
 
 from PySide6.QtCore import QEvent, QMimeData, QPoint, QRect, Qt
 from PySide6.QtGui import (
     QColor,
+    QContextMenuEvent,
     QFocusEvent,
     QFont,
     QImage,
@@ -37,20 +40,22 @@ from PySide6.QtGui import (
     QTextCursor,
     QTextOption,
 )
-from PySide6.QtWidgets import QFrame, QTextEdit, QWidget
+from PySide6.QtWidgets import QFrame, QMenu, QTextEdit, QWidget
 
 from notes_helper.core.editing import is_multiline, pasted_lines
 from notes_helper.core.marks import (
     HIGHLIGHTS,
     Format,
     Marks,
+    hidden_state,
     highlight_of,
     highlighted,
     set_highlight,
     toggle,
+    toggle_hidden,
     with_format,
 )
-from notes_helper.core.toolbar import FORMATS, HIGHLIGHT_LABEL
+from notes_helper.core.toolbar import FORMATS, HIDE_LABEL, HIGHLIGHT_LABEL, SHOW_LABEL
 from notes_helper.ui.shortcuts import matches
 from notes_helper.ui.text_formats import (
     char_format,
@@ -127,6 +132,8 @@ class InlineEditor(QTextEdit):
         self.viewport().setContentsMargins(0, 0, 0, 0)
         self.document().setDocumentMargin(0)
         self.textChanged.connect(self._on_text_changed)
+        # Adds the row's actions to the context menu (``NoteView``).
+        self.extend_menu: Callable[[QMenu], None] | None = None
         self.hide()
 
     def set_host(self, host: EditorHost) -> None:
@@ -257,7 +264,7 @@ class InlineEditor(QTextEdit):
             now = formats_of(self.currentCharFormat())
             if toggle_ and highlight_of(now) is not None:
                 colour = None
-            plain = now - set(HIGHLIGHTS)
+            plain = now - set(HIGHLIGHTS) - ({Format.HIDDEN} if colour is None else set())
             self.setCurrentCharFormat(char_format(plain | {colour} if colour else plain))
             return True
         start = from_qt(text, cursor.selectionStart())
@@ -270,6 +277,43 @@ class InlineEditor(QTextEdit):
         self.set_text(text, marks)
         self._host.marks_changed(node_id, marks, HIGHLIGHT_LABEL)
         return True
+
+    def _hide_range(self) -> tuple[str, int, int]:
+        cursor = self.textCursor()
+        text = self.toPlainText()
+        return text, from_qt(text, cursor.selectionStart()), from_qt(text, cursor.selectionEnd())
+
+    def hidden_state(self) -> bool | None:
+        """Whether the highlight the cursor is in (or the selection touches) is hidden in
+        study mode; None if there is none, or this is a caption."""
+        if self._node_id is None or not self._formatting:
+            return None
+        text, start, end = self._hide_range()
+        return hidden_state(self.marks, len(text), start, end)
+
+    def toggle_hidden(self) -> bool:
+        """The eye toggle: hide that highlight in study mode, or show it again, as one undo
+        step. False if there is no highlight there."""
+        node_id = self._node_id
+        state = self.hidden_state()
+        if node_id is None or state is None:
+            return False
+        text, start, end = self._hide_range()
+        marks = toggle_hidden(self.marks, len(text), start, end)
+        if marks == self.marks:
+            return False
+        self.set_text(text, marks)  # the cursor and selection stay
+        self._host.marks_changed(node_id, marks, SHOW_LABEL if state else HIDE_LABEL)
+        return True
+
+    def contextMenuEvent(self, event: QContextMenuEvent) -> None:  # noqa: N802 (Qt name)
+        """One menu: the text box's actions, then the row's."""
+        menu = self.createStandardContextMenu(event.pos())
+        if self.extend_menu is not None:
+            self.extend_menu(menu)
+        menu.exec(event.globalPos())
+        menu.deleteLater()
+        event.accept()
 
     def finish(self) -> None:
         """Stop editing: the editor hides and forgets its node."""

@@ -79,6 +79,9 @@ HIGHLIGHT_COLOURS: Final[tuple[tuple[Format, str], ...]] = (
     (Format.HIGHLIGHT_ORANGE, "Orange"),
 )
 HIGHLIGHT_LABEL: Final = "Highlight"
+# The eye toggle (task 6.17): what it does now, as its tooltip, menu text and undo label.
+HIDE_LABEL: Final = "Hide in study mode"
+SHOW_LABEL: Final = "Show in study mode"
 SIZE_SCALE: Final[dict[str, float]] = {"small": 0.85, "large": 1.25, "huge": 1.6}
 COLOURS: Final[tuple[tuple[str, str], ...]] = (
     ("white", "White"),
@@ -184,6 +187,35 @@ def toggle_highlight(tree: Tree, ids: Collection[int], colour: Format) -> list[C
     chosen = _text_rows(tree, ids)
     on = not all(marks.highlighted(tree[i].marks, 0, len(tree[i].content)) for i in chosen)
     return set_highlight(tree, chosen, colour if on else None)
+
+
+def rows_hidden_state(tree: Tree, ids: Collection[int]) -> bool | None:
+    """The eye toggle on selected rows: True if every highlight in their text is hidden,
+    False if one is shown, None if they have no highlight."""
+    states = [
+        marks.hidden_state(tree[i].marks, len(tree[i].content), 0, len(tree[i].content))
+        for i in _text_rows(tree, ids)
+    ]
+    known = [s for s in states if s is not None]
+    return all(known) if known else None
+
+
+def toggle_hidden(tree: Tree, ids: Collection[int]) -> tuple[list[Command], str]:
+    """The eye toggle on selected rows: show every highlight in their text if all are
+    hidden, else hide them all. The commands and their undo label."""
+    state = rows_hidden_state(tree, ids)
+    if state is None:
+        return [], HIDE_LABEL
+    label = SHOW_LABEL if state else HIDE_LABEL
+    commands: list[Command] = []
+    for i in _text_rows(tree, ids):
+        node = tree[i]
+        size = len(node.content)
+        if marks.hidden_state(node.marks, size, 0, size) is not state:
+            continue  # no highlight, or already as wanted
+        new = marks.toggle_hidden(node.marks, size, 0, size)
+        commands.append(SetMarks(i, new, label=label))
+    return commands, label
 
 
 def indent(tree: Tree, ids: Collection[int]) -> list[Command]:

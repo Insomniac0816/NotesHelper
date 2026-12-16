@@ -54,17 +54,20 @@ from PySide6.QtGui import (
     QPaintEvent,
     QPen,
     QPixmap,
+    QResizeEvent,
     QTextCharFormat,
     QTextLayout,
     QTextOption,
 )
-from PySide6.QtWidgets import QApplication, QSizePolicy, QWidget
+from PySide6.QtWidgets import QApplication, QSizePolicy, QToolTip, QWidget
 
 from notes_helper.core.marks import Marks
 from notes_helper.core.model import Node, TreeNode
+from notes_helper.core.study import Display, Piece, blanks
 from notes_helper.core.toolbar import size_scale
+from notes_helper.ui.icons import icon
 from notes_helper.ui.shortcuts import keys, tip_keys
-from notes_helper.ui.text_formats import format_ranges
+from notes_helper.ui.text_formats import format_ranges, study_ranges, to_qt
 from notes_helper.ui.theme import ThemeTokens, current_tokens
 
 GUTTER: Final = 18  # room left of the text for the chevron
@@ -195,6 +198,16 @@ class RowHost(Protocol):
     def cancel_drag(self) -> bool:
         """Escape: stop the drag with no change. False if there was no drag."""
 
+    def blank_clicked(self, row: NodeRow, blank: int) -> None:
+        """Study mode: a click on covered blank ``blank`` (an index into the row's)."""
+
+    def blank_peeked(self, row: NodeRow, focus_before: QWidget | None) -> None:
+        """Study mode: an eye of ``row`` was pressed to peek at its answer. Give the focus
+        back to ``focus_before``, where it was as the pointer got there."""
+
+
+PEEK_TIP = "Hold to see the answer"
+
 
 def handle_tip() -> str:
     """The drag handle's tooltip, naming the keys that move a node without the mouse."""
@@ -244,8 +257,12 @@ class NodeRow(QWidget):
         self._hover = False
         self._press_at: QPointF | None = None  # where the drag handle was pressed
         self._dragging = False  # moved past the drag distance since
+        self._peeking: int | None = None  # study mode: the blank whose eye is held down
+        self._focus_before: QWidget | None = None  # the focus as the pointer got to an eye
         self._highlights: list[tuple[int, int]] = []  # (start, length) in the text
         self._current_highlight: int | None = None  # index into _highlights
+        self._study: Display | None = None  # study mode's text (task 6.17)
+        self.blank_widget: QWidget | None = None  # the blank editor, while it sits here
         self._font = QFont(self.font())
         self._default_families = self._font.families() or [self._font.family()]
         if font_family is not None:
@@ -284,6 +301,81 @@ class NodeRow(QWidget):
     def marks(self) -> Marks:
         """The text's bold, italic, code and formula spans (task 6.4)."""
         return self._item.node.marks
+
+    @property
+    def study(self) -> Display | None:
+        """Study mode (task 6.17): what the row draws in place of its text."""
+        return self._study
+
+    def set_study(self, shown: Display | None) -> None:
+        """Draw ``shown`` (study mode) in place of the text; None: the text again."""
+        if shown == self._study:
+            return
+        self._study = shown
+        self._forget_layout()
+        self._update_accessible()
+        self.updateGeometry()
+        self.update()
+        self.place_blank()
+
+    @property
+    def shown_text(self) -> str:
+        """The text as drawn: study mode's, with its blanks, or the node's."""
+        return self._study.text if self._study is not None else self.text
+
+    def text_place(self, index: int) -> int:
+        """A place in the text as a place in what is drawn (they differ in study mode)."""
+        return self._study.place(index) if self._study is not None else index
+
+    def _piece_rect(self, blank: int, piece: Piece) -> QRectF:
+        shown = self._study
+        span = shown.piece(blank, piece) if shown is not None else None
+        if shown is None or span is None:
+            return QRectF()
+        start = to_qt(shown.text, span.start)
+        return self.span_rect(start, to_qt(shown.text, span.end) - start)
+
+    def cover_rect(self, blank: int) -> QRectF:
+        """Study mode: where covered blank ``blank``'s typing area is drawn (null if it
+        is not covered)."""
+        return self._piece_rect(blank, Piece.COVER)
+
+    def peek_rect(self, blank: int) -> QRectF:
+        """Study mode: where covered blank ``blank``'s eye is drawn (null if none)."""
+        return self._piece_rect(blank, Piece.PEEK)
+
+    def _blank_under(self, point: QPointF, piece: Piece) -> int | None:
+        shown = self._study
+        if shown is None:
+            return None
+        for span in shown.spans:
+            if span.piece is piece and self._piece_rect(span.blank, piece).contains(point):
+                return span.blank
+        return None
+
+    def blank_at(self, point: QPointF) -> int | None:
+        """Study mode: the covered blank whose typing area is under ``point``, if any."""
+        return self._blank_under(point, Piece.COVER)
+
+    def peek_at(self, point: QPointF) -> int | None:
+        """Study mode: the covered blank whose eye is under ``point``, if any."""
+        return self._blank_under(point, Piece.PEEK)
+
+    def answer(self, blank: int) -> str:
+        """The hidden text of blank ``blank``."""
+        found = blanks(self.text, self.marks)
+        return self.text[found[blank].start : found[blank].end] if blank < len(found) else ""
+
+    def place_blank(self) -> None:
+        """Keep the blank editor over its covered blank as the row is laid out again."""
+        widget = self.blank_widget
+        place = getattr(widget, "place", None)
+        if widget is not None and widget.parentWidget() is self and callable(place):
+            place()
+
+    def resizeEvent(self, event: QResizeEvent) -> None:  # noqa: N802 (Qt name)
+        super().resizeEvent(event)
+        self.place_blank()
 
     @property
     def has_children(self) -> bool:
@@ -489,7 +581,9 @@ class NodeRow(QWidget):
         self._heights = {}
 
     def _update_accessible(self) -> None:
-        self.setAccessibleName(self.text or self._kind.value)
+        # In study mode a covered blank is read as "blank", never as its answer.
+        name = self._study.spoken() if self._study is not None else self.text
+        self.setAccessibleName(name or self._kind.value)
         parts = []
         if self._collapsed:
             parts.append(f"collapsed, {self._hidden_count} hidden")
@@ -578,14 +672,20 @@ class NodeRow(QWidget):
         key = round(width)
         if self._layout_cache is not None and self._layout_cache[0] == key:
             return self._layout_cache[1], self._layout_cache[2]
-        text = layout_text(self.text)
+        text = layout_text(self.shown_text)
         badge = self.badge()
         full = f"{text}  {badge}" if badge and text else (badge or text)
         layout = QTextLayout(full, self._font)
         option = QTextOption()
         option.setWrapMode(QTextOption.WrapMode.WrapAtWordBoundaryOrAnywhere)
         layout.setTextOption(option)
-        formats = format_ranges(self.text, self.marks)  # layout_text keeps every place
+        # layout_text keeps every place
+        shown = self._study
+        formats = (
+            study_ranges(self.text, self.marks, shown)
+            if shown is not None
+            else format_ranges(self.text, self.marks)
+        )
         if badge:
             muted = QTextCharFormat()
             muted.setForeground(QColor(current_tokens().text_muted))
@@ -853,6 +953,24 @@ class NodeRow(QWidget):
             return  # the inline editor shows the text
         painter.setPen(self._text_colour())
         layout.draw(painter, QPointF(left, top), self._highlight_ranges())
+        if self._study is not None:
+            self._paint_peeks(painter)
+
+    def _paint_peeks(self, painter: QPainter) -> None:
+        """Study mode: an eye at the end of each covered block."""
+        shown = self._study
+        if shown is None:
+            return
+        colour = current_tokens().text
+        for span in shown.spans:
+            if span.piece is not Piece.PEEK:
+                continue
+            rect = self.peek_rect(span.blank)
+            size = max(min(round(rect.height()) - 4, 18), 10)
+            pixmap = icon("eye", colour, size).pixmap(size, size)
+            x = rect.center().x() - size / 2
+            y = rect.center().y() - size / 2
+            painter.drawPixmap(QPointF(x, y), pixmap)
 
     def _highlight_ranges(self) -> list[QTextLayout.FormatRange]:
         """The search matches as selections drawn over the laid-out text."""
@@ -861,6 +979,7 @@ class NodeRow(QWidget):
         ranges = []
         for index, (start, length) in enumerate(self._highlights):
             length = min(length, size - start)
+            start = self.text_place(start)  # study mode moves text after a blank
             if start < 0 or length <= 0:
                 continue
             look = QTextCharFormat()
@@ -927,6 +1046,20 @@ class NodeRow(QWidget):
             return
         hit = self._hit(event.position())
         mode = select_mode(event.modifiers()) if self._editing else None
+        peek = self.peek_at(event.position()) if not hit else None
+        if peek is not None:
+            # Study mode: the answer shows only while the eye is held down. Revealing
+            # for good is Escape in the blank, or Reveal all.
+            self._peeking = peek
+            self._host.blank_peeked(self, self._focus_before)
+            self._show_answer(peek)
+            event.accept()
+            return
+        blank = self.blank_at(event.position()) if not hit else None
+        if blank is not None:
+            self._host.blank_clicked(self, blank)
+            event.accept()
+            return
         if mode is not None and hit != "toggle":
             self._host.select_row(self, mode)
             event.accept()
@@ -949,17 +1082,40 @@ class NodeRow(QWidget):
                 self._host.drag_row(self, event.globalPosition())
             event.accept()
             return
-        if self.on_handle(event.position()):
+        if self._peeking is not None:
+            event.accept()  # the eye is held: the answer stays up until it is let go
+            return
+        peek = self.peek_at(event.position())
+        if peek is not None:
+            # Qt moves the focus before a press arrives: note where it is now, so
+            # pressing the eye can give it back (to the blank being typed, say).
+            self._focus_before = QApplication.focusWidget()
+            self.setCursor(Qt.CursorShape.PointingHandCursor)
+            self.setToolTip(PEEK_TIP)
+        elif self.on_handle(event.position()):
             self.setCursor(Qt.CursorShape.OpenHandCursor)
             self.setToolTip(handle_tip())
         else:
             hand = bool(self._hit(event.position()))
             shape = Qt.CursorShape.PointingHandCursor if hand else Qt.CursorShape.ArrowCursor
+            if not hand and self.blank_at(event.position()) is not None:
+                shape = Qt.CursorShape.IBeamCursor  # study mode: type in the blank
             self.setCursor(shape)
             self.setToolTip("")
         super().mouseMoveEvent(event)
 
+    def _show_answer(self, blank: int) -> None:
+        """Show covered blank ``blank``'s answer just below its eye."""
+        rect = self.peek_rect(blank)
+        below = self.mapToGlobal(rect.bottomLeft().toPoint())
+        QToolTip.showText(below, self.answer(blank), self)
+
     def mouseReleaseEvent(self, event: QMouseEvent) -> None:  # noqa: N802 (Qt name)
+        if self._peeking is not None and event.button() == Qt.MouseButton.LeftButton:
+            self._peeking = None
+            QToolTip.hideText()
+            event.accept()
+            return
         if self._press_at is None or event.button() != Qt.MouseButton.LeftButton:
             super().mouseReleaseEvent(event)
             return

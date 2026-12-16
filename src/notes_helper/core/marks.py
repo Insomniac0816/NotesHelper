@@ -17,6 +17,10 @@ formula never overlap: a formula is not code. Bold and italic combine with anyth
 Highlights (task 6.16) are marks too, one format per colour (``highlight_yellow``...): the
 colour is a key, its look a theme token of the same name. A character has at most one
 highlight colour; a new one replaces the old. They combine with every other format.
+
+A highlight can be hidden for study mode (task 6.17): a ``hidden`` mark over the same
+characters. It only ever sits on highlighted text (``from_formats`` drops it elsewhere),
+so taking the highlight away takes the hiding with it; changing the colour keeps it.
 """
 
 from __future__ import annotations
@@ -38,6 +42,7 @@ class Format(StrEnum):
     HIGHLIGHT_BLUE = "highlight_blue"
     HIGHLIGHT_PINK = "highlight_pink"
     HIGHLIGHT_ORANGE = "highlight_orange"
+    HIDDEN = "hidden"
 
 
 HIGHLIGHTS: Final = (
@@ -47,7 +52,14 @@ HIGHLIGHTS: Final = (
     Format.HIGHLIGHT_PINK,
     Format.HIGHLIGHT_ORANGE,
 )
-ORDER: Final = (Format.BOLD, Format.ITALIC, Format.CODE, Format.MATH, *HIGHLIGHTS)
+ORDER: Final = (
+    Format.BOLD,
+    Format.ITALIC,
+    Format.CODE,
+    Format.MATH,
+    *HIGHLIGHTS,
+    Format.HIDDEN,
+)
 _RANK: Final = {f: i for i, f in enumerate(ORDER)}
 # Formats that cannot share a character: applying one takes the others away.
 _EXCLUSIVE: Final[dict[Format, frozenset[Format]]] = {
@@ -83,7 +95,11 @@ def formats_per_char(length: int, marks: Iterable[Mark]) -> list[FormatSet]:
 
 
 def from_formats(sets: Sequence[FormatSet]) -> Marks:
-    """Marks from the formats of each character: one mark per run of a format."""
+    """Marks from the formats of each character: one mark per run of a format. Hidden
+    is dropped where there is no highlight."""
+    sets = [
+        s - {Format.HIDDEN} if Format.HIDDEN in s and highlight_of(s) is None else s for s in sets
+    ]
     marks: list[Mark] = []
     for fmt in ORDER:
         start: int | None = None
@@ -175,6 +191,57 @@ def toggle_highlight(
     marks = tuple(marks)
     on = not highlighted(marks, max(start, 0), min(end, length))
     return set_highlight(marks, length, start, end, colour if on else None)
+
+
+def highlight_spans(marks: Iterable[Mark], length: int) -> list[tuple[int, int, Format]]:
+    """Each run of one highlight colour: ``(start, end, colour)``, in order."""
+    out: list[tuple[int, int, Format]] = []
+    for i, formats in enumerate(formats_per_char(length, marks)):
+        colour = highlight_of(formats)
+        if colour is None:
+            continue
+        if out and out[-1][1] == i and out[-1][2] is colour:
+            out[-1] = (out[-1][0], i + 1, colour)
+        else:
+            out.append((i, i + 1, colour))
+    return out
+
+
+def hide_targets(marks: Iterable[Mark], length: int, start: int, end: int) -> list[tuple[int, int]]:
+    """The highlights the eye toggle acts on (task 6.17): each one-colour highlight run
+    that ``[start, end)`` touches; with no selection (``start == end``), the run the
+    cursor is in, or the one just before it."""
+    spans = highlight_spans(marks, length)
+    if end > start:
+        return [(s, e) for s, e, _ in spans if s < end and e > start]
+    inside = [(s, e) for s, e, _ in spans if s <= start < e]
+    if inside:
+        return inside
+    return [(s, e) for s, e, _ in spans if s < start <= e][:1]
+
+
+def hidden_state(marks: Iterable[Mark], length: int, start: int, end: int) -> bool | None:
+    """True if every highlight the eye toggle acts on is hidden, False if one is shown,
+    None if it acts on none (no highlight there)."""
+    marks = tuple(marks)
+    targets = hide_targets(marks, length, start, end)
+    if not targets:
+        return None
+    sets = formats_per_char(length, marks)
+    return all(Format.HIDDEN in sets[i] for s, e in targets for i in range(s, e))
+
+
+def toggle_hidden(marks: Iterable[Mark], length: int, start: int, end: int) -> Marks:
+    """The eye toggle on ``[start, end)``: show the highlights it acts on if all are
+    hidden, else hide them all. Unchanged (normalised) if there are none."""
+    marks = tuple(marks)
+    state = hidden_state(marks, length, start, end)
+    sets = formats_per_char(length, marks)
+    if state is not None:
+        for s, e in hide_targets(marks, length, start, end):
+            for i in range(s, e):
+                sets[i] = sets[i] - {Format.HIDDEN} if state else sets[i] | {Format.HIDDEN}
+    return from_formats(sets)
 
 
 def set_format(marks: Iterable[Mark], length: int, fmt: Format, *, on: bool) -> Marks:

@@ -4,7 +4,8 @@ Search reads the node tree in memory, not the database, so it sees what is on th
 including edits not saved yet. Every node's text is searched; for an image that is its
 caption, never its file path; for a table (task 6.9), its cell text
 (``core.table.Table.cell_text``), never its JSON, so a match's start indexes that text.
-Matching ignores case, and matches do not overlap.
+Matching ignores case, and matches do not overlap. In study mode (task 6.17) a match that
+touches hidden highlighted text is left out, so search cannot give an answer away.
 
 Matches come in reading order: the order of the nodes in the tree, then left to right in a
 node. That is the order Enter (next) and Shift+Enter (previous) step through.
@@ -16,6 +17,7 @@ from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
 
 from notes_helper.core.model import TreeNode
+from notes_helper.core.study import blanks, in_blank
 from notes_helper.core.table import node_text
 
 
@@ -55,16 +57,24 @@ def find_in_text(text: str, query: str) -> list[tuple[int, int]]:
     return spans
 
 
-def find_matches(forest: Iterable[TreeNode], query: str) -> list[Match]:
-    """Every match of ``query`` in the tree, in reading order."""
+def find_matches(
+    forest: Iterable[TreeNode], query: str, *, skip_hidden: bool = False
+) -> list[Match]:
+    """Every match of ``query`` in the tree, in reading order. ``skip_hidden`` (study
+    mode): not those touching a hidden highlight."""
     if not normalise_query(query):
         return []
-    return [
-        Match(item.node.id, start, length)
-        for top in forest
-        for item in top.walk()
-        for start, length in find_in_text(node_text(item.node), query)
-    ]
+    matches: list[Match] = []
+    for top in forest:
+        for item in top.walk():
+            node = item.node
+            hidden = blanks(node.content, node.marks) if skip_hidden and node.marks else []
+            matches.extend(
+                Match(node.id, start, length)
+                for start, length in find_in_text(node_text(node), query)
+                if not in_blank(hidden, start, start + length)
+            )
+    return matches
 
 
 def reading_order(forest: Iterable[TreeNode]) -> dict[int, int]:
