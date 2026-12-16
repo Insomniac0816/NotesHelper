@@ -100,6 +100,7 @@ def test_reset_restores_every_setting(tmp_path: Path) -> None:
         store.PAGE_TAGS: store.PageTags.NEVER,
         store.OPEN_AT: store.OpenAt.FIRST_CHAPTER,
         store.REMEMBER_COLLAPSED: False,
+        store.PDF_DRAG_PAN: False,
         store.AUTOSAVE: False,
         store.DRAG_HANDLES: False,
         store.SELECT_BLOCKS: False,

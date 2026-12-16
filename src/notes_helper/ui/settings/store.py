@@ -150,6 +150,8 @@ LINE_SPACING: Final = Setting("reader/line_spacing", LineSpacing.COMFORTABLE, _e
 PAGE_TAGS: Final = Setting("reader/page_tags", PageTags.HOVER, _enum(PageTags))
 OPEN_AT: Final = Setting("reader/open_at", OpenAt.LAST_PLACE, _enum(OpenAt))
 REMEMBER_COLLAPSED: Final = Setting("reader/remember_collapsed", True, _bool)
+# Task 6.14: a middle-button drag pans the PDF page. The control comes in 6.15.
+PDF_DRAG_PAN: Final = Setting("reader/pdf_drag_pan", True, _bool)
 # Editor
 AUTOSAVE: Final = Setting("editor/autosave", True, _bool)
 DRAG_HANDLES: Final = Setting(DRAG_HANDLES_SETTING, True, _bool)
@@ -234,6 +236,7 @@ ALL_SETTINGS: Final[tuple[Setting[Any], ...]] = (
     PAGE_TAGS,
     OPEN_AT,
     REMEMBER_COLLAPSED,
+    PDF_DRAG_PAN,
     AUTOSAVE,
     DRAG_HANDLES,
     SELECT_BLOCKS,

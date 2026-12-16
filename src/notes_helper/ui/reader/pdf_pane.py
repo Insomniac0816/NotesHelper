@@ -14,6 +14,11 @@ Right and Page Up / Page Down page, Home / End go to the first / last page, Ctrl
 and Ctrl/Cmd+- zoom, Ctrl/Cmd+0 is Fit Width, and Ctrl/Cmd+wheel zooms. The pane keeps
 every key pressed in it: none reaches the note.
 
+The mouse (task 6.14): Shift+wheel scrolls sideways. A quick middle-click starts or stops
+autoscroll (``pdf_mouse``); a middle-button drag pans the page 1:1, unless the Drag to pan
+setting is off. Both only move the scroll bars, so a single page stops at its edge, and the
+focus stays on the page.
+
 Pages are drawn by ``PdfPages`` on its worker thread at the zoom times the screen's pixel
 ratio, so they stay sharp; until the sharp drawing arrives the last one is shown scaled.
 
@@ -34,6 +39,8 @@ from typing import Final
 from PySide6.QtCore import (
     Property,
     QEasingCurve,
+    QPoint,
+    QPointF,
     QPropertyAnimation,
     QRect,
     QRectF,
@@ -45,9 +52,13 @@ from PySide6.QtCore import (
 )
 from PySide6.QtGui import (
     QColor,
+    QCursor,
+    QFocusEvent,
+    QHideEvent,
     QImage,
     QIntValidator,
     QKeyEvent,
+    QMouseEvent,
     QPainter,
     QPaintEvent,
     QResizeEvent,
@@ -71,6 +82,12 @@ from PySide6.QtWidgets import (
 from notes_helper.ui import shortcuts
 from notes_helper.ui.animation import animations_enabled
 from notes_helper.ui.flow_layout import FlowLayout
+from notes_helper.ui.reader.pdf_mouse import (
+    AUTOSCROLL_MS,
+    AutoscrollAnchor,
+    autoscroll_step,
+    direction_cursor,
+)
 from notes_helper.ui.reader.pdf_pages import Load, PdfPages
 from notes_helper.ui.reader.pdf_place import (
     HALF_AND_HALF,
@@ -206,7 +223,12 @@ class PageCanvas(QWidget):
 
 class PageArea(QScrollArea):
     """The scrollable page. It takes the focus (Tab from the note lands here) and passes
-    the pane's keys on to the pane rather than scrolling with them."""
+    the pane's keys on to the pane rather than scrolling with them.
+
+    The middle button (task 6.14) is told apart by the drag distance: a press and release
+    that never passes it toggles autoscroll; a drag past it pans 1:1 while ``drag_pan``
+    is on. While autoscroll runs the viewport holds the mouse, so any click (anywhere)
+    stops it, as do Esc, the page hiding and the focus leaving it."""
 
     zoom_wheel = Signal(int)  # +1 in, -1 out
     resized = Signal()
@@ -221,8 +243,153 @@ class PageArea(QScrollArea):
         self.setAccessibleName("Original PDF page")
         self.viewport().setObjectName("pdfViewport")
         self._wheel = 0
+        self._side_wheel = 0.0  # Shift+wheel pixels not scrolled yet
+        self.drag_pan = True
+        # A middle press: where (global), the scroll bars then, and whether it is a drag.
+        self._press: QPointF | None = None
+        self._press_values = (0, 0)
+        self._dragging = False
+        self._swallow: Qt.MouseButton | None = None  # the release of the click that stopped
+        self.anchor = AutoscrollAnchor(self.viewport())
+        self.anchor_at = QPoint()  # where autoscroll started, in the viewport
+        self._pointer = QPointF()  # in the viewport, while autoscrolling
+        self._left = [0.0, 0.0]  # fractions of a pixel not scrolled yet, x and y
+        self._autoscroll = QTimer(self)
+        self._autoscroll.setInterval(AUTOSCROLL_MS)
+        self._autoscroll.timeout.connect(self._autoscroll_step)
+
+    @property
+    def autoscrolling(self) -> bool:
+        return self._autoscroll.isActive()
+
+    @property
+    def panning(self) -> bool:
+        return self._press is not None and self._dragging and self.drag_pan
+
+    def set_drag_pan(self, on: bool) -> None:
+        self.drag_pan = on
+
+    # Autoscroll
+
+    def start_autoscroll(self, at: QPoint) -> None:
+        """Start autoscroll with its anchor at ``at`` (in the viewport)."""
+        self.anchor_at = QPoint(at)
+        self._pointer = QPointF(at)
+        self._left = [0.0, 0.0]
+        self.anchor.centre_on(at)
+        self.anchor.show()
+        self.anchor.raise_()
+        viewport = self.viewport()
+        viewport.setMouseTracking(True)
+        viewport.setCursor(Qt.CursorShape.SizeAllCursor)
+        viewport.grabMouse()
+        self._autoscroll.start()
+
+    def stop_autoscroll(self) -> None:
+        if not self.autoscrolling:
+            return
+        self._autoscroll.stop()
+        self.anchor.hide()
+        viewport = self.viewport()
+        viewport.releaseMouse()
+        viewport.setMouseTracking(False)
+        viewport.unsetCursor()
+
+    def _autoscroll_offset(self) -> tuple[float, float]:
+        return (
+            autoscroll_step(self._pointer.x() - self.anchor_at.x()),
+            autoscroll_step(self._pointer.y() - self.anchor_at.y()),
+        )
+
+    def _follow_pointer(self) -> None:
+        """Read where the pointer is (anywhere on screen: autoscroll goes on while it is
+        outside the pane) and show the direction."""
+        self._pointer = self.viewport().mapFromGlobal(QCursor.pos().toPointF())
+        self.viewport().setCursor(direction_cursor(*self._autoscroll_offset()))
+
+    @Slot()
+    def _autoscroll_step(self) -> None:
+        self._follow_pointer()
+        dx, dy = self._autoscroll_offset()
+        for axis, (bar, speed) in enumerate(
+            ((self.horizontalScrollBar(), dx), (self.verticalScrollBar(), dy))
+        ):
+            self._left[axis] += speed
+            whole = int(self._left[axis])
+            self._left[axis] -= whole
+            if whole:
+                bar.setValue(bar.value() + whole)
+
+    # Mouse
+
+    def mousePressEvent(self, event: QMouseEvent) -> None:  # noqa: N802 (Qt name)
+        self.setFocus(Qt.FocusReason.MouseFocusReason)
+        if self.autoscrolling:
+            self.stop_autoscroll()
+            self._swallow = event.button()
+            event.accept()
+            return
+        if event.button() is Qt.MouseButton.MiddleButton:
+            self._press = event.globalPosition()
+            self._press_values = (
+                self.horizontalScrollBar().value(),
+                self.verticalScrollBar().value(),
+            )
+            self._dragging = False
+            event.accept()
+            return
+        super().mousePressEvent(event)
+
+    def mouseMoveEvent(self, event: QMouseEvent) -> None:  # noqa: N802 (Qt name)
+        if self.autoscrolling:
+            self._follow_pointer()
+            event.accept()
+            return
+        if self._press is not None and event.buttons() & Qt.MouseButton.MiddleButton:
+            moved = event.globalPosition() - self._press
+            if not self._dragging:
+                distance = abs(moved.x()) + abs(moved.y())
+                if distance >= QApplication.startDragDistance():
+                    self._dragging = True
+                    if self.drag_pan:
+                        self.viewport().setCursor(Qt.CursorShape.ClosedHandCursor)
+            if self.panning:
+                self.horizontalScrollBar().setValue(self._press_values[0] - round(moved.x()))
+                self.verticalScrollBar().setValue(self._press_values[1] - round(moved.y()))
+            event.accept()
+            return
+        super().mouseMoveEvent(event)
+
+    def mouseReleaseEvent(self, event: QMouseEvent) -> None:  # noqa: N802 (Qt name)
+        if self._swallow is not None and event.button() is self._swallow:
+            self._swallow = None
+            event.accept()
+            return
+        if event.button() is Qt.MouseButton.MiddleButton and self._press is not None:
+            press, dragging = self._press, self._dragging
+            self._press = None
+            self._dragging = False
+            self.viewport().unsetCursor()
+            if not dragging:
+                self.start_autoscroll(self.viewport().mapFromGlobal(press).toPoint())
+            event.accept()
+            return
+        super().mouseReleaseEvent(event)
+
+    def focusOutEvent(self, event: QFocusEvent) -> None:  # noqa: N802 (Qt name)
+        self.stop_autoscroll()
+        super().focusOutEvent(event)
+
+    def hideEvent(self, event: QHideEvent) -> None:  # noqa: N802 (Qt name)
+        self.stop_autoscroll()
+        self._press = None
+        super().hideEvent(event)
 
     def keyPressEvent(self, event: QKeyEvent) -> None:  # noqa: N802 (Qt name)
+        if self.autoscrolling and event.key() == Qt.Key.Key_Escape:
+            self.stop_autoscroll()
+            event.accept()
+            return
         if pane_key(event) is not None:
             event.ignore()  # the pane acts on it
             return
@@ -239,6 +406,19 @@ class PageArea(QScrollArea):
                 step = 1 if self._wheel > 0 else -1
                 self._wheel -= step * WHEEL_STEP
                 self.zoom_wheel.emit(step)
+            event.accept()
+            return
+        if event.modifiers() & Qt.KeyboardModifier.ShiftModifier:
+            # Sideways, as far as the plain wheel goes down (Qt pages instead). A wheel
+            # the system already turned sideways gives x; a plain one gives y.
+            angle = event.angleDelta()
+            delta = angle.y() or angle.x()
+            bar = self.horizontalScrollBar()
+            line = min(QApplication.wheelScrollLines() * bar.singleStep(), bar.pageStep())
+            self._side_wheel += delta / WHEEL_STEP * line
+            whole = int(self._side_wheel)
+            self._side_wheel -= whole
+            bar.setValue(bar.value() - whole)
             event.accept()
             return
         super().wheelEvent(event)

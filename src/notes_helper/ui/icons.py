@@ -77,6 +77,10 @@ _SHAPES: Final[dict[str, str]] = {
     "undo": '<path d="M9 13.5 4.5 9 9 4.5"/><path d="M4.5 9h10a5 5 0 0 1 0 10H11"/>',
     "redo": '<path d="m15 13.5 4.5-4.5L15 4.5"/><path d="M19.5 9h-10a5 5 0 0 0 0 10H13"/>',
     "chevron_right": '<path d="m9.5 6 6 6-6 6"/>',
+    "autoscroll": (  # the anchor of middle-click autoscroll in the PDF pane (task 6.14)
+        '<path d="m9 6.5 3-3 3 3M9 17.5l3 3 3-3M6.5 9l-3 3 3 3M17.5 9l3 3-3 3"/>'
+        '<circle cx="12" cy="12" r="1.6" fill="C"/>'
+    ),
     "chevron_down": '<path d="m6 9.5 6 6 6-6"/>',
     "chevron_left": '<path d="m14.5 6-6 6 6 6"/>',
     # The original PDF (task 5.8): the reader's three views and the pane's toolbar.

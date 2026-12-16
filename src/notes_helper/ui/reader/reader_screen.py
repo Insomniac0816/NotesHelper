@@ -797,6 +797,7 @@ class ReaderScreen(QWidget):
         self.note_view.setMinimumWidth(MIN_NOTE_WIDTH)
         self.empty_state.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred)
         self.pdf_pane = PdfPane(self._pdf_pages)
+        self.pdf_pane.area.set_drag_pan(self._prefs.get(store.PDF_DRAG_PAN))
         self.pdf_pane.place_changed.connect(self._on_pdf_place_changed)
         self.pdf_pane.go_to_selected_requested.connect(self.go_to_selected)
         self.pdf_pane.note_previous_requested.connect(self.previous_note)
@@ -990,6 +991,8 @@ class ReaderScreen(QWidget):
             shortcuts.set_custom(self._prefs.custom_shortcuts())  # before the keys are shown
             self.editing_guide.refresh()
         self._apply_view_settings()
+        if key == store.PDF_DRAG_PAN.key:
+            self.pdf_pane.area.set_drag_pan(self._prefs.get(store.PDF_DRAG_PAN))
         if key == store.DRAG_HANDLES.key and self._editor is not None:
             self.note_view.set_editing(True, handles=self._prefs.get(store.DRAG_HANDLES))
 
