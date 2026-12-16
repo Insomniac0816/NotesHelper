@@ -391,7 +391,10 @@ def test_only_image_nodes_have_an_image_path(repo: Repository, note_id: int) -> 
     assert repo.get_node(image.id) == image
 
 
-@pytest.mark.parametrize("new_type", [t for t in NodeType if t is not NodeType.IMAGE])
+# Not a table: its content must be JSON cells, which a caption is not (task 6.9).
+@pytest.mark.parametrize(
+    "new_type", [t for t in NodeType if t not in (NodeType.IMAGE, NodeType.TABLE)]
+)
 def test_changing_type_away_from_image_clears_path(
     repo: Repository, note_id: int, new_type: NodeType
 ) -> None:

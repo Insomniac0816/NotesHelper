@@ -14,6 +14,11 @@ Save keeps the history (task 6.10): ``kept`` gives it, with the pasted pictures 
 bring back, to keep for the next time the note is edited, and ``undone`` says which step an
 undo took back, so the reader can tell when it went back past the last Save.
 
+Tables (task 6.9): typing in a cell is typing (``cell_edited``), merged into undo steps
+like any; Tab, Enter and the arrows move between cells, and Tab past the last cell adds a
+row. Adding or removing a row or column, or turning the header row on or off, is one undo
+step, after which the cursor is back in the cell acted on (or the nearest one left).
+
 It is also the view's drop host (task 4.5): a dragged selection lands where it is dropped
 as one undo step, and Ctrl/Cmd+Shift+Up/Down move it a place up or down.
 
@@ -51,6 +56,7 @@ from notes_helper.core.history import (
 from notes_helper.core.hoist import keeps_branch
 from notes_helper.core.marks import Format, Marks
 from notes_helper.core.model import Node, NodeType, Note, Style, TreeNode
+from notes_helper.core.table import Table, node_text
 from notes_helper.core.tree import Tree, TreeError, diff
 from notes_helper.db.repository import Repository
 from notes_helper.ui.reader.note_view import NoteView
@@ -277,7 +283,7 @@ class NoteEditor(QObject):
         if above is None:
             return
         tree = self.session.tree
-        if NodeType.IMAGE in (tree[node_id].type, tree[above.node_id].type):
+        if {tree[node_id].type, tree[above.node_id].type} & {NodeType.IMAGE, NodeType.TABLE}:
             self._view.edit(above.node_id)
             return
         end = len(tree[above.node_id].content)
@@ -293,6 +299,82 @@ class NoteEditor(QObject):
             x += here.mapToGlobal(here.editor_rect().topLeft().toPoint()).x()
             x -= row.mapToGlobal(row.editor_rect().topLeft().toPoint()).x()
         return self._view.edit(row.node_id, x=x, last_line=step < 0)
+
+    # Tables (task 6.9)
+
+    def _table(self, node_id: int) -> Table | None:
+        tree = self.session.tree
+        if node_id not in tree or tree[node_id].type is not NodeType.TABLE:
+            return None
+        return Table.from_json(tree[node_id].content)
+
+    def cell_edited(self, node_id: int, row: int, column: int, text: str) -> None:
+        """CellHost: a keystroke in a cell. Merged into undo steps like any typing."""
+        table = self._table(node_id)
+        if table is None or row >= table.row_count or column >= table.column_count:
+            return
+        self.session.push(SetContent(node_id, table.with_cell(row, column, text).to_json()))
+        self._show_row(node_id)
+
+    def cell_tab(self, node_id: int, row: int, column: int, *, forward: bool) -> None:
+        """CellHost: Tab or Shift+Tab, to the next or previous cell, row by row. Tab in the
+        last cell adds a row (one undo step); Shift+Tab in the first stays there."""
+        table = self._table(node_id)
+        if table is None:
+            return
+        index = row * table.column_count + column + (1 if forward else -1)
+        if index < 0:
+            return
+        if index >= table.row_count * table.column_count:
+            self.insert_table_row(node_id, table.row_count, (table.row_count, 0))
+            return
+        self.session.history.end_typing()
+        self._view.edit_cell(node_id, *divmod(index, table.column_count))
+
+    def cell_vertical(self, node_id: int, row: int, column: int, step: int, x: int) -> bool:
+        """CellHost: Up, Down or Enter out of a cell: the cell above or below, and past
+        the table's edge the row above or below it."""
+        table = self._table(node_id)
+        if table is None:
+            return False
+        if 0 <= row + step < table.row_count:
+            self.session.history.end_typing()
+            return self._view.edit_cell(node_id, row + step, column, 0)
+        return self.move_vertical(node_id, step, x)
+
+    def _table_change(self, node_id: int, commands: list[Command], cell: tuple[int, int]) -> bool:
+        """A structural change of a table, as one undo step, then the cursor in ``cell``
+        (or the nearest one left)."""
+        if not commands or not self.push_all(commands[0].label, commands):
+            return False
+        self._view.edit_cell(node_id, *cell)
+        return True
+
+    def insert_table_row(self, node_id: int, index: int, cell: tuple[int, int]) -> bool:
+        return self._table_change(
+            node_id, toolbar.insert_table_row(self.tree, node_id, index), cell
+        )
+
+    def remove_table_row(self, node_id: int, index: int) -> bool:
+        cell = (index, 0)
+        return self._table_change(
+            node_id, toolbar.remove_table_row(self.tree, node_id, index), cell
+        )
+
+    def insert_table_column(self, node_id: int, index: int, cell: tuple[int, int]) -> bool:
+        return self._table_change(
+            node_id, toolbar.insert_table_column(self.tree, node_id, index), cell
+        )
+
+    def remove_table_column(self, node_id: int, index: int, row: int) -> bool:
+        return self._table_change(
+            node_id, toolbar.remove_table_column(self.tree, node_id, index), (row, index)
+        )
+
+    def set_table_header(self, node_id: int, header: bool, cell: tuple[int, int]) -> bool:
+        return self._table_change(
+            node_id, toolbar.set_table_header(self.tree, node_id, header), cell
+        )
 
     def paste_lines(self, node_id: int, lines: list[str]) -> None:
         """One new line per pasted line, after the node (and its subtree), as one step."""
@@ -343,8 +425,8 @@ class NoteEditor(QObject):
         changed = diff(before, after)
         for node in after.walk():
             if node.id in changed:
-                old = before[node.id].content if node.id in before else ""
-                self._view.edit(node.id, _common_prefix(old, node.content))
+                old = node_text(before[node.id]) if node.id in before else ""
+                self._view.edit(node.id, _common_prefix(old, node_text(node)))
                 return
 
     def save(self) -> None:
@@ -568,7 +650,8 @@ class NoteEditor(QObject):
         return self.push_all("Drop block", toolbar.drop_blocks(self.tree, ids))
 
     def insert(self, ids: Collection[int], type: NodeType) -> int | None:
-        """A new empty heading or block after the selection, with the cursor in it.
+        """A new empty heading, block or table after the selection, with the cursor in it
+        (a table's first cell).
         Its id, or None if nothing is selected."""
         after = toolbar.last_selected(self.tree, ids)
         if after is None:
@@ -582,7 +665,7 @@ class NoteEditor(QObject):
         row, editor = self._view.editing_row, self._view.editor
         if row is None or editor is None or row.node_id not in ids:
             return None
-        return row.node_id, editor.textCursor().position()
+        return row.node_id, editor.position
 
     def stop_editing(self) -> None:
         self.session.history.end_typing()

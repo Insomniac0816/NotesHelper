@@ -6,7 +6,8 @@ file bytes, read at copy time, because the file may be gone by the time of the p
 cut picture pasted before Save, or a note saved in between).
 
 The clipboard carries it twice: as JSON under ``MIME_TYPE`` for this app, and as plain
-text for other apps (``plain_text``: one line per row, indented two spaces a level).
+text for other apps (``plain_text``: one line per row, indented two spaces a level; a table
+is one line per table row, its cells separated by tabs, as spreadsheets paste them).
 
 Pasting gives every node a new id and the target note's id; ``source_page`` is kept only
 in the note copied from. A cut pasted back into the note it was cut from, while its rows
@@ -28,6 +29,7 @@ from notes_helper.core import marks as fmt
 from notes_helper.core.editing import pasted_lines
 from notes_helper.core.marks import Marks
 from notes_helper.core.model import Node, NodeType, Style
+from notes_helper.core.table import Table
 from notes_helper.core.toolbar import outermost
 from notes_helper.core.tree import Tree
 
@@ -105,7 +107,9 @@ def plain_text(copied: Copied) -> str:
         level = 0 if node.parent_id is None else depth.get(node.parent_id, -1) + 1
         depth[node.id] = level
         text = node.content
-        if node.type is NodeType.IMAGE:
+        if node.type is NodeType.TABLE:
+            text = "\n".join("\t".join(row) for row in Table.from_json(text).rows)
+        elif node.type is NodeType.IMAGE:
             text = text.strip() or IMAGE_TEXT
         for part in text.splitlines() or [""]:
             lines.append(INDENT * level + part)

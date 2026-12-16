@@ -2,7 +2,9 @@
 
 Search reads the node tree in memory, not the database, so it sees what is on the page,
 including edits not saved yet. Every node's text is searched; for an image that is its
-caption, never its file path. Matching ignores case, and matches do not overlap.
+caption, never its file path; for a table (task 6.9), its cell text
+(``core.table.Table.cell_text``), never its JSON, so a match's start indexes that text.
+Matching ignores case, and matches do not overlap.
 
 Matches come in reading order: the order of the nodes in the tree, then left to right in a
 node. That is the order Enter (next) and Shift+Enter (previous) step through.
@@ -14,12 +16,13 @@ from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
 
 from notes_helper.core.model import TreeNode
+from notes_helper.core.table import node_text
 
 
 @dataclass(frozen=True)
 class Match:
     node_id: int
-    start: int  # index into the node's content
+    start: int  # index into the node's text (``node_text``)
     length: int
 
     @property
@@ -60,7 +63,7 @@ def find_matches(forest: Iterable[TreeNode], query: str) -> list[Match]:
         Match(item.node.id, start, length)
         for top in forest
         for item in top.walk()
-        for start, length in find_in_text(item.node.content, query)
+        for start, length in find_in_text(node_text(item.node), query)
     ]
 
 

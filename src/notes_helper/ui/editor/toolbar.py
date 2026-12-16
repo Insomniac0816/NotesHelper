@@ -587,9 +587,11 @@ class EditToolbar(QFrame):
         self.count_label.setText(selected_text(len(nodes)))
         for control in self.selection_controls:
             control.setEnabled(bool(nodes))
-        text_types = {t for t, _ in nodes if t is not NodeType.IMAGE}
+        plain = (NodeType.IMAGE, NodeType.TABLE)
+        text_types = {t for t, _ in nodes if t not in plain}
         self.type_button.setEnabled(bool(text_types))
-        self.format_button.setEnabled(bool(text_types))  # a caption stays plain text
+        # A caption stays plain text, and so do table cells.
+        self.format_button.setEnabled(bool(text_types))
         self.highlight_button.setEnabled(bool(text_types))
         labels = dict(choices.BLOCK_TYPES)
         only = next(iter(text_types)) if len(text_types) == 1 else None

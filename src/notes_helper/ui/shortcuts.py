@@ -16,6 +16,8 @@ Task 6.8 added Previous note and Next note (Ctrl+PgUp, Ctrl+PgDown).
 
 Task 6.4 added Bold, Italic, Code and Formula (Ctrl+B, Ctrl+I, Ctrl+Shift+C, Ctrl+Shift+E).
 
+Task 6.9 added Insert table (Ctrl+Shift+T).
+
 Task 6.5 added Copy rows, Cut rows and Paste (Ctrl+C, Ctrl+X, Ctrl+V on selected rows;
 Paste took over Paste a picture) and Row menu (Ctrl+Shift+F10, for while typing).
 
@@ -396,6 +398,13 @@ SHORTCUTS: Final[tuple[Shortcut, ...]] = (
         "Move under...",
         "Choose a new parent for the selected blocks.",
         ("Ctrl+Shift+M",),
+    ),
+    Shortcut(
+        "insert_table",
+        Group.EDITING,
+        "Insert table",
+        "Insert a table after the selected row.",
+        ("Ctrl+Shift+T",),
     ),
 )
 

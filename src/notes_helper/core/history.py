@@ -166,6 +166,20 @@ class SetContent(Command):
 
 
 @dataclass(frozen=True)
+class SetTable(Command):
+    """A table's rows, columns or header row changed (task 6.9): ``content`` is the new
+    JSON. Never merged with typing: each structural change is an undo step of its own.
+    Typing in a cell is a ``SetContent``, merged like any typing."""
+
+    node_id: int
+    content: str
+    label: str = "Change table"
+
+    def apply(self, tree: Tree) -> Tree:
+        return ops.set_content(tree, self.node_id, self.content)
+
+
+@dataclass(frozen=True)
 class SetMarks(Command):
     """Bold, italic, code or formula on or off: a node's formatting, its text unchanged.
     Never merged with typing: a format change is an undo step of its own."""

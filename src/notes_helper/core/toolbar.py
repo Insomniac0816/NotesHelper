@@ -23,7 +23,7 @@ since the last Save. Pictures the importer saved are never touched.
 from __future__ import annotations
 
 import uuid
-from collections.abc import Collection, Iterable, Mapping
+from collections.abc import Callable, Collection, Iterable, Mapping
 from dataclasses import dataclass, replace
 from enum import StrEnum
 from pathlib import Path, PurePosixPath
@@ -42,9 +42,11 @@ from notes_helper.core.history import (
     RemoveLine,
     SetMarks,
     SetStyle,
+    SetTable,
 )
 from notes_helper.core.marks import Format
 from notes_helper.core.model import Node, NodeType, Style
+from notes_helper.core.table import Table, node_text
 from notes_helper.core.tree import Tree, move_many
 
 # Toolbar choices: (stored value, label). None is the default for the node's type.
@@ -89,7 +91,10 @@ INSERT_TYPES: Final[tuple[tuple[NodeType, str], ...]] = (
     (NodeType.HEADING, "Heading"),
     (NodeType.BLOCK, "Block"),
     (NodeType.IMAGE, "Image"),
+    (NodeType.TABLE, "Table"),
 )
+# Types whose text is not plain formatted text: no bold, highlight or type change.
+_NO_FORMAT: Final = frozenset({NodeType.IMAGE, NodeType.TABLE})
 
 NOTES_DIR: Final = "notes"
 IMAGES_DIR: Final = "images"  # the same folder the importer uses
@@ -115,8 +120,8 @@ def outermost(tree: Tree, ids: Iterable[int]) -> list[int]:
 
 
 def set_type(tree: Tree, ids: Collection[int], type: NodeType) -> list[Command]:
-    """Change the type of each selected text node (pictures keep theirs)."""
-    return [ChangeType(i, type) for i in in_order(tree, ids) if tree[i].type is not NodeType.IMAGE]
+    """Change the type of each selected text node (pictures and tables keep theirs)."""
+    return [ChangeType(i, type) for i in in_order(tree, ids) if tree[i].type not in _NO_FORMAT]
 
 
 def set_size(tree: Tree, ids: Collection[int], size: str | None) -> list[Command]:
@@ -146,10 +151,8 @@ def set_pill(tree: Tree, ids: Collection[int], pill: bool | None) -> list[Comman
 def set_format(tree: Tree, ids: Collection[int], fmt: Format) -> list[Command]:
     """``fmt`` over the whole text of each selected node, as rows (none being typed in)
     are selected: off if every one already has it throughout, else on for all. Pictures
-    and empty rows are left alone: a caption stays plain text."""
-    chosen = [
-        i for i in in_order(tree, ids) if tree[i].type is not NodeType.IMAGE and tree[i].content
-    ]
+    and empty rows are left alone: a caption stays plain text, and so do table cells."""
+    chosen = _text_rows(tree, ids)
     on = not all(marks.covers(tree[i].marks, 0, len(tree[i].content), fmt) for i in chosen)
     label = dict(FORMATS)[fmt]
     return [
@@ -159,9 +162,7 @@ def set_format(tree: Tree, ids: Collection[int], fmt: Format) -> list[Command]:
 
 
 def _text_rows(tree: Tree, ids: Collection[int]) -> list[int]:
-    return [
-        i for i in in_order(tree, ids) if tree[i].type is not NodeType.IMAGE and tree[i].content
-    ]
+    return [i for i in in_order(tree, ids) if tree[i].type not in _NO_FORMAT and tree[i].content]
 
 
 def set_highlight(tree: Tree, ids: Collection[int], colour: Format | None) -> list[Command]:
@@ -217,8 +218,8 @@ EMPTY_TARGET_TEXT: Final = "(empty)"
 
 def move_targets(tree: Tree, ids: Collection[int]) -> list[MoveTarget]:
     """Every node the selection can move under, in reading order: not a selected node or
-    anything inside one (that would make a cycle), and not a picture. Empty for an empty
-    selection."""
+    anything inside one (that would make a cycle), and not a picture or a table. Empty for
+    an empty selection."""
     tops = outermost(tree, ids)
     if not tops:
         return []
@@ -227,9 +228,9 @@ def move_targets(tree: Tree, ids: Collection[int]) -> list[MoveTarget]:
     depth: dict[int | None, int] = {None: -1}
     for node in tree.walk():
         depth[node.id] = depth[node.parent_id] + 1
-        if node.id in moving or node.type is NodeType.IMAGE:
+        if node.id in moving or node.type in _NO_FORMAT:
             continue
-        text = " ".join(node.content.split()) or EMPTY_TARGET_TEXT
+        text = " ".join(node_text(node).split()) or EMPTY_TARGET_TEXT
         targets.append(MoveTarget(node.id, depth[node.id], node.type, text))
     return targets
 
@@ -263,7 +264,7 @@ def drop_spot(
     """Where dropping the selection on ``target_id`` puts it: (parent, index among the
     parent's children once moved). None if the drop is refused: nothing to move, the
     target is gone or inside the selection (a node never goes under itself), the new
-    parent is a picture, or the selection would end up where it already is."""
+    parent is a picture or a table, or the selection would end up where it already is."""
     tops = outermost(tree, ids)
     if not tops or target_id not in tree:
         return None
@@ -271,7 +272,7 @@ def drop_spot(
     if target_id in moving:
         return None
     parent_id = target_id if place is DropPlace.INSIDE else tree[target_id].parent_id
-    if parent_id is not None and tree[parent_id].type is NodeType.IMAGE:
+    if parent_id is not None and tree[parent_id].type in _NO_FORMAT:
         return None
     siblings = [n.id for n in tree.children(parent_id) if n.id not in moving]
     if place is DropPlace.INSIDE:
@@ -331,7 +332,8 @@ def new_node(
     *,
     image_path: str | None = None,
 ) -> Insert:
-    """A new empty node of ``type`` right after ``after_id`` (and its subtree)."""
+    """A new empty node of ``type`` right after ``after_id`` (and its subtree). A new
+    table has a header row and two rows of three empty cells."""
     after = tree[after_id]
     node = Node(
         id=node_id,
@@ -339,13 +341,53 @@ def new_node(
         parent_id=after.parent_id,
         position=0,
         type=type,
-        content="",
+        content=Table.new().to_json() if type is NodeType.TABLE else "",
         style=Style(),
         source_page=None,
         image_path=image_path,
     )
     label = "Paste picture" if type is NodeType.IMAGE else f"Insert {type.value}"
     return Insert(node, after.parent_id, after.position + 1, label=label)
+
+
+# Tables (task 6.9): each structural change is one undo step.
+
+
+def _table_step(
+    tree: Tree, node_id: int, label: str, change: Callable[[Table], Table]
+) -> list[Command]:
+    if node_id not in tree or tree[node_id].type is not NodeType.TABLE:
+        return []
+    table = Table.from_json(tree[node_id].content)
+    try:
+        new = change(table)
+    except (IndexError, ValueError):
+        return []
+    return [] if new == table else [SetTable(node_id, new.to_json(), label=label)]
+
+
+def insert_table_row(tree: Tree, node_id: int, index: int) -> list[Command]:
+    """An empty row at ``index`` of the table (nothing for a node that is not one)."""
+    return _table_step(tree, node_id, "Insert row", lambda t: t.insert_row(index))
+
+
+def remove_table_row(tree: Tree, node_id: int, index: int) -> list[Command]:
+    """Row ``index`` deleted; nothing for the table's only row."""
+    return _table_step(tree, node_id, "Delete row", lambda t: t.remove_row(index))
+
+
+def insert_table_column(tree: Tree, node_id: int, index: int) -> list[Command]:
+    return _table_step(tree, node_id, "Insert column", lambda t: t.insert_column(index))
+
+
+def remove_table_column(tree: Tree, node_id: int, index: int) -> list[Command]:
+    """Column ``index`` deleted; nothing for the table's only column."""
+    return _table_step(tree, node_id, "Delete column", lambda t: t.remove_column(index))
+
+
+def set_table_header(tree: Tree, node_id: int, header: bool) -> list[Command]:
+    """The first row as a header row (True) or a plain row (False)."""
+    return _table_step(tree, node_id, "Header row", lambda t: t.with_header(header))
 
 
 def last_selected(tree: Tree, ids: Collection[int]) -> int | None:

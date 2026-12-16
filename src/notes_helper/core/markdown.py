@@ -13,6 +13,9 @@ How each node type is written:
   Its lines follow as bullets.
 - ``line``: a bullet; its children are nested bullets.
 - ``image``: the picture (``![caption](images/...)``) with its caption in italics below.
+- ``table`` (task 6.9): a pipe table, ``|`` in a cell escaped. Markdown needs a header
+  row, so a table without one gets an empty header. Under a bullet it is written after
+  the list, not inside it: few viewers show a table nested in a list.
 - Anything under a bullet is a nested bullet, whatever its type: a block title or heading
   there is a bold bullet, a picture a bullet holding the picture.
 - A node with no text (a blank line, an untitled block) is skipped; its children are
@@ -45,6 +48,7 @@ from typing import Final
 
 from notes_helper.core.marks import HIGHLIGHTS, Format, FormatSet, Marks, formats_per_char
 from notes_helper.core.model import NodeType, TreeNode
+from notes_helper.core.table import Table
 
 MAX_HEADING_LEVEL: Final = 6
 INDENT: Final = "  "  # a nested bullet starts under the text of its parent bullet ("- ")
@@ -212,6 +216,21 @@ def _plain(lines: Sequence[Line]) -> list[str]:
     return [line + "\\" for line in out[:-1]] + out[-1:]
 
 
+def pipe_table(table: Table) -> list[str]:
+    """The table as a Markdown pipe table, one string per line."""
+    if table.header:
+        head, body = table.rows[0], table.rows[1:]
+    else:
+        head, body = ("",) * table.column_count, table.rows
+
+    def line(cells: Sequence[str]) -> str:
+        return (
+            "| " + " | ".join(escape(c, line_start=False).replace("|", "\\|") for c in cells) + " |"
+        )
+
+    return [line(head), "|" + "|".join(" --- " for _ in head) + "|", *(line(r) for r in body)]
+
+
 def _link_target(target: str) -> str:
     return f"<{target}>" if re.search(r"[\s()<>]", target) else target
 
@@ -263,7 +282,9 @@ class _Writer:
         for item in items:
             node = item.node
             lines = formatted_lines(node.content, node.marks)
-            if node.type is NodeType.IMAGE:
+            if node.type is NodeType.TABLE:
+                self._paragraph(pipe_table(Table.from_json(node.content)))
+            elif node.type is NodeType.IMAGE:
                 self._paragraph(self._picture(item))
                 self.bullets(item.children, 0)
             elif not lines:
@@ -287,6 +308,9 @@ class _Writer:
         for item in items:
             node = item.node
             lines = formatted_lines(node.content, node.marks)
+            if node.type is NodeType.TABLE:
+                self._paragraph(pipe_table(Table.from_json(node.content)))
+                continue
             if node.type is NodeType.IMAGE:
                 self._bullet(depth, self._picture(item))
             elif not lines:

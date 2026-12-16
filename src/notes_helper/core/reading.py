@@ -15,6 +15,7 @@ from typing import Final
 
 from notes_helper.core.library import count_label
 from notes_helper.core.model import NodeType, TreeNode
+from notes_helper.core.table import node_text
 
 # Lecture notes are dense and studied, not skimmed: slower than the ~200-250 words a
 # minute usual for prose.
@@ -79,7 +80,7 @@ def reading_stats(forest: Iterable[TreeNode]) -> ReadingStats:
     for top in forest:
         for item in top.walk():
             node = item.node
-            words += count_words(node.content)  # an image's content is its caption
+            words += count_words(node_text(node))  # a caption, or a table's cells
             if node.type is NodeType.IMAGE:
                 figures += 1
             elif node.type in SECTION_TYPES:

@@ -239,7 +239,7 @@ def test_migration_gives_existing_nodes_no_marks() -> None:
         "INSERT INTO notes(notebook_id, title) VALUES (1, 'N');"
         "INSERT INTO nodes(note_id, position, type, content) VALUES (1, 0, 'line', 'cache');"
     )
-    assert migrate(conn) == 1
+    assert migrate(conn, MIGRATIONS[:9]) == 1
     assert conn.execute("SELECT content, marks FROM nodes").fetchone() == ("cache", "[]")
     with pytest.raises(sqlite3.IntegrityError):
         conn.execute("UPDATE nodes SET marks = 'not json'")

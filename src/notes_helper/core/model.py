@@ -21,6 +21,7 @@ class NodeType(StrEnum):
     BLOCK = "block"
     LINE = "line"
     IMAGE = "image"
+    TABLE = "table"  # content is JSON cells (core.table); never has children
 
 
 @dataclass(frozen=True)
@@ -155,7 +156,7 @@ class Node:
     parent_id: int | None
     position: int  # order among siblings, ascending
     type: NodeType
-    content: str  # the text; for an image, its caption (searchable)
+    content: str  # the text; for an image, its caption (searchable); a table's JSON cells
     style: Style
     source_page: int | None  # counting from 1; None for nodes the student added
     image_path: str | None  # image nodes only: the picture file, never searchable

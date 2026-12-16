@@ -16,10 +16,16 @@ leaves no trail of opened sections. The peek is kept, as ordinary expanded nodes
 search ends or the student collapses or expands anything.
 
 In edit mode (task 4.1) every row is outlined and its text is edited in place by one
-``InlineEditor``, moved to whichever row is being edited. An edit that changes the tree's
-shape rebuilds the page with ``rebuild``, keeping what is collapsed, the scroll position
-and the search matches (the reader finds again right after). Nodes that differ from the
-saved note are marked (``set_changed_ids``); a collapsed row is marked when it hides one.
+``InlineEditor``, moved to whichever row is being edited. A table (task 6.9) is a
+``TableRow``; its cells are edited by one ``CellEditor``, and a position in it is a place
+in its cell text, so focus, undo and search find the cell as they find a place in text.
+Its row menu adds and removes rows and columns and turns the header row on or off,
+around the right-clicked cell (or the one typed in); right-clicking the cell being
+typed in gives one menu, the text box's actions and then the table's.
+An edit that changes the tree's shape rebuilds the page with ``rebuild``, keeping what is
+collapsed, the scroll position and the search matches (the reader finds again right
+after). Nodes that differ from the saved note are marked (``set_changed_ids``); a
+collapsed row is marked when it hides one.
 
 The selection (task 4.3) is kept here: a plain click or an arrow key selects the row it
 lands on; Ctrl/Cmd+click adds or removes a row and Shift+click (or Shift+Up/Down) selects
@@ -41,7 +47,7 @@ every row. All take effect at once.
 Dragging (task 4.5): a row's drag handle drags the row, or the whole selection if the row
 is selected. Over the top quarter of a row the drop goes before it, over the bottom
 quarter after it (and its block), and over the middle inside it, as its last child; a
-picture takes no children, so it splits in halves. Below an open node with children,
+picture or a table takes no children, so it splits in halves. Below an open node with children,
 "after" is its first child, where the line shows. Past the last row, the drop goes after
 the last top-level block. An accent line or ring (``DropIndicator``) shows the place;
 where ``drop_host`` refuses the drop, nothing shows and the cursor says no. Near the top
@@ -99,7 +105,8 @@ from notes_helper.core.pill import shows_as_pill
 from notes_helper.core.search import Match
 from notes_helper.core.selection import Selection
 from notes_helper.core.toolbar import DropPlace
-from notes_helper.ui.editor.inline_editor import EditorHost, InlineEditor
+from notes_helper.ui.editor.cell_editor import CellEditor, CellHost
+from notes_helper.ui.editor.inline_editor import InlineEditor
 from notes_helper.ui.reader.node_row import (
     GUTTER,
     INDENT_STEP,
@@ -111,6 +118,7 @@ from notes_helper.ui.reader.node_row import (
     TagMode,
 )
 from notes_helper.ui.reader.note_nav import NoteNav
+from notes_helper.ui.reader.table_row import TableRow
 from notes_helper.ui.theme import current_tokens
 
 FOCUS_ON_TEXT: Final = "Focus on section"  # focus mode (task 6.2: hoisting in the code)
@@ -300,9 +308,11 @@ class NoteView(QScrollArea):
         self.escape_leaves_rows = False  # the third Escape takes the focus off the rows
         self._editing = False
         self._handles = True
-        self._editor: InlineEditor | None = None
+        self._editor: InlineEditor | None = None  # the one in use, or last used
+        self._text_editor: InlineEditor | None = None  # for a row's text
+        self._cell_editor: CellEditor | None = None  # for a table cell (task 6.9)
         self._editor_row: NodeRow | None = None
-        self.editor_host: EditorHost | None = None
+        self.editor_host: CellHost | None = None
         self._changed: frozenset[int] = frozenset()
         self._marked: set[int] = set()  # rows showing the changed mark
         self.drop_host: DropHost | None = None
@@ -440,6 +450,19 @@ class NoteView(QScrollArea):
         self._parent_of[row.node_id] = parent_id
 
     def _row(self, item: TreeNode, kind: RowKind, indent: int) -> NodeRow:
+        if item.node.type is NodeType.TABLE:
+            return TableRow(
+                item,
+                self,
+                indent=indent,
+                text_size=self._text_size,
+                font_family=self._font_family,
+                show_page=self._show_pages,
+                editing=self._editing,
+                handles=self._handles,
+                tags=self._tags,
+                leading=self._leading,
+            )
         if item.node.type is NodeType.IMAGE:
             stored = item.node.image_path
             return ImageRow(
@@ -545,7 +568,9 @@ class NoteView(QScrollArea):
         for row in self._rows:
             row.set_font_family(family)
         editor, open_row = self._editor, self._editor_row
-        if editor is not None and open_row is not None:
+        if isinstance(open_row, TableRow) and editor is not None:
+            editor.set_font(open_row.cell_font(open_row.cell[0]))
+        elif editor is not None and open_row is not None:
             editor.set_font(open_row.text_font)
         self._relayout()
 
@@ -727,7 +752,7 @@ class NoteView(QScrollArea):
         menu = QMenu(self)
         menu.setObjectName("rowMenu")
         hoist = menu.addAction(FOCUS_ON_TEXT)
-        hoist.setEnabled(row.node_id != self._hoist)
+        hoist.setEnabled(row.node_id != self._hoist and not isinstance(row, TableRow))
         hoist.triggered.connect(lambda: self.hoist_requested.emit(row.node_id))
         if self._hoist is not None:
             parent = self._hoist_path[-2] if len(self._hoist_path) > 1 else None
@@ -746,7 +771,69 @@ class NoteView(QScrollArea):
                 auto = menu.addAction("Pill: automatic")
                 auto.setObjectName("autoPill")
                 auto.triggered.connect(lambda: self.pill_requested.emit(ids, None))
+        if self._editing and isinstance(row, TableRow):
+            self._table_actions(menu, row)
         return menu
+
+    def _table_actions(self, menu: QMenu, row: TableRow) -> None:
+        """Edit mode: a table's rows, columns and header row, around the cell being (or
+        last) edited. Each is one undo step; the cursor goes back to a cell after it."""
+        host = self.editor_host
+        if host is None:
+            return
+        node_id, (r, c), table = row.node_id, row.cell, row.table
+        menu.addSeparator()
+        items: list[tuple[str, str, bool, Callable[[], object]]] = [
+            (
+                "rowAbove",
+                "Insert row above",
+                True,
+                lambda: host.insert_table_row(node_id, r, (r, c)),
+            ),
+            (
+                "rowBelow",
+                "Insert row below",
+                True,
+                lambda: host.insert_table_row(node_id, r + 1, (r + 1, c)),
+            ),
+            (
+                "deleteRow",
+                "Delete row",
+                table.row_count > 1,
+                lambda: host.remove_table_row(node_id, r),
+            ),
+            (
+                "columnLeft",
+                "Insert column left",
+                True,
+                lambda: host.insert_table_column(node_id, c, (r, c)),
+            ),
+            (
+                "columnRight",
+                "Insert column right",
+                True,
+                lambda: host.insert_table_column(node_id, c + 1, (r, c + 1)),
+            ),
+            (
+                "deleteColumn",
+                "Delete column",
+                table.column_count > 1,
+                lambda: host.remove_table_column(node_id, c, r),
+            ),
+        ]
+        for name, text, enabled, act in items:
+            action = menu.addAction(text)
+            action.setObjectName(name)
+            action.setEnabled(enabled)
+            action.triggered.connect(act)
+            if name == "deleteRow":
+                menu.addSeparator()
+        menu.addSeparator()
+        header = menu.addAction("Header row")
+        header.setObjectName("headerRow")
+        header.setCheckable(True)
+        header.setChecked(table.header)
+        header.triggered.connect(lambda on: host.set_table_header(node_id, on, (r, c)))
 
     def open_row_menu(self) -> bool:
         """Ctrl/Cmd+Shift+F10 (task 6.5): the menu of the row being typed in, else of the
@@ -783,14 +870,37 @@ class NoteView(QScrollArea):
             self.row_menu(row).exec(row.mapToGlobal(below))
             event.accept()
             return
-        widget = QApplication.widgetAt(event.globalPos())
+        viewport = self.viewport()
+        widget = viewport.childAt(viewport.mapFromGlobal(event.globalPos()))
         while widget is not None and not isinstance(widget, NodeRow):
             widget = widget.parentWidget()
         if widget is None or widget not in self._rows:
             super().contextMenuEvent(event)
             return
+        if isinstance(widget, TableRow) and self._editing:
+            self._pick_cell(widget, widget.mapFromGlobal(QPointF(event.globalPos())))
         self.row_menu(widget).exec(event.globalPos())
         event.accept()
+
+    def _pick_cell(self, row: TableRow, point: QPointF) -> None:
+        """A right-click on a table cell makes it the cell its row menu acts on. While
+        typing in that table the cursor goes there too, at the clicked place."""
+        cell = row.cell_at(point)
+        if self._editor_row is not row or not row.editor_active:
+            row.set_cell(*cell)
+            return
+        if cell == row.cell:
+            return
+        self.edit_cell(row.node_id, *cell)
+        editor = self._editor
+        if editor is not None:
+            editor.set_cursor_at((point - QPointF(editor.pos())).toPoint())
+
+    def _cell_menu(self, menu: QMenu) -> None:
+        """The cell editor's own menu (cut, copy, paste) gets the table's actions."""
+        row = self._editor_row
+        if isinstance(row, TableRow) and self._editing:
+            self._table_actions(menu, row)
 
     def set_editing(
         self, editing: bool, *, handles: bool = True, forest: list[TreeNode] | None = None
@@ -846,7 +956,7 @@ class NoteView(QScrollArea):
             return None
         editor, row = self._editor, self._editor_row
         if editor is not None and row is not None and focused is editor:
-            return row.node_id, editor.textCursor().position()
+            return row.node_id, editor.position
         widget: QWidget | None = focused
         while widget is not None and widget is not self:
             if isinstance(widget, NodeRow):
@@ -902,6 +1012,12 @@ class NoteView(QScrollArea):
         """RowHost: edit the row's text, the cursor at ``point`` or the end. A plain
         click or Enter selects that row alone."""
         self._select_only(row)
+        if isinstance(row, TableRow):
+            r, c = row.cell_at(point) if point is not None else row.cell
+            editor = self._open_editor(row, (r, c))
+            if editor is not None and point is not None:
+                editor.set_cursor_at((point - QPointF(editor.pos())).toPoint())
+            return
         if point is None:
             self.edit(row.node_id)
             return
@@ -927,6 +1043,8 @@ class NoteView(QScrollArea):
             return False
         if node_id in self._hidden:
             self.set_collapsed_ids(self._collapsed - self._ancestors(node_id))
+        if isinstance(row, TableRow):
+            return self._edit_table(row, position, x=x, last_line=last_line)
         editor = self._open_editor(row)
         if editor is None:
             return False
@@ -936,13 +1054,73 @@ class NoteView(QScrollArea):
             editor.set_cursor(len(row.text) if position is None else position)
         return True
 
-    def _open_editor(self, row: NodeRow) -> InlineEditor | None:
+    def _edit_table(
+        self, row: TableRow, position: int | None, *, x: int | None, last_line: bool
+    ) -> bool:
+        """``edit`` for a table: ``position`` is a place in its cell text (None: the end
+        of the last cell); coming from above or below (``x``), the first or last row's
+        cell under ``x``."""
+        table = row.table
+        if x is not None:  # ``x`` is from the left of ``editor_rect``: the cell edited last
+            r = table.row_count - 1 if last_line else 0
+            left = row.editor_rect().left() + x
+            c = row.cell_at(QPointF(left, row.cell_rect(r, 0).center().y()))[1]
+            editor = self._open_editor(row, (r, c))
+            if editor is None:
+                return False
+            editor.set_cursor_on_line(round(left - row.editor_rect().left()), last=last_line)
+            return True
+        if position is None:
+            r, c, at = table.row_count - 1, table.column_count - 1, len(table.rows[-1][-1])
+        else:
+            r, c, at = table.cell_at(position)
+        editor = self._open_editor(row, (r, c))
+        if editor is None:
+            return False
+        editor.set_cursor(at)
+        return True
+
+    def edit_cell(self, node_id: int, row: int, column: int, at: int | None = None) -> bool:
+        """Edit a table's cell, the cursor at ``at`` in its text (None: the end)."""
+        table_row = self._by_id.get(node_id)
+        if not isinstance(table_row, TableRow):
+            return False
+        table = table_row.table
+        row = min(max(row, 0), table.row_count - 1)
+        column = min(max(column, 0), table.column_count - 1)
+        text = table.cell(row, column)
+        return self._edit_table(
+            table_row,
+            table.offset_of(row, column) + (len(text) if at is None else at),
+            x=None,
+            last_line=False,
+        )
+
+    def _editor_for(self, row: NodeRow, host: CellHost) -> InlineEditor:
+        """The editor that fits the row: the cell editor for a table, else the text one.
+        The other one stops editing."""
+        if isinstance(row, TableRow):
+            if self._cell_editor is None:
+                self._cell_editor = CellEditor(host)
+                self._cell_editor.extend_menu = self._cell_menu
+            editor: InlineEditor = self._cell_editor
+        else:
+            if self._text_editor is None:
+                self._text_editor = InlineEditor(host)
+            editor = self._text_editor
+        if self._editor is not None and self._editor is not editor:
+            self._editor.finish()
+            self._editor.setParent(self)
+        self._editor = editor
+        return editor
+
+    def _open_editor(
+        self, row: NodeRow, cell: tuple[int, int] | None = None
+    ) -> InlineEditor | None:
         host = self.editor_host
         if host is None or not self._editing:
             return None
-        editor = self._editor
-        if editor is None:
-            editor = self._editor = InlineEditor(host)
+        editor = self._editor_for(row, host)
         editor.set_host(host)
         old = self._editor_row
         if old is not None and old is not row:
@@ -951,15 +1129,33 @@ class NoteView(QScrollArea):
         self._set_current(row)
         if editor.parent() is not row:
             editor.setParent(row)
-        editor.start(
-            row.node_id,
-            row.text,
-            row.text_font,
-            row.text_colour(),
-            row.leading,
-            row.marks,
-            formatting=row.item.node.type is not NodeType.IMAGE,
-        )
+        if isinstance(row, TableRow) and isinstance(editor, CellEditor):
+            if cell is not None and cell != row.cell:
+                host.typing_paused()  # typing in another cell is a new undo step
+            r, c = cell if cell is not None else row.cell
+            row.set_cell(r, c)
+            r, c = row.cell
+            table = row.table
+            editor.start_cell(
+                row.node_id,
+                r,
+                c,
+                table.offset_of(r, c),
+                table.cell(r, c),
+                row.cell_font(r),
+                row.text_colour(),
+                row.leading,
+            )
+        else:
+            editor.start(
+                row.node_id,
+                row.text,
+                row.text_font,
+                row.text_colour(),
+                row.leading,
+                row.marks,
+                formatting=row.item.node.type is not NodeType.IMAGE,
+            )
         row.set_editor_active(True)
         self.sync_editor()
         self._paint_editor_matches()
@@ -1575,7 +1771,7 @@ class NoteView(QScrollArea):
             if y - (above_top + above.height()) < top - y:
                 top, row = above_top, above
         part = min(max((y - top) / max(row.height(), 1), 0.0), 1.0)
-        if isinstance(row, ImageRow):
+        if isinstance(row, ImageRow | TableRow):
             place = DropPlace.BEFORE if part < 0.5 else DropPlace.AFTER
         elif part < 0.25:
             place = DropPlace.BEFORE

@@ -286,6 +286,7 @@ NOTE_CHANGING_KEYS: Final = frozenset(
         "cut_rows",
         "paste_rows",
         "move_under",
+        "insert_table",
         "move_up",
         "move_down",
         "bold",
@@ -846,6 +847,7 @@ class ReaderScreen(QWidget):
                 ("paste_rows", self.paste_rows),
                 ("row_menu", self.note_view.open_row_menu),
                 ("move_under", self._move_under_key),
+                ("insert_table", self.insert_table),
                 ("move_up", self.move_up),
                 ("move_down", self.move_down),
                 ("edit", self._edit_key),
@@ -1805,11 +1807,16 @@ class ReaderScreen(QWidget):
 
     @Slot(object)
     def insert_node(self, node_type: NodeType) -> bool:
-        """Insert > Heading or Block: a new empty node after the selection. Insert >
+        """Insert > Heading, Block or Table: a new empty node after the selection. Insert >
         Image: pick a picture file; it is saved as a PNG like a pasted screenshot."""
         if node_type is NodeType.IMAGE:
             return self.pick_picture()
         return self._on_selection(lambda e, ids: e.insert(ids, node_type) is not None)
+
+    def insert_table(self) -> bool:
+        """Ctrl/Cmd+Shift+T, or Insert > Table: a new table after the selection (task
+        6.9), the cursor in its first cell."""
+        return self.insert_node(NodeType.TABLE)
 
     def pick_picture(self) -> bool:
         if self._editor is None or not self.selected_ids():

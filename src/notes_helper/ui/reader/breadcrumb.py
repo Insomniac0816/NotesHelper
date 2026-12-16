@@ -16,6 +16,7 @@ from PySide6.QtCore import Qt, Signal
 from PySide6.QtWidgets import QFrame, QHBoxLayout, QLabel, QPushButton, QWidget
 
 from notes_helper.core.model import Node
+from notes_helper.core.table import node_text
 
 CRUMB_MAX: Final = 32  # characters of a crumb's text before "…"
 SEPARATOR: Final = chr(0x203A)  # a single right-pointing angle quotation mark
@@ -58,10 +59,10 @@ class HoistBar(QFrame):
         self._add_crumb(crumb_text(title), None, WHOLE_NOTE_TIP)
         for node in path[:-1]:
             self._add_separator()
-            self._add_crumb(crumb_text(node.content), node.id, "Focus here")
+            self._add_crumb(crumb_text(node_text(node)), node.id, "Focus here")
         self._add_separator()
-        self.current_label.setText(crumb_text(path[-1].content))
-        self.current_label.setToolTip(path[-1].content)
+        self.current_label.setText(crumb_text(node_text(path[-1])))
+        self.current_label.setToolTip(node_text(path[-1]))
         self._row.addWidget(self.current_label)
         self._row.addStretch(1)
 
