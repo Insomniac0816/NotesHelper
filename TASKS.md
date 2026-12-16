@@ -6,6 +6,8 @@ v1.0.0 (sections 0-5) is done and released; its task list is in Git history.
   the others. It documents the version: a changelog entry under Settings > About, the
   Settings for what the version added (preferences, shortcuts), and the Getting started
   guide for each new feature, including work done outside a task.
+- A fix made outside a task gets a line, with its commit, under "Fixes made outside a task"
+  in the version's wrap-up task file, so the changelog can list it.
 - When a task is added to a version later, the wrap-up task keeps its number and gains the
   new task in its "Depends on", so it still cannot be started before the new task is done.
 
@@ -22,7 +24,7 @@ v1.0.0 (sections 0-5) is done and released; its task list is in Git history.
 - [ ] 6.9 Tables.
 - [x] 6.10 Undo across Save.
 - [x] 6.11 Note font family.
-- [ ] 6.12 PDF pane resumes its page.
+- [ ] 6.12 Sync the note and PDF pane on view switch.
 - [ ] 6.13 Paste a picture into the selected block.
 - [x] 6.14 PDF pane mouse scrolling.
 - [x] 6.16 Highlights.

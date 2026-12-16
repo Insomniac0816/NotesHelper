@@ -98,6 +98,14 @@ binary to bundle). Check licences and installer size before choosing.
 
 ## Medium priority
 
+**Live linked scrolling in Split** (after 6.12). A "Link" toggle in the PDF pane's toolbar
+(theme-token icon, a key too): while on, turning the pane's page scrolls the note to that
+page's first row, and scrolling the note turns the pane to the top row's page, using 6.12's
+rules for pages with no rows, collapsed parents and focus mode. Guard against feedback loops
+(a move caused by the link must not move the other side back), and pause following while the
+student is typing in edit mode or dragging rows, so the note never jumps under the cursor.
+Off by default; its state kept in the view settings with the mode. Details to plan later.
+
 **Fonts per language** (after 6.11). Let students choose how each language in their notes
 looks from Settings, without touching code. Under 6.11's note font, a short list "Font for
 other languages": each entry is a writing system (Chinese, Japanese, Korean, Arabic,
