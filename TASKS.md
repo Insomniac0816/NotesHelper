@@ -6,8 +6,8 @@ v1.0.0 (sections 0-5) is done and released; its task list is in Git history.
   the others. It documents the version: a changelog entry under Settings > About, the
   Settings for what the version added (preferences, shortcuts), and the Getting started
   guide for each new feature, including work done outside a task.
-- A task added to a version later goes before the wrap-up task, which is renumbered to stay
-  last and gains the new task in its "Depends on".
+- When a task is added to a version later, the wrap-up task keeps its number and gains the
+  new task in its "Depends on", so it still cannot be started before the new task is done.
 
 
 ## 6. Version 1.1 (high priority from LATER.md)
@@ -25,6 +25,8 @@ v1.0.0 (sections 0-5) is done and released; its task list is in Git history.
 - [ ] 6.12 PDF pane resumes its page.
 - [ ] 6.13 Paste a picture into the selected block.
 - [ ] 6.14 PDF pane mouse scrolling.
+- [ ] 6.16 Highlights.
+- [ ] 6.17 Study mode (hidden highlights).
 - [ ] 6.15 v1.1 Settings updates.
 
 ## Later

@@ -37,7 +37,13 @@ changed without going to Settings. Details to plan later.
 
 **UI polish:** animation tweaks and small UX improvements across the app. Details to decide;
 follow `docs/design/` and respect the Play animations setting (task 5.2). Allow individual panel
-customisation (colour, opacity up to a limit) and a colour per notebook card.
+customisation (colour, opacity up to a limit) and a colour per notebook card. A banner in the
+Getting started notebook saying it is a practice notebook whose changes are cleared when it is
+left (the Welcome note says so, but is easy to miss).
+
+**Copy Getting started to my notebooks.** A button in the Getting started notebook that makes
+an ordinary copy of it (as edited) in the Notebooks grid, reusing the notebook copy in
+`db/files.py`. The guide itself stays a sandbox, rebuilt clean as now.
 
 **Multi-file import.**
 
