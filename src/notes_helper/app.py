@@ -7,6 +7,7 @@ import sys
 import tempfile
 from collections.abc import Sequence
 from pathlib import Path
+from typing import Final
 
 from PySide6.QtCore import QProcess, QSettings, QStandardPaths, Qt
 from PySide6.QtGui import QIcon
@@ -25,7 +26,14 @@ from notes_helper.ui.reader.pdf_copy import remove_old_copies
 from notes_helper.ui.settings.store import AppSettings, keep_local_values, local_values
 from notes_helper.ui.themed import apply_theme
 
-__all__ = ["app_icon", "apply_theme", "bring_to_front", "library_dir", "run"]
+__all__ = [
+    "app_icon",
+    "apply_theme",
+    "bring_to_front",
+    "library_dir",
+    "run",
+    "set_fallback_icon",
+]
 
 DATABASE_NAME = "library.db"
 SETTINGS_NAME = "settings.ini"
@@ -76,6 +84,36 @@ def app_icon() -> QIcon:
     return result
 
 
+def set_fallback_icon(window: QWidget) -> bool:
+    """Windows only: make the logo the icon of ``window``'s window class too, so the
+    taskbar never shows the blank default program icon. Qt sets the logo on the window,
+    but the class keeps the program's ``IDI_ICON1``, and ``python.exe`` has none, so
+    the class gets the blank default. On a slow start the taskbar stops waiting for the
+    window's answer and uses the class icon, and keeps it. Call before the window shows.
+    Every top-level window shares the class, so one call is enough. False elsewhere."""
+    if sys.platform != "win32":
+        return False
+    import ctypes
+
+    user32 = ctypes.windll.user32
+    user32.SetClassLongPtrW.argtypes = [ctypes.c_void_p, ctypes.c_int, ctypes.c_ssize_t]
+    user32.SetClassLongPtrW.restype = ctypes.c_ssize_t
+    hwnd = int(window.winId())  # creates the native window, not shown yet
+    dpi = user32.GetDpiForWindow(ctypes.c_void_p(hwnd)) or 96
+    for index, metric in ((_GCLP_HICON, _SM_CXICON), (_GCLP_HICONSM, _SM_CXSMICON)):
+        size = user32.GetSystemMetricsForDpi(metric, dpi)
+        # Kept for the life of the process: the class goes on using it.
+        handle = icons.logo(size, ratio=1.0).toImage().toHICON()
+        user32.SetClassLongPtrW(hwnd, index, handle)
+    return True
+
+
+_GCLP_HICON: Final = -14
+_GCLP_HICONSM: Final = -34
+_SM_CXICON: Final = 11
+_SM_CXSMICON: Final = 49
+
+
 def bring_to_front(window: QWidget) -> None:
     """Show ``window`` above the others, un-minimised, as it was (maximised stays so):
     what a second launch asks the running copy for (task 5.10)."""
@@ -117,6 +155,7 @@ def run(argv: Sequence[str] | None = None) -> int:
                 prefs=prefs,
             )
             window.apply_app_settings()
+            set_fallback_icon(window)  # before it shows: the taskbar reads it then
             window.show()
             instance.activated.connect(lambda: bring_to_front(window))
             if restored is not None:
