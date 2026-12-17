@@ -226,6 +226,12 @@ from notes_helper.ui.reader.pdf_place import PdfMode, PdfPlace, clamp_share, nex
 from notes_helper.ui.reader.sidebar import ChapterSidebar, SidebarNote
 from notes_helper.ui.reader.sidebar_outline import SidebarOutline
 from notes_helper.ui.reader.state import ReaderState
+from notes_helper.ui.reader.view_sync import (
+    first_node_on,
+    nearest_page,
+    page_near_row,
+    shown_node,
+)
 from notes_helper.ui.settings import store
 from notes_helper.ui.settings.store import AppSettings, LineSpacing, OpenAt, ReaderWidth
 from notes_helper.ui.shortcuts import bind, keys, set_tip
@@ -613,6 +619,9 @@ class ReaderScreen(QWidget):
         self._pdf_pages = PdfPages(self)  # the open note's PDF, drawn on a worker (5.8)
         self._pdf_mode = self._state.pdf_mode()
         self._hidden_anchor: tuple[int, int] | None = None  # the note's place, in PDF only
+        # Each side's place when it was hidden, to see whether the other side moved (6.12)
+        self._hidden_page: int | None = None  # the pane's page when the note hid
+        self._pane_hidden_at: tuple[int, int] | None = None  # the note's place when the pane hid
         self._viewing: int | None = None  # the version on show read-only (task 6.1)
         self._outside = 0  # search matches outside the hoisted branch (task 6.2)
         self.url_opener: Callable[[QUrl], object] = QDesktopServices.openUrl
@@ -1377,12 +1386,14 @@ class ReaderScreen(QWidget):
         if self._open_at_top:  # Previous / Next note: read it from the start
             self._open_at_top = self._from_start = self._pending_scroll = False
             self.note_view.scroll_to_top()
+            self._keep_place_for_pane()
             return
         saved = None if self._from_start else self._state.scroll(note.id)
         self._from_start = False
         if saved is None or not self.note_view.scroll_to(*saved):
             self._scroll_to_first_chapter()
         self._pending_scroll = False
+        self._keep_place_for_pane()
 
     def _scroll_to_first_chapter(self) -> None:
         first = chapters(self._forest)
@@ -2717,11 +2728,22 @@ class ReaderScreen(QWidget):
         focus_in_note = focus is not None and self.note_panel.isAncestorOf(focus)
         focus_in_pane = self.pdf_pane.has_focus_inside()
         note_was_shown = self.note_panel.isVisibleTo(self)
+        pane_was_shown = self.pdf_pane.isVisibleTo(self)
         anchor = None
         if note_was_shown and self._note is not None and not self._pending_scroll:
             anchor = self.note_view.scroll_position()
         if anchor is not None and not show_note:
             self._hidden_anchor = anchor
+        sync = self._can_sync_views()
+        if show_pdf and not pane_was_shown:
+            moved = anchor is not None and self._pane_hidden_at not in (None, anchor)
+            self._pane_hidden_at = None
+            if sync and moved and anchor is not None:
+                self._turn_pane_to_row(anchor[0])
+        elif pane_was_shown and not show_pdf:
+            self._pane_hidden_at = anchor  # from PDF only, set once the note has settled
+        if note_was_shown and not show_note:
+            self._hidden_page = self.pdf_pane.page
         self.pdf_pane.set_presets_visible(mode is PdfMode.SPLIT)
         self.pdf_pane.setVisible(show_pdf)
         self.note_panel.setVisible(show_note)
@@ -2732,13 +2754,87 @@ class ReaderScreen(QWidget):
         self._set_enabled(self._note is not None and not self.is_empty())
         if show_note and not note_was_shown:
             kept, self._hidden_anchor = self._hidden_anchor, None
-            if kept is not None:
-                QTimer.singleShot(0, lambda: self.note_view.scroll_to(*kept))
-            if focus_in_pane and not show_pdf:
+            hidden_page, self._hidden_page = self._hidden_page, None
+            page = self.pdf_pane.page
+            turned = sync and hidden_page is not None and page != hidden_page
+            note_id = self._note.id if self._note is not None else None
+            QTimer.singleShot(
+                0, lambda: self._settle_shown_note(note_id, kept, page if turned else None)
+            )
+            # Synced now too, so the focus goes on the row at once.
+            synced = turned and self._sync_note_to_page(page)
+            if not synced and focus_in_pane and not show_pdf:
                 self.note_view.setFocus(Qt.FocusReason.TabFocusReason)
         if show_pdf and not show_note and focus_in_note:
             self.pdf_pane.focus_page()
         self._show_go_button()
+
+    # Sync the note and the pane on a view switch (task 6.12)
+
+    def _can_sync_views(self) -> bool:
+        """Not for an old version, a blank note or a PDF that failed, nor with the setting
+        off (each side then keeps its own place)."""
+        return (
+            self._state.sync_views()
+            and self._note is not None
+            and self._viewing is None
+            and self.pdf_usable()
+        )
+
+    def _keep_place_for_pane(self) -> None:
+        """The note settled while the pane is hidden: its place now is the one to compare
+        with when the pane comes back."""
+        if self.note_shown() and not self.pdf_pane_shown() and not self._pending_scroll:
+            self._pane_hidden_at = self.note_view.scroll_position()
+
+    def _settle_shown_note(
+        self, note_id: int | None, kept: tuple[int, int] | None, page: int | None
+    ) -> None:
+        """The note shows again, laid out: go to ``page``'s row if the pane was turned while
+        the note was hidden, else back to where the note was."""
+        if self._note is None or self._note.id != note_id or not self.note_shown():
+            return
+        if (page is None or not self._sync_note_to_page(page)) and kept is not None:
+            self.note_view.scroll_to(*kept)
+        self._keep_place_for_pane()
+
+    def _sync_note_to_page(self, page: int) -> bool:
+        """Scroll the note to the first row from ``page`` (or the page standing in for it)
+        and focus it: the nearest showing ancestor if it is under a collapsed parent, never
+        opening one. In focus mode only the hoisted branch counts. False if no row fits."""
+        view = self.note_view
+        whole = [item for root in view.forest for item in root.walk()]
+        pages = [item.node.source_page for item in whole if item.node.source_page is not None]
+        target = nearest_page(pages, page)
+        if target is None:
+            return False
+        node_id = first_node_on(_walk(view), target)
+        if node_id is None:
+            return False  # the page is outside the hoisted branch: the note stays
+        parents = {item.node.id: item.node.parent_id for item in whole}
+        node_id = shown_node(
+            node_id, parents, lambda i: view.row(i) is not None and not view.is_hidden(i)
+        )
+        row = view.row(node_id) if node_id is not None else None
+        if row is None or not view.scroll_to(row.node_id):
+            return False
+        editor = view.editor
+        if editor is not None and view.editing_row is row:
+            editor.setFocus(Qt.FocusReason.OtherFocusReason)  # keeps its text selection
+        else:
+            view.focus_row(row)
+        return True
+
+    def _turn_pane_to_row(self, node_id: int) -> None:
+        """Turn the pane to the page of the row at the top of the note: a row with no page
+        uses the nearest row above it with one, else below."""
+        nodes = _walk(self.note_view)
+        ids = [item.node.id for item in nodes]
+        if node_id not in ids:
+            return
+        page = page_near_row([item.node.source_page for item in nodes], ids.index(node_id))
+        if page is not None:
+            self.pdf_pane.show_page(page)
 
     def _show_mode_buttons(self) -> None:
         has_pdf = self.pdf_path() is not None
@@ -2765,6 +2861,9 @@ class ReaderScreen(QWidget):
             else:
                 place = PdfPlace(page=first_source_page(self._forest) or 1)
             self.pdf_pane.set_place(place)
+        if not again:  # a new note: each side's place is compared afresh (6.12)
+            self._pane_hidden_at = None
+            self._hidden_page = self.pdf_pane.page if path is not None else None
         self._apply_pdf_mode()
 
     @Slot()

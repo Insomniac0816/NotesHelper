@@ -98,6 +98,9 @@ theme-token colours like the others. Small; any time after 6.15.
   Follow system reads Windows' Animation effects or macOS's Reduce motion.
 - Individual panel customisation (colour, opacity up to a limit) and a colour per notebook
   card.
+- Modern look for pop-ups: restyle dialog boxes, tooltips and dropdowns (combo boxes and
+  menus) so they match the rest of the app instead of the default Qt look, using theme
+  tokens.
 - A banner in the Getting started notebook saying it is a practice notebook whose changes are
   cleared when it is left (the Welcome note says so, but is easy to miss).
 

@@ -31,6 +31,7 @@ EXPORT_FOLDER_SETTING: Final = "export/folder"  # the last folder a note was exp
 PDF_MODE_SETTING: Final = "reader/pdf_mode"  # task 5.8: Notes only, Split or PDF only
 SPLIT_SETTING: Final = "reader/pdf_split"  # the note's share of Split's width
 PDF_SCROLL_SETTING: Final = "reader/pdf_scroll"  # one page at a time, or Continuous
+SYNC_VIEWS_SETTING: Final = "reader/sync_views"  # task 6.12; its control comes in 6.15
 DEFAULT_TEXT_SIZE: Final = 16
 MIN_TEXT_SIZE: Final = 11
 MAX_TEXT_SIZE: Final = 28
@@ -133,6 +134,13 @@ class ReaderState:
 
     def set_pdf_mode(self, mode: PdfMode) -> None:
         self._set(PDF_MODE_SETTING, mode.value)
+
+    def sync_views(self) -> bool:
+        """When switching views, go to the same page (task 6.12): on unless turned off."""
+        return _as_bool(self._get(SYNC_VIEWS_SETTING), True)
+
+    def set_sync_views(self, on: bool) -> None:
+        self._set(SYNC_VIEWS_SETTING, on)
 
     def pdf_scroll_mode(self) -> ScrollMode:
         value = self._get(PDF_SCROLL_SETTING)
