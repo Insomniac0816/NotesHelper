@@ -24,10 +24,11 @@ from notes_helper.core.tree import Tree
 from notes_helper.db import Repository, connect
 from notes_helper.ui.editor.note_editor import NoteEditor
 from notes_helper.ui.editor.toolbar import EditToolbar, selected_text
-from notes_helper.ui.reader.node_row import note_colour
+from notes_helper.ui.overlay import ConfirmPopup, PopupOverlay
+from notes_helper.ui.reader.node_row import NodeRow, note_colour
 from notes_helper.ui.settings.store import CONFIRM_DELETE
 from notes_helper.ui.theme import DARK, LIGHT
-from test_reader_screen import Setup, _lecture, _open, _reader
+from test_reader_screen import WAIT_MS, Setup, _lecture, _long_note, _open, _reader
 
 CACHE = "Cache is another form of internal memory"
 LINE = "Internal memory is often main memory"
@@ -148,6 +149,60 @@ def test_indent_outdent_insert_and_delete_act_on_the_selection(setup: Setup) -> 
     _select(setup, ids[LINE])
     bar.drop_block_clicked.emit()
     assert ids[LINE] not in editor.tree and ids[REGISTERS] not in editor.tree
+
+
+@pytest.mark.parametrize("confirm", [True, False])
+def test_drop_block_keeps_the_place_when_its_row_is_scrolled_past(
+    qtbot: QtBot, setup: Setup, confirm: bool
+) -> None:
+    """Drop block with the block's row scrolled up past the top (reading down its lines)
+    used to jump to the note's start: the row at the top was deleted, so the scroll had
+    nothing to go back to, and after the question the focus was left on the reader. Now
+    the row below the dropped block takes its place and the focus."""
+    setup.settings.setValue(CONFIRM_DELETE.key, confirm)
+    book = setup.repo.create_notebook("Computer Organization")
+    note_id = _long_note(setup.repo, book.id, "Long", 40)
+    reader = setup.reader
+    reader.show_notebook(book.id, note_id)
+    assert reader.enter_edit_mode()
+    editor = reader.editor
+    assert editor is not None
+    view = reader.note_view
+    block = next(n for n in editor.tree.walk() if n.content == "Block 20")
+    after = next(n for n in editor.tree.walk() if n.content == "Block 21")
+    row = view.row(block.id)
+    assert row is not None
+    rect = row.outline_rect()
+    QTest.mouseClick(
+        row, Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier, rect.center().toPoint()
+    )
+    view_editor = view.editor
+    assert view_editor is not None
+    QTest.keyClick(view_editor, Qt.Key.Key_Escape)
+    assert reader.selected_ids() == (block.id,)
+    bar = view.verticalScrollBar()
+    bar.setValue(view.row_y(row) + 150)  # down into the block's lines
+    assert view.row_at_top() is not row and view.row_y(row) < bar.value()
+    toolbar = reader.toolbar
+    QTest.mouseClick(toolbar.delete_button, Qt.MouseButton.LeftButton)
+    item = next(b for b in toolbar.delete_popover.buttons() if b.text() == "Drop Block")
+    QTest.mouseClick(item, Qt.MouseButton.LeftButton)
+    if confirm:
+        overlays = [o for o in reader.window().findChildren(PopupOverlay) if not o._closing]
+        popup = overlays[-1].popup
+        assert isinstance(popup, ConfirmPopup)
+        QTest.mouseClick(popup.confirm_button, Qt.MouseButton.LeftButton)
+        qtbot.waitUntil(lambda: not reader.window().findChildren(PopupOverlay), timeout=WAIT_MS)
+    assert block.id not in editor.tree
+    below = view.row(after.id)
+    assert below is not None
+    # The row below the block is where the block's row was: near the top, not at the
+    # note's start. (Choosing from the Delete popover scrolls the selected row back into
+    # view first, as giving it the focus does.)
+    top = bar.value()
+    assert top > 0 and top <= view.row_y(below) <= top + 60
+    focused = QApplication.focusWidget()
+    assert isinstance(focused, NodeRow) and focused.node_id == after.id
 
 
 def test_popovers_hold_the_mockup_items(setup: Setup) -> None:

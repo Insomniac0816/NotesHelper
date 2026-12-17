@@ -253,6 +253,45 @@ def test_clicking_a_cell_edits_that_cell(setup: Setup) -> None:
     assert _cell(setup) == (table_id, (2, 1))
 
 
+def _editor_in_view(setup: Setup) -> bool:
+    view = setup.reader.note_view
+    editor = view.editor
+    assert editor is not None
+    top = editor.mapTo(view.viewport(), QPoint(0, 0)).y()
+    return top >= 0 and top + editor.height() <= view.viewport().height()
+
+
+def test_a_table_taller_than_the_view_scrolls_to_the_cell_not_its_top(setup: Setup) -> None:
+    """Opening a cell scrolls only as far as that cell: it used to jump to the table's
+    top whenever the table did not fit in view."""
+    ids, editor = _edit(setup)
+    table_id = _insert_table(setup, ids)
+    view = setup.reader.note_view
+    while _table(editor, table_id).row_count < 40:  # Tab in the last cell adds a row
+        assert view.edit_cell(table_id, _table(editor, table_id).row_count - 1, 2)
+        _press(Qt.Key.Key_Tab)
+        assert _editor_in_view(setup)
+    row = view.row(table_id)
+    assert isinstance(row, TableRow)
+    bar = view.verticalScrollBar()
+    assert row.height() > view.viewport().height()
+    assert view.row_y(row) < bar.value()  # the table's top is out of view
+    for _ in range(5):  # Up moves cell by cell; the view follows without jumping
+        _press(Qt.Key.Key_Up)
+        assert _editor_in_view(setup)
+    _press(Qt.Key.Key_Escape)
+    # Clicking a cell already in view leaves the scroll where it is.
+    before = bar.value()
+    middle = view.viewport().height() // 2
+    point = row.mapFrom(view.viewport(), QPoint(0, middle))
+    r, _ = row.cell_at(point.toPointF())
+    target = row.cell_rect(r, 1).center().toPoint()
+    QTest.mouseClick(row, Qt.MouseButton.LeftButton, NONE, target)
+    assert _cell(setup) == (table_id, (r, 1))
+    assert bar.value() == before
+    assert _editor_in_view(setup)
+
+
 def test_up_from_the_first_row_leaves_the_table(setup: Setup) -> None:
     ids, _ = _edit(setup)
     _insert_table(setup, ids)

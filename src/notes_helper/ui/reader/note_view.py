@@ -975,8 +975,9 @@ class NoteView(QScrollArea):
         stays too (task 5.9): redrawing deletes the rows, which would otherwise send it to
         the first focusable widget in the window (the rail)."""
         focus = self._focus_spot()
-        shown = [row.node_id for row in self.visible_rows()] if focus is not None else []
         anchor = self._anchor() if self._built else None
+        need_shown = focus is not None or anchor is not None
+        shown = [row.node_id for row in self.visible_rows()] if need_shown else []
         matches, current_match = self._matches, self._current_match
         current = self._current.node_id if self._current is not None else None
         selected, sel_anchor = self._selection.ids, self._selection.anchor
@@ -998,9 +999,24 @@ class NoteView(QScrollArea):
             self._selecting = False
         self._set_selection(kept)
         if anchor is not None:
-            self.scroll_to(*anchor)
+            self._scroll_back(anchor, shown)
         if focus is not None:
             self._restore_focus(focus, shown)
+
+    def _scroll_back(self, anchor: tuple[int, int], shown: list[int]) -> None:
+        """After a redraw, scroll back to ``anchor`` (the row that was at the top). If that
+        row is gone (deleted with a dropped block), the nearest row still shown below it
+        takes its place at the top, else the one above: never back to the note's start."""
+        node_id, offset = anchor
+        if self.scroll_to(node_id, offset) or node_id not in shown:
+            return
+        index = shown.index(node_id)
+        for other in shown[index + 1 :]:
+            if self.scroll_to(other):
+                return
+        for other in reversed(shown[:index]):
+            if self.scroll_to(other):
+                return
 
     def _focus_spot(self) -> tuple[int | None, int | None] | None:
         """Where the window's focus is on the page: (node id, cursor position) while its
@@ -1218,8 +1234,18 @@ class NoteView(QScrollArea):
         self._paint_editor_matches()
         editor.show()
         editor.setFocus(Qt.FocusReason.OtherFocusReason)
-        self.ensureWidgetVisible(row, 0, 48)
+        if isinstance(row, TableRow):
+            self._ensure_cell_visible(row)
+        else:
+            self.ensureWidgetVisible(row, 0, 48)
         return editor
+
+    def _ensure_cell_visible(self, row: TableRow) -> None:
+        """Scroll just enough to show the cell being edited. Showing the whole table would
+        jump to its top whenever it is taller than what is in view."""
+        box = row.cell_rect(*row.cell).toAlignedRect()
+        margin = min(box.height() // 2 + 48, self.viewport().height() // 2)
+        self.ensureVisible(0, self.row_y(row) + box.center().y(), 0, margin)
 
     def sync_editor(self) -> None:
         """Fit the editor to its row again: the row's text changed or it was resized."""

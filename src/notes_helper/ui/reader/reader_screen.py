@@ -1834,8 +1834,11 @@ class ReaderScreen(QWidget):
             if self._editor is editor and all(i in editor.tree for i in ids):
                 action(editor, ids)
 
-        popup.accepted.connect(confirmed)
         show_popup(self, popup)
+        # Connected after the overlay's own slot, so the focus is back on the note when
+        # the rows go: the redraw then hands it to the row below, as without the question
+        # (deleting first left it on the reader and the page at the note's start).
+        popup.accepted.connect(confirmed)
         return popup
 
     def move_under(self) -> MovePickerPopup | None:
