@@ -1,0 +1,341 @@
+"""What each of the student's settings is (task 5.2): its key, its default, how a stored
+value is read back, and its valid range or choices. Free of Qt (task 7.4): ``AppSettings``
+in ``ui/settings/store.py`` keeps them in the settings file.
+
+A stored value that cannot be read (an old or hand-edited file) counts as the default.
+``ALL_SETTINGS`` lists every one, for Reset to defaults.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Callable
+from dataclasses import dataclass
+from enum import StrEnum
+from typing import Any, Final
+
+from notes_helper.core.versions import MOST_CHOICES, RECENT_DAY_CHOICES, RECENT_DAYS
+
+# Keys and limits the reader also uses (``ui/reader/state.py``).
+TEXT_SIZE_SETTING: Final = "reader/text_size"  # pixels; set by the Settings screen (5.2)
+DRAG_HANDLES_SETTING: Final = "editor/drag_handles"  # set by the Settings screen (5.2)
+SELECT_BLOCKS_SETTING: Final = "editor/select_blocks"  # set by the Settings screen (5.2)
+DEFAULT_TEXT_SIZE: Final = 16
+MIN_TEXT_SIZE: Final = 11
+MAX_TEXT_SIZE: Final = 28
+
+Focus = tuple[float, float]
+
+
+class Theme(StrEnum):
+    LIGHT = "light"
+    DARK = "dark"
+    SYSTEM = "system"
+
+
+class SidebarStart(StrEnum):
+    EXPANDED = "expanded"
+    COLLAPSED = "collapsed"
+    LAST = "last"  # as the student last left it
+
+
+class ReaderWidth(StrEnum):
+    NARROW = "narrow"
+    WIDE = "wide"
+
+
+class LineSpacing(StrEnum):
+    COMPACT = "compact"
+    COMFORTABLE = "comfortable"
+
+
+class PageTags(StrEnum):
+    HOVER = "hover"
+    ALWAYS = "always"
+    NEVER = "never"
+
+
+class OpenAt(StrEnum):
+    FIRST_CHAPTER = "first_chapter"
+    LAST_PLACE = "last_place"
+
+
+class ExportFolder(StrEnum):
+    LAST = "last"  # the folder used last time
+    FIXED = "fixed"  # always the chosen folder
+
+
+class HoistSearch(StrEnum):  # task 6.15: where search looks in focus mode (6.2)
+    BRANCH = "branch"
+    WHOLE = "whole"
+
+
+class OutlineDepth(StrEnum):  # task 6.15: how deep the sidebar outline (6.3) goes
+    CHAPTERS = "chapters"
+    ONE = "1"
+    TWO = "2"
+    THREE = "3"
+    ALL = "all"
+
+    @property
+    def headings(self) -> int | None:
+        """Heading levels listed under the chapters; None for all."""
+        return {"chapters": 0, "1": 1, "2": 2, "3": 3}.get(self.value)
+
+
+class BlankLength(StrEnum):  # task 6.15: covered blanks in study mode (6.17)
+    FIXED = "fixed"
+    ANSWER = "answer"
+
+
+class Schedule(StrEnum):
+    """How often an automatic backup runs (task 5.4)."""
+
+    OFF = "off"
+    DAILY = "daily"
+    WEEKLY = "weekly"
+
+
+class Place(StrEnum):
+    """Where a wallpaper shows."""
+
+    HOME = "home"  # the Notebooks screen
+    NOTEBOOK = "notebook"  # inside a notebook: its notes, the reader and edit mode
+
+
+@dataclass(frozen=True)
+class Setting[T]:
+    key: str
+    default: T
+    parse: Callable[[object], T | None]
+
+
+@dataclass(frozen=True)
+class Flag:
+    """Reads a stored on/off value."""
+
+    def __call__(self, value: object) -> bool | None:
+        if isinstance(value, bool):
+            return value
+        if isinstance(value, int):
+            return value != 0
+        if isinstance(value, str):
+            text = value.strip().lower()
+            if text in {"true", "1", "yes"}:
+                return True
+            if text in {"false", "0", "no"}:
+                return False
+        return None
+
+
+@dataclass(frozen=True)
+class IntIn:
+    """Reads a whole number, clamped to ``low``..``high``."""
+
+    low: int
+    high: int
+
+    def __call__(self, value: object) -> int | None:
+        try:
+            number = int(str(value)) if value is not None else None
+        except ValueError:
+            return None
+        return None if number is None else min(max(number, self.low), self.high)
+
+
+@dataclass(frozen=True)
+class FloatIn:
+    """Reads a number, clamped to ``low``..``high``."""
+
+    low: float
+    high: float
+
+    def __call__(self, value: object) -> float | None:
+        try:
+            number = float(str(value)) if value is not None else None
+        except ValueError:
+            return None
+        return None if number is None else min(max(number, self.low), self.high)
+
+
+@dataclass(frozen=True)
+class IntOf:
+    """Reads a whole number that must be one of ``choices``."""
+
+    choices: tuple[int, ...]
+
+    def __call__(self, value: object) -> int | None:
+        try:
+            number = int(str(value))
+        except ValueError:
+            return None
+        return number if number in self.choices else None
+
+
+@dataclass(frozen=True)
+class Text:
+    """Reads a string."""
+
+    def __call__(self, value: object) -> str | None:
+        return value if isinstance(value, str) else None
+
+
+@dataclass(frozen=True)
+class EnumOf[E: StrEnum]:
+    """Reads one of the values of ``kind``."""
+
+    kind: type[E]
+
+    def __call__(self, value: object) -> E | None:
+        try:
+            return self.kind(str(value))
+        except ValueError:
+            return None
+
+
+_bool: Final = Flag()
+_text: Final = Text()
+
+
+# Appearance
+THEME: Final = Setting("appearance/theme", Theme.DARK, EnumOf(Theme))
+ANIMATIONS: Final = Setting("appearance/animations", True, _bool)
+# Reader
+TEXT_SIZE: Final = Setting(
+    TEXT_SIZE_SETTING, DEFAULT_TEXT_SIZE, IntIn(MIN_TEXT_SIZE, MAX_TEXT_SIZE)
+)
+# Task 6.11: the font family of note text; "" for the default.
+NOTE_FONT: Final = Setting("reader/font_family", "", _text)
+SIDEBAR_START: Final = Setting("reader/sidebar_start", SidebarStart.EXPANDED, EnumOf(SidebarStart))
+READER_WIDTH: Final = Setting("reader/width", ReaderWidth.WIDE, EnumOf(ReaderWidth))
+LINE_SPACING: Final = Setting("reader/line_spacing", LineSpacing.COMFORTABLE, EnumOf(LineSpacing))
+PAGE_TAGS: Final = Setting("reader/page_tags", PageTags.HOVER, EnumOf(PageTags))
+OPEN_AT: Final = Setting("reader/open_at", OpenAt.LAST_PLACE, EnumOf(OpenAt))
+REMEMBER_COLLAPSED: Final = Setting("reader/remember_collapsed", True, _bool)
+# Task 6.14: a middle-button drag pans the PDF page.
+PDF_DRAG_PAN: Final = Setting("reader/pdf_drag_pan", True, _bool)
+# Task 6.12: switching views goes to the same page.
+SYNC_VIEWS: Final = Setting("reader/sync_views", True, _bool)
+# Focus mode (6.2): the breadcrumb bar, and where search looks.
+SHOW_BREADCRUMB: Final = Setting("reader/hoist_breadcrumb", True, _bool)
+HOIST_SEARCH: Final = Setting("reader/hoist_search", HoistSearch.BRANCH, EnumOf(HoistSearch))
+# The outline (6.3): how deep it goes.
+OUTLINE_DEPTH: Final = Setting("reader/outline_depth", OutlineDepth.ALL, EnumOf(OutlineDepth))
+# Study mode (6.17)
+BLANK_LENGTH: Final = Setting("study/blank_length", BlankLength.FIXED, EnumOf(BlankLength))
+STUDY_TYPOS: Final = Setting("study/typos", True, _bool)
+# Editor
+AUTOSAVE: Final = Setting("editor/autosave", True, _bool)
+DRAG_HANDLES: Final = Setting(DRAG_HANDLES_SETTING, True, _bool)
+SELECT_BLOCKS: Final = Setting(SELECT_BLOCKS_SETTING, True, _bool)
+ESCAPE_LEAVES_ROWS: Final = Setting("editor/escape_leaves_rows", False, _bool)
+CONFIRM_DELETE: Final = Setting("editor/confirm_delete", True, _bool)
+# Import
+REMOVE_WATERMARKS: Final = Setting("import/remove_watermarks", True, _bool)
+REMOVE_HEADERS: Final = Setting("import/remove_headers_footers", True, _bool)
+REMOVE_PAGE_NUMBERS: Final = Setting("import/remove_page_numbers", True, _bool)
+REMOVE_CONTENTS: Final = Setting("import/remove_contents", True, _bool)
+DEFAULT_NOTEBOOK: Final = Setting("import/default_notebook", 0, IntIn(0, 2**62))  # 0: ask
+# Storage
+# Version history (6.1): days every version is kept, and a cap per note (0: no limit).
+HISTORY_DAYS: Final = Setting("history/recent_days", RECENT_DAYS, IntOf(RECENT_DAY_CHOICES))
+HISTORY_MOST: Final = Setting("history/most", 0, IntOf((0, *MOST_CHOICES)))
+EXPORT_FOLDER: Final = Setting("export/folder_mode", ExportFolder.LAST, EnumOf(ExportFolder))
+EXPORT_FIXED_FOLDER: Final = Setting("export/fixed_folder", "", _text)
+# Automatic backups (task 5.4): off until the student picks a folder.
+BACKUP_SCHEDULE: Final = Setting("backup/schedule", Schedule.OFF, EnumOf(Schedule))
+BACKUP_FOLDER: Final = Setting("backup/folder", "", _text)
+BACKUP_KEEP: Final = Setting("backup/keep", 10, IntIn(1, 100))
+# Not chosen by the student, so Reset to defaults leaves them: when the last automatic
+# backup worked (local time, ISO 8601) and why the last one failed ("" when it worked).
+LAST_BACKUP: Final = Setting("backup/last_run", "", _text)
+BACKUP_ERROR: Final = Setting("backup/last_error", "", _text)
+# Settings of this computer, not of the library: a restore keeps them as they are here,
+# whatever the backup holds (its folders may not exist on this computer).
+LOCAL_PREFIXES: Final = ("backup/", "export/")
+
+# Help (task 5.3). Not settings the student picks, so Reset to defaults leaves them:
+# which notebook is the Getting started sandbox (0: none), and whether the editing guide
+# panel was left open.
+GUIDE_NOTEBOOK: Final = Setting("help/guide_notebook", 0, IntIn(0, 2**62))
+EDITING_GUIDE_OPEN: Final = Setting("help/editing_guide_open", False, _bool)
+
+# Wallpaper, per place
+DEFAULT_OPACITY: Final = 60
+DEFAULT_DIM: Final = 20
+MAX_DIM: Final = 80
+
+
+@dataclass(frozen=True)
+class WallpaperSettings:
+    file: Setting[str]  # a file name in the wallpaper gallery; "" for none
+    focus_x: Setting[float]
+    focus_y: Setting[float]
+    opacity: Setting[int]  # percent
+    dim: Setting[int]  # percent
+
+    def all(self) -> tuple[Setting[Any], ...]:
+        return (self.file, self.focus_x, self.focus_y, self.opacity, self.dim)
+
+
+def _wallpaper(place: Place) -> WallpaperSettings:
+    prefix = f"wallpaper/{place.value}"
+    return WallpaperSettings(
+        file=Setting(f"{prefix}/file", "", _text),
+        focus_x=Setting(f"{prefix}/focus_x", 0.5, FloatIn(0.0, 1.0)),
+        focus_y=Setting(f"{prefix}/focus_y", 0.5, FloatIn(0.0, 1.0)),
+        opacity=Setting(f"{prefix}/opacity", DEFAULT_OPACITY, IntIn(0, 100)),
+        dim=Setting(f"{prefix}/dim", DEFAULT_DIM, IntIn(0, MAX_DIM)),
+    )
+
+
+WALLPAPER: Final = {place: _wallpaper(place) for place in Place}
+
+# Which removal reasons of the import (``importer.items.RemovedReason``) each cleanup
+# toggle covers. A toggle that is off keeps those items in the note.
+CLEANUP: Final[tuple[tuple[Setting[bool], tuple[str, ...]], ...]] = (
+    (REMOVE_WATERMARKS, ("watermark",)),
+    (REMOVE_HEADERS, ("header", "footer")),
+    (REMOVE_PAGE_NUMBERS, ("page_number",)),
+    (REMOVE_CONTENTS, ("table_of_contents",)),
+)
+
+ALL_SETTINGS: Final[tuple[Setting[Any], ...]] = (
+    THEME,
+    ANIMATIONS,
+    TEXT_SIZE,
+    NOTE_FONT,
+    SIDEBAR_START,
+    READER_WIDTH,
+    LINE_SPACING,
+    PAGE_TAGS,
+    OPEN_AT,
+    REMEMBER_COLLAPSED,
+    PDF_DRAG_PAN,
+    SYNC_VIEWS,
+    SHOW_BREADCRUMB,
+    HOIST_SEARCH,
+    OUTLINE_DEPTH,
+    BLANK_LENGTH,
+    STUDY_TYPOS,
+    AUTOSAVE,
+    DRAG_HANDLES,
+    SELECT_BLOCKS,
+    ESCAPE_LEAVES_ROWS,
+    CONFIRM_DELETE,
+    REMOVE_WATERMARKS,
+    REMOVE_HEADERS,
+    REMOVE_PAGE_NUMBERS,
+    REMOVE_CONTENTS,
+    DEFAULT_NOTEBOOK,
+    HISTORY_DAYS,
+    HISTORY_MOST,
+    EXPORT_FOLDER,
+    EXPORT_FIXED_FOLDER,
+    BACKUP_SCHEDULE,
+    BACKUP_FOLDER,
+    BACKUP_KEEP,
+    *(setting for keys in WALLPAPER.values() for setting in keys.all()),
+)
+
+SHORTCUT_PREFIX: Final = "shortcuts/"
+TIP_PREFIX: Final = "tips/"  # one key per one-time tip already shown (task 5.3)

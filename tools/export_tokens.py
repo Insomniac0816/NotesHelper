@@ -1,0 +1,142 @@
+"""Write ``docs/design/tokens.json``: the app's design data as plain JSON (task 7.4).
+
+It holds the theme tokens per theme, the text size, text colour and highlight names, the
+default shortcuts, the icon names and every setting's key, default and valid values, for
+mockups and a later port that cannot read the Python code.
+
+Usage::
+
+    uv run python tools/export_tokens.py          # write the file
+    uv run python tools/export_tokens.py --check  # exit 1 if the file is out of date
+
+``tests/test_tokens_json.py`` runs the same check, so ``uv run pytest`` fails when a token,
+name, shortcut, icon or setting changes and the file was not written again.
+"""
+
+from __future__ import annotations
+
+import argparse
+import dataclasses
+import json
+import sys
+from enum import StrEnum
+from pathlib import Path
+from typing import Any
+
+from notes_helper.core import settings_defs
+from notes_helper.core.settings_defs import (
+    ALL_SETTINGS,
+    WALLPAPER,
+    EnumOf,
+    Flag,
+    FloatIn,
+    IntIn,
+    IntOf,
+    Setting,
+    Text,
+)
+from notes_helper.core.theme_tokens import THEMES
+from notes_helper.core.toolbar import COLOURS, HIGHLIGHT_COLOURS, SIZE_SCALE, SIZES
+from notes_helper.ui import icons
+from notes_helper.ui.shortcuts import SHORTCUTS
+
+ROOT = Path(__file__).resolve().parents[1]
+OUTPUT = ROOT / "docs" / "design" / "tokens.json"
+
+
+def _plain(value: object) -> object:
+    return value.value if isinstance(value, StrEnum) else value
+
+
+def _themes() -> dict[str, dict[str, object]]:
+    return {
+        name: {f.name: getattr(tokens, f.name) for f in dataclasses.fields(tokens)}
+        for name, tokens in THEMES.items()
+    }
+
+
+def _settings() -> list[dict[str, object]]:
+    """Every ``Setting`` in ``core.settings_defs``, in the order they are defined."""
+    found: list[Setting[Any]] = [
+        value for value in vars(settings_defs).values() if isinstance(value, Setting)
+    ]
+    found += [setting for keys in WALLPAPER.values() for setting in keys.all()]
+    reset = {setting.key for setting in ALL_SETTINGS}
+    rows: list[dict[str, object]] = []
+    for setting in found:
+        row: dict[str, object] = {"key": setting.key, "default": _plain(setting.default)}
+        parse = setting.parse
+        if isinstance(parse, Flag):
+            row["type"] = "bool"
+        elif isinstance(parse, Text):
+            row["type"] = "text"
+        elif isinstance(parse, IntIn):
+            row |= {"type": "int", "min": parse.low, "max": parse.high}
+        elif isinstance(parse, FloatIn):
+            row |= {"type": "float", "min": parse.low, "max": parse.high}
+        elif isinstance(parse, IntOf):
+            row |= {"type": "int", "choices": list(parse.choices)}
+        elif isinstance(parse, EnumOf):
+            row |= {"type": "choice", "choices": [member.value for member in parse.kind]}
+        else:  # a new kind of reader: teach this script to describe it
+            raise TypeError(f"{setting.key}: cannot describe {parse!r}")
+        row["reset_to_default"] = setting.key in reset
+        rows.append(row)
+    return rows
+
+
+def _shortcuts() -> list[dict[str, object]]:
+    return [
+        {
+            "name": item.name,
+            "group": item.group.value,
+            "label": item.label,
+            "description": item.description,
+            "keys": list(item.keys),
+            "standard": item.standard.name if item.standard is not None else None,
+            "widget": item.widget,
+        }
+        for item in SHORTCUTS
+    ]
+
+
+def build() -> dict[str, object]:
+    """Everything the file holds."""
+    return {
+        "themes": _themes(),
+        "text_sizes": [
+            {"name": name, "label": label, "scale": SIZE_SCALE.get(name or "", 1.0)}
+            for name, label in SIZES
+        ],
+        "text_colours": [{"name": name, "label": label} for name, label in COLOURS],
+        "highlights": [{"name": fmt.value, "label": label} for fmt, label in HIGHLIGHT_COLOURS],
+        "shortcuts": _shortcuts(),
+        "icons": sorted(icons.NAMES),
+        "settings": _settings(),
+    }
+
+
+def render() -> str:
+    return json.dumps(build(), indent=2, ensure_ascii=False) + "\n"
+
+
+def is_current() -> bool:
+    return OUTPUT.exists() and OUTPUT.read_text(encoding="utf-8") == render()
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0] if __doc__ else None)
+    parser.add_argument("--check", action="store_true", help="exit 1 if the file is stale")
+    args = parser.parse_args(argv)
+    if args.check:
+        if is_current():
+            return 0
+        print(f"{OUTPUT.relative_to(ROOT)} is out of date: run tools/export_tokens.py")
+        return 1
+    OUTPUT.write_text(render(), encoding="utf-8", newline="\n")
+    print(f"Wrote {OUTPUT.relative_to(ROOT)}")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

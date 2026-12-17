@@ -41,10 +41,10 @@ import zipfile
 from collections.abc import Callable, Iterator
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
-from enum import StrEnum
 from pathlib import Path, PurePosixPath
 from typing import Final
 
+from notes_helper.core.settings_defs import Schedule as Schedule  # task 7.4
 from notes_helper.db.connection import BUSY_TIMEOUT_SECONDS, connect
 from notes_helper.db.files import COVERS_DIR, NOTES_DIR, WALLPAPERS_DIR
 from notes_helper.db.migrations import MIGRATIONS, SchemaTooNewError
@@ -87,12 +87,6 @@ class BackupError(Exception):
 
 class BackupCancelledError(Exception):
     """The backup was cancelled (the app is closing). Nothing was left behind."""
-
-
-class Schedule(StrEnum):
-    OFF = "off"
-    DAILY = "daily"
-    WEEKLY = "weekly"
 
 
 INTERVALS: Final = {Schedule.DAILY: timedelta(days=1), Schedule.WEEKLY: timedelta(days=7)}

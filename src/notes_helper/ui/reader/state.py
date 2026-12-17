@@ -14,6 +14,14 @@ from typing import Final
 from PySide6.QtCore import QSettings, QStandardPaths
 
 from notes_helper.core.outline import decode_ids, encode_ids
+from notes_helper.core.settings_defs import (  # task 7.4: kept with the settings
+    DEFAULT_TEXT_SIZE as DEFAULT_TEXT_SIZE,
+)
+from notes_helper.core.settings_defs import DRAG_HANDLES_SETTING as DRAG_HANDLES_SETTING
+from notes_helper.core.settings_defs import MAX_TEXT_SIZE as MAX_TEXT_SIZE
+from notes_helper.core.settings_defs import MIN_TEXT_SIZE as MIN_TEXT_SIZE
+from notes_helper.core.settings_defs import SELECT_BLOCKS_SETTING as SELECT_BLOCKS_SETTING
+from notes_helper.core.settings_defs import TEXT_SIZE_SETTING as TEXT_SIZE_SETTING
 from notes_helper.ui.reader.pdf_place import (
     HALF_AND_HALF,
     PdfMode,
@@ -22,18 +30,12 @@ from notes_helper.ui.reader.pdf_place import (
     clamp_share,
 )
 
-TEXT_SIZE_SETTING: Final = "reader/text_size"  # pixels; set by the Settings screen (5.2)
 SIDEBAR_SETTING: Final = "reader/sidebar_open"
 OUTLINE_SETTING: Final = "reader/outline_open"  # task 6.3: the outline is on
-DRAG_HANDLES_SETTING: Final = "editor/drag_handles"  # set by the Settings screen (5.2)
-SELECT_BLOCKS_SETTING: Final = "editor/select_blocks"  # set by the Settings screen (5.2)
 EXPORT_FOLDER_SETTING: Final = "export/folder"  # the last folder a note was exported to
 PDF_MODE_SETTING: Final = "reader/pdf_mode"  # task 5.8: Notes only, Split or PDF only
 SPLIT_SETTING: Final = "reader/pdf_split"  # the note's share of Split's width
 PDF_SCROLL_SETTING: Final = "reader/pdf_scroll"  # one page at a time, or Continuous
-DEFAULT_TEXT_SIZE: Final = 16
-MIN_TEXT_SIZE: Final = 11
-MAX_TEXT_SIZE: Final = 28
 
 
 def collapsed_key(note_id: int) -> str:
