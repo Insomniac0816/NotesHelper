@@ -176,6 +176,17 @@ Small groundwork (useful on its own, and for a mobile port later):
 
 ## Medium priority
 
+**Callouts.** A student boxes a definition, warning or exam tip without turning it into a block:
+a block is structure, a callout is emphasis.
+- A style on the node (beside `pill` in `Style`), not a new node type. "Callout" in the Format
+  dropdown, on any line or block; turning it off gives the same row back.
+- With children, the box wraps the whole subtree. No callout inside a callout.
+- A few presets, each an icon plus a theme-token colour: Note, Definition, Tip, Important,
+  Warning. No free-form border or fill pickers.
+- Markdown export writes `> [!TIP]` style callouts (Obsidian and GitHub render them). Check PDF
+  export, copy/paste, study mode and version history too.
+- Manual only: PDF import does not detect callouts, as coloured boxes on slides often mean nothing.
+
 **Workshop screen.** A top-level screen that gathers the study tools (flashcard review and
 the concept map), separate from the Reader. The only way into flashcard review, so it comes
 first among the study tools below; built empty first ("no cards yet, no boards yet"), then

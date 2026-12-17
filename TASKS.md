@@ -29,6 +29,8 @@ Git history.
 - [ ] 7.10 Copy Getting started to my notebooks.
 - [ ] 7.11 Multi-file import.
 - [ ] 7.12 Pin notebook.
+- [ ] 7.16 Notebook tags and filter.
+- [ ] 7.17 Link to PDF page.
 - [ ] 7.13 PDF export.
 - [ ] 7.14 v1.2 Settings, guide and changelog.
 - [ ] 7.15 Release 1.2.0.
