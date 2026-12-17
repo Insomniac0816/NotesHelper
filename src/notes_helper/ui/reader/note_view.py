@@ -44,15 +44,20 @@ Reading layout (task 5.2 settings): ``set_reader_width(narrow=True)`` caps the p
 ``set_line_spacing`` and ``set_tag_mode`` pass the Line spacing and Page tags settings to
 every row. All take effect at once.
 
-Dragging (task 4.5): a row's drag handle drags the row, or the whole selection if the row
-is selected. Over the top quarter of a row the drop goes before it, over the bottom
-quarter after it (and its block), and over the middle inside it, as its last child; a
-picture or a table takes no children, so it splits in halves. Below an open node with children,
-"after" is its first child, where the line shows. Past the last row, the drop goes after
-the last top-level block. An accent line or ring (``DropIndicator``) shows the place;
-where ``drop_host`` refuses the drop, nothing shows and the cursor says no. Near the top
-or bottom edge the page scrolls. Letting go asks ``drop_host`` to move the nodes (one undo
-step); Escape, or anything that redraws the page, cancels with no change.
+Dragging (tasks 4.5 and 6.7): a row's drag handle drags the row, or the whole selection if
+the row is selected. The top half of a row is the gap above it, the bottom half the gap
+below, so there is no dead zone; the dragged rows are skipped. In a gap the nodes can land
+at any level ``core.toolbar.drop_levels`` lists, from the next row's to a child of the row
+above: each indent step the pointer moves sideways from where the drag started is one
+level, starting at the dragged node's own. A full-width accent line with a dot at its start
+(``DropIndicator``) shows the place, starting where the nodes will, and a soft tint marks the
+row they would go under (``ParentMark``; none at the top level). A gap opens there (no
+animation yet), positions are read as if it were closed so it never moves the place under
+the pointer, and a faint ghost of the row follows the pointer (``DragGhost``). Where
+``drop_host`` refuses the drop (where the nodes already are, say), no line shows and the
+cursor says no. Near the top or bottom edge the page scrolls. Letting go asks ``drop_host``
+to move the nodes (one undo step); Escape, or anything that redraws the page, cancels with
+no change.
 
 Hoisting (task 6.2): with a hoisted node (``set_hoist``) the page shows only it and its
 subtree, as if it were the whole note; ``forest`` stays the whole note, so the reader and
@@ -89,6 +94,7 @@ from PySide6.QtGui import (
     QPainter,
     QPaintEvent,
     QPen,
+    QPixmap,
     QResizeEvent,
     QShowEvent,
 )
@@ -101,6 +107,7 @@ from PySide6.QtWidgets import (
     QVBoxLayout,
     QWidget,
 )
+from shiboken6 import isValid
 
 from notes_helper.core import marks
 from notes_helper.core.hoist import branch_forest, fallback, find, path_to
@@ -115,7 +122,7 @@ from notes_helper.core.pill import shows_as_pill
 from notes_helper.core.search import Match
 from notes_helper.core.selection import Selection
 from notes_helper.core.study import Blank, BlankKey, StudySession, blanks, display, note_blanks
-from notes_helper.core.toolbar import HIDE_LABEL, SHOW_LABEL, DropPlace
+from notes_helper.core.toolbar import HIDE_LABEL, SHOW_LABEL, DropLevel, DropPlace
 from notes_helper.ui.editor.cell_editor import CellEditor, CellHost
 from notes_helper.ui.editor.inline_editor import InlineEditor
 from notes_helper.ui.reader.blank_editor import BlankEditor
@@ -149,6 +156,10 @@ DRAG_SCROLL_MAX: Final = 24  # px per tick with the pointer at (or past) the edg
 DRAG_SCROLL_MS: Final = 16
 DROP_LINE_WIDTH: Final = 2.0
 DROP_DOT: Final = 3.0  # radius of the dot at the start of the drop line
+GAP_MAX: Final = 96  # px: the gap opened for the dragged rows is their height, up to this
+GHOST_MAX: Final = 160  # px: the ghost of a taller row is cut off here
+GHOST_OPACITY: Final = 0.55
+PARENT_MARK_ALPHA: Final = 40  # of 255: the tint on the row the drop goes under
 NARROW_WIDTH: Final = 760  # the page's widest with Reader width set to Narrow
 
 
@@ -173,6 +184,12 @@ class DropHost(Protocol):
 
     def drop(self, ids: Collection[int], target_id: int, place: DropPlace) -> bool: ...
 
+    def drop_levels(
+        self, above: int | None, below: int | None, hoist: int | None
+    ) -> list[DropLevel]: ...
+
+    def depth_of(self, node_id: int) -> int: ...
+
 
 @dataclass(frozen=True)
 class DropTarget:
@@ -181,32 +198,32 @@ class DropTarget:
     node_id: int
     place: DropPlace
     allowed: bool
+    depth: int = 0  # the nesting depth the nodes would get (0: top level)
 
 
 class DropIndicator(QWidget):
-    """Over the page while dragging: an accent line where the nodes would go before or
-    after a node, or an accent ring round the node they would go inside."""
+    """Over the page while dragging: an accent line, with a dot at its start, where the
+    nodes would go. Its left end is the indent they would land at."""
 
     def __init__(self, parent: QWidget) -> None:
         super().__init__(parent)
         self.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents)
-        self._ring = False
         self.hide()
 
-    @property
-    def ring(self) -> bool:
-        return self._ring
+    @staticmethod
+    def pad() -> int:
+        return math.ceil(DROP_DOT + DROP_LINE_WIDTH)
+
+    def line_left(self) -> int:
+        """Where the line starts (the dot's centre), in the parent's coordinates."""
+        return self.x() + self.pad()
+
+    def line_y(self) -> int:
+        return self.y() + self.height() // 2
 
     def show_line(self, left: int, right: int, y: int) -> None:
-        pad = math.ceil(DROP_DOT + DROP_LINE_WIDTH)
-        self._show(QRect(left - pad, y - pad, right - left + 2 * pad, 2 * pad), ring=False)
-
-    def show_ring(self, rect: QRect) -> None:
-        self._show(rect.adjusted(-2, -2, 2, 2), ring=True)
-
-    def _show(self, geometry: QRect, *, ring: bool) -> None:
-        self._ring = ring
-        self.setGeometry(geometry)
+        pad = self.pad()
+        self.setGeometry(QRect(left - pad, y - pad, max(right - left, 0) + 2 * pad, 2 * pad))
         self.raise_()
         self.show()
         self.update()
@@ -216,15 +233,7 @@ class DropIndicator(QWidget):
         painter = QPainter(self)
         try:
             painter.setRenderHint(QPainter.RenderHint.Antialiasing)
-            if self._ring:
-                painter.setPen(QPen(accent, DROP_LINE_WIDTH))
-                painter.setBrush(Qt.BrushStyle.NoBrush)
-                inset = DROP_LINE_WIDTH / 2
-                painter.drawRoundedRect(
-                    QRectF(self.rect()).adjusted(inset, inset, -inset, -inset), 9, 9
-                )
-                return
-            pad = math.ceil(DROP_DOT + DROP_LINE_WIDTH)
+            pad = self.pad()
             y = self.height() / 2
             pen = QPen(accent, DROP_LINE_WIDTH)
             pen.setCapStyle(Qt.PenCapStyle.RoundCap)
@@ -232,6 +241,90 @@ class DropIndicator(QWidget):
             painter.drawLine(QPointF(pad + DROP_DOT, y), QPointF(self.width() - pad, y))
             painter.setBrush(Qt.BrushStyle.NoBrush)
             painter.drawEllipse(QPointF(pad, y), DROP_DOT, DROP_DOT)
+        finally:
+            painter.end()
+
+
+class DragGhost(QWidget):
+    """Over the page while dragging: a faint picture of the grabbed row that follows the
+    pointer, with the number of nodes when a selection is dragged."""
+
+    def __init__(self, parent: QWidget) -> None:
+        super().__init__(parent)
+        self.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents)
+        self._picture = QPixmap()
+        self._count = 0
+        self.hide()
+
+    @property
+    def count(self) -> int:
+        return self._count
+
+    def start(self, row: QWidget, count: int) -> None:
+        height = min(row.height(), GHOST_MAX)
+        self._picture = row.grab(QRect(0, 0, row.width(), height))
+        self._count = count
+        self.resize(row.width(), height)
+
+    def follow(self, top_left: QPoint) -> None:
+        self.move(top_left)
+        if self.isHidden():
+            self.show()
+        self.raise_()
+
+    def paintEvent(self, event: QPaintEvent) -> None:  # noqa: N802 (Qt name)
+        tokens = current_tokens()
+        painter = QPainter(self)
+        try:
+            painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+            painter.setOpacity(GHOST_OPACITY)
+            painter.drawPixmap(0, 0, self._picture)
+            if self._count > 1:
+                painter.setOpacity(1.0)
+                text = str(self._count)
+                metrics = painter.fontMetrics()
+                width = max(metrics.horizontalAdvance(text) + 12, 20)
+                badge = QRectF(self.width() - width - 6, 4, width, 20)
+                painter.setPen(Qt.PenStyle.NoPen)
+                painter.setBrush(QColor(tokens.accent))
+                painter.drawRoundedRect(badge, 10, 10)
+                painter.setPen(QColor(tokens.on_accent))
+                painter.drawText(badge, Qt.AlignmentFlag.AlignCenter, text)
+        finally:
+            painter.end()
+
+
+class ParentMark(QWidget):
+    """Over the page while dragging: a soft accent tint round the row the dragged nodes
+    would go under, so a drop as its child and a drop beside it look different. Hidden
+    for a drop at the top level."""
+
+    def __init__(self, parent: QWidget) -> None:
+        super().__init__(parent)
+        self.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents)
+        self.node_id: int | None = None
+        self.hide()
+
+    def mark(self, node_id: int, rect: QRect) -> None:
+        self.node_id = node_id
+        self.setGeometry(rect.adjusted(-2, -2, 2, 2))
+        self.show()
+        self.update()
+
+    def clear(self) -> None:
+        self.node_id = None
+        self.hide()
+
+    def paintEvent(self, event: QPaintEvent) -> None:  # noqa: N802 (Qt name)
+        accent = QColor(current_tokens().accent)
+        fill = QColor(accent)
+        fill.setAlpha(PARENT_MARK_ALPHA)
+        painter = QPainter(self)
+        try:
+            painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+            painter.setPen(QPen(accent, 1.0))
+            painter.setBrush(fill)
+            painter.drawRoundedRect(QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5), 9, 9)
         finally:
             painter.end()
 
@@ -336,7 +429,15 @@ class NoteView(QScrollArea):
         self._drag_ids: tuple[int, ...] = ()
         self._drag_pos = QPoint()  # the pointer, global
         self._drop: DropTarget | None = None
+        self._moving: set[int] = set()  # the dragged nodes and their descendants
+        self._grab_offset = QPoint()  # the pointer from the grabbed row's top left
+        self._grab_x = 0  # the pointer's x (viewport) when the drag started
+        self._grab_depth = 0  # the grabbed node's depth
+        self._gap: tuple[int | None, int | None] | None = None  # (row above, row below)
+        self._spacer: QWidget | None = None  # opens the gap at the drop place
         self._indicator = DropIndicator(self.viewport())
+        self._parent_mark = ParentMark(self.viewport())
+        self._ghost = DragGhost(self.viewport())
         self._drag_timer = QTimer(self)
         self._drag_timer.setInterval(DRAG_SCROLL_MS)
         self._drag_timer.timeout.connect(self._drag_scroll)
@@ -1931,7 +2032,7 @@ class NoteView(QScrollArea):
         if row is not None:
             self.focus_row(row)
 
-    # Dragging (task 4.5)
+    # Dragging (tasks 4.5 and 6.7)
 
     @property
     def dragging(self) -> bool:
@@ -1951,6 +2052,20 @@ class NoteView(QScrollArea):
     def drop_indicator(self) -> DropIndicator:
         return self._indicator
 
+    @property
+    def drag_ghost(self) -> DragGhost:
+        return self._ghost
+
+    @property
+    def parent_mark(self) -> ParentMark:
+        """The tint on the row a drop would go under."""
+        return self._parent_mark
+
+    @property
+    def drop_gap(self) -> QWidget | None:
+        """The space opened where the dragged rows would land (None: no gap open)."""
+        return self._spacer
+
     def grab_row(self, row: NodeRow) -> None:
         """RowHost: the handle was pressed. Text editing stops; a row not in the selection
         becomes the selection, and a selected row keeps the whole selection to drag."""
@@ -1969,6 +2084,19 @@ class NoteView(QScrollArea):
             self._drag_source = row
             selected = row.node_id in self._selection
             self._drag_ids = self.selected_ids if selected else (row.node_id,)
+            dragged = set(self._drag_ids)
+            self._moving = {
+                r.node_id
+                for r in self._rows
+                if r.node_id in dragged or self._ancestors(r.node_id) & dragged
+            }
+            viewport = self.viewport()
+            point = viewport.mapFromGlobal(pos.toPoint())
+            origin = row.mapTo(viewport, QPoint(0, 0))
+            self._grab_offset = point - origin
+            self._grab_x = point.x()
+            self._grab_depth = self.drop_host.depth_of(row.node_id)
+            self._ghost.start(row, len(self._drag_ids))
             self._drag_timer.start()
         elif row is not self._drag_source:
             return
@@ -1997,8 +2125,12 @@ class NoteView(QScrollArea):
     def _end_drag(self) -> None:
         source = self._drag_source
         self._drag_source, self._drag_ids, self._drop = None, (), None
+        self._moving = set()
         self._drag_timer.stop()
         self._indicator.hide()
+        self._parent_mark.clear()
+        self._ghost.hide()
+        self._open_gap(None)
         if source is not None:
             source.end_drag()
 
@@ -2006,79 +2138,182 @@ class NoteView(QScrollArea):
         source, host = self._drag_source, self.drop_host
         if source is None:
             return
-        spot = self._drop_at(self.viewport().mapFromGlobal(self._drag_pos))
-        if spot is None or host is None:
-            self._drop = None
-        else:
-            self._drop = DropTarget(*spot, host.can_drop(self._drag_ids, *spot))
-        self._show_drop()
+        viewport = self.viewport()
+        point = viewport.mapFromGlobal(self._drag_pos)
+        self._ghost.follow(point - self._grab_offset)
+        gap = self._gap_at(point) if 0 <= point.x() < viewport.width() else None
+        if gap != self._gap:
+            self._open_gap(gap)
+        self._drop, left = None, 0
+        if gap is not None and host is not None:
+            levels = host.drop_levels(*gap, self._hoist)
+            lefts = self._level_lefts(levels)
+            if lefts:
+                # Each indent step sideways from where the drag started is one level,
+                # from the grabbed node's own.
+                aim = self._grab_depth + (point.x() - self._grab_x) / INDENT_STEP
+                level, left = min(lefts, key=lambda pair: abs(pair[0].depth - aim))
+                allowed = host.can_drop(self._drag_ids, level.target_id, level.place)
+                self._drop = DropTarget(level.target_id, level.place, allowed, level.depth)
+        self._show_drop(left)
         source.set_drag_cursor(self._drop is not None and self._drop.allowed)
 
-    def _drop_at(self, point: QPoint) -> tuple[int, DropPlace] | None:
-        """The node and place a drop at ``point`` (viewport coordinates) is aimed at."""
-        viewport = self.viewport()
-        if not 0 <= point.x() < viewport.width():
+    def _spacer_span(self) -> tuple[int, int] | None:
+        """The open gap's top and bottom in viewport coordinates."""
+        spacer = self._spacer
+        if spacer is None or not spacer.isVisible():
             return None
+        top = spacer.mapTo(self.viewport(), QPoint(0, 0)).y()
+        return top, top + spacer.height()
+
+    def _gap_at(self, point: QPoint) -> tuple[int | None, int | None] | None:
+        """The rows above and below the gap a drop at ``point`` (viewport coordinates)
+        goes into: the top half of a row is the gap above it, the bottom half the gap
+        below, so there is no dead zone. Dragged rows are skipped. Positions are taken
+        as if no gap were open, so opening it never moves the place under the pointer;
+        over the open gap the place stays."""
+        viewport = self.viewport()
+        span = self._spacer_span()
         y = min(max(point.y(), 0), viewport.height() - 1)
-        spans = [(row.mapTo(viewport, QPoint(0, 0)).y(), row) for row in self.visible_rows()]
-        if not spans:
+        shift = 0
+        if span is not None:
+            if span[0] <= y < span[1]:
+                return self._gap
+            shift = span[1] - span[0]
+            if y >= span[1]:
+                y -= shift
+        rows = self.visible_rows()
+        if not rows:
             return None
-        last_top, last = spans[-1]
-        if y >= last_top + last.height():
-            return self._root(last.node_id), DropPlace.AFTER
-        index = next(i for i, (top, row) in enumerate(spans) if y < top + row.height())
-        top, row = spans[index]
-        if y < top and index > 0:  # in a gap between cards: the nearer row
-            above_top, above = spans[index - 1]
-            if y - (above_top + above.height()) < top - y:
-                top, row = above_top, above
-        part = min(max((y - top) / max(row.height(), 1), 0.0), 1.0)
-        if isinstance(row, ImageRow | TableRow):
-            place = DropPlace.BEFORE if part < 0.5 else DropPlace.AFTER
-        elif part < 0.25:
-            place = DropPlace.BEFORE
-        elif part > 0.75:
-            place = DropPlace.AFTER
-        else:
-            place = DropPlace.INSIDE
-        if place is DropPlace.AFTER and row.has_children and not row.collapsed:
-            return row.item.children[0].node.id, DropPlace.BEFORE
-        return row.node_id, place
-
-    def _root(self, node_id: int) -> int:
-        parent = self._parent_of.get(node_id)
-        while parent is not None:
-            node_id, parent = parent, self._parent_of.get(parent)
-        return node_id
-
-    def _block_end(self, row: NodeRow) -> NodeRow:
-        """The last row shown in the row's block: the row, or its last descendant shown."""
-        shown = self.visible_rows()
-        end = row
-        for later in shown[shown.index(row) + 1 :]:
-            if row.node_id not in self._ancestors(later.node_id):
+        index = len(rows)
+        for k, row in enumerate(rows):
+            top = row.mapTo(viewport, QPoint(0, 0)).y()
+            if span is not None and top >= span[0]:
+                top -= shift
+            if y < top + row.height() / 2:
+                index = k
                 break
-            end = later
-        return end
+        moving = self._moving
+        above = next((r.node_id for r in reversed(rows[:index]) if r.node_id not in moving), None)
+        below = next((r.node_id for r in rows[index:] if r.node_id not in moving), None)
+        if above is None and below is None:
+            return None
+        return above, below
 
-    def _show_drop(self) -> None:
-        drop, indicator = self._drop, self._indicator
-        if drop is None or not drop.allowed:
-            indicator.hide()
-            return
+    def _between(self, gap: tuple[int | None, int | None]) -> list[NodeRow]:
+        """The rows shown strictly between the gap's two rows (dragged rows only)."""
+        above, below = gap
+        rows = self.visible_rows()
+        ids = [r.node_id for r in rows]
+        start = ids.index(above) + 1 if above in ids else 0
+        end = ids.index(below) if below in ids else len(rows)
+        return rows[start:end]
+
+    def _open_gap(self, gap: tuple[int | None, int | None] | None) -> None:
+        """Move the open space to ``gap`` (None: close it). No space opens where the
+        dragged rows already are: they show the place themselves."""
+        self._gap = gap
+        old, self._spacer = self._spacer, None
+        if old is not None and isValid(old):
+            parent = old.parentWidget()
+            layout = parent.layout() if parent is not None else None
+            if layout is not None:
+                layout.removeWidget(old)
+            old.hide()
+            old.deleteLater()
+        source = self._drag_source
+        if gap is not None and source is not None and not self._between(gap):
+            above, below = gap
+            anchor: QWidget
+            if below is not None:
+                anchor, after = self._by_id[below], False
+                card = anchor.parentWidget()
+                if isinstance(card, Card) and card.rows.indexOf(anchor) == 0:
+                    anchor = card
+            else:
+                assert above is not None
+                anchor, after = self._by_id[above], True
+                card = anchor.parentWidget()
+                if isinstance(card, Card):
+                    anchor = card
+            parent = anchor.parentWidget()
+            layout = parent.layout() if parent is not None else None
+            if isinstance(layout, QVBoxLayout) and parent is not None:
+                spacer = QWidget(parent)
+                spacer.setObjectName("dropGap")
+                spacer.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents)
+                spacer.setFixedHeight(min(source.height(), GAP_MAX))
+                layout.insertWidget(layout.indexOf(anchor) + int(after), spacer)
+                spacer.show()  # a layout shows a new child only later
+                self._spacer = spacer
+        if old is not None or self._spacer is not None:
+            self._settle()
+
+    def _level_lefts(self, levels: list[DropLevel]) -> list[tuple[DropLevel, int]]:
+        """Each level with the x (viewport) its line starts at: where the outline of a row
+        at that level starts, so the line shows where the row will land. In a card a
+        block's own lines line up with its title, so a new block beside it would start at
+        the same x as a line inside it: then the shallower level starts half an indent
+        step further left, out of the card, and every level's line is told apart."""
         viewport = self.viewport()
+        pairs: list[tuple[DropLevel, int]] = []
+        for level in reversed(levels):  # deepest first
+            row = self._by_id.get(level.target_id)
+            if row is None:
+                continue
+            left = row.mapTo(viewport, QPoint(0, 0)).x() + round(row.outline_rect().left())
+            if level.place is DropPlace.INSIDE and not self._is_card_title(row):
+                left += INDENT_STEP
+            if pairs:
+                left = min(left, pairs[-1][1] - INDENT_STEP // 2)
+            pairs.append((level, left))
+        return pairs[::-1]
+
+    def _mark_parent(self, drop: DropTarget) -> None:
+        """Tint the row the drop goes under: the target itself for a child, else the
+        target's parent; nothing at the top level."""
+        if drop.place is DropPlace.INSIDE:
+            parent_id: int | None = drop.node_id
+        else:
+            parent_id = self._parent_of.get(drop.node_id)
+        row = self._by_id.get(parent_id) if parent_id is not None else None
+        if parent_id is None or row is None or not row.isVisible():
+            self._parent_mark.clear()
+            return
+        origin = row.mapTo(self.viewport(), QPoint(0, 0))
+        self._parent_mark.mark(parent_id, row.outline_rect().translated(QPointF(origin)).toRect())
+        self._indicator.raise_()
+
+    def _is_card_title(self, row: NodeRow) -> bool:
+        card = row.parentWidget()
+        return isinstance(card, Card) and card.rows.indexOf(row) == 0
+
+    def _show_drop(self, left: int) -> None:
+        drop, indicator, gap = self._drop, self._indicator, self._gap
+        if drop is None or not drop.allowed or gap is None:
+            indicator.hide()
+            self._parent_mark.clear()
+            return
+        self._mark_parent(drop)
+        viewport = self.viewport()
+        span = self._spacer_span()
+        if span is not None:
+            y = (span[0] + span[1]) // 2
+        else:
+            between = self._between(gap)
+            above, below = gap
+            if between:
+                y = between[0].mapTo(viewport, QPoint(0, 0)).y()
+            elif below is not None:
+                y = self._by_id[below].mapTo(viewport, QPoint(0, 0)).y()
+            else:
+                assert above is not None
+                row = self._by_id[above]
+                y = row.mapTo(viewport, QPoint(0, row.height())).y()
         row = self._by_id[drop.node_id]
         origin = row.mapTo(viewport, QPoint(0, 0))
-        outline = row.outline_rect().translated(QPointF(origin)).toRect()
-        if drop.place is DropPlace.INSIDE:
-            indicator.show_ring(outline)
-            return
-        if drop.place is DropPlace.BEFORE:
-            y = origin.y()
-        else:
-            end = self._block_end(row)
-            y = end.mapTo(viewport, QPoint(0, end.height())).y()
-        indicator.show_line(outline.left(), outline.right(), y)
+        right = origin.x() + round(row.outline_rect().right())
+        indicator.show_line(left, max(right, left + 40), y)
 
     @Slot()
     def _drag_scroll(self) -> None:

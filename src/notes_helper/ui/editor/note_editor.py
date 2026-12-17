@@ -628,6 +628,17 @@ class NoteEditor(QObject):
         """DropHost: True if dropping the selection there would move it."""
         return toolbar.drop_spot(self.tree, ids, target_id, place) is not None
 
+    def drop_levels(
+        self, above: int | None, below: int | None, hoist: int | None
+    ) -> list[toolbar.DropLevel]:
+        """DropHost: the levels a drop between the rows ``above`` and ``below`` can land
+        on (task 6.7), shallowest first."""
+        return toolbar.drop_levels(self.tree, above, below, hoist)
+
+    def depth_of(self, node_id: int) -> int:
+        """DropHost: how deep the node sits (0: top level)."""
+        return toolbar.node_depth(self.tree, node_id)
+
     def drop(self, ids: Collection[int], target_id: int, place: toolbar.DropPlace) -> bool:
         """DropHost: move the dragged selection where it was dropped, as one undo step,
         then focus it as ``move_under`` does. False (no change) if the drop is refused."""

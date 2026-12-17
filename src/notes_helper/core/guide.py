@@ -84,8 +84,8 @@ EDITING_GUIDE: Final[tuple[GuideGroup, ...]] = (
                 button="Handle",
             ),
             GuideRow(
-                "Drop it on the middle of another row (a ring shows): it goes under that "
-                "row, as its last child",
+                "While dragging, move sideways to change its level: further right puts it "
+                "under the row above",
                 mouse="Drag",
                 icon="grip",
                 button="Handle",
@@ -383,8 +383,8 @@ def guide_notes(keys: Callable[[str], str], caps: Callable[[str], str]) -> list[
                     _line(f"{k('move_up')} and {k('move_down')} move rows past their neighbours."),
                     _line("Drag a row by its handle; a line shows where it will land."),
                     _line(
-                        "Drop it on the middle of another row, where a ring shows, and it "
-                        "goes under that row as its last child: Move under, by mouse."
+                        "While dragging, move sideways to change its level: the line starts "
+                        "where the row will, and further right puts it under the row above."
                     ),
                     _line("Indent and Outdent move rows one level in or out."),
                 ),

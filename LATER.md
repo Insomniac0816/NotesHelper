@@ -86,7 +86,8 @@ theme-token colours like the others. Small; any time after 6.15.
     change bars fade in), and Notes / Split / PDF only (panes slide to their widths).
   - Not wanted: screen changes, pop-ups, menus and dialogs stay instant. No colour fades on
     button hover (QSS cannot animate them). PDF page turns stay instant.
-  - Rows sliding apart while dragging belong to 6.7 (drag-and-drop responsiveness).
+  - Dragging (6.7 opens the gap at once): rows slide apart to open it and the dropped row
+    settles into place (about 150 ms).
   - Animated icons: decide after 6.15, since many icons belong to settings.
 - Rules: never wait on an animation (keys act at once; a new action finishes a running one at
   its end state); the focus moves at the start, not the end (CLAUDE.md focus rule); only rows

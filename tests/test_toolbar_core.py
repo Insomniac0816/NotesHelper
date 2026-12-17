@@ -367,3 +367,76 @@ def test_move_up_a_selection_is_one_step_and_stops_as_a_group() -> None:
     session.history.undo()
     session.history.undo()
     assert session.tree == tree
+
+
+# Drop levels (task 6.7): the drop line's indent is where the rows land
+
+DropLevel = toolbar.DropLevel
+
+
+def test_levels_in_a_gap_run_from_the_next_row_to_a_child_of_the_row_above() -> None:
+    tree = _tree()  # 1 heading > (2 block > (3, 4), 5); 6 image
+    # Below 4, above 5: inside 4, after 4, after 2 (= before 5).
+    assert toolbar.drop_levels(tree, 4, 5) == [
+        DropLevel(1, 2, AFTER),
+        DropLevel(2, 4, AFTER),
+        DropLevel(3, 4, INSIDE),
+    ]
+    # Below an open parent the deepest level is before its first child, and no
+    # shallower level would keep the next row where it is.
+    assert toolbar.drop_levels(tree, 2, 3) == [DropLevel(2, 3, BEFORE)]
+    # At the end of the page every level down to the top one.
+    assert [level.depth for level in toolbar.drop_levels(tree, 5, None)] == [0, 1, 2]
+    # A picture takes no children; the top of the page is before the first row.
+    assert toolbar.drop_levels(tree, 6, None) == [DropLevel(0, 6, AFTER)]
+    assert toolbar.drop_levels(tree, None, 1) == [DropLevel(0, 1, BEFORE)]
+    assert toolbar.drop_levels(tree, None, None) == []
+    assert toolbar.drop_levels(tree, 99, None) == []
+
+
+def test_levels_stay_inside_a_hoisted_node() -> None:
+    tree = _tree()
+    assert [level.depth for level in toolbar.drop_levels(tree, 4, None, hoist=2)] == [2, 3]
+    assert toolbar.drop_levels(tree, None, 2, hoist=2) == []  # above it: outside
+    assert toolbar.drop_levels(tree, 2, None, hoist=2) == [DropLevel(2, 2, INSIDE)]
+
+
+def _reading(tree: Tree) -> list[int]:
+    return [n.id for n in tree.walk()]
+
+
+def test_every_level_lands_at_its_depth_right_after_the_row_above() -> None:
+    # 1 > (2 > (3 > 4), 5), 6 > 7, 8 image, 9: every gap, every level, each row dragged.
+    tree = Tree(
+        [
+            _node(1, None, 0, NodeType.HEADING),
+            _node(2, 1, 0, NodeType.BLOCK),
+            _node(3, 2, 0),
+            _node(4, 3, 0),
+            _node(5, 1, 1),
+            _node(6, None, 1, NodeType.BLOCK),
+            _node(7, 6, 0),
+            _node(8, None, 2, NodeType.IMAGE),
+            _node(9, None, 3),
+        ]
+    )
+    checked = 0
+    for dragged in _reading(tree):
+        moving = {n.id for n in tree.subtree(dragged)}
+        rows = [i for i in _reading(tree) if i not in moving]
+        for k in range(len(rows) + 1):
+            above = rows[k - 1] if k else None
+            below = rows[k] if k < len(rows) else None
+            for level in toolbar.drop_levels(tree, above, below):
+                commands = toolbar.drop(tree, [dragged], level.target_id, level.place)
+                if not commands:  # where it already is
+                    assert toolbar.drop_spot(tree, [dragged], level.target_id, level.place) is None
+                    continue
+                session = EditSession(tree, title="T", note_id=1)
+                session.push_all("Move", commands)
+                moved = session.tree
+                assert toolbar.node_depth(moved, dragged) == level.depth
+                order = [i for i in _reading(moved) if i not in moving - {dragged}]
+                assert order.index(dragged) == k  # between above and below, as the line
+                checked += 1
+    assert checked > 40

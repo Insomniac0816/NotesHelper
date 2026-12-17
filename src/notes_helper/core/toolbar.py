@@ -328,6 +328,64 @@ def drop_spot(
     return parent_id, index
 
 
+@dataclass(frozen=True)
+class DropLevel:
+    """One indent level a drag can land on in the gap between two rows (task 6.7):
+    dropped there, the nodes get ``depth`` (0: top level) by going ``place`` of
+    ``target_id``."""
+
+    depth: int
+    target_id: int
+    place: DropPlace
+
+
+def node_depth(tree: Tree, node_id: int) -> int:
+    """How many ancestors the node has: 0 for a top-level node."""
+    count = 0
+    parent_id = tree[node_id].parent_id
+    while parent_id is not None:
+        count += 1
+        parent_id = tree[parent_id].parent_id
+    return count
+
+
+def drop_levels(
+    tree: Tree, above: int | None, below: int | None, hoist: int | None = None
+) -> list[DropLevel]:
+    """The levels a drop between the row ``above`` and the next row shown, ``below``,
+    can land on, shallowest first. None for ``above`` is the top of the page, for
+    ``below`` its end; neither may be a dragged node (skip those rows first).
+
+    The deepest level makes the nodes the first child of ``above`` (its last if its
+    children are folded away); a picture or a table takes no children, so then it is
+    ``above``'s own level. Each shallower level goes after ``above``'s ancestor at that
+    depth, down to ``below``'s level: going shallower than the next row would land the
+    nodes somewhere else in the note. With a hoisted node, the drop stays inside it."""
+    if any(i is not None and i not in tree for i in (above, below)):
+        return []
+    floor = 0 if hoist is None or hoist not in tree else node_depth(tree, hoist) + 1
+    if above is None:
+        if below is None or node_depth(tree, below) < floor:
+            return []
+        return [DropLevel(node_depth(tree, below), below, DropPlace.BEFORE)]
+    above_depth = node_depth(tree, above)
+    deepest = above_depth + int(tree[above].type not in _NO_FORMAT)
+    shallowest = max(node_depth(tree, below) if below is not None else 0, floor)
+    chain = [above]  # above, then its ancestors: chain[k] is at depth above_depth - k
+    while (parent := tree[chain[-1]].parent_id) is not None:
+        chain.append(parent)
+    levels: list[DropLevel] = []
+    for level in range(shallowest, deepest + 1):
+        if level > above_depth:
+            if below is not None and node_depth(tree, below) == level:
+                levels.append(DropLevel(level, below, DropPlace.BEFORE))
+            else:
+                levels.append(DropLevel(level, above, DropPlace.INSIDE))
+        else:
+            levels.append(DropLevel(level, chain[above_depth - level], DropPlace.AFTER))
+    return levels
+
+
 def drop(tree: Tree, ids: Collection[int], target_id: int, place: DropPlace) -> list[Command]:
     """Move the selection, each node with its subtree and in reading order, to where it
     was dropped, as one command; nothing if the drop is refused (see ``drop_spot``)."""

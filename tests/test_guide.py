@@ -60,12 +60,14 @@ def test_the_guide_has_the_groups_of_the_task() -> None:
         assert words in structure
 
 
-def test_the_guide_says_a_drop_on_a_row_makes_it_the_parent() -> None:
-    """Task 4.5: dropping on the middle of a row puts the dragged rows under it."""
+def test_the_guide_says_dragging_sideways_changes_the_level() -> None:
+    """Task 6.7 (was 4.5's drop on the middle of a row): moving sideways while dragging
+    picks the level, and further right puts the rows under the row above."""
     rows = [r for g in EDITING_GUIDE for r in g.rows if r.mouse == "Drag"]
-    assert any("middle of another row" in r.text and "child" in r.text for r in rows)
+    assert any("sideways" in r.text and "under the row above" in r.text for r in rows)
+    assert not any("ring" in r.text for r in rows)
     move_under = next(n for n in guide_notes(_keys, _caps) if n.title == "Move under")
-    assert any("middle of another row" in t for t in _texts(move_under.nodes))
+    assert any("sideways" in t for t in _texts(move_under.nodes))
 
 
 def test_every_row_says_how_but_autosave() -> None:

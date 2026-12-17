@@ -5,7 +5,13 @@ from __future__ import annotations
 
 import pytest
 
-from notes_helper.core.editing import edit_summary, is_multiline, one_line, pasted_lines
+from notes_helper.core.editing import (
+    edit_summary,
+    is_multiline,
+    one_line,
+    pasted_lines,
+    reordered,
+)
 from notes_helper.core.history import (
     DropBlock,
     EditSession,
@@ -25,6 +31,7 @@ from notes_helper.core.tree import (
     change_type,
     insert_many,
     merge,
+    move,
     set_content,
     set_style,
     split,
@@ -427,6 +434,43 @@ def test_shifting_among_siblings_is_not_an_edit() -> None:
     assert summary.added == {-1} and not summary.edited and not summary.removed
     assert summary.text == "1 added"
     assert edit_summary(tree, tree).text == "no changes" and edit_summary(tree, tree).empty
+
+
+def test_a_reorder_marks_the_moved_row_only() -> None:
+    # Task 6.7: the change bar shows on rows moved past their siblings.
+    tree, ids = make("A\nB\nC\nD")
+    after = move(tree, ids["A"], None, 2)  # A past B and C: B, C, D keep their order
+    assert outline(after) == "B\nC\nA\nD"
+    summary = edit_summary(tree, after)
+    assert summary.edited == {ids["A"]} and summary.text == "1 edited"
+    assert reordered(tree, after) == {ids["A"]}
+    assert edit_summary(tree, move(after, ids["A"], None, 0)).empty  # moved back: no change
+
+
+def test_swapping_two_neighbours_marks_both() -> None:
+    tree, ids = make("A\nB\nC")
+    after = move(tree, ids["A"], None, 1)  # the same trees as moving B up
+    assert edit_summary(tree, after).edited == {ids["A"], ids["B"]}
+
+
+def test_a_reorder_under_a_parent_and_a_move_out_of_it() -> None:
+    tree, ids = make(BASIC)
+    after = move(tree, ids["A2"], ids["A"], 0)  # A2 above A1
+    after = move(after, ids["C1"], ids["A"], 0)  # C1 changes parent: its siblings stay
+    assert outline(after) == expect(
+        """
+        A
+          C1
+          A2
+          A1
+            A1a
+        B
+        C
+        """
+    )
+    assert edit_summary(tree, after).edited == {ids["C1"], ids["A1"], ids["A2"]}
+    after = insert_many(tree, [node(-1, "X")], ids["A"], 0)  # an insert alone is no reorder
+    assert reordered(tree, after) == set()
 
 
 def test_the_session_summary_ignores_the_untouched_empty_block() -> None:
