@@ -1,0 +1,252 @@
+"""Time the edit redraw and the first open of Settings, and look for widget leaks (task 7.1).
+
+Usage::
+
+    uv run python tools/perf_edit.py              # all three
+    uv run python tools/perf_edit.py --rounds 50  # a longer leak check
+
+Everything runs in a real ``MainWindow`` on a library in a temporary folder, which is
+deleted at the end. Record the numbers in ``docs/performance.md``.
+
+- **Edit redraw**: a note of 100 blocks of 5 lines (601 nodes) and one of 250 blocks
+  (1,501 nodes); one Indent, one Move and one undo, each with the page drawn again. The
+  median of 5 runs.
+- **Settings, first open**: once with Settings built when it is opened (as before task
+  6.15), once after ``prepare_settings`` built it while the app was idle (as the app does).
+- **Leaks**: the widgets alive before and after rounds of what a long session does over
+  and over: hovering every row, the row menu (Ctrl+Shift+F10), the note's ⋮ menu and the
+  outline's menu in the sidebar, the page preview and the Format dropdown, in reading
+  and in edit mode.
+"""
+
+from __future__ import annotations
+
+import argparse
+import shutil
+import statistics
+import tempfile
+import time
+from collections import Counter
+from collections.abc import Callable
+from pathlib import Path
+
+from PySide6.QtCore import QEvent, QPoint, QSettings, Qt, QTimer
+from PySide6.QtTest import QTest
+from PySide6.QtWidgets import QApplication, QMenu
+
+from notes_helper.app import apply_theme
+from notes_helper.core.history import Indent, Move
+from notes_helper.core.model import NodeType
+from notes_helper.db import Repository, connect
+from notes_helper.ui.library.import_screen import ImportScreen
+from notes_helper.ui.library.notebooks_screen import NotebooksScreen
+from notes_helper.ui.main_window import MainWindow
+from notes_helper.ui.reader.reader_screen import ReaderScreen
+from notes_helper.ui.settings.store import AppSettings
+
+RUNS = 5
+
+
+def settle() -> None:
+    """Run the posted events (layout, paint, deferred deletes) until none are left."""
+    app = QApplication.instance()
+    assert app is not None
+    for _ in range(3):
+        app.processEvents()
+        QApplication.sendPostedEvents(None, QEvent.Type.DeferredDelete)
+
+
+def timed(run: Callable[[], object]) -> float:
+    start = time.perf_counter()
+    run()
+    settle()
+    return time.perf_counter() - start
+
+
+def big_note(repo: Repository, notebook_id: int, blocks: int) -> tuple[int, list[int]]:
+    """A note of one chapter holding ``blocks`` blocks of five lines. Returns its id and
+    the block ids."""
+    note = repo.create_note(notebook_id, f"{blocks} blocks")
+    top = repo.add_node(note.id, NodeType.CHAPTER, note.title, source_page=1)
+    ids = []
+    for n in range(blocks):
+        block = repo.add_node(
+            note.id, NodeType.BLOCK, f"Block {n}", parent_id=top.id, source_page=n + 1
+        )
+        ids.append(block.id)
+        for k in range(5):
+            text = f"Line {k} of block {n}: some words to read about memory and caches"
+            repo.add_node(note.id, NodeType.LINE, text, parent_id=block.id, source_page=n + 1)
+    return note.id, ids
+
+
+def make_window(repo: Repository, folder: Path) -> MainWindow:
+    settings = QSettings(str(folder / "settings.ini"), QSettings.Format.IniFormat)
+    prefs = AppSettings(settings)
+    window = MainWindow(
+        ImportScreen(repo, folder / "library.db", folder, prefs=prefs),
+        notebooks_screen=NotebooksScreen(repo, folder, settings=settings),
+        prefs=prefs,
+    )
+    window.apply_app_settings()
+    window.show()
+    settle()
+    return window
+
+
+def reader_of(window: MainWindow) -> ReaderScreen:
+    reader = window.reader
+    assert reader is not None
+    return reader
+
+
+def edit_redraw(repo: Repository, folder: Path, notebook_id: int, blocks: int) -> None:
+    note_id, ids = big_note(repo, notebook_id, blocks)
+    window = make_window(repo, folder)
+    window.open_notebook(notebook_id, note_id)
+    settle()
+    reader = reader_of(window)
+    assert reader.enter_edit_mode()
+    settle()
+    editor = reader.editor
+    assert editor is not None
+    nodes = len(list(editor.tree.walk()))
+    indent, move, undo = [], [], []
+    for _ in range(RUNS):
+        indent.append(timed(lambda: editor.push(Indent(ids[1]))))
+        undo.append(timed(editor.undo))
+        move.append(timed(lambda: editor.push(Move(ids[-1], editor.tree[ids[0]].parent_id, 0))))
+        undo.append(timed(editor.undo))
+    print(
+        f"Edit redraw, {nodes} nodes: Indent {statistics.median(indent) * 1000:.0f} ms, "
+        f"Move {statistics.median(move) * 1000:.0f} ms, "
+        f"undo {statistics.median(undo) * 1000:.0f} ms"
+    )
+    reader.cancel_edits()
+    window.close()
+    window.deleteLater()
+    settle()
+
+
+def settings_open(repo: Repository, folder: Path, *, prepared: bool) -> float:
+    window = make_window(repo, folder)
+    if prepared:
+        window.prepare_settings(0)
+        page = None
+        deadline = time.perf_counter() + 30
+        while time.perf_counter() < deadline:
+            settle()
+            page = window._settings_page
+            timer = window._prepare_timer
+            if page is not None and page.built and timer is not None and not timer.isActive():
+                break
+    took = timed(window.open_settings)
+    window.close()
+    window.deleteLater()
+    settle()
+    return took
+
+
+def close_popups_soon() -> None:
+    """Close the menu or popup about to open (``exec`` blocks until it closes)."""
+
+    def close() -> None:
+        popup = QApplication.activePopupWidget()
+        if popup is not None:
+            popup.close()
+
+    QTimer.singleShot(0, close)
+
+
+def one_round(reader: ReaderScreen, note_id: int) -> None:
+    view = reader.note_view
+    rows = [row for row in view.rows() if row.isVisible()][:40]
+    for row in rows:  # hover each row, then its page tag at the right
+        QTest.mouseMove(row, QPoint(20, row.height() // 2))
+        QTest.mouseMove(row, QPoint(row.width() - 30, 8))
+        settle()
+    for row in rows[:10]:
+        view.focus_row(row)
+        close_popups_soon()
+        view.open_row_menu()
+        settle()
+        popup = reader.open_page(row.node_id)
+        settle()
+        if popup is not None:
+            popup.close()
+        settle()
+    outline_menu = reader.outline.open_menu(rows[0].node_id, QPoint(0, 0))
+    settle()
+    outline_menu.close()
+    settle()
+    entry = reader.sidebar.note_entries()[note_id]
+    menu = entry.open_menu()
+    settle()
+    if isinstance(menu, QMenu):
+        menu.close()
+    settle()
+    if reader.is_editing():  # the Format dropdown (its menu is made once and kept)
+        close_popups_soon()
+        QTest.mouseClick(reader.toolbar.format_button, Qt.MouseButton.LeftButton)
+        settle()
+
+
+def widget_count() -> Counter[str]:
+    settle()
+    return Counter(type(w).__name__ for w in QApplication.allWidgets())
+
+
+def leaks(repo: Repository, folder: Path, notebook_id: int, rounds: int) -> None:
+    note_id, _ids = big_note(repo, notebook_id, 30)
+    window = make_window(repo, folder)
+    window.open_notebook(notebook_id, note_id)
+    settle()
+    reader = reader_of(window)
+    for editing in (False, True):
+        if editing:
+            assert reader.enter_edit_mode()
+            settle()
+        one_round(reader, note_id)  # everything made once (reused popups, caches)
+        before = widget_count()
+        start = time.perf_counter()
+        for _ in range(rounds):
+            one_round(reader, note_id)
+        after = widget_count()
+        grown = {k: after[k] - before[k] for k in after if after[k] != before[k]}
+        mode = "edit mode" if editing else "reading"
+        print(
+            f"Leaks, {mode}: {sum(before.values())} widgets before, {sum(after.values())} "
+            f"after {rounds} rounds ({time.perf_counter() - start:.0f} s); "
+            f"changed: {grown or 'none'}"
+        )
+    window.close()
+    window.deleteLater()
+    settle()
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser.add_argument("--rounds", type=int, default=20)
+    args = parser.parse_args()
+    app = QApplication.instance() or QApplication([])
+    assert isinstance(app, QApplication)
+    apply_theme(app)
+    folder = Path(tempfile.mkdtemp(prefix="perf-edit-"))
+    try:
+        repo = Repository(connect(folder / "library.db"))
+        book = repo.create_notebook("Perf")
+        cold = settings_open(repo, folder, prepared=False)
+        warm = settings_open(repo, folder, prepared=True)
+        print(
+            f"Settings, first open: {cold * 1000:.0f} ms built on open, "
+            f"{warm * 1000:.0f} ms prepared while idle"
+        )
+        for blocks in (100, 250):
+            edit_redraw(repo, folder, book.id, blocks)
+        leaks(repo, folder, book.id, args.rounds)
+    finally:
+        shutil.rmtree(folder, ignore_errors=True)
+
+
+if __name__ == "__main__":
+    main()

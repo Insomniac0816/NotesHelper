@@ -182,7 +182,7 @@ class PageCanvas(QWidget):
         if rect is not None:
             self.update(rect.adjusted(-2, -2, SHADOW + 2, SHADOW + 2))
 
-    def paintEvent(self, event: QPaintEvent) -> None:  # noqa: N802 (Qt name)
+    def paintEvent(self, event: QPaintEvent) -> None:
         painter = QPainter(self)
         try:
             painter.setRenderHint(QPainter.RenderHint.SmoothPixmapTransform)
@@ -322,7 +322,7 @@ class PageArea(QScrollArea):
 
     # Mouse
 
-    def mousePressEvent(self, event: QMouseEvent) -> None:  # noqa: N802 (Qt name)
+    def mousePressEvent(self, event: QMouseEvent) -> None:
         self.setFocus(Qt.FocusReason.MouseFocusReason)
         if self.autoscrolling:
             self.stop_autoscroll()
@@ -340,7 +340,7 @@ class PageArea(QScrollArea):
             return
         super().mousePressEvent(event)
 
-    def mouseMoveEvent(self, event: QMouseEvent) -> None:  # noqa: N802 (Qt name)
+    def mouseMoveEvent(self, event: QMouseEvent) -> None:
         if self.autoscrolling:
             self._follow_pointer()
             event.accept()
@@ -360,7 +360,7 @@ class PageArea(QScrollArea):
             return
         super().mouseMoveEvent(event)
 
-    def mouseReleaseEvent(self, event: QMouseEvent) -> None:  # noqa: N802 (Qt name)
+    def mouseReleaseEvent(self, event: QMouseEvent) -> None:
         if self._swallow is not None and event.button() is self._swallow:
             self._swallow = None
             event.accept()
@@ -376,16 +376,16 @@ class PageArea(QScrollArea):
             return
         super().mouseReleaseEvent(event)
 
-    def focusOutEvent(self, event: QFocusEvent) -> None:  # noqa: N802 (Qt name)
+    def focusOutEvent(self, event: QFocusEvent) -> None:
         self.stop_autoscroll()
         super().focusOutEvent(event)
 
-    def hideEvent(self, event: QHideEvent) -> None:  # noqa: N802 (Qt name)
+    def hideEvent(self, event: QHideEvent) -> None:
         self.stop_autoscroll()
         self._press = None
         super().hideEvent(event)
 
-    def keyPressEvent(self, event: QKeyEvent) -> None:  # noqa: N802 (Qt name)
+    def keyPressEvent(self, event: QKeyEvent) -> None:
         if self.autoscrolling and event.key() == Qt.Key.Key_Escape:
             self.stop_autoscroll()
             event.accept()
@@ -395,11 +395,11 @@ class PageArea(QScrollArea):
             return
         super().keyPressEvent(event)
 
-    def resizeEvent(self, event: QResizeEvent) -> None:  # noqa: N802 (Qt name)
+    def resizeEvent(self, event: QResizeEvent) -> None:
         super().resizeEvent(event)
         self.resized.emit()
 
-    def wheelEvent(self, event: QWheelEvent) -> None:  # noqa: N802 (Qt name)
+    def wheelEvent(self, event: QWheelEvent) -> None:
         if event.modifiers() & Qt.KeyboardModifier.ControlModifier:
             self._wheel += event.angleDelta().y()
             while abs(self._wheel) >= WHEEL_STEP:
@@ -1068,14 +1068,14 @@ class PdfPane(QFrame):
             self._show()
             self._draw_timer.start()
 
-    def showEvent(self, event: QShowEvent) -> None:  # noqa: N802 (Qt name)
+    def showEvent(self, event: QShowEvent) -> None:
         super().showEvent(event)
         self._show()
         self._draw_timer.start()
 
     # Keys
 
-    def keyPressEvent(self, event: QKeyEvent) -> None:  # noqa: N802 (Qt name)
+    def keyPressEvent(self, event: QKeyEvent) -> None:
         """The pane's keys act here; every other key stops here too, so nothing typed in
         the pane reaches the note."""
         name = pane_key(event)

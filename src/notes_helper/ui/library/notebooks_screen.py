@@ -348,7 +348,7 @@ class NotebooksScreen(QWidget):
         for card in self._cards.values():
             card.cover.refresh_playback()
 
-    def resizeEvent(self, event: QResizeEvent) -> None:  # noqa: N802 (Qt name)
+    def resizeEvent(self, event: QResizeEvent) -> None:
         super().resizeEvent(event)
         self._refresh_playback()
 

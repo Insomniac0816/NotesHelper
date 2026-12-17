@@ -149,10 +149,10 @@ class CellEditor(InlineEditor):
             return True
         return False
 
-    def canInsertFromMimeData(self, source: QMimeData) -> bool:  # noqa: N802 (Qt name)
+    def canInsertFromMimeData(self, source: QMimeData) -> bool:
         return source.hasText()
 
-    def insertFromMimeData(self, source: QMimeData) -> None:  # noqa: N802 (Qt name)
+    def insertFromMimeData(self, source: QMimeData) -> None:
         """Text goes in on one line; a picture has no place in a cell."""
         if source.hasText():
             self.textCursor().insertText(clean_cell(source.text()))

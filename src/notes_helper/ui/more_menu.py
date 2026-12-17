@@ -85,7 +85,7 @@ class MoreMenu(QFrame):
         self.close()
         self.chosen.emit(key)
 
-    def keyPressEvent(self, event: QKeyEvent) -> None:  # noqa: N802 (Qt name)
+    def keyPressEvent(self, event: QKeyEvent) -> None:
         order = list(self.buttons.values())
         focused = QApplication.focusWidget()
         index = order.index(focused) if focused in order else -1
@@ -101,6 +101,6 @@ class MoreMenu(QFrame):
         else:
             super().keyPressEvent(event)
 
-    def closeEvent(self, event: QCloseEvent) -> None:  # noqa: N802 (Qt name)
+    def closeEvent(self, event: QCloseEvent) -> None:
         self.closed.emit()
         super().closeEvent(event)

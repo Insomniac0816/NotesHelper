@@ -758,13 +758,13 @@ class MainWindow(QMainWindow):
             and not popup_open(self)
         )
 
-    def dragEnterEvent(self, event: QDragEnterEvent) -> None:  # noqa: N802 (Qt name)
+    def dragEnterEvent(self, event: QDragEnterEvent) -> None:
         if self._accepts_drop() and pdf_from_mime(event.mimeData()):
             event.acceptProposedAction()
         else:
             event.ignore()
 
-    def dropEvent(self, event: QDropEvent) -> None:  # noqa: N802 (Qt name)
+    def dropEvent(self, event: QDropEvent) -> None:
         path = pdf_from_mime(event.mimeData())
         screen = self._import_screen
         if screen is None or not self._accepts_drop() or path is None:
@@ -777,7 +777,7 @@ class MainWindow(QMainWindow):
         screen.set_pdf(path)
         event.acceptProposedAction()
 
-    def showEvent(self, event: QShowEvent) -> None:  # noqa: N802 (Qt name)
+    def showEvent(self, event: QShowEvent) -> None:
         super().showEvent(event)
         if not self._shown and self._notebooks is not None:
             self._shown = True  # start on the first card, not on the rail
@@ -805,7 +805,7 @@ class MainWindow(QMainWindow):
         show_popup(self, popup)
         return popup
 
-    def closeEvent(self, event: QCloseEvent) -> None:  # noqa: N802 (Qt name)
+    def closeEvent(self, event: QCloseEvent) -> None:
         if self.backups is not None:
             self.backups.shutdown()  # a part-written backup or restore check is removed
         if self._reader is not None:

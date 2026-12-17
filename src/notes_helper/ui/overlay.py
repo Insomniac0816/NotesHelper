@@ -133,7 +133,7 @@ class Popup(QFrame):
     def enter_pressed(self) -> None:
         """Enter with no button focused. Does nothing unless a pop-up overrides it."""
 
-    def keyPressEvent(self, event: QKeyEvent) -> None:  # noqa: N802 (Qt name)
+    def keyPressEvent(self, event: QKeyEvent) -> None:
         key = event.key()
         if key == Qt.Key.Key_Escape:
             self.reject()
@@ -213,7 +213,7 @@ class PopupOverlay(QWidget):
         painter.end()
         return blur(pixmap, BLUR_RADIUS, QColor(tokens.window_bg))
 
-    def paintEvent(self, event: QPaintEvent) -> None:  # noqa: N802 (Qt name)
+    def paintEvent(self, event: QPaintEvent) -> None:
         painter = QPainter(self)
         tokens = current_tokens()
         if self._backdrop is not None:
@@ -232,7 +232,7 @@ class PopupOverlay(QWidget):
         rect.moveCenter(self.rect().center())
         self._popup.setGeometry(rect)
 
-    def eventFilter(self, watched: QObject, event: QEvent) -> bool:  # noqa: N802 (Qt name)
+    def eventFilter(self, watched: QObject, event: QEvent) -> bool:
         if watched is self._host and event.type() == QEvent.Type.Resize and not self._closing:
             self.setGeometry(self._host.rect())
             self._place_popup()
@@ -249,18 +249,18 @@ class PopupOverlay(QWidget):
 
     # Input: the dimmed area cancels, and nothing reaches the window behind.
 
-    def mousePressEvent(self, event: QMouseEvent) -> None:  # noqa: N802 (Qt name)
+    def mousePressEvent(self, event: QMouseEvent) -> None:
         event.accept()
         if not self._popup.geometry().contains(event.position().toPoint()):
             self._popup.reject()
 
-    def mouseReleaseEvent(self, event: QMouseEvent) -> None:  # noqa: N802 (Qt name)
+    def mouseReleaseEvent(self, event: QMouseEvent) -> None:
         event.accept()
 
-    def mouseDoubleClickEvent(self, event: QMouseEvent) -> None:  # noqa: N802 (Qt name)
+    def mouseDoubleClickEvent(self, event: QMouseEvent) -> None:
         event.accept()
 
-    def wheelEvent(self, event: QWheelEvent) -> None:  # noqa: N802 (Qt name)
+    def wheelEvent(self, event: QWheelEvent) -> None:
         event.accept()
 
     @Slot(QWidget, QWidget)

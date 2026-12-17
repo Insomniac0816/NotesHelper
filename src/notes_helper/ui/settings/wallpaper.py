@@ -208,7 +208,7 @@ class WallpaperLayer(QObject):
         self._widget.setStyleSheet(build_qss(current_tokens(), glass=True) if glass else "")
         self._widget.setProperty("wallpaper", glass)
 
-    def eventFilter(self, watched: QObject, event: QEvent) -> bool:  # noqa: N802 (Qt name)
+    def eventFilter(self, watched: QObject, event: QEvent) -> bool:
         if watched is self._widget and event.type() == QEvent.Type.Paint and self._art:
             assert isinstance(event, QPaintEvent)
             painter = QPainter(self._widget)
@@ -259,7 +259,7 @@ class WallpaperPreview(QWidget):
         self.setAccessibleName("Wallpaper preview" if self._art else "No wallpaper")
         self.update()
 
-    def paintEvent(self, event: QPaintEvent) -> None:  # noqa: N802 (Qt name)
+    def paintEvent(self, event: QPaintEvent) -> None:
         tokens = current_tokens()
         painter = QPainter(self)
         area = self.rect()

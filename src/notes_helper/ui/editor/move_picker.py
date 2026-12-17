@@ -139,7 +139,7 @@ class MovePickerPopup(Popup):
     def _update_button(self) -> None:
         self.move_button.setEnabled(self.list.currentItem() is not None)
 
-    def eventFilter(self, watched: QObject, event: QEvent) -> bool:  # noqa: N802 (Qt name)
+    def eventFilter(self, watched: QObject, event: QEvent) -> bool:
         # Arrow keys in the search field move through the list, so typing and picking
         # need no Tab in between.
         if (

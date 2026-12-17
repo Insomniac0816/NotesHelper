@@ -67,10 +67,10 @@ class ToggleSwitch(QAbstractButton):
         self.setAccessibleName(name)
         self.toggled.connect(lambda _on: self.update())
 
-    def sizeHint(self) -> QSize:  # noqa: N802 (Qt name)
+    def sizeHint(self) -> QSize:
         return SWITCH_SIZE
 
-    def paintEvent(self, event: QPaintEvent) -> None:  # noqa: N802 (Qt name)
+    def paintEvent(self, event: QPaintEvent) -> None:
         tokens = current_tokens()
         painter = QPainter(self)
         painter.setRenderHint(QPainter.RenderHint.Antialiasing)
@@ -167,7 +167,7 @@ class SegmentedControl(QFrame):
         self._shown = other
         self.changed.emit(other)
 
-    def keyPressEvent(self, event: QKeyEvent) -> None:  # noqa: N802 (Qt name)
+    def keyPressEvent(self, event: QKeyEvent) -> None:
         step = {Qt.Key.Key_Left: -1, Qt.Key.Key_Right: 1}.get(Qt.Key(event.key()))
         values = list(self._buttons)
         current = self.value
@@ -357,7 +357,7 @@ class ShortcutRecorder(QWidget):
             return True
         return super().event(event)
 
-    def keyPressEvent(self, event: QKeyEvent) -> None:  # noqa: N802 (Qt name)
+    def keyPressEvent(self, event: QKeyEvent) -> None:
         if not self._recording:
             super().keyPressEvent(event)
             return
@@ -369,7 +369,7 @@ class ShortcutRecorder(QWidget):
         if keys:  # not a modifier on its own: the screen checks the keys, then stops
             self.recorded.emit(keys)
 
-    def focusOutEvent(self, event: QFocusEvent) -> None:  # noqa: N802 (Qt name)
+    def focusOutEvent(self, event: QFocusEvent) -> None:
         super().focusOutEvent(event)
         # Clicking Cancel moves the focus to it: its click stops the recording then.
         to_cancel = QApplication.focusWidget() is self.change_button
@@ -465,7 +465,7 @@ class SettingRow(QFrame):
         pixmap = _icon_pixmap(self._icon_name, current_tokens().text_muted, ROW_ICON_SIZE)
         self.icon_label.setPixmap(pixmap)
 
-    def mouseReleaseEvent(self, event: object) -> None:  # noqa: N802 (Qt name)
+    def mouseReleaseEvent(self, event: object) -> None:
         control = self.control
         if isinstance(control, ToggleSwitch) and control.isEnabled():
             control.click()

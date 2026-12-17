@@ -44,6 +44,28 @@ src = ["src", "tests"]
 [tool.ruff.lint]
 select = ["E", "W", "F", "I", "B", "UP", "SIM", "RUF", "N"]
 
+[tool.ruff.lint.pep8-naming]
+# Qt's own method names, which our widgets override (camelCase on purpose).
+extend-ignore-names = [
+    "*Event",
+    "addItem",
+    "canInsertFromMimeData",
+    "drawBranches",
+    "eventFilter",
+    "expandingDirections",
+    "focusNextPrevChild",
+    "hasHeightForWidth",
+    "heightForWidth",
+    "insertFromMimeData",
+    "itemAt",
+    "minimumSize",
+    "minimumSizeHint",
+    "setGeometry",
+    "setText",
+    "sizeHint",
+    "takeAt",
+]
+
 [tool.mypy]
 python_version = "3.12"
 strict = true

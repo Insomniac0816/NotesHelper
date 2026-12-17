@@ -89,7 +89,7 @@ class SectionList(OutlineTree):
                 self.indexFromItem(item, 0), QItemSelectionModel.SelectionFlag.Select
             )
 
-    def focusOutEvent(self, event: QFocusEvent) -> None:  # noqa: N802 (Qt name)
+    def focusOutEvent(self, event: QFocusEvent) -> None:
         super().focusOutEvent(event)
         self.show_in_view()
 
@@ -197,7 +197,7 @@ class SettingsNav(QFrame):
         self.open_all()
         theme_signal().changed.connect(self._restyle)
 
-    def eventFilter(self, watched: QObject, event: QEvent) -> bool:  # noqa: N802 (Qt name)
+    def eventFilter(self, watched: QObject, event: QEvent) -> bool:
         """Left folds a category and Right opens it, on its button: a button takes the
         arrow keys for itself, so they are caught before it."""
         if isinstance(watched, CategoryButton) and event.type() == QEvent.Type.KeyPress:

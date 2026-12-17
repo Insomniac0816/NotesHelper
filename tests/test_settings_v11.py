@@ -521,7 +521,7 @@ class _PaintSpy(QObject):
         self._screen = screen
         widget.installEventFilter(self)
 
-    def eventFilter(self, watched: QObject, event: QEvent) -> bool:  # noqa: N802 (Qt name)
+    def eventFilter(self, watched: QObject, event: QEvent) -> bool:
         if event.type() == QEvent.Type.Paint and isinstance(watched, QWidget):
             self.places.append(watched.mapTo(self._screen, QPoint(0, 0)))
         return False

@@ -86,7 +86,7 @@ class NoColourSwatch(QToolButton):
         self.setFocusPolicy(Qt.FocusPolicy.NoFocus)
         self.setAttribute(Qt.WidgetAttribute.WA_Hover)  # repaint as the mouse comes and goes
 
-    def paintEvent(self, event: QPaintEvent) -> None:  # noqa: N802 (Qt name)
+    def paintEvent(self, event: QPaintEvent) -> None:
         tokens = current_tokens()
         painter = QPainter(self)
         painter.setRenderHint(QPainter.RenderHint.Antialiasing)
@@ -136,35 +136,35 @@ class WrapRow(QLayout):
         self._gap = gap  # at least this between the last group and the trailing one
         self.setContentsMargins(0, 0, 0, 0)
 
-    def addItem(self, item: QLayoutItem) -> None:  # noqa: N802 (Qt name)
+    def addItem(self, item: QLayoutItem) -> None:
         self._items.append(item)
 
     def count(self) -> int:
         return len(self._items)
 
-    def itemAt(self, index: int) -> QLayoutItem | None:  # noqa: N802 (Qt name)
+    def itemAt(self, index: int) -> QLayoutItem | None:
         return self._items[index] if 0 <= index < len(self._items) else None
 
-    def takeAt(self, index: int) -> QLayoutItem | None:  # noqa: N802 (Qt name)
+    def takeAt(self, index: int) -> QLayoutItem | None:
         return self._items.pop(index) if 0 <= index < len(self._items) else None
 
-    def expandingDirections(self) -> Qt.Orientation:  # noqa: N802 (Qt name)
+    def expandingDirections(self) -> Qt.Orientation:
         return Qt.Orientation(0)
 
-    def hasHeightForWidth(self) -> bool:  # noqa: N802 (Qt name)
+    def hasHeightForWidth(self) -> bool:
         return True
 
-    def heightForWidth(self, width: int) -> int:  # noqa: N802 (Qt name)
+    def heightForWidth(self, width: int) -> int:
         return self._place(QRect(0, 0, width, 0), move=False)
 
     def _shown(self) -> list[QLayoutItem]:
         return [item for item in self._items if not item.isEmpty()]
 
-    def setGeometry(self, rect: QRect) -> None:  # noqa: N802 (Qt name)
+    def setGeometry(self, rect: QRect) -> None:
         super().setGeometry(rect)
         self._place(rect, move=True)
 
-    def sizeHint(self) -> QSize:  # noqa: N802 (Qt name)
+    def sizeHint(self) -> QSize:
         """Everything on one row."""
         hints = [item.sizeHint() for item in self._shown()]
         if not hints:
@@ -172,7 +172,7 @@ class WrapRow(QLayout):
         width = sum(h.width() for h in hints) + self._space * max(len(hints) - 2, 0) + self._gap
         return QSize(width, max(h.height() for h in hints))
 
-    def minimumSize(self) -> QSize:  # noqa: N802 (Qt name)
+    def minimumSize(self) -> QSize:
         """The widest group: one group to a row."""
         hints = [item.sizeHint() for item in self._shown()]
         if not hints:
@@ -287,7 +287,7 @@ class Popover(QFrame):
         self.move(anchor.mapToGlobal(QPoint(0, anchor.height() + 6)))
         self.show()
 
-    def hideEvent(self, event: QHideEvent) -> None:  # noqa: N802 (Qt name)
+    def hideEvent(self, event: QHideEvent) -> None:
         super().hideEvent(event)
         self.closed.emit()
 
@@ -319,7 +319,7 @@ class StatusBanner(QFrame):
     def text(self) -> str:
         return self.label.text()
 
-    def setText(self, text: str) -> None:  # noqa: N802 (QLabel's name, kept for callers)
+    def setText(self, text: str) -> None:
         self.label.setText(text)
         self.setAccessibleDescription(text)
         self.setVisible(bool(text))

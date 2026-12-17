@@ -138,16 +138,16 @@ class RenameField(QTextEdit):
         margins = self.contentsMargins()
         self.setFixedHeight(max(int(height) + margins.top() + margins.bottom() + 2, 24))
 
-    def resizeEvent(self, event: QResizeEvent) -> None:  # noqa: N802 (Qt name)
+    def resizeEvent(self, event: QResizeEvent) -> None:
         super().resizeEvent(event)
         self._fit()
 
-    def insertFromMimeData(self, source: QMimeData) -> None:  # noqa: N802 (Qt name)
+    def insertFromMimeData(self, source: QMimeData) -> None:
         """Pasted lines join into one title."""
         text = " ".join(part.strip() for part in source.text().splitlines() if part.strip())
         self.textCursor().insertText(text)
 
-    def keyPressEvent(self, event: QKeyEvent) -> None:  # noqa: N802 (Qt name)
+    def keyPressEvent(self, event: QKeyEvent) -> None:
         key = event.key()
         if key in (Qt.Key.Key_Return, Qt.Key.Key_Enter):
             self.commit()
@@ -161,7 +161,7 @@ class RenameField(QTextEdit):
             return
         super().keyPressEvent(event)
 
-    def focusOutEvent(self, event: QFocusEvent) -> None:  # noqa: N802 (Qt name)
+    def focusOutEvent(self, event: QFocusEvent) -> None:
         super().focusOutEvent(event)
         self.commit()
 
@@ -327,7 +327,7 @@ class _NoteEntry(QFrame):
         )
         self.menu_button.setVisible(shown)
 
-    def eventFilter(self, watched: QObject, event: QEvent) -> bool:  # noqa: N802 (Qt name)
+    def eventFilter(self, watched: QObject, event: QEvent) -> bool:
         if watched is self.menu_button and event.type() in (
             QEvent.Type.FocusIn,
             QEvent.Type.FocusOut,
@@ -335,37 +335,37 @@ class _NoteEntry(QFrame):
             self._show_menu_button()
         return super().eventFilter(watched, event)
 
-    def enterEvent(self, event: QEnterEvent) -> None:  # noqa: N802 (Qt name)
+    def enterEvent(self, event: QEnterEvent) -> None:
         self._hovered = True
         self._show_menu_button()
         super().enterEvent(event)
 
-    def leaveEvent(self, event: QEvent) -> None:  # noqa: N802 (Qt name)
+    def leaveEvent(self, event: QEvent) -> None:
         self._hovered = False
         self._show_menu_button()
         super().leaveEvent(event)
 
-    def focusInEvent(self, event: QFocusEvent) -> None:  # noqa: N802 (Qt name)
+    def focusInEvent(self, event: QFocusEvent) -> None:
         super().focusInEvent(event)
         self._show_menu_button()
 
-    def focusOutEvent(self, event: QFocusEvent) -> None:  # noqa: N802 (Qt name)
+    def focusOutEvent(self, event: QFocusEvent) -> None:
         super().focusOutEvent(event)
         self._show_menu_button()
 
-    def contextMenuEvent(self, event: QContextMenuEvent) -> None:  # noqa: N802 (Qt name)
+    def contextMenuEvent(self, event: QContextMenuEvent) -> None:
         mouse = event.reason() == QContextMenuEvent.Reason.Mouse
         self.open_menu(event.globalPos() if mouse else None)  # a right-click: at the pointer
         event.accept()
 
     # Click, drag and keys
 
-    def mousePressEvent(self, event: QMouseEvent) -> None:  # noqa: N802 (Qt name)
+    def mousePressEvent(self, event: QMouseEvent) -> None:
         self._pressed = event.button() == Qt.MouseButton.LeftButton
         self._press = event.position().toPoint() if self._pressed else None
         event.accept()
 
-    def mouseMoveEvent(self, event: QMouseEvent) -> None:  # noqa: N802 (Qt name)
+    def mouseMoveEvent(self, event: QMouseEvent) -> None:
         press = self._press
         if press is not None and self._sidebar.can_reorder():
             moved = (event.position().toPoint() - press).manhattanLength()
@@ -376,7 +376,7 @@ class _NoteEntry(QFrame):
                 return
         super().mouseMoveEvent(event)
 
-    def mouseReleaseEvent(self, event: QMouseEvent) -> None:  # noqa: N802 (Qt name)
+    def mouseReleaseEvent(self, event: QMouseEvent) -> None:
         self._press = None
         inside = self.rect().contains(event.position().toPoint())
         if self._pressed and event.button() == Qt.MouseButton.LeftButton and inside:
@@ -385,7 +385,7 @@ class _NoteEntry(QFrame):
         self._pressed = False
         event.accept()
 
-    def keyPressEvent(self, event: QKeyEvent) -> None:  # noqa: N802 (Qt name)
+    def keyPressEvent(self, event: QKeyEvent) -> None:
         modifiers = event.modifiers() & ~Qt.KeyboardModifier.KeypadModifier
         key = event.key()
         if modifiers == Qt.KeyboardModifier.AltModifier and key in (Qt.Key.Key_Up, Qt.Key.Key_Down):
@@ -420,14 +420,14 @@ class _NoteList(QWidget):
         self.indicator.setFixedHeight(3)
         self.indicator.hide()
 
-    def dragEnterEvent(self, event: QDragEnterEvent) -> None:  # noqa: N802 (Qt name)
+    def dragEnterEvent(self, event: QDragEnterEvent) -> None:
         if self._sidebar.dragged_note(event.mimeData()) is None:
             event.ignore()
             return
         event.acceptProposedAction()
         self._sidebar.show_drop_line(event.position().toPoint().y())
 
-    def dragMoveEvent(self, event: QDragMoveEvent) -> None:  # noqa: N802 (Qt name)
+    def dragMoveEvent(self, event: QDragMoveEvent) -> None:
         if self._sidebar.dragged_note(event.mimeData()) is None:
             event.ignore()
             return
@@ -436,10 +436,10 @@ class _NoteList(QWidget):
         self._sidebar.autoscroll(self.mapTo(self._sidebar.list_scroll.viewport(), QPoint(0, y)))
         self._sidebar.show_drop_line(y)
 
-    def dragLeaveEvent(self, event: QDragLeaveEvent) -> None:  # noqa: N802 (Qt name)
+    def dragLeaveEvent(self, event: QDragLeaveEvent) -> None:
         self.indicator.hide()
 
-    def dropEvent(self, event: QDropEvent) -> None:  # noqa: N802 (Qt name)
+    def dropEvent(self, event: QDropEvent) -> None:
         self.indicator.hide()
         note_id = self._sidebar.dragged_note(event.mimeData())
         if note_id is None:

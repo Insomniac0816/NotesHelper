@@ -527,7 +527,7 @@ class SettingsScreen(QWidget):
         keys of the Settings shortcut follow, as recorded."""
         shortcuts.set_tip(self.close_button, "settings", f"{text} ({{keys}})")
 
-    def keyPressEvent(self, event: QKeyEvent) -> None:  # noqa: N802 (Qt name)
+    def keyPressEvent(self, event: QKeyEvent) -> None:
         """Up and Down on a category move to the one above or below (the list folds one
         with Left and Right). Esc leaves Settings when it reaches the screen: a key
         recorder, the search field with text, an open dropdown or a pop-up keeps it for
@@ -1668,7 +1668,7 @@ class SettingsScreen(QWidget):
             self._unmark()
             self._mark()
 
-    def showEvent(self, event: QShowEvent) -> None:  # noqa: N802 (Qt name)
+    def showEvent(self, event: QShowEvent) -> None:
         self.finish_building()
         super().showEvent(event)
         self.refresh()  # notebooks may have been added or renamed

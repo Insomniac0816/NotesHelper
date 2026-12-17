@@ -98,7 +98,7 @@ class OutlineTree(QTreeWidget):
         frame = 2 * self.frameWidth()
         self.setFixedHeight(rows * max(row_height, 1) + frame + (4 if rows else 0))
 
-    def keyPressEvent(self, event: QKeyEvent) -> None:  # noqa: N802 (Qt name)
+    def keyPressEvent(self, event: QKeyEvent) -> None:
         """Enter jumps to the current entry and Escape goes back to the note; the arrow
         keys move, Right expands and Left collapses or goes to the parent (Qt's own)."""
         key = event.key()
@@ -113,7 +113,7 @@ class OutlineTree(QTreeWidget):
             return
         super().keyPressEvent(event)
 
-    def contextMenuEvent(self, event: QContextMenuEvent) -> None:  # noqa: N802 (Qt name)
+    def contextMenuEvent(self, event: QContextMenuEvent) -> None:
         """A right-click opens the menu of the entry under the pointer; the Menu key (or
         Shift+F10) the current entry's, below it."""
         if event.reason() is QContextMenuEvent.Reason.Keyboard:
@@ -130,7 +130,7 @@ class OutlineTree(QTreeWidget):
         self.menu_requested.emit(node_id_of(item), point)
         event.accept()
 
-    def drawBranches(  # noqa: N802 (Qt name)
+    def drawBranches(
         self, painter: QPainter, rect: QRect, index: QModelIndex | QPersistentModelIndex
     ) -> None:
         """Connector lines, crisp and one pixel wide in the border colour: a vertical line
@@ -379,9 +379,13 @@ class SidebarOutline(QFrame):
         focus.setEnabled(self._focus_allowed)
         focus.triggered.connect(lambda: self.focus_requested.emit(node_id))
         self.menu = menu
-        menu.aboutToHide.connect(self._forget_menu)
+        menu.aboutToHide.connect(lambda: self._forget_menu(menu))
         menu.popup(point)
         return menu
 
-    def _forget_menu(self) -> None:
-        self.menu = None
+    def _forget_menu(self, menu: QMenu) -> None:
+        """``menu`` closed: deleted once its action (if any) has run, as one is made for
+        every opening (task 7.1)."""
+        menu.deleteLater()
+        if self.menu is menu:
+            self.menu = None

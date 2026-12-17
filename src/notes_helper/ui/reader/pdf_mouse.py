@@ -62,7 +62,7 @@ class AutoscrollAnchor(QWidget):
     def centre_on(self, point: QPoint) -> None:
         self.move(point - QPoint(ANCHOR_SIZE // 2, ANCHOR_SIZE // 2))
 
-    def paintEvent(self, event: QPaintEvent) -> None:  # noqa: N802 (Qt name)
+    def paintEvent(self, event: QPaintEvent) -> None:
         tokens = current_tokens()
         painter = QPainter(self)
         painter.setRenderHint(QPainter.RenderHint.Antialiasing)

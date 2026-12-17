@@ -329,7 +329,7 @@ class InlineEditor(QTextEdit):
         self._host.marks_changed(node_id, marks, SHOW_LABEL if state else HIDE_LABEL)
         return True
 
-    def contextMenuEvent(self, event: QContextMenuEvent) -> None:  # noqa: N802 (Qt name)
+    def contextMenuEvent(self, event: QContextMenuEvent) -> None:
         """One menu: the text box's actions, then the row's."""
         menu = self.createStandardContextMenu(event.pos())
         if self.extend_menu is not None:
@@ -414,7 +414,7 @@ class InlineEditor(QTextEdit):
                 return False
         return super().event(event)
 
-    def keyPressEvent(self, event: QKeyEvent) -> None:  # noqa: N802 (Qt name)
+    def keyPressEvent(self, event: QKeyEvent) -> None:
         node_id = self._node_id
         if node_id is None:
             super().keyPressEvent(event)
@@ -473,10 +473,10 @@ class InlineEditor(QTextEdit):
             return True
         return False
 
-    def canInsertFromMimeData(self, source: QMimeData) -> bool:  # noqa: N802 (Qt name)
+    def canInsertFromMimeData(self, source: QMimeData) -> bool:
         return source.hasImage() or super().canInsertFromMimeData(source)
 
-    def insertFromMimeData(self, source: QMimeData) -> None:  # noqa: N802 (Qt name)
+    def insertFromMimeData(self, source: QMimeData) -> None:
         """A picture (a screenshot) becomes a picture node: the last child of this row if
         it is a block or has children, else after it (task 6.13); several lines make one
         node each; a single line goes in at the cursor."""
@@ -491,6 +491,6 @@ class InlineEditor(QTextEdit):
             return
         self.textCursor().insertText(" ".join(part for part in text.splitlines() if part))
 
-    def focusOutEvent(self, event: QFocusEvent) -> None:  # noqa: N802 (Qt name)
+    def focusOutEvent(self, event: QFocusEvent) -> None:
         super().focusOutEvent(event)
         self._host.typing_paused()

@@ -27,7 +27,7 @@ NEXT_TEXT: Final = "Next: {title}"
 class NavButton(QPushButton):
     """A push button that Enter presses too, as Space does."""
 
-    def keyPressEvent(self, event: QKeyEvent) -> None:  # noqa: N802 (Qt name)
+    def keyPressEvent(self, event: QKeyEvent) -> None:
         if event.key() in (Qt.Key.Key_Return, Qt.Key.Key_Enter) and not event.modifiers():
             self.click()
             event.accept()

@@ -157,16 +157,23 @@ class NoteEditor(QObject):
     def can_redo(self) -> bool:
         return self.session.history.can_redo
 
-    def show(self) -> None:
-        """Draw the page from the session's tree."""
+    def show(self, marked: frozenset[int] | None = None) -> None:
+        """Draw the page from the session's tree. ``marked``: the session's changed
+        nodes, if the caller has them already (the diff walks the whole tree)."""
         self._forest = self.session.tree.to_forest()
-        self._view.set_changed_ids(self.session.summary().marked)
+        if marked is None:
+            marked = self.session.summary().marked
+        self._view.set_changed_ids(marked)
         self._view.rebuild(self._forest)
 
     # Autosave
 
-    def _changed(self, *, title_changed: bool = False) -> None:
-        self._view.set_changed_ids(self.session.summary().marked)
+    def _changed(
+        self, *, title_changed: bool = False, marked: frozenset[int] | None = None
+    ) -> None:
+        if marked is None:
+            marked = self.session.summary().marked
+        self._view.set_changed_ids(marked)
         self._autosave.start()
         self.edited.emit(title_changed)
 
@@ -217,10 +224,11 @@ class NoteEditor(QObject):
         if self.session.tree == before and self.session.title == title:
             return False
         self._sync_pictures()
-        self.show()
+        marked = self.session.summary().marked  # once per command (CLEANUP.md item 2)
+        self.show(marked)
         if focus is not None:
             self._view.edit(*focus)
-        self._changed(title_changed=self.session.title != title)
+        self._changed(title_changed=self.session.title != title, marked=marked)
         return True
 
     def _stays_in_branch(self, before: Tree, commands: list[Command]) -> bool:
@@ -431,9 +439,10 @@ class NoteEditor(QObject):
         before, title, label = history.tree, history.title, history.undo_label
         after = history.undo() if undo else history.redo()
         self._sync_pictures()
-        self.show()
+        marked = self.session.summary().marked  # once per step (CLEANUP.md item 2)
+        self.show(marked)
         self._focus_change(before, after)
-        self._changed(title_changed=history.title != title)
+        self._changed(title_changed=history.title != title, marked=marked)
         if undo and label is not None:
             self.undone.emit(label)
 

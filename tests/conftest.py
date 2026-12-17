@@ -1,8 +1,13 @@
-"""Shared pytest options."""
+"""Shared pytest options, and the clean-up after each test."""
 
 from __future__ import annotations
 
+import gc
+from collections.abc import Iterator
+
 import pytest
+from PySide6.QtCore import QCoreApplication, QEvent
+from PySide6.QtWidgets import QApplication
 
 
 def pytest_addoption(parser: pytest.Parser) -> None:
@@ -12,3 +17,22 @@ def pytest_addoption(parser: pytest.Parser) -> None:
         default=False,
         help="Write the golden files of the Markdown export tests instead of comparing them.",
     )
+
+
+@pytest.fixture(autouse=True)
+def _delete_leftover_widgets() -> Iterator[None]:
+    """After each test, delete the widgets it left alive (task 7.1).
+
+    ``qtbot.addWidget`` closes a widget but does not delete it, and the deferred deletes
+    are never run, so widgets piled up across a test session. Each test's
+    ``QApplication.setStyleSheet`` then restyled all of them, and every test was slower
+    than the one before (CLEANUP.md item 1)."""
+    yield
+    app = QApplication.instance()
+    if not isinstance(app, QApplication):
+        return
+    for widget in app.topLevelWidgets():
+        widget.close()
+        widget.deleteLater()
+    QCoreApplication.sendPostedEvents(None, QEvent.Type.DeferredDelete)
+    gc.collect()

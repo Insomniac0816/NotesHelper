@@ -79,7 +79,7 @@ class PdfDropZone(QFrame):
         self.style().unpolish(self)
         self.style().polish(self)
 
-    def dragEnterEvent(self, event: QDragEnterEvent) -> None:  # noqa: N802 (Qt name)
+    def dragEnterEvent(self, event: QDragEnterEvent) -> None:
         path = pdf_from_mime(event.mimeData())
         if path is not None and is_pdf(path):
             event.acceptProposedAction()
@@ -87,11 +87,11 @@ class PdfDropZone(QFrame):
         else:
             event.ignore()  # the window explains what can be dropped
 
-    def dragLeaveEvent(self, event: QDragLeaveEvent) -> None:  # noqa: N802 (Qt name)
+    def dragLeaveEvent(self, event: QDragLeaveEvent) -> None:
         self._set_dragging(False)
         super().dragLeaveEvent(event)
 
-    def dropEvent(self, event: QDropEvent) -> None:  # noqa: N802 (Qt name)
+    def dropEvent(self, event: QDropEvent) -> None:
         self._set_dragging(False)
         path = pdf_from_mime(event.mimeData())
         if path is None or not is_pdf(path):

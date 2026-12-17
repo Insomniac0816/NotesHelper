@@ -13,10 +13,10 @@ from collections.abc import Iterator
 from pathlib import Path
 
 import pytest
-from PySide6.QtCore import QSettings, Qt
+from PySide6.QtCore import QEvent, QSettings, Qt, QTimer
 from PySide6.QtGui import QKeySequence
 from PySide6.QtTest import QTest
-from PySide6.QtWidgets import QApplication
+from PySide6.QtWidgets import QApplication, QMenu
 from pytestqt.qtbot import QtBot
 
 from notes_helper.app import apply_theme
@@ -174,6 +174,40 @@ def test_the_row_menu_hoists_and_steps_out(setup: Setup) -> None:
     assert set(actions) == {"Focus on section", "Step out one level", "Leave focus mode"}
     actions["Leave focus mode"].trigger()
     assert view.hoist is None
+
+
+def test_the_row_menu_is_deleted_once_closed(setup: Setup) -> None:
+    """One menu is made for every opening: they must not pile up in a long session, and
+    the focus goes back to the row each time (task 7.1)."""
+    ids = _start(setup)
+    view = setup.reader.note_view
+    row = view.row(ids[LOCATION])
+    assert row is not None
+    view.focus_row(row)
+    opened: list[QMenu] = []
+
+    def close(tries: int = 50) -> None:
+        popup = QApplication.activePopupWidget()
+        if not isinstance(popup, QMenu):
+            if tries:
+                QTimer.singleShot(20, lambda: close(tries - 1))
+            return
+        opened.append(popup)
+        QTest.keyClick(popup, Qt.Key.Key_Escape)
+
+    for _ in range(3):
+        QTimer.singleShot(0, close)
+        focused = QApplication.focusWidget()
+        assert focused is not None
+        QTest.keyClick(
+            focused,
+            Qt.Key.Key_F10,
+            Qt.KeyboardModifier.ControlModifier | Qt.KeyboardModifier.ShiftModifier,
+        )
+        assert QApplication.focusWidget() is row
+    assert len(opened) == 3
+    QApplication.sendPostedEvents(None, QEvent.Type.DeferredDelete)
+    assert view.findChildren(QMenu) == []
 
 
 def test_the_hoist_keys_clash_with_no_other_key() -> None:

@@ -80,3 +80,79 @@ characters into lines (about 1.2 s each on the lecture mix).
   `ui/reader/note_view.py`. Typing inside a line does not redraw, so it stays instant.
 - **Saving** (1.5 s on the lecture mix) inserts the nodes one by one, each in its own
   savepoint. It is fast enough not to matter beside reading.
+
+# Test suite, Settings, edit redraw and leaks (task 7.1)
+
+Same machine as above. Follows `CLEANUP.md` (2026-12-16).
+
+## Test suite
+
+`tests/conftest.py` now has an autouse fixture that, after each test, closes and
+`deleteLater()`s every top-level widget left, sends the `DeferredDelete` events and runs
+`gc.collect()`. Before it, widgets from earlier tests stayed alive (thousands by the middle of
+a file), and every test's `apply_theme` restyled all of them, so each test was slower than
+the one before. With it, every test starts with no widgets alive.
+
+| Run | Before (commit `d10d36c`) | After |
+|---|---:|---:|
+| `tests/test_reader_screen.py` (54 tests) | 102.6 s | 29.4 s |
+| `tests/test_edit_mode.py` (49 tests) | 146.3 s | 34.2 s |
+| Full `uv run pytest` (1,778 tests before, 1,780 after) | 16 min 48 s | 9 min 8 s, 9 min 14 s |
+
+The full "before" run used an export of the commit with the local `fixtures/` PDFs copied
+in, so both runs ran the same tests. `CLEANUP.md` stopped a full run after 50 minutes at
+commit `0c16745`. The suite was much faster by `d10d36c`, but each test still paid for the
+tests before it. No test failed because of the fixture: no test depended on a widget left
+over from an earlier one. One full run had a focus test fail
+(`test_blank_notes.py::test_save_keeps_an_untouched_new_note`); it passed in the other run
+and three times on its own. `pytest-xdist` was not needed.
+
+What is left is each test's own setup: about 0.3 to 0.6 s for a reader test, and the
+fixture-PDF imports (`test_review.py`, `test_import_pipeline.py`) at up to 13 s each.
+
+## Settings, first open
+
+`uv run python tools/perf_edit.py`, in a real `MainWindow` on an empty library:
+
+| | Time |
+|---|---:|
+| Built when opened (as `CLEANUP.md` measured it: 0.61 s at 6.14) | 1.55 s |
+| Built while the app is idle after startup (`prepare_settings`, the app's way since 6.15) | 0.11 s |
+
+`CLEANUP.md` item 5 was already done in task 6.15, by its second option: `MainWindow`
+builds one Settings category per idle moment after startup and shows the page once where
+nobody sees it, so the first open only shows it. Building pages only when shown was not
+needed on top of that. Settings is bigger since 6.15, so building it when opened would now
+take 1.5 s.
+
+## Edit redraw
+
+The same tool times one Indent, one Move (the last block to the top) and one undo, each
+with the page drawn again. Median of 5 runs, after `summary()` was made to run once per
+command instead of twice (`NoteEditor.push_all` and `_step`):
+
+| Note | Indent | Move | Undo |
+|---|---:|---:|---:|
+| 100 blocks of 5 lines (601 nodes) | 307 ms | 311 ms | 312 ms |
+| 250 blocks of 5 lines (1,501 nodes) | 781 ms | 770 ms | 767 ms |
+
+This grows with the note and is noticeable on long lectures, so updating rows in place
+(`CLEANUP.md` item 2, step 3) is task 7.18 in version 1.2. Closing Settings has the same
+cost, as it opens the note again (0.3 s at 601 nodes, 0.8 to 1.2 s at 1,501), so 7.18 fixes
+it too.
+
+## Leaks in the running app
+
+The tool repeats, 20 times, in reading and in edit mode: hovering 40 rows and their page
+tags, the row menu (Ctrl+Shift+F10) and the page preview on 10 rows, the outline's menu
+and the note's ⋮ menu in the sidebar, and (in edit mode) the Format dropdown. It counts
+`QApplication.allWidgets()` after one warm-up round and after the 20.
+
+- **Before:** one `QMenu` was left behind each time a row menu opened (right-click, Menu
+  key, Ctrl+Shift+F10) or an outline entry's menu opened. In 10 rounds that was 100 row
+  menus and 10 outline menus.
+- **Fixed:** `NoteView` deletes a row menu once it closes (`_exec_row_menu`), and the
+  outline deletes its menu when it hides. Tests in `test_hoist_ui.py` and
+  `test_outline_ui.py` check this.
+- **After:** 797 widgets before and 797 after 20 rounds while reading, 803 and 803 in edit
+  mode. The page preview, the ⋮ menus and the Format dropdown did not pile up.

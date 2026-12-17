@@ -120,7 +120,7 @@ class BlankEditor(QLineEdit):
                 return True
         return super().event(event)
 
-    def keyPressEvent(self, event: QKeyEvent) -> None:  # noqa: N802 (Qt name)
+    def keyPressEvent(self, event: QKeyEvent) -> None:
         key = event.key()
         mods = event.modifiers() & ~Qt.KeyboardModifier.KeypadModifier
         if self._key is not None and not mods:
@@ -134,7 +134,7 @@ class BlankEditor(QLineEdit):
                 return
         super().keyPressEvent(event)
 
-    def focusOutEvent(self, event: QFocusEvent) -> None:  # noqa: N802 (Qt name)
+    def focusOutEvent(self, event: QFocusEvent) -> None:
         super().focusOutEvent(event)
         if self._key is not None and event.reason() != Qt.FocusReason.PopupFocusReason:
             self.hide()  # the block shows again; what was typed stays with the blank

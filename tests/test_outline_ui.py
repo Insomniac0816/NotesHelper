@@ -13,10 +13,10 @@ from __future__ import annotations
 from pathlib import Path
 
 import pytest
-from PySide6.QtCore import QPoint, QSettings, Qt
+from PySide6.QtCore import QEvent, QPoint, QSettings, Qt
 from PySide6.QtGui import QColor, QContextMenuEvent, QKeySequence
 from PySide6.QtTest import QTest
-from PySide6.QtWidgets import QApplication, QWidget
+from PySide6.QtWidgets import QApplication, QMenu, QWidget
 from pytestqt.qtbot import QtBot
 
 from notes_helper.core.model import NodeType
@@ -364,6 +364,27 @@ def test_an_entrys_menu_holds_focus_on_section_alone(setup: Setup) -> None:
     focus.trigger()
     assert setup.reader.note_view.hoist == ids[HEADING]
     assert _focused_row_id(setup) == ids[HEADING]
+
+
+def test_an_entrys_menu_is_deleted_once_closed(setup: Setup) -> None:
+    """One menu is made for every opening: they must not pile up (task 7.1)."""
+    ids = _start(setup)
+    panel = _outline(setup)
+    item = panel.item(ids[HEADING])
+    assert item is not None
+    viewport = panel.tree.viewport()
+    local = panel.tree.visualItemRect(item).center()
+    for _ in range(3):
+        event = QContextMenuEvent(
+            QContextMenuEvent.Reason.Mouse, local, viewport.mapToGlobal(local)
+        )
+        QApplication.sendEvent(viewport, event)
+        menu = panel.menu
+        assert menu is not None and menu.isVisible()
+        QTest.keyClick(menu, Qt.Key.Key_Escape)
+        assert panel.menu is None
+    QApplication.sendPostedEvents(None, QEvent.Type.DeferredDelete)
+    assert panel.findChildren(QMenu) == []
 
 
 def test_focus_on_section_waits_while_a_version_is_on_show(setup: Setup) -> None:

@@ -3,6 +3,10 @@
 This is a review of the codebase at commit `0c16745` (after task 6.14). Nothing was changed.
 It looks for anything worth cleaning up or speeding up, in order of value.
 
+**Status (task 7.1, 2026-12-18):** items 1, 2, 4 and 5 are done (see "Suggested order" at the
+end, and the measured numbers in `docs/performance.md`). Item 2, step 3 is now task 7.18,
+and item 3 waits for the tasks that touch those areas.
+
 ## Health check
 
 | Check | Result |
@@ -153,9 +157,19 @@ category pages** (`_page`, 0.30 s) even though only one is shown.
 
 ## Suggested order
 
-1. Test-session cleanup fixture (item 1): biggest gain, test-only, lowest risk.
-2. `summary()` computed once (item 2, step 1).
-3. Build Settings pages when they are first shown (item 5): a small change that users notice.
-4. `noqa` → ruff config (item 4).
-5. Measure the edit redraw on a large note, then decide on item 2, step 3.
+1. **Done (7.1).** Test-session cleanup fixture (item 1): biggest gain, test-only, lowest risk.
+   `test_reader_screen.py` 102.6 s → 29.4 s, `test_edit_mode.py` 146.3 s → 34.2 s, full run
+   16 min 48 s → about 9 min 10 s. No test depended on a leaked widget; `pytest-xdist` was not
+   needed.
+2. **Done (7.1).** `summary()` computed once (item 2, step 1), in `push_all` and `_step`.
+3. **Done already (6.15).** Settings is built one category per idle moment after startup
+   (item 5, second option), so the first open takes 0.11 s; built when opened it would now take
+   1.55 s. Building pages only when shown was not needed on top of that.
+4. **Done (7.1).** `noqa` → ruff config (item 4): all 157 `noqa: N802` comments removed. The
+   `# type: ignore` comments were checked: mypy strict reports none of them as unused, so all
+   are kept.
+5. **Done (7.1).** Edit redraw measured: about 0.31 s for one Indent, Move or undo on a
+   601-node note and 0.77 s on a 1,501-node one. That is noticeable, so step 3 is
+   task 7.18. Leak check (item 4): row and outline menus piled up, one per opening; fixed, and
+   nothing else grew.
 6. Split `ReaderScreen` alongside future work (item 3).

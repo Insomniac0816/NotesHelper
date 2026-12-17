@@ -388,11 +388,11 @@ class ReadingPill(QLabel):
         self.setAccessibleName(f"{READING_TIP} {stats.label}")
         self.setAccessibleDescription(stats.detail)
 
-    def focusInEvent(self, event: QFocusEvent) -> None:  # noqa: N802 (Qt name)
+    def focusInEvent(self, event: QFocusEvent) -> None:
         super().focusInEvent(event)
         QToolTip.showText(self.mapToGlobal(QPoint(0, self.height() + 4)), self.toolTip(), self)
 
-    def focusOutEvent(self, event: QFocusEvent) -> None:  # noqa: N802 (Qt name)
+    def focusOutEvent(self, event: QFocusEvent) -> None:
         super().focusOutEvent(event)
         QToolTip.hideText()
 
@@ -421,7 +421,7 @@ class TitleField(QLineEdit):
         if self.text() != self._title:
             self.committed.emit(self.text())
 
-    def keyPressEvent(self, event: QKeyEvent) -> None:  # noqa: N802 (Qt name)
+    def keyPressEvent(self, event: QKeyEvent) -> None:
         key = event.key()
         if key in (Qt.Key.Key_Return, Qt.Key.Key_Enter):
             self.commit()
@@ -435,7 +435,7 @@ class TitleField(QLineEdit):
             return
         super().keyPressEvent(event)
 
-    def focusOutEvent(self, event: QFocusEvent) -> None:  # noqa: N802 (Qt name)
+    def focusOutEvent(self, event: QFocusEvent) -> None:
         super().focusOutEvent(event)
         self.commit()
         self.finished.emit()
@@ -462,17 +462,17 @@ class ElidedTitle(QLabel):
         self.updateGeometry()
         self._elide()
 
-    def sizeHint(self) -> QSize:  # noqa: N802 (Qt name)
+    def sizeHint(self) -> QSize:
         hint = super().sizeHint()
         margins = self.contentsMargins()
         width = self.fontMetrics().horizontalAdvance(self._full) + margins.left()
         width += margins.right() + 4
         return QSize(min(width, TITLE_MAX_WIDTH), hint.height())
 
-    def minimumSizeHint(self) -> QSize:  # noqa: N802 (Qt name)
+    def minimumSizeHint(self) -> QSize:
         return QSize(TITLE_MIN_WIDTH, super().minimumSizeHint().height())
 
-    def resizeEvent(self, event: QResizeEvent) -> None:  # noqa: N802 (Qt name)
+    def resizeEvent(self, event: QResizeEvent) -> None:
         super().resizeEvent(event)
         self._elide()
 
@@ -520,12 +520,12 @@ class NotebookTitle(ElidedTitle):
         self.setAccessibleName(f"Notebook {title}")
         self.setAccessibleDescription(RENAME_NOTEBOOK_TIP)
 
-    def mouseDoubleClickEvent(self, event: QMouseEvent) -> None:  # noqa: N802 (Qt name)
+    def mouseDoubleClickEvent(self, event: QMouseEvent) -> None:
         if event.button() == Qt.MouseButton.LeftButton and self.renamable:
             self.rename_requested.emit()
         event.accept()
 
-    def keyPressEvent(self, event: QKeyEvent) -> None:  # noqa: N802 (Qt name)
+    def keyPressEvent(self, event: QKeyEvent) -> None:
         plain = not (event.modifiers() & ~Qt.KeyboardModifier.KeypadModifier)
         if plain and event.key() in (Qt.Key.Key_Return, Qt.Key.Key_Enter, Qt.Key.Key_F2):
             if self.renamable:
@@ -1416,7 +1416,7 @@ class ReaderScreen(QWidget):
         if self._note is not None and not self._pending_scroll and self._viewing is None:
             self.note_view.flush_scroll()
 
-    def showEvent(self, event: QShowEvent) -> None:  # noqa: N802 (Qt name)
+    def showEvent(self, event: QShowEvent) -> None:
         super().showEvent(event)
         if not event.spontaneous() and self._note is not None:
             self._pdf_pages.open(self.pdf_path())  # let go of while hidden
@@ -1599,14 +1599,14 @@ class ReaderScreen(QWidget):
         self._close_pages()
         self._pdf_pages.shutdown()
 
-    def hideEvent(self, event: QHideEvent) -> None:  # noqa: N802 (Qt name)
+    def hideEvent(self, event: QHideEvent) -> None:
         """Leaving the reader lets go of the PDF, so the note or its notebook can be
         deleted from elsewhere; it opens again when the reader shows."""
         super().hideEvent(event)
         if not event.spontaneous():
             self._pdf_pages.close()
 
-    def closeEvent(self, event: QCloseEvent) -> None:  # noqa: N802 (Qt name)
+    def closeEvent(self, event: QCloseEvent) -> None:
         self._pdf_pages.shutdown()  # the worker thread must end before the reader goes
         super().closeEvent(event)
 
@@ -2020,7 +2020,7 @@ class ReaderScreen(QWidget):
             return False
         return self.sidebar.focus_rename()
 
-    def keyPressEvent(self, event: QKeyEvent) -> None:  # noqa: N802 (Qt name)
+    def keyPressEvent(self, event: QKeyEvent) -> None:
         """F2 renames the open note, unless the page has the focus in edit mode: there
         F2 edits the text of the row in focus."""
         plain = not (event.modifiers() & ~Qt.KeyboardModifier.KeypadModifier)
@@ -3062,7 +3062,7 @@ class ReaderScreen(QWidget):
 
         return guard
 
-    def focusNextPrevChild(self, next: bool) -> bool:  # noqa: N802 (Qt name)
+    def focusNextPrevChild(self, next: bool) -> bool:
         """In Split, Tab goes from the note to the PDF pane's page, and Shift+Tab from
         the page back to the note."""
         if self.effective_pdf_mode() is PdfMode.SPLIT and not popup_open(self):

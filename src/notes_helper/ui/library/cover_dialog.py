@@ -94,13 +94,13 @@ class CoverTile(QAbstractButton):
     def file_name(self) -> str:
         return self.image.file_name
 
-    def keyPressEvent(self, event: QKeyEvent) -> None:  # noqa: N802 (Qt name)
+    def keyPressEvent(self, event: QKeyEvent) -> None:
         if event.key() in (Qt.Key.Key_Delete, Qt.Key.Key_Backspace):
             self.remove_requested.emit(self.file_name)
             return
         super().keyPressEvent(event)
 
-    def paintEvent(self, event: QPaintEvent) -> None:  # noqa: N802 (Qt name)
+    def paintEvent(self, event: QPaintEvent) -> None:
         tokens = current_tokens()
         painter = QPainter(self)
         painter.setRenderHint(QPainter.RenderHint.Antialiasing)
@@ -237,7 +237,7 @@ class CoverPositionView(QWidget):
             return QSizeF()
         return picture.scaled(QSizeF(self.size()), Qt.AspectRatioMode.KeepAspectRatioByExpanding)
 
-    def mousePressEvent(self, event: QMouseEvent) -> None:  # noqa: N802 (Qt name)
+    def mousePressEvent(self, event: QMouseEvent) -> None:
         if event.button() == Qt.MouseButton.LeftButton and self._art is not None:
             self._drag_from = (event.position(), self._focus)
             self.setCursor(Qt.CursorShape.ClosedHandCursor)
@@ -246,7 +246,7 @@ class CoverPositionView(QWidget):
             return
         super().mousePressEvent(event)
 
-    def mouseMoveEvent(self, event: QMouseEvent) -> None:  # noqa: N802 (Qt name)
+    def mouseMoveEvent(self, event: QMouseEvent) -> None:
         shown = self._shown_size()
         if self._drag_from is None or shown.isEmpty():
             super().mouseMoveEvent(event)
@@ -259,7 +259,7 @@ class CoverPositionView(QWidget):
         )
         event.accept()
 
-    def mouseReleaseEvent(self, event: QMouseEvent) -> None:  # noqa: N802 (Qt name)
+    def mouseReleaseEvent(self, event: QMouseEvent) -> None:
         if self._drag_from is not None:
             self._drag_from = None
             self.setCursor(Qt.CursorShape.OpenHandCursor)
@@ -267,7 +267,7 @@ class CoverPositionView(QWidget):
             return
         super().mouseReleaseEvent(event)
 
-    def keyPressEvent(self, event: QKeyEvent) -> None:  # noqa: N802 (Qt name)
+    def keyPressEvent(self, event: QKeyEvent) -> None:
         fine = event.modifiers() & Qt.KeyboardModifier.ShiftModifier
         step = FINE_STEP if fine else FOCUS_STEP
         move = {
@@ -281,7 +281,7 @@ class CoverPositionView(QWidget):
             return
         self.set_focus_point((self._focus[0] + move[0], self._focus[1] + move[1]))
 
-    def paintEvent(self, event: QPaintEvent) -> None:  # noqa: N802 (Qt name)
+    def paintEvent(self, event: QPaintEvent) -> None:
         tokens = current_tokens()
         painter = QPainter(self)
         area = self.rect()
@@ -537,7 +537,7 @@ class PicturePopup(Popup):
         for tile in self._tiles:
             tile.gate.refresh()
 
-    def resizeEvent(self, event: QResizeEvent) -> None:  # noqa: N802 (Qt name)
+    def resizeEvent(self, event: QResizeEvent) -> None:
         super().resizeEvent(event)
         columns = max(
             1, (self.scroll_area.viewport().width() + TILE_SPACING) // (TILE_SIZE + TILE_SPACING)
@@ -578,13 +578,13 @@ class PicturePopup(Popup):
         self.error_label.setText(message)
         self.error_label.setVisible(bool(message))
 
-    def dragEnterEvent(self, event: QDragEnterEvent) -> None:  # noqa: N802 (Qt name)
+    def dragEnterEvent(self, event: QDragEnterEvent) -> None:
         if _local_file(event.mimeData().urls()) is not None:
             event.acceptProposedAction()
         else:
             event.ignore()
 
-    def dropEvent(self, event: QDropEvent) -> None:  # noqa: N802 (Qt name)
+    def dropEvent(self, event: QDropEvent) -> None:
         path = _local_file(event.mimeData().urls())
         if path is None:
             event.ignore()
@@ -613,7 +613,7 @@ class PicturePopup(Popup):
 
     # Keyboard: arrow keys move through the grid; Enter or Space picks.
 
-    def keyPressEvent(self, event: QKeyEvent) -> None:  # noqa: N802 (Qt name)
+    def keyPressEvent(self, event: QKeyEvent) -> None:
         focused = QApplication.focusWidget()
         if isinstance(focused, CoverTile) and focused in self._tiles:
             index = self._tiles.index(focused)

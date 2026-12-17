@@ -373,7 +373,7 @@ class NodeRow(QWidget):
         if widget is not None and widget.parentWidget() is self and callable(place):
             place()
 
-    def resizeEvent(self, event: QResizeEvent) -> None:  # noqa: N802 (Qt name)
+    def resizeEvent(self, event: QResizeEvent) -> None:
         super().resizeEvent(event)
         self.place_blank()
 
@@ -731,20 +731,20 @@ class NodeRow(QWidget):
     def _content_height(self, width: int) -> float:
         return self._text_height(self._text_width(width))
 
-    def hasHeightForWidth(self) -> bool:  # noqa: N802 (Qt name)
+    def hasHeightForWidth(self) -> bool:
         return True
 
-    def heightForWidth(self, width: int) -> int:  # noqa: N802 (Qt name)
+    def heightForWidth(self, width: int) -> int:
         top, bottom = self._padding()
         return round(top + self._content_height(width) + bottom + 0.5)
 
-    def sizeHint(self) -> QSize:  # noqa: N802 (Qt name)
+    def sizeHint(self) -> QSize:
         # Box layouts ask heightForWidth(sizeHint().width()): use the width the row has (the
         # view sizes rows before they are laid out), so no extra width gets laid out.
         width = max(self.width(), 100)
         return QSize(width, self.heightForWidth(width))
 
-    def minimumSizeHint(self) -> QSize:  # noqa: N802 (Qt name)
+    def minimumSizeHint(self) -> QSize:
         return QSize(GUTTER + 80, 16)
 
     def _first_line_box(self) -> QRectF:
@@ -802,7 +802,7 @@ class NodeRow(QWidget):
 
     # Painting
 
-    def paintEvent(self, event: QPaintEvent) -> None:  # noqa: N802 (Qt name)
+    def paintEvent(self, event: QPaintEvent) -> None:
         tokens = current_tokens()
         painter = QPainter(self)
         try:
@@ -1034,7 +1034,7 @@ class NodeRow(QWidget):
             return "page"
         return ""
 
-    def mousePressEvent(self, event: QMouseEvent) -> None:  # noqa: N802 (Qt name)
+    def mousePressEvent(self, event: QMouseEvent) -> None:
         if event.button() != Qt.MouseButton.LeftButton:
             super().mousePressEvent(event)
             return
@@ -1073,7 +1073,7 @@ class NodeRow(QWidget):
             self._host.edit_row(self, event.position())
         event.accept()
 
-    def mouseMoveEvent(self, event: QMouseEvent) -> None:  # noqa: N802 (Qt name)
+    def mouseMoveEvent(self, event: QMouseEvent) -> None:
         press = self._press_at
         if press is not None:
             far = (event.position() - press).manhattanLength()
@@ -1110,7 +1110,7 @@ class NodeRow(QWidget):
         below = self.mapToGlobal(rect.bottomLeft().toPoint())
         QToolTip.showText(below, self.answer(blank), self)
 
-    def mouseReleaseEvent(self, event: QMouseEvent) -> None:  # noqa: N802 (Qt name)
+    def mouseReleaseEvent(self, event: QMouseEvent) -> None:
         if self._peeking is not None and event.button() == Qt.MouseButton.LeftButton:
             self._peeking = None
             QToolTip.hideText()
@@ -1130,26 +1130,26 @@ class NodeRow(QWidget):
         shape = Qt.CursorShape.ClosedHandCursor if allowed else Qt.CursorShape.ForbiddenCursor
         self.setCursor(QCursor(shape))
 
-    def enterEvent(self, event: object) -> None:  # noqa: N802 (Qt name)
+    def enterEvent(self, event: object) -> None:
         self._hover = True
         self.update()
 
-    def leaveEvent(self, event: object) -> None:  # noqa: N802 (Qt name)
+    def leaveEvent(self, event: object) -> None:
         self._hover = False
         self.unsetCursor()
         self.update()
 
-    def focusInEvent(self, event: QFocusEvent) -> None:  # noqa: N802 (Qt name)
+    def focusInEvent(self, event: QFocusEvent) -> None:
         super().focusInEvent(event)
         self.update()
         self._host.focus_changed(self)
 
-    def focusOutEvent(self, event: QFocusEvent) -> None:  # noqa: N802 (Qt name)
+    def focusOutEvent(self, event: QFocusEvent) -> None:
         super().focusOutEvent(event)
         self.update()
         self._host.focus_changed(self)
 
-    def keyPressEvent(self, event: QKeyEvent) -> None:  # noqa: N802 (Qt name)
+    def keyPressEvent(self, event: QKeyEvent) -> None:
         key = event.key()
         if key == Qt.Key.Key_Escape and self._press_at is not None:
             self.end_drag()

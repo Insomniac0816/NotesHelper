@@ -228,7 +228,7 @@ class DropIndicator(QWidget):
         self.show()
         self.update()
 
-    def paintEvent(self, event: QPaintEvent) -> None:  # noqa: N802 (Qt name)
+    def paintEvent(self, event: QPaintEvent) -> None:
         accent = QColor(current_tokens().accent)
         painter = QPainter(self)
         try:
@@ -272,7 +272,7 @@ class DragGhost(QWidget):
             self.show()
         self.raise_()
 
-    def paintEvent(self, event: QPaintEvent) -> None:  # noqa: N802 (Qt name)
+    def paintEvent(self, event: QPaintEvent) -> None:
         tokens = current_tokens()
         painter = QPainter(self)
         try:
@@ -315,7 +315,7 @@ class ParentMark(QWidget):
         self.node_id = None
         self.hide()
 
-    def paintEvent(self, event: QPaintEvent) -> None:  # noqa: N802 (Qt name)
+    def paintEvent(self, event: QPaintEvent) -> None:
         accent = QColor(current_tokens().accent)
         fill = QColor(accent)
         fill.setAlpha(PARENT_MARK_ALPHA)
@@ -343,7 +343,7 @@ class Card(QWidget):
         policy.setHeightForWidth(True)
         self.setSizePolicy(policy)
 
-    def paintEvent(self, event: QPaintEvent) -> None:  # noqa: N802 (Qt name)
+    def paintEvent(self, event: QPaintEvent) -> None:
         painter = QPainter(self)
         try:
             painter.setRenderHint(QPainter.RenderHint.Antialiasing)
@@ -559,7 +559,7 @@ class NoteView(QScrollArea):
         self._content = content
         self._settle()
 
-    def showEvent(self, event: QShowEvent) -> None:  # noqa: N802 (Qt name)
+    def showEvent(self, event: QShowEvent) -> None:
         super().showEvent(event)
         self.ensure_built()
 
@@ -899,6 +899,13 @@ class NoteView(QScrollArea):
             self._hide_action(menu, row)
         return menu
 
+    def _exec_row_menu(self, row: NodeRow, at: QPoint) -> None:
+        """Show the row's menu at ``at`` until it closes, then delete it: one is made for
+        every opening, and they piled up during a long session (task 7.1)."""
+        menu = self.row_menu(row)
+        menu.exec(at)
+        menu.deleteLater()
+
     def _hide_action(self, menu: QMenu, row: NodeRow) -> None:
         """Edit mode, on a highlight (task 6.17): hide it in study mode, or show it. While
         typing in the row it acts on the highlight at the cursor, else on the highlights
@@ -1003,7 +1010,7 @@ class NoteView(QScrollArea):
         if row is None or row not in self._rows or self.is_hidden(row.node_id):
             return False
         below = row.editor_rect().bottomLeft().toPoint()
-        self.row_menu(row).exec(row.mapToGlobal(below))
+        self._exec_row_menu(row, row.mapToGlobal(below))
         return True
 
     def pill_toggle(self, ids: Collection[int]) -> tuple[tuple[int, ...], bool]:
@@ -1015,7 +1022,7 @@ class NoteView(QScrollArea):
         first = self._by_id[lines[0]] if lines else None
         return lines, not (first is not None and first.kind is RowKind.CHIP)
 
-    def contextMenuEvent(self, event: QContextMenuEvent) -> None:  # noqa: N802 (Qt name)
+    def contextMenuEvent(self, event: QContextMenuEvent) -> None:
         """A right-click opens the menu of the row under the pointer; the Menu key (or
         Shift+F10) opens the current row's, below the start of its text."""
         if event.reason() is QContextMenuEvent.Reason.Keyboard:
@@ -1024,7 +1031,7 @@ class NoteView(QScrollArea):
                 super().contextMenuEvent(event)
                 return
             below = row.editor_rect().bottomLeft().toPoint()
-            self.row_menu(row).exec(row.mapToGlobal(below))
+            self._exec_row_menu(row, row.mapToGlobal(below))
             event.accept()
             return
         viewport = self.viewport()
@@ -1036,7 +1043,7 @@ class NoteView(QScrollArea):
             return
         if isinstance(widget, TableRow) and self._editing:
             self._pick_cell(widget, widget.mapFromGlobal(QPointF(event.globalPos())))
-        self.row_menu(widget).exec(event.globalPos())
+        self._exec_row_menu(widget, event.globalPos())
         event.accept()
 
     def _pick_cell(self, row: TableRow, point: QPointF) -> None:
@@ -1802,7 +1809,7 @@ class NoteView(QScrollArea):
         if 0 <= blank < len(spans):
             self.focus_blank((row.node_id, spans[blank].start))
 
-    def focusNextPrevChild(self, next: bool) -> bool:  # noqa: N802 (Qt name)
+    def focusNextPrevChild(self, next: bool) -> bool:
         """Study mode: Tab from a row goes to the next covered blank (Shift+Tab, the one
         before), if there is one; otherwise as usual."""
         if self._study is not None:
@@ -1989,7 +1996,7 @@ class NoteView(QScrollArea):
         self._left_row = row
         self.setFocus(Qt.FocusReason.OtherFocusReason)
 
-    def keyPressEvent(self, event: QKeyEvent) -> None:  # noqa: N802 (Qt name)
+    def keyPressEvent(self, event: QKeyEvent) -> None:
         """In edit mode, Up or Down on the page (after Escape left the rows) goes back to
         the row left, or the first one in view."""
         mods = event.modifiers() & ~Qt.KeyboardModifier.KeypadModifier
@@ -2020,7 +2027,7 @@ class NoteView(QScrollArea):
         row.setFocus(Qt.FocusReason.OtherFocusReason)
         self.ensureWidgetVisible(row, 0, 48)
 
-    def focusInEvent(self, event: QFocusEvent) -> None:  # noqa: N802 (Qt name)
+    def focusInEvent(self, event: QFocusEvent) -> None:
         """Tab into the page focuses the row last used, or the first one in view. Focus
         given by the app (opening a note) stays on the page: arrow keys scroll it."""
         super().focusInEvent(event)
@@ -2396,7 +2403,7 @@ class NoteView(QScrollArea):
         self._save_timer.stop()
         self._save_scroll()
 
-    def resizeEvent(self, event: QResizeEvent) -> None:  # noqa: N802 (Qt name)
+    def resizeEvent(self, event: QResizeEvent) -> None:
         anchor = self._anchor() if self._built else None
         super().resizeEvent(event)
         self._settle()  # the page's height depends on its width
