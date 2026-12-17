@@ -195,6 +195,17 @@ of the first two words, so "Programming II" gives "PI", the same as "Physics I".
 trailing Roman numeral or number ("Programming II" gives "PR", like a one-word name), and keep
 other words as now.
 
+**Credit-line watermarks imported as lines.** A student's PDF had a repeated credit line
+in its text that came through as ordinary lines in the note, not flagged as a watermark. The
+wording is not the cause: `_find_repeated_text` in `importer/clean.py` removes margin repeats
+before it checks `credit_patterns` (a match only changes the reason from header or footer to
+watermark), so the line failed the repeat test itself. Possible causes: not wholly inside the
+top or bottom 12% band (`margin_band_share`), moving more than 12 pt between pages
+(`position_slack_pt`), on fewer than 3 pages or half the pages, text that differs per page (a
+date or version), or split into lines differently on each page. First get the PDF, add it to
+`fixtures/` with expected output, and dump each line's text, box, band and page count to see
+which check fails; then fix that check without breaking the "never by position alone" rule.
+
 **Links between notes and backlinks.** `[[…]]` stored as an inline mark holding the target
 node id, so the link text follows the target's title. A collapsible backlinks list shows where
 a heading is referenced; a link whose target is deleted shows as broken. Markdown export writes
