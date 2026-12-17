@@ -382,6 +382,38 @@ def new_node(
     return Insert(node, after.parent_id, after.position + 1, label=label)
 
 
+def picture_place(
+    tree: Tree, row_id: int, hoist: int | None = None
+) -> tuple[int | None, int | None]:
+    """Where a pasted or inserted picture goes for the row ``row_id`` (task 6.13), as
+    (parent, index; None: the end). A block, any row with children, or the hoisted
+    node takes it as its last child: the student picked where it belongs. Any other
+    row has it right after itself (and its subtree), as a sibling."""
+    row = tree[row_id]
+    if row_id == hoist or row.type is NodeType.BLOCK or tree.children(row_id):
+        return row_id, None
+    return row.parent_id, row.position + 1
+
+
+def new_picture(
+    tree: Tree, row_id: int, node_id: int, image_path: str, hoist: int | None = None
+) -> Insert:
+    """A new picture node showing ``image_path``, placed by ``picture_place``."""
+    parent_id, index = picture_place(tree, row_id, hoist)
+    node = Node(
+        id=node_id,
+        note_id=tree[row_id].note_id,
+        parent_id=parent_id,
+        position=0,
+        type=NodeType.IMAGE,
+        content="",
+        style=Style(),
+        source_page=None,
+        image_path=image_path,
+    )
+    return Insert(node, parent_id, index, label="Paste picture")
+
+
 # Tables (task 6.9): each structural change is one undo step.
 
 

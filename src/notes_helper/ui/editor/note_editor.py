@@ -461,7 +461,9 @@ class NoteEditor(QObject):
 
     def paste_image(self, node_id: int, image: QImage) -> bool:
         """Save ``image`` as a PNG in the note's images folder and show it in a new
-        picture node after ``node_id``, as one undo step. False if it cannot."""
+        picture node, as one undo step: the last child of a block or parent row, else
+        right after ``node_id`` (``toolbar.picture_place``, task 6.13). A collapsed parent
+        opens, and the new picture row is selected with the focus. False if it cannot."""
         if self.pictures is None or image.isNull() or node_id not in self.session.tree:
             return False
         buffer = QBuffer()
@@ -470,17 +472,16 @@ class NoteEditor(QObject):
         if not image.save(buffer, "PNG"):  # type: ignore[call-overload]
             return False
         picture = self.pictures.new(bytes(buffer.data().data()))
-        command = toolbar.new_node(
-            self.session.tree,
-            node_id,
-            self.session.new_id(),
-            NodeType.IMAGE,
-            image_path=picture.stored,
+        new_id = self.session.new_id()
+        command = toolbar.new_picture(
+            self.session.tree, node_id, new_id, picture.stored, self._view.hoist
         )
+        self.session.history.end_typing()
         if not self.push(command):
             self._sync_pictures()
             return False
         self._view.close_editor()
+        self._view.select_nodes([new_id])
         return True
 
     # Copy, cut and paste rows (task 6.5)

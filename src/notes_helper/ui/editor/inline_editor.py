@@ -440,8 +440,9 @@ class InlineEditor(QTextEdit):
         return source.hasImage() or super().canInsertFromMimeData(source)
 
     def insertFromMimeData(self, source: QMimeData) -> None:  # noqa: N802 (Qt name)
-        """A picture (a screenshot) becomes a picture node after this one; several lines
-        make one node each; a single line goes in at the cursor."""
+        """A picture (a screenshot) becomes a picture node: the last child of this row if
+        it is a block or has children, else after it (task 6.13); several lines make one
+        node each; a single line goes in at the cursor."""
         if source.hasImage() and self._node_id is not None:
             image = source.imageData()
             if isinstance(image, QImage):

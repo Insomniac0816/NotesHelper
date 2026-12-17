@@ -25,7 +25,7 @@ v1.0.0 (sections 0-5) is done and released; its task list is in Git history.
 - [x] 6.10 Undo across Save.
 - [x] 6.11 Note font family.
 - [x] 6.12 Sync the note and PDF pane on view switch.
-- [ ] 6.13 Paste a picture into the selected block.
+- [x] 6.13 Paste a picture into the selected block.
 - [x] 6.14 PDF pane mouse scrolling.
 - [x] 6.16 Highlights.
 - [x] 6.17 Study mode (hidden highlights).

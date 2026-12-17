@@ -115,6 +115,44 @@ def test_insert_goes_after_the_last_selected_node_and_its_subtree() -> None:
 # Pasted pictures
 
 
+def test_picture_goes_inside_a_block_or_parent_as_its_last_child() -> None:
+    """Task 6.13: a block or any row with children takes the picture as last child."""
+    tree = _tree()
+    assert toolbar.picture_place(tree, 2) == (2, None)  # a block with children
+    assert toolbar.picture_place(tree, 1) == (1, None)  # a heading with children
+    empty = Tree([*tree.walk(), _node(7, None, 2, NodeType.BLOCK)])
+    assert toolbar.picture_place(empty, 7) == (7, None)  # a block, even with none yet
+
+    new = toolbar.new_picture(tree, 2, -1, "notes/1/images/x.png").apply(tree)
+    assert [n.id for n in new.children(2)] == [3, 4, -1]
+    picture = new[-1]
+    assert picture.type is NodeType.IMAGE and picture.content == ""
+    assert picture.image_path == "notes/1/images/x.png" and picture.source_page is None
+
+
+def test_picture_after_a_plain_row_is_its_next_sibling() -> None:
+    tree = _tree()
+    assert toolbar.picture_place(tree, 3) == (2, 1)
+    assert toolbar.picture_place(tree, 6) == (None, 2)  # a picture never takes children
+    new = toolbar.new_picture(tree, 3, -1, "notes/1/images/x.png").apply(tree)
+    assert [n.id for n in new.children(2)] == [3, -1, 4]
+
+
+def test_picture_on_the_hoisted_row_stays_inside_it() -> None:
+    tree = Tree([*_tree().walk(), _node(7, None, 2)])  # a plain line, hoisted
+    assert toolbar.picture_place(tree, 7) == (None, 3)
+    assert toolbar.picture_place(tree, 7, hoist=7) == (7, None)
+
+
+def test_a_picture_command_is_one_undo_step() -> None:
+    session = _session()
+    before = session.tree
+    session.push(toolbar.new_picture(session.tree, 2, -1, "notes/1/images/x.png"))
+    assert session.history.undo_label == "Paste picture"
+    session.history.undo()
+    assert session.tree == before
+
+
 def test_pasted_picture_lives_exactly_as_long_as_its_node(tmp_path: Path) -> None:
     session = _session()
     pictures = toolbar.PastedPictures(tmp_path, 1)

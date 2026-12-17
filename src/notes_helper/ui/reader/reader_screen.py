@@ -1891,7 +1891,9 @@ class ReaderScreen(QWidget):
         return self.insert_picture(image)
 
     def insert_picture(self, image: QImage) -> bool:
-        """A new picture node after the selection, its PNG in the note's images folder."""
+        """A new picture node for the selection, its PNG in the note's images folder:
+        pasted or picked (Insert > Image), it goes inside a selected block or parent row,
+        as its last child, else after the selected row (task 6.13)."""
         return self._on_selection(lambda e, ids: e.paste_image(ids[-1], image))
 
     # Copy, cut and paste rows (task 6.5)
