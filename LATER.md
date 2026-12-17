@@ -239,6 +239,14 @@ the links is the learning, and a topic in chapter 1 often relates to one in chap
   `docs/data-format.md`.
 - Every drag needs a keyboard equivalent (place, move, connect).
 
+**Optimisation** (last in Medium priority: do it after everything above). A final pass over
+what is already built, with no new features.
+- UI/UX: fix rough edges and inconsistencies across screens, themes, menus, focus and shortcuts.
+- Responsiveness: find what makes the student wait (startup, opening and editing large notes,
+  search, import) and speed it up, measured before and after.
+- Smoothness: remove stutter in scrolling, dragging, resizing and animations.
+- Codebase: final cleanup of dead code, duplication, oversized modules and slow or flaky tests.
+
 ## Deferred: sync
 On hold since 2026-12-16, with the mobile app's sync. Every way to sync a phone had a cost not
 worth paying yet: on Android, a shared folder needs a second sync app (Syncthing, FolderSync),
