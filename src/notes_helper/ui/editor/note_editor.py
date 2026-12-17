@@ -158,13 +158,14 @@ class NoteEditor(QObject):
         return self.session.history.can_redo
 
     def show(self, marked: frozenset[int] | None = None) -> None:
-        """Draw the page from the session's tree. ``marked``: the session's changed
-        nodes, if the caller has them already (the diff walks the whole tree)."""
+        """Draw the page from the session's tree, changing only the rows that differ
+        (task 7.18). ``marked``: the session's changed nodes, if the caller has them
+        already (the diff walks the whole tree)."""
         self._forest = self.session.tree.to_forest()
         if marked is None:
             marked = self.session.summary().marked
         self._view.set_changed_ids(marked)
-        self._view.rebuild(self._forest)
+        self._view.refresh(self._forest)
 
     # Autosave
 

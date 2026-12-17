@@ -156,3 +156,79 @@ and the note's ⋮ menu in the sidebar, and (in edit mode) the Format dropdown. 
   `test_outline_ui.py` check this.
 - **After:** 797 widgets before and 797 after 20 rounds while reading, 803 and 803 in edit
   mode. The page preview, the ⋮ menus and the Format dropdown did not pile up.
+
+# Responsive edits and closing Settings (task 7.18)
+
+Same machine, Windows display scale 125%. `uv run python tools/perf_edit.py`. "Before" is
+commit `4595704` with this task's version of the tool (run from a temporary worktree), so
+both use the same steps. Medians of 5; the "after" cells give the range over four runs.
+
+| | Before | After |
+|---|---:|---:|
+| Indent, 601 nodes | 305 ms | 25 to 63 ms |
+| Move, 601 nodes | 307 ms | 24 to 46 ms |
+| Undo, 601 nodes | 307 ms | 26 to 55 ms |
+| **Indent, 1,501 nodes** | 748 ms | **50 to 78 ms** |
+| **Move, 1,501 nodes** | 757 ms | **38 to 73 ms** |
+| **Undo, 1,501 nodes** | 779 ms | **47 to 78 ms** |
+| **Close Settings, 1,501 nodes, nothing changed** | 1,383 ms | **34 to 44 ms** |
+| Close Settings, 1,501 nodes, text size changed | 1,432 ms | 1,040 to 1,240 ms |
+
+Each time includes painting the page afterwards. No widgets were left behind (the leak
+check above: 800 and 806 widgets before and after 20 rounds).
+
+## What was slow, and the fix
+
+Profiling one Indent on the 1,501-node note: making 1,501 `NodeRow`s took 0.75 s of every
+redraw, `QScrollArea.setWidget` 0.45 s and `takeWidget` 0.12 s (per call, on top of laying
+every row out).
+
+- **Rows updated in place.** `NoteEditor.show` now calls `NoteView.refresh` instead of
+  `rebuild`. Both start from one layout plan (`_plan`: each node's row kind, indent,
+  parent and card), so they cannot place a node differently. `refresh` keeps the row of
+  every node still there and gives it its new tree node (`NodeRow.set_place`); only new
+  nodes, or a node that needs another class of row (a type change to or from a table or
+  picture, a different picture file), get a new row. A layout is filled again only if its
+  widgets or their order changed, so moving one block moves one card. Then it sets
+  collapse state and badges, what is hidden, changed marks, matches, study blanks and the
+  selection, and puts back the scroll position and the focus as `rebuild` does. This
+  covers every edit: typing, indent, outdent, moves (one or many), drag and drop, insert,
+  split, merge, Remove line, Drop block, type, style and format changes, pills, tables,
+  and their undo and redo. `rebuild` is still used to enter or leave edit mode, for
+  Cancel, when the hoisted node is gone (focus mode falls back), and when an edit would
+  need more than 150 new rows (`REFRESH_MAX_NEW_ROWS`: a long paste, undoing a big Drop
+  block), where making the rows costs about the same anyway.
+- **A row is laid out again only if it looks different.** A node's `position` changes when
+  a sibling above it moves, so comparing whole nodes laid out the title of every later
+  block again. `set_place` compares only what a row draws.
+- **The page is laid out once.** Showing a widget makes Qt lay out every layout above it
+  at once, so each moved row laid out the whole page. `refresh` turns the page's and the
+  cards' layouts off while it moves rows, then lays out only the cards that changed and the
+  page, once.
+- **The top row is found by binary search.** `row_at_top` mapped all 1,501 rows to page
+  coordinates for each redraw; it now looks at about 11.
+- **The edit-mode outline is a cosmetic pen.** At a 125% display scale, Qt has no fast
+  path for a dashed 1 px pen, so each outline cost about 1.6 ms to paint and a page of rows
+  about 20 ms, every time edit mode was painted (scrolling too). The idle outline is now
+  one device pixel wide, which keeps the fast path: the same at 100%, and a hair thinner
+  at 125%.
+- **Closing Settings goes back without opening the note again**
+  (`ReaderScreen.resume`), unless a setting that lays the page out differently changed
+  (`LOOK_KEYS`: text size, note font, reader width, line spacing, page tags). The theme
+  and Select whole blocks already apply in place. The note is also opened again when
+  Settings was opened from edit mode, since its draft carries on in edit mode. Otherwise the
+  reader is as it was left: the same rows, scroll position, sidebar and focus.
+- **Study blanks are found once per tree** (`NoteView.study_keys`): the reader asked
+  about six times as a note opened. This makes opening a note faster too, which is most of
+  the gain in the "text size changed" row.
+
+## Not changed
+
+- Closing Settings after a look setting changed still opens the note again (about 1 s at
+  1,501 nodes), and so does closing it after leaving edit mode, which enters edit mode
+  again. Both redraw every row.
+- Entering and leaving edit mode, and Cancel, still redraw the page (about 0.8 s at 1,501
+  nodes): every row's outline and handles change.
+- What is left of an edit is spread out: the core's tree operations and change summary,
+  the reader's search again and the outline (about 15 ms together), the layout plan and
+  placing every row (about 15 ms), and painting the page (about 15 ms).

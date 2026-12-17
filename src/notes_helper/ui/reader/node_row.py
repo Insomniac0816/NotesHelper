@@ -220,6 +220,19 @@ def layout_text(text: str) -> str:
     return text.replace("\n", "\u2028")
 
 
+def _drawn_same(node: Node, old: Node) -> bool:
+    """Whether a row draws ``node`` as it drew ``old``: its parent and position among
+    siblings do not show in the row itself."""
+    return (
+        node.content == old.content
+        and node.type is old.type
+        and node.style == old.style
+        and node.marks == old.marks
+        and node.source_page == old.source_page
+        and node.image_path == old.image_path
+    )
+
+
 class NodeRow(QWidget):
     def __init__(
         self,
@@ -292,6 +305,11 @@ class NodeRow(QWidget):
     @property
     def kind(self) -> RowKind:
         return self._kind
+
+    @property
+    def indent(self) -> int:
+        """How far the row is indented, in px (its level inside a card or under a line)."""
+        return self._indent
 
     @property
     def text(self) -> str:
@@ -465,14 +483,44 @@ class NodeRow(QWidget):
         stay as they are."""
         if node == self._item.node:
             return
-        restyle = node.style.size != self._item.node.style.size
+        old = self._item.node
         self._item.node = node
-        if restyle:
+        self._node_changed(old)
+        if node.style.size != old.style.size:
             self.set_text_size(self._base_size)
         self._forget_layout()
         self._update_accessible()
         self.updateGeometry()
         self.update()
+
+    def set_place(self, item: TreeNode, kind: RowKind, indent: int) -> bool:
+        """Show ``item``, the same node in a tree drawn again in place (task 7.18), as
+        ``kind`` at ``indent``: its text, style, children and place may all have changed.
+        What the page keeps on the row (selection, marks, matches) is the page's to set.
+        False if the row looks as it did."""
+        old, had_children = self._item.node, bool(self._item.children)
+        node = item.node
+        relook = kind is not self._kind or node.style.size != old.style.size
+        drawn = _drawn_same(node, old)  # a sibling's move changes only its position
+        same = (
+            not relook and drawn and indent == self._indent and had_children == bool(item.children)
+        )
+        self._item, self._kind, self._indent = item, kind, indent
+        if same:
+            return False
+        if not drawn:
+            self._node_changed(old)
+        if relook:
+            self.set_text_size(self._base_size)
+        self._forget_layout()
+        self._update_accessible()
+        self.updateGeometry()
+        self.update()
+        return True
+
+    def _node_changed(self, old: Node) -> None:
+        """The node shown changed from ``old`` (already in ``item``): for subclasses that
+        keep something read from it."""
 
     def badge(self) -> str:
         """The ``[+N]`` badge, or "" while expanded."""
@@ -519,14 +567,16 @@ class NodeRow(QWidget):
     def chevron_visible(self) -> bool:
         return self.has_children and (self._collapsed or self._hover or self.hasFocus())
 
-    def set_collapsed(self, collapsed: bool, hidden_count: int) -> None:
+    def set_collapsed(self, collapsed: bool, hidden_count: int) -> bool:
+        """False if it was so already."""
         if (collapsed, hidden_count) == (self._collapsed, self._hidden_count):
-            return
+            return False
         self._collapsed, self._hidden_count = collapsed, hidden_count
         self._forget_layout()
         self._update_accessible()
         self.updateGeometry()
         self.update()
+        return True
 
     @property
     def highlights(self) -> list[tuple[int, int]]:
@@ -854,6 +904,9 @@ class NodeRow(QWidget):
         else:
             pen = QPen(QColor(tokens.border), 1.0, Qt.PenStyle.DashLine)
             pen.setDashPattern([3.0, 3.0])
+            # One device pixel: at a scaled display (125%) a dashed 1 px pen loses Qt's
+            # fast path and costs about 1.6 ms a row, a whole page 20 ms (task 7.18).
+            pen.setCosmetic(True)
         painter.setPen(pen)
         painter.setBrush(Qt.BrushStyle.NoBrush)
         painter.drawRoundedRect(self.outline_rect().adjusted(0.5, 0.5, -0.5, -0.5), 8, 8)

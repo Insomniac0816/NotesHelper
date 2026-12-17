@@ -22,10 +22,14 @@ in its cell text, so focus, undo and search find the cell as they find a place i
 Its row menu adds and removes rows and columns and turns the header row on or off,
 around the right-clicked cell (or the one typed in); right-clicking the cell being
 typed in gives one menu, the text box's actions and then the table's.
-An edit that changes the tree's shape rebuilds the page with ``rebuild``, keeping what is
-collapsed, the scroll position and the search matches (the reader finds again right
-after). Nodes that differ from the saved note are marked (``set_changed_ids``); a
-collapsed row is marked when it hides one.
+An edit that changes the tree's shape shows the new tree with ``refresh`` (task 7.18): the
+rows of nodes still there are kept, placed again and moved between cards as needed, and
+only new nodes get new rows, so an edit on a long note stays quick. ``rebuild`` draws the
+whole page from scratch (entering or leaving edit mode, Cancel, and an edit that would
+need many new rows). Either keeps what is collapsed, the scroll position, the selection,
+the focus and the search matches (the reader finds again right after). Nodes that differ
+from the saved note are marked (``set_changed_ids``); a collapsed row is marked when it
+hides one.
 
 The selection (task 4.3) is kept here: a plain click or an arrow key selects the row it
 lands on; Ctrl/Cmd+click adds or removes a row and Shift+click (or Shift+Up/Down) selects
@@ -80,7 +84,7 @@ from __future__ import annotations
 
 import bisect
 import math
-from collections.abc import Callable, Collection, Iterator, Sequence
+from collections.abc import Callable, Collection, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Final, Protocol
@@ -161,6 +165,9 @@ GHOST_MAX: Final = 160  # px: the ghost of a taller row is cut off here
 GHOST_OPACITY: Final = 0.55
 PARENT_MARK_ALPHA: Final = 40  # of 255: the tint on the row the drop goes under
 NARROW_WIDTH: Final = 760  # the page's widest with Reader width set to Narrow
+# ``refresh`` draws the page again from scratch when an edit needs more new rows than this
+# (a long paste, undoing a big drop): then making every row costs about the same.
+REFRESH_MAX_NEW_ROWS: Final = 150
 
 
 def drag_scroll_step(y: int, height: int) -> int:
@@ -199,6 +206,31 @@ class DropTarget:
     place: DropPlace
     allowed: bool
     depth: int = 0  # the nesting depth the nodes would get (0: top level)
+
+
+@dataclass(frozen=True)
+class _Slot:
+    """Where one node goes on the page: its row's kind and indent, its parent, and the
+    card it sits in (None: on the page itself)."""
+
+    item: TreeNode
+    kind: RowKind
+    indent: int
+    parent_id: int | None
+    card: int | None
+
+
+@dataclass(frozen=True)
+class _Kept:
+    """What a redraw keeps: the focus (``NoteView._focus_spot``), the row at the top and
+    how far past it, the rows shown before, the current row and the selection."""
+
+    focus: tuple[int | None, int | None] | None
+    anchor: tuple[int, int] | None
+    shown: list[int]
+    current: int | None
+    selected: Collection[int]
+    selection_anchor: int | None
 
 
 class DropIndicator(QWidget):
@@ -336,6 +368,7 @@ class Card(QWidget):
     def __init__(self, node_id: int, parent: QWidget | None = None) -> None:
         super().__init__(parent)
         self.node_id = node_id
+        self.widgets: list[QWidget] = []  # what ``rows`` holds, in order (task 7.18)
         self.rows = QVBoxLayout(self)
         self.rows.setContentsMargins(GUTTER, CARD_PAD_Y, CARD_PAD_RIGHT, CARD_PAD_Y)
         self.rows.setSpacing(0)
@@ -406,6 +439,7 @@ class NoteView(QScrollArea):
         self._peek: set[int] = set()  # nodes opened only to show the current match
         self._content: QWidget | None = None
         self._page_layout: QVBoxLayout | None = None
+        self._page_widgets: list[QWidget] = []  # the page's rows and cards, in order
         self._card_width = 600
         self._built = False
         self._image_path: Callable[[str], Path] = Path
@@ -452,6 +486,7 @@ class NoteView(QScrollArea):
         self.note_nav.hide()
         self._nav_allowed = True  # False while the reader shows a version
         self._study: StudySession | None = None  # study mode (task 6.17)
+        self._blank_keys: list[BlankKey] | None = None  # ``study_keys``, once per tree
         self._blank_editor = BlankEditor(self, self)
         self.set_note([], set(), text_size=16, show_pages=False)
 
@@ -471,6 +506,7 @@ class NoteView(QScrollArea):
         if image_path is not None:
             self._image_path = image_path
         self._forest = forest
+        self._blank_keys = None
         hoist_changed = self._follow_hoist()
         self._end_drag()
         self._release_editor()
@@ -532,13 +568,30 @@ class NoteView(QScrollArea):
         )
         page.setSpacing(CARD_GAP)
         self._page_layout = page
+        self._page_widgets = []
         # Rows and cards start at the width they will have (Qt's default is 640), so each
         # is laid out once. The page goes into the scroll area last, which shows it and all
         # its rows in one go.
         content.resize(self.viewport().width(), self.viewport().height())
         self._card_width = max(content.width() - 2 * PAGE_MARGIN_X - 8 - 2 * side, 100)
-        for top in self.shown_forest:
-            self._place(top, None, page, None, 0)
+        for slot in self._plan(self.shown_forest):
+            node_id = slot.item.node.id
+            row = self._row(slot.item, slot.kind, slot.indent)
+            row.resize(self._row_width(slot), 10)
+            if slot.card is None:
+                page.addWidget(row)
+                self._page_widgets.append(row)
+            else:
+                card = self._cards.get(slot.card)
+                if card is None:
+                    card = self._cards[slot.card] = self._new_card(slot.card)
+                    page.addWidget(card)
+                    self._page_widgets.append(card)
+                card.rows.addWidget(row)
+                card.widgets.append(row)
+            self._rows.append(row)
+            self._by_id[node_id] = row
+            self._parent_of[node_id] = slot.parent_id
         page.addStretch(1)
         page.addWidget(self.note_nav)
         self._show_nav()
@@ -562,14 +615,6 @@ class NoteView(QScrollArea):
     def showEvent(self, event: QShowEvent) -> None:
         super().showEvent(event)
         self.ensure_built()
-
-    def _add_row(self, row: NodeRow, layout: QVBoxLayout, parent_id: int | None) -> None:
-        in_card = layout is not self._page_layout
-        row.resize(self._card_width - (GUTTER + CARD_PAD_RIGHT if in_card else 0), 10)
-        layout.addWidget(row)
-        self._rows.append(row)
-        self._by_id[row.node_id] = row
-        self._parent_of[row.node_id] = parent_id
 
     def _row(self, item: TreeNode, kind: RowKind, indent: int) -> NodeRow:
         if item.node.type is NodeType.TABLE:
@@ -627,36 +672,38 @@ class NoteView(QScrollArea):
         index = next(i for i, s in enumerate(siblings) if s is item)
         return shows_as_pill(node, parent.node, [s.node for s in siblings[:index]])
 
-    def _place(
+    def _plan(self, forest: list[TreeNode]) -> list[_Slot]:
+        """Where each node of ``forest`` goes, in reading order. Inside a card everything
+        is a row of that card; on the page, blocks and pictures open a card of their own."""
+        slots: list[_Slot] = []
+        for top in forest:
+            self._plan_node(top, None, None, 0, slots)
+        return slots
+
+    def _plan_node(
         self,
         item: TreeNode,
         parent: TreeNode | None,
-        layout: QVBoxLayout,
-        card: Card | None,
+        card: int | None,
         indent: int,
+        slots: list[_Slot],
     ) -> None:
-        """Add ``item`` and its subtree. Inside a card everything is a row of that card;
-        on the page, blocks and pictures open a card of their own."""
         kind = item.node.type
         parent_id = parent.node.id if parent else None
         if card is None and kind in (NodeType.BLOCK, NodeType.IMAGE):
-            card = Card(item.node.id)
-            # Start at the width it will have, so its rows are not laid out at Qt's default.
-            card.resize(self._card_width, 10)
-            self._cards[item.node.id] = card
-            layout.addWidget(card)
-            self._add_row(self._row(item, RowKind.BLOCK_TITLE, 0), card.rows, parent_id)
+            card = item.node.id
+            slots.append(_Slot(item, RowKind.BLOCK_TITLE, 0, parent_id, card))
             for child in item.children:
-                self._place(child, item, card.rows, card, 0)
+                self._plan_node(child, item, card, 0, slots)
             return
         if card is not None:
             if kind is NodeType.LINE:
                 row_kind = RowKind.CHIP if self._is_pill(item, parent) else RowKind.LINE
             else:
                 row_kind = RowKind.BLOCK_TITLE
-            self._add_row(self._row(item, row_kind, indent), layout, parent_id)
+            slots.append(_Slot(item, row_kind, indent, parent_id, card))
             for child in item.children:
-                self._place(child, item, layout, card, indent + INDENT_STEP)
+                self._plan_node(child, item, card, indent + INDENT_STEP, slots)
             return
         if kind is NodeType.CHAPTER:
             row_kind = RowKind.CHAPTER
@@ -666,10 +713,20 @@ class NoteView(QScrollArea):
             row_kind = RowKind.CHIP
         else:
             row_kind = RowKind.LINE
-        self._add_row(self._row(item, row_kind, indent), layout, parent_id)
+        slots.append(_Slot(item, row_kind, indent, parent_id, None))
         step = INDENT_STEP if kind is NodeType.LINE else 0
         for child in item.children:
-            self._place(child, item, layout, None, indent + step)
+            self._plan_node(child, item, None, indent + step, slots)
+
+    def _row_width(self, slot: _Slot) -> int:
+        """The width a new row starts at (Qt's default is 640), so it is laid out once."""
+        return self._card_width - (GUTTER + CARD_PAD_RIGHT if slot.card is not None else 0)
+
+    def _new_card(self, node_id: int) -> Card:
+        card = Card(node_id)
+        # Start at the width it will have, so its rows are not laid out at Qt's default.
+        card.resize(self._card_width, 10)
+        return card
 
     def set_text_size(self, size: int) -> None:
         self._text_size = size
@@ -1082,13 +1139,8 @@ class NoteView(QScrollArea):
         scroll position and the matches (stale until the reader finds again). The focus
         stays too (task 5.9): redrawing deletes the rows, which would otherwise send it to
         the first focusable widget in the window (the rail)."""
-        focus = self._focus_spot()
-        anchor = self._anchor() if self._built else None
-        need_shown = focus is not None or anchor is not None
-        shown = [row.node_id for row in self.visible_rows()] if need_shown else []
+        before = self._before_redraw()
         matches, current_match = self._matches, self._current_match
-        current = self._current.node_id if self._current is not None else None
-        selected, sel_anchor = self._selection.ids, self._selection.anchor
         peek = self._peek
         self.set_note(
             forest, self._collapsed, text_size=self._text_size, show_pages=self._show_pages
@@ -1096,20 +1148,181 @@ class NoteView(QScrollArea):
         self._matches, self._current_match = matches, current_match
         self._peek = peek & self._collapsed
         self.ensure_built()
-        kept = Selection()
-        kept.restore(selected, sel_anchor)
-        kept.retain(self._by_id)
+        self._after_redraw(before)
+
+    def refresh(self, forest: list[TreeNode]) -> None:
+        """``rebuild`` after an edit (task 7.18), changing only what differs: rows whose
+        node is still there are kept and moved, placed again and told their new node; only
+        new nodes (or ones that need another kind of row) get a new row, and only the
+        layouts whose order changed are filled again. The page then matches a rebuild:
+        collapsed nodes, badges, changed marks, matches, selection, scroll and focus.
+        Falls back to ``rebuild`` before the page is built, when the hoisted node went, or
+        when too many rows would be new (``REFRESH_MAX_NEW_ROWS``)."""
+        content, page = self._content, self._page_layout
+        hoist = self._hoist
+        if (
+            not self._built
+            or content is None
+            or page is None
+            or (hoist is not None and not path_to(forest, hoist))
+        ):
+            self.rebuild(forest)
+            return
+        slots = self._plan(branch_forest(forest, hoist))
+        reused = {
+            slot.item.node.id: row
+            for slot in slots
+            if (row := self._by_id.get(slot.item.node.id)) is not None and _fits(row, slot)
+        }
+        if len(slots) - len(reused) > REFRESH_MAX_NEW_ROWS:
+            self.rebuild(forest)
+            return
+        before = self._before_redraw()
+        self._forest = forest
+        self._blank_keys = None
+        self._follow_hoist()  # the hoisted node is still there: only its path may change
+        self._end_drag()
+        self._release_editor()
+        self._release_blank()
+        old_rows, old_cards = self._rows, self._cards
+        homes = {row: row.parentWidget() for row in reused.values()}
+        # Showing a widget lays out every layout above it at once: with the page's
+        # layouts off, the page is laid out once at the end instead of per row shown.
+        layouts = [page, *(card.rows for card in old_cards.values())]
+        content.setUpdatesEnabled(False)
+        for layout in layouts:
+            layout.setEnabled(False)
+        try:
+            created, touched = self._arrange(slots, reused, page)
+            had = set(old_cards.values())
+            new_cards = [c for c in self._cards.values() if c not in had]
+            for card in new_cards:
+                card.rows.setEnabled(False)
+            self._counts = hidden_counts(forest)
+            self._collapsed = prune_collapsed(self._collapsed, forest) - {self._hoist}
+            self._hidden = hidden_ids(self.shown_forest, self._collapsed)
+            self._peek &= self._collapsed
+            for row in self._rows:
+                node_id = row.node_id
+                if node_id in self._collapsed:
+                    badge = row.set_collapsed(True, self._counts.get(node_id, 0))
+                else:
+                    badge = row.collapsed and row.set_collapsed(False, 0)
+                if badge:
+                    touched.add(row.parentWidget())
+                shown = node_id not in self._hidden
+                # A new or moved widget waits for its layout to show it: say now.
+                moved = node_id in created or homes.get(row) is not row.parentWidget()
+                if moved or row.isHidden() == shown:
+                    row.setVisible(shown)
+                    touched.add(row.parentWidget())
+            for node_id, card in self._cards.items():
+                shown = node_id not in self._hidden
+                if card in new_cards or card.isHidden() == shown:
+                    card.setVisible(shown)
+            kept_rows, kept_cards = set(self._rows), set(self._cards.values())
+            for row in old_rows:
+                if row not in kept_rows:
+                    row.hide()
+                    row.deleteLater()
+            for card in old_cards.values():
+                if card not in kept_cards:
+                    card.hide()
+                    card.deleteLater()
+            if self._framed not in self._by_id:
+                self._framed = None
+            self._marked -= created  # a new row shows no mark yet
+            self._lit -= created
+            if self._study is not None:
+                for row in self._rows:
+                    self._paint_row_study(row)
+            self._paint_matches()
+            self._paint_changes()
+            self._show_nav()
+        finally:
+            page.setEnabled(True)
+            for card in self._cards.values():
+                card.rows.setEnabled(True)
+                if card in touched:  # lay out now what changed, for positions below
+                    card.rows.activate()
+            self._settle()
+            content.setUpdatesEnabled(True)
+        self._after_redraw(before)
+        self.tree_shown.emit()
+
+    def _arrange(
+        self, slots: list[_Slot], reused: dict[int, NodeRow], page: QVBoxLayout
+    ) -> tuple[set[int], set[QWidget | None]]:
+        """Put a row for each slot where it goes: ``reused`` rows placed again, new ones
+        made. Only a layout whose widgets or order changed is filled again. Returns the
+        ids of the new rows, and the cards whose rows changed (others may be in it too)."""
+        rows: list[NodeRow] = []
+        by_id: dict[int, NodeRow] = {}
+        parent_of: dict[int, int | None] = {}
+        cards: dict[int, Card] = {}
+        on_page: list[QWidget] = []
+        in_card: dict[int, list[QWidget]] = {}
+        created: set[int] = set()
+        touched: set[QWidget | None] = set()
+        for slot in slots:
+            node_id = slot.item.node.id
+            row = reused.get(node_id)
+            if row is None:
+                row = self._row(slot.item, slot.kind, slot.indent)
+                row.resize(self._row_width(slot), 10)
+                created.add(node_id)
+            else:  # a picture or a table has a kind of its own
+                kind = slot.kind if type(row) is NodeRow else row.kind
+                if row.set_place(slot.item, kind, slot.indent):
+                    touched.add(row.parentWidget())
+            if slot.card is None:
+                on_page.append(row)
+            else:
+                card = cards.get(slot.card)
+                if card is None:
+                    card = self._cards.get(slot.card) or self._new_card(slot.card)
+                    cards[slot.card] = card
+                    on_page.append(card)
+                    in_card[slot.card] = []
+                in_card[slot.card].append(row)
+            rows.append(row)
+            by_id[node_id] = row
+            parent_of[node_id] = slot.parent_id
+        _fill(page, self._page_widgets, on_page, tail=self.note_nav)
+        self._page_widgets = on_page
+        for node_id, card in cards.items():
+            if _fill(card.rows, card.widgets, in_card[node_id]):
+                touched.add(card)
+            card.widgets = in_card[node_id]
+        self._rows, self._by_id, self._parent_of, self._cards = rows, by_id, parent_of, cards
+        return created, touched
+
+    def _before_redraw(self) -> _Kept:
+        """What a redraw keeps, taken before it: see ``_after_redraw``."""
+        focus = self._focus_spot()
+        anchor = self._anchor() if self._built else None
+        need_shown = focus is not None or anchor is not None
+        shown = [row.node_id for row in self.visible_rows()] if need_shown else []
+        current = self._current.node_id if self._current is not None else None
+        return _Kept(focus, anchor, shown, current, self._selection.ids, self._selection.anchor)
+
+    def _after_redraw(self, kept: _Kept) -> None:
+        """After a redraw: the selected nodes still there, the current row, the scroll
+        position and the focus, as they were before it."""
+        selection = Selection()
+        selection.restore(kept.selected, kept.selection_anchor)
+        selection.retain(self._by_id)
         self._selecting = True
         try:
-            if current is not None:
-                self._set_current(self._by_id.get(current))
+            if kept.current is not None:
+                self._set_current(self._by_id.get(kept.current))
         finally:
             self._selecting = False
-        self._set_selection(kept)
-        if anchor is not None:
-            self._scroll_back(anchor, shown)
-        if focus is not None:
-            self._restore_focus(focus, shown)
+        self._set_selection(selection)
+        if kept.anchor is not None:
+            self._scroll_back(kept.anchor, kept.shown)
+        if kept.focus is not None:
+            self._restore_focus(kept.focus, kept.shown)
 
     def _scroll_back(self, anchor: tuple[int, int], shown: list[int]) -> None:
         """After a redraw, scroll back to ``anchor`` (the row that was at the top). If that
@@ -1667,8 +1880,14 @@ class NoteView(QScrollArea):
         self.study_changed.emit()
 
     def study_keys(self) -> list[BlankKey]:
-        """Every blank of the whole note, in reading order."""
-        return note_blanks(self._forest)
+        """Every blank of the whole note, in reading order. Found once per tree shown
+        (task 7.18: the reader asks several times as a note opens), except in edit mode,
+        where typing changes the nodes in place."""
+        if self._editing:
+            return note_blanks(self._forest)
+        if self._blank_keys is None:
+            self._blank_keys = note_blanks(self._forest)
+        return list(self._blank_keys)
 
     @staticmethod
     def _row_blanks(row: NodeRow) -> list[Blank]:
@@ -2341,19 +2560,15 @@ class NoteView(QScrollArea):
             return 0
         return row.mapTo(content, QPoint(0, 0)).y()
 
-    def _visible_with_y(self) -> Iterator[tuple[int, NodeRow]]:
-        for row in self.visible_rows():
-            yield self.row_y(row), row
-
     def row_at_top(self) -> NodeRow | None:
         """The first row whose bottom is below the top of the page in view."""
         top = self.verticalScrollBar().value()
-        pairs = list(self._visible_with_y())
-        if not pairs:
+        shown = self.visible_rows()
+        if not shown:
             return None
-        bottoms = [y + row.height() for y, row in pairs]
-        index = bisect.bisect_right(bottoms, top)
-        return pairs[min(index, len(pairs) - 1)][1]
+        # Rows shown go down the page in reading order: only the ones looked at are mapped.
+        index = bisect.bisect_right(shown, top, key=lambda row: self.row_y(row) + row.height())
+        return shown[min(index, len(shown) - 1)]
 
     def _anchor(self) -> tuple[int, int] | None:
         row = self.row_at_top()
@@ -2410,6 +2625,39 @@ class NoteView(QScrollArea):
         self.sync_editor()
         if anchor is not None and self.isVisible():
             self.scroll_to(*anchor)
+
+
+def _fits(row: NodeRow, slot: _Slot) -> bool:
+    """Whether ``row`` can show ``slot`` once placed again: the same class of row, and for
+    a picture the same file (it was read when the row was made)."""
+    node = slot.item.node
+    if node.type is NodeType.TABLE:
+        return isinstance(row, TableRow)
+    if node.type is NodeType.IMAGE:
+        return isinstance(row, ImageRow) and row.item.node.image_path == node.image_path
+    return type(row) is NodeRow
+
+
+def _fill(
+    layout: QVBoxLayout,
+    old: list[QWidget],
+    new: list[QWidget],
+    *,
+    tail: QWidget | None = None,
+) -> bool:
+    """Make ``new`` the layout's widgets in this order (then a stretch and ``tail``, for
+    the page), unless they already are: ``old`` is what it holds now. A widget from
+    another layout moves here. False if nothing changed."""
+    if len(old) == len(new) and all(a is b for a, b in zip(old, new, strict=True)):
+        return False
+    while layout.count():
+        layout.takeAt(0)
+    for widget in new:
+        layout.addWidget(widget)
+    if tail is not None:
+        layout.addStretch(1)
+        layout.addWidget(tail)
+    return True
 
 
 def _same_band(bands: dict[int, NodeRow], row: NodeRow, other: NodeRow) -> bool:

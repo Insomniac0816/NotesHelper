@@ -123,10 +123,17 @@ class TableRow(NodeRow):
             self.update()
 
     def set_node(self, node: Node) -> None:
-        self._table = Table.from_json(node.content)
-        self.set_cell(*self._cell)  # still inside a table that shrank
         super().set_node(node)
         self.setAccessibleName(self._accessible_name())
+
+    def set_place(self, item: TreeNode, kind: RowKind, indent: int) -> bool:
+        changed = super().set_place(item, kind, indent)
+        self.setAccessibleName(self._accessible_name())
+        return changed
+
+    def _node_changed(self, old: Node) -> None:
+        self._table = Table.from_json(self._item.node.content)
+        self.set_cell(*self._cell)  # still inside a table that shrank
 
     def _accessible_name(self) -> str:
         t = self._table

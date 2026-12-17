@@ -16,6 +16,7 @@ from PySide6.QtWidgets import (
     QToolTip,
     QWidget,
 )
+from shiboken6 import isValid
 
 from notes_helper.db.backup import Manifest, RestoreResult
 from notes_helper.importer.pipeline import ImportOutcome, save_draft
@@ -57,13 +58,15 @@ BACK_TO_SETTINGS = "Back to Settings"
 class ReturnPlace:
     """Where leaving Settings, or closing Getting started, goes (task 5.11): the screen
     it was opened from, the rail icon that screen had, for the reader the notebook and
-    note it showed, and for Settings, where Settings itself goes back to."""
+    note it showed and the widget that had the focus in it (task 7.18), and for Settings,
+    where Settings itself goes back to."""
 
     page: QWidget
     rail_key: str
     notebook_id: int | None = None
     note_id: int | None = None
     settings: ReturnPlace | None = None
+    focus: QWidget | None = None
 
 
 SETTINGS_PREPARE_DELAY_MS = 1500
@@ -469,7 +472,10 @@ class MainWindow(QMainWindow):
         self._leave_reader()
         page = self._reader
         if page is not None and current is page:
-            return ReturnPlace(page, rail_key, page.notebook_id, page.note_id)
+            focus = QApplication.focusWidget()
+            if focus is not None and not page.isAncestorOf(focus):
+                focus = None
+            return ReturnPlace(page, rail_key, page.notebook_id, page.note_id, focus=focus)
         if self.settings_shown():
             return ReturnPlace(current, SETTINGS, settings=self._settings_return)
         return ReturnPlace(current, rail_key)
@@ -480,6 +486,17 @@ class MainWindow(QMainWindow):
         note; a notebook deleted meanwhile, or nowhere known, leads to Notebooks."""
         page, screen, rail = self._reader, self._import_screen, self._rail
         if back is not None and page is not None and back.page is page:
+            if back.notebook_id is not None and page.resume(back.notebook_id, back.note_id):
+                # Nothing to draw again (task 7.18): the reader as it was, focus included.
+                self._stack.setCurrentWidget(page)
+                if rail is not None:
+                    rail.set_current(back.rail_key)
+                self._sync_guide_close()
+                focus = back.focus
+                if focus is None or not isValid(focus) or not focus.isVisible():
+                    focus = page.note_view
+                focus.setFocus(Qt.FocusReason.OtherFocusReason)
+                return
             if back.notebook_id is not None and page.show_notebook(back.notebook_id, back.note_id):
                 self._stack.setCurrentWidget(page)
                 if rail is not None:
@@ -553,10 +570,12 @@ class MainWindow(QMainWindow):
 
     @Slot()
     def leave_settings(self) -> None:
-        """Go back to the screen Settings was opened from. A note opens again in reading
-        mode, at its saved place and with the sidebar as it was, so changed settings
-        apply. A note deleted meanwhile opens its notebook on the first note; a notebook
-        deleted meanwhile leads to the Notebooks screen."""
+        """Go back to the screen Settings was opened from. The reader shows its note as it
+        was left, with the same scroll position, sidebar and focus (task 7.18), unless it
+        must open it again (``ReaderScreen.resume``): then the note opens in reading mode
+        (edit mode, if it was being edited), at its saved place and with the sidebar as it
+        was, so a changed look setting applies. A note deleted meanwhile opens its notebook
+        on the first note; a notebook deleted meanwhile leads to the Notebooks screen."""
         if not self.settings_shown():
             return
         back, self._settings_return = self._settings_return, None

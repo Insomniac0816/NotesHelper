@@ -537,6 +537,18 @@ class NotebookTitle(ElidedTitle):
 
 PICTURE_FILTER: Final = "Images (*.png *.jpg *.jpeg *.gif *.bmp *.webp);;All files (*)"
 PDF_FILTER: Final = "PDF files (*.pdf)"
+# Settings that change how the page is laid out (task 7.18): the note opens again on
+# leaving Settings after one changed, so it comes back at its saved place. Others (the
+# theme, Select whole blocks) apply in place.
+LOOK_KEYS: Final = frozenset(
+    {
+        store.TEXT_SIZE.key,
+        store.NOTE_FONT.key,
+        store.READER_WIDTH.key,
+        store.LINE_SPACING.key,
+        store.PAGE_TAGS.key,
+    }
+)
 
 
 def _small_button(name: str, tip: str) -> QToolButton:
@@ -914,6 +926,7 @@ class ReaderScreen(QWidget):
         self._set_enabled(False)
         self._apply_pdf_mode()
         self._guide_while_reading = False
+        self._look_changed = False  # a LOOK_KEYS setting changed since the note opened
         self._highlight_colour = Format.HIGHLIGHT_YELLOW  # Ctrl/Cmd+Shift+H's colour
         self._show_editing_guide()
         self._prefs.changed.connect(self._on_setting)
@@ -1024,6 +1037,8 @@ class ReaderScreen(QWidget):
 
     @Slot(str)
     def _on_setting(self, key: str) -> None:
+        if key in LOOK_KEYS:
+            self._look_changed = True
         if key == store.EDITING_GUIDE_OPEN.key:
             self._show_editing_guide()
             return
@@ -1216,6 +1231,7 @@ class ReaderScreen(QWidget):
 
     def _open(self, note: Note) -> None:
         self.note_view.set_study(None)  # study mode is not kept (task 6.17)
+        self._look_changed = False
         # Reading the same note again (after Save) keeps the current match where it was.
         again = self._shown_id == note.id
         follow = self._current_match() if again else None
@@ -1262,6 +1278,23 @@ class ReaderScreen(QWidget):
                 return
         if self.is_new_note():  # never saved: it is written, not read
             self.enter_edit_mode()
+
+    def resume(self, notebook_id: int, note_id: int | None) -> bool:
+        """Leaving Settings (task 7.18): True if the reader can show the note as it was
+        left, with nothing drawn again. False if it must open it again: it shows another
+        notebook or note (Getting started), the note was being edited (its draft carries
+        on in edit mode), it is gone, or a setting that lays the page out differently
+        changed (``LOOK_KEYS``)."""
+        note = self._note
+        if (
+            self._look_changed
+            or note is None
+            or note.id != note_id
+            or self._notebook_id != notebook_id
+            or self._editor is not None
+        ):
+            return False
+        return self._repo.get_note(note.id) is not None and self._repo.load_draft(note.id) is None
 
     def reload_note(self) -> None:
         """Read the open note again, after Save (task 4.1): the page, the sidebar and the

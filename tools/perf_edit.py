@@ -1,8 +1,9 @@
-"""Time the edit redraw and the first open of Settings, and look for widget leaks (task 7.1).
+"""Time the edit redraw, opening and closing Settings, and look for widget leaks (tasks 7.1
+and 7.18).
 
 Usage::
 
-    uv run python tools/perf_edit.py              # all three
+    uv run python tools/perf_edit.py              # all four
     uv run python tools/perf_edit.py --rounds 50  # a longer leak check
 
 Everything runs in a real ``MainWindow`` on a library in a temporary folder, which is
@@ -13,6 +14,8 @@ deleted at the end. Record the numbers in ``docs/performance.md``.
   median of 5 runs.
 - **Settings, first open**: once with Settings built when it is opened (as before task
   6.15), once after ``prepare_settings`` built it while the app was idle (as the app does).
+- **Settings, close**: back to the 1,501-node note being read, with no setting changed and
+  with the text size changed. The median of 5 runs.
 - **Leaks**: the widgets alive before and after rounds of what a long session does over
   and over: hovering every row, the row menu (Ctrl+Shift+F10), the note's ⋮ menu and the
   outline's menu in the sidebar, the page preview and the Format dropdown, in reading
@@ -42,6 +45,7 @@ from notes_helper.ui.library.import_screen import ImportScreen
 from notes_helper.ui.library.notebooks_screen import NotebooksScreen
 from notes_helper.ui.main_window import MainWindow
 from notes_helper.ui.reader.reader_screen import ReaderScreen
+from notes_helper.ui.settings import store
 from notes_helper.ui.settings.store import AppSettings
 
 RUNS = 5
@@ -128,23 +132,59 @@ def edit_redraw(repo: Repository, folder: Path, notebook_id: int, blocks: int) -
     settle()
 
 
+def prepare_settings(window: MainWindow) -> None:
+    """Build Settings while idle, as the app does after it starts, and wait until done."""
+    window.prepare_settings(0)
+    deadline = time.perf_counter() + 30
+    while time.perf_counter() < deadline:
+        settle()
+        page = window._settings_page
+        timer = window._prepare_timer
+        if page is not None and page.built and timer is not None and not timer.isActive():
+            break
+
+
 def settings_open(repo: Repository, folder: Path, *, prepared: bool) -> float:
     window = make_window(repo, folder)
     if prepared:
-        window.prepare_settings(0)
-        page = None
-        deadline = time.perf_counter() + 30
-        while time.perf_counter() < deadline:
-            settle()
-            page = window._settings_page
-            timer = window._prepare_timer
-            if page is not None and page.built and timer is not None and not timer.isActive():
-                break
+        prepare_settings(window)
     took = timed(window.open_settings)
     window.close()
     window.deleteLater()
     settle()
     return took
+
+
+def settings_close(repo: Repository, folder: Path, notebook_id: int, blocks: int) -> None:
+    """Open Settings from a note being read, then time going back to it: with no setting
+    changed, and with the text size changed (and back, each other time)."""
+    note_id, _ids = big_note(repo, notebook_id, blocks)
+    window = make_window(repo, folder)
+    prepare_settings(window)
+    window.open_notebook(notebook_id, note_id)
+    settle()
+    nodes = sum(1 for _ in reader_of(window).note_view.rows())
+    prefs = window.prefs
+    size = prefs.get(store.TEXT_SIZE)
+    plain, changed = [], []
+    for run in range(RUNS):
+        window.open_settings()
+        settle()
+        plain.append(timed(window.leave_settings))
+        window.open_settings()
+        settle()
+        prefs.set(store.TEXT_SIZE, size + 2 if run % 2 == 0 else size)
+        settle()
+        changed.append(timed(window.leave_settings))
+    print(
+        f"Settings, close, {nodes} nodes: {statistics.median(plain) * 1000:.0f} ms with no "
+        f"setting changed, {statistics.median(changed) * 1000:.0f} ms with the text size "
+        "changed"
+    )
+    prefs.set(store.TEXT_SIZE, size)
+    window.close()
+    window.deleteLater()
+    settle()
 
 
 def close_popups_soon() -> None:
@@ -243,6 +283,7 @@ def main() -> None:
         )
         for blocks in (100, 250):
             edit_redraw(repo, folder, book.id, blocks)
+        settings_close(repo, folder, book.id, 250)
         leaks(repo, folder, book.id, args.rounds)
     finally:
         shutil.rmtree(folder, ignore_errors=True)
