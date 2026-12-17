@@ -602,34 +602,97 @@ QScrollBar::add-line, QScrollBar::sub-line {
 }
 QLabel#pageTitle {
     font-size: 26px;
-    font-weight: 600;
-}
-QLabel#navGroupLabel, QLabel#sectionLabel {
-    color: $accent;
-    font-size: 14px;
     font-weight: 700;
 }
+QLabel#navGroupLabel, QLabel#pageGroupLabel {
+    color: $text_muted;
+    font-size: 11px;
+    font-weight: 600;
+}
 QLabel#navGroupLabel {
-    padding: 6px 18px 2px 18px;
+    padding: 6px 10px 4px 10px;
 }
 QLabel#sectionLabel {
-    padding-left: 18px;
+    font-size: 20px;
+    font-weight: 600;
+    padding-left: 16px;
+}
+QFrame#settingsSidebar {
+    background-color: $surface;
+    border-radius: 20px;
+}
+QFrame#settingsSidebar QScrollBar:vertical {
+    background: $surface;
+}
+QFrame#settingsSidebar QScrollArea, QWidget#settingsNavContent,
+QWidget#settingsCategoryEntry, QWidget#settingsSectionHolder, QLabel#navGroupLabel {
+    background-color: transparent;
+}
+QTreeWidget#settingsSections {
+    background-color: transparent;
+    border: none;
+    padding: 0px;
+    outline: none;
+    font-size: 13px;
+}
+QTreeWidget#settingsSections::item {
+    border-radius: 6px;
+    padding: 4px 4px;
+}
+QTreeWidget#settingsSections::item:hover {
+    background-color: $surface_raised;
+}
+QTreeWidget#settingsSections::item:selected {
+    background-color: $accent_soft;
+}
+QTreeWidget#settingsSections::branch {
+    background-color: transparent;
+}
+QToolButton#settingsFold {
+    background-color: transparent;
+    border: none;
+    border-radius: 6px;
+}
+QToolButton#settingsFold:hover {
+    background-color: $surface_raised;
+}
+QLabel#navCount {
+    color: $text_muted;
+    background-color: $surface_raised;
+    border-radius: 9px;
+    padding: 1px 7px;
+    font-size: 12px;
+}
+QLabel#fontPreview {
+    color: $text_muted;
+    font-size: 14px;
+}
+QLineEdit#settingsSearch {
+    background-color: $window_bg;
+    border: 1px solid $border;
+    border-radius: 22px;
+    padding: 0 16px 0 10px;
+    min-height: 42px;
+    font-size: 15px;
+}
+QLineEdit#settingsSearch:focus {
+    border-color: $accent;
 }
 QPushButton#settingsNav {
     background-color: transparent;
     color: $text;
     text-align: left;
-    padding: 12px 22px 12px 18px;
+    padding: 7px 12px 7px 8px;
     border: 2px solid transparent;
-    border-radius: 20px;
-    font-size: 15px;
-    min-width: 190px;
+    border-radius: 17px;
+    font-size: 14px;
 }
 QPushButton#settingsNav:hover {
     background-color: $surface_raised;
 }
 QPushButton#settingsNav:checked {
     background-color: $accent_soft;
+    color: $accent;
     font-weight: 600;
 }
 QPushButton#settingsNav:focus, QPushButton#resetButton:focus {
@@ -662,9 +725,14 @@ QFrame#settingRow[place="last"] {
 QFrame#settingRow[place="only"] {
     border-radius: 22px;
 }
+QFrame#settingRow[match="current"] {
+    background-color: $accent_soft;
+    border-left: 3px solid $accent;
+}
 QFrame#settingRow QLabel, QFrame#settingRow #wallpaperControl, QFrame#settingRow #keyCaps,
 QFrame#settingRow QWidget#sliderHolder, QFrame#settingRow QWidget#settingTexts,
 QFrame#settingRow QWidget#percentField, QFrame#settingRow QWidget#shortcutRecorder,
+QFrame#settingRow QWidget#changelogPanel, QFrame#settingRow QWidget#versionValue,
 QSlider#wallpaperSlider {
     background-color: transparent;
 }
@@ -687,6 +755,17 @@ QLabel#settingDescription[warning="true"] {
 QLabel#settingValue {
     color: $text_muted;
     font-size: 15px;
+}
+QPushButton#changelogButton:checked {
+    background-color: $accent_soft;
+}
+QLabel#changelogTitle {
+    font-size: 14px;
+    font-weight: 600;
+}
+QLabel#changelogText {
+    color: $text_muted;
+    font-size: 13px;
 }
 QFrame#segmented {
     background-color: $surface_sunken;

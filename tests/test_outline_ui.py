@@ -24,7 +24,7 @@ from notes_helper.db import Repository, connect
 from notes_helper.ui import shortcuts
 from notes_helper.ui.reader.note_view import FOCUS_ON_TEXT
 from notes_helper.ui.reader.pdf_place import PdfMode
-from notes_helper.ui.reader.reader_screen import HOIST_KEYS, OUTLINE_KEYS, STEP_OUT_KEYS
+from notes_helper.ui.reader.reader_screen import OUTLINE_KEYS
 from notes_helper.ui.reader.sidebar_outline import FOCUS_TEXT, SidebarOutline
 from notes_helper.ui.theme import DARK
 from test_original_pdf import _kept_pdf, _ready
@@ -503,10 +503,13 @@ def test_tab_goes_from_the_notes_title_into_its_outline_then_on(setup: Setup) ->
 
 
 def test_the_outline_key_clashes_with_no_other_key() -> None:
+    assert shortcuts.shortcut("outline").keys == OUTLINE_KEYS  # in the table (6.15)
     taken = {
-        QKeySequence(key).toString() for shortcut in shortcuts.SHORTCUTS for key in shortcut.keys
+        QKeySequence(key).toString()
+        for shortcut in shortcuts.SHORTCUTS
+        if shortcut.name != "outline"
+        for key in shortcut.keys
     }
-    taken |= {QKeySequence(k).toString() for k in (*HOIST_KEYS, *STEP_OUT_KEYS)}
     for key in OUTLINE_KEYS:
         assert QKeySequence(key).toString() not in taken
 

@@ -19,7 +19,16 @@ from collections.abc import Sequence
 from typing import Final
 
 from PySide6.QtCore import QEvent, QRectF, QSize, Qt, Signal, Slot
-from PySide6.QtGui import QColor, QFocusEvent, QKeyEvent, QPainter, QPaintEvent, QPen, QPixmap
+from PySide6.QtGui import (
+    QColor,
+    QFocusEvent,
+    QKeyEvent,
+    QPainter,
+    QPaintEvent,
+    QPen,
+    QPixmap,
+    QTextDocumentFragment,
+)
 from PySide6.QtWidgets import (
     QAbstractButton,
     QAbstractSpinBox,
@@ -270,6 +279,7 @@ class ShortcutRecorder(QWidget):
         self.setObjectName("shortcutRecorder")
         self.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
         self._recording = False
+        self._forms = list(forms)  # the keys the caps show
         self.caps = KeyCaps(forms)
         self.prompt = QLabel("Press the new keys…")
         self.prompt.setObjectName("recordPrompt")
@@ -299,14 +309,18 @@ class ShortcutRecorder(QWidget):
         return self._recording
 
     def show_keys(self, forms: Sequence[str], *, custom: bool) -> None:
-        """Show ``forms``; ``custom`` shows Reset."""
+        """Show ``forms``; ``custom`` shows Reset. The caps are made again only when the
+        keys changed: Settings refreshes every row after each change."""
+        self.reset_button.setVisible(custom)
+        if list(forms) == self._forms:
+            return
+        self._forms = list(forms)
         caps = KeyCaps(forms, self)
         self._row.replaceWidget(self.caps, caps)
         self.caps.hide()
         self.caps.deleteLater()
         self.caps = caps
         caps.setVisible(not self._recording)
-        self.reset_button.setVisible(custom)
 
     @Slot()
     def _on_change(self) -> None:
@@ -403,9 +417,15 @@ class SettingRow(QFrame):
         texts.setSpacing(3)
         texts.addWidget(self.title_label)
         texts.addWidget(self.description_label)
-        row = QHBoxLayout(self)
-        row.setContentsMargins(18, 14, 20, 14)
+        outer = QVBoxLayout(self)  # the row, then a panel that can open below it
+        outer.setContentsMargins(18, 14, 20, 14)
+        outer.setSpacing(12)
+        row = QHBoxLayout()
+        row.setContentsMargins(0, 0, 0, 0)
         row.setSpacing(16)
+        outer.addLayout(row)
+        self._outer = outer
+        self.details: QWidget | None = None
         row.addWidget(self.icon_label, 0, Qt.AlignmentFlag.AlignVCenter)
         row.addWidget(text_box, 1, Qt.AlignmentFlag.AlignVCenter)
         if control is not None:
@@ -417,9 +437,28 @@ class SettingRow(QFrame):
         self.setSizePolicy(QSizePolicy.Policy.Preferred, QSizePolicy.Policy.Maximum)
         self.restyle()
 
+    def add_details(self, panel: QWidget) -> None:
+        """A panel below the row, under its texts, closed until ``set_details_open``."""
+        panel.setContentsMargins(ROW_ICON_SIZE + 6 + 16, 0, 0, 0)
+        self._outer.addWidget(panel)
+        panel.hide()
+        self.details = panel
+
+    @property
+    def details_open(self) -> bool:
+        return self.details is not None and not self.details.isHidden()
+
+    def set_details_open(self, open_: bool) -> None:
+        if self.details is not None:
+            self.details.setVisible(open_)
+
     @property
     def title(self) -> str:
-        return self.title_label.text()
+        """The title as plain text, also while the search highlights a word of it."""
+        label = self.title_label
+        if label.textFormat() is Qt.TextFormat.RichText:
+            return QTextDocumentFragment.fromHtml(label.text()).toPlainText()
+        return label.text()
 
     @Slot()
     def restyle(self) -> None:

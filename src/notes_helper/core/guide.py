@@ -50,7 +50,11 @@ EDITING_GUIDE: Final[tuple[GuideGroup, ...]] = (
             GuideRow("At the start of a row, join it to the row above", ("join_rows",)),
             GuideRow("Go to the row above or below", ("row_moves",)),
             GuideRow("Paste several lines: one row for each", ("paste_lines",)),
-            GuideRow("Paste a screenshot: it becomes a picture row", ("paste_rows",)),
+            GuideRow(
+                "Paste a screenshot: it becomes a picture row; with a block selected, it "
+                "goes in that block as its last row",
+                ("paste_rows",),
+            ),
             GuideRow("Open the row's menu (focus mode, pills)", ("row_menu",)),
         ),
     ),
@@ -93,8 +97,8 @@ EDITING_GUIDE: Final[tuple[GuideGroup, ...]] = (
             GuideRow("Copy the selected rows with everything under them", ("copy_rows",)),
             GuideRow("Cut them: copy, then delete; paste to move them", ("cut_rows",)),
             GuideRow(
-                "Paste below the selected row: copied rows (into any note), a picture, or "
-                "text from another app as a block per line",
+                "Paste below the selected row: copied rows (into any note), or text from "
+                "another app as a block per line; a picture goes into the selected block",
                 ("paste_rows",),
             ),
             GuideRow(
@@ -115,12 +119,43 @@ EDITING_GUIDE: Final[tuple[GuideGroup, ...]] = (
         ),
     ),
     GuideGroup(
+        "Formatting",
+        (
+            GuideRow("Bold the selected text, or the selected rows", ("bold",)),
+            GuideRow("Italic", ("italic",)),
+            GuideRow("Code", ("code",)),
+            GuideRow("Formula", ("formula",)),
+            GuideRow(
+                "Highlight the selected text in the last colour used; again to take it off",
+                ("highlight",),
+                icon="highlight",
+                button="Highlight",
+            ),
+            GuideRow(
+                "Hide a highlight in study mode: the eye in the Highlight menu, with the "
+                "cursor in the highlight",
+                icon="eye_off",
+                button="Highlight > eye",
+            ),
+            GuideRow("Insert a chapter after the selected row", ("insert_chapter",)),
+            GuideRow("Insert a heading", ("insert_heading",)),
+            GuideRow("Insert a block", ("insert_block",)),
+            GuideRow("Insert a line", ("insert_line",)),
+            GuideRow("Insert a picture", ("insert_image",)),
+            GuideRow("Insert a table", ("insert_table",), button="+ Insert > Table"),
+        ),
+    ),
+    GuideGroup(
         "Saving",
         (
             GuideRow("Save: keep the changes and stop editing", ("save",), button="Save"),
             GuideRow("Cancel: go back to the note as it was at the last Save", button="Cancel"),
             GuideRow("Undo the last change", ("undo",), icon="undo", button="Undo"),
             GuideRow("Redo it", ("redo",), icon="redo", button="Redo"),
+            GuideRow(
+                "Undo goes back past a Save too: edit the note again and undo",
+                ("undo",),
+            ),
             GuideRow(
                 "Autosave keeps a draft as you type, so closing the app loses nothing; "
                 "the note opens on the draft next time"
@@ -215,6 +250,17 @@ def guide_notes(keys: Callable[[str], str], caps: Callable[[str], str]) -> list[
                     _line("A notebook is a subject, such as Physics."),
                     _line("Each note in it is one lecture, or something you wrote yourself."),
                     _line("A note is a tree of rows: chapters, headings, blocks and lines."),
+                ),
+                _heading(
+                    "Make it yours",
+                    _line(
+                        f"Settings (at the bottom of the left edge, or {k('settings')}) has a "
+                        "search bar: type what you want to change, such as font or page."
+                    ),
+                    _line(
+                        "Every key can be changed in Settings > Shortcuts: click Change, "
+                        "then press the keys you want."
+                    ),
                 ),
                 _heading(
                     "This notebook is a sandbox",
@@ -330,6 +376,66 @@ def guide_notes(keys: Callable[[str], str], caps: Callable[[str], str]) -> list[
                     ),
                     _line("Escape, or Clear search, ends the search."),
                     _line("On the Notebooks screen, the search bar finds notebooks by name."),
+                    _line(
+                        "In study mode, hidden highlights are no match, so the search cannot "
+                        "give the answers away."
+                    ),
+                ),
+                _heading(
+                    "Moving between notes",
+                    _line(
+                        "At the end of a note, Next and Previous open the notes beside it "
+                        f"({k('note_next')} and {k('note_previous')})."
+                    ),
+                    _line("They do nothing in edit mode: Save or Cancel first."),
+                ),
+                _heading(
+                    "Your font",
+                    _line(
+                        "Settings > Appearance > Note text picks the text size and the font "
+                        "of your notes, from the fonts on this computer."
+                    ),
+                ),
+            ),
+        ),
+        GuideNote(
+            "Focus mode and outline",
+            (
+                _block(
+                    "A long note is easier to work through one part at a time.",
+                ),
+                _heading(
+                    "Focus mode",
+                    _line(
+                        "Click a row, then the Focus mode button in the header or "
+                        f"{k('hoist')}: only that row and what is under it show."
+                    ),
+                    _line(
+                        "The bar above the note shows the path back: click a level to go "
+                        f"there, or the note's title for the whole note. {k('step_out')} "
+                        "goes up one level."
+                    ),
+                    _line("Editing, Undo, Save and Cancel work the same while focused."),
+                    _line(
+                        "Searching finds only in the focused part and says how many matches "
+                        "are outside it. Settings > Reader > Focus mode can make search "
+                        "look in the whole note (it leaves focus mode) or hide the path bar."
+                    ),
+                ),
+                _heading(
+                    "Outline",
+                    _line(
+                        f"{k('outline')}, or Outline in a note's ⋮ menu, lists its chapters "
+                        "and headings under its name in the sidebar."
+                    ),
+                    _line(
+                        "Click an entry to go there. The part you are reading is drawn in "
+                        "the accent colour. Right-click an entry to focus on it."
+                    ),
+                    _line(
+                        "Settings > Reader > Outline depth lists chapters only, or one to "
+                        "three heading levels, for long notes."
+                    ),
                 ),
             ),
         ),
@@ -387,6 +493,155 @@ def guide_notes(keys: Callable[[str], str], caps: Callable[[str], str]) -> list[
                         "where the row will, and further right puts it under the row above."
                     ),
                     _line("Indent and Outdent move rows one level in or out."),
+                ),
+            ),
+        ),
+        GuideNote(
+            "Formatting and tables",
+            (
+                _block(
+                    "In edit mode, the Format menu and the keys in the Edit mode note style "
+                    "part of a row: bold, italic, code and formulas."
+                ),
+                _heading(
+                    "Highlights",
+                    _line(
+                        "Select text and choose a colour in Highlight, or press "
+                        f"{k('highlight')} for the colour used last."
+                    ),
+                    _line("No highlight, or the keys again, takes it off."),
+                ),
+                _heading(
+                    "Tables",
+                    _line(f"+ Insert > Table, or {k('insert_table')}, adds a table."),
+                    _line(
+                        "Tab moves to the next cell. Right-click a cell to add or remove "
+                        "rows and columns."
+                    ),
+                ),
+                _heading(
+                    "Quick insert",
+                    _line(
+                        f"{k('insert_chapter')}, {k('insert_heading')}, {k('insert_block')}, "
+                        f"{k('insert_line')} and {k('insert_image')} add a chapter, heading, "
+                        "block, line or picture after the row you are on."
+                    ),
+                    _line("Typing # and a space at the start of a row makes it a heading."),
+                ),
+                _heading(
+                    "Pills",
+                    _line(
+                        "Short lines right under a chapter show as small pills. Block type "
+                        "> Toggle pill turns any line into a pill or back into plain text."
+                    ),
+                ),
+            ),
+        ),
+        GuideNote(
+            "Study mode",
+            (
+                _block("Turn highlights into fill-in-the-blank questions to test yourself."),
+                _heading(
+                    "Make the blanks",
+                    _line(
+                        "In edit mode, put the cursor in a highlight and press the eye in "
+                        "the Highlight menu (also in Format and the row's menu): it is "
+                        "hidden in study mode."
+                    ),
+                    _line("Hide a keyword, or highlight a whole line to hide all of it."),
+                    _line(
+                        "To hide a heading and its section, fold the heading and hide the "
+                        "heading's own text."
+                    ),
+                ),
+                _heading(
+                    "Study",
+                    _line(
+                        "Press Study in the header: each hidden highlight is covered by a "
+                        "block of the same width, so its length gives nothing away."
+                    ),
+                    _line(
+                        "Type the answer in the block and press Enter: green is right, red "
+                        "shows your answer struck through beside the right one."
+                    ),
+                    _line(
+                        "Small typos on long words still count. Case, extra spaces and "
+                        "punctuation at the ends never matter."
+                    ),
+                    _line(
+                        "Tab and Shift+Tab move between blanks. Escape shows one answer "
+                        "without answering. Hold the eye at a block's end to peek."
+                    ),
+                    _line(
+                        "Reset covers every blank again; Reveal all shows them all. Nothing "
+                        "you type here is saved."
+                    ),
+                    _line(
+                        "Settings > Reader > Study mode can make blanks as long as their "
+                        "answers, or turn off the typo allowance."
+                    ),
+                ),
+            ),
+        ),
+        GuideNote(
+            "Original PDF",
+            (
+                _block(f"{k('pdf_mode')} switches between Notes only, Split and PDF only."),
+                _heading(
+                    "Same page",
+                    _line(
+                        "Switching views goes to the same page: the PDF opens where the "
+                        "note was, and the note where the PDF was."
+                    ),
+                    _line(
+                        "Settings > Reader > Original PDF turns this off, so each side "
+                        "keeps its own place."
+                    ),
+                ),
+                _heading(
+                    "With the mouse",
+                    _line("Shift and the wheel scroll a zoomed-in page sideways."),
+                    _line(
+                        "Click the middle button to autoscroll, or hold it and drag to "
+                        "move the page. Settings can turn the drag off."
+                    ),
+                ),
+            ),
+        ),
+        GuideNote(
+            "Version history",
+            (
+                _block(
+                    "Every Save, and every import, keeps a version of the note to go back "
+                    "to. Autosaved drafts are not versions."
+                ),
+                _heading(
+                    "Going back",
+                    _line(
+                        "Press Version history in the header: versions are listed newest "
+                        "first. "
+                        "Give one a name to keep it for good."
+                    ),
+                    _line(
+                        "Click one to read it. Restore copies it back as a new version, so "
+                        "a restore can be undone by restoring again."
+                    ),
+                    _line("Restore is off in edit mode: Save or Cancel first."),
+                    _line(
+                        f"Just saved by mistake? Edit again and press {k('undo')}: it goes "
+                        "back past the Save."
+                    ),
+                ),
+                _heading(
+                    "What is kept",
+                    _line(
+                        "Every version from the last 7 days, then one a day for a month, "
+                        "then one a week. Named versions are always kept."
+                    ),
+                    _line(
+                        "Settings > Storage > Version history changes how long every "
+                        "version is kept and how many a note may have."
+                    ),
                 ),
             ),
         ),

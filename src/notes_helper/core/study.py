@@ -17,8 +17,9 @@ nothing of it is ever stored. ``display`` turns a row's text into what study mod
 with the map from places in the text to places in what is drawn (search matches and the
 blank editor need it).
 
-Defaults picked here, for task 6.15 to offer as settings if wanted: the fixed blank width
-and the one-typo tolerance.
+Two choices are settings (task 6.15): a covered blank is either the fixed width (the
+default: its length gives nothing away) or as long as its answer, and the one-typo
+tolerance can be turned off.
 """
 
 from __future__ import annotations
@@ -102,13 +103,13 @@ def within_one_edit(a: str, b: str) -> bool:
     return a[i:] == b[i + 1 :]
 
 
-def answer_matches(attempt: str, answer: str) -> bool:
+def answer_matches(attempt: str, answer: str, *, typos: bool = True) -> bool:
     """True if ``attempt`` counts as ``answer``. Blank is never right (unless the answer
-    is nothing but punctuation)."""
+    is nothing but punctuation). Without ``typos`` one typo is not forgiven."""
     given, wanted = normalise_answer(attempt), normalise_answer(answer)
     if given == wanted:
         return True
-    if not given:
+    if not given or not typos:
         return False
     letters = sum(1 for c in wanted if c.isalpha())
     return letters >= TYPO_MIN_LETTERS and within_one_edit(given, wanted)
@@ -143,8 +144,12 @@ COVERED: Final = BlankState()
 class StudySession:
     """What happened to each blank since study mode was turned on (or reset)."""
 
-    def __init__(self) -> None:
+    def __init__(self, *, typos: bool = True, answer_length: bool = False) -> None:
         self._states: dict[BlankKey, BlankState] = {}
+        # Settings (task 6.15): one typo forgiven on long answers; covered blanks as
+        # long as their answers instead of the fixed width.
+        self.typos = typos
+        self.answer_length = answer_length
 
     def state(self, key: BlankKey) -> BlankState:
         return self._states.get(key, COVERED)
@@ -156,7 +161,7 @@ class StudySession:
 
     def check(self, key: BlankKey, attempt: str, answer: str) -> bool:
         """Enter in a covered blank: reveal it, right or wrong. True if right."""
-        right = answer_matches(attempt, answer)
+        right = answer_matches(attempt, answer, typos=self.typos)
         self._states[key] = BlankState(Result.RIGHT if right else Result.WRONG, attempt)
         return right
 
@@ -248,16 +253,29 @@ class Display:
         return "".join(out)
 
 
-def cover_text(typed: str) -> str:
+def cover_text(typed: str, width: int = BLANK_WIDTH) -> str:
     """The typing area of a covered block holding ``typed``: what was typed, on one line,
-    then figure spaces up to the fixed width (one at least, room for the cursor)."""
+    then figure spaces up to ``width`` (one at least, room for the cursor)."""
     line = NO_BREAK.join(typed.split(" ")).replace("\n", NO_BREAK)
-    return line + BLANK_CHAR * max(1, BLANK_WIDTH - len(line))
+    return line + BLANK_CHAR * max(1, width - len(line))
 
 
-def display(text: str, spans: Sequence[Blank], states: Sequence[BlankState]) -> Display:
+def blank_width(answer: str, *, answer_length: bool) -> int:
+    """How many characters wide an empty covered blank is: the fixed width, or (the
+    Blank length setting, task 6.15) as long as its answer."""
+    return max(1, len(answer)) if answer_length else BLANK_WIDTH
+
+
+def display(
+    text: str,
+    spans: Sequence[Blank],
+    states: Sequence[BlankState],
+    *,
+    answer_length: bool = False,
+) -> Display:
     """``text`` as study mode draws it, each blank as its ``states`` entry says: covered,
-    a fixed-width block; right or revealed, the answer; wrong, the struck-through attempt
+    a fixed-width block (with ``answer_length``, as long as the answer); right or
+    revealed, the answer; wrong, the struck-through attempt
     and then the answer."""
     out: list[str] = []
     pieces: list[Span] = []
@@ -277,7 +295,8 @@ def display(text: str, spans: Sequence[Blank], states: Sequence[BlankState]) -> 
         put(text[at : blank.start])
         answer = text[blank.start : blank.end]
         if state.covered:
-            put(cover_text(state.typed), Piece.COVER, index)
+            width = blank_width(answer, answer_length=answer_length)
+            put(cover_text(state.typed, width), Piece.COVER, index)
             put(BLANK_CHAR * PEEK_WIDTH, Piece.PEEK, index)
         else:
             attempt = " ".join(state.typed.split())

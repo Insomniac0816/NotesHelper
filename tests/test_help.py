@@ -25,7 +25,12 @@ from pytestqt.qtbot import QtBot
 
 from import_helpers import lecture_pdf
 from notes_helper.app import apply_theme
-from notes_helper.core.guide import EDITING_TITLE, GUIDE_NOTEBOOK_NAME, guide_shortcuts
+from notes_helper.core.guide import (
+    EDITING_TITLE,
+    GUIDE_NOTEBOOK_NAME,
+    guide_notes,
+    guide_shortcuts,
+)
 from notes_helper.db import Repository, connect
 from notes_helper.db.files import delete_notebook, note_dir
 from notes_helper.ui import shortcuts
@@ -172,7 +177,7 @@ def test_every_start_makes_the_guide_again_clean(tmp_path: Path) -> None:
     first = reset_guide(repo, prefs, tmp_path)  # a fresh install
     assert first.name == GUIDE_NOTEBOOK_NAME and prefs.get(store.GUIDE_NOTEBOOK) == first.id
     notes = repo.list_notes(first.id)
-    assert len(notes) == 9
+    assert len(notes) == len(guide_notes(str, str))  # every note of the guide
     clean = _all_text(repo, first.id)
     # The student plays: renames a note, adds one, leaves a draft and a picture folder.
     repo.update_note(notes[0].id, title="Mine now")

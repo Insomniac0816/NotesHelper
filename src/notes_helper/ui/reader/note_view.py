@@ -1676,7 +1676,7 @@ class NoteView(QScrollArea):
             row.set_study(None)
             return
         states = [session.state((row.node_id, b.start)) for b in spans]
-        row.set_study(display(row.text, spans, states))
+        row.set_study(display(row.text, spans, states, answer_length=session.answer_length))
 
     def _paint_study(self) -> None:
         for row in self._rows:

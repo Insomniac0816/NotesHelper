@@ -177,8 +177,14 @@ def test_the_row_menu_hoists_and_steps_out(setup: Setup) -> None:
 
 
 def test_the_hoist_keys_clash_with_no_other_key() -> None:
+    """In the shortcut table since task 6.15, and no other action has their keys."""
+    assert shortcuts.shortcut("hoist").keys == HOIST_KEYS
+    assert shortcuts.shortcut("step_out").keys == STEP_OUT_KEYS
     taken = {
-        QKeySequence(key).toString() for shortcut in shortcuts.SHORTCUTS for key in shortcut.keys
+        QKeySequence(key).toString()
+        for shortcut in shortcuts.SHORTCUTS
+        if shortcut.name not in ("hoist", "step_out")
+        for key in shortcut.keys
     }
     for key in (*HOIST_KEYS, *STEP_OUT_KEYS):
         assert QKeySequence(key).toString() not in taken

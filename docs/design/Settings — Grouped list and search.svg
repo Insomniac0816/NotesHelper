@@ -1,0 +1,168 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1440" height="900" viewBox="0 0 1440 900" font-family="Segoe UI, Helvetica, Arial, sans-serif">
+  <title>Task 6.15 wireframe: Settings with the Getting started notebook look, grouped list and search</title>
+  <!-- Settings looks like a notebook (task 6.15), it does not work like one: a standalone
+       Qt screen, no nodes, no editing, undo or export. Dark theme tokens shown; Light and
+       System use the same tokens.
+
+       Left: the section list, which can never be hidden. It keeps today's model:
+         - group headers (APP, READING, EDITING, LIBRARY, OTHER), small caps as today;
+         - categories under them with their icons, drawn like the reader's note entries;
+         - each category's sections fold out under it like the outline (6.3), with the
+           same connector lines and chevrons. All open each time Settings opens; folding
+           one closed lasts only while Settings is shown.
+       The category in view gets the open-note pill; the section in view gets accent text.
+       Clicking a category or a section scrolls the page to it.
+
+       Right: every category on one scrolling page, like a note. A category title is drawn
+       like a chapter, a section title like a heading; the setting rows stay cards.
+
+       Search (header, like the reader's): finds settings by their name, description,
+       section and category, and shortcuts by name and keys. Matching text is highlighted
+       as in a note, the current match's card gets the reader's current-match tint with the
+       accent bar at its left, and the page scrolls to it. Enter / Shift+Enter go to the
+       next / previous match; "2 of 4" beside the field; Esc or the clear button ends the
+       search. Nothing is hidden: the page stays whole, as a note does. A folded category
+       that holds the current match opens. Each list entry with matches shows how many.
+
+       Shown: the search "page", current match Reader > Original PDF > Same page. -->
+  <rect width="1440" height="900" fill="#14181c"/>
+
+  <!-- Rail: Settings highlighted while shown -->
+  <rect width="60" height="900" fill="#1e2328"/>
+  <rect x="11" y="18" width="38" height="38" rx="10" fill="#f6e6c3"/>
+  <path d="M22 100l8-7 8 7v9h-16z" fill="none" stroke="#bac1cb" stroke-width="2" stroke-linejoin="round"/>
+  <circle cx="30" cy="806" r="9" fill="none" stroke="#bac1cb" stroke-width="2"/>
+  <text x="30" y="811" font-size="12" fill="#bac1cb" text-anchor="middle">?</text>
+  <rect x="10" y="836" width="40" height="32" rx="16" fill="#1f3043"/>
+  <circle cx="30" cy="852" r="7" fill="none" stroke="#a8c7fa" stroke-width="2"/>
+  <circle cx="30" cy="852" r="2.5" fill="#a8c7fa"/>
+
+  <!-- Header: title, search field (as the reader's), close button -->
+  <text x="96" y="68" font-size="24" font-weight="600" fill="#e8eaed">Settings</text>
+  <rect x="380" y="36" width="560" height="44" rx="22" fill="none" stroke="#a8c7fa" stroke-width="2"/>
+  <circle cx="408" cy="56" r="7" fill="none" stroke="#bac1cb" stroke-width="2"/>
+  <line x1="413" y1="61" x2="418" y2="66" stroke="#bac1cb" stroke-width="2" stroke-linecap="round"/>
+  <text x="430" y="64" font-size="15" fill="#e8eaed">page</text>
+  <text x="840" y="63" font-size="13" fill="#bac1cb" text-anchor="end">2 of 4</text>
+  <path d="M858 54l5 5 5-5M878 62l5-5 5 5" stroke="#bac1cb" stroke-width="1.6" fill="none" stroke-linecap="round"/>
+  <path d="M908 52l8 8M916 52l-8 8" stroke="#bac1cb" stroke-width="1.8" stroke-linecap="round"/>
+  <circle cx="1392" cy="58" r="24" fill="#2a3038"/>
+  <path d="M1385.5 51.5l13 13M1398.5 51.5l-13 13" stroke="#e8eaed" stroke-width="2" stroke-linecap="round"/>
+
+  <!-- Sidebar -->
+  <rect x="80" y="110" width="270" height="766" rx="20" fill="#1e2328"/>
+  <text x="100" y="140" font-size="11" font-weight="600" fill="#7d8590" letter-spacing="0.8">APP</text>
+  <path d="M100 157l3 3 3-3" stroke="#bac1cb" stroke-width="1.5" fill="none" stroke-linecap="round"/>
+  <circle cx="122" cy="158" r="7" fill="none" stroke="#bac1cb" stroke-width="1.6"/>
+  <text x="138" y="166" font-size="14" fill="#e8eaed" font-weight="400">Appearance</text>
+  <text x="146" y="193" font-size="13.5" fill="#bac1cb" font-weight="400">Theme</text>
+  <text x="146" y="218" font-size="13.5" fill="#bac1cb" font-weight="400">Note text</text>
+  <text x="146" y="243" font-size="13.5" fill="#bac1cb" font-weight="400">Motion</text>
+  <g stroke="#39414d" stroke-width="1" fill="none"><line x1="121.5" y1="174" x2="121.5" y2="238"/><line x1="121.5" y1="188" x2="136" y2="188"/><line x1="121.5" y1="213" x2="136" y2="213"/><line x1="121.5" y1="238" x2="136" y2="238"/></g>
+  <path d="M101 261l3 3-3 3" stroke="#bac1cb" stroke-width="1.5" fill="none" stroke-linecap="round"/>
+  <circle cx="122" cy="264" r="7" fill="none" stroke="#bac1cb" stroke-width="1.6"/>
+  <text x="138" y="272" font-size="14" fill="#e8eaed" font-weight="400">Wallpaper</text>
+  <text x="100" y="309" font-size="11" font-weight="600" fill="#7d8590" letter-spacing="0.8">READING</text>
+  <rect x="92" y="313" width="246" height="34" rx="17" fill="#1f3043"/>
+  <path d="M100 326l3 3 3-3" stroke="#a8c7fa" stroke-width="1.5" fill="none" stroke-linecap="round"/>
+  <circle cx="122" cy="327" r="7" fill="none" stroke="#a8c7fa" stroke-width="1.6"/>
+  <text x="138" y="335" font-size="14" fill="#a8c7fa" font-weight="600">Reader</text>
+  <rect x="302" y="320" width="24" height="20" rx="10" fill="#2a3038"/><text x="314" y="335" font-size="12" fill="#bac1cb" text-anchor="middle">3</text>
+  <text x="146" y="362" font-size="13.5" fill="#bac1cb" font-weight="400">Text</text>
+  <text x="314" y="362" font-size="12" fill="#bac1cb" text-anchor="middle">1</text>
+  <text x="146" y="387" font-size="13.5" fill="#bac1cb" font-weight="400">Layout</text>
+  <text x="146" y="412" font-size="13.5" fill="#bac1cb" font-weight="400">Opening notes</text>
+  <text x="146" y="437" font-size="13.5" fill="#bac1cb" font-weight="400">Focus mode</text>
+  <text x="146" y="462" font-size="13.5" fill="#bac1cb" font-weight="400">Outline</text>
+  <text x="146" y="487" font-size="13.5" fill="#a8c7fa" font-weight="600">Original PDF</text>
+  <text x="314" y="487" font-size="12" fill="#bac1cb" text-anchor="middle">2</text>
+  <text x="146" y="512" font-size="13.5" fill="#bac1cb" font-weight="400">Study mode</text>
+  <g stroke="#39414d" stroke-width="1" fill="none"><line x1="121.5" y1="343" x2="121.5" y2="507"/><line x1="121.5" y1="357" x2="136" y2="357"/><line x1="121.5" y1="382" x2="136" y2="382"/><line x1="121.5" y1="407" x2="136" y2="407"/><line x1="121.5" y1="432" x2="136" y2="432"/><line x1="121.5" y1="457" x2="136" y2="457"/><line x1="121.5" y1="482" x2="136" y2="482"/><line x1="121.5" y1="507" x2="136" y2="507"/></g>
+  <text x="100" y="547" font-size="11" font-weight="600" fill="#7d8590" letter-spacing="0.8">EDITING</text>
+  <path d="M100 564l3 3 3-3" stroke="#bac1cb" stroke-width="1.5" fill="none" stroke-linecap="round"/>
+  <circle cx="122" cy="565" r="7" fill="none" stroke="#bac1cb" stroke-width="1.6"/>
+  <text x="138" y="573" font-size="14" fill="#e8eaed" font-weight="400">Editor</text>
+  <text x="146" y="600" font-size="13.5" fill="#bac1cb" font-weight="400">Saving</text>
+  <text x="146" y="625" font-size="13.5" fill="#bac1cb" font-weight="400">Blocks</text>
+  <text x="146" y="650" font-size="13.5" fill="#bac1cb" font-weight="400">Keyboard</text>
+  <g stroke="#39414d" stroke-width="1" fill="none"><line x1="121.5" y1="581" x2="121.5" y2="645"/><line x1="121.5" y1="595" x2="136" y2="595"/><line x1="121.5" y1="620" x2="136" y2="620"/><line x1="121.5" y1="645" x2="136" y2="645"/></g>
+  <path d="M101 668l3 3-3 3" stroke="#bac1cb" stroke-width="1.5" fill="none" stroke-linecap="round"/>
+  <circle cx="122" cy="671" r="7" fill="none" stroke="#bac1cb" stroke-width="1.6"/>
+  <text x="138" y="679" font-size="14" fill="#e8eaed" font-weight="400">Shortcuts</text>
+  <rect x="302" y="664" width="24" height="20" rx="10" fill="#2a3038"/><text x="314" y="679" font-size="12" fill="#bac1cb" text-anchor="middle">1</text>
+  <text x="146" y="704" font-size="13" fill="#7d8590">… Library, Other (list scrolls)</text>
+
+  <!-- Reset to defaults: kept at the foot of the list -->
+  <line x1="96" y1="812" x2="334" y2="812" stroke="#39414d"/>
+  <circle cx="112" cy="842" r="7" fill="none" stroke="#f2b8b5" stroke-width="2"/>
+  <text x="128" y="847" font-size="14" fill="#f2b8b5">Reset to defaults</text>
+
+  <!-- Page: one scrolling page, scrolled to the current match -->
+  <text x="392" y="134" font-size="13" fill="#7d8590">READER</text>
+  <text x="392" y="168" font-size="20" font-weight="600" fill="#e8eaed">Outline</text>
+  <rect x="376" y="184" width="1032" height="72" rx="20" fill="#1e2328"/>
+  <circle cx="406" cy="220" r="8" fill="none" stroke="#bac1cb" stroke-width="1.6"/>
+  <text x="436" y="216" font-size="16" fill="#e8eaed">Outline depth</text>
+  <text x="436" y="240" font-size="13" fill="#bac1cb">How deep the sidebar outline goes. Deeper headings stay in the note.</text>
+  <rect x="1176" y="203" width="208" height="34" rx="17" fill="#2a3038"/>
+  <text x="1196" y="225" font-size="13" fill="#e8eaed">All levels</text>
+  <path d="M1360 217l4 4 4-4" stroke="#bac1cb" stroke-width="1.5" fill="none"/>
+
+  <text x="392" y="302" font-size="20" font-weight="600" fill="#e8eaed">Original PDF</text>
+  <!-- Current match: the reader's current-match tint and accent bar; its text in the
+       current-match highlight -->
+  <rect x="376" y="318" width="1032" height="72" rx="20" fill="#1e2a38"/>
+  <rect x="376" y="330" width="3" height="48" fill="#a8c7fa"/>
+  <circle cx="406" cy="354" r="8" fill="none" stroke="#bac1cb" stroke-width="1.6"/>
+  <rect x="478" y="333" width="40" height="23" rx="4" fill="#a8c7fa"/>
+  <text x="436" y="350" font-size="16" fill="#e8eaed">Same</text>
+  <text x="481" y="350" font-size="16" fill="#102642">page</text>
+  <text x="526" y="350" font-size="16" fill="#e8eaed">when switching views</text>
+  <text x="436" y="374" font-size="13" fill="#bac1cb">The note and the PDF open where the other side was.</text>
+  <rect x="1336" y="342" width="48" height="26" rx="13" fill="#a8c7fa"/>
+  <circle cx="1371" cy="355" r="9" fill="#102642"/>
+  <!-- Another match: the ordinary match highlight -->
+  <rect x="376" y="396" width="1032" height="72" rx="20" fill="#1e2328"/>
+  <circle cx="406" cy="432" r="8" fill="none" stroke="#bac1cb" stroke-width="1.6"/>
+  <rect x="589" y="411" width="40" height="23" rx="4" fill="#5b4a1f"/>
+  <text x="436" y="428" font-size="16" fill="#e8eaed">Middle-drag pans the</text>
+  <text x="592" y="428" font-size="16" fill="#e8eaed">page</text>
+  <text x="436" y="452" font-size="13" fill="#bac1cb">Hold the middle button and drag; a quick click still starts autoscroll.</text>
+  <rect x="1336" y="420" width="48" height="26" rx="13" fill="#a8c7fa"/>
+  <circle cx="1371" cy="433" r="9" fill="#102642"/>
+
+  <text x="392" y="514" font-size="20" font-weight="600" fill="#e8eaed">Study mode</text>
+  <rect x="376" y="530" width="1032" height="72" rx="20" fill="#1e2328"/>
+  <circle cx="406" cy="566" r="8" fill="none" stroke="#bac1cb" stroke-width="1.6"/>
+  <text x="436" y="562" font-size="16" fill="#e8eaed">Blank length</text>
+  <text x="436" y="586" font-size="13" fill="#bac1cb">Same width for every blank, so it gives nothing away, or as long as the answer.</text>
+  <rect x="1088" y="549" width="296" height="34" rx="17" fill="none" stroke="#39414d"/>
+  <rect x="1090" y="551" width="140" height="30" rx="15" fill="#1f3043"/>
+  <text x="1160" y="571" font-size="13" fill="#a8c7fa" text-anchor="middle">Same width</text>
+  <text x="1306" y="571" font-size="13" fill="#e8eaed" text-anchor="middle">Answer length</text>
+  <rect x="376" y="608" width="1032" height="72" rx="20" fill="#1e2328"/>
+  <circle cx="406" cy="644" r="8" fill="none" stroke="#bac1cb" stroke-width="1.6"/>
+  <text x="436" y="640" font-size="16" fill="#e8eaed">Accept one typo</text>
+  <text x="436" y="664" font-size="13" fill="#bac1cb">On answers of 6 letters or more, one wrong, missing or extra letter still counts as right.</text>
+  <rect x="1336" y="632" width="48" height="26" rx="13" fill="#a8c7fa"/>
+  <circle cx="1371" cy="645" r="9" fill="#102642"/>
+
+  <!-- Next category: drawn like a chapter -->
+  <text x="392" y="740" font-size="13" fill="#7d8590">EDITING</text>
+  <text x="392" y="778" font-size="26" font-weight="700" fill="#e8eaed">Editor</text>
+  <text x="392" y="822" font-size="20" font-weight="600" fill="#e8eaed">Saving</text>
+  <rect x="376" y="838" width="1032" height="62" rx="20" fill="#1e2328"/>
+  <circle cx="406" cy="872" r="8" fill="none" stroke="#bac1cb" stroke-width="1.6"/>
+  <text x="436" y="876" font-size="16" fill="#e8eaed">Autosave</text>
+
+  <!-- New v1.1 rows not in view here:
+       Appearance > Note text: Text size (moved from Reader > Text) and Note font, a list of
+         the installed fonts with a preview line mixing Latin and CJK.
+       Reader > Focus mode: Show the breadcrumb bar; Search in focus mode (this branch /
+         whole note).
+       Storage > Version history: "Keep every version for" 1 / 7 / 30 days (then one a day
+         for a month, then one a week), "Most versions per note" 20 / 50 / 100 / No limit;
+         named versions are always kept; the size line stays.
+       About > What's new: the changelog, v1.1 features then Fixes.
+       Shortcuts: the v1.1 keys (focus mode, step out, outline, highlight, quick insert). -->
+</svg>

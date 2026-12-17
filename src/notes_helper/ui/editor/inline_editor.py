@@ -67,7 +67,7 @@ from notes_helper.core.toolbar import (
     INSERT_KEYS,
     SHOW_LABEL,
 )
-from notes_helper.ui.shortcuts import event_keys, matches
+from notes_helper.ui.shortcuts import insert_name, matches
 from notes_helper.ui.text_formats import (
     char_format,
     format_ranges,
@@ -123,7 +123,7 @@ def types_character(event: QKeyEvent) -> bool:
     """True if ``event`` is a quick insert key (Ctrl+Alt and a digit) that the keyboard
     layout turns into a character: AltGr, which Windows reports as Ctrl+Alt, types "#",
     "{" or "²" with a digit on many layouts. That character is typed, not the insert."""
-    if event_keys(event) not in INSERT_KEYS.values():
+    if not any(matches(insert_name(t), event) for t in INSERT_KEYS):
         return False
     text = event.text()
     return len(text) == 1 and text.isprintable() and text != chr(event.key())

@@ -20,6 +20,7 @@ from typing import Any, Final
 
 from PySide6.QtCore import QObject, QSettings, Signal
 
+from notes_helper.core.versions import MOST_CHOICES, RECENT_DAY_CHOICES, RECENT_DAYS, Retention
 from notes_helper.db.backup import Schedule
 from notes_helper.ui.reader.state import (
     DEFAULT_TEXT_SIZE,
@@ -69,6 +70,29 @@ class OpenAt(StrEnum):
 class ExportFolder(StrEnum):
     LAST = "last"  # the folder used last time
     FIXED = "fixed"  # always the chosen folder
+
+
+class HoistSearch(StrEnum):  # task 6.15: where search looks in focus mode (6.2)
+    BRANCH = "branch"
+    WHOLE = "whole"
+
+
+class OutlineDepth(StrEnum):  # task 6.15: how deep the sidebar outline (6.3) goes
+    CHAPTERS = "chapters"
+    ONE = "1"
+    TWO = "2"
+    THREE = "3"
+    ALL = "all"
+
+    @property
+    def headings(self) -> int | None:
+        """Heading levels listed under the chapters; None for all."""
+        return {"chapters": 0, "1": 1, "2": 2, "3": 3}.get(self.value)
+
+
+class BlankLength(StrEnum):  # task 6.15: covered blanks in study mode (6.17)
+    FIXED = "fixed"
+    ANSWER = "answer"
 
 
 class Place(StrEnum):
@@ -121,6 +145,17 @@ def _float_in(low: float, high: float) -> Callable[[object], float | None]:
     return parse
 
 
+def _int_of(choices: tuple[int, ...]) -> Callable[[object], int | None]:
+    def parse(value: object) -> int | None:
+        try:
+            number = int(str(value))
+        except ValueError:
+            return None
+        return number if number in choices else None
+
+    return parse
+
+
 def _text(value: object) -> str | None:
     return value if isinstance(value, str) else None
 
@@ -142,7 +177,7 @@ ANIMATIONS: Final = Setting("appearance/animations", True, _bool)
 TEXT_SIZE: Final = Setting(
     TEXT_SIZE_SETTING, DEFAULT_TEXT_SIZE, _int_in(MIN_TEXT_SIZE, MAX_TEXT_SIZE)
 )
-# Task 6.11: the font family of note text; "" for the default. The control comes in 6.15.
+# Task 6.11: the font family of note text; "" for the default.
 NOTE_FONT: Final = Setting("reader/font_family", "", _text)
 SIDEBAR_START: Final = Setting("reader/sidebar_start", SidebarStart.EXPANDED, _enum(SidebarStart))
 READER_WIDTH: Final = Setting("reader/width", ReaderWidth.WIDE, _enum(ReaderWidth))
@@ -150,8 +185,18 @@ LINE_SPACING: Final = Setting("reader/line_spacing", LineSpacing.COMFORTABLE, _e
 PAGE_TAGS: Final = Setting("reader/page_tags", PageTags.HOVER, _enum(PageTags))
 OPEN_AT: Final = Setting("reader/open_at", OpenAt.LAST_PLACE, _enum(OpenAt))
 REMEMBER_COLLAPSED: Final = Setting("reader/remember_collapsed", True, _bool)
-# Task 6.14: a middle-button drag pans the PDF page. The control comes in 6.15.
+# Task 6.14: a middle-button drag pans the PDF page.
 PDF_DRAG_PAN: Final = Setting("reader/pdf_drag_pan", True, _bool)
+# Task 6.12: switching views goes to the same page.
+SYNC_VIEWS: Final = Setting("reader/sync_views", True, _bool)
+# Focus mode (6.2): the breadcrumb bar, and where search looks.
+SHOW_BREADCRUMB: Final = Setting("reader/hoist_breadcrumb", True, _bool)
+HOIST_SEARCH: Final = Setting("reader/hoist_search", HoistSearch.BRANCH, _enum(HoistSearch))
+# The outline (6.3): how deep it goes.
+OUTLINE_DEPTH: Final = Setting("reader/outline_depth", OutlineDepth.ALL, _enum(OutlineDepth))
+# Study mode (6.17)
+BLANK_LENGTH: Final = Setting("study/blank_length", BlankLength.FIXED, _enum(BlankLength))
+STUDY_TYPOS: Final = Setting("study/typos", True, _bool)
 # Editor
 AUTOSAVE: Final = Setting("editor/autosave", True, _bool)
 DRAG_HANDLES: Final = Setting(DRAG_HANDLES_SETTING, True, _bool)
@@ -165,6 +210,9 @@ REMOVE_PAGE_NUMBERS: Final = Setting("import/remove_page_numbers", True, _bool)
 REMOVE_CONTENTS: Final = Setting("import/remove_contents", True, _bool)
 DEFAULT_NOTEBOOK: Final = Setting("import/default_notebook", 0, _int_in(0, 2**62))  # 0: ask
 # Storage
+# Version history (6.1): days every version is kept, and a cap per note (0: no limit).
+HISTORY_DAYS: Final = Setting("history/recent_days", RECENT_DAYS, _int_of(RECENT_DAY_CHOICES))
+HISTORY_MOST: Final = Setting("history/most", 0, _int_of((0, *MOST_CHOICES)))
 EXPORT_FOLDER: Final = Setting("export/folder_mode", ExportFolder.LAST, _enum(ExportFolder))
 EXPORT_FIXED_FOLDER: Final = Setting("export/fixed_folder", "", _text)
 # Automatic backups (task 5.4): off until the student picks a folder.
@@ -237,6 +285,12 @@ ALL_SETTINGS: Final[tuple[Setting[Any], ...]] = (
     OPEN_AT,
     REMEMBER_COLLAPSED,
     PDF_DRAG_PAN,
+    SYNC_VIEWS,
+    SHOW_BREADCRUMB,
+    HOIST_SEARCH,
+    OUTLINE_DEPTH,
+    BLANK_LENGTH,
+    STUDY_TYPOS,
     AUTOSAVE,
     DRAG_HANDLES,
     SELECT_BLOCKS,
@@ -247,6 +301,8 @@ ALL_SETTINGS: Final[tuple[Setting[Any], ...]] = (
     REMOVE_PAGE_NUMBERS,
     REMOVE_CONTENTS,
     DEFAULT_NOTEBOOK,
+    HISTORY_DAYS,
+    HISTORY_MOST,
     EXPORT_FOLDER,
     EXPORT_FIXED_FOLDER,
     BACKUP_SCHEDULE,
@@ -288,6 +344,11 @@ def keep_local_values(path: Path, values: dict[str, object]) -> None:
 
 SHORTCUT_PREFIX: Final = "shortcuts/"
 TIP_PREFIX: Final = "tips/"  # one key per one-time tip already shown (task 5.3)
+
+
+def retention(prefs: AppSettings) -> Retention:
+    """What version pruning keeps, from the Version history settings."""
+    return Retention(prefs.get(HISTORY_DAYS), prefs.get(HISTORY_MOST))
 
 
 class AppSettings(QObject):

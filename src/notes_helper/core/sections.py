@@ -4,6 +4,7 @@ the note, with the body left out. Must not import Qt.
 - ``sections`` builds the entries. A chapter or heading under a block or line (not under
   another chapter or heading) still shows, under the nearest chapter or heading above it
   in the tree: only the body is left out, never a section.
+- ``limit_depth`` cuts the entries to the Outline depth setting (task 6.15).
 - ``section_at`` is the section a node is read in: the last chapter or heading at or
   before it in reading order. The outline highlights it for the row at the top of the page.
 """
@@ -11,7 +12,7 @@ the note, with the body left out. Must not import Qt.
 from __future__ import annotations
 
 from collections.abc import Iterable, Iterator
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Final
 
 from notes_helper.core.model import NodeType, TreeNode
@@ -58,6 +59,27 @@ def sections(forest: Iterable[TreeNode]) -> tuple[Section, ...]:
         return found
 
     return tuple(collect(forest))
+
+
+def limit_depth(entries: tuple[Section, ...], headings: int | None) -> tuple[Section, ...]:
+    """``entries`` with at most ``headings`` levels of headings under the chapters (task
+    6.15, the Outline depth setting): 0 lists the chapters only, None every level. A
+    heading's level counts the headings it sits in, itself included. A chapter stays unless
+    the heading it sits in goes.
+    The deeper headings stay in the note: an entry still jumps to its whole section."""
+    if headings is None:
+        return entries
+
+    def keep(items: tuple[Section, ...], level: int) -> tuple[Section, ...]:
+        kept: list[Section] = []
+        for item in items:
+            depth = level + (item.type is NodeType.HEADING)
+            if depth > headings:
+                continue
+            kept.append(replace(item, children=keep(item.children, depth)))
+        return tuple(kept)
+
+    return keep(entries, 0)
 
 
 def section_ids(entries: Iterable[Section]) -> list[int]:

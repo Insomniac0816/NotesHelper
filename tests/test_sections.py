@@ -3,7 +3,13 @@
 from __future__ import annotations
 
 from notes_helper.core.model import Node, NodeType, Style, TreeNode
-from notes_helper.core.sections import Section, section_at, section_ids, sections
+from notes_helper.core.sections import (
+    Section,
+    limit_depth,
+    section_at,
+    section_ids,
+    sections,
+)
 from notes_helper.core.tree import Tree
 
 C, H, B, L, IMG = NodeType.CHAPTER, NodeType.HEADING, NodeType.BLOCK, NodeType.LINE, NodeType.IMAGE
@@ -111,3 +117,22 @@ def test_headings_inside_headings_show_at_any_depth() -> None:
         ]
     ).to_forest()
     assert _shape(sections(forest)) == [(1, [(2, [3, (5, [6])]), (7, [8])])]
+
+
+# Outline depth (task 6.15)
+
+
+def test_outline_depth_lists_chapters_and_that_many_heading_levels() -> None:
+    entries = sections(FOREST)
+    assert _shape(limit_depth(entries, 0)) == [1, 10]  # chapters only
+    assert _shape(limit_depth(entries, 1)) == [(1, [3]), (10, [11])]
+    assert _shape(limit_depth(entries, 2)) == _shape(entries)
+    assert limit_depth(entries, None) == entries  # all levels
+
+
+def test_outline_depth_keeps_headings_with_no_chapter_above_them() -> None:
+    forest = Tree(
+        [_node(1, None, 0, H, "Top"), _node(2, 1, 0, H, "Inner"), _node(3, 2, 0, H, "Deep")]
+    ).to_forest()
+    assert _shape(limit_depth(sections(forest), 0)) == []
+    assert _shape(limit_depth(sections(forest), 2)) == [(1, [2])]

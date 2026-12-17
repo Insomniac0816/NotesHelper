@@ -20,13 +20,13 @@ from notes_helper.core.model import Node, NodeType, Style, TreeNode
 from notes_helper.ui.reader.node_row import NodeRow
 from notes_helper.ui.reader.pdf_place import PdfMode
 from notes_helper.ui.reader.reader_screen import ReaderScreen
-from notes_helper.ui.reader.state import ReaderState
 from notes_helper.ui.reader.view_sync import (
     first_node_on,
     nearest_page,
     page_near_row,
     shown_node,
 )
+from notes_helper.ui.settings import store
 from test_original_pdf import _kept_pdf, _ready
 from test_reader_screen import Setup, _open
 from test_reader_screen import _theme as _theme
@@ -301,9 +301,9 @@ def test_with_the_setting_off_neither_side_moves(
 ) -> None:
     setup, ids = lecture
     reader = setup.reader
-    state = ReaderState(setup.settings)
-    assert state.sync_views()  # on unless turned off
-    state.set_sync_views(False)
+    prefs = reader.prefs
+    assert prefs.get(store.SYNC_VIEWS)  # on unless turned off
+    prefs.set(store.SYNC_VIEWS, False)  # Settings > Reader > Original PDF (task 6.15)
     _scroll_note(reader, ids["Line 2.5"])
     _click_mode(qtbot, reader, PdfMode.PDF)
     page = reader.pdf_pane.page

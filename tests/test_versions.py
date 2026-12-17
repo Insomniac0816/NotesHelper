@@ -12,7 +12,7 @@ from pytestqt.qtbot import QtBot
 
 from notes_helper.core.model import NodeType
 from notes_helper.core.tree import Tree, drop_block, set_content
-from notes_helper.core.versions import NoteVersion, format_time, versions_to_keep
+from notes_helper.core.versions import NoteVersion, Retention, format_time, versions_to_keep
 from notes_helper.db import NotFoundError, Repository, connect
 from notes_helper.db.files import duplicate_notebook, note_dir, remove_leftovers
 from notes_helper.ui.reader.history_panel import item_text, local_text, restored_text
@@ -214,7 +214,7 @@ def test_pictures_only_an_old_version_uses_survive_cleanup(
 
 
 def test_history_size_text() -> None:
-    assert history_text(0, 0).startswith("No versions yet. Kept: every version")
+    assert history_text(0, 0) == "No versions yet. The versions of every note, together."
     assert history_text(1, 500).startswith("1 version, 500 bytes. ")
     assert history_text(12, 340 * 1024).startswith("12 versions, 340 KB. ")
     assert history_text(3, 5 * 1024 * 1024 + 1).startswith("3 versions, 5.0 MB. ")
@@ -257,3 +257,40 @@ def test_restore_labels_in_the_list() -> None:
     assert item_text(named) == f"{local_text(NOW)}\nRestored from “Exam” ({when})"
     assert item_text(unnamed) == f"Mine\n{local_text(NOW)}\nRestored from {when}"
     assert restored_text(_version(7, NOW)) is None
+
+
+# Retention settings (task 6.15)
+
+
+def test_keep_every_version_for_one_day_thins_the_rest_to_one_a_day() -> None:
+    today = _version(1, NOW - timedelta(hours=2))
+    today_too = _version(2, NOW - timedelta(hours=5))
+    yesterday_late = _version(3, NOW - timedelta(days=2, hours=1))
+    yesterday_early = _version(4, NOW - timedelta(days=2, hours=6))
+    versions = [today, today_too, yesterday_late, yesterday_early]
+    assert versions_to_keep(versions, NOW, Retention(recent_days=1)) == {1, 2, 3}
+    assert versions_to_keep(versions, NOW, Retention(recent_days=7)) == {1, 2, 3, 4}
+
+
+def test_keep_every_version_for_thirty_days() -> None:
+    day = NOW - timedelta(days=20)
+    versions = [_version(1, day.replace(hour=8)), _version(2, day.replace(hour=12))]
+    assert versions_to_keep(versions, NOW) == {2}  # one a day after 7 days
+    assert versions_to_keep(versions, NOW, Retention(recent_days=30)) == {1, 2}
+
+
+def test_most_versions_per_note_drops_the_oldest_but_never_a_named_one() -> None:
+    versions = [_version(i, NOW - timedelta(hours=i)) for i in range(1, 31)]
+    named = _version(99, NOW - timedelta(days=200), "Before the exam")
+    kept = versions_to_keep([*versions, named], NOW, Retention(most=20))
+    assert kept == {*range(1, 21), 99}  # the 20 newest, and the named one on top
+    assert versions_to_keep(versions, NOW, Retention(most=0)) == set(range(1, 31))  # no limit
+
+
+def test_saving_prunes_with_the_retention_set_on_the_repository(tmp_path: Path) -> None:
+    repo = Repository(connect(tmp_path / "library.db"))
+    note = repo.create_note(repo.create_notebook("N").id, "Note")
+    repo.retention = Retention(most=20)
+    for hour in range(25):
+        repo.add_version(note.id, now=NOW + timedelta(hours=hour))
+    assert len(repo.list_versions(note.id)) == 20

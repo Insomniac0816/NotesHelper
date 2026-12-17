@@ -147,12 +147,12 @@ def test_categories_in_the_left_column_and_reset_at_the_bottom(app: App) -> None
     assert screen.category == "appearance"
     for key, *_ in CATEGORIES:
         screen.show_category(key)
-        assert screen.pages.currentWidget() is screen.page(key)
+        assert screen.category == key  # marked in the list even near the page's end
         assert screen.category_buttons[key].isChecked()
         assert screen.rows(key), f"{key} has no settings"
-    nav = screen.nav.layout()
-    last = nav.itemAt(nav.count() - 1) if nav is not None else None
-    assert last is not None and last.widget() is screen.reset_button
+    # Reset to defaults sits under the list, never scrolled away with it.
+    assert screen.nav.isAncestorOf(screen.reset_button)
+    assert not screen.nav.list_scroll.isAncestorOf(screen.reset_button)
 
 
 class _WindowWatch(QObject):

@@ -47,7 +47,7 @@ from notes_helper.core import toolbar as choices
 from notes_helper.core.marks import Format
 from notes_helper.core.model import NodeType, Style
 from notes_helper.ui.help.tips import TipBanner
-from notes_helper.ui.shortcuts import set_tip, tip_keys, tip_text
+from notes_helper.ui.shortcuts import insert_name, set_tip, tip_keys
 from notes_helper.ui.theme import current_tokens
 from notes_helper.ui.themed import set_icon
 
@@ -406,7 +406,6 @@ class EditToolbar(QFrame):
         self.hidden_state: Callable[[], bool | None] = lambda: None
         self.hide_action = self.format_menu.addAction(choices.HIDE_LABEL, self.hidden_toggled.emit)
         self.hide_action.setObjectName("format_hidden")
-        self._highlight_keys = ""
         self.format_menu.aboutToShow.connect(self._show_format_keys)
         self.format_button.setMenu(self.format_menu)
         self.format_menu.aboutToHide.connect(self.focus_return)
@@ -438,6 +437,7 @@ class EditToolbar(QFrame):
         )
 
         self.highlight_button = _icon_button("highlight", HIGHLIGHT_TIP)
+        set_tip(self.highlight_button, "highlight", f"{HIGHLIGHT_TIP} ({{keys}})")
         self.highlight_popover = Popover(HIGHLIGHT_TIP, self)
         marks_row = QHBoxLayout()
         marks_row.setSpacing(10)
@@ -486,11 +486,8 @@ class EditToolbar(QFrame):
             )
             article = "an" if label[0] in "AEIOU" else "a"
             tip = f"Insert {article} {label.lower()}"
-            insert_keys = choices.INSERT_KEYS.get(node_type)
-            if node_type is NodeType.TABLE:
-                set_tip(item, "insert_table", f"{tip} ({{keys}})")  # follows recorded keys
-            elif insert_keys is not None:
-                item.setToolTip(f"{tip} ({tip_text(insert_keys)})")
+            if node_type in choices.INSERT_KEYS or node_type is NodeType.TABLE:
+                set_tip(item, insert_name(node_type), f"{tip} ({{keys}})")  # follows recorded keys
         self.insert_popover.closed.connect(self.focus_return)
         self.insert_button.clicked.connect(
             lambda: self.insert_popover.show_under(self.insert_button)
@@ -567,13 +564,7 @@ class EditToolbar(QFrame):
         self.show_hidden_state()
         for fmt, label in choices.FORMATS:
             self.format_actions[fmt].setText(f"{label}\t{tip_keys(FORMAT_SHORTCUTS[fmt])}")
-        keys = f"\t{self._highlight_keys}" if self._highlight_keys else ""
-        self.highlight_action.setText(f"{choices.HIGHLIGHT_LABEL}{keys}")
-
-    def set_highlight_keys(self, keys: str) -> None:
-        """Show ``keys`` (native text) as Highlight's in the Format menu and its tooltip."""
-        self._highlight_keys = keys
-        self.highlight_button.setToolTip(f"{HIGHLIGHT_TIP} ({keys})" if keys else HIGHLIGHT_TIP)
+        self.highlight_action.setText(f"{choices.HIGHLIGHT_LABEL}\t{tip_keys('highlight')}")
 
     @staticmethod
     def _emitter(signal: SignalInstance, value: object) -> Callable[[], None]:

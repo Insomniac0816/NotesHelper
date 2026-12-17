@@ -34,7 +34,7 @@ from notes_helper.core.model import (
     normalise_focus,
 )
 from notes_helper.core.tree import Tree, TreeCycleError
-from notes_helper.core.versions import NoteVersion, format_time, versions_to_keep
+from notes_helper.core.versions import NoteVersion, Retention, format_time, versions_to_keep
 
 _NOW: Final = "strftime('%Y-%m-%dT%H:%M:%SZ', 'now')"
 _NOTEBOOK_COLUMNS: Final = "id, name, cover, created_at, updated_at, cover_x, cover_y"  # Notebook
@@ -111,6 +111,8 @@ class Repository:
             raise ValueError("Repository needs a connection from notes_helper.db.connect()")
         self._conn = conn
         self._savepoints = count()
+        # What version pruning keeps (task 6.15): the app sets it from Settings.
+        self.retention = Retention()
 
     @contextmanager
     def transaction(self) -> Iterator[None]:
@@ -618,7 +620,7 @@ class Repository:
     def prune_versions(self, note_id: int, now: datetime | None = None) -> int:
         """Delete the note's versions that pruning does not keep; returns how many."""
         versions = self.list_versions(note_id)
-        keep = versions_to_keep(versions, now or datetime.now(UTC))
+        keep = versions_to_keep(versions, now or datetime.now(UTC), self.retention)
         gone = [(v.id,) for v in versions if v.id not in keep]
         self._conn.executemany("DELETE FROM note_versions WHERE id = ?", gone)
         return len(gone)

@@ -116,6 +116,7 @@ skips hidden text while it is on.
 from __future__ import annotations
 
 from collections.abc import Callable, Collection
+from functools import partial
 from pathlib import Path
 from typing import Final
 
@@ -190,7 +191,7 @@ from notes_helper.core.search import (
     reading_order,
     step,
 )
-from notes_helper.core.sections import section_at, sections
+from notes_helper.core.sections import limit_depth, section_at, sections
 from notes_helper.core.study import BlankKey, StudySession
 from notes_helper.core.study import count_text as study_count_text
 from notes_helper.core.tree import Tree, TreeError
@@ -232,9 +233,17 @@ from notes_helper.ui.reader.view_sync import (
     page_near_row,
     shown_node,
 )
+from notes_helper.ui.search_field import SearchField
 from notes_helper.ui.settings import store
-from notes_helper.ui.settings.store import AppSettings, LineSpacing, OpenAt, ReaderWidth
-from notes_helper.ui.shortcuts import bind, keys, set_tip
+from notes_helper.ui.settings.store import (
+    AppSettings,
+    BlankLength,
+    HoistSearch,
+    LineSpacing,
+    OpenAt,
+    ReaderWidth,
+)
+from notes_helper.ui.shortcuts import bind, insert_name, keys, set_tip, shortcut
 from notes_helper.ui.themed import search_field_icons, set_icon, theme_signal
 
 CLEAR_SEARCH_TEXT: Final = "Clear search"
@@ -253,15 +262,13 @@ READING_TIP: Final = "Reading time for this note"
 HISTORY_TIP: Final = "Version history"
 HOIST_TIP: Final = "Focus mode: show only the selected row and what is under it"
 HOIST_PICK_TEXT: Final = "Click a row first: focus mode shows only that row and what is under it."
-# Hoist keys (task 6.2). Not in the shortcut table yet: task 6.15 makes them recordable.
-# Alt+Up/Down and Ctrl+Shift+Up/Down move rows; Alt+Left/Right are free.
-HOIST_KEYS: Final = ("Alt+Right",)
-STEP_OUT_KEYS: Final = ("Alt+Left",)
-# The outline (task 6.3). Not in the shortcut table yet: task 6.15 makes it recordable.
-OUTLINE_KEYS: Final = ("Ctrl+Shift+O",)
-# Highlight (task 6.16): the last colour used, or off. Not in the shortcut table yet: task
-# 6.15 makes it recordable.
-HIGHLIGHT_KEYS: Final = ("Ctrl+Shift+H",)
+# The default keys of focus mode (6.2), the outline (6.3) and Highlight (6.16), in the
+# shortcut table since task 6.15 (recordable there). Alt+Up/Down and Ctrl+Shift+Up/Down
+# move rows; Alt+Left/Right were free.
+HOIST_KEYS: Final = shortcut("hoist").keys
+STEP_OUT_KEYS: Final = shortcut("step_out").keys
+OUTLINE_KEYS: Final = shortcut("outline").keys
+HIGHLIGHT_KEYS: Final = shortcut("highlight").keys
 # Study mode (task 6.17)
 STUDY_TEXT: Final = "Study"
 STUDY_TIP: Final = "Study: cover hidden highlights and fill them in"
@@ -388,29 +395,6 @@ class ReadingPill(QLabel):
     def focusOutEvent(self, event: QFocusEvent) -> None:  # noqa: N802 (Qt name)
         super().focusOutEvent(event)
         QToolTip.hideText()
-
-
-class SearchField(QLineEdit):
-    """The reader's search bar: Enter asks for the next match, Shift+Enter for the
-    previous one, and Escape clears the search."""
-
-    next_requested = Signal()
-    previous_requested = Signal()
-
-    def keyPressEvent(self, event: QKeyEvent) -> None:  # noqa: N802 (Qt name)
-        key = event.key()
-        if key in (Qt.Key.Key_Return, Qt.Key.Key_Enter):
-            if event.modifiers() & Qt.KeyboardModifier.ShiftModifier:
-                self.previous_requested.emit()
-            else:
-                self.next_requested.emit()
-            event.accept()
-            return
-        if key == Qt.Key.Key_Escape and self.text():
-            self.clear()
-            event.accept()
-            return
-        super().keyPressEvent(event)
 
 
 class TitleField(QLineEdit):
@@ -672,7 +656,7 @@ class ReaderScreen(QWidget):
         self.expand_all_button.clicked.connect(self.expand_all)
         self.hoist_button = _round_button("hoist", HOIST_TIP)
         self.hoist_button.setObjectName("hoistButton")
-        self.hoist_button.setToolTip(f"{HOIST_TIP} ({native_keys(HOIST_KEYS[0])})")
+        set_tip(self.hoist_button, "hoist", f"{HOIST_TIP} ({{keys}})")
         self.hoist_button.clicked.connect(self.hoist_selected)
         self.study_button = QPushButton(STUDY_TEXT)
         self.study_button.setObjectName("studyToggle")
@@ -910,33 +894,23 @@ class ReaderScreen(QWidget):
             bind(self, "note_previous", self.previous_note, guard=self._note_key_guard),
             bind(self, "note_next", self.next_note, guard=self._note_key_guard),
         ]
-        for keys_, slot in ((HOIST_KEYS, self.hoist_selected), (STEP_OUT_KEYS, self.step_out)):
-            hoist_key = QShortcut(self)
-            hoist_key.setKeys([QKeySequence(k) for k in keys_])
-            hoist_key.setContext(Qt.ShortcutContext.WidgetWithChildrenShortcut)
-            hoist_key.activated.connect(lambda s=slot: s() if self._hoist_key_allowed() else None)
-            self._shortcuts.append(hoist_key)
-        outline_key = QShortcut(self)
-        outline_key.setKeys([QKeySequence(k) for k in OUTLINE_KEYS])
-        outline_key.setContext(Qt.ShortcutContext.WidgetWithChildrenShortcut)
-        outline_key.activated.connect(self._outline_key)
-        self._shortcuts.append(outline_key)
+        self._shortcuts += [
+            bind(self, "hoist", self.hoist_selected, guard=self._hoist_key_allowed),
+            bind(self, "step_out", self.step_out, guard=self._hoist_key_allowed),
+            bind(self, "outline", self._outline_key),
+            bind(self, "highlight", self._highlight_key),
+        ]
         # Quick insert (task 6.6): Ctrl/Cmd+Alt and a digit, like Insert's items.
         insert_guard = self._key_guard("insert_table")
-        for node_type, insert_keys in toolbar_choices.INSERT_KEYS.items():
-            insert_key = QShortcut(self)
-            insert_key.setKeys([QKeySequence(insert_keys)])
-            insert_key.setContext(Qt.ShortcutContext.WidgetWithChildrenShortcut)
-            insert_key.setObjectName(f"insert_{node_type.value}")
-            insert_key.activated.connect(
-                lambda t=node_type: self.insert_node(t) if insert_guard() else None
+        for node_type in toolbar_choices.INSERT_KEYS:
+            self._shortcuts.append(
+                bind(
+                    self,
+                    insert_name(node_type),
+                    partial(self.insert_node, node_type),
+                    guard=insert_guard,
+                )
             )
-            self._shortcuts.append(insert_key)
-        highlight_key = QShortcut(self)
-        highlight_key.setKeys([QKeySequence(k) for k in HIGHLIGHT_KEYS])
-        highlight_key.setContext(Qt.ShortcutContext.WidgetWithChildrenShortcut)
-        highlight_key.activated.connect(self._highlight_key)
-        self._shortcuts.append(highlight_key)
         self._set_enabled(False)
         self._apply_pdf_mode()
         self._guide_while_reading = False
@@ -1002,7 +976,6 @@ class ReaderScreen(QWidget):
         bar.highlight_toggled.connect(self.toggle_highlight)
         bar.hidden_toggled.connect(self.toggle_hidden)
         bar.hidden_state = self.hidden_state
-        bar.set_highlight_keys(native_keys(HIGHLIGHT_KEYS[0]))
         self.toolbar = bar
         self.undo_button = bar.undo_button
         self.redo_button = bar.redo_button
@@ -1047,6 +1020,7 @@ class ReaderScreen(QWidget):
         view.set_line_spacing(COMPACT_LEADING if compact else LEADING)
         view.set_tag_mode(TagMode(prefs.get(store.PAGE_TAGS).value))
         view.escape_leaves_rows = prefs.get(store.ESCAPE_LEAVES_ROWS)
+        self._repo.retention = store.retention(prefs)  # version pruning (task 6.15)
 
     @Slot(str)
     def _on_setting(self, key: str) -> None:
@@ -1059,6 +1033,14 @@ class ReaderScreen(QWidget):
         self._apply_view_settings()
         if key == store.PDF_DRAG_PAN.key:
             self.pdf_pane.area.set_drag_pan(self._prefs.get(store.PDF_DRAG_PAN))
+        if key == store.SHOW_BREADCRUMB.key:
+            self._show_hoist()
+        if key == store.HOIST_SEARCH.key:
+            self.refresh_search()
+        if key == store.OUTLINE_DEPTH.key:
+            self._show_outline()
+        if key in (store.BLANK_LENGTH.key, store.STUDY_TYPOS.key):
+            self._apply_study_settings()
         if key == store.DRAG_HANDLES.key and self._editor is not None:
             self.note_view.set_editing(True, handles=self._prefs.get(store.DRAG_HANDLES))
 
@@ -1316,6 +1298,17 @@ class ReaderScreen(QWidget):
         first at or after it; with ``jump``, it is also brought into view."""
         shown = branch_forest(self._forest, self.note_view.hoist)
         skip = self.studying  # study mode: hidden text is no match (task 6.17)
+        if (
+            shown is not self._forest
+            and self.query
+            and self._prefs.get(store.HOIST_SEARCH) is HoistSearch.WHOLE
+            and len(find_matches(self._forest, self.query, skip_hidden=skip))
+            > len(find_matches(shown, self.query, skip_hidden=skip))
+            # Search in focus mode: Whole note (task 6.15). Matches outside the branch
+            # leave focus mode, and the search goes on in the whole note.
+            and self.hoist(None)
+        ):
+            shown = self._forest
         matches = find_matches(shown, self.query, skip_hidden=skip) if self._note else []
         # Hoisted, search stays in the branch; the count says what is outside (6.2).
         self._outside = (
@@ -2377,7 +2370,8 @@ class ReaderScreen(QWidget):
     def _show_hoist(self) -> None:
         root = self.note_view.hoist
         note = self._note
-        if root is None or note is None or self._viewing is not None:
+        shown = self._prefs.get(store.SHOW_BREADCRUMB)  # task 6.15
+        if root is None or note is None or self._viewing is not None or not shown:
             self.hoist_bar.set_path("", [])
             return
         title = self._editor.title if self._editor is not None else note.title
@@ -2440,7 +2434,8 @@ class ReaderScreen(QWidget):
         not). Kept up to date while the sidebar is collapsed, to show as it opens."""
         if not self.is_outline_open() or self._note is None:
             return
-        self.outline.set_sections(sections(self.note_view.forest))
+        depth = self._prefs.get(store.OUTLINE_DEPTH).headings  # task 6.15
+        self.outline.set_sections(limit_depth(sections(self.note_view.forest), depth))
         self._in_view_timer.start()
 
     @Slot()
@@ -2451,6 +2446,10 @@ class ReaderScreen(QWidget):
             return
         row = self.note_view.row_at_top()
         found = section_at(self.note_view.forest, row.node_id) if row is not None else None
+        if found is not None and self.outline.item(found) is None:
+            # Deeper than the Outline depth setting lists: its nearest listed section.
+            path = path_to(self.note_view.forest, found)
+            found = next((n.id for n in reversed(path) if self.outline.item(n.id)), None)
         self.outline.set_in_view(found)
 
     @Slot(int)
@@ -2538,12 +2537,29 @@ class ReaderScreen(QWidget):
             self._show_study()
             return False
         if on != self.studying:
-            self.note_view.set_study(StudySession() if on else None)
+            self.note_view.set_study(self._new_study_session() if on else None)
             self.refresh_search()
         self._show_study()
         if not on or not self._focus_first_blank():
             self._focus_note()
         return True
+
+    def _new_study_session(self) -> StudySession:
+        prefs = self._prefs
+        return StudySession(
+            typos=prefs.get(store.STUDY_TYPOS),
+            answer_length=prefs.get(store.BLANK_LENGTH) is BlankLength.ANSWER,
+        )
+
+    def _apply_study_settings(self) -> None:
+        """Blank length and Accept one typo changed in Settings: a study session on now
+        follows them (its attempts kept)."""
+        session = self.note_view.study
+        if session is None:
+            return
+        fresh = self._new_study_session()
+        session.typos, session.answer_length = fresh.typos, fresh.answer_length
+        self.note_view.repaint_study()
 
     def _focus_first_blank(self) -> bool:
         key = self.note_view.first_covered_blank()
@@ -2792,7 +2808,7 @@ class ReaderScreen(QWidget):
         """Not for an old version, a blank note or a PDF that failed, nor with the setting
         off (each side then keeps its own place)."""
         return (
-            self._state.sync_views()
+            self._prefs.get(store.SYNC_VIEWS)
             and self._note is not None
             and self._viewing is None
             and self.pdf_usable()

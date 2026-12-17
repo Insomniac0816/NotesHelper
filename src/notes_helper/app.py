@@ -157,6 +157,7 @@ def run(argv: Sequence[str] | None = None) -> int:
             window.apply_app_settings()
             set_fallback_icon(window)  # before it shows: the taskbar reads it then
             window.show()
+            window.prepare_settings()  # ready before it is opened
             instance.activated.connect(lambda: bring_to_front(window))
             if restored is not None:
                 window.show_restore_result(restored)

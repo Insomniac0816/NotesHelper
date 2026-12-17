@@ -22,6 +22,7 @@ from notes_helper.core.study import (
     Result,
     StudySession,
     answer_matches,
+    blank_width,
     blanks,
     count_text,
     cover_text,
@@ -278,3 +279,25 @@ def test_search_skips_hidden_text_only_in_study_mode() -> None:
     assert find_matches(forest, "cache", skip_hidden=True) == [Match(1, 28, 5)]
     assert find_matches(forest, "he cac", skip_hidden=True) == []  # touches the blank
     assert find_matches(forest, "sits", skip_hidden=True) == [Match(1, 10, 4)]
+
+
+# Settings (task 6.15)
+
+
+def test_the_typo_allowance_can_be_turned_off() -> None:
+    assert answer_matches("lookasde", "lookaside")
+    assert not answer_matches("lookasde", "lookaside", typos=False)
+    assert answer_matches(" Lookaside. ", "lookaside", typos=False)  # still forgiving
+    session = StudySession(typos=False)
+    assert not session.check((1, 0), "lookasde", "lookaside")
+
+
+def test_blanks_can_be_as_long_as_their_answers() -> None:
+    spans = [Blank(4, 9, Y), Blank(24, 27, G)]
+    shown = display(TEXT, spans, [COVERED, COVERED], answer_length=True)
+    first, second = shown.cover(0), shown.cover(1)
+    assert first is not None and first.end - first.start == len("cache")
+    assert second is not None and second.end - second.start == len("CPU")
+    assert "cache" not in shown.text
+    assert blank_width("cache", answer_length=False) == BLANK_WIDTH
+    assert blank_width("", answer_length=True) == 1  # room for the cursor

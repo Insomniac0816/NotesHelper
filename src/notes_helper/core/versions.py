@@ -10,6 +10,11 @@ import, at each Save and at each restore; autosaved drafts are not versions. Pru
   a week: the pattern above holds for the unnamed ones on their own.
 
 Days and weeks are counted in UTC, as the times are stored.
+
+Settings (task 6.15) change two things, held in ``Retention``: how many days every version
+is kept (1, 7 or 30; the daily part still reaches ``DAILY_DAYS``), and an optional cap on
+a note's unnamed versions: past it the oldest kept ones go. Named versions never count
+toward the cap and are never pruned.
 """
 
 from __future__ import annotations
@@ -21,6 +26,8 @@ from typing import Final
 
 RECENT_DAYS: Final = 7
 DAILY_DAYS: Final = 30
+RECENT_DAY_CHOICES: Final = (1, 7, 30)  # the "Keep every version for" setting
+MOST_CHOICES: Final = (20, 50, 100)  # the "Most versions per note" setting; 0: no limit
 TIME_FORMAT: Final = "%Y-%m-%dT%H:%M:%SZ"  # how ``created_at`` is stored
 
 
@@ -57,18 +64,37 @@ class NoteVersion:
         return None if self.restored_from_at is None else parse_time(self.restored_from_at)
 
 
-def versions_to_keep(versions: Iterable[NoteVersion], now: datetime) -> set[int]:
+@dataclass(frozen=True)
+class Retention:
+    """What pruning keeps: every version for ``recent_days`` days, and at most ``most``
+    unnamed versions of a note (0: no limit)."""
+
+    recent_days: int = RECENT_DAYS
+    most: int = 0
+
+
+def versions_to_keep(
+    versions: Iterable[NoteVersion], now: datetime, retention: Retention | None = None
+) -> set[int]:
     """The ids of the versions pruning keeps, as of ``now`` (aware)."""
+    rules = retention or Retention()
+    recent = timedelta(days=max(rules.recent_days, 0))
+    daily = max(timedelta(days=DAILY_DAYS), recent)
     keep: set[int] = set()
+    unnamed: list[int] = []  # kept, newest first
     buckets: set[tuple[object, ...]] = set()
     # Newest first, so the first version met in a day or week is the one kept.
     for version in sorted(versions, key=lambda v: (v.created_at, v.id), reverse=True):
         created = version.created
         age = now - created
-        if version.name or age < timedelta(days=RECENT_DAYS):
+        if version.name:
             keep.add(version.id)
             continue
-        if age < timedelta(days=DAILY_DAYS):
+        if age < recent:
+            keep.add(version.id)
+            unnamed.append(version.id)
+            continue
+        if age < daily:
             bucket: tuple[object, ...] = ("day", created.date())
         else:
             year, week, _ = created.isocalendar()
@@ -76,4 +102,7 @@ def versions_to_keep(versions: Iterable[NoteVersion], now: datetime) -> set[int]
         if bucket not in buckets:
             buckets.add(bucket)
             keep.add(version.id)
+            unnamed.append(version.id)
+    if rules.most > 0:
+        keep -= set(unnamed[rules.most :])
     return keep

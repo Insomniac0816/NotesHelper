@@ -21,6 +21,11 @@ Task 6.9 added Insert table (Ctrl+Shift+T).
 Task 6.5 added Copy rows, Cut rows and Paste (Ctrl+C, Ctrl+X, Ctrl+V on selected rows;
 Paste took over Paste a picture) and Row menu (Ctrl+Shift+F10, for while typing).
 
+Task 6.15 put in the keys v1.1 tasks had bound on their own: Focus mode and Step out
+(Alt+Right, Alt+Left, 6.2), Outline (Ctrl+Shift+O, 6.3), Highlight (Ctrl+Shift+H, 6.16) and
+the quick insert keys (Ctrl+Alt+1 to 5, 6.6), so each is on the Shortcuts card and can be
+recorded. ``default_clashes()`` checks that no two actions share a key.
+
 Keys are written in Qt's portable form: "Ctrl" means Cmd on macOS. ``key_caps()`` gives the
 caps to show, with the platform's own names (Ctrl on Windows, ⌘ on macOS).
 
@@ -45,6 +50,9 @@ from typing import Final
 from PySide6.QtCore import QKeyCombination, QObject, Qt
 from PySide6.QtGui import QKeyEvent, QKeySequence, QShortcut
 from PySide6.QtWidgets import QApplication, QWidget
+
+from notes_helper.core.model import NodeType
+from notes_helper.core.toolbar import INSERT_KEYS
 
 
 class Group(StrEnum):
@@ -233,6 +241,27 @@ SHORTCUTS: Final[tuple[Shortcut, ...]] = (
         ("Ctrl+PgDown",),
     ),
     Shortcut(
+        "hoist",
+        Group.READING,
+        "Focus mode",
+        "Show only the row you are on and what is under it.",
+        ("Alt+Right",),
+    ),
+    Shortcut(
+        "step_out",
+        Group.READING,
+        "Step out of focus mode",
+        "Show one level more, up to the whole note.",
+        ("Alt+Left",),
+    ),
+    Shortcut(
+        "outline",
+        Group.READING,
+        "Outline",
+        "Show the note's chapters and headings in the sidebar and go to them; again to hide them.",
+        ("Ctrl+Shift+O",),
+    ),
+    Shortcut(
         "edit",
         Group.EDITING,
         "Edit this note",
@@ -399,12 +428,38 @@ SHORTCUTS: Final[tuple[Shortcut, ...]] = (
         "Choose a new parent for the selected blocks.",
         ("Ctrl+Shift+M",),
     ),
+    *(
+        Shortcut(
+            f"insert_{node_type.value}",
+            Group.EDITING,
+            f"Insert {label}",
+            f"Insert {'an' if label[0] in 'aeiou' else 'a'} {label} after the selected row.",
+            (keys_,),
+        )
+        for node_type, label, keys_ in (
+            (t, t.value, INSERT_KEYS[t])
+            for t in (
+                NodeType.CHAPTER,
+                NodeType.HEADING,
+                NodeType.BLOCK,
+                NodeType.LINE,
+                NodeType.IMAGE,
+            )
+        )
+    ),
     Shortcut(
         "insert_table",
         Group.EDITING,
         "Insert table",
         "Insert a table after the selected row.",
         ("Ctrl+Shift+T",),
+    ),
+    Shortcut(
+        "highlight",
+        Group.EDITING,
+        "Highlight",
+        "Highlight the selected text in the last colour used; again to take it off.",
+        ("Ctrl+Shift+H",),
     ),
 )
 
@@ -609,6 +664,28 @@ def bind(
     shortcut_.activatedAmbiguously.connect(run)
     shortcut_.setObjectName(f"shortcut_{name}")
     return shortcut_
+
+
+def insert_name(node_type: NodeType) -> str:
+    """The shortcut that inserts a ``node_type`` row (task 6.6)."""
+    return f"insert_{node_type.value}"
+
+
+def default_clashes() -> list[tuple[str, str, str]]:
+    """Pairs of recordable actions whose own keys are the same, as (keys, name, name).
+    Empty: the table is clash-free. Widget keys are left out: they work only inside their
+    own widget (Enter in the search field, on a row or while typing), so they may share."""
+    seen: dict[str, str] = {}
+    found: list[tuple[str, str, str]] = []
+    for item in SHORTCUTS:
+        if item.widget:
+            continue
+        for text in item.keys:
+            canonical = QKeySequence(text).toString(PORTABLE)
+            other = seen.setdefault(canonical, item.name)
+            if other != item.name:
+                found.append((canonical, other, item.name))
+    return found
 
 
 def bound_names(root: QObject) -> set[str]:

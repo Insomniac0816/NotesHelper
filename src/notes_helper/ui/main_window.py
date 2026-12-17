@@ -6,7 +6,7 @@ from dataclasses import dataclass
 from functools import partial
 from pathlib import Path
 
-from PySide6.QtCore import QPoint, Qt, Signal, Slot
+from PySide6.QtCore import QPoint, Qt, QTimer, Signal, Slot
 from PySide6.QtGui import QCloseEvent, QDragEnterEvent, QDropEvent, QGuiApplication, QShowEvent
 from PySide6.QtWidgets import (
     QApplication,
@@ -64,6 +64,11 @@ class ReturnPlace:
     notebook_id: int | None = None
     note_id: int | None = None
     settings: ReturnPlace | None = None
+
+
+SETTINGS_PREPARE_DELAY_MS = 1500
+"""After start, wait this long before building Settings in the background: the first
+screen gets drawn and the first clicks answered first."""
 
 
 class MainWindow(QMainWindow):
@@ -125,6 +130,7 @@ class MainWindow(QMainWindow):
         self._rail: SideRail | None = None
         self._reader: ReaderScreen | None = None
         self._settings_page: SettingsScreen | None = None
+        self._prepare_timer: QTimer | None = None
         self.backups: BackupManager | None = None
         settings = notebooks_screen.settings if notebooks_screen is not None else None
         self._prefs = prefs if prefs is not None else AppSettings(settings, self)
@@ -230,8 +236,14 @@ class MainWindow(QMainWindow):
 
     @property
     def settings_screen(self) -> SettingsScreen | None:
-        """The Settings screen, built the first time it is asked for: most visits to the
-        app never open it, and it holds many widgets."""
+        """The Settings screen. ``prepare_settings`` builds it while the app is idle; asked
+        for before that is done, it is built (or finished) now."""
+        page = self._make_settings(build_now=True)
+        if page is not None:
+            page.finish_building()
+        return page
+
+    def _make_settings(self, *, build_now: bool) -> SettingsScreen | None:
         notebooks = self._notebooks
         if self._settings_page is None and notebooks is not None and self._rail is not None:
             self._settings_page = SettingsScreen(
@@ -240,10 +252,56 @@ class MainWindow(QMainWindow):
                 notebooks.repo,
                 wallpapers=self._gallery,
                 backups=self.backups,
+                build_now=build_now,
             )
             self._settings_page.close_requested.connect(self.leave_settings)
             self._stack.addWidget(self._settings_page)
         return self._settings_page
+
+    def prepare_settings(self, delay_ms: int = SETTINGS_PREPARE_DELAY_MS) -> None:
+        """Build Settings in the background once the app has started, one category per
+        idle moment, so opening it does not wait (it holds over a thousand widgets).
+        Each step is short, and input is handled between steps."""
+        if self._prepare_timer is not None:
+            return
+        timer = QTimer(self)
+        timer.setInterval(0)  # runs when the event queue is empty
+        timer.timeout.connect(self._prepare_settings_step)
+        self._prepare_timer = timer
+        QTimer.singleShot(delay_ms, timer.start)
+
+    @Slot()
+    def _prepare_settings_step(self) -> None:
+        page = self._settings_page
+        if page is None:
+            page = self._make_settings(build_now=False)
+            if page is None:
+                self._stop_preparing()
+            return
+        if not page.build_next():
+            self._stop_preparing()
+            if self._stack.currentWidget() is not page:
+                self._show_hidden(page)
+
+    def _show_hidden(self, page: QWidget) -> None:
+        """Show ``page`` once where nobody sees it: the first show of a page lays out and
+        styles every widget, and is the slow part of opening it. Painting waits meanwhile,
+        so the screen in front does not flicker, and the focus stays where it is."""
+        focus = QApplication.focusWidget()
+        self.setUpdatesEnabled(False)
+        try:
+            page.resize(self._stack.size())
+            page.show()
+            QApplication.sendPostedEvents()  # the layout requests that the show posted
+            page.hide()
+        finally:
+            self.setUpdatesEnabled(True)
+        if focus is not None and QApplication.focusWidget() is not focus:
+            focus.setFocus(Qt.FocusReason.OtherFocusReason)
+
+    def _stop_preparing(self) -> None:
+        if self._prepare_timer is not None:
+            self._prepare_timer.stop()
 
     @property
     def prefs(self) -> AppSettings:

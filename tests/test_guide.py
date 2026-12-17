@@ -51,7 +51,13 @@ def test_the_guide_shows_only_shortcuts_of_the_table() -> None:
 
 
 def test_the_guide_has_the_groups_of_the_task() -> None:
-    assert [g.title for g in EDITING_GUIDE] == ["Typing", "Selecting", "Structure", "Saving"]
+    assert [g.title for g in EDITING_GUIDE] == [
+        "Typing",
+        "Selecting",
+        "Structure",
+        "Formatting",  # task 6.15: the v1.1 formatting, highlight and insert keys
+        "Saving",
+    ]
     selecting = next(g for g in EDITING_GUIDE if g.title == "Selecting")
     assert {r.mouse for r in selecting.rows} >= {"Click", "Shift+Click", "Ctrl+Click"}
     structure = " ".join(r.text for g in EDITING_GUIDE for r in g.rows if g.title == "Structure")
@@ -92,9 +98,14 @@ def test_the_notebook_covers_every_topic() -> None:
         "Review and restore",
         "Write a blank note",
         "Read and search",
+        "Focus mode and outline",
         EDITING_TITLE,
         "Remove line vs Drop block",
         "Move under",
+        "Formatting and tables",
+        "Study mode",
+        "Original PDF",
+        "Version history",
         "Export and backup",
     ]
     for note in guide_notes(_keys, _caps):
