@@ -17,6 +17,8 @@ homepage (the Notebooks screen) and the notebook space (the reader and edit mode
   first frame with Play animations off (``PlaybackGate``).
 - ``WallpaperPreview`` is the thumbnail on the Settings screen; ``ChooseWallpaperPopup``
   is the Choose... pop-up, the Change cover pop-up with the wallpaper gallery.
+  ``ChooseWallpaperSetPopup`` is the same pop-up with a tick on each picture, for the
+  set the Home wallpaper rotates through (task 7.5).
 """
 
 from __future__ import annotations
@@ -30,7 +32,7 @@ from PySide6.QtCore import QEvent, QObject, QRectF, QSize, Qt
 from PySide6.QtGui import QColor, QPainter, QPaintEvent
 from PySide6.QtWidgets import QWidget
 
-from notes_helper.core.model import CoverImage
+from notes_helper.core.model import CENTRE, CoverImage
 from notes_helper.db.files import WALLPAPERS_DIR
 from notes_helper.ui.animation import CoverArt, Focus, PlaybackGate, paint_rounded
 from notes_helper.ui.library.cover_dialog import PicturePopup, PopupTexts
@@ -319,8 +321,104 @@ class ChooseWallpaperPopup(PicturePopup):
         self.place = place
 
 
+SET_TEXTS: Final = PopupTexts(
+    title="Choose pictures to rotate",
+    none_label="Untick all",
+    none_tip="Take every picture out of the set",
+    choose_title="Choose a wallpaper picture",
+    remove_title="Remove this wallpaper?",
+    remove_message=(
+        "It is taken out of the gallery and the set. A place that uses it goes back to "
+        "no wallpaper."
+    ),
+)
+FEW_PICTURES_TEXT: Final = (
+    "Tick two or more pictures. With fewer, the homepage shows its one picture, as Default does."
+)
+
+
+def set_count_text(count: int) -> str:
+    if count < 2:
+        return FEW_PICTURES_TEXT
+    return f"{count} pictures ticked. The homepage takes turns with them."
+
+
+class ChooseWallpaperSetPopup(PicturePopup):
+    """Tick the gallery pictures the Home wallpaper rotates through. A click, Enter or
+    Space on a picture ticks or unticks it; an uploaded picture is ticked. ``chosen`` is
+    the result once accepted, in gallery order. A rotating picture shows its centre, so
+    there is no position to choose."""
+
+    _chosen: tuple[str, ...] = ()
+
+    def __init__(
+        self,
+        gallery: WallpaperGallery,
+        chosen: tuple[str, ...],
+        window: QSize,
+        parent: QWidget | None = None,
+    ) -> None:
+        super().__init__(
+            "",
+            gallery,
+            None,
+            CENTRE,
+            parent,
+            texts=SET_TEXTS,
+            preview_size=window_shape(window),
+        )
+        self.setObjectName("chooseWallpaperSetPopup")
+        self.subtitle_label.setWordWrap(True)
+        self.no_cover_button.clicked.disconnect()
+        self.no_cover_button.clicked.connect(self.untick_all)
+        self._chosen = tuple(name for name in chosen if self.tile(name) is not None)
+        self._show_ticks()
+
+    @property
+    def chosen(self) -> tuple[str, ...]:
+        return tuple(t.file_name for t in self.tiles if t.file_name in self._chosen)
+
+    def pick(self, cover: str | None) -> None:
+        """Tick ``cover`` (an uploaded picture). None changes nothing: the base pop-up
+        calls it after rebuilding the grid."""
+        if cover is not None and cover not in self._chosen:
+            self._chosen = (*self._chosen, cover)
+        self._show_ticks()
+
+    def tile_clicked(self, file_name: str) -> None:
+        if file_name in self._chosen:
+            self._chosen = tuple(name for name in self._chosen if name != file_name)
+        else:
+            self._chosen = (*self._chosen, file_name)
+        self._show_ticks()
+
+    def untick_all(self) -> None:
+        self._chosen = ()
+        self._show_ticks()
+
+    def remove(self, file_name: str) -> None:
+        self._chosen = tuple(name for name in self._chosen if name != file_name)
+        super().remove(file_name)
+
+    def _show_ticks(self) -> None:
+        self._chosen = tuple(name for name in self._chosen if self.tile(name) is not None)
+        for tile in self.tiles:
+            tile.ticks = True
+            tile.setChecked(tile.file_name in self._chosen)
+            tile.update()
+        self.no_cover_button.setChecked(not self._chosen)
+        self.position_panel.hide()
+        self.position_view.set_picture(None, None, CENTRE)
+        self.subtitle_label.setText(set_count_text(len(self._chosen)))
+
+    def initial_focus(self) -> QWidget:
+        ticked = next((t for t in self.tiles if t.file_name in self._chosen), None)
+        return ticked or self.choose_button
+
+
 __all__ = [
     "ChooseWallpaperPopup",
+    "ChooseWallpaperSetPopup",
     "CoverImageError",
     "Focus",
     "WallpaperGallery",

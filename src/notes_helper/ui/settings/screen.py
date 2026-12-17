@@ -94,8 +94,10 @@ from notes_helper.ui.settings.store import AppSettings, Place, Setting
 from notes_helper.ui.settings.wallpaper import (
     PLACE_NAMES,
     ChooseWallpaperPopup,
+    ChooseWallpaperSetPopup,
     WallpaperGallery,
     WallpaperPreview,
+    set_count_text,
 )
 from notes_helper.ui.shortcuts import SHORTCUTS, Group, shown_forms
 from notes_helper.ui.theme import current_tokens
@@ -107,6 +109,12 @@ BACK_TO_NOTE: Final = "Back to your note"
 BACK_TO_NOTEBOOKS: Final = "Back to Notebooks"
 BACK_TO_IMPORT: Final = "Back to Import"
 TEXT_SIZES: Final = (12, 13, 14, 15, 16, 17, 18, 20, 22, 24)
+SPEED_LABELS: Final = {30: "30 seconds", 60: "1 minute", 300: "5 minutes", 900: "15 minutes"}
+ROTATION_TEXT: Final = (
+    "Default shows one picture. Cycle shows the next picture of a set each time the "
+    "Notebooks screen opens; Slideshow changes it while the screen is open."
+)
+SPEED_TEXT: Final = "Time before the next picture."
 RESET_TITLE: Final = "Reset every setting?"
 RESET_MESSAGE: Final = (
     "Every setting goes back to how it was when the app was new, and both wallpapers are "
@@ -255,6 +263,9 @@ class SettingsScreen(QWidget):
         self.controls: dict[str, QWidget] = {}  # by setting key, for tests
         self.previews: dict[Place, WallpaperPreview] = {}
         self.choose_buttons: dict[Place, QPushButton] = {}
+        self.home_set_button: QPushButton | None = None
+        self.home_set_row: SettingRow | None = None
+        self.home_speed_row: SettingRow | None = None
         self.sliders: dict[tuple[Place, str], QSlider] = {}
         self.percent_fields: dict[tuple[Place, str], PercentField] = {}
         self.recorders: dict[str, ShortcutRecorder] = {}
@@ -717,7 +728,10 @@ class SettingsScreen(QWidget):
         intro.setWordWrap(True)
         layout.addWidget(intro)
         descriptions = {
-            Place.HOME: "Behind the Notebooks screen.",
+            Place.HOME: (
+                "Behind the Notebooks screen. Cycle and Slideshow show it while their set "
+                "has fewer than two pictures."
+            ),
             Place.NOTEBOOK: "Inside a notebook: its notes, the reader and edit mode.",
         }
         for place in Place:
@@ -737,6 +751,8 @@ class SettingsScreen(QWidget):
             self.previews[place] = preview
             self.choose_buttons[place] = choose
             self._row(section, "image", "Picture", descriptions[place], holder)
+            if place is Place.HOME:
+                self._build_rotation(section)
             keys = store.WALLPAPER[place]
             self._row(
                 section,
@@ -753,6 +769,76 @@ class SettingsScreen(QWidget):
                 self._slider(place, "dim", keys.dim, store.MAX_DIM),
             )
             self._refreshers.append(partial(self._show_preview, place))
+
+    def _build_rotation(self, section: SettingsSection) -> None:
+        """Task 7.5: the Home wallpaper's mode, the set of pictures for Cycle and
+        Slideshow, and the Slideshow's speed. The set and speed rows show only when they
+        count."""
+        self._row(
+            section,
+            "history",
+            "Rotation",
+            ROTATION_TEXT,
+            self._segmented(
+                store.HOME_ROTATION,
+                [
+                    (store.Rotation.DEFAULT, "Default"),
+                    (store.Rotation.CYCLE, "Cycle"),
+                    (store.Rotation.SLIDESHOW, "Slideshow"),
+                ],
+                "Homepage wallpaper rotation",
+            ),
+        )
+        button = QPushButton("Choose...")
+        button.setObjectName("chooseWallpaperSet")
+        button.setAccessibleName("Choose the pictures to rotate")
+        button.clicked.connect(self.choose_home_set)
+        self.home_set_button = button
+        self.home_set_row = self._row(section, "image", "Pictures", "", button)
+        self.home_speed_row = self._row(
+            section,
+            "clock",
+            "Speed",
+            SPEED_TEXT,
+            self._combo(
+                store.HOME_SPEED,
+                [(seconds, SPEED_LABELS[seconds]) for seconds in store.SLIDESHOW_SPEEDS],
+                "Slideshow speed",
+            ),
+        )
+        self._refreshers.append(self._show_rotation)
+
+    def _show_rotation(self) -> None:
+        mode = self._prefs.get(store.HOME_ROTATION)
+        count = len(self._home_pictures())
+        if self.home_set_row is not None:
+            self.home_set_row.setVisible(mode is not store.Rotation.DEFAULT)
+            self._set_description(self.home_set_row, set_count_text(count), warning=count < 2)
+        if self.home_speed_row is not None:
+            self.home_speed_row.setVisible(mode is store.Rotation.SLIDESHOW)
+
+    def _home_pictures(self) -> tuple[str, ...]:
+        """The Home set's pictures still in the gallery."""
+        return tuple(n for n in self._prefs.home_set() if self._wallpapers.path(n).is_file())
+
+    def _drop_removed_pictures(self) -> None:
+        """A picture taken out of the gallery leaves the Home set too."""
+        kept = self._home_pictures()
+        if kept != self._prefs.home_set():
+            self._prefs.set_home_set(kept)
+        self.refresh()
+
+    def choose_home_set(self) -> ChooseWallpaperSetPopup | None:
+        """Open the pop-up that ticks the pictures to rotate; Save keeps the set."""
+        if popup_open(self):
+            return None
+        window = self.window().size() if self.window() is not self else QSize(1280, 800)
+        popup = ChooseWallpaperSetPopup(self._wallpapers, self._prefs.home_set(), window)
+        popup.accepted.connect(lambda: self._prefs.set_home_set(popup.chosen))
+        popup.accepted.connect(self._drop_removed_pictures)
+        popup.rejected.connect(self._drop_removed_pictures)
+        show_popup(self, popup)
+        return popup
 
     def _slider(self, place: Place, name: str, setting: Setting[int], top: int) -> QWidget:
         title = "Dimness" if name == "dim" else name.capitalize()
@@ -778,6 +864,8 @@ class SettingsScreen(QWidget):
         popup.accepted.connect(
             lambda: self._prefs.set_wallpaper_file(place, popup.picked, popup.focus_point)
         )
+        popup.accepted.connect(self._drop_removed_pictures)
+        popup.rejected.connect(self._drop_removed_pictures)
         show_popup(self, popup)
         return popup
 
@@ -1552,7 +1640,8 @@ class SettingsScreen(QWidget):
         current match."""
         query = self.query.casefold()
         self._unmark()
-        self.matches = [r for r in self._rows if self.is_match(r, query)] if query else []
+        rows = [r for r in self._rows if not r.isHidden()]  # not a row that does not count
+        self.matches = [r for r in rows if self.is_match(r, query)] if query else []
         self.current_match = 0 if self.matches else None
         self._mark()
         self._show_count()

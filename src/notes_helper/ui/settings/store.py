@@ -12,6 +12,7 @@ scroll position, the last export folder) is kept by ``ReaderState`` and is not r
 
 from __future__ import annotations
 
+from collections.abc import Iterable
 from dataclasses import dataclass
 from enum import StrEnum
 from pathlib import Path
@@ -44,6 +45,10 @@ from notes_helper.core.settings_defs import (
     HISTORY_DAYS,
     HISTORY_MOST,
     HOIST_SEARCH,
+    HOME_BAG,
+    HOME_ROTATION,
+    HOME_SET,
+    HOME_SPEED,
     LAST_BACKUP,
     LINE_SPACING,
     LOCAL_PREFIXES,
@@ -66,6 +71,7 @@ from notes_helper.core.settings_defs import (
     SHORTCUT_PREFIX,
     SHOW_BREADCRUMB,
     SIDEBAR_START,
+    SLIDESHOW_SPEEDS,
     STUDY_TYPOS,
     SYNC_VIEWS,
     TEXT_SIZE,
@@ -88,12 +94,15 @@ from notes_helper.core.settings_defs import (
     PageTags,
     Place,
     ReaderWidth,
+    Rotation,
     Schedule,
     Setting,
     SidebarStart,
     Text,
     Theme,
     WallpaperSettings,
+    join_set,
+    split_set,
 )
 from notes_helper.core.versions import Retention
 
@@ -266,6 +275,13 @@ class AppSettings(QObject):
         self.set(keys.focus_y, min(max(float(focus[1]), 0.0), 1.0))
         self.set(keys.file, file or "")
 
+    def home_set(self) -> tuple[str, ...]:
+        """The gallery files the Home wallpaper rotates through (task 7.5), in order."""
+        return split_set(self.get(HOME_SET))
+
+    def set_home_set(self, names: Iterable[str]) -> None:
+        self.set(HOME_SET, join_set(names))
+
     def removed_kept(self) -> frozenset[str]:
         """The import's removal reasons whose cleanup toggle is off: those items stay in
         the note (still flagged, so they can be removed again on the review screen)."""
@@ -312,6 +328,10 @@ __all__ = [
     "HISTORY_DAYS",
     "HISTORY_MOST",
     "HOIST_SEARCH",
+    "HOME_BAG",
+    "HOME_ROTATION",
+    "HOME_SET",
+    "HOME_SPEED",
     "LAST_BACKUP",
     "LINE_SPACING",
     "LOCAL_PREFIXES",
@@ -334,6 +354,7 @@ __all__ = [
     "SHORTCUT_PREFIX",
     "SHOW_BREADCRUMB",
     "SIDEBAR_START",
+    "SLIDESHOW_SPEEDS",
     "STUDY_TYPOS",
     "SYNC_VIEWS",
     "TEXT_SIZE",
@@ -357,6 +378,7 @@ __all__ = [
     "PageTags",
     "Place",
     "ReaderWidth",
+    "Rotation",
     "Schedule",
     "Setting",
     "SidebarStart",

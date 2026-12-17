@@ -8,7 +8,7 @@ A stored value that cannot be read (an old or hand-edited file) counts as the de
 
 from __future__ import annotations
 
-from collections.abc import Callable
+from collections.abc import Callable, Iterable
 from dataclasses import dataclass
 from enum import StrEnum
 from typing import Any, Final
@@ -100,6 +100,14 @@ class Place(StrEnum):
 
     HOME = "home"  # the Notebooks screen
     NOTEBOOK = "notebook"  # inside a notebook: its notes, the reader and edit mode
+
+
+class Rotation(StrEnum):
+    """How the Home wallpaper changes (task 7.5)."""
+
+    DEFAULT = "default"  # the one chosen picture
+    CYCLE = "cycle"  # the next picture of the set each time Home opens
+    SLIDESHOW = "slideshow"  # the next picture every so often while Home is open
 
 
 @dataclass(frozen=True)
@@ -290,6 +298,29 @@ def _wallpaper(place: Place) -> WallpaperSettings:
 
 WALLPAPER: Final = {place: _wallpaper(place) for place in Place}
 
+# Home wallpaper rotation (task 7.5). The set is gallery file names joined by
+# ``SET_SEPARATOR``; with fewer than two of them, Cycle and Slideshow show the one chosen
+# picture, as Default does. The speed is the seconds before the Slideshow's next picture.
+SET_SEPARATOR: Final = "|"
+SLIDESHOW_SPEEDS: Final = (30, 60, 300, 900)
+HOME_ROTATION: Final = Setting("wallpaper/home/mode", Rotation.DEFAULT, EnumOf(Rotation))
+HOME_SET: Final = Setting("wallpaper/home/set", "", _text)
+HOME_SPEED: Final = Setting("wallpaper/home/speed", 60, IntOf(SLIDESHOW_SPEEDS))
+# Not chosen by the student, so Reset to defaults leaves it: the shuffle bag's state
+# (``core.shuffle_bag``), so Cycle goes on where it was after a restart.
+HOME_BAG: Final = Setting("wallpaper/home/bag", "", _text)
+
+
+def split_set(text: str) -> tuple[str, ...]:
+    """The file names in a stored set, in order, each once."""
+    names = (name.strip() for name in text.split(SET_SEPARATOR))
+    return tuple(dict.fromkeys(name for name in names if name))
+
+
+def join_set(names: Iterable[str]) -> str:
+    return SET_SEPARATOR.join(dict.fromkeys(name for name in names if name))
+
+
 # Which removal reasons of the import (``importer.items.RemovedReason``) each cleanup
 # toggle covers. A toggle that is off keeps those items in the note.
 CLEANUP: Final[tuple[tuple[Setting[bool], tuple[str, ...]], ...]] = (
@@ -335,6 +366,9 @@ ALL_SETTINGS: Final[tuple[Setting[Any], ...]] = (
     BACKUP_FOLDER,
     BACKUP_KEEP,
     *(setting for keys in WALLPAPER.values() for setting in keys.all()),
+    HOME_ROTATION,
+    HOME_SET,
+    HOME_SPEED,
 )
 
 SHORTCUT_PREFIX: Final = "shortcuts/"

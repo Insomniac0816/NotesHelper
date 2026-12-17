@@ -7,15 +7,19 @@
 - ``PlaybackGate`` decides when an animation may run: only while the app is in front, its
   window is not minimised, the widget showing it is on screen and wants to play, and the
   Play animations switch is on. Otherwise it pauses on its current frame; with the switch
-  off it shows the first frame.
+  off it shows the first frame. It also runs anything else that plays (a ``Playable``),
+  such as the Home wallpaper's slideshow clock (task 7.5), which need not follow the
+  switch.
 - ``animations_enabled()`` / ``set_animations_enabled()``: the Play animations switch. Task
   5.2 adds the setting that sets it.
 """
 
 from __future__ import annotations
 
+import weakref
 from collections.abc import Callable
 from pathlib import Path
+from typing import Protocol
 
 from PySide6.QtCore import QEvent, QObject, QRect, QRectF, QSize, QSizeF, Qt, Signal, Slot
 from PySide6.QtGui import (
@@ -28,6 +32,7 @@ from PySide6.QtGui import (
     QPixmap,
 )
 from PySide6.QtWidgets import QWidget
+from shiboken6 import isValid
 
 from notes_helper.core.model import CENTRE
 
@@ -213,25 +218,41 @@ def app_in_front() -> bool:
     return app.applicationState() == Qt.ApplicationState.ApplicationActive
 
 
+class Playable(Protocol):
+    """What a ``PlaybackGate`` runs: a ``CoverArt``, or a clock."""
+
+    @property
+    def animated(self) -> bool: ...
+
+    def set_running(self, running: bool) -> None: ...
+
+    def show_first_frame(self) -> None: ...
+
+
 class PlaybackGate(QObject):
-    """Runs a ``CoverArt`` animation only while ``widget`` is on screen and may play.
+    """Runs a ``CoverArt`` animation (or another ``Playable``) only while ``widget`` is on
+    screen and may play.
 
     Call ``refresh()`` when the widget may have scrolled out of view or back; showing,
     hiding, minimising, the app going to the background and the Play animations switch are
-    watched here.
+    watched here. With ``follows_switch`` False the switch makes no difference.
     """
 
     def __init__(
         self,
         widget: QWidget,
-        art: CoverArt,
+        art: Playable,
         wants: Callable[[], bool] = lambda: True,
+        *,
+        follows_switch: bool = True,
     ) -> None:
         super().__init__(widget)
         self._widget = widget
         self._art = art
         self._wants = wants
-        self._window: QWidget | None = None
+        self._follows_switch = follows_switch
+        # Weak: the app-wide signals below keep the gate alive after its window is gone.
+        self._window: weakref.ref[QWidget] | None = None
         widget.installEventFilter(self)
         app = QGuiApplication.instance()
         assert isinstance(app, QGuiApplication)
@@ -243,7 +264,7 @@ class PlaybackGate(QObject):
         window = widget.window()
         return (
             self._art.animated
-            and animations_enabled()
+            and (animations_enabled() or not self._follows_switch)
             and self._wants()
             and app_in_front()
             and widget.isVisible()
@@ -254,7 +275,7 @@ class PlaybackGate(QObject):
     @Slot()
     def refresh(self) -> None:
         self._watch_window()
-        if not animations_enabled():
+        if self._follows_switch and not animations_enabled():
             self._art.show_first_frame()
             return
         self._art.set_running(self.should_play())
@@ -265,11 +286,12 @@ class PlaybackGate(QObject):
 
     def _watch_window(self) -> None:
         window = self._widget.window()
-        if window is self._window or window is self._widget:
+        old = self._window() if self._window is not None else None
+        if window is old or window is self._widget:
             return
-        if self._window is not None:
-            self._window.removeEventFilter(self)
-        self._window = window
+        if old is not None and isValid(old):
+            old.removeEventFilter(self)
+        self._window = weakref.ref(window)
         window.installEventFilter(self)
 
     def eventFilter(self, watched: QObject, event: QEvent) -> bool:

@@ -22,7 +22,7 @@ Git history.
 - [ ] 7.2 Equation fixtures and sub/superscripts.
 - [ ] 7.3 Display equations and equation pictures.
 - [x] 7.4 Settings and theme out of Qt.
-- [ ] 7.5 Home wallpaper rotation.
+- [x] 7.5 Home wallpaper rotation.
 - [ ] 7.6 Theme presets.
 - [ ] 7.7 Appearance shortcut on Home.
 - [ ] 7.8 Interface animations.

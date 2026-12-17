@@ -64,13 +64,17 @@ EMPTY_GALLERY_TEXT: Final = "Pictures you upload appear here, ready for any note
 class CoverTile(QAbstractButton):
     """A gallery picture as a square thumbnail. Checked means picked: it gets an accent
     ring and, if animated, plays. Other animated tiles show their first frame and a "GIF"
-    badge. The small x button removes the picture (Delete does too)."""
+    badge. The small x button removes the picture (Delete does too).
+
+    With ``ticks`` on (a pop-up that picks several, task 7.5), a picked tile also shows a
+    tick in its top left corner."""
 
     remove_requested = Signal(str)
 
     def __init__(self, image: CoverImage, path: Path, parent: QWidget | None = None) -> None:
         super().__init__(parent)
         self.image = image
+        self.ticks = False
         self.setCheckable(True)
         self.setFixedSize(TILE_SIZE, TILE_SIZE)
         self.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
@@ -122,6 +126,18 @@ class CoverTile(QAbstractButton):
             painter.setPen(QPen(ring, 3))
             painter.setBrush(Qt.BrushStyle.NoBrush)
             painter.drawRoundedRect(QRectF(self.rect()).adjusted(1.5, 1.5, -1.5, -1.5), 13, 13)
+        if self.ticks and self.isChecked():
+            self._paint_tick(painter, inner)
+
+    def _paint_tick(self, painter: QPainter, inner: QRect) -> None:
+        tokens = current_tokens()
+        badge = QRect(inner.left() + 6, inner.top() + 6, 24, 24)
+        painter.setPen(Qt.PenStyle.NoPen)
+        painter.setBrush(QColor(tokens.accent))
+        painter.drawEllipse(badge)
+        painter.drawPixmap(
+            badge.adjusted(4, 4, -4, -4), icon("check", tokens.on_accent, 16).pixmap(16, 16)
+        )
 
     def _paint_badge(self, painter: QPainter, inner: QRect) -> None:
         tokens = current_tokens()
@@ -355,6 +371,7 @@ class PicturePopup(Popup):
         subtitle = QLabel(subtitle_text)
         subtitle.setProperty("role", "muted")
         subtitle.setTextFormat(Qt.TextFormat.PlainText)
+        self.subtitle_label = subtitle
 
         upload_icon = QLabel()
         upload_icon.setPixmap(icon("upload", current_tokens().text_muted, 28).pixmap(28, 28))
@@ -500,6 +517,10 @@ class PicturePopup(Popup):
         else:
             self.position_view.set_picture(None, None, CENTRE)
 
+    def tile_clicked(self, file_name: str) -> None:
+        """A click, Enter or Space on a gallery tile."""
+        self.pick(file_name)
+
     @Slot()
     def _on_focus_changed(self) -> None:
         self._focus = self.position_view.focus_point
@@ -512,7 +533,7 @@ class PicturePopup(Popup):
         self._tiles = []
         for image in self._gallery.photos():
             tile = CoverTile(image, self._gallery.path(image.file_name), self._grid_host)
-            tile.clicked.connect(lambda _=False, name=image.file_name: self.pick(name))
+            tile.clicked.connect(lambda _=False, name=image.file_name: self.tile_clicked(name))
             tile.remove_requested.connect(self.ask_remove)
             self._tiles.append(tile)
         self.empty_label.setVisible(not self._tiles)

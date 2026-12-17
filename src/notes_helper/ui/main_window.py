@@ -34,6 +34,7 @@ from notes_helper.ui.overlay import MessagePopup, popup_open, show_popup
 from notes_helper.ui.reader.reader_screen import ReaderScreen
 from notes_helper.ui.settings import store
 from notes_helper.ui.settings.backup import BackupManager
+from notes_helper.ui.settings.rotation import HomeRotation
 from notes_helper.ui.settings.screen import (
     BACK_TO_IMPORT,
     BACK_TO_NOTE,
@@ -138,6 +139,7 @@ class MainWindow(QMainWindow):
         settings = notebooks_screen.settings if notebooks_screen is not None else None
         self._prefs = prefs if prefs is not None else AppSettings(settings, self)
         self._wallpapers: dict[Place, WallpaperLayer] = {}
+        self._rotation: HomeRotation | None = None
         self.setAcceptDrops(import_screen is not None)
         if import_screen is not None and import_screen.prefs is None:
             import_screen.set_prefs(self._prefs)
@@ -199,6 +201,9 @@ class MainWindow(QMainWindow):
             Place.HOME: WallpaperLayer(notebooks),
             Place.NOTEBOOK: WallpaperLayer(page),
         }
+        self._rotation = HomeRotation(self._prefs, self._gallery.folder, notebooks)
+        self._rotation.changed.connect(self._show_wallpapers)
+        self._rotation.opened()  # the app starts on Home
         self._show_wallpapers()
         self._prefs.changed.connect(self._on_setting)
         hints = QGuiApplication.styleHints()
@@ -313,6 +318,10 @@ class MainWindow(QMainWindow):
     def wallpaper_layer(self, place: Place) -> WallpaperLayer | None:
         return self._wallpapers.get(place)
 
+    @property
+    def home_rotation(self) -> HomeRotation | None:
+        return self._rotation
+
     # Settings
 
     def apply_app_settings(self) -> None:
@@ -345,10 +354,14 @@ class MainWindow(QMainWindow):
             if isinstance(app, QApplication):
                 apply_theme(app, tokens_for(Theme.SYSTEM.value))
 
+    @Slot()
     def _show_wallpapers(self) -> None:
         for place, layer in self._wallpapers.items():
             wallpaper = self._prefs.wallpaper(place)
-            path = self._gallery.path(wallpaper.file) if wallpaper.file else None
+            file = wallpaper.file
+            if place is Place.HOME and self._rotation is not None:
+                file, wallpaper = self._rotation.wallpaper()  # task 7.5
+            path = self._gallery.path(file) if file else None
             layer.set_wallpaper(path, wallpaper)
 
     @property
@@ -450,6 +463,8 @@ class MainWindow(QMainWindow):
         """Any way out of Settings (Notebooks on the rail, Help, a dropped PDF): the rail
         stops showing Settings, and there is nothing to go back to any more."""
         self._sync_guide_close()
+        if self._rotation is not None and self._stack.currentWidget() is self._notebooks:
+            self._rotation.opened()
         if self.settings_shown():
             return
         self._settings_return = None
