@@ -8,7 +8,7 @@ from pathlib import Path
 from typing import Any
 
 import pytest
-from PySide6.QtCore import QPoint, QSettings, Qt
+from PySide6.QtCore import QEvent, QObject, QPoint, QSettings, Qt
 from PySide6.QtGui import QKeySequence, QShortcut
 from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QApplication, QComboBox, QWidget
@@ -510,6 +510,34 @@ def test_whats_new_opens_the_changelog_under_version(qtbot: QtBot, app: App) -> 
     assert _focused() is button  # the keyboard stays on the button
     QTest.keyClick(button, Qt.Key.Key_Space)  # and it closes from the keyboard
     assert not screen.changelog_open and not button.isChecked()
+
+
+class _PaintSpy(QObject):
+    """Where a widget is each time it paints, in the screen's coordinates."""
+
+    def __init__(self, widget: QWidget, screen: QWidget) -> None:
+        super().__init__()
+        self.places: list[QPoint] = []
+        self._screen = screen
+        widget.installEventFilter(self)
+
+    def eventFilter(self, watched: QObject, event: QEvent) -> bool:  # noqa: N802 (Qt name)
+        if event.type() == QEvent.Type.Paint and isinstance(watched, QWidget):
+            self.places.append(watched.mapTo(self._screen, QPoint(0, 0)))
+        return False
+
+
+def test_whats_new_opens_without_a_flash(qtbot: QtBot, app: App) -> None:
+    screen = _open(app)
+    screen.show_category("about")
+    panel = screen.version_row.details
+    assert panel is not None
+    spy = _PaintSpy(panel, screen)
+    QTest.mouseClick(screen.changelog_button, Qt.MouseButton.LeftButton)
+    qtbot.wait(50)
+    final = panel.mapTo(screen, QPoint(0, 0))
+    assert spy.places, "the panel was never painted"
+    assert all(place == final for place in spy.places)  # never drawn anywhere else first
 
 
 def test_the_changelog_is_found_by_the_search_and_opens(app: App) -> None:

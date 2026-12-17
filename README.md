@@ -4,7 +4,7 @@ An offline desktop notebook app for students. Import a lecture PDF and get a cle
 tree of notes (chapters, headings, blocks, lines and pictures). Read it, search it, fix it up,
 and export it as Markdown.
 
-**Version 1.0** for Windows; macOS is coming soon. Free and open source
+**Version 1.1** for Windows; macOS is coming soon. Free and open source
 ([MIT License](LICENSE)).
 Everything stays on your computer: no accounts, no internet, no telemetry.
 
@@ -23,10 +23,18 @@ Everything stays on your computer: no accounts, no internet, no telemetry.
 - **Reader** with a sidebar of notes, folding sections and search in the note.
 - **Editor**: type in place, indent and outdent, Move under..., drag to reorder, text size and
   colour, pictures, undo and redo, autosave, then Save or Cancel.
+- **Formatting and tables** (new in 1.1): bold, italic, code and formulas inside a line,
+  highlights in five colours, tables, quick insert keys, and copy, cut and paste of rows.
+- **Focus mode and outline** (new in 1.1): show one part of a note on its own, or jump around
+  with an outline of its chapters and headings.
+- **Study mode** (new in 1.1): hide highlighted words and fill them in to test yourself.
+- **Version history** (new in 1.1): every Save keeps a version you can read or restore, and
+  undo goes back past a Save.
 - **Blank notes**: write a note from scratch, with no PDF.
 - **Exports Markdown** with the pictures in an images folder.
 - **Backups**: back up now or on a schedule, and restore from a backup.
-- Dark, light or system theme, notebook covers and wallpapers, and keys you can change.
+- Dark, light or system theme, notebook covers and wallpapers, the font of your notes, and
+  keys you can change. Settings has a search bar to find any setting.
 
 | Review an import | Read | Edit |
 |---|---|---|
@@ -39,7 +47,7 @@ Download the installer for your computer from the
 
 | Computer | File |
 |----------|------|
-| Windows 10 or 11 (64-bit) | `NotesHelper-1.0.0-windows-x64-setup.exe` |
+| Windows 10 or 11 (64-bit) | `NotesHelper-1.1.0-windows-x64-setup.exe` |
 | Mac with Apple silicon (M1 or later), macOS 14 Sonoma or later | Coming soon |
 | Mac with an Intel processor, macOS 14 Sonoma or later | Coming soon |
 
@@ -47,7 +55,7 @@ The app needs about 100 MB of disk space, plus room for your notes.
 
 ### Windows
 
-1. Run `NotesHelper-1.0.0-windows-x64-setup.exe`.
+1. Run `NotesHelper-1.1.0-windows-x64-setup.exe`.
 2. The app is not signed yet, so Windows may show **"Windows protected your PC"**. Choose
    **More info**, then **Run anyway**.
 3. Follow the installer. By default it installs for you only, with no administrator prompt.
@@ -131,13 +139,18 @@ On a Mac, use ⌘ wherever this README says Ctrl.
 | Ctrl+Shift+M | ⌘⇧M | Move under... (choose a new parent for the selected rows) |
 | Ctrl+Shift+↑ / ↓ | ⌘⇧↑ / ↓ | Move the selected rows up or down |
 | Ctrl+\\ | ⌘\\ | Notes only, Split or PDF only |
+| Alt+→ / Alt+← | ⌥→ / ⌥← | Focus on the selected part / step back out |
+| Ctrl+Shift+O | ⌘⇧O | Show or hide the outline |
+| Ctrl+B, Ctrl+I | ⌘B, ⌘I | Bold, italic (in edit mode) |
+| Ctrl+Shift+H | ⌘⇧H | Highlight (in edit mode) |
+| Ctrl+PgUp / PgDn | ⌘PgUp / PgDn | Previous / next note |
 | Ctrl+, | ⌘, | Open Settings; again to go back |
 | F1 | F1 | Help; in edit mode, the editing guide |
 
 Every shortcut is listed in **Help > Keyboard shortcuts**, and you can change them in
 **Settings > Shortcuts**.
 
-## Not in version 1.0
+## Not in version 1.1
 
 - **Scanned PDFs**: there is no text recognition (OCR), so a PDF without a text layer can't be
   imported.

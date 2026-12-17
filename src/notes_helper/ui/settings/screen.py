@@ -42,7 +42,7 @@ from importlib.metadata import PackageNotFoundError, version
 from pathlib import Path
 from typing import Final
 
-from PySide6.QtCore import QPoint, QSize, Qt, QUrl, Signal, Slot
+from PySide6.QtCore import QEvent, QPoint, QSize, Qt, QUrl, Signal, Slot
 from PySide6.QtGui import (
     QDesktopServices,
     QKeyEvent,
@@ -51,6 +51,7 @@ from PySide6.QtGui import (
     QTextDocumentFragment,
 )
 from PySide6.QtWidgets import (
+    QApplication,
     QComboBox,
     QFileDialog,
     QFrame,
@@ -194,7 +195,7 @@ def app_version() -> str:
     try:
         return version("notes-helper")
     except PackageNotFoundError:
-        return "1.0.0"
+        return "1.1.0"
 
 
 def platform_name() -> str:
@@ -1497,8 +1498,16 @@ class SettingsScreen(QWidget):
 
     @Slot(bool)
     def set_changelog_open(self, open_: bool) -> None:
-        """Open or close the changelog under the Version row."""
-        self.version_row.set_details_open(open_)
+        """Open or close the changelog under the Version row. The page is laid out again
+        before it is painted: drawn at once, the panel would flash where it was last laid out
+        (over the rows above) before it moved to its place."""
+        viewport = self.page_scroll.viewport()
+        viewport.setUpdatesEnabled(False)
+        try:
+            self.version_row.set_details_open(open_)
+            QApplication.sendPostedEvents(None, QEvent.Type.LayoutRequest)
+        finally:
+            viewport.setUpdatesEnabled(True)
         button = self.changelog_button
         if button.isChecked() != open_:
             button.blockSignals(True)
