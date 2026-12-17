@@ -47,7 +47,7 @@ from notes_helper.core import toolbar as choices
 from notes_helper.core.marks import Format
 from notes_helper.core.model import NodeType, Style
 from notes_helper.ui.help.tips import TipBanner
-from notes_helper.ui.shortcuts import tip_keys
+from notes_helper.ui.shortcuts import set_tip, tip_keys, tip_text
 from notes_helper.ui.theme import current_tokens
 from notes_helper.ui.themed import set_icon
 
@@ -481,7 +481,16 @@ class EditToolbar(QFrame):
         self.insert_button = self._dropdown("+ Insert", "Insert")
         self.insert_popover = Popover("Insert", self)
         for node_type, label in choices.INSERT_TYPES:
-            self.insert_popover.add_item(f"+ {label}", self._emitter(self.insert_chosen, node_type))
+            item = self.insert_popover.add_item(
+                f"+ {label}", self._emitter(self.insert_chosen, node_type)
+            )
+            article = "an" if label[0] in "AEIOU" else "a"
+            tip = f"Insert {article} {label.lower()}"
+            insert_keys = choices.INSERT_KEYS.get(node_type)
+            if node_type is NodeType.TABLE:
+                set_tip(item, "insert_table", f"{tip} ({{keys}})")  # follows recorded keys
+            elif insert_keys is not None:
+                item.setToolTip(f"{tip} ({tip_text(insert_keys)})")
         self.insert_popover.closed.connect(self.focus_return)
         self.insert_button.clicked.connect(
             lambda: self.insert_popover.show_under(self.insert_button)

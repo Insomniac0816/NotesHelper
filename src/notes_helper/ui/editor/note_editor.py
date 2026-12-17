@@ -40,7 +40,9 @@ from PySide6.QtCore import QBuffer, QIODevice, QObject, QTimer, Signal, Slot
 from PySide6.QtGui import QImage
 
 from notes_helper.core import clipboard, toolbar
+from notes_helper.core.editing import heading_mark
 from notes_helper.core.history import (
+    ChangeType,
     Command,
     DropBlock,
     EditSession,
@@ -250,6 +252,22 @@ class NoteEditor(QObject):
         # Never the title, even in a chapter.
         self.session.push(SetContent(node_id, text, marks=marks))
         self._show_row(node_id)
+
+    def heading_typed(self, node_id: int) -> None:
+        """ "# " was just typed at the start of the node: it becomes a heading without the
+        mark, as one undo step after the typing, so undo brings the "# " back (task 6.6)."""
+        if node_id not in self.session.tree:
+            return
+        node = self.session.tree[node_id]
+        rest = heading_mark(node.content, node.type)
+        if rest is None:
+            return
+        self.session.history.end_typing()
+        commands: list[Command] = [
+            ChangeType(node_id, NodeType.HEADING),
+            SetContent(node_id, rest),
+        ]
+        self.push_all("Heading", commands, focus=(node_id, 0))
 
     def marks_changed(self, node_id: int, marks: Marks, label: str) -> None:
         """A format key or button over the text selected in the editor: one undo step.

@@ -921,6 +921,17 @@ class ReaderScreen(QWidget):
         outline_key.setContext(Qt.ShortcutContext.WidgetWithChildrenShortcut)
         outline_key.activated.connect(self._outline_key)
         self._shortcuts.append(outline_key)
+        # Quick insert (task 6.6): Ctrl/Cmd+Alt and a digit, like Insert's items.
+        insert_guard = self._key_guard("insert_table")
+        for node_type, insert_keys in toolbar_choices.INSERT_KEYS.items():
+            insert_key = QShortcut(self)
+            insert_key.setKeys([QKeySequence(insert_keys)])
+            insert_key.setContext(Qt.ShortcutContext.WidgetWithChildrenShortcut)
+            insert_key.setObjectName(f"insert_{node_type.value}")
+            insert_key.activated.connect(
+                lambda t=node_type: self.insert_node(t) if insert_guard() else None
+            )
+            self._shortcuts.append(insert_key)
         highlight_key = QShortcut(self)
         highlight_key.setKeys([QKeySequence(k) for k in HIGHLIGHT_KEYS])
         highlight_key.setContext(Qt.ShortcutContext.WidgetWithChildrenShortcut)
@@ -1867,8 +1878,9 @@ class ReaderScreen(QWidget):
 
     @Slot(object)
     def insert_node(self, node_type: NodeType) -> bool:
-        """Insert > Heading, Block or Table: a new empty node after the selection. Insert >
-        Image: pick a picture file; it is saved as a PNG like a pasted screenshot."""
+        """Insert > Chapter, Heading, Block, Line or Table, or their keys (task 6.6): a
+        new empty node after the selection, the cursor in it. Insert > Image: pick a
+        picture file; it is saved as a PNG like a pasted screenshot."""
         if node_type is NodeType.IMAGE:
             return self.pick_picture()
         return self._on_selection(lambda e, ids: e.insert(ids, node_type) is not None)

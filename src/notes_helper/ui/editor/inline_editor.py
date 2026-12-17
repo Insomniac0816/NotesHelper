@@ -10,7 +10,12 @@ make a tree of nodes type like one document are passed to its host:
 - pasting several lines makes one node per line;
 - Ctrl/Cmd+Z, Shift+Ctrl/Cmd+Z (or Ctrl+Y) and Ctrl/Cmd+S are the note's undo, redo and
   Save, never the text box's own: every edit is a command in the note's history;
-- Escape stops editing and leaves the row focused.
+- Escape stops editing and leaves the row focused;
+- typing "# " at the very start makes the node a heading (task 6.6), one undo step after
+  the typing, so undo brings the "# " back.
+
+The quick insert keys (Ctrl/Cmd+Alt and a digit, task 6.6) are the note's, unless the key
+types a character: on Windows AltGr is Ctrl+Alt, and on a French keyboard AltGr+3 is "#".
 
 Inline formatting (task 6.4): the text shows its marks, and ``toggle_format`` turns bold,
 italic, code or formula on or off over the selection, as one undo step of the note's
@@ -55,8 +60,14 @@ from notes_helper.core.marks import (
     toggle_hidden,
     with_format,
 )
-from notes_helper.core.toolbar import FORMATS, HIDE_LABEL, HIGHLIGHT_LABEL, SHOW_LABEL
-from notes_helper.ui.shortcuts import matches
+from notes_helper.core.toolbar import (
+    FORMATS,
+    HIDE_LABEL,
+    HIGHLIGHT_LABEL,
+    INSERT_KEYS,
+    SHOW_LABEL,
+)
+from notes_helper.ui.shortcuts import event_keys, matches
 from notes_helper.ui.text_formats import (
     char_format,
     format_ranges,
@@ -81,6 +92,8 @@ class EditorHost(Protocol):
 
     def split_node(self, node_id: int, at: int) -> None: ...
 
+    def heading_typed(self, node_id: int) -> None: ...
+
     def merge_back(self, node_id: int) -> None: ...
 
     def move_vertical(self, node_id: int, step: int, x: int) -> bool: ...
@@ -104,6 +117,16 @@ def is_redo(event: QKeyEvent) -> bool:
     """Redo's keys: Shift+Ctrl/Cmd+Z everywhere and Ctrl+Y on Windows and Linux, or the
     keys the student recorded."""
     return matches("redo", event)
+
+
+def types_character(event: QKeyEvent) -> bool:
+    """True if ``event`` is a quick insert key (Ctrl+Alt and a digit) that the keyboard
+    layout turns into a character: AltGr, which Windows reports as Ctrl+Alt, types "#",
+    "{" or "²" with a digit on many layouts. That character is typed, not the insert."""
+    if event_keys(event) not in INSERT_KEYS.values():
+        return False
+    text = event.text()
+    return len(text) == 1 and text.isprintable() and text != chr(event.key())
 
 
 def is_move_key(event: QKeyEvent) -> bool:
@@ -381,6 +404,9 @@ class InlineEditor(QTextEdit):
             if any(matches(name, event) for name in _NOTE_KEYS):
                 event.accept()
                 return True
+            if types_character(event):
+                event.accept()  # the text box types it
+                return True
             if is_move_key(event):
                 # Moving the node beats the text box's own use (on macOS, Cmd+Shift+Up
                 # selects to the top): the window's shortcut gets it.
@@ -402,8 +428,19 @@ class InlineEditor(QTextEdit):
             host.save()
         elif not self._edit_key(event, node_id):
             super().keyPressEvent(event)
+            if event.text() == " " and self._heading_mark_typed():
+                host.heading_typed(node_id)
             return
         event.accept()
+
+    def _heading_mark_typed(self) -> bool:
+        """The space just typed completes "# " at the very start of the text."""
+        cursor = self.textCursor()
+        return (
+            not cursor.hasSelection()
+            and cursor.position() == 2
+            and self.toPlainText().startswith("# ")
+        )
 
     def _edit_key(self, event: QKeyEvent, node_id: int) -> bool:
         """Handle a key that edits across nodes. False to let the text box have it."""

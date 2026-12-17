@@ -91,11 +91,23 @@ COLOURS: Final[tuple[tuple[str, str], ...]] = (
     ("red", "Red"),
 )
 INSERT_TYPES: Final[tuple[tuple[NodeType, str], ...]] = (
+    (NodeType.CHAPTER, "Chapter"),  # task 6.6
     (NodeType.HEADING, "Heading"),
     (NodeType.BLOCK, "Block"),
+    (NodeType.LINE, "Line"),  # task 6.6
     (NodeType.IMAGE, "Image"),
     (NodeType.TABLE, "Table"),
 )
+# Quick insert keys (task 6.6), in Qt's portable form ("Ctrl" is Cmd on macOS): the
+# Word and Google Docs habit of Ctrl+Alt and a digit. A table keeps Ctrl+Shift+T (6.9).
+# Not in the shortcut table yet: task 6.15 makes them recordable.
+INSERT_KEYS: Final[dict[NodeType, str]] = {
+    NodeType.CHAPTER: "Ctrl+Alt+1",
+    NodeType.HEADING: "Ctrl+Alt+2",
+    NodeType.BLOCK: "Ctrl+Alt+3",
+    NodeType.LINE: "Ctrl+Alt+4",
+    NodeType.IMAGE: "Ctrl+Alt+5",
+}
 # Types whose text is not plain formatted text: no bold, highlight or type change.
 _NO_FORMAT: Final = frozenset({NodeType.IMAGE, NodeType.TABLE})
 

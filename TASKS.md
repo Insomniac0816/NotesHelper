@@ -18,7 +18,7 @@ v1.0.0 (sections 0-5) is done and released; its task list is in Git history.
 - [x] 6.3 Branch viewer outline.
 - [x] 6.4 Inline formatting.
 - [x] 6.5 Copy, cut and paste rows.
-- [ ] 6.6 Quick insert shortcuts.
+- [x] 6.6 Quick insert shortcuts.
 - [ ] 6.7 Drag-and-drop responsiveness.
 - [x] 6.8 Next note button.
 - [x] 6.9 Tables.

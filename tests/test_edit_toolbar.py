@@ -153,8 +153,10 @@ def test_indent_outdent_insert_and_delete_act_on_the_selection(setup: Setup) -> 
 def test_popovers_hold_the_mockup_items(setup: Setup) -> None:
     bar = setup.reader.toolbar
     assert [b.text() for b in bar.insert_popover.buttons()] == [
+        "+ Chapter",  # task 6.6
         "+ Heading",
         "+ Block",
+        "+ Line",  # task 6.6
         "+ Image",
         "+ Table",  # task 6.9
     ]

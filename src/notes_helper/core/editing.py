@@ -6,6 +6,7 @@ import re
 from dataclasses import dataclass
 from typing import Final
 
+from notes_helper.core.model import NodeType
 from notes_helper.core.tree import Tree, diff
 
 # Bullet marks a pasted list may carry. "•" counts with or without a space after it;
@@ -24,6 +25,21 @@ def pasted_lines(text: str) -> list[str]:
         if line:
             lines.append(line)
     return lines
+
+
+# Typing "# " at the start of a node makes it a heading (task 6.6). The only Markdown
+# trigger: "1. ", "- " and "> " stay text, as there are no list or quote types.
+HEADING_MARK: Final = "# "
+_HEADING_MARK_TYPES: Final = frozenset({NodeType.CHAPTER, NodeType.BLOCK, NodeType.LINE})
+
+
+def heading_mark(content: str, type: NodeType) -> str | None:
+    """The text a node of ``type`` keeps when ``content`` starting with "# " turns it into
+    a heading, or None if it stays as it is (no mark, already a heading, a picture's
+    caption or a table)."""
+    if type not in _HEADING_MARK_TYPES or not content.startswith(HEADING_MARK):
+        return None
+    return content[len(HEADING_MARK) :]
 
 
 def is_multiline(text: str) -> bool:
