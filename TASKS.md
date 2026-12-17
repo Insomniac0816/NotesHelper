@@ -1,5 +1,6 @@
 # Tasks
-v1.0.0 (sections 0-5) is done and released; its task list is in Git history.
+v1.0.0 (sections 0-5) and v1.1.0 (section 6) are done and released; their task lists are in
+Git history.
 
 ## Rules
 - Every version ends with one wrap-up task, the last of its feature tasks, depending on all
@@ -15,25 +16,22 @@ v1.0.0 (sections 0-5) is done and released; its task list is in Git history.
   the clean-machine test, the tag and the release. The next version starts a new section.
 
 
-## 6. Version 1.1 (high priority from LATER.md)
-- [x] 6.1 Version history.
-- [x] 6.2 Hoist into a branch.
-- [x] 6.3 Branch viewer outline.
-- [x] 6.4 Inline formatting.
-- [x] 6.5 Copy, cut and paste rows.
-- [x] 6.6 Quick insert shortcuts.
-- [x] 6.7 Drag-and-drop responsiveness.
-- [x] 6.8 Next note button.
-- [x] 6.9 Tables.
-- [x] 6.10 Undo across Save.
-- [x] 6.11 Note font family.
-- [x] 6.12 Sync the note and PDF pane on view switch.
-- [x] 6.13 Paste a picture into the selected block.
-- [x] 6.14 PDF pane mouse scrolling.
-- [x] 6.16 Highlights.
-- [x] 6.17 Study mode (hidden highlights).
-- [x] 6.15 v1.1 Settings updates.
-- [x] 6.18 Release 1.1.0.
+## 7. Version 1.2 (high priority from LATER.md)
+- [ ] 7.1 Optimisation from CLEANUP.md.
+- [ ] 7.2 Equation fixtures and sub/superscripts.
+- [ ] 7.3 Display equations and equation pictures.
+- [ ] 7.4 Settings and theme out of Qt.
+- [ ] 7.5 Home wallpaper rotation.
+- [ ] 7.6 Theme presets.
+- [ ] 7.7 Appearance shortcut on Home.
+- [ ] 7.8 Interface animations.
+- [ ] 7.9 Pop-ups, panel colours and guide banner.
+- [ ] 7.10 Copy Getting started to my notebooks.
+- [ ] 7.11 Multi-file import.
+- [ ] 7.12 Pin notebook.
+- [ ] 7.13 PDF export.
+- [ ] 7.14 v1.2 Settings, guide and changelog.
+- [ ] 7.15 Release 1.2.0.
 
 ## Later
 See `LATER.md` (grouped by priority).

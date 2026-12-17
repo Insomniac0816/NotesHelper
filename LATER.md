@@ -1,119 +1,13 @@
-# Later (not v1)
-Features for after v1, grouped by priority. Within a group, items are in suggested build order.
+# Later
+Features not yet in a version, grouped by priority (v1.2's are tasks 7.1-7.15 in `TASKS.md`).
+Within a group, items are in suggested build order.
 
 ## High priority
 
-**Equations** (calculus, chemistry). No schema change needed; re-importing the kept PDF upgrades
-old notes. Needs a calculus and a chemistry fixture first.
-- Sub/superscripts: detect smaller, raised or lowered characters and convert them to Unicode
-  (₀–₉, ⁰–⁹, ⁺, ⁻, ⁽⁾, ⁿ) so "H₂O" and "SO₄²⁻" survive as plain text. Keep the rest as is.
-- Display equations (fractions, integrals with limits, matrices, reaction conditions): detect
-  maths regions by maths fonts (Cambria Math, CMMI/CMSY, Symbol), share of maths symbols and
-  stacked characters; import as an image node cropped from the page render, extracted text as
-  the caption.
-- Equation pictures drawn over their own text (spike problem 7, fixture B): keep the picture and
-  use the covered text as its caption instead of flagging it removed. This changes the CLAUDE.md
-  import rule. Until then, task 2.2 (v1.0.0) applies the current rule (removed, flagged, restorable).
-
-**Home wallpaper rotation** (Home / Notebooks screen only; the notebook wallpaper stays one image).
-With several images in the wallpaper gallery, a mode setting: Default (one chosen image, as
-now), Cycle or Slideshow. For Cycle and Slideshow the student picks which gallery images (and so
-how many) are in the set. Cycle shows a new image from the set each time the Home screen opens,
-like a shuffle bag: every image once in random order before any repeats. Slideshow changes image
-while Home is open; choosing it reveals a speed setting (time before the next image). Respect the
-Play animations setting. New keys under `wallpaper/home/` in `ui/settings/store.py`; Reset to
-defaults returns to Default. Export the new settings to `docs/design/tokens.json` (see
-"Settings and theme out of Qt"). Details to plan later.
-
-**Theme presets** (after "Settings and theme out of Qt"). Named styles beyond today's look,
-each a family with a light and a dark `ThemeTokens` set (`ui/theme/tokens.py`) that builds the
-QSS. Notes store text and highlight colours by name, never hex, so a style recolours existing
-notes with no migration.
-- Two settings in Settings > Appearance: Theme (Light / Dark / System, as now) picks the
-  version, and a new Style picks the family. So System still switches day and night within
-  the chosen style.
-- Styles, in one list, each with a short description and a small preview (sidebar, page, a
-  highlighted line), applied at once:
-
-  | Style | Light | Dark | Source |
-  |---|---|---|---|
-  | Default | today's Light | today's Dark | ours |
-  | Sakura | Rose Pine Dawn | Rose Pine Main | Rose Pine |
-  | Kanagawa | Kanagawa Lotus | Kanagawa Wave | Kanagawa |
-  | Tokyo Night | Tokyo Night Day | Tokyo Night Night | Tokyo Night |
-  | Paper | Flexoki Light | Flexoki Dark | Flexoki |
-  | High contrast | ours | ours | ours |
-
-  Open-source schemes, most MIT: check each licence when adopting (some have several
-  versions under different licences) and credit each in Settings > About and the installer's
-  notices. Each has 16-26 colours for our 30 tokens: map them by role (surfaces, text, accent,
-  note colours, highlights, search matches); highlights and matches need judgment. Where a
-  family has several dark versions, the table picks one.
-- Accent as its own choice for every style: a row of swatches changes only the accent tokens
-  (`accent`, `on_accent`, `accent_soft`, the edit bar's tints), tuned by hand for light and
-  dark, not computed. Catppuccin's named accents (Rosewater, Pink, Mauve, Teal, ...) are a
-  source.
-- A test checks contrast for every style, version and accent: text and muted text on every
-  surface, text on accent, every note colour on the page, text on every highlight, and search
-  matches. A style that fails is not added.
-- Picked in Settings > Appearance (Home's brush button opens it, below). Maybe follow the OS
-  high-contrast setting by itself.
-- A style that no longer exists (removed, or from a newer version's backup) falls back to
-  Default. PDF pages stay as drawn; the logo keeps its colours. Wallpapers and UI polish's
-  per-panel and per-card colours sit on top of the style; the student picks what reads well.
-- Not planned: themes students make themselves (styles, accents and panel colours cover it).
-- Export the new settings and styles to `docs/design/tokens.json`.
-
-**Appearance shortcut on Home:** a paint brush icon button (a wide, flat house-painting brush,
-not an artist's pointed brush) in the Home / Notebooks header (between Sort and New, tooltip
-"Appearance") that opens Settings at Appearance, scrolled to Theme. No popover: Settings
-already holds theme, style, accent and wallpaper, and closing it returns to Home (task 5.11),
-with the focus back on the brush button. The app has no brush icon yet: draw one in
-theme-token colours like the others. Small; any time after 6.15.
-
-**UI polish:** interface animations and small UX improvements across the app; follow
-`docs/design/`.
-- Animations, short (about 120-250 ms, easing out), only where they show what changed:
-  - Jump to a row (outline click, search Enter, Go to selected, 6.12's sync): smooth scroll,
-    then a brief glow on the row it lands on.
-  - Fold and unfold (rows, the outline, the Settings list): rows slide open or closed, the
-    arrow rotates.
-  - Insert, delete and undo a row: the row grows in or shrinks away; undo grows it back.
-  - Notices (restore result and the like) fade in and out.
-  - Notebook cards lift slightly on hover; the grid slides into place after search or sort.
-  - Wallpaper slideshow (Home wallpaper rotation) crossfades between pictures.
-  - Optional, not needed: sidebar collapse and expand, edit mode on and off (edit bar slides,
-    change bars fade in), and Notes / Split / PDF only (panes slide to their widths).
-  - Not wanted: screen changes, pop-ups, menus and dialogs stay instant. No colour fades on
-    button hover (QSS cannot animate them). PDF page turns stay instant.
-  - Dragging (6.7 opens the gap at once): rows slide apart to open it and the dropped row
-    settles into place (about 150 ms).
-  - Animated icons: decide after 6.15, since many icons belong to settings.
-- Rules: never wait on an animation (keys act at once; a new action finishes a running one at
-  its end state); the focus moves at the start, not the end (CLAUDE.md focus rule); only rows
-  on screen animate, so folding a huge section stays instant; tests run with motion off, plus
-  one test per animation that it ends in the right place.
-- Two settings: rename Play animations (task 5.2) to "Play animated pictures" (covers and
-  wallpapers, unchanged), and add "Interface motion": Follow system (default) / Full /
-  Reduced / Off. Reduced keeps fades and the row glow but no sliding or smooth scrolling.
-  Follow system reads Windows' Animation effects or macOS's Reduce motion.
-- Individual panel customisation (colour, opacity up to a limit) and a colour per notebook
-  card.
-- Modern look for pop-ups: restyle dialog boxes, tooltips and dropdowns (combo boxes and
-  menus) so they match the rest of the app instead of the default Qt look, using theme
-  tokens.
-- A banner in the Getting started notebook saying it is a practice notebook whose changes are
-  cleared when it is left (the Welcome note says so, but is easy to miss).
-
-**Copy Getting started to my notebooks.** A button in the Getting started notebook that makes
-an ordinary copy of it (as edited) in the Notebooks grid, reusing the notebook copy in
-`db/files.py`. The guide itself stays a sandbox, rebuilt clean as now.
-
-**Multi-file import.**
-
 **PDF pane extras: crop tool** (after 5.8). A crop mode in the original PDF pane: drag a
-rectangle on a page (with a keyboard or button equivalent), then pick what to do with it.
-Until then, 5.8's "Open in PDF viewer". (Continuous scrolling was added to 5.8.)
+rectangle on a page (or with the keyboard: arrow keys move and resize it, Enter confirms, Esc
+leaves crop mode), then pick what to do with it. Until then, 5.8's "Open in PDF viewer".
+(Continuous scrolling was added to 5.8.)
 1. **Insert as cropped image** (no new dependency). Render just that box with pypdfium2 at 2x
    to 3x zoom into a PNG, so diagrams, schematics and formulas stay sharp, and insert it
    through the 6.5 picture paste path (`PastedPictures` in `core/toolbar.py`) with
@@ -146,21 +40,49 @@ Edge cases (each one gets a test):
 - **Not in edit mode:** inserting enters edit mode first (or the action is disabled; decide
   when planning), and focus ends on the inserted row.
 
-**Bookmarks.** Details to plan later (what gets bookmarked, where the list lives). Update
-`docs/data-format.md`.
+**Bookmarks.** Mark rows to come back to (an exam topic, a part not understood) and jump back
+from one list. Open questions, with suggested answers in brackets (drafted for v1.2, then
+deferred):
+- What gets bookmarked: [any row (node), not a PDF page]. PDF pages too?
+- Scope of the list: [per notebook, grouped by note], or per note, or across all notebooks.
+- Where the list lives: [a Bookmarks section in the reader's sidebar under the notes], or a
+  popover from the header.
+- Added while reading, outside edit mode? [Yes: not note content, so no Save; stored at once,
+  with its own undo step.] Or only in edit mode with Save and Cancel.
+- Storage: [a numbered migration adding a `bookmarks` table (node id, created time), which keeps
+  bookmarks out of version history], or a column on the node.
+- A bookmarked row deleted, undone or restored from version history: [the bookmark goes with
+  the row and comes back with undo; a version restore keeps bookmarks whose rows still exist].
+Bookmark from the row ⋮ menu, a button and a shortcut; a small marker on bookmarked rows; the
+list jumps to the row (unfolding and un-hoisting as search does) with the focus on it. Not
+exported, not searched. Update `docs/data-format.md`.
 
 **OCR** for scanned PDFs and the crop tool's option 3 (new dependency: ask first). Fully
 offline on CPU, English and Chinese, no PyTorch in the PyInstaller build. Candidates:
 RapidOCR (`rapidocr_onnxruntime`, Apache-2.0) or Tesseract (Apache-2.0, but an external
-binary to bundle). Check licences and installer size before choosing.
+binary to bundle). Check licences (the engine, its models and every
+dependency it pulls in; no AGPL or GPL), installer size, speed and English and Chinese accuracy
+before choosing, and write the comparison in `docs/`.
+- Scanned import: pages with no text layer (or only a full-page picture) are rendered and run
+  through OCR in the import worker, with progress and Cancel, then the usual cleaning and tree
+  building; mixed PDFs OCR only the pages that need it. Decide how to show that recognised text
+  is less certain (a notice, or low-confidence lines flagged). Changes the CLAUDE.md scanned-PDF
+  rule. Needs a scanned fixture (English and Chinese pages).
 
-**PPTX/DOCX import.**
-
-**PDF export.**
-
-**Optimisation according to `CLEANUP.md`.**
-
-## Medium priority
+**PPTX/DOCX import** (new dependencies: ask first). Candidates `python-pptx` and `python-docx`
+(both MIT; check what they pull in); read the files directly for real structure, never convert
+through LibreOffice (an app for students to install).
+- Slide titles become chapters or headings, bullets lines at their levels; Word heading styles
+  become headings, lists lines; tables become 6.9 tables; pictures image nodes with alt text as
+  the caption. Speaker notes: skip or import as flagged lines (decide when planning).
+- `source_page` is the slide number for PPTX; Word has no fixed pages (NULL or section number,
+  decide when planning). Keep the original file with the note.
+- No PDF pane for these notes: hide the view buttons or say why; "Open in PDF viewer" becomes
+  "Open original". Every place that assumes `source_pdf` is a PDF (pane, view sync, crop tool,
+  backup, export) needs checking; a numbered migration if the schema changes.
+- Slide-master footers and slide numbers are flagged, not dropped silently. Old `.ppt`/`.doc`
+  get a "save as .pptx/.docx first" message. Multi-file import (7.11) accepts both.
+- Needs a PPTX and a DOCX fixture with expected output.
 
 **Live linked scrolling in Split** (after 6.12). A "Link" toggle in the PDF pane's toolbar
 (theme-token icon, a key too): while on, turning the pane's page scrolls the note to that
@@ -249,14 +171,10 @@ and original PDF. Details to plan later.
 
 Small groundwork (useful on its own, and for a mobile port later):
 
-**Settings and theme out of Qt.** Move the settings definitions (key, default, valid range) into a
-Qt-free module, and export the theme tokens, size and colour names, shortcuts and icon names as
-`docs/design/tokens.json`. Do this before theme presets, since presets add more of both.
-
 **Layering test for `db/`.** `tests/test_layering.py` checks `core/` and `importer/` but not
 `db/`. Add `db/`, and check that none of the three imports `notes_helper.ui`. A few minutes.
 
-## Low priority
+## Medium priority
 
 **Workshop screen.** A top-level screen that gathers the study tools (flashcard review and
 the concept map), separate from the Reader. The only way into flashcard review, so it comes
