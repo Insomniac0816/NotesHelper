@@ -233,8 +233,10 @@ def guide_notes(keys: Callable[[str], str], caps: Callable[[str], str]) -> list[
                 _heading(
                     "Imported notes need checking",
                     _line(
-                        "Importing a PDF is not always accurate: every lecture is laid out "
-                        "differently, and the app can only guess at its structure."
+                        "Importing a PDF is not perfect: every lecture note is laid out "
+                        "differently, with different watermarks, text on images, table formats "
+                        "and wrongly written equations, and the app can only guess at its "
+                        "structure."
                     ),
                     _line(
                         "Expect to adjust and edit an imported note by hand: a row at the "
@@ -247,12 +249,14 @@ def guide_notes(keys: Callable[[str], str], caps: Callable[[str], str]) -> list[
                 ),
                 _heading(
                     "How it is organised",
-                    _line("A notebook is a subject, such as Physics."),
-                    _line("Each note in it is one lecture, or something you wrote yourself."),
+                    _line(
+                        "A notebook is a subject, such as Physics, Biology, Calculus, Chinese etc."
+                    ),
+                    _line("Each note in it is one lecture note, or something you wrote yourself."),
                     _line("A note is a tree of rows: chapters, headings, blocks and lines."),
                 ),
                 _heading(
-                    "Make it yours",
+                    "Personalise your workflow",
                     _line(
                         f"Settings (at the bottom of the left edge, or {k('settings')}) has a "
                         "search bar: type what you want to change, such as font or page."
@@ -265,7 +269,7 @@ def guide_notes(keys: Callable[[str], str], caps: Callable[[str], str]) -> list[
                 _heading(
                     "This notebook is a sandbox",
                     _line("Each note here explains one part of the app. Try things out in it."),
-                    _line("Edit, move or delete anything: you cannot break it."),
+                    _line("Do whatever you want to it, you can't break it."),
                     _line(
                         "It starts again clean each time you open it, so keep your own "
                         "notes in a notebook of your own."
@@ -304,6 +308,9 @@ def guide_notes(keys: Callable[[str], str], caps: Callable[[str], str]) -> list[
                         "manual adjustment and editing."
                     ),
                     _line(
+                        "So expect to edit on your own, treat it as studying the note as you go."
+                    ),
+                    _line(
                         "Fix the tree in edit mode (see Edit mode and Move under), and "
                         "restore anything wrongly left out on the review screen."
                     ),
@@ -331,6 +338,10 @@ def guide_notes(keys: Callable[[str], str], caps: Callable[[str], str]) -> list[
                     _line(f"Save note ({k('save')}) puts the note in its notebook."),
                     _line("Back leaves without saving anything."),
                 ),
+                _block(
+                    "Note that currently, left-out items can't be restored after importing. "
+                    "This feature is in plan, and will be covered in the guide once it is in.",
+                ),
             ),
         ),
         GuideNote(
@@ -338,14 +349,17 @@ def guide_notes(keys: Callable[[str], str], caps: Callable[[str], str]) -> list[
             (
                 _block("Not every note needs a PDF."),
                 _heading(
-                    "Start one",
+                    "Start a fresh note",
                     _line("Open a notebook and choose + > New note."),
                     _line("Name it in the sidebar, then press Enter to start typing."),
                     _line("A new note you leave without typing anything is not kept."),
                 ),
                 _heading(
                     "Rename or delete it",
-                    _line("Use the ⋮ menu beside the note's name in the sidebar."),
+                    _line(
+                        "Use the ⋮ menu beside the note's name, or right click the note in "
+                        "the sidebar."
+                    ),
                 ),
             ),
         ),
@@ -605,6 +619,7 @@ def guide_notes(keys: Callable[[str], str], caps: Callable[[str], str]) -> list[
                         "Click the middle button to autoscroll, or hold it and drag to "
                         "move the page. Settings can turn the drag off."
                     ),
+                    _line(f"Like a PDF viewer, {caps('Ctrl+Wheel')} zooms in or out."),
                 ),
             ),
         ),

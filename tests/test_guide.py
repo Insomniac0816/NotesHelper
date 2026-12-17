@@ -186,7 +186,7 @@ def test_the_guide_warns_that_imports_need_checking() -> None:
         return " ".join(_texts(notes[title].nodes))
 
     welcome = text("Welcome")
-    assert "not always accurate" in welcome and "adjust and edit" in welcome
+    assert "not perfect" in welcome and "adjust and edit" in welcome
     assert "pdf_mode" in welcome  # the keys to show the PDF beside the note
     imported = text("Import a lecture PDF")
     assert "not always accurate" in imported and "manual adjustment and editing" in imported
