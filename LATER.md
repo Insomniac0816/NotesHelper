@@ -304,3 +304,17 @@ tools the student already uses.
 - PDF import on the phone or tablet, checked against `fixtures/`.
 
 Details of transports, pairing and the mobile app to plan later.
+
+**Source links.** Let the student attach a link to text in a note, for a source they found online
+(paper, web page, video). Deferred from 1.x because the task list is already long.
+- Manual only: select text, Ctrl/Cmd+K, paste a URL. An inline mark stored beside the plain
+  content like the 6.4 marks; the URL is data, so the text stays searchable.
+- Opens in the student's default browser on click. The app itself never fetches a page: no
+  titles, previews or link checks.
+- Keep the PDF's own links on import (target kept, text shown as a link); flag nothing as removed.
+- Markdown export as `[text](url)`. A distinct link colour as a theme token.
+- Store an "added on" date with each link, for dead-link hints later.
+- Before building: reword the CLAUDE.md "No network calls" line to "No network calls from the app
+  itself; links open in the user's browser; no accounts or telemetry". Any real network feature
+  (saving a copy of a page, link-rot checks) needs your explicit OK first.
+- Related: task 7.17 (link to PDF page) covers jumps inside the app.
