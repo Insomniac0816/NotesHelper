@@ -332,3 +332,12 @@ Details of transports, pairing and the mobile app to plan later.
   itself; links open in the user's browser; no accounts or telemetry". Any real network feature
   (saving a copy of a page, link-rot checks) needs your explicit OK first.
 - Related: task 7.17 (link to PDF page) covers jumps inside the app.
+
+**Translucent window styles.** Styles where the window itself is see-through or blurred (Mica or
+acrylic on Windows, vibrancy on macOS). Split off from task 7.19 (Import themes), which only
+flattens colours with an alpha channel onto their background.
+- Needs per-platform window code and a new "window opacity" theme token, so 7.6's token model
+  changes. Decide then whether it applies to every style or only some.
+- Notes must stay readable over any desktop: keep the text surface opaque or enforce a minimum
+  opacity, and run the contrast check against the worst case.
+- An imported theme file that asks for window transparency is ignored until this exists.
