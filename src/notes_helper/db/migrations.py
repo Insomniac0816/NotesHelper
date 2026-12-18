@@ -262,6 +262,13 @@ CREATE TRIGGER nodes_fts_update AFTER UPDATE OF content, type ON nodes BEGIN
 END;
 """
 
+# Task 7.9: a notebook card's own colour (#rrggbb), drawn as a tint over the style; NULL for
+# the style's own. Notebook data, so a duplicate copies it and a backup keeps it.
+_M0011_CARD_COLOUR: Final = """
+ALTER TABLE notebooks ADD COLUMN card_colour TEXT
+    CHECK (card_colour IS NULL OR (length(card_colour) = 7 AND card_colour GLOB '#*'));
+"""
+
 MIGRATIONS: Final[tuple[str, ...]] = (
     _M0001_INITIAL,
     _M0002_IMAGE_PATH,
@@ -273,6 +280,7 @@ MIGRATIONS: Final[tuple[str, ...]] = (
     _M0008_VERSION_RESTORED_FROM,
     _M0009_NODE_MARKS,
     _M0010_TABLES,
+    _M0011_CARD_COLOUR,
 )
 
 

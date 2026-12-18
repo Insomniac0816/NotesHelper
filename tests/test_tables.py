@@ -285,7 +285,7 @@ def test_upgrade_to_tables_keeps_every_node_and_its_index() -> None:
         " VALUES (1, 1, 0, 'line', 'Lines', '[[0, 5, \"bold\"]]');"
     )
     before = conn.execute("SELECT * FROM nodes ORDER BY id").fetchall()
-    assert migrate(conn) == 1
+    assert migrate(conn) == len(MIGRATIONS) - 9  # tables (6.13), then later ones
     assert conn.execute("SELECT * FROM nodes ORDER BY id").fetchall() == before
     hits = conn.execute("SELECT rowid FROM nodes_fts WHERE nodes_fts MATCH 'lines'").fetchall()
     assert hits == [(2,)]

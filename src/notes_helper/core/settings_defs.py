@@ -13,6 +13,8 @@ from dataclasses import dataclass
 from enum import StrEnum
 from typing import Any, Final
 
+from notes_helper.core.customise import DEFAULT_OPACITY as DEFAULT_TINT
+from notes_helper.core.customise import MAX_OPACITY, MIN_OPACITY, Slot, is_colour
 from notes_helper.core.theme_styles import AccentName, StyleName
 from notes_helper.core.versions import MOST_CHOICES, RECENT_DAY_CHOICES, RECENT_DAYS
 
@@ -211,6 +213,16 @@ class EnumOf[E: StrEnum]:
             return None
 
 
+@dataclass(frozen=True)
+class Colour:
+    """Reads a ``#rrggbb`` colour, or "" for none."""
+
+    def __call__(self, value: object) -> str | None:
+        if value == "":
+            return ""
+        return value.lower() if isinstance(value, str) and is_colour(value) else None
+
+
 _bool: Final = Flag()
 _text: Final = Text()
 
@@ -223,6 +235,32 @@ THEME: Final = Setting("appearance/theme", Theme.DARK, EnumOf(Theme))
 STYLE: Final = Setting("appearance/style", StyleName.DEFAULT, EnumOf(StyleName))
 ACCENT: Final = Setting("appearance/accent", AccentName.OWN, EnumOf(AccentName))
 TRUE_BLACK: Final = Setting("appearance/true_black", False, _bool)
+# Task 7.9, Customise: a colour ("" for the style's own) and an opacity per panel, and the
+# text colour ("" for the style's own), drawn over the style (``core.customise``).
+TEXT_COLOUR: Final = Setting("appearance/text_colour", "", Colour())
+
+
+@dataclass(frozen=True)
+class PanelSettings:
+    colour: Setting[str]
+    opacity: Setting[int]  # percent
+
+
+PANELS: Final = {
+    slot: PanelSettings(
+        Setting(f"appearance/panel_{slot.value}/colour", "", Colour()),
+        Setting(
+            f"appearance/panel_{slot.value}/opacity",
+            DEFAULT_TINT,
+            IntIn(MIN_OPACITY, MAX_OPACITY),
+        ),
+    )
+    for slot in Slot
+}
+CUSTOMISE_SETTINGS: Final[tuple[Setting[Any], ...]] = (
+    TEXT_COLOUR,
+    *(s for keys in PANELS.values() for s in (keys.colour, keys.opacity)),
+)
 # "Play animated pictures": animated covers and wallpapers play (the key is older).
 ANIMATIONS: Final = Setting("appearance/animations", True, _bool)
 INTERFACE_MOTION: Final = Setting("appearance/motion", Motion.SYSTEM, EnumOf(Motion))
@@ -354,6 +392,7 @@ ALL_SETTINGS: Final[tuple[Setting[Any], ...]] = (
     STYLE,
     ACCENT,
     TRUE_BLACK,
+    *CUSTOMISE_SETTINGS,
     ANIMATIONS,
     INTERFACE_MOTION,
     TEXT_SIZE,

@@ -453,3 +453,26 @@ def test_a_cancelled_backup_leaves_no_zip(tmp_path: Path) -> None:
     with pytest.raises(BackupCancelledError):
         create_backup(library, tmp_path / "b.zip", is_cancelled=lambda: True)
     assert list(tmp_path.glob("b.zip*")) == []
+
+
+def test_a_backup_keeps_card_colours(tmp_path: Path) -> None:
+    """Task 7.9: a notebook card's colour is notebook data, so a restore brings it back."""
+    library = _make_library(tmp_path / "lib")
+    conn = connect(library / DATABASE)
+    try:
+        Repository(conn).update_notebook(1, card_colour="#3B82F6")
+    finally:
+        conn.close()
+    made = create_backup(library, tmp_path / "b.zip")
+    conn = connect(library / DATABASE)
+    try:
+        Repository(conn).update_notebook(1, card_colour=None)
+    finally:
+        conn.close()
+    _restore(made, library)
+    conn = connect(library / DATABASE)
+    try:
+        notebook = Repository(conn).get_notebook(1)
+        assert notebook is not None and notebook.card_colour == "#3b82f6"
+    finally:
+        conn.close()

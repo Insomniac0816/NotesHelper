@@ -1,0 +1,110 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1440" height="1800" viewBox="0 0 1440 1800" font-family="Segoe UI, Helvetica, Arial, sans-serif">
+  <title>Task 7.9 wireframe: notebook card colour from the ⋮ menu, and the Getting started practice banner (Papermint Dark)</title>
+  <!-- Task 7.9.
+       Top frame: card colour. The card's ⋮ menu gets "Colour" after Change cover; picking it
+       opens the colour pop-up under the ⋮ button (built as a second pop-up, not a submenu) (swatch row, Custom…, Style's own). The colour tints the card's
+       body (surface) like a panel tint, so the title, date and chips keep 4.5:1; a custom
+       colour is clamped the same way as in Customise. Hovered, a tinted card keeps its tint and
+       shows an outline. "Style's own" clears it. The colour is
+       notebook data (nullable notebooks.colour), copied by Duplicate and kept by backups;
+       when the style changes, the stored colour is redrawn over the new style.
+       Bottom frame: the Getting started banner. A strip at the top of the note page, above
+       the first row, in every Getting started note: an info icon, "Practice notebook" and one
+       line saying changes are cleared when you leave it. No close button (the guide resets
+       each time). The right end is kept free for 7.10's copy button (dashed box: not built
+       in 7.9). Colours: accent_soft fill, text, accent icon. Not a node: it is not exported,
+       searched, selected or focused. -->
+
+  <!-- ===================== Frame 1: Notebooks ===================== -->
+  <rect width="1440" height="900" fill="#0f1714"/>
+  <rect width="96" height="900" fill="#17221e"/>
+  <rect x="18" y="18" width="60" height="60" rx="16" fill="#f6e6c3"/>
+  <rect x="16" y="102" width="64" height="40" rx="20" fill="#1c3a30"/>
+  <path d="M40 128l8-7 8 7v9h-16z" fill="none" stroke="#8ce0c0" stroke-width="2" stroke-linejoin="round"/>
+  <text x="48" y="164" font-size="12" fill="#e4efe9" text-anchor="middle">Notebooks</text>
+  <text x="130" y="66" font-size="30" font-weight="600" fill="#e4efe9">Notebooks</text>
+  <rect x="300" y="38" width="112" height="32" rx="16" fill="#22302a"/>
+  <text x="356" y="59" font-size="14" fill="#a9bdb3" text-anchor="middle">2 notebooks</text>
+
+  <!-- tinted card (Blue at its readable strength) -->
+  <rect x="130" y="108" width="336" height="452" rx="26" fill="#1d3247"/>
+  <rect x="155" y="132" width="286" height="282" rx="20" fill="#0f1714"/>
+  <rect x="155" y="132" width="54" height="54" rx="14" fill="#1c3a30"/>
+  <text x="182" y="167" font-size="19" fill="#8ce0c0" text-anchor="middle">CO</text>
+  <text x="155" y="452" font-size="20" fill="#e4efe9">Computer</text>
+  <rect x="410" y="430" width="32" height="32" rx="8" fill="#22302a"/>
+  <circle cx="426" cy="439" r="1.8" fill="#e4efe9"/><circle cx="426" cy="446" r="1.8" fill="#e4efe9"/><circle cx="426" cy="453" r="1.8" fill="#e4efe9"/>
+  <text x="155" y="488" font-size="14" fill="#c4d3cb">2026-12-12</text>
+  <rect x="155" y="506" width="68" height="32" rx="16" fill="#284159"/><text x="189" y="527" font-size="13.5" fill="#e4efe9" text-anchor="middle">1 note</text>
+  <rect x="233" y="506" width="96" height="32" rx="16" fill="#284159"/><text x="281" y="527" font-size="13.5" fill="#e4efe9" text-anchor="middle">92 figures</text>
+  <text x="130" y="590" font-size="12" fill="#71877c">Card tinted Blue</text>
+
+  <!-- untinted card with the menu open -->
+  <rect x="490" y="108" width="336" height="452" rx="26" fill="#17221e"/>
+  <rect x="515" y="132" width="286" height="282" rx="20" fill="#0f1714"/>
+  <rect x="515" y="132" width="54" height="54" rx="14" fill="#1c3a30"/>
+  <text x="542" y="167" font-size="19" fill="#8ce0c0" text-anchor="middle">CO</text>
+  <text x="515" y="452" font-size="20" fill="#e4efe9">computer organisation</text>
+  <rect x="770" y="430" width="32" height="32" rx="8" fill="#1c3a30"/>
+  <circle cx="786" cy="439" r="1.8" fill="#e4efe9"/><circle cx="786" cy="446" r="1.8" fill="#e4efe9"/><circle cx="786" cy="453" r="1.8" fill="#e4efe9"/>
+  <text x="515" y="488" font-size="14" fill="#a9bdb3">2026-12-12</text>
+  <rect x="515" y="506" width="78" height="32" rx="16" fill="#22302a"/><text x="554" y="527" font-size="13.5" fill="#a9bdb3" text-anchor="middle">2 notes</text>
+  <rect x="603" y="506" width="104" height="32" rx="16" fill="#22302a"/><text x="655" y="527" font-size="13.5" fill="#a9bdb3" text-anchor="middle">108 figures</text>
+
+  <rect x="770" y="470" width="210" height="208" rx="12" fill="#17221e" stroke="#2f4139"/>
+  <text x="814" y="497" font-size="13.5" fill="#e4efe9">Rename</text>
+  <text x="814" y="531" font-size="13.5" fill="#e4efe9">Change cover</text>
+  <rect x="776" y="544" width="198" height="32" rx="8" fill="#1c3a30"/>
+  <circle cx="795" cy="560" r="6.5" fill="none" stroke="#a9bdb3" stroke-width="1.6"/>
+  <text x="814" y="565" font-size="13.5" fill="#e4efe9">Colour</text>
+  <text x="962" y="565" font-size="14" fill="#a9bdb3">›</text>
+  <text x="814" y="599" font-size="13.5" fill="#e4efe9">Duplicate</text>
+  <line x1="782" y1="616" x2="968" y2="616" stroke="#2f4139"/>
+  <text x="814" y="646" font-size="13.5" fill="#f87171">Delete notebook</text>
+
+  <!-- colour submenu -->
+  <rect x="984" y="536" width="340" height="150" rx="12" fill="#17221e" stroke="#2f4139"/>
+  <g stroke="#17221e" stroke-width="2">
+    <circle cx="1014" cy="568" r="13" fill="#3a5a7a" stroke="#8ce0c0"/><circle cx="1050" cy="568" r="13" fill="#2f6650"/>
+    <circle cx="1086" cy="568" r="13" fill="#6b5a2a"/><circle cx="1122" cy="568" r="13" fill="#6b3d4c"/>
+    <circle cx="1158" cy="568" r="13" fill="#56406e"/><circle cx="1194" cy="568" r="13" fill="#6b4a2a"/>
+    <circle cx="1230" cy="568" r="13" fill="#3d4a52"/><circle cx="1266" cy="568" r="13" fill="#2a5a5a"/>
+  </g>
+  <text x="1000" y="606" font-size="12" fill="#a9bdb3">Blue</text>
+  <line x1="996" y1="618" x2="1312" y2="618" stroke="#2f4139"/>
+  <text x="1006" y="644" font-size="13.5" fill="#e4efe9">Custom…</text>
+  <text x="1006" y="674" font-size="13.5" fill="#e4efe9">Style's own</text>
+
+  <!-- ===================== Frame 2: Getting started banner ===================== -->
+  <rect y="900" width="1440" height="900" fill="#0f1714"/>
+  <line x1="0" y1="900" x2="1440" y2="900" stroke="#71877c" stroke-dasharray="4 6"/>
+  <rect y="900" width="60" height="900" fill="#17221e"/>
+  <text x="96" y="966" font-size="24" font-weight="600" fill="#e4efe9">Getting started</text>
+  <rect x="340" y="938" width="520" height="44" rx="22" fill="#17221e"/>
+  <text x="372" y="966" font-size="15" fill="#a9bdb3">Search this note</text>
+  <circle cx="1296" cy="960" r="24" fill="#22302a"/>
+  <path d="M1289 967l3-9 9-9 5 5-9 9z" fill="none" stroke="#e4efe9" stroke-width="2" stroke-linejoin="round"/>
+  <circle cx="1352" cy="960" r="24" fill="#1c3a30"/>
+  <path d="M1345.5 953.5l13 13M1358.5 953.5l-13 13" stroke="#e4efe9" stroke-width="2" stroke-linecap="round"/>
+
+  <rect x="80" y="1010" width="260" height="760" rx="20" fill="#17221e"/>
+  <text x="104" y="1046" font-size="12" font-weight="600" fill="#a9bdb3">GETTING STARTED</text>
+  <rect x="96" y="1060" width="228" height="40" rx="20" fill="#1c3a30"/>
+  <text x="116" y="1086" font-size="14" fill="#e4efe9">Welcome</text>
+  <text x="116" y="1130" font-size="14" fill="#e4efe9">Import a lecture PDF</text>
+  <text x="116" y="1170" font-size="14" fill="#e4efe9">Edit mode</text>
+
+  <rect x="360" y="1010" width="1040" height="760" rx="20" fill="#17221e"/>
+  <!-- banner -->
+  <rect x="384" y="1030" width="992" height="64" rx="14" fill="#1c3a30" stroke="#2f6650"/>
+  <circle cx="414" cy="1062" r="10" fill="none" stroke="#8ce0c0" stroke-width="2"/>
+  <text x="414" y="1067" font-size="12" font-weight="700" fill="#8ce0c0" text-anchor="middle">i</text>
+  <text x="440" y="1058" font-size="14.5" font-weight="600" fill="#e4efe9">Practice notebook</text>
+  <text x="440" y="1080" font-size="13" fill="#a9bdb3">Try anything here. Your changes are cleared when you leave, and it starts clean next time.</text>
+  <rect x="1176" y="1044" width="184" height="36" rx="18" fill="none" stroke="#71877c" stroke-dasharray="5 4"/>
+  <text x="1268" y="1067" font-size="12" fill="#71877c" text-anchor="middle">room for 7.10 copy</text>
+
+  <text x="392" y="1144" font-size="22" font-weight="600" fill="#8ce0c0">Welcome</text>
+  <text x="412" y="1184" font-size="15" fill="#e4efe9">Each note here explains one part of the app. Try things out in it.</text>
+  <text x="412" y="1214" font-size="15" fill="#e4efe9">Close it with the ✕ at the top right to go back to where you were.</text>
+</svg>

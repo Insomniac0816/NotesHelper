@@ -5,6 +5,7 @@ from __future__ import annotations
 from string import Template
 from typing import Final
 
+from notes_helper.core.theme_styles import GLASS_ALPHA
 from notes_helper.ui.theme.tokens import ThemeTokens
 
 # ``$token`` placeholders are filled from ThemeTokens; no colour literals belong here.
@@ -21,6 +22,9 @@ QToolTip {
     background-color: $surface_raised;
     color: $text;
     border: 1px solid $border;
+    border-radius: 8px;
+    padding: 5px 8px;
+    font-size: 13px;
 }
 QLabel[role="muted"] {
     color: $text_muted;
@@ -51,11 +55,34 @@ QComboBox {
     border-radius: 10px;
     padding: 6px 12px;
 }
+QComboBox:hover {
+    border-color: $text_muted;
+}
+QComboBox:focus, QComboBox:on {
+    border-color: $accent;
+}
+QComboBox::drop-down {
+    border: none;
+    width: 24px;
+}
 QComboBox QAbstractItemView {
     background-color: $surface;
     color: $text;
     border: 1px solid $border;
+    border-radius: 12px;
+    padding: 6px;
+    outline: none;
     selection-background-color: $accent_soft;
+    selection-color: $text;
+}
+QComboBox QAbstractItemView::item {
+    min-height: 30px;
+    padding: 0 10px;
+    border-radius: 8px;
+}
+QComboBox QAbstractItemView::item:hover, QComboBox QAbstractItemView::item:selected {
+    background-color: $accent_soft;
+    color: $text;
 }
 QProgressBar {
     background-color: $surface_sunken;
@@ -273,12 +300,15 @@ QToolButton[role="cardMenu"]:hover, QToolButton[role="cardMenu"]:focus,
 QToolButton[role="cardMenu"][open="true"] {
     background-color: $accent_soft;
 }
-QFrame#cardMenuPopup {
+QFrame#cardMenuPopup, QFrame#colourMenu {
     background-color: $surface;
     border: 1px solid $border;
-    border-radius: 10px;
+    border-radius: 12px;
 }
-QFrame#cardMenuPopup QFrame[role="separator"] {
+QFrame#colourMenu QLabel, QAbstractButton#colourDot {
+    background-color: transparent;
+}
+QFrame#cardMenuPopup QFrame[role="separator"], QFrame#colourMenu QFrame[role="separator"] {
     background-color: $border;
     max-height: 1px;
     min-height: 1px;
@@ -286,7 +316,8 @@ QFrame#cardMenuPopup QFrame[role="separator"] {
 QPushButton[role="menuItem"], QPushButton[role="menuItemDanger"] {
     background-color: transparent;
     text-align: left;
-    border-radius: 6px;
+    border: 1px solid transparent;
+    border-radius: 8px;
     padding: 7px 14px 7px 10px;
     font-size: 14px;
 }
@@ -296,23 +327,36 @@ QPushButton[role="menuItemDanger"] {
 QPushButton[role="menuItem"]:checked {
     color: $accent;
 }
-QPushButton[role="menuItem"]:hover, QPushButton[role="menuItem"]:focus,
+QPushButton[role="menuItem"]:hover, QPushButton[role="menuItem"]:focus {
+    background-color: $accent_soft;
+}
+/* No fill keeps red text readable in every style: a red outline instead (task 7.9). */
 QPushButton[role="menuItemDanger"]:hover, QPushButton[role="menuItemDanger"]:focus {
-    background-color: $surface_raised;
+    background-color: transparent;
+    border-color: $danger;
 }
 QMenu {
     background-color: $surface;
     color: $text;
     border: 1px solid $border;
-    border-radius: 10px;
+    border-radius: 12px;
     padding: 6px;
 }
 QMenu::item {
     padding: 7px 18px 7px 28px;
-    border-radius: 6px;
+    border-radius: 8px;
 }
 QMenu::item:selected {
-    background-color: $surface_raised;
+    background-color: $accent_soft;
+    color: $text;
+}
+QMenu::item:disabled {
+    color: $text_muted;
+}
+QMenu::separator {
+    height: 1px;
+    background-color: $border;
+    margin: 4px 8px;
 }
 QMenu::section {
     color: $text_muted;
@@ -552,6 +596,41 @@ QFrame[role="popup"] {
     border: 1px solid $border;
     border-radius: 20px;
 }
+QLabel#customiseHead {
+    color: $text_muted;
+    font-size: 11px;
+    font-weight: 600;
+}
+QPushButton#slotReset {
+    background-color: transparent;
+    color: $accent;
+    font-weight: 600;
+    border: 1px solid transparent;
+    border-radius: 10px;
+    padding: 4px 10px;
+}
+QPushButton#slotReset:disabled {
+    background-color: transparent;
+    color: $text_muted;
+}
+QPushButton#slotReset:focus {
+    border-color: $accent;
+}
+QLabel#customiseNotice {
+    background-color: $surface_sunken;
+    color: $text;
+    border: 1px solid $border;
+    border-radius: 10px;
+    padding: 8px 12px;
+}
+QFrame[role="popup"] > QPushButton {
+    border: 2px solid transparent;
+    border-radius: 16px; /* under half the height, or Qt draws square corners */
+    padding: 7px 18px;
+}
+QFrame[role="popup"] > QPushButton:focus {
+    border-color: $accent;
+}
 QFrame[role="popup"] QLabel, QFrame[role="popup"] QScrollArea,
 QFrame[role="popup"] #coverGrid, QFrame[role="popup"] #positionPanel {
     background-color: transparent;
@@ -735,7 +814,7 @@ QFrame#settingRow QWidget#percentField, QFrame#settingRow QWidget#shortcutRecord
 QFrame#settingRow QWidget#changelogPanel, QFrame#settingRow QWidget#versionValue,
 QFrame#settingRow QFrame#stylePicker, QFrame#settingRow QWidget#accentPicker,
 QFrame#settingRow QFrame#accentGap, QFrame#settingRow QWidget#accentNamePanel,
-QFrame#settingRow QWidget#creditsPanel, QSlider#wallpaperSlider {
+QFrame#settingRow QWidget#creditsPanel, QSlider#wallpaperSlider, QSlider#tintSlider {
     background-color: transparent;
 }
 QLabel#accentName, QLabel#creditText {
@@ -822,30 +901,35 @@ QPushButton#recordReset {
 QPushButton#recordReset:hover {
     background-color: $surface_raised;
 }
-QSlider#wallpaperSlider::groove:horizontal {
+QSlider#wallpaperSlider::groove:horizontal,
+QSlider#tintSlider::groove:horizontal {
     height: 6px;
     background: $surface_raised;
     border: none;
     border-radius: 3px;
 }
-QSlider#wallpaperSlider::add-page:horizontal {
+QSlider#wallpaperSlider::add-page:horizontal,
+QSlider#tintSlider::add-page:horizontal {
     background: $surface_raised;
     border: none;
     border-radius: 3px;
 }
-QSlider#wallpaperSlider::sub-page:horizontal {
+QSlider#wallpaperSlider::sub-page:horizontal,
+QSlider#tintSlider::sub-page:horizontal {
     background: $accent;
     border: none;
     border-radius: 3px;
 }
-QSlider#wallpaperSlider::handle:horizontal {
+QSlider#wallpaperSlider::handle:horizontal,
+QSlider#tintSlider::handle:horizontal {
     background: $accent;
     width: 18px;
     height: 18px;
     margin: -6px 0;
     border-radius: 9px;
 }
-QSlider#wallpaperSlider::handle:horizontal:focus {
+QSlider#wallpaperSlider::handle:horizontal:focus,
+QSlider#tintSlider::handle:horizontal:focus {
     border: 3px solid $text;
 }
 QFrame[role="dropzone"][dragging="true"] {
@@ -893,6 +977,22 @@ QFrame#hoistBar QLabel {
 QLabel#hoistCurrent {
     font-weight: 600;
     padding: 4px 6px;
+}
+QFrame#practiceBanner {
+    background-color: $accent_soft;
+    border: 1px solid $border;
+    border-radius: 14px;
+}
+QFrame#practiceBanner QLabel {
+    background-color: transparent;
+    color: $text;
+}
+QLabel#practiceTitle {
+    font-size: 14px;
+    font-weight: 600;
+}
+QLabel#practiceText {
+    font-size: 13px;
 }
 QFrame#tipBanner {
     background-color: $accent_soft;
@@ -1031,20 +1131,17 @@ QToolButton[role="iconSmall"]::menu-indicator {
 )
 
 
-GLASS_ALPHA: Final = 0.94  # how much of a surface shows over a wallpaper (task 5.2)
 _GLASS_TOKENS: Final = ("window_bg", "surface", "surface_sunken", "surface_raised")
 
 # Over a wallpaper, these float above the page: menus are windows of their own (a see-
 # through one would show black behind) and pop-ups need a solid surface.
 _GLASS_SOLID = Template(
     """
-QMenu, QComboBox QAbstractItemView {
-    background-color: $surface;
-}
 QToolTip {
     background-color: $surface_raised;
 }
-QFrame#cardMenuPopup, QFrame#popover, QFrame[role="popup"] {
+QMenu, QComboBox QAbstractItemView, QFrame#cardMenuPopup, QFrame#colourMenu,
+QFrame#popover, QFrame[role="popup"] {
     background-color: $surface;
 }
 QFrame#screenHeader, QLabel[role="onWallpaper"], QLabel[role="screenTitle"] {
@@ -1067,6 +1164,26 @@ def _rgba(colour: str, alpha: float) -> str:
     return f"rgba({red}, {green}, {blue}, {round(alpha * 255)})"
 
 
+# Task 7.9: the student's panel colours (``ThemeTokens.panels``), over the style's.
+_PANEL_RULES: Final = {
+    "rail": "QFrame#sideRail",
+    "sidebar": "QFrame#chapterSidebar",
+    "page": "QFrame#readerPanel",
+    "pdf": "QFrame#pdfPane",
+    "pdf_area": "QFrame#pdfPane QScrollArea#pdfPageArea, QFrame#pdfPane QWidget#pdfViewport",
+}
+
+
+def _panel_rules(tokens: ThemeTokens, glass: bool) -> str:
+    rules = []
+    for panel, colour in tokens.panels:
+        selector = _PANEL_RULES.get(panel)
+        if selector is not None:
+            value = _rgba(colour, GLASS_ALPHA) if glass else colour
+            rules.append(f"{selector} {{\n    background-color: {value};\n}}\n")
+    return "".join(rules)
+
+
 def build_qss(tokens: ThemeTokens, *, glass: bool = False) -> str:
     """Return the full QSS for ``tokens``. Raises KeyError on an unknown placeholder.
 
@@ -1077,9 +1194,10 @@ def build_qss(tokens: ThemeTokens, *, glass: bool = False) -> str:
     colours = tokens.colours()
     values = {**colours, "base_bg": colours["window_bg"]}
     if not glass:
-        return _QSS_TEMPLATE.substitute(values)
+        return _QSS_TEMPLATE.substitute(values) + _panel_rules(tokens, glass)
     for name in _GLASS_TOKENS:
         values[name] = _rgba(colours[name], GLASS_ALPHA)
     values["base_bg"] = "transparent"
     values["glass_surface"] = values["surface"]
-    return _QSS_TEMPLATE.substitute(values) + _GLASS_SOLID.substitute(values | colours)
+    sheet = _QSS_TEMPLATE.substitute(values) + _GLASS_SOLID.substitute(values | colours)
+    return sheet + _panel_rules(tokens, glass)

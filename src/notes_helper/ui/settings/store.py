@@ -20,6 +20,7 @@ from typing import Final
 
 from PySide6.QtCore import QObject, QSettings, Signal
 
+from notes_helper.core.customise import Customisation, Tint
 from notes_helper.core.settings_defs import (
     ACCENT,
     ALL_SETTINGS,
@@ -32,6 +33,7 @@ from notes_helper.core.settings_defs import (
     BLANK_LENGTH,
     CLEANUP,
     CONFIRM_DELETE,
+    CUSTOMISE_SETTINGS,
     DEFAULT_DIM,
     DEFAULT_NOTEBOOK,
     DEFAULT_OPACITY,
@@ -61,6 +63,7 @@ from notes_helper.core.settings_defs import (
     OPEN_AT,
     OUTLINE_DEPTH,
     PAGE_TAGS,
+    PANELS,
     PDF_DRAG_PAN,
     READER_WIDTH,
     REMEMBER_COLLAPSED,
@@ -77,6 +80,7 @@ from notes_helper.core.settings_defs import (
     STUDY_TYPOS,
     STYLE,
     SYNC_VIEWS,
+    TEXT_COLOUR,
     TEXT_SIZE,
     TEXT_SIZE_SETTING,
     THEME,
@@ -201,6 +205,41 @@ class AppSettings(QObject):
         for key in changed:
             self.changed.emit(key)
 
+    # Customise (task 7.9)
+
+    def customisation(self) -> Customisation:
+        """The student's panel and text colours: only the panels with a colour."""
+        choice = Customisation(text=self.get(TEXT_COLOUR))
+        for slot, keys in PANELS.items():
+            colour = self.get(keys.colour)
+            if colour:
+                choice = choice.with_tint(slot, Tint(colour, self.get(keys.opacity)))
+        return choice
+
+    def set_customisation(self, choice: Customisation) -> None:
+        """Keep ``choice``: a panel it leaves out goes back to the style's own."""
+        if choice.text:
+            self.set(TEXT_COLOUR, choice.text.lower())
+        else:
+            self._remove(TEXT_COLOUR.key)
+        for slot, keys in PANELS.items():
+            tint = choice.tint(slot)
+            if tint is None:
+                for setting in (keys.colour, keys.opacity):
+                    self._remove(setting.key)
+            else:
+                self.set(keys.colour, tint.colour.lower())
+                self.set(keys.opacity, tint.opacity)
+
+    def _remove(self, key: str) -> None:
+        if self._raw(key) is None:
+            return
+        if self._settings is None:
+            self._memory.pop(key, None)
+        else:
+            self._settings.remove(key)
+        self.changed.emit(key)
+
     # Recorded shortcuts
 
     def custom_shortcuts(self) -> dict[str, str]:
@@ -320,6 +359,7 @@ __all__ = [
     "BLANK_LENGTH",
     "CLEANUP",
     "CONFIRM_DELETE",
+    "CUSTOMISE_SETTINGS",
     "DEFAULT_DIM",
     "DEFAULT_NOTEBOOK",
     "DEFAULT_OPACITY",
@@ -349,6 +389,7 @@ __all__ = [
     "OPEN_AT",
     "OUTLINE_DEPTH",
     "PAGE_TAGS",
+    "PANELS",
     "PDF_DRAG_PAN",
     "READER_WIDTH",
     "REMEMBER_COLLAPSED",
@@ -365,6 +406,7 @@ __all__ = [
     "STUDY_TYPOS",
     "STYLE",
     "SYNC_VIEWS",
+    "TEXT_COLOUR",
     "TEXT_SIZE",
     "TEXT_SIZE_SETTING",
     "THEME",

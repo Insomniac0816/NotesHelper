@@ -52,14 +52,25 @@ class ThemeTokens:
     study_wrong: str
     scrim: str  # dims the window behind a pop-up
     scrim_opacity: float  # 0..1, how strongly ``scrim`` covers the window
+    # Task 7.9: the student's panel colours (Settings > Customise), as (panel, #rrggbb)
+    # pairs already mixed over the style: "rail", "sidebar", "page", "pdf" and "pdf_area" (the
+    # PDF pane's page strip). Empty: every panel in the style's own colour.
+    panels: tuple[tuple[str, str], ...] = ()
 
     def __post_init__(self) -> None:
         for name in _colour_names(self):
             value = getattr(self, name)
             if not _HEX_COLOUR.match(value):
                 raise ValueError(f"Token {name!r} must be #rrggbb, got {value!r}")
+        for panel, value in self.panels:
+            if not _HEX_COLOUR.match(value):
+                raise ValueError(f"Panel {panel!r} must be #rrggbb, got {value!r}")
         if not 0.0 <= self.scrim_opacity <= 1.0:
             raise ValueError(f"scrim_opacity must be between 0 and 1, got {self.scrim_opacity}")
+
+    def panel(self, name: str) -> str | None:
+        """The student's colour for panel ``name`` (see ``panels``), or None."""
+        return dict(self.panels).get(name)
 
     def colours(self) -> dict[str, str]:
         """Return every colour token as ``{token_name: value}``."""
@@ -70,7 +81,7 @@ def _colour_names(tokens: ThemeTokens) -> list[str]:
     return [f.name for f in fields(tokens) if f.name not in _NOT_COLOURS]
 
 
-_NOT_COLOURS = frozenset({"name", "scrim_opacity"})
+_NOT_COLOURS = frozenset({"name", "scrim_opacity", "panels"})
 
 
 DARK = ThemeTokens(

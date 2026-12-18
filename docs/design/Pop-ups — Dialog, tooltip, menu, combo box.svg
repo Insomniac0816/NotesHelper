@@ -1,0 +1,151 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1440" height="900" viewBox="0 0 1440 900" font-family="Segoe UI, Helvetica, Arial, sans-serif">
+  <title>Task 7.9 wireframe: pop-ups built from theme tokens (Papermint Dark left, Papermint Light right)</title>
+  <!-- Task 7.9: modern pop-ups. Every colour is a theme token, so each of the 8 styles, Light
+       and Dark, True black and the student's text colour apply. Same shapes in every style.
+         Dialog      surface_raised, 1 px border, 16 px corners, scrim behind (scrim,
+                     scrim_opacity). Title 18 semibold text; body text_muted. Buttons are pills
+                     on the right: secondary outlined with border, primary accent / on_accent,
+                     a destructive primary uses danger. Focus ring: 2 px accent.
+         Tooltip     surface_raised, border, 8 px corners, text 12.5, no arrow, 6 px from the
+                     pointer. Shortcut, if any, in text_muted after the label.
+         Menu        surface, border, 12 px corners, 6 px padding; rows 32 px with 8 px
+                     corners; hover / keyboard row accent_soft; icons text_muted; separator
+                     border; danger rows in danger, outlined in danger on hover / keyboard
+                     (no fill keeps danger readable in every style); submenu arrow ›;
+                     disabled rows text_muted. Built on surface, not surface_raised: danger
+                     and the border did not read on raised in Kanagawa, Catppuccin and
+                     Terminal (changed while building 7.9).
+         Combo box   closed: surface, border, 10 px corners, chevron. Open: the list is a menu
+                     (as above) under the box, the current item with a ✓ in accent.
+         Colour pop-up  a menu holding a swatch row, Custom… and Style's own (7.9 chips and
+                     the card colour use it).
+       Contrast: text and text_muted on surface_raised and on accent_soft, and on_accent on
+       accent, are checked at 4.5:1 for every style (7.6's check). -->
+
+  <!-- ===================== Papermint Dark ===================== -->
+  <rect width="720" height="900" fill="#0f1714"/>
+  <text x="40" y="48" font-size="13" font-weight="600" fill="#71877c" letter-spacing="0.8">PAPERMINT DARK</text>
+
+  <!-- dialog over scrim -->
+  <rect x="20" y="70" width="680" height="300" rx="16" fill="#000000" opacity="0.5"/>
+  <rect x="120" y="110" width="480" height="220" rx="16" fill="#22302a" stroke="#2f4139"/>
+  <text x="152" y="154" font-size="18" font-weight="600" fill="#e4efe9">Delete “Computer”?</text>
+  <text x="152" y="186" font-size="13.5" fill="#a9bdb3">Its 1 note and 92 figures are deleted too. A backup</text>
+  <text x="152" y="206" font-size="13.5" fill="#a9bdb3">made before now can bring it back.</text>
+  <rect x="362" y="266" width="104" height="40" rx="20" fill="none" stroke="#2f4139"/>
+  <text x="414" y="291" font-size="14" fill="#e4efe9" text-anchor="middle">Cancel</text>
+  <rect x="478" y="264" width="108" height="44" rx="22" fill="none" stroke="#8ce0c0" stroke-width="2"/>
+  <rect x="482" y="268" width="100" height="36" rx="18" fill="#f87171"/>
+  <text x="532" y="291" font-size="14" font-weight="600" fill="#1b1f24" text-anchor="middle">Delete</text>
+
+  <!-- tooltip -->
+  <circle cx="72" cy="430" r="20" fill="#22302a"/>
+  <path d="M65 437l3-9 9-9 5 5-9 9z" fill="none" stroke="#e4efe9" stroke-width="2" stroke-linejoin="round"/>
+  <rect x="58" y="458" width="128" height="30" rx="8" fill="#22302a" stroke="#2f4139"/>
+  <text x="70" y="478" font-size="12.5" fill="#e4efe9">Edit</text>
+  <text x="100" y="478" font-size="12.5" fill="#a9bdb3">Ctrl+E</text>
+
+  <!-- combo box open -->
+  <text x="240" y="420" font-size="13" fill="#a9bdb3">Sort by</text>
+  <rect x="240" y="430" width="200" height="38" rx="10" fill="#17221e" stroke="#8ce0c0"/>
+  <text x="256" y="454" font-size="14" fill="#e4efe9">Last opened</text>
+  <path d="M418 446l-6 6-6-6" fill="none" stroke="#a9bdb3" stroke-width="2"/>
+  <rect x="240" y="474" width="200" height="144" rx="12" fill="#17221e" stroke="#2f4139"/>
+  <rect x="246" y="480" width="188" height="32" rx="8" fill="#1c3a30"/>
+  <text x="262" y="501" font-size="13.5" fill="#e4efe9">Last opened</text>
+  <text x="414" y="501" font-size="13.5" fill="#8ce0c0">✓</text>
+  <text x="262" y="535" font-size="13.5" fill="#e4efe9">Name</text>
+  <text x="262" y="569" font-size="13.5" fill="#e4efe9">Date created</text>
+  <text x="262" y="603" font-size="13.5" fill="#e4efe9">Most notes</text>
+
+  <!-- context menu -->
+  <rect x="480" y="410" width="210" height="208" rx="12" fill="#17221e" stroke="#2f4139"/>
+  <rect x="486" y="416" width="198" height="32" rx="8" fill="#1c3a30"/>
+  <path d="M500 438l2-6 7-7 4 4-7 7z" fill="none" stroke="#a9bdb3" stroke-width="1.6"/>
+  <text x="524" y="437" font-size="13.5" fill="#e4efe9">Rename</text>
+  <rect x="499" y="458" width="13" height="11" rx="2" fill="none" stroke="#a9bdb3" stroke-width="1.6"/>
+  <text x="524" y="471" font-size="13.5" fill="#e4efe9">Change cover</text>
+  <circle cx="505" cy="499" r="6.5" fill="none" stroke="#a9bdb3" stroke-width="1.6"/>
+  <text x="524" y="505" font-size="13.5" fill="#e4efe9">Colour</text>
+  <text x="672" y="505" font-size="14" fill="#a9bdb3">›</text>
+  <rect x="499" y="526" width="11" height="12" rx="2" fill="none" stroke="#a9bdb3" stroke-width="1.6"/>
+  <text x="524" y="539" font-size="13.5" fill="#e4efe9">Duplicate</text>
+  <line x1="492" y1="556" x2="678" y2="556" stroke="#2f4139"/>
+  <rect x="499" y="573" width="12" height="13" rx="2" fill="none" stroke="#f87171" stroke-width="1.6"/>
+  <text x="524" y="586" font-size="13.5" fill="#f87171">Delete notebook</text>
+
+  <!-- colour pop-up -->
+  <text x="40" y="668" font-size="13" fill="#a9bdb3">Colour pop-up (Customise chips, card colour)</text>
+  <rect x="40" y="682" width="340" height="150" rx="12" fill="#17221e" stroke="#2f4139"/>
+  <g stroke="#17221e" stroke-width="2">
+    <circle cx="70" cy="714" r="13" fill="#3a5a7a"/><circle cx="106" cy="714" r="13" fill="#2f6650" stroke="#e4efe9"/>
+    <circle cx="142" cy="714" r="13" fill="#6b5a2a"/><circle cx="178" cy="714" r="13" fill="#6b3d4c"/>
+    <circle cx="214" cy="714" r="13" fill="#56406e"/><circle cx="250" cy="714" r="13" fill="#6b4a2a"/>
+    <circle cx="286" cy="714" r="13" fill="#3d4a52"/><circle cx="322" cy="714" r="13" fill="#2a5a5a"/>
+  </g>
+  <text x="56" y="752" font-size="12" fill="#a9bdb3">Moss</text>
+  <line x1="52" y1="764" x2="368" y2="764" stroke="#2f4139"/>
+  <text x="62" y="790" font-size="13.5" fill="#e4efe9">Custom…</text>
+  <text x="62" y="820" font-size="13.5" fill="#e4efe9">Style's own</text>
+
+  <!-- ===================== Papermint Light ===================== -->
+  <rect x="720" width="720" height="900" fill="#e3f5e1"/>
+  <text x="760" y="48" font-size="13" font-weight="600" fill="#4a6152" letter-spacing="0.8">PAPERMINT LIGHT</text>
+
+  <rect x="740" y="70" width="680" height="300" rx="16" fill="#0b0e12" opacity="0.35"/>
+  <rect x="840" y="110" width="480" height="220" rx="16" fill="#f7fcf6" stroke="#b5d6b3"/>
+  <text x="872" y="154" font-size="18" font-weight="600" fill="#17241e">Delete “Computer”?</text>
+  <text x="872" y="186" font-size="13.5" fill="#4a6152">Its 1 note and 92 figures are deleted too. A backup</text>
+  <text x="872" y="206" font-size="13.5" fill="#4a6152">made before now can bring it back.</text>
+  <rect x="1082" y="266" width="104" height="40" rx="20" fill="none" stroke="#b5d6b3"/>
+  <text x="1134" y="291" font-size="14" fill="#17241e" text-anchor="middle">Cancel</text>
+  <rect x="1198" y="264" width="108" height="44" rx="22" fill="none" stroke="#1e7b1e" stroke-width="2"/>
+  <rect x="1202" y="268" width="100" height="36" rx="18" fill="#c62828"/>
+  <text x="1252" y="291" font-size="14" font-weight="600" fill="#ffffff" text-anchor="middle">Delete</text>
+
+  <circle cx="792" cy="430" r="20" fill="#d6edd4"/>
+  <path d="M785 437l3-9 9-9 5 5-9 9z" fill="none" stroke="#17241e" stroke-width="2" stroke-linejoin="round"/>
+  <rect x="778" y="458" width="128" height="30" rx="8" fill="#f7fcf6" stroke="#b5d6b3"/>
+  <text x="790" y="478" font-size="12.5" fill="#17241e">Edit</text>
+  <text x="820" y="478" font-size="12.5" fill="#4a6152">Ctrl+E</text>
+
+  <text x="960" y="420" font-size="13" fill="#4a6152">Sort by</text>
+  <rect x="960" y="430" width="200" height="38" rx="10" fill="#f7fcf6" stroke="#1e7b1e"/>
+  <text x="976" y="454" font-size="14" fill="#17241e">Last opened</text>
+  <path d="M1138 446l-6 6-6-6" fill="none" stroke="#4a6152" stroke-width="2"/>
+  <rect x="960" y="474" width="200" height="144" rx="12" fill="#f7fcf6" stroke="#b5d6b3"/>
+  <rect x="966" y="480" width="188" height="32" rx="8" fill="#def3de"/>
+  <text x="982" y="501" font-size="13.5" fill="#17241e">Last opened</text>
+  <text x="1134" y="501" font-size="13.5" fill="#1e7b1e">✓</text>
+  <text x="982" y="535" font-size="13.5" fill="#17241e">Name</text>
+  <text x="982" y="569" font-size="13.5" fill="#17241e">Date created</text>
+  <text x="982" y="603" font-size="13.5" fill="#17241e">Most notes</text>
+
+  <rect x="1200" y="410" width="210" height="208" rx="12" fill="#f7fcf6" stroke="#b5d6b3"/>
+  <rect x="1206" y="416" width="198" height="32" rx="8" fill="#def3de"/>
+  <path d="M1220 438l2-6 7-7 4 4-7 7z" fill="none" stroke="#4a6152" stroke-width="1.6"/>
+  <text x="1244" y="437" font-size="13.5" fill="#17241e">Rename</text>
+  <rect x="1219" y="458" width="13" height="11" rx="2" fill="none" stroke="#4a6152" stroke-width="1.6"/>
+  <text x="1244" y="471" font-size="13.5" fill="#17241e">Change cover</text>
+  <circle cx="1225" cy="499" r="6.5" fill="none" stroke="#4a6152" stroke-width="1.6"/>
+  <text x="1244" y="505" font-size="13.5" fill="#17241e">Colour</text>
+  <text x="1392" y="505" font-size="14" fill="#4a6152">›</text>
+  <rect x="1219" y="526" width="11" height="12" rx="2" fill="none" stroke="#4a6152" stroke-width="1.6"/>
+  <text x="1244" y="539" font-size="13.5" fill="#17241e">Duplicate</text>
+  <line x1="1212" y1="556" x2="1398" y2="556" stroke="#b5d6b3"/>
+  <rect x="1219" y="573" width="12" height="13" rx="2" fill="none" stroke="#c62828" stroke-width="1.6"/>
+  <text x="1244" y="586" font-size="13.5" fill="#c62828">Delete notebook</text>
+
+  <text x="760" y="668" font-size="13" fill="#4a6152">Colour pop-up (Customise chips, card colour)</text>
+  <rect x="760" y="682" width="340" height="150" rx="12" fill="#f7fcf6" stroke="#b5d6b3"/>
+  <g stroke="#f7fcf6" stroke-width="2">
+    <circle cx="790" cy="714" r="13" fill="#cfe3ff"/><circle cx="826" cy="714" r="13" fill="#c9ecc6" stroke="#17241e"/>
+    <circle cx="862" cy="714" r="13" fill="#fbecb8"/><circle cx="898" cy="714" r="13" fill="#ffd6e0"/>
+    <circle cx="934" cy="714" r="13" fill="#e1d5ff"/><circle cx="970" cy="714" r="13" fill="#ffdcbc"/>
+    <circle cx="1006" cy="714" r="13" fill="#dde3e6"/><circle cx="1042" cy="714" r="13" fill="#c6ece8"/>
+  </g>
+  <text x="776" y="752" font-size="12" fill="#4a6152">Moss</text>
+  <line x1="772" y1="764" x2="1088" y2="764" stroke="#b5d6b3"/>
+  <text x="782" y="790" font-size="13.5" fill="#17241e">Custom…</text>
+  <text x="782" y="820" font-size="13.5" fill="#17241e">Style's own</text>
+</svg>

@@ -42,7 +42,7 @@ def note_dir(library_dir: Path, note_id: int) -> Path:
 def duplicate_notebook(repo: Repository, notebook_id: int, library_dir: Path) -> Notebook:
     """Copy a notebook with all its notes, their nodes and their files (kept PDF and
     pictures). The copy is named "<name> (copy)" and uses the same cover photo, with the
-    same focus point.
+    same focus point, and the same card colour (task 7.9).
 
     All or nothing: if any step fails, the database is rolled back and the copied files
     are deleted.
@@ -53,7 +53,9 @@ def duplicate_notebook(repo: Repository, notebook_id: int, library_dir: Path) ->
     copied: list[Path] = []
     try:
         with repo.transaction():
-            copy = repo.create_notebook(source.name + COPY_SUFFIX, source.cover, source.cover_focus)
+            copy = repo.create_notebook(
+                source.name + COPY_SUFFIX, source.cover, source.cover_focus, source.card_colour
+            )
             for note in repo.list_notes(notebook_id):
                 new = repo.create_note(copy.id, note.title)
                 prefixes = (f"{NOTES_DIR}/{note.id}/", f"{NOTES_DIR}/{new.id}/")

@@ -99,6 +99,7 @@ from notes_helper.ui.settings.controls import (
     ShortcutRecorder,
     ToggleSwitch,
 )
+from notes_helper.ui.settings.customise import CustomisePopup, describe
 from notes_helper.ui.settings.nav import NAV_WIDTH, NavCategory, SettingsNav
 from notes_helper.ui.settings.store import AppSettings, Place, Setting
 from notes_helper.ui.settings.wallpaper import (
@@ -744,6 +745,19 @@ class SettingsScreen(QWidget):
             for s in STYLES.values()
         )
         self.controls[store.STYLE.key] = self.style_picker
+        # Task 7.9: the student's own panel and text colours, in a pop-up of their own.
+        self.customise_button = QPushButton("Customise…")
+        self.customise_button.setObjectName("customiseButton")
+        self.customise_button.setAutoDefault(False)
+        self.customise_button.clicked.connect(self.open_customise)
+        self.customise_row = self._row(
+            theme, "brush", "Customise", "Your own colours.", self.customise_button
+        )
+        self._extra_search[self.customise_row] = (
+            "colour color panel side rail sidebar page pdf pane home background toolbar text "
+            "opacity"
+        )
+        self._refreshers.append(self._show_customise)
         self.accent_picker = AccentPicker()
         self.accent_picker.picked.connect(
             lambda value: self._prefs.set(store.ACCENT, AccentName(value))
@@ -761,6 +775,20 @@ class SettingsScreen(QWidget):
             self._toggle(store.TRUE_BLACK, "True black"),
         )
         self._refreshers.append(self._show_style)
+
+    def _show_customise(self) -> None:
+        text, warning = describe(self._prefs)
+        self._set_description(self.customise_row, text, warning=warning)
+
+    @Slot()
+    def open_customise(self) -> CustomisePopup | None:
+        """Customise…: the pop-up; Done keeps what the student set."""
+        if popup_open(self):
+            return None
+        popup = CustomisePopup(self._prefs)
+        popup.accepted.connect(lambda: self._prefs.set_customisation(popup.choice))
+        show_popup(self, popup)
+        return popup
 
     def _show_style(self) -> None:
         light = is_light(self._prefs.get(store.THEME).value)

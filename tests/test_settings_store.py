@@ -140,9 +140,15 @@ def test_reset_restores_every_setting(tmp_path: Path) -> None:
         prefs.set_wallpaper_file(place, "w.png", (0.1, 0.1))
         prefs.set(keys.opacity, 100)
         prefs.set(keys.dim, 0)
+    prefs.set(store.TEXT_COLOUR, "#f3ead8")  # task 7.9: Customise
+    for panel in store.PANELS.values():
+        prefs.set(panel.colour, "#3b82f6")
+        prefs.set(panel.opacity, 45)
     # Every setting in the store is covered here, so a new one cannot be forgotten.
     wallpaper_keys = {s.key for keys in store.WALLPAPER.values() for s in keys.all()}
-    assert {s.key for s in changed} | wallpaper_keys == {s.key for s in ALL_SETTINGS}
+    customise_keys = {s.key for s in store.CUSTOMISE_SETTINGS}
+    covered = {s.key for s in changed} | wallpaper_keys | customise_keys
+    assert covered == {s.key for s in ALL_SETTINGS}
     assert all(not prefs.is_default(s) for s in ALL_SETTINGS)
 
     seen: list[str] = []

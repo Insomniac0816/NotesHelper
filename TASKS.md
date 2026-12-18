@@ -26,7 +26,7 @@ Git history.
 - [x] 7.6 Theme presets.
 - [x] 7.7 Appearance shortcut on Home.
 - [x] 7.8 Interface animations.
-- [ ] 7.9 Pop-ups, panel colours and guide banner.
+- [x] 7.9 Pop-ups, panel colours and guide banner.
 - [ ] 7.19 Import themes.
 - [ ] 7.10 Copy Getting started to my notebooks.
 - [ ] 7.11 Multi-file import.

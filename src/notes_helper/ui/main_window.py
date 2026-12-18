@@ -34,6 +34,7 @@ from notes_helper.ui.overlay import MessagePopup, popup_open, show_popup
 from notes_helper.ui.reader.reader_screen import ReaderScreen
 from notes_helper.ui.settings import store
 from notes_helper.ui.settings.backup import BackupManager
+from notes_helper.ui.settings.customise import theme_for
 from notes_helper.ui.settings.rotation import HomeRotation
 from notes_helper.ui.settings.screen import (
     APPEARANCE,
@@ -47,10 +48,12 @@ from notes_helper.ui.settings.store import AppSettings, Place, Theme
 from notes_helper.ui.settings.wallpaper import WallpaperGallery, WallpaperLayer
 from notes_helper.ui.side_rail import NOTEBOOKS, SETTINGS, SideRail
 from notes_helper.ui.theme import ThemeTokens
-from notes_helper.ui.themed import apply_theme, style_window, tokens_for
+from notes_helper.ui.themed import apply_theme, style_window
 
 # Settings that change which theme tokens are used (task 7.6 adds the last three).
 _THEME_KEYS = frozenset({store.THEME.key, store.STYLE.key, store.ACCENT.key, store.TRUE_BLACK.key})
+# Task 7.9: Customise keeps several of these at once (Done): the theme is applied once after.
+_CUSTOMISE_KEYS = frozenset(setting.key for setting in store.CUSTOMISE_SETTINGS)
 
 APP_TITLE = "Notes Helper"
 RESTORED_TITLE = "Backup restored"
@@ -141,6 +144,10 @@ class MainWindow(QMainWindow):
         self._reader: ReaderScreen | None = None
         self._settings_page: SettingsScreen | None = None
         self._prepare_timer: QTimer | None = None
+        self._theme_timer = QTimer(self)  # Customise: one restyle for every key kept
+        self._theme_timer.setSingleShot(True)
+        self._theme_timer.setInterval(0)
+        self._theme_timer.timeout.connect(self._apply_theme_now)
         self.backups: BackupManager | None = None
         settings = notebooks_screen.settings if notebooks_screen is not None else None
         self._prefs = prefs if prefs is not None else AppSettings(settings, self)
@@ -344,21 +351,22 @@ class MainWindow(QMainWindow):
         shortcuts.set_custom(self._prefs.custom_shortcuts())
 
     def _theme_tokens(self) -> ThemeTokens:
-        """The tokens the Theme, Style, Accent and True black settings pick now."""
-        prefs = self._prefs
-        return tokens_for(
-            prefs.get(store.THEME).value,
-            prefs.get(store.STYLE),
-            prefs.get(store.ACCENT),
-            true_black=prefs.get(store.TRUE_BLACK),
-        )
+        """The tokens the Theme, Style, Accent and True black settings pick now, with the
+        student's own colours over them (task 7.9)."""
+        return theme_for(self._prefs).tokens
+
+    @Slot()
+    def _apply_theme_now(self) -> None:
+        app = QApplication.instance()
+        if isinstance(app, QApplication):
+            apply_theme(app, self._theme_tokens())
 
     @Slot(str)
     def _on_setting(self, key: str) -> None:
         if key in _THEME_KEYS:
-            app = QApplication.instance()
-            if isinstance(app, QApplication):
-                apply_theme(app, self._theme_tokens())
+            self._apply_theme_now()
+        elif key in _CUSTOMISE_KEYS:
+            self._theme_timer.start()
         elif key == store.ANIMATIONS.key:
             set_animations_enabled(self._prefs.get(store.ANIMATIONS))
         elif key == store.INTERFACE_MOTION.key:
@@ -728,6 +736,8 @@ class MainWindow(QMainWindow):
         page = self._reader
         if page is None:
             return
+        guide = self._guide_id()
+        page.set_practice_banner(page.notebook_id is not None and page.notebook_id == guide)
         current = self.current_page()
         in_guide = self._in_guide()
         if current is self._notebooks or (current is page and not in_guide):

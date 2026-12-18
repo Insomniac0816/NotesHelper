@@ -30,6 +30,7 @@ from notes_helper.core.model import (
     NoteDraft,
     Style,
     TreeNode,
+    normalise_card_colour,
     normalise_cover,
     normalise_focus,
 )
@@ -37,7 +38,9 @@ from notes_helper.core.tree import Tree, TreeCycleError
 from notes_helper.core.versions import NoteVersion, Retention, format_time, versions_to_keep
 
 _NOW: Final = "strftime('%Y-%m-%dT%H:%M:%SZ', 'now')"
-_NOTEBOOK_COLUMNS: Final = "id, name, cover, created_at, updated_at, cover_x, cover_y"  # Notebook
+_NOTEBOOK_COLUMNS: Final = (  # Notebook
+    "id, name, cover, created_at, updated_at, cover_x, cover_y, card_colour"
+)
 _DEFAULT_STYLE: Final = Style()
 _VERSION_COLUMNS: Final = (
     "id, note_id, created_at, name, json_extract(data, '$.title'),"
@@ -134,13 +137,16 @@ class Repository:
         name: str,
         cover: str | None = None,
         cover_focus: tuple[float, float] = CENTRE,
+        card_colour: str | None = None,
     ) -> Notebook:
         """``cover``: None or "" for the default, "color:#rrggbb" or a gallery file name.
-        ``cover_focus``: the part of the picture kept in view (see ``Notebook``)."""
+        ``cover_focus``: the part of the picture kept in view (see ``Notebook``).
+        ``card_colour``: the card's own colour, ``#rrggbb`` (task 7.9)."""
         x, y = normalise_focus(cover_focus)
         cur = self._conn.execute(
-            "INSERT INTO notebooks(name, cover, cover_x, cover_y) VALUES (?, ?, ?, ?)",
-            (name, normalise_cover(cover), x, y),
+            "INSERT INTO notebooks(name, cover, cover_x, cover_y, card_colour)"
+            " VALUES (?, ?, ?, ?, ?)",
+            (name, normalise_cover(cover), x, y, normalise_card_colour(card_colour)),
         )
         return self._require_notebook(_lastrowid(cur))
 
@@ -162,14 +168,23 @@ class Repository:
         name: str | _Unset = UNSET,
         cover: str | _Unset | None = UNSET,
         cover_focus: tuple[float, float] | _Unset = UNSET,
+        card_colour: str | _Unset | None = UNSET,
     ) -> Notebook:
         if not isinstance(cover, _Unset):
             cover = normalise_cover(cover)
+        if not isinstance(card_colour, _Unset):
+            card_colour = normalise_card_colour(card_colour)
         x: float | _Unset = UNSET
         y: float | _Unset = UNSET
         if not isinstance(cover_focus, _Unset):
             x, y = normalise_focus(cover_focus)
-        changes = {"name": name, "cover": cover, "cover_x": x, "cover_y": y}
+        changes = {
+            "name": name,
+            "cover": cover,
+            "cover_x": x,
+            "cover_y": y,
+            "card_colour": card_colour,
+        }
         self._update("notebooks", notebook_id, changes, touch=True)
         return self._require_notebook(notebook_id)
 
@@ -183,6 +198,7 @@ class Repository:
         id. ``last_changed`` is the latest ``updated_at`` of the notebook and its notes."""
         rows = self._conn.execute(
             "SELECT b.id, b.name, b.cover, b.created_at, b.updated_at, b.cover_x, b.cover_y,"
+            " b.card_colour,"
             " (SELECT COUNT(*) FROM notes WHERE notebook_id = b.id),"
             " (SELECT COUNT(*) FROM nodes JOIN notes ON notes.id = nodes.note_id"
             "  WHERE notes.notebook_id = b.id AND nodes.type = 'image'),"
@@ -191,7 +207,7 @@ class Repository:
             " FROM notebooks AS b ORDER BY b.id"
         )
         return [
-            NotebookSummary(Notebook(*row[:7]), notes=row[7], figures=row[8], last_changed=row[9])
+            NotebookSummary(Notebook(*row[:8]), notes=row[8], figures=row[9], last_changed=row[10])
             for row in rows
         ]
 

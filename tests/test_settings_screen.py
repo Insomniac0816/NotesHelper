@@ -21,6 +21,7 @@ from pytestqt.qtbot import QtBot
 
 from animated_images import animated_gif
 from notes_helper.app import apply_theme
+from notes_helper.core.theme_styles import GLASS_ALPHA
 from notes_helper.db import Repository, connect
 from notes_helper.ui import shortcuts
 from notes_helper.ui.animation import animations_enabled, fill_source, set_animations_enabled
@@ -45,7 +46,6 @@ from notes_helper.ui.settings.store import AppSettings, ExportFolder, Place, The
 from notes_helper.ui.settings.wallpaper import WallpaperGallery, paint_wallpaper, window_shape
 from notes_helper.ui.shortcuts import SHORTCUTS, bound_names, key_caps, shown_forms, tip_keys
 from notes_helper.ui.theme import DARK, LIGHT, ThemeTokens, build_qss, current_tokens
-from notes_helper.ui.theme.qss import GLASS_ALPHA
 from test_reader_screen import _lecture
 
 WAIT_MS = 3000

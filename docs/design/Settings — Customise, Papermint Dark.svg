@@ -1,0 +1,212 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1440" height="1800" viewBox="0 0 1440 1800" font-family="Segoe UI, Helvetica, Arial, sans-serif">
+  <title>Task 7.9 wireframe: Settings &gt; Appearance &gt; Theme with the Customise row, and the Customise dialog (Papermint Dark)</title>
+  <!-- Task 7.9: panel, text colours on top of the style.
+       Top frame: the Theme page stays as in 7.6, with one new row between Style and Accent:
+         Customise   "Your own colours on top of <style>." plus a count of changes, and a
+                     "Customise…" button. Enter or click opens the dialog.
+       Bottom frame: the Customise dialog.
+         Overrides are sparse. Every slot starts at the active style's own colour ("Style's
+         own"); only a slot the student changes is stored. Switching style or Light/Dark keeps
+         the overrides and draws them over the new style; one that is no longer readable there
+         falls back to the style's colour and the dialog and the row say so.
+         Panels: Side rail (added after approval, first in the list; drawn like the other
+           rows), Sidebar, Page (note area), PDF pane, Home and background (the app
+           background behind the panels on every screen, Home included), Toolbars (the
+           edit bar).
+           The colour chip opens a pop-up: the swatch row, "Custom…" (colour picker) and
+           "Style's own". Opacity: how strongly the colour tints the style's panel, 10 to 60 %.
+           The slider stops earlier when more would drop text below 4.5:1 on that panel
+           (accent titles and icons 3:1; 7:1 and 4.5:1 in High contrast), or below what the
+           style gives there when that is already less; the stop is marked.
+         Text: one swatch row like Accent; the first swatch is the style's own text colour.
+           Swatches that would fail 4.5:1 on any surface, tinted panel or highlight are greyed
+           out with the reason in a tooltip. Custom… opens the colour picker; a picked colour
+           that fails is moved to the nearest readable shade, and the dialog says so.
+           text_muted is derived from the chosen colour. Note colours chosen in the editor
+           (blue, green, …) are unchanged.
+         Reset per slot: back to the style's own (disabled while the slot is not changed).
+         Reset to style defaults: clears every override in the dialog. Settings > Reset to
+         defaults clears them too.
+         Preview: a small card that redraws on every change. The app itself changes on Done;
+         Cancel or Esc leaves everything as it was.
+         Keyboard: Tab through rows; Space or Enter opens a chip; arrow keys move swatches and
+         sliders; Enter is Done. -->
+
+  <!-- ===================== Frame 1: Theme page with the Customise row ===================== -->
+  <rect width="1440" height="900" fill="#0f1714"/>
+  <rect width="60" height="900" fill="#17221e"/>
+  <rect x="11" y="18" width="38" height="38" rx="10" fill="#f6e6c3"/>
+  <rect x="10" y="836" width="40" height="32" rx="16" fill="#1c3a30"/>
+  <circle cx="30" cy="852" r="7" fill="none" stroke="#8ce0c0" stroke-width="2"/>
+  <text x="96" y="68" font-size="24" font-weight="600" fill="#e4efe9">Settings</text>
+  <rect x="380" y="36" width="560" height="44" rx="22" fill="none" stroke="#2f4139" stroke-width="1.5"/>
+  <text x="430" y="64" font-size="15" fill="#71877c">Search settings</text>
+  <text x="100" y="140" font-size="11" font-weight="600" fill="#71877c" letter-spacing="0.8">APP</text>
+  <text x="138" y="166" font-size="14" fill="#8ce0c0" font-weight="600">Appearance</text>
+  <text x="146" y="193" font-size="13.5" fill="#8ce0c0" font-weight="600">Theme</text>
+  <text x="146" y="218" font-size="13.5" fill="#a9bdb3">Note text</text>
+  <text x="146" y="243" font-size="13.5" fill="#a9bdb3">Motion</text>
+  <text x="138" y="272" font-size="14" fill="#e4efe9">Wallpaper</text>
+  <text x="392" y="134" font-size="13" fill="#71877c">APP</text>
+  <text x="392" y="172" font-size="26" font-weight="700" fill="#e4efe9">Appearance</text>
+  <text x="392" y="214" font-size="20" font-weight="600" fill="#e4efe9">Theme</text>
+  <text x="436" y="262" font-size="16" fill="#e4efe9">Theme</text>
+  <text x="436" y="286" font-size="13" fill="#a9bdb3">Light or dark version of the style. System follows your computer's day and night.</text>
+  <rect x="1088" y="250" width="296" height="32" rx="16" fill="none" stroke="#2f4139"/>
+  <rect x="1188" y="252" width="96" height="28" rx="14" fill="#1c3a30"/>
+  <text x="1137" y="271" font-size="13" fill="#e4efe9" text-anchor="middle">Light</text>
+  <text x="1236" y="271" font-size="13" fill="#8ce0c0" text-anchor="middle">Dark</text>
+  <text x="1334" y="271" font-size="13" fill="#e4efe9" text-anchor="middle">System</text>
+  <text x="436" y="342" font-size="16" fill="#e4efe9">Style</text>
+  <text x="436" y="366" font-size="13" fill="#a9bdb3">Colours for the whole app. Notes keep their text and highlight colours by name, so they follow the style.</text>
+  <!-- the 8 style tiles, as in the 7.6 mockup (shortened here) -->
+  <g font-size="14" fill="#e4efe9">
+    <rect x="436" y="386" width="470" height="56" rx="12" fill="#17221e" stroke="#2f4139"/><text x="460" y="419">Default</text>
+    <rect x="932" y="386" width="470" height="56" rx="12" fill="#17221e" stroke="#8ce0c0" stroke-width="2"/><text x="956" y="419" fill="#8ce0c0" font-weight="600">Papermint  ✓</text>
+    <rect x="436" y="452" width="470" height="56" rx="12" fill="#17221e" stroke="#2f4139"/><text x="460" y="485">Sakura</text>
+    <rect x="932" y="452" width="470" height="56" rx="12" fill="#17221e" stroke="#2f4139"/><text x="956" y="485">Kanagawa</text>
+    <rect x="436" y="518" width="470" height="56" rx="12" fill="#17221e" stroke="#2f4139"/><text x="460" y="551">Tokyo Night</text>
+    <rect x="932" y="518" width="470" height="56" rx="12" fill="#17221e" stroke="#2f4139"/><text x="956" y="551">Catppuccin</text>
+    <rect x="436" y="584" width="470" height="56" rx="12" fill="#17221e" stroke="#2f4139"/><text x="460" y="617">Terminal</text>
+    <rect x="932" y="584" width="470" height="56" rx="12" fill="#17221e" stroke="#2f4139"/><text x="956" y="617">High contrast</text>
+  </g>
+  <!-- NEW: Customise row -->
+  <rect x="420" y="660" width="996" height="84" rx="14" fill="#17221e" stroke="#2f6650" stroke-dasharray="6 4"/>
+  <text x="436" y="694" font-size="16" fill="#e4efe9">Customise</text>
+  <text x="436" y="718" font-size="13" fill="#a9bdb3">Your own panel and text colours on top of Papermint. 2 changes.</text>
+  <rect x="1236" y="682" width="148" height="40" rx="20" fill="#22302a" stroke="#2f4139"/>
+  <text x="1310" y="707" font-size="14" fill="#e4efe9" text-anchor="middle">Customise…</text>
+  <text x="1384" y="652" font-size="11" fill="#71877c" text-anchor="end">new in 7.9</text>
+  <text x="436" y="784" font-size="16" fill="#e4efe9">Accent</text>
+  <text x="436" y="808" font-size="13" fill="#a9bdb3">Buttons, selection and titles. The first swatch is the style's own.</text>
+  <g stroke="#0f1714" stroke-width="2">
+    <circle cx="1060" cy="796" r="14" fill="#8ce0c0" stroke="#e4efe9"/><circle cx="1098" cy="796" r="14" fill="#f5e0dc"/>
+    <circle cx="1136" cy="796" r="14" fill="#cba6f7"/><circle cx="1174" cy="796" r="14" fill="#f38ba8"/>
+    <circle cx="1212" cy="796" r="14" fill="#fab387"/><circle cx="1250" cy="796" r="14" fill="#a6e3a1"/>
+    <circle cx="1288" cy="796" r="14" fill="#89b4fa"/><circle cx="1326" cy="796" r="14" fill="#94e2d5"/>
+  </g>
+  <text x="436" y="860" font-size="16" fill="#e4efe9">True black</text>
+
+  <!-- ===================== Frame 2: the Customise dialog ===================== -->
+  <rect y="900" width="1440" height="900" fill="#0f1714"/>
+  <rect y="900" width="1440" height="900" fill="#000000" opacity="0.5"/>
+  <line x1="0" y1="900" x2="1440" y2="900" stroke="#71877c" stroke-dasharray="4 6"/>
+
+  <rect x="150" y="950" width="1140" height="810" rx="20" fill="#22302a" stroke="#2f4139"/>
+  <text x="190" y="1000" font-size="22" font-weight="600" fill="#e4efe9">Customise Papermint Dark</text>
+  <text x="190" y="1026" font-size="13" fill="#a9bdb3">Only what you change is kept. Everything else follows the style, even after you switch styles.</text>
+  <circle cx="1246" cy="992" r="18" fill="#17221e"/>
+  <path d="M1240 986l12 12M1252 986l-12 12" stroke="#e4efe9" stroke-width="2" stroke-linecap="round"/>
+
+  <!-- Panels -->
+  <text x="190" y="1072" font-size="11" font-weight="600" fill="#71877c" letter-spacing="0.8">PANELS</text>
+  <text x="470" y="1072" font-size="11" fill="#71877c">COLOUR</text>
+  <text x="600" y="1072" font-size="11" fill="#71877c">OPACITY</text>
+
+  <!-- Sidebar: changed -->
+  <rect x="176" y="1084" width="604" height="52" rx="10" fill="#1c3a30"/>
+  <circle cx="186" cy="1110" r="3.5" fill="#a3d977"/>
+  <text x="198" y="1115" font-size="14.5" fill="#e4efe9">Sidebar</text>
+  <rect x="470" y="1096" width="28" height="28" rx="8" fill="#26405e" stroke="#e4efe9"/>
+  <text x="506" y="1115" font-size="12.5" fill="#e4efe9">Blue</text>
+  <line x1="600" y1="1110" x2="700" y2="1110" stroke="#2f4139" stroke-width="4" stroke-linecap="round"/>
+  <line x1="600" y1="1110" x2="636" y2="1110" stroke="#8ce0c0" stroke-width="4" stroke-linecap="round"/>
+  <line x1="682" y1="1100" x2="682" y2="1120" stroke="#f5c451" stroke-width="2"/>
+  <circle cx="636" cy="1110" r="8" fill="#8ce0c0"/>
+  <text x="708" y="1115" font-size="12.5" fill="#e4efe9">35 %</text>
+  <text x="752" y="1115" font-size="13" fill="#8ce0c0" font-weight="600">Reset</text>
+
+  <!-- Page: style's own -->
+  <text x="198" y="1171" font-size="14.5" fill="#e4efe9">Page</text>
+  <rect x="470" y="1152" width="28" height="28" rx="8" fill="#17221e" stroke="#2f4139"/>
+  <text x="506" y="1171" font-size="12.5" fill="#a9bdb3">Style's own</text>
+  <line x1="600" y1="1166" x2="700" y2="1166" stroke="#2f4139" stroke-width="4" stroke-linecap="round" opacity="0.5"/>
+  <text x="708" y="1171" font-size="12.5" fill="#71877c">—</text>
+  <text x="752" y="1171" font-size="13" fill="#71877c">Reset</text>
+
+  <!-- PDF pane -->
+  <text x="198" y="1227" font-size="14.5" fill="#e4efe9">PDF pane</text>
+  <rect x="470" y="1208" width="28" height="28" rx="8" fill="#0f1714" stroke="#2f4139"/>
+  <text x="506" y="1227" font-size="12.5" fill="#a9bdb3">Style's own</text>
+  <line x1="600" y1="1222" x2="700" y2="1222" stroke="#2f4139" stroke-width="4" stroke-linecap="round" opacity="0.5"/>
+  <text x="708" y="1227" font-size="12.5" fill="#71877c">—</text>
+  <text x="752" y="1227" font-size="13" fill="#71877c">Reset</text>
+
+  <!-- Home and Notebooks background -->
+  <text x="198" y="1283" font-size="14.5" fill="#e4efe9">Home and background</text>
+  <rect x="470" y="1264" width="28" height="28" rx="8" fill="#0f1714" stroke="#2f4139"/>
+  <text x="506" y="1283" font-size="12.5" fill="#a9bdb3">Style's own</text>
+  <line x1="600" y1="1278" x2="700" y2="1278" stroke="#2f4139" stroke-width="4" stroke-linecap="round" opacity="0.5"/>
+  <text x="708" y="1283" font-size="12.5" fill="#71877c">—</text>
+  <text x="752" y="1283" font-size="13" fill="#71877c">Reset</text>
+
+  <!-- Toolbars: shows the readable-text stop -->
+  <text x="198" y="1339" font-size="14.5" fill="#e4efe9">Toolbars</text>
+  <rect x="470" y="1320" width="28" height="28" rx="8" fill="#14291f" stroke="#2f4139"/>
+  <text x="506" y="1339" font-size="12.5" fill="#a9bdb3">Style's own</text>
+  <line x1="600" y1="1334" x2="700" y2="1334" stroke="#2f4139" stroke-width="4" stroke-linecap="round" opacity="0.5"/>
+  <text x="708" y="1339" font-size="12.5" fill="#71877c">—</text>
+  <text x="752" y="1339" font-size="13" fill="#71877c">Reset</text>
+  <text x="198" y="1374" font-size="12" fill="#71877c">Opacity goes up to 60 %, and stops sooner (marked │) if text would get hard to read.</text>
+
+  <!-- Text -->
+  <line x1="190" y1="1398" x2="780" y2="1398" stroke="#2f4139"/>
+  <text x="190" y="1430" font-size="11" font-weight="600" fill="#71877c" letter-spacing="0.8">TEXT</text>
+  <circle cx="186" cy="1458" r="3.5" fill="#a3d977"/>
+  <text x="198" y="1463" font-size="14.5" fill="#e4efe9">Text colour</text>
+  <text x="752" y="1463" font-size="13" fill="#8ce0c0" font-weight="600">Reset</text>
+  <text x="198" y="1486" font-size="12.5" fill="#a9bdb3">Notes and the interface. Colours you give text in the editor stay as they are.</text>
+  <g stroke="#22302a" stroke-width="2">
+    <circle cx="214" cy="1524" r="15" fill="#e4efe9"/>
+    <circle cx="256" cy="1524" r="15" fill="#f3ead8" stroke="#8ce0c0" stroke-width="3"/>
+    <circle cx="298" cy="1524" r="15" fill="#f2e2b8"/>
+    <circle cx="340" cy="1524" r="15" fill="#c9f0dd"/>
+    <circle cx="382" cy="1524" r="15" fill="#cfe3ff"/>
+    <circle cx="424" cy="1524" r="15" fill="#e1d5ff"/>
+    <circle cx="466" cy="1524" r="15" fill="#ffd6e0"/>
+    <circle cx="508" cy="1524" r="15" fill="#8e9a94" opacity="0.35"/>
+  </g>
+  <path d="M498 1534l20-20" stroke="#71877c" stroke-width="2"/>
+  <rect x="540" y="1508" width="96" height="32" rx="16" fill="none" stroke="#2f4139"/>
+  <text x="588" y="1529" font-size="13" fill="#e4efe9" text-anchor="middle">Custom…</text>
+  <text x="198" y="1566" font-size="12.5" fill="#e4efe9">Warm white</text>
+  <text x="290" y="1566" font-size="12.5" fill="#71877c">· the first is the style's own · greyed out: hard to read on a panel or highlight</text>
+
+  <!-- fallback / clamp notice -->
+  <rect x="190" y="1588" width="590" height="44" rx="10" fill="#17221e" stroke="#2f4139"/>
+  <circle cx="212" cy="1610" r="8" fill="none" stroke="#f5c451" stroke-width="1.6"/>
+  <text x="212" y="1614.5" font-size="11" fill="#f5c451" text-anchor="middle" font-weight="700">i</text>
+  <text x="230" y="1615" font-size="12.5" fill="#e4efe9">Custom colour adjusted to #d8cfbd so text stays readable on every panel.</text>
+
+  <!-- Preview -->
+  <text x="830" y="1072" font-size="11" font-weight="600" fill="#71877c" letter-spacing="0.8">PREVIEW</text>
+  <rect x="830" y="1084" width="420" height="300" rx="14" fill="#0f1714" stroke="#2f4139"/>
+  <rect x="831" y="1085" width="22" height="298" rx="13" fill="#17221e"/>
+  <rect x="858" y="1096" width="120" height="276" rx="10" fill="#1d2f3d"/>
+  <rect x="868" y="1110" width="100" height="16" rx="8" fill="#1c3a30"/>
+  <text x="876" y="1122" font-size="9.5" fill="#f3ead8">Lecture 3</text>
+  <text x="876" y="1146" font-size="9.5" fill="#f3ead8">Lecture 4</text>
+  <text x="876" y="1166" font-size="9.5" fill="#f3ead8">Lecture 5</text>
+  <rect x="986" y="1096" width="160" height="22" rx="8" fill="#14291f" stroke="#2f6650"/>
+  <text x="996" y="1111" font-size="9" fill="#f3ead8">B  I  Format ▾  Highlight</text>
+  <rect x="986" y="1124" width="160" height="248" rx="10" fill="#17221e"/>
+  <text x="998" y="1146" font-size="12" font-weight="600" fill="#8ce0c0">Caches</text>
+  <rect x="998" y="1156" width="120" height="5" rx="2.5" fill="#f3ead8"/>
+  <rect x="998" y="1168" width="134" height="5" rx="2.5" fill="#f3ead8"/>
+  <rect x="996" y="1178" width="120" height="13" rx="3" fill="#615316"/>
+  <rect x="998" y="1182" width="108" height="5" rx="2.5" fill="#f3ead8"/>
+  <rect x="998" y="1198" width="96" height="5" rx="2.5" fill="#c9bfa9"/>
+  <rect x="998" y="1210" width="126" height="5" rx="2.5" fill="#7fb2f0"/>
+  <rect x="1152" y="1096" width="88" height="276" rx="10" fill="#0f1714" stroke="#2f4139"/>
+  <rect x="1162" y="1108" width="68" height="90" fill="#ffffff"/>
+  <rect x="1162" y="1206" width="68" height="90" fill="#ffffff"/>
+  <text x="830" y="1406" font-size="12" fill="#71877c">Redraws as you change things. The app changes when you press Done.</text>
+
+  <!-- Footer -->
+  <line x1="150" y1="1680" x2="1290" y2="1680" stroke="#2f4139"/>
+  <text x="190" y="1726" font-size="14" fill="#f2b8b5">Reset to style defaults</text>
+  <rect x="1012" y="1700" width="110" height="40" rx="20" fill="none" stroke="#2f4139"/>
+  <text x="1067" y="1725" font-size="14" fill="#e4efe9" text-anchor="middle">Cancel</text>
+  <rect x="1136" y="1700" width="110" height="40" rx="20" fill="#8ce0c0"/>
+  <text x="1191" y="1725" font-size="14" font-weight="600" fill="#0b2a1f" text-anchor="middle">Done</text>
+</svg>

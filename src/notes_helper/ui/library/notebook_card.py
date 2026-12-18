@@ -4,6 +4,10 @@ The cover is the initials tile from the mockup, a plain colour, or a gallery pic
 fills the cover area cropped to fit (an animated one plays, see ``ui.animation``). A card
 opens its notebook on a click, Enter or Space; its menu opens from the three-dot button, a
 right-click, the Menu key or Shift+F10.
+
+A card with a colour of its own (task 7.9, Colour in its menu) is tinted with it over the
+style, as strongly as its text stays readable (``core.customise.card_tint``); hovered, it
+keeps the tint and shows an outline.
 """
 
 from __future__ import annotations
@@ -22,6 +26,7 @@ from PySide6.QtGui import (
     QMouseEvent,
     QPainter,
     QPaintEvent,
+    QPen,
     QResizeEvent,
 )
 from PySide6.QtWidgets import (
@@ -34,8 +39,10 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from notes_helper.core.customise import card_tint
 from notes_helper.core.library import count_label, initials, local_date
 from notes_helper.core.model import CENTRE, NotebookSummary
+from notes_helper.core.theme_styles import GLASS_ALPHA, mix
 from notes_helper.ui import motion
 from notes_helper.ui.animation import CoverArt, Focus, PlaybackGate, paint_rounded
 from notes_helper.ui.library.cover_gallery import is_animated
@@ -54,11 +61,13 @@ SHADOW_PX: Final = 10  # how far its shadow spreads below it
 # Menu actions, as ``NotebookCard.action_chosen`` sends them.
 RENAME: Final = "rename"
 CHANGE_COVER: Final = "cover"
+COLOUR: Final = "colour"  # task 7.9: the card's own colour
 DUPLICATE: Final = "duplicate"
 DELETE: Final = "delete"
 CARD_ACTIONS: Final = (
     MenuAction(RENAME, "rename", "Rename"),
     MenuAction(CHANGE_COVER, "image", "Change cover"),
+    MenuAction(COLOUR, "droplet", "Colour"),
     MenuAction(DUPLICATE, "duplicate", "Duplicate"),
     MenuAction(DELETE, "delete", "Delete notebook", danger=True),
 )
@@ -185,8 +194,9 @@ class ElidedLabel(QLabel):
 
 
 class CardMenu(MoreMenu):
-    """The card's three-dot menu: Rename, Change cover, Duplicate, then Delete notebook in
-    red. ``chosen(action)`` fires with one of RENAME, CHANGE_COVER, DUPLICATE, DELETE."""
+    """The card's three-dot menu: Rename, Change cover, Colour, Duplicate, then Delete
+    notebook in red. ``chosen(action)`` fires with one of RENAME, CHANGE_COVER, COLOUR,
+    DUPLICATE, DELETE."""
 
     def __init__(self, parent: QWidget | None = None) -> None:
         super().__init__(CARD_ACTIONS, parent)
@@ -269,6 +279,44 @@ class NotebookCard(QFrame):
     def menu(self) -> CardMenu | None:
         """The menu, while it is open."""
         return self._menu
+
+    def tint_colour(self) -> str | None:
+        """The colour the card's body is drawn in now: its own colour mixed over the
+        style's surface, or None for the style's own."""
+        tokens = current_tokens()
+        tint = card_tint(tokens, self._summary.notebook.card_colour)
+        if tint is None:
+            return None
+        return mix(tint.colour, tokens.surface, tint.opacity / 100)
+
+    def paintEvent(self, event: QPaintEvent) -> None:
+        super().paintEvent(event)
+        colour = self.tint_colour()
+        if colour is None:
+            return
+        tokens = current_tokens()
+        painter = QPainter(self)
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+        fill = QColor(colour)
+        if self._on_wallpaper():
+            fill.setAlphaF(GLASS_ALPHA)
+        painter.setPen(Qt.PenStyle.NoPen)
+        painter.setBrush(fill)
+        box = QRectF(self.rect()).adjusted(2, 2, -2, -2)
+        painter.drawRoundedRect(box, 22, 22)
+        if self.underMouse() and not self.hasFocus():
+            painter.setPen(QPen(QColor(tokens.text_muted), 1))
+            painter.setBrush(Qt.BrushStyle.NoBrush)
+            painter.drawRoundedRect(box.adjusted(0.5, 0.5, -0.5, -0.5), 22, 22)
+        painter.end()
+
+    def _on_wallpaper(self) -> bool:
+        widget: QWidget | None = self.parentWidget()
+        while widget is not None:
+            if widget.property("wallpaper") is True:
+                return True
+            widget = widget.parentWidget()
+        return False
 
     def set_summary(self, summary: NotebookSummary) -> None:
         self._summary = summary

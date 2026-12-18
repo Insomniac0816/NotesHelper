@@ -709,3 +709,25 @@ def test_show_tips_again_survives_a_restart(tmp_path: Path) -> None:
     again.set(store.GUIDE_NOTEBOOK, 7)
     again.reset()
     assert again.get(store.GUIDE_NOTEBOOK) == 7
+
+
+def test_getting_started_shows_the_practice_banner(app: App) -> None:
+    """Task 7.9: a banner says the guide is a practice notebook; other notebooks have
+    none, and it cannot be dismissed or focused."""
+    from notes_helper.ui.help.practice_banner import MESSAGE, PracticeBanner
+
+    _open_guide(app)
+    banner = app.reader.practice_banner
+    assert isinstance(banner, PracticeBanner)
+    assert banner.isVisible() and banner.message_label.text() == MESSAGE
+    assert "cleared when you leave" in MESSAGE
+    assert banner.focusPolicy() == Qt.FocusPolicy.NoFocus
+    assert not [b for b in banner.findChildren(QAbstractButton)]  # nothing to close it
+    assert banner.action_row.count() == 0  # room kept for 7.10's copy button
+    other = app.repo.create_notebook("Physics")
+    app.repo.create_note(other.id, "Waves")
+    app.window.open_notebook(other.id)
+    assert app.reader.notebook_id == other.id
+    assert not banner.isVisible()
+    _open_guide(app)
+    assert banner.isVisible()

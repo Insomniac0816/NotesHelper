@@ -26,6 +26,7 @@ from enum import StrEnum
 from functools import cache
 from typing import Final
 
+from notes_helper.core.marks import HIGHLIGHTS
 from notes_helper.core.theme_tokens import DARK, LIGHT, ThemeTokens
 
 
@@ -806,3 +807,86 @@ def contrast(a: str, b: str) -> float:
     """The WCAG contrast ratio of two ``#rrggbb`` colours, 1 to 21."""
     high, low = sorted((luminance(a), luminance(b)), reverse=True)
     return (high + 0.05) / (low + 0.05)
+
+
+# How much of a surface shows over a wallpaper (task 5.2; ``ui.theme.qss`` draws with it).
+GLASS_ALPHA: Final = 0.94
+
+
+def distance(a: str, b: str) -> int:
+    """How far apart two ``#rrggbb`` colours are: the sum of their channel differences."""
+    return sum(abs(int(a[i : i + 2], 16) - int(b[i : i + 2], 16)) for i in (1, 3, 5))
+
+
+def mix(top: str, under: str, alpha: float) -> str:
+    """``top`` drawn over ``under`` with opacity ``alpha`` (0..1), as ``#rrggbb``."""
+    parts = (
+        round(int(top[i : i + 2], 16) * alpha + int(under[i : i + 2], 16) * (1 - alpha))
+        for i in (1, 3, 5)
+    )
+    return "#" + "".join(f"{p:02x}" for p in parts)
+
+
+def readability_problems(
+    t: ThemeTokens, *, high_contrast: bool = False, body: float = 7.0
+) -> list[str]:
+    """Every contrast rule ``t`` breaks, as readable lines (task 7.6; 7.9 adds the
+    student's panel colours). Empty when every text, accent and highlight reads.
+    ``body``: what note text needs on the page; the styles give 7:1, the student's own
+    colours (task 7.9) need 4.5:1."""
+    found: list[str] = []
+
+    def need(label: str, a: str, b: str, ratio: float) -> None:
+        value = contrast(a, b)
+        if value < ratio:
+            found.append(f"{label}: {a} on {b} is {value:.2f}, needs {ratio}")
+
+    page = (t.window_bg, t.surface, t.surface_sunken)
+    for background in page:
+        need("text", t.text, background, body)
+        need("muted text", t.text_muted, background, 7.0 if high_contrast else 4.5)
+    need("text on raised", t.text, t.surface_raised, 4.5)
+    need("muted on raised", t.text_muted, t.surface_raised, 4.5)
+    need("text on edit bar", t.text, t.toolbar_bg, 4.5)
+    need("text on selection", t.text, t.accent_soft, 4.5)
+    need("accent on selection", t.accent, t.accent_soft, 4.5)
+    need("accent on surface", t.accent, t.surface, 4.5)
+    need("accent on sunken", t.accent, t.surface_sunken, 3.0)
+    need("text on accent", t.on_accent, t.accent, 4.5)
+    need("danger on surface", t.danger, t.surface, 4.5)
+    for name in ("note_white", "note_blue", "note_green", "note_yellow", "note_red"):
+        need(name, getattr(t, name), t.surface, 4.5)
+        need(f"{name} on sunken", getattr(t, name), t.surface_sunken, 4.5)
+    for colour in HIGHLIGHTS:
+        value = getattr(t, colour.value)
+        need(colour.value, t.text, value, 7.0 if high_contrast else 4.5)
+        # A selected row, selected text, the changed-row bar and the page still show.
+        for other, least in (
+            (t.accent_soft, 60),
+            (t.accent, 150),
+            (t.changed_mark, 60),
+            (t.surface, 60),
+        ):
+            if distance(value, other) < least:
+                found.append(f"{colour.value} {value} too close to {other}")
+    need("search match", t.text, t.match_bg, 4.5)
+    need("current match", t.on_match_current, t.match_current_bg, 4.5)
+    need("right answer", t.text, t.study_right, 4.5)
+    need("wrong answer", t.text, t.study_wrong, 4.5)
+    for picture in ("#ffffff", "#000000", "#ff00ff"):  # over any wallpaper
+        for surface in (t.surface, t.surface_sunken):
+            glass = mix(surface, picture, GLASS_ALPHA)
+            need(f"text over wallpaper {picture}", t.text, glass, body)
+            need(f"muted over wallpaper {picture}", t.text_muted, glass, 4.5)
+    # The focus ring differs from idle and typing; the edit bar has its own surface.
+    if len({t.border, t.text_muted, t.accent}) != 3:
+        found.append("border, muted text and accent must differ")
+    if t.toolbar_bg in (t.surface, t.surface_sunken, t.surface_raised):
+        found.append("edit bar must have its own surface")
+    if t.toolbar_border == t.border:
+        found.append("edit bar border must differ from border")
+    need("border", t.border, t.surface, 1.4)  # pop-ups and menus keep their outline
+    for panel, shade in t.panels:  # task 7.9: the student's panel colours
+        need(f"text on {panel}", t.text, shade, 4.5)
+        need(f"muted text on {panel}", t.text_muted, shade, 4.5)
+    return found

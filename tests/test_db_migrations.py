@@ -102,3 +102,23 @@ def test_upgrade_numbers_existing_notes_in_the_order_they_were_made() -> None:
     migrate(conn)
     rows = conn.execute("SELECT title, position FROM notes ORDER BY id").fetchall()
     assert rows == [("a1", 0), ("b1", 0), ("a2", 1), ("a3", 2)]
+
+
+def test_upgrade_adds_a_card_colour_to_every_notebook(tmp_path: Path) -> None:
+    """Task 7.9: notebooks made before get no card colour; one set survives a restart."""
+    path = tmp_path / "library.db"
+    conn = sqlite3.connect(path, isolation_level=None)
+    migrate(conn, MIGRATIONS[:10])
+    conn.execute("INSERT INTO notebooks(name) VALUES ('Old')")
+    assert migrate(conn) == len(MIGRATIONS) - 10
+    assert conn.execute("SELECT card_colour FROM notebooks").fetchall() == [(None,)]
+    with pytest.raises(sqlite3.IntegrityError):
+        conn.execute("UPDATE notebooks SET card_colour = 'blue'")
+    conn.execute("UPDATE notebooks SET card_colour = '#3b82f6'")
+    conn.close()
+    reopened = connect(path)
+    try:
+        rows = reopened.execute("SELECT name, card_colour FROM notebooks").fetchall()
+        assert [tuple(row) for row in rows] == [("Old", "#3b82f6")]
+    finally:
+        reopened.close()

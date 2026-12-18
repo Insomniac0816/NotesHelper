@@ -428,3 +428,14 @@ def test_cover_focus_is_kept_inside_the_picture(repo: Repository) -> None:
     assert book.cover_focus == (0.0, 1.0)
     with pytest.raises(sqlite3.IntegrityError):
         repo._conn.execute("UPDATE notebooks SET cover_x = 1.5 WHERE id = ?", (book.id,))
+
+
+def test_card_colour_is_set_cleared_and_checked(repo: Repository) -> None:
+    """Task 7.9: a card colour is #rrggbb in lower case, or None for the style's own."""
+    book = repo.create_notebook("A")
+    assert book.card_colour is None
+    assert repo.update_notebook(book.id, card_colour="#ABCDEF").card_colour == "#abcdef"
+    assert repo.notebook_summaries()[0].notebook.card_colour == "#abcdef"
+    with pytest.raises(ValueError, match="card colour"):
+        repo.update_notebook(book.id, card_colour="blue")
+    assert repo.update_notebook(book.id, card_colour=None).card_colour is None

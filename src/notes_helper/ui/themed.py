@@ -89,6 +89,8 @@ QToolTip {
     background-color: palette(tool-tip-base);
     color: palette(tool-tip-text);
     border: 1px solid palette(mid);
+    border-radius: 8px;
+    padding: 5px 8px;
 }
 """
 THEMED_PROPERTY: Final = "themedSheet"  # set on a window whose sheet apply_theme gave it

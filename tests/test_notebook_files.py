@@ -230,3 +230,11 @@ def test_duplicate_keeps_the_order_of_notes(repo: Repository, tmp_path: Path) ->
     copy = duplicate_notebook(repo, book.id, tmp_path)
     assert [n.title for n in repo.list_notes(copy.id)] == ["Chapter 4", "Chapter 10"]
     assert later.id != earlier.id
+
+
+def test_duplicate_keeps_the_card_colour(repo: Repository, tmp_path: Path) -> None:
+    """Task 7.9: the card colour is notebook data, copied with the notebook."""
+    book = repo.create_notebook("Computer", card_colour="#22c55e")
+    copy = duplicate_notebook(repo, book.id, tmp_path)
+    assert copy.card_colour == "#22c55e"
+    assert repo.get_notebook(book.id) == book  # the original keeps its own

@@ -2,8 +2,9 @@
 
 It holds the theme tokens per theme (Default's light and dark), every style's tokens with
 its True black surfaces and every accent (task 7.6), the text size, text colour and
-highlight names, the default shortcuts, the icon names and every setting's key, default
-and valid values, for mockups and a later port that cannot read the Python code.
+highlight names, the default shortcuts, the icon names, every setting's key, default
+and valid values, and Customise's panels, swatches and limits (task 7.9), for mockups
+and a later port that cannot read the Python code.
 
 Usage::
 
@@ -24,10 +25,12 @@ from enum import StrEnum
 from pathlib import Path
 from typing import Any
 
-from notes_helper.core import settings_defs
+from notes_helper.core import customise, settings_defs
 from notes_helper.core.settings_defs import (
     ALL_SETTINGS,
+    PANELS,
     WALLPAPER,
+    Colour,
     EnumOf,
     Flag,
     FloatIn,
@@ -89,6 +92,7 @@ def _settings() -> list[dict[str, object]]:
         value for value in vars(settings_defs).values() if isinstance(value, Setting)
     ]
     found += [setting for keys in WALLPAPER.values() for setting in keys.all()]
+    found += [setting for keys in PANELS.values() for setting in (keys.colour, keys.opacity)]
     reset = {setting.key for setting in ALL_SETTINGS}
     rows: list[dict[str, object]] = []
     for setting in found:
@@ -98,6 +102,8 @@ def _settings() -> list[dict[str, object]]:
             row["type"] = "bool"
         elif isinstance(parse, Text):
             row["type"] = "text"
+        elif isinstance(parse, Colour):
+            row["type"] = "colour"
         elif isinstance(parse, IntIn):
             row |= {"type": "int", "min": parse.low, "max": parse.high}
         elif isinstance(parse, FloatIn):
@@ -111,6 +117,28 @@ def _settings() -> list[dict[str, object]]:
         row["reset_to_default"] = setting.key in reset
         rows.append(row)
     return rows
+
+
+def _customise() -> dict[str, object]:
+    def swatches(items: tuple[customise.Swatch, ...]) -> list[dict[str, str]]:
+        return [dataclasses.asdict(item) for item in items]
+
+    return {
+        "panels": {slot.value: label for slot, label in customise.SLOT_LABELS.items()},
+        "readable": customise.READABLE,
+        "high_contrast_readable": customise.HIGH_CONTRAST_READABLE,
+        "opacity": {
+            "min": customise.MIN_OPACITY,
+            "max": customise.MAX_OPACITY,
+            "default": customise.DEFAULT_OPACITY,
+            "card": customise.CARD_OPACITY,
+        },
+        "panel_swatches": swatches(customise.PANEL_SWATCHES),
+        "text_swatches": {
+            "light": swatches(customise.TEXT_SWATCHES_LIGHT),
+            "dark": swatches(customise.TEXT_SWATCHES_DARK),
+        },
+    }
 
 
 def _shortcuts() -> list[dict[str, object]]:
@@ -143,6 +171,7 @@ def build() -> dict[str, object]:
         "shortcuts": _shortcuts(),
         "icons": sorted(icons.NAMES),
         "settings": _settings(),
+        "customise": _customise(),
     }
 
 

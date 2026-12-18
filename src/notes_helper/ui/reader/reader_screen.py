@@ -205,6 +205,7 @@ from notes_helper.ui.editor.move_picker import MovePickerPopup
 from notes_helper.ui.editor.note_editor import KeptEdit, NoteEditor
 from notes_helper.ui.editor.toolbar import FORMAT_SHORTCUTS, EditToolbar
 from notes_helper.ui.help.editing_guide import EditingGuidePanel
+from notes_helper.ui.help.practice_banner import PracticeBanner
 from notes_helper.ui.help.tips import EDIT_TIP, offer_tip
 from notes_helper.ui.icon_motion import animate_icons
 from notes_helper.ui.note_font import resolve_family
@@ -835,6 +836,13 @@ class ReaderScreen(QWidget):
         bar_row.setContentsMargins(PAGE_BAR_MARGIN, 14, 18, 0)
         bar_row.addWidget(self.edit_bar)
         inner.addLayout(bar_row)
+        # Task 7.9: Getting started says it is a practice notebook, above its notes.
+        self.practice_banner = PracticeBanner()
+        self.practice_banner.hide()
+        banner_row = QHBoxLayout()
+        banner_row.setContentsMargins(PAGE_BAR_MARGIN, 0, 18, 0)
+        banner_row.addWidget(self.practice_banner)
+        inner.addLayout(banner_row)
         crumb_row = QHBoxLayout()
         crumb_row.setContentsMargins(PAGE_BAR_MARGIN, 0, 18, 0)
         crumb_row.addWidget(self.hoist_bar)
@@ -1079,6 +1087,10 @@ class ReaderScreen(QWidget):
             self._apply_study_settings()
         if key == store.DRAG_HANDLES.key and self._editor is not None:
             self.note_view.set_editing(True, handles=self._prefs.get(store.DRAG_HANDLES))
+
+    def set_practice_banner(self, shown: bool) -> None:
+        """Show the practice-notebook banner (in Getting started), or hide it."""
+        self.practice_banner.setVisible(shown)
 
     def set_guide_close(self, tip: str | None) -> None:
         """Show the close button of Getting started with ``tip`` ("Back to your note"),

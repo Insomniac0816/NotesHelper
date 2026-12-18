@@ -16,7 +16,7 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import Final
 
-from PySide6.QtCore import QSettings, QSize, Qt, Signal, Slot
+from PySide6.QtCore import QPoint, QSettings, QSize, Qt, Signal, Slot
 from PySide6.QtGui import QAction, QActionGroup, QKeyEvent, QResizeEvent
 from PySide6.QtWidgets import (
     QApplication,
@@ -32,6 +32,8 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from notes_helper.core.customise import MIN_OPACITY as MIN_TINT
+from notes_helper.core.customise import PANEL_SWATCHES, card_opacity, readable_tint_colour
 from notes_helper.core.library import (
     DEFAULT_NOTEBOOK_NAME,
     SORT_LABELS,
@@ -43,6 +45,7 @@ from notes_helper.core.library import (
 from notes_helper.core.model import NotebookSummary
 from notes_helper.db.files import COVERS_DIR, delete_notebook, duplicate_notebook
 from notes_helper.db.repository import Repository
+from notes_helper.ui.colour_menu import AskColour, ColourMenu, ask_colour
 from notes_helper.ui.flow_layout import FlowLayout
 from notes_helper.ui.icon_motion import animate_icons
 from notes_helper.ui.library.cover_dialog import ChangeCoverPopup
@@ -51,6 +54,7 @@ from notes_helper.ui.library.notebook_card import (
     CARD_MIN_WIDTH,
     CARD_SIZE,
     CHANGE_COVER,
+    COLOUR,
     DELETE,
     DUPLICATE,
     LIFT_PX,
@@ -61,6 +65,7 @@ from notes_helper.ui.library.notebook_card import (
 )
 from notes_helper.ui.overlay import ConfirmPopup, NamePopup, popup_open, show_popup
 from notes_helper.ui.shortcuts import bind, set_tip, tip_keys
+from notes_helper.ui.theme import current_tokens
 from notes_helper.ui.themed import search_field_icons, set_icon
 
 SORT_SETTING: Final = "library/sort"
@@ -136,6 +141,8 @@ class NotebooksScreen(QWidget):
         self._cards: dict[int, NotebookCard] = {}
         self._sort = self._stored_sort()
         self._guide_id: Callable[[], int | None] = lambda: None
+        self.ask_colour: AskColour = ask_colour  # Custom… of a card's Colour (task 7.9)
+        self.colour_menu: ColourMenu | None = None  # while open
 
         title = QLabel("Notebooks")
         title.setProperty("role", "screenTitle")
@@ -437,6 +444,8 @@ class NotebooksScreen(QWidget):
             self.rename(notebook_id)
         elif action == CHANGE_COVER:
             self.change_cover(notebook_id)
+        elif action == COLOUR:
+            self.choose_colour(notebook_id)
         elif action == DUPLICATE:
             self.duplicate(notebook_id)
         elif action == DELETE:
@@ -475,6 +484,52 @@ class NotebooksScreen(QWidget):
         popup.rejected.connect(lambda: self._changed(notebook_id))
         show_popup(self, popup)
         return popup
+
+    def choose_colour(self, notebook_id: int) -> ColourMenu | None:
+        """Colour (task 7.9): the colour pop-up under the card's menu button. A swatch
+        too strong for the card's text in this style is greyed out."""
+        card = self._cards.get(notebook_id)
+        summary = self._summary(notebook_id)
+        if card is None or summary is None:
+            return None
+
+        def reason(colour: str) -> str | None:
+            if card_opacity(current_tokens(), colour) >= MIN_TINT:
+                return None
+            return "the card's text would be hard to read on it in this style"
+
+        menu = ColourMenu(PANEL_SWATCHES, summary.notebook.card_colour, reason, parent=card)
+        menu.picked.connect(lambda colour: self._set_card_colour(notebook_id, colour))
+        menu.custom_requested.connect(lambda: self._custom_card_colour(notebook_id))
+        menu.cleared.connect(lambda: self._set_card_colour(notebook_id, None))
+        menu.closed.connect(lambda: self._colour_menu_closed(notebook_id))
+        self.colour_menu = menu
+        button = card.menu_button
+        menu.popup_at(button.mapToGlobal(button.rect().bottomLeft()) + QPoint(0, 8))
+        return menu
+
+    def _colour_menu_closed(self, notebook_id: int) -> None:
+        self.colour_menu = None
+        card = self._cards.get(notebook_id)
+        if card is not None:
+            card.setFocus(Qt.FocusReason.PopupFocusReason)
+
+    def _custom_card_colour(self, notebook_id: int) -> None:
+        summary = self._summary(notebook_id)
+        if summary is None:
+            return
+        start = summary.notebook.card_colour or current_tokens().surface
+        picked = self.ask_colour(start, f"Colour of {summary.notebook.name}")
+        if picked is not None:
+            self._set_card_colour(notebook_id, readable_tint_colour(current_tokens(), None, picked))
+        else:
+            self._colour_menu_closed(notebook_id)
+
+    def _set_card_colour(self, notebook_id: int, colour: str | None) -> None:
+        if self._repo.get_notebook(notebook_id) is None:
+            return
+        self._repo.update_notebook(notebook_id, card_colour=colour)
+        self._changed(notebook_id)
 
     def duplicate(self, notebook_id: int) -> None:
         QApplication.setOverrideCursor(Qt.CursorShape.WaitCursor)

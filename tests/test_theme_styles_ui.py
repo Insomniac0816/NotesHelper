@@ -72,7 +72,7 @@ def _click(widget: QWidget) -> None:
 def test_appearance_has_style_accent_and_true_black_under_theme(app: App) -> None:
     screen = _open(app)
     titles = [row.title for row in screen.rows("appearance")]
-    assert titles[:4] == ["Theme", "Style", "Accent", "True black"]
+    assert titles[:5] == ["Theme", "Style", "Customise", "Accent", "True black"]  # 7.9
     styles, accents = _pickers(screen)
     assert list(styles.tiles) == list(StyleName)  # eight styles, two to a row
     assert styles.value is StyleName.DEFAULT and accents.value is AccentName.OWN

@@ -281,7 +281,7 @@ def test_menu_opens_from_button_and_keys(qtbot: QtBot, library: Library) -> None
     menu = card.menu
     assert menu is not None and menu.isVisible()
     labels = [b.text() for b in menu.buttons.values()]
-    assert labels == ["Rename", "Change cover", "Duplicate", "Delete notebook"]
+    assert labels == ["Rename", "Change cover", "Colour", "Duplicate", "Delete notebook"]
     QTest.keyClick(menu, Qt.Key.Key_Down)
     with qtbot.waitSignal(card.action_chosen, timeout=WAIT_MS) as chosen:
         QTest.keyClick(menu, Qt.Key.Key_Return)

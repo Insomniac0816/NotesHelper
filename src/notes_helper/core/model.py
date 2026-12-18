@@ -72,6 +72,16 @@ def normalise_focus(focus: tuple[float, float]) -> tuple[float, float]:
     return (min(max(float(x), 0.0), 1.0), min(max(float(y), 0.0), 1.0))
 
 
+def normalise_card_colour(colour: str | None) -> str | None:
+    """A card colour as stored (task 7.9): ``#rrggbb`` in lower case, or None for none.
+    Raises ValueError for anything else."""
+    if colour is None or colour == "":
+        return None
+    if not _HEX_COLOUR.fullmatch(colour):
+        raise ValueError(f"card colour must look like #1a2b3c, got {colour!r}")
+    return colour.lower()
+
+
 def normalise_cover(cover: str | None) -> str | None:
     """Check a notebook cover and return the value to store.
 
@@ -101,6 +111,9 @@ class Notebook:
     # picture is cropped to fill. The centre by default.
     cover_x: float = 0.5
     cover_y: float = 0.5
+    # Task 7.9: the card's own colour, ``#rrggbb``, tinting the card over the style;
+    # None for the style's own.
+    card_colour: str | None = None
 
     @property
     def cover_focus(self) -> tuple[float, float]:
