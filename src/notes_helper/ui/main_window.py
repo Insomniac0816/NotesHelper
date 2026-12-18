@@ -36,6 +36,7 @@ from notes_helper.ui.settings import store
 from notes_helper.ui.settings.backup import BackupManager
 from notes_helper.ui.settings.rotation import HomeRotation
 from notes_helper.ui.settings.screen import (
+    APPEARANCE,
     BACK_TO_IMPORT,
     BACK_TO_NOTE,
     BACK_TO_NOTEBOOKS,
@@ -217,6 +218,7 @@ class MainWindow(QMainWindow):
         notebooks.set_guide_lookup(partial(guide_id, notebooks.repo, self._prefs))
         notebooks.open_requested.connect(self.open_notebook)
         notebooks.library_changed.connect(self._on_library_changed)
+        notebooks.appearance_requested.connect(self.open_appearance)
         for widget in (notebooks, page):
             self._stack.addWidget(widget)  # Settings is built when first opened
         central = QWidget()
@@ -508,6 +510,13 @@ class MainWindow(QMainWindow):
             return ReturnPlace(page, rail_key, page.notebook_id, page.note_id, focus=focus)
         if self.settings_shown():
             return ReturnPlace(current, SETTINGS, settings=self._settings_return)
+        if self._notebooks is not None and current is self._notebooks:
+            # Home gets its focus back too, such as the brush button (task 7.7).
+            home = self._notebooks
+            focus = QApplication.focusWidget()
+            if focus is not None and not home.isAncestorOf(focus):
+                focus = None
+            return ReturnPlace(home, rail_key, focus=focus)
         return ReturnPlace(current, rail_key)
 
     def _go_back(self, back: ReturnPlace | None) -> None:
@@ -547,6 +556,9 @@ class MainWindow(QMainWindow):
             self._show_settings(back.settings)
             return
         self.show_notebooks()
+        focus = back.focus if back is not None and back.page is self._notebooks else None
+        if focus is not None and isValid(focus) and focus.isVisible():
+            focus.setFocus(Qt.FocusReason.OtherFocusReason)
 
     def _back_text(self, back: ReturnPlace) -> str:
         if back.page is self._reader and back.notebook_id is not None:
@@ -579,6 +591,19 @@ class MainWindow(QMainWindow):
         back = self._here()
         if back is not None:
             self._show_settings(back)
+
+    @Slot()
+    def open_appearance(self) -> None:
+        """The brush on Home (task 7.7): Settings at Appearance, scrolled to Theme, with
+        the focus on Appearance in the list. Leaving Settings comes back to the brush."""
+        if self.settings_shown():
+            return
+        self.open_settings()
+        settings = self._settings_page
+        if settings is None or not self.settings_shown():
+            return
+        settings.show_section(APPEARANCE, 0)  # Theme, its first section
+        settings.category_buttons[APPEARANCE].setFocus(Qt.FocusReason.OtherFocusReason)
 
     def _show_settings(self, back: ReturnPlace | None) -> None:
         """Show Settings, leaving it going to ``back``."""

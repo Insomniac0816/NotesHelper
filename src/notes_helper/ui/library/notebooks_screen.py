@@ -17,7 +17,7 @@ from pathlib import Path
 from typing import Final
 
 from PySide6.QtCore import QSettings, QSize, Qt, Signal, Slot
-from PySide6.QtGui import QAction, QActionGroup, QResizeEvent
+from PySide6.QtGui import QAction, QActionGroup, QKeyEvent, QResizeEvent
 from PySide6.QtWidgets import (
     QApplication,
     QFrame,
@@ -76,6 +76,23 @@ def intro_help_text(keys: str) -> str:
     )
 
 
+class PressButton(QToolButton):
+    """A round icon button that a click focuses and Enter presses, as Space does: the
+    brush (task 7.7), so leaving Settings puts the focus back on it however it was
+    pressed."""
+
+    def __init__(self, parent: QWidget | None = None) -> None:
+        super().__init__(parent)
+        self.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
+
+    def keyPressEvent(self, event: QKeyEvent) -> None:
+        if event.key() in (Qt.Key.Key_Return, Qt.Key.Key_Enter) and not event.modifiers():
+            event.accept()
+            self.click()
+            return
+        super().keyPressEvent(event)
+
+
 def no_match_text(query: str) -> str:
     return f"No notebooks match “{query.strip()}”."
 
@@ -90,10 +107,12 @@ def delete_message(summary: NotebookSummary) -> str:
 
 class NotebooksScreen(QWidget):
     """``open_requested(id)`` asks the window to open a notebook; ``library_changed`` fires
-    after a notebook is made, renamed, duplicated, deleted or gets a new cover."""
+    after a notebook is made, renamed, duplicated, deleted or gets a new cover;
+    ``appearance_requested`` asks for Settings at Appearance (the brush, task 7.7)."""
 
     open_requested = Signal(int)
     library_changed = Signal()
+    appearance_requested = Signal()
 
     def __init__(
         self,
@@ -145,6 +164,14 @@ class NotebooksScreen(QWidget):
             group.addAction(action)
             self._sort_actions[sort] = action
         self.sort_button.setMenu(self.sort_menu)
+        self.appearance_button = PressButton()
+        self.appearance_button.setProperty("role", "iconRound")
+        set_icon(self.appearance_button, "brush", "text")
+        self.appearance_button.setIconSize(QSize(22, 22))
+        self.appearance_button.setFixedSize(48, 48)
+        self.appearance_button.setToolTip("Appearance")
+        self.appearance_button.setAccessibleName("Appearance")
+        self.appearance_button.clicked.connect(self.appearance_requested)
         self.new_button = QPushButton("+ New Notebook")
         self.new_button.setProperty("role", "primaryLarge")
         set_tip(self.new_button, "new_notebook", "New notebook ({keys})")
@@ -156,6 +183,7 @@ class NotebooksScreen(QWidget):
         header.addStretch()
         header.addWidget(self.search)
         header.addWidget(self.sort_button)
+        header.addWidget(self.appearance_button)
         header.addWidget(self.new_button)
 
         self.error_label = QLabel()

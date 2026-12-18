@@ -188,9 +188,11 @@ CHANGELOG_BUTTON_TEXT: Final = "What's new"
 COLUMN_GAP: Final = 32  # between the section list and the page
 SCROLL_MARGIN: Final = 8  # room above a category or section scrolled to the top
 
+APPEARANCE: Final = "appearance"  # the category the brush on Home opens (task 7.7)
+
 # (key, group, icon, name)
 CATEGORIES: Final = (
-    ("appearance", "App", "monitor", "Appearance"),
+    (APPEARANCE, "App", "monitor", "Appearance"),
     ("wallpaper", "App", "image", "Wallpaper"),
     ("reader", "Reading", "book", "Reader"),
     ("editor", "Editing", "edit", "Editor"),

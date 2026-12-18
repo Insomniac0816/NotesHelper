@@ -220,6 +220,13 @@ _SHAPES: Final[dict[str, str]] = {
     ),
     "escape": '<path d="M9 7 4 12l5 5"/><path d="M4 12h10a5 5 0 0 1 5 5"/>',
     "droplet": '<path d="M12 3.5s6 6.5 6 10.5a6 6 0 0 1-12 0c0-4 6-10.5 6-10.5z"/>',
+    # A wide, flat house-painting brush (task 7.7): handle, metal band, square bristles.
+    "brush": (
+        '<rect x="10.25" y="2.5" width="3.5" height="6.5" rx="1.75"/>'
+        '<rect x="6" y="9" width="12" height="3.5" rx="0.8"/>'
+        '<path d="M6.5 12.5V19a1.5 1.5 0 0 0 1.5 1.5h8a1.5 1.5 0 0 0 1.5-1.5v-6.5"/>'
+        '<path d="M10 15.5v5M14 15.5v5"/>'
+    ),
     "header": '<rect x="4" y="4" width="16" height="16" rx="2"/><path d="M4 8.5h16M4 15.5h16"/>',
     "hash": '<path d="M9.5 4 8 20M16 4l-1.5 16M4.5 9h15M4 15h15"/>',
     "list": (
