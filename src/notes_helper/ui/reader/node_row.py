@@ -65,6 +65,7 @@ from notes_helper.core.marks import Marks
 from notes_helper.core.model import Node, TreeNode
 from notes_helper.core.study import Display, Piece, blanks
 from notes_helper.core.toolbar import size_scale
+from notes_helper.ui import motion
 from notes_helper.ui.icons import icon
 from notes_helper.ui.shortcuts import keys, tip_keys
 from notes_helper.ui.text_formats import format_ranges, study_ranges, to_qt
@@ -267,6 +268,8 @@ class NodeRow(QWidget):
         self._show_page = show_page and item.node.source_page is not None
         self._collapsed = False
         self._hidden_count = 0
+        self._turn: float | None = None  # the chevron's angle while it turns (task 7.8)
+        self._turn_from: float | None = None
         self._hover = False
         self._press_at: QPointF | None = None  # where the drag handle was pressed
         self._dragging = False  # moved past the drag distance since
@@ -566,6 +569,28 @@ class NodeRow(QWidget):
 
     def chevron_visible(self) -> bool:
         return self.has_children and (self._collapsed or self._hover or self.hasFocus())
+
+    def turn_chevron_from(self, collapsed: bool) -> None:
+        """Before folding or unfolding: the chevron turns from where it points now
+        (``collapsed``: right), once ``turn_chevron`` is called (task 7.8)."""
+        self._turn_from = 0.0 if collapsed else 90.0
+
+    def turn_chevron(self) -> None:
+        """After folding or unfolding: the chevron turns to point the new way."""
+        start, self._turn_from = self._turn_from, None
+        end = 0.0 if self._collapsed else 90.0
+        if start is None or start == end or not motion.slides():
+            return
+
+        def step(t: float) -> None:
+            self._turn = motion.lerp(start, end, t)
+            self.update()
+
+        def done() -> None:
+            self._turn = None
+            self.update()
+
+        motion.tween(self, motion.MEDIUM_MS, step, done, key="chevron", name="chevron")
 
     def set_collapsed(self, collapsed: bool, hidden_count: int) -> bool:
         """False if it was so already."""
@@ -1055,16 +1080,18 @@ class NodeRow(QWidget):
         painter.setPen(pen)
         painter.setBrush(Qt.BrushStyle.NoBrush)
         c = rect.center()
+        # Pointing right when collapsed, turned a quarter to point down when open; part
+        # way while it turns (task 7.8).
+        angle = self._turn if self._turn is not None else (0.0 if self._collapsed else 90.0)
         path = QPainterPath()
-        if self._collapsed:  # pointing right
-            path.moveTo(c.x() - 2.5, c.y() - 5)
-            path.lineTo(c.x() + 2.5, c.y())
-            path.lineTo(c.x() - 2.5, c.y() + 5)
-        else:  # pointing down
-            path.moveTo(c.x() - 5, c.y() - 2.5)
-            path.lineTo(c.x(), c.y() + 2.5)
-            path.lineTo(c.x() + 5, c.y() - 2.5)
+        path.moveTo(-2.5, -5)
+        path.lineTo(2.5, 0)
+        path.lineTo(-2.5, 5)
+        painter.save()
+        painter.translate(c)
+        painter.rotate(angle)
         painter.drawPath(path)
+        painter.restore()
 
     def _paint_tag(self, painter: QPainter) -> None:
         tokens = current_tokens()

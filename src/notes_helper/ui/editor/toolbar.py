@@ -46,6 +46,7 @@ from PySide6.QtWidgets import (
 from notes_helper.core import toolbar as choices
 from notes_helper.core.marks import Format
 from notes_helper.core.model import NodeType, Style
+from notes_helper.ui import motion
 from notes_helper.ui.help.tips import TipBanner
 from notes_helper.ui.shortcuts import insert_name, set_tip, tip_keys
 from notes_helper.ui.theme import current_tokens
@@ -297,11 +298,13 @@ class Popover(QFrame):
 
 class StatusBanner(QFrame):
     """A full-width message under the toolbar's controls, with a dismiss button. Hidden
-    while its text is empty: ``setText("")`` and ``clear`` hide it."""
+    while its text is empty: ``setText("")`` and ``clear`` hide it. It fades in and out
+    (task 7.8)."""
 
     def __init__(self, parent: QWidget | None = None) -> None:
         super().__init__(parent)
         self.setObjectName("editStatusBanner")
+        self._text = ""
         layout = QHBoxLayout(self)
         layout.setContentsMargins(12, 6, 4, 6)
         layout.setSpacing(8)
@@ -317,12 +320,24 @@ class StatusBanner(QFrame):
         self.hide()
 
     def text(self) -> str:
-        return self.label.text()
+        """The message; "" while it is hidden or fading out."""
+        return self._text
 
     def setText(self, text: str) -> None:
-        self.label.setText(text)
+        self._text = text
         self.setAccessibleDescription(text)
-        self.setVisible(bool(text))
+        if text:
+            self.label.setText(text)
+            motion.fade_in(self)
+        else:
+            motion.fade_out(self)  # the old words stay while it fades
+            if not self.isVisible():
+                self.label.setText("")
+
+    def hideEvent(self, event: QHideEvent) -> None:
+        super().hideEvent(event)
+        if not self._text:
+            self.label.setText("")
 
     def clear(self) -> None:
         self.setText("")

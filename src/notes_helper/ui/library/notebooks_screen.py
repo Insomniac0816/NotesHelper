@@ -44,6 +44,7 @@ from notes_helper.core.model import NotebookSummary
 from notes_helper.db.files import COVERS_DIR, delete_notebook, duplicate_notebook
 from notes_helper.db.repository import Repository
 from notes_helper.ui.flow_layout import FlowLayout
+from notes_helper.ui.icon_motion import animate_icons
 from notes_helper.ui.library.cover_dialog import ChangeCoverPopup
 from notes_helper.ui.library.cover_gallery import CoverGallery
 from notes_helper.ui.library.notebook_card import (
@@ -52,7 +53,10 @@ from notes_helper.ui.library.notebook_card import (
     CHANGE_COVER,
     DELETE,
     DUPLICATE,
+    LIFT_PX,
     RENAME,
+    SHADOW_PX,
+    LiftShadows,
     NotebookCard,
 )
 from notes_helper.ui.overlay import ConfirmPopup, NamePopup, popup_open, show_popup
@@ -143,7 +147,7 @@ class NotebooksScreen(QWidget):
         self.search.setClearButtonEnabled(True)
         self.search.setFixedWidth(300)
         search_field_icons(self.search, "Search notebooks")
-        self.search.textChanged.connect(self._show)
+        self.search.textChanged.connect(self._on_search)
         self.sort_button = QToolButton()
         self.sort_button.setProperty("role", "iconRound")
         set_icon(self.sort_button, "filter", "text")
@@ -172,6 +176,7 @@ class NotebooksScreen(QWidget):
         self.appearance_button.setToolTip("Appearance")
         self.appearance_button.setAccessibleName("Appearance")
         self.appearance_button.clicked.connect(self.appearance_requested)
+        animate_icons(self.sort_button, self.appearance_button)  # task 7.8
         self.new_button = QPushButton("+ New Notebook")
         self.new_button.setProperty("role", "primaryLarge")
         set_tip(self.new_button, "new_notebook", "New notebook ({keys})")
@@ -209,6 +214,9 @@ class NotebooksScreen(QWidget):
         self._flow = FlowLayout(
             self._grid_host, spacing=20, item_width=(CARD_MIN_WIDTH, CARD_SIZE.width())
         )
+        # Room for a card to lift on hover and for its shadow (task 7.8).
+        self._flow.setContentsMargins(0, LIFT_PX + 2, 0, SHADOW_PX)
+        LiftShadows(self._grid_host)
         self.intro_box = self._build_intro()
         content = QWidget()
         content.setObjectName("notebookGridContent")
@@ -318,6 +326,12 @@ class NotebooksScreen(QWidget):
         self._sort_actions[sort].setChecked(True)
         if self._settings is not None:
             self._settings.setValue(SORT_SETTING, sort.value)
+        self._flow.slide_next()  # the cards slide to their new places (task 7.8)
+        self._show()
+
+    @Slot()
+    def _on_search(self) -> None:
+        self._flow.slide_next()  # the cards left slide together (task 7.8)
         self._show()
 
     def _stored_sort(self) -> NotebookSort:
@@ -363,7 +377,7 @@ class NotebooksScreen(QWidget):
             QWidget.setTabOrder(previous, card)
             QWidget.setTabOrder(card, card.menu_button)
             previous = card.menu_button
-        self._flow.invalidate()
+        self._flow.place_now()
         no_match = bool(self._summaries) and not shown
         self.empty_label.setText(no_match_text(query) if no_match else "")
         self.no_match_row.setVisible(no_match)

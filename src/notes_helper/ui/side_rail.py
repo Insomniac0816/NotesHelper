@@ -13,6 +13,7 @@ from typing import Final
 from PySide6.QtCore import QSize, Qt, Signal, Slot
 from PySide6.QtWidgets import QButtonGroup, QFrame, QLabel, QToolButton, QVBoxLayout, QWidget
 
+from notes_helper.ui.icon_motion import animate_icons
 from notes_helper.ui.icons import icon, logo
 from notes_helper.ui.shortcuts import set_tip
 from notes_helper.ui.theme import current_tokens
@@ -82,6 +83,7 @@ class SideRail(QFrame):
         self.help_button.setCheckable(False)
         set_tip(self.help_button, "help", "Help ({keys})")
         self.help_button.clicked.connect(self.help_requested)
+        animate_icons(*self._buttons.values(), self.help_button)  # task 7.8
         layout = QVBoxLayout(self)
         layout.setContentsMargins(0, 18, 0, 24)
         layout.setSpacing(0)

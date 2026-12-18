@@ -199,13 +199,14 @@ from notes_helper.db.export import ExportResult, write_markdown
 from notes_helper.db.files import delete_note
 from notes_helper.db.repository import Repository
 from notes_helper.importer.pipeline import library_path
-from notes_helper.ui import shortcuts
+from notes_helper.ui import motion, shortcuts
 from notes_helper.ui.editor.inline_editor import InlineEditor
 from notes_helper.ui.editor.move_picker import MovePickerPopup
 from notes_helper.ui.editor.note_editor import KeptEdit, NoteEditor
 from notes_helper.ui.editor.toolbar import FORMAT_SHORTCUTS, EditToolbar
 from notes_helper.ui.help.editing_guide import EditingGuidePanel
 from notes_helper.ui.help.tips import EDIT_TIP, offer_tip
+from notes_helper.ui.icon_motion import animate_icons
 from notes_helper.ui.note_font import resolve_family
 from notes_helper.ui.overlay import ConfirmPopup, popup_open, show_popup
 from notes_helper.ui.page_view import PageImages
@@ -551,6 +552,9 @@ LOOK_KEYS: Final = frozenset(
 )
 
 
+VIEW_MODE_RADIUS: Final = 20.0  # the pill behind the view shown, as the buttons' corners
+
+
 def _small_button(name: str, tip: str) -> QToolButton:
     button = QToolButton()
     button.setProperty("role", "iconSmall")
@@ -707,6 +711,10 @@ class ReaderScreen(QWidget):
             button.clicked.connect(lambda _=False, m=mode: self.set_pdf_mode(m))
             modes_row.addWidget(button)
             self.mode_buttons[mode] = button
+        # The tint behind the view shown slides to the next one (task 7.8).
+        self.mode_pill = motion.SlidingPill(
+            self.view_modes, list(self.mode_buttons.values()), VIEW_MODE_RADIUS
+        )
         self.add_button = _round_button("plus", ADD_TIP, colour="on_accent")
         self.add_button.setProperty("role", "iconRoundPrimary")
         self.add_menu = QMenu(self.add_button)
@@ -762,6 +770,18 @@ class ReaderScreen(QWidget):
         header.addWidget(self.history_button)
         header.addWidget(self.edit_button)
         header.addWidget(self.close_guide_button)
+        animate_icons(  # task 7.8: the icons play on hover
+            self.previous_button,
+            self.next_button,
+            self.collapse_all_button,
+            self.expand_all_button,
+            self.hoist_button,
+            *self.mode_buttons.values(),
+            self.add_button,
+            self.history_button,
+            self.edit_button,
+            self.close_guide_button,
+        )
 
         # Body
         self.sidebar = ChapterSidebar()
@@ -990,6 +1010,7 @@ class ReaderScreen(QWidget):
         bar.hidden_toggled.connect(self.toggle_hidden)
         bar.hidden_state = self.hidden_state
         self.toolbar = bar
+        animate_icons(*bar.findChildren(QToolButton))
         self.undo_button = bar.undo_button
         self.redo_button = bar.redo_button
         self.edit_status = bar.status
@@ -1387,7 +1408,10 @@ class ReaderScreen(QWidget):
         else:
             index = step(index, len(matches), forward)
         if index is not None:
-            self.note_view.show_match(index)
+            chosen = index
+            self.note_view.jump_to(  # smooth, then a glow (task 7.8)
+                matches[chosen].node_id, lambda: self.note_view.show_match(chosen)
+            )
         self._show_count()
 
     @Slot()
@@ -2503,12 +2527,18 @@ class ReaderScreen(QWidget):
         view = self.note_view
         if view.hoist is not None and not any(n.node.id == node_id for n in _walk(view)):
             self.hoist(None)  # the hoist hides it: the whole note
-        if not view.reveal(node_id):
+
+        def move() -> bool:
+            if not view.reveal(node_id):
+                return False
+            view.scroll_to_chapter(node_id)
+            row = view.row(node_id)
+            if row is not None:
+                view.focus_row(row)
+            return True
+
+        if not view.jump_to(node_id, move):  # smooth, then a glow (task 7.8)
             return False
-        view.scroll_to_chapter(node_id)
-        row = view.row(node_id)
-        if row is not None:
-            view.focus_row(row)
         self.outline.set_current(node_id)
         self.outline.set_in_view(node_id)
         return True
@@ -2882,14 +2912,21 @@ class ReaderScreen(QWidget):
             node_id, parents, lambda i: view.row(i) is not None and not view.is_hidden(i)
         )
         row = view.row(node_id) if node_id is not None else None
-        if row is None or not view.scroll_to(row.node_id):
+        if row is None:
             return False
-        editor = view.editor
-        if editor is not None and view.editing_row is row:
-            editor.setFocus(Qt.FocusReason.OtherFocusReason)  # keeps its text selection
-        else:
-            view.focus_row(row)
-        return True
+        shown = row
+
+        def move() -> bool:
+            if not view.scroll_to(shown.node_id):
+                return False
+            editor = view.editor
+            if editor is not None and view.editing_row is shown:
+                editor.setFocus(Qt.FocusReason.OtherFocusReason)  # keeps its text selection
+            else:
+                view.focus_row(shown)
+            return True
+
+        return view.jump_to(shown.node_id, move)  # smooth, then a glow (task 7.8)
 
     def _turn_pane_to_row(self, node_id: int) -> None:
         """Turn the pane to the page of the row at the top of the note: a row with no page

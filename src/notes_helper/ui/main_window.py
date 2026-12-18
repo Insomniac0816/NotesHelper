@@ -20,7 +20,7 @@ from shiboken6 import isValid
 
 from notes_helper.db.backup import Manifest, RestoreResult
 from notes_helper.importer.pipeline import ImportOutcome, save_draft
-from notes_helper.ui import shortcuts
+from notes_helper.ui import motion, shortcuts
 from notes_helper.ui.animation import set_animations_enabled
 from notes_helper.ui.help.guide_notebook import editing_note_id, guide_id, reset_guide
 from notes_helper.ui.help.menu import HelpMenu
@@ -91,7 +91,8 @@ class MainWindow(QMainWindow):
     import screen, unless a review or a pop-up is open.
 
     Settings (task 5.2) live in ``prefs``; the window applies the app-wide ones as they
-    change (theme, Play animations, the two wallpapers) and the screens apply their own.
+    change (theme, Play animated pictures, Interface motion, the two wallpapers) and the
+    screens apply their own.
 
     Settings opens from the rail or Ctrl/Cmd+, (task 5.11), and remembers the screen it
     was opened from. The rail icon again, Ctrl/Cmd+, , Esc or the close button go back to
@@ -332,12 +333,13 @@ class MainWindow(QMainWindow):
     # Settings
 
     def apply_app_settings(self) -> None:
-        """Apply the app-wide settings now: theme, Play animations, wallpapers and the
-        shortcuts the student recorded."""
+        """Apply the app-wide settings now: theme, Play animated pictures, Interface motion,
+        wallpapers and the shortcuts the student recorded."""
         app = QApplication.instance()
         if isinstance(app, QApplication):
             apply_theme(app, self._theme_tokens())
         set_animations_enabled(self._prefs.get(store.ANIMATIONS))
+        motion.set_motion(self._prefs.get(store.INTERFACE_MOTION))
         self._show_wallpapers()
         shortcuts.set_custom(self._prefs.custom_shortcuts())
 
@@ -359,6 +361,8 @@ class MainWindow(QMainWindow):
                 apply_theme(app, self._theme_tokens())
         elif key == store.ANIMATIONS.key:
             set_animations_enabled(self._prefs.get(store.ANIMATIONS))
+        elif key == store.INTERFACE_MOTION.key:
+            motion.set_motion(self._prefs.get(store.INTERFACE_MOTION))
         elif key.startswith("wallpaper/"):
             self._show_wallpapers()
         elif key.startswith(store.SHORTCUT_PREFIX):

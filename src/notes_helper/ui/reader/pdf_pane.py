@@ -25,8 +25,8 @@ ratio, so they stay sharp; until the sharp drawing arrives the last one is shown
 In Continuous, every page's size is known when the PDF opens, so the strip is laid out at
 once, but only the pages in view and one either side are drawn. The page box follows the
 page at the middle of the view. Paging, the page box, a page tag, a chapter in PDF only and
-Go to selected scroll smoothly to the page (at once with Play animations off). Zooming and
-fitting keep the place being read where it was.
+Go to selected scroll smoothly to the page (at once unless Interface motion is Full, task
+7.8). Zooming and fitting keep the place being read where it was.
 """
 
 from __future__ import annotations
@@ -79,9 +79,9 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from notes_helper.ui import shortcuts
-from notes_helper.ui.animation import animations_enabled
+from notes_helper.ui import motion, shortcuts
 from notes_helper.ui.flow_layout import FlowLayout
+from notes_helper.ui.icon_motion import animate_icons
 from notes_helper.ui.reader.pdf_mouse import (
     AUTOSCROLL_MS,
     AutoscrollAnchor,
@@ -608,6 +608,7 @@ class PdfPane(QFrame):
         layout.setContentsMargins(14, 12, 14, 14)
         layout.setSpacing(10)
         layout.addWidget(toolbar)
+        animate_icons(*toolbar.findChildren(QToolButton))  # task 7.8
         layout.addWidget(self.message_label)
         layout.addWidget(self.area, 1)
 
@@ -799,13 +800,13 @@ class PdfPane(QFrame):
         return self._tops[page - 1] - (PAGE_GAP - SHADOW - 1)
 
     def _jump_to(self, page: int) -> None:
-        """Scroll the strip to ``page``'s top: smoothly while it shows, if animations are
-        on."""
+        """Scroll the strip to ``page``'s top: smoothly while it shows, if Interface motion
+        is Full (task 7.8)."""
         bar = self.area.verticalScrollBar()
         target = min(self.page_top(page), bar.maximum())
         self._scroll.stop()
         self._at_top = True
-        if not (self.isVisible() and animations_enabled()) or bar.value() == target:
+        if not (self.isVisible() and motion.slides()) or bar.value() == target:
             self._jumping = False
             self._set_bar(target)
             self._request()

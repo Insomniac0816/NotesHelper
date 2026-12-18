@@ -96,6 +96,7 @@ def test_reset_restores_every_setting(tmp_path: Path) -> None:
         store.ACCENT: AccentName.TEAL,
         store.TRUE_BLACK: True,
         store.ANIMATIONS: False,
+        store.INTERFACE_MOTION: store.Motion.REDUCED,
         store.TEXT_SIZE: 22,
         store.NOTE_FONT: "Arial",
         store.SIDEBAR_START: store.SidebarStart.COLLAPSED,

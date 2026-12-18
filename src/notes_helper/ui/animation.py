@@ -6,11 +6,11 @@
   ``QMovie``, decoded at the shown size (not the full size) and without caching frames.
 - ``PlaybackGate`` decides when an animation may run: only while the app is in front, its
   window is not minimised, the widget showing it is on screen and wants to play, and the
-  Play animations switch is on. Otherwise it pauses on its current frame; with the switch
+  Play animated pictures switch is on. Otherwise it pauses on its current frame; with the switch
   off it shows the first frame. It also runs anything else that plays (a ``Playable``),
   such as the Home wallpaper's slideshow clock (task 7.5), which need not follow the
   switch.
-- ``animations_enabled()`` / ``set_animations_enabled()``: the Play animations switch. Task
+- ``animations_enabled()`` / ``set_animations_enabled()``: the Play animated pictures switch. Task
   5.2 adds the setting that sets it.
 """
 
@@ -51,7 +51,7 @@ _switch: _AnimationSwitch | None = None
 
 
 def animation_switch() -> _AnimationSwitch:
-    """The Play animations switch; ``changed(bool)`` fires when it is turned on or off."""
+    """The Play animated pictures switch; ``changed(bool)`` fires when it is turned on or off."""
     global _switch
     if _switch is None:
         _switch = _AnimationSwitch()
@@ -234,7 +234,7 @@ class PlaybackGate(QObject):
     screen and may play.
 
     Call ``refresh()`` when the widget may have scrolled out of view or back; showing,
-    hiding, minimising, the app going to the background and the Play animations switch are
+    hiding, minimising, the app going to the background and the Play animated pictures switch are
     watched here. With ``follows_switch`` False the switch makes no difference.
     """
 

@@ -1,9 +1,10 @@
 """The pieces of the Settings screen (``docs/design/Settings.png`` for the look; the layout
 is described in ``screen.py``).
 
-- ``ToggleSwitch``: the pill switch; Space toggles it.
+- ``ToggleSwitch``: the pill switch; Space toggles it. Its knob slides across (task 7.8).
 - ``SegmentedControl``: a row of choices in one pill (Light, Dark, System); the arrow keys
   move between them. With two choices, any click switches to the other, like a switch.
+  The tinted pill behind the chosen one slides to the new choice (task 7.8).
 - ``PercentField``: a slider with a field for typing its percentage.
 - ``KeyCaps``: a shortcut's keys as caps, joined by "+" on Windows (not on macOS).
 - ``ShortcutRecorder``: a shortcut's keys, with Change to record new ones and Reset.
@@ -45,6 +46,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from notes_helper.ui import motion
 from notes_helper.ui.icons import icon
 from notes_helper.ui.shortcuts import event_keys, is_mac, key_caps
 from notes_helper.ui.theme import current_tokens
@@ -52,6 +54,7 @@ from notes_helper.ui.themed import set_icon
 
 SWITCH_SIZE: Final = QSize(52, 30)
 ROW_ICON_SIZE: Final = 22
+SEGMENT_RADIUS: Final = 14.0  # the chosen option's pill, as ``QPushButton#segment``
 
 
 class ToggleSwitch(QAbstractButton):
@@ -65,10 +68,41 @@ class ToggleSwitch(QAbstractButton):
         self.setCursor(Qt.CursorShape.PointingHandCursor)
         self.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
         self.setAccessibleName(name)
-        self.toggled.connect(lambda _on: self.update())
+        self._position: float | None = None  # 0 off .. 1 on while the knob slides
+        self.toggled.connect(self._slide)
 
     def sizeHint(self) -> QSize:
         return SWITCH_SIZE
+
+    @property
+    def position(self) -> float:
+        """Where the knob is: 0 at the left (off), 1 at the right (on), between while it
+        slides."""
+        if self._position is not None:
+            return self._position
+        return 1.0 if self.isChecked() else 0.0
+
+    @Slot(bool)
+    def _slide(self, on: bool) -> None:
+        """The knob slides to its new side and the track's colour follows (Full only);
+        the switch's state changed at once."""
+        start = 1.0 - float(on) if self._position is None else self._position
+        end = float(on)
+        if not motion.slides() or not self.isVisible():
+            motion.finish(self, "knob")
+            self._position = None
+            self.update()
+            return
+
+        def step(t: float) -> None:
+            self._position = motion.lerp(start, end, t)
+            self.update()
+
+        def done() -> None:
+            self._position = None
+            self.update()
+
+        motion.tween(self, motion.SHORT_MS, step, done, key="knob", name="switch knob")
 
     def paintEvent(self, event: QPaintEvent) -> None:
         tokens = current_tokens()
@@ -76,20 +110,23 @@ class ToggleSwitch(QAbstractButton):
         painter.setRenderHint(QPainter.RenderHint.Antialiasing)
         track = QRectF(self.rect()).adjusted(2, 2, -2, -2)
         radius = track.height() / 2
-        on = self.isChecked()
-        if on:
-            painter.setPen(Qt.PenStyle.NoPen)
-            painter.setBrush(QColor(tokens.accent))
-        else:
+        on = self.position  # 0 off, 1 on: part way while the knob slides
+        dim = 0.5 if not self.isEnabled() else 1.0
+        if on < 1:  # the off track: a muted outline
+            painter.setOpacity(dim)
             painter.setPen(QPen(QColor(tokens.text_muted), 1.5))
             painter.setBrush(QColor(tokens.surface_raised))
-        if not self.isEnabled():
-            painter.setOpacity(0.5)
-        painter.drawRoundedRect(track, radius, radius)
-        knob = track.height() - (8 if on else 10)
-        x = track.right() - knob - 4 if on else track.left() + 5
+            painter.drawRoundedRect(track, radius, radius)
+        if on > 0:  # the accent track, fading in over it
+            painter.setOpacity(dim * on)
+            painter.setPen(Qt.PenStyle.NoPen)
+            painter.setBrush(QColor(tokens.accent))
+            painter.drawRoundedRect(track, radius, radius)
+        painter.setOpacity(dim)
+        knob = track.height() - motion.lerp(10, 8, on)
+        x = motion.lerp(track.left() + 5, track.right() - knob - 4, on)
         painter.setPen(Qt.PenStyle.NoPen)
-        painter.setBrush(QColor(tokens.on_accent if on else tokens.text_muted))
+        painter.setBrush(_mix(QColor(tokens.text_muted), QColor(tokens.on_accent), on))
         painter.drawEllipse(QRectF(x, track.center().y() - knob / 2, knob, knob))
         if self.hasFocus():
             painter.setOpacity(1.0)
@@ -99,6 +136,16 @@ class ToggleSwitch(QAbstractButton):
                 QRectF(self.rect()).adjusted(1, 1, -1, -1), radius + 1, radius + 1
             )
         painter.end()
+
+
+def _mix(start: QColor, end: QColor, t: float) -> QColor:
+    """The colour ``t`` of the way from ``start`` to ``end``."""
+    return QColor(
+        round(motion.lerp(start.red(), end.red(), t)),
+        round(motion.lerp(start.green(), end.green(), t)),
+        round(motion.lerp(start.blue(), end.blue(), t)),
+        round(motion.lerp(start.alpha(), end.alpha(), t)),
+    )
 
 
 class SegmentedControl(QFrame):
@@ -130,6 +177,12 @@ class SegmentedControl(QFrame):
             self._group.addButton(button)
             self._buttons[value] = button
             row.addWidget(button)
+        # The tinted pill behind the chosen option slides to the next one (task 7.8).
+        self._pill = motion.SlidingPill(self, list(self._buttons.values()), SEGMENT_RADIUS)
+
+    def pill_rect(self) -> QRectF:
+        """Where the pill is now: on the chosen option, or part way while it slides."""
+        return self._pill.rect()
 
     @property
     def value(self) -> str | None:

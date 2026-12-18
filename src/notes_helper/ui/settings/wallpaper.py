@@ -14,7 +14,7 @@ homepage (the Notebooks screen) and the notebook space (the reader and edit mode
   picture through and nothing else paints over it. The picture stays put as the content
   scrolls; a still is scaled once per size (``CoverArt``), and an animation plays decoded
   at the fill size, paused while the window is minimised or in the background, or on its
-  first frame with Play animations off (``PlaybackGate``).
+  first frame with Play animated pictures off (``PlaybackGate``).
 - ``WallpaperPreview`` is the thumbnail on the Settings screen; ``ChooseWallpaperPopup``
   is the Choose... pop-up, the Change cover pop-up with the wallpaper gallery.
   ``ChooseWallpaperSetPopup`` is the same pop-up with a tick on each picture, for the
@@ -34,6 +34,7 @@ from PySide6.QtWidgets import QWidget
 
 from notes_helper.core.model import CENTRE, CoverImage
 from notes_helper.db.files import WALLPAPERS_DIR
+from notes_helper.ui import motion
 from notes_helper.ui.animation import CoverArt, Focus, PlaybackGate, paint_rounded
 from notes_helper.ui.library.cover_dialog import PicturePopup, PopupTexts
 from notes_helper.ui.library.cover_gallery import (
@@ -155,7 +156,8 @@ def _art_for(path: Path | None, owner: QObject) -> CoverArt | None:
 
 class WallpaperLayer(QObject):
     """Paints a wallpaper behind ``widget`` (a screen) and gives it the glass style
-    sheet while one shows. ``set_wallpaper(None, ...)`` puts the screen back as it was."""
+    sheet while one shows. ``set_wallpaper(None, ...)`` puts the screen back as it was.
+    One picture changing to another on screen crossfades (task 7.8: the slideshow)."""
 
     def __init__(self, widget: QWidget) -> None:
         super().__init__(widget)
@@ -164,6 +166,8 @@ class WallpaperLayer(QObject):
         self._art: CoverArt | None = None
         self._gate: PlaybackGate | None = None
         self._wallpaper = Wallpaper()
+        self._old: tuple[CoverArt, Wallpaper] | None = None  # fading out, over the new one
+        self._old_opacity = 0.0
         widget.installEventFilter(self)
         theme_signal().changed.connect(self._restyle)
         widget.setProperty("wallpaper", False)
@@ -184,19 +188,30 @@ class WallpaperLayer(QObject):
     def showing(self) -> bool:
         return self._art is not None
 
+    @property
+    def fading(self) -> bool:
+        """True while the picture before crossfades into this one."""
+        return self._old is not None
+
     def set_wallpaper(self, path: Path | None, wallpaper: Wallpaper) -> None:
         """Show ``path`` (None, or a missing file: no wallpaper) with ``wallpaper``'s
-        focus point, Opacity and Dim."""
+        focus point, Opacity and Dim. From one picture to another on screen, the old one
+        fades out over the new (Interface motion Full or Reduced)."""
+        motion.finish(self._widget, "wallpaper")
+        old_wallpaper = self._wallpaper
         self._wallpaper = wallpaper
         if path != self._path or (self._art is None) != (path is None or not path.is_file()):
             self._path = path
             if self._gate is not None:
                 self._gate.deleteLater()
                 self._gate = None
-            if self._art is not None:
-                self._art.set_running(False)
-                self._art.deleteLater()
+            old = self._art
+            if old is not None:
+                old.set_running(False)
             self._art = _art_for(path, self)
+            fades = self._art is not None and old is not None
+            if old is not None and not (fades and self._crossfade(old, old_wallpaper)):
+                old.deleteLater()
             if self._art is not None:
                 self._art.changed.connect(self._widget.update)
                 if self._art.animated:
@@ -204,6 +219,26 @@ class WallpaperLayer(QObject):
                     self._gate.refresh()
             self._restyle()
         self._widget.update()
+
+    def _crossfade(self, old: CoverArt, old_wallpaper: Wallpaper) -> bool:
+        """Fade ``old`` out over the new picture; False if it should just go."""
+        if not motion.fades() or not self._widget.isVisible():
+            return False
+        self._old = (old, old_wallpaper)
+        self._old_opacity = 1.0
+
+        def step(t: float) -> None:
+            self._old_opacity = 1.0 - t
+            self._widget.update()
+
+        def done() -> None:
+            if self._old is not None:
+                self._old[0].deleteLater()
+            self._old = None
+            self._widget.update()
+
+        motion.tween(self._widget, motion.LONG_MS, step, done, key="wallpaper", name="wallpaper")
+        return True
 
     def _restyle(self) -> None:
         glass = self._art is not None
@@ -217,6 +252,9 @@ class WallpaperLayer(QObject):
             painter.setClipRegion(event.region())
             area = QRectF(self._widget.rect())
             paint_wallpaper(painter, area, self._art, self._wallpaper, current_tokens())
+            if self._old is not None:
+                painter.setOpacity(self._old_opacity)
+                paint_wallpaper(painter, area, *self._old, current_tokens())
             painter.end()
         return False
 

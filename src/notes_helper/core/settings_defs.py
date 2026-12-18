@@ -33,6 +33,16 @@ class Theme(StrEnum):
     SYSTEM = "system"
 
 
+class Motion(StrEnum):
+    """Interface motion (task 7.8): how much the interface animates. Reduced keeps fades
+    and the row glow, with no sliding or smooth scrolling."""
+
+    SYSTEM = "system"  # follow the operating system's animation setting
+    FULL = "full"
+    REDUCED = "reduced"
+    OFF = "off"
+
+
 class SidebarStart(StrEnum):
     EXPANDED = "expanded"
     COLLAPSED = "collapsed"
@@ -213,7 +223,9 @@ THEME: Final = Setting("appearance/theme", Theme.DARK, EnumOf(Theme))
 STYLE: Final = Setting("appearance/style", StyleName.DEFAULT, EnumOf(StyleName))
 ACCENT: Final = Setting("appearance/accent", AccentName.OWN, EnumOf(AccentName))
 TRUE_BLACK: Final = Setting("appearance/true_black", False, _bool)
+# "Play animated pictures": animated covers and wallpapers play (the key is older).
 ANIMATIONS: Final = Setting("appearance/animations", True, _bool)
+INTERFACE_MOTION: Final = Setting("appearance/motion", Motion.SYSTEM, EnumOf(Motion))
 # Reader
 TEXT_SIZE: Final = Setting(
     TEXT_SIZE_SETTING, DEFAULT_TEXT_SIZE, IntIn(MIN_TEXT_SIZE, MAX_TEXT_SIZE)
@@ -343,6 +355,7 @@ ALL_SETTINGS: Final[tuple[Setting[Any], ...]] = (
     ACCENT,
     TRUE_BLACK,
     ANIMATIONS,
+    INTERFACE_MOTION,
     TEXT_SIZE,
     NOTE_FONT,
     SIDEBAR_START,

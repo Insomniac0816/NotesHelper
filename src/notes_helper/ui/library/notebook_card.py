@@ -11,10 +11,11 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Final
 
-from PySide6.QtCore import QPoint, QRect, QRectF, QSize, Qt, Signal, Slot
+from PySide6.QtCore import QEvent, QObject, QPoint, QRect, QRectF, QSize, Qt, Signal, Slot
 from PySide6.QtGui import (
     QColor,
     QContextMenuEvent,
+    QEnterEvent,
     QFont,
     QFontMetrics,
     QKeyEvent,
@@ -35,6 +36,7 @@ from PySide6.QtWidgets import (
 
 from notes_helper.core.library import count_label, initials, local_date
 from notes_helper.core.model import CENTRE, NotebookSummary
+from notes_helper.ui import motion
 from notes_helper.ui.animation import CoverArt, Focus, PlaybackGate, paint_rounded
 from notes_helper.ui.library.cover_gallery import is_animated
 from notes_helper.ui.more_menu import MenuAction, MoreMenu
@@ -46,6 +48,8 @@ CARD_MIN_WIDTH: Final = 280  # the narrowest the grid makes a card (see Notebook
 COVER_AREA: Final = QSize(CARD_SIZE.width() - 48, 278)  # the cover inside a full-size card
 COVER_RADIUS: Final = 16.0
 BADGE_SIZE: Final = 52
+LIFT_PX: Final = 4  # how far a card rises on hover (task 7.8)
+SHADOW_PX: Final = 10  # how far its shadow spreads below it
 
 # Menu actions, as ``NotebookCard.action_chosen`` sends them.
 RENAME: Final = "rename"
@@ -209,6 +213,8 @@ class NotebookCard(QFrame):
         self._summary = summary
         self._menu: CardMenu | None = None
         self._pressed = False
+        self.lift_px = 0  # pixels above its place in the grid (``FlowLayout``)
+        self._lift = 0.0  # 0 resting, 1 lifted: the pointer is on it
 
         self.cover = CoverView(covers_dir)
         self.cover.setFixedHeight(COVER_AREA.height())  # as wide as the card allows
@@ -309,6 +315,43 @@ class NotebookCard(QFrame):
 
     # Opening the notebook
 
+    @property
+    def lift(self) -> float:
+        """0 resting, 1 lifted (hovered), part way while it moves."""
+        return self._lift
+
+    def enterEvent(self, event: QEnterEvent) -> None:
+        super().enterEvent(event)
+        self._lift_to(1.0)
+
+    def leaveEvent(self, event: QEvent) -> None:
+        super().leaveEvent(event)
+        self._lift_to(0.0)
+
+    def _lift_to(self, target: float) -> None:
+        """Rise slightly while the pointer is on the card, and settle back after (task
+        7.8, Full only: on Reduced and Off it stays down)."""
+        if target > 0 and not motion.slides():
+            target = 0.0
+        start = self._lift
+        if start == target:
+            return
+
+        def step(t: float) -> None:
+            self._set_lift(motion.lerp(start, target, t))
+
+        motion.tween(self, motion.SHORT_MS, step, key="lift", name="card lift")
+
+    def _set_lift(self, lift: float) -> None:
+        old = self.lift_px
+        self._lift = lift
+        self.lift_px = round(LIFT_PX * lift)
+        if self.lift_px != old:
+            self.move(self.x(), self.y() + old - self.lift_px)
+        parent = self.parentWidget()
+        if parent is not None:  # the shadow under it
+            parent.update(self.geometry().adjusted(-SHADOW_PX, 0, SHADOW_PX, 2 * SHADOW_PX))
+
     def mousePressEvent(self, event: QMouseEvent) -> None:
         if event.button() == Qt.MouseButton.LeftButton:
             self._pressed = True
@@ -340,3 +383,39 @@ class NotebookCard(QFrame):
         mouse = event.reason() == QContextMenuEvent.Reason.Mouse
         self.open_menu(event.globalPos() if mouse else None)  # a right-click: at the pointer
         event.accept()
+
+
+class LiftShadows(QObject):
+    """Paints a soft shadow under each lifted card of ``grid`` (task 7.8), behind the
+    cards: the grid paints before its children."""
+
+    def __init__(self, grid: QWidget) -> None:
+        super().__init__(grid)
+        self._grid = grid
+        grid.installEventFilter(self)
+
+    def eventFilter(self, watched: QObject, event: QEvent) -> bool:
+        if watched is self._grid and event.type() == QEvent.Type.Paint:
+            lifted = [
+                c for c in self._grid.findChildren(NotebookCard) if c.lift > 0 and c.isVisible()
+            ]
+            if lifted:
+                painter = QPainter(self._grid)
+                painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+                painter.setPen(Qt.PenStyle.NoPen)
+                for card in lifted:
+                    paint_lift_shadow(painter, QRectF(card.geometry()), card.lift)
+                painter.end()
+        return False
+
+
+def paint_lift_shadow(painter: QPainter, card: QRectF, lift: float) -> None:
+    """A soft shadow below ``card``, as strong as ``lift`` (0..1): rounded layers that
+    widen and fade."""
+    layers = 5
+    for layer in range(layers):
+        spread = SHADOW_PX * (layer + 1) / layers
+        colour = QColor(0, 0, 0, round(22 * lift * (1 - layer / layers)))
+        painter.setBrush(colour)
+        rect = card.adjusted(-spread / 2, spread, spread / 2, spread)
+        painter.drawRoundedRect(rect, 18 + spread, 18 + spread)

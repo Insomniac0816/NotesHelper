@@ -130,6 +130,10 @@ STYLE_TEXT: Final = (
     "so they follow the style."
 )
 ACCENT_TEXT: Final = "Buttons, selection and titles. The first is the style's own."
+MOTION_TEXT: Final = (
+    "Short animations that show what changed. Reduced keeps fades and the glow on the row"
+    " you jump to, with no sliding. Follow system uses your computer's animation setting."
+)
 TRUE_BLACK_TEXT: Final = "A black page for OLED screens, in the dark version of every style."
 CREDITS_TEXT: Final = "Styles based on open-source color schemes, used under their licenses."
 CREDITS_BUTTON_TEXT: Final = "Credits"
@@ -705,9 +709,25 @@ class SettingsScreen(QWidget):
         self._row(
             motion,
             "sparkle",
-            "Play animations",
+            "Play animated pictures",
             "Animated covers and wallpapers play. Off shows their first frame.",
-            self._toggle(store.ANIMATIONS, "Play animations"),
+            self._toggle(store.ANIMATIONS, "Play animated pictures"),
+        )
+        self._row(  # task 7.8
+            motion,
+            "monitor",
+            "Interface motion",
+            MOTION_TEXT,
+            self._combo(
+                store.INTERFACE_MOTION,
+                [
+                    (store.Motion.SYSTEM, "Follow system"),
+                    (store.Motion.FULL, "Full"),
+                    (store.Motion.REDUCED, "Reduced"),
+                    (store.Motion.OFF, "Off"),
+                ],
+                "Interface motion",
+            ),
         )
 
     def _build_styles(self, theme: SettingsSection) -> None:

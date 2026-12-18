@@ -15,6 +15,7 @@ from typing import Final
 from PySide6.QtCore import Qt, Signal, Slot
 from PySide6.QtWidgets import QFrame, QHBoxLayout, QLabel, QToolButton, QWidget
 
+from notes_helper.ui import motion
 from notes_helper.ui.settings.store import AppSettings
 from notes_helper.ui.shortcuts import tip_keys
 from notes_helper.ui.themed import set_icon
@@ -84,11 +85,11 @@ class TipBanner(QFrame):
         self.tip = tip
         self.label.setText(tip.message())
         self.setAccessibleDescription(tip.message())
-        self.show()
+        motion.fade_in(self)  # task 7.8
 
     @Slot()
     def dismiss(self) -> None:
-        self.hide()
+        motion.fade_out(self)
         self.dismissed.emit()
 
 

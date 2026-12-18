@@ -9,6 +9,9 @@ import pytest
 from PySide6.QtCore import QCoreApplication, QEvent
 from PySide6.QtWidgets import QApplication
 
+from notes_helper.core.settings_defs import Motion
+from notes_helper.ui import motion
+
 
 def pytest_addoption(parser: pytest.Parser) -> None:
     parser.addoption(
@@ -17,6 +20,16 @@ def pytest_addoption(parser: pytest.Parser) -> None:
         default=False,
         help="Write the golden files of the Markdown export tests instead of comparing them.",
     )
+
+
+@pytest.fixture(autouse=True)
+def _no_motion() -> Iterator[None]:
+    """Tests run with Interface motion off (task 7.8), whatever the computer's setting;
+    the animation tests turn it on themselves."""
+    motion.set_override(Motion.OFF)
+    yield
+    motion.finish_all()
+    motion.set_override(Motion.OFF)
 
 
 @pytest.fixture(autouse=True)

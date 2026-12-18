@@ -785,7 +785,7 @@ QPushButton#segment {
     padding: 6px 16px;
 }
 QPushButton#segment:checked {
-    background-color: $accent_soft;
+    background-color: transparent; /* a sliding pill shows the choice (task 7.8) */
     color: $accent;
     font-weight: 600;
 }
@@ -987,7 +987,7 @@ QToolButton[role="viewMode"]:focus {
     border-color: $accent;
 }
 QToolButton[role="viewMode"]:checked {
-    background-color: $accent_soft;
+    background-color: transparent; /* a sliding pill shows the view (task 7.8) */
 }
 QSplitter#readerSplit::handle {
     background-color: transparent;

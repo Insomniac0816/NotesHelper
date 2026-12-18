@@ -253,11 +253,20 @@ _SHAPES: Final[dict[str, str]] = {
 }
 
 NAMES: Final = frozenset(_SHAPES)
+# What each icon made by ``icon()`` shows, by ``QIcon.cacheKey()``: (name, colour), so a
+# hover animation (task 7.8, ``ui/icon_motion.py``) can tell which icon a button shows.
+_SPECS: dict[int, tuple[str, str]] = {}
 
 
-def svg(name: str, colour: str, stroke: float = 1.8) -> str:
-    """The SVG text of icon ``name`` drawn in ``colour``."""
-    body = _SHAPES[name].replace('fill="C"', f'fill="{colour}"')
+def body(name: str) -> str:
+    """The SVG elements of icon ``name`` (before colouring)."""
+    return _SHAPES[name]
+
+
+def svg(name: str, colour: str, stroke: float = 1.8, shapes: str | None = None) -> str:
+    """The SVG text of icon ``name`` drawn in ``colour`` (``shapes``: other elements in
+    place of the icon's own, such as a frame of its animation)."""
+    body = (shapes if shapes is not None else _SHAPES[name]).replace('fill="C"', f'fill="{colour}"')
     return (
         '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none"'
         f' stroke="{colour}" stroke-width="{stroke}" stroke-linecap="round"'
@@ -284,7 +293,13 @@ def icon(name: str, colour: str, size: int = 20) -> QIcon:
     result = QIcon()
     for ratio in (1.0, 2.0):
         result.addPixmap(render(text, size, ratio))
+    _SPECS[result.cacheKey()] = (name, colour)
     return result
+
+
+def spec_of(shown: QIcon) -> tuple[str, str] | None:
+    """(name, colour) of an icon made by ``icon()``; None for any other."""
+    return _SPECS.get(shown.cacheKey())
 
 
 def logo(size: int, ratio: float = 2.0) -> QPixmap:

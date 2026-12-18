@@ -19,9 +19,10 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from typing import Final
 
-from PySide6.QtCore import QEvent, QItemSelectionModel, QObject, QSize, Qt, Signal
+from PySide6.QtCore import QEvent, QItemSelectionModel, QObject, QPoint, QSize, Qt, Signal
 from PySide6.QtGui import QBrush, QColor, QFocusEvent, QKeyEvent
 from PySide6.QtWidgets import (
+    QApplication,
     QButtonGroup,
     QFrame,
     QHBoxLayout,
@@ -35,6 +36,8 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from notes_helper.ui import motion
+from notes_helper.ui.icon_motion import turn_chevron
 from notes_helper.ui.reader.sidebar_outline import ID_ROLE, OutlineTree, node_id_of
 from notes_helper.ui.settings.controls import CategoryButton
 from notes_helper.ui.theme import current_tokens
@@ -146,6 +149,7 @@ class SettingsNav(QFrame):
         content = QWidget()
         content.setObjectName("settingsNavContent")
         column = QVBoxLayout(content)
+        self._column = column
         column.setContentsMargins(10, 14, 10, 10)
         column.setSpacing(2)
         group = ""
@@ -204,7 +208,7 @@ class SettingsNav(QFrame):
             assert isinstance(event, QKeyEvent)
             key = event.key()
             if key in (Qt.Key.Key_Left, Qt.Key.Key_Right) and not event.modifiers():
-                self.set_open(watched.key, key == Qt.Key.Key_Right)
+                self.set_open(watched.key, key == Qt.Key.Key_Right, animate=True)
                 return True
         return super().eventFilter(watched, event)
 
@@ -229,10 +233,24 @@ class SettingsNav(QFrame):
     def is_open(self, key: str) -> bool:
         return not self._holders[key].isHidden()
 
-    def set_open(self, key: str, open_: bool) -> None:
-        self._holders[key].setVisible(open_)
+    def set_open(self, key: str, open_: bool, *, animate: bool = False) -> None:
+        """Open or fold a category's list. ``animate``: the student did it, so the list
+        slides open or closed and the chevron turns (task 7.8, Full only)."""
+        holder = self._holders[key]
         entry = self.entries[key]
+        changes = open_ == holder.isHidden()
+        host = self.list_scroll.viewport()
+        slide = motion.Slide(host, name="settings fold") if animate and changes else None
+        before = holder.height() if not holder.isHidden() else 0
+        holder.setVisible(open_)
         set_icon(entry.fold_button, "chevron_down" if open_ else "chevron_right", "text_muted", 14)
+        if slide is not None and slide.armed:
+            QApplication.sendPostedEvents(None, QEvent.Type.LayoutRequest)  # lay it out now
+            spacing = max(self._column.spacing(), 0)
+            delta = holder.height() + spacing if open_ else -(before + spacing)
+            bottom = entry.mapTo(host, QPoint(0, entry.height())).y()
+            slide.play(bottom, delta)
+            turn_chevron(entry.fold_button, opening=open_)
         name = self._categories[key].name
         tip = f"Fold {name}" if open_ else f"Show the sections of {name}"
         entry.fold_button.setToolTip(tip)
@@ -240,7 +258,7 @@ class SettingsNav(QFrame):
         entry.button.setAccessibleDescription("" if open_ else "Folded")
 
     def toggle(self, key: str) -> None:
-        self.set_open(key, not self.is_open(key))
+        self.set_open(key, not self.is_open(key), animate=True)
 
     def open_all(self) -> None:
         """Every category open: how the list looks each time Settings opens."""

@@ -43,6 +43,6 @@
   <text x="434" y="188" font-size="17" fill="#e8eaed">Theme</text>
   <text x="434" y="212" font-size="14" fill="#bac1cb">Dark, Light, or follow the system.</text>
   <rect x="374" y="232" width="1034" height="72" rx="20" fill="#1e2328"/>
-  <text x="434" y="264" font-size="17" fill="#e8eaed">Play animations</text>
+  <text x="434" y="264" font-size="17" fill="#e8eaed">Play animated pictures</text>
   <text x="434" y="288" font-size="14" fill="#bac1cb">Smooth motion when panels open and close.</text>
 </svg>

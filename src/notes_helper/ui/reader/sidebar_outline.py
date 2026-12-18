@@ -11,15 +11,38 @@ read at is drawn in the accent colour (``set_in_view``).
 
 The list is as tall as its entries: the sidebar's own scroll bar scrolls it with the
 notes. What is expanded is view state for this run only: a rebuilt list keeps it by id.
+An entry the student folds or unfolds slides closed or open and its chevron turns (task
+7.8, Interface motion Full).
 """
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from typing import Final
 
-from PySide6.QtCore import QModelIndex, QPersistentModelIndex, QPoint, QPointF, QRect, Qt, Signal
-from PySide6.QtGui import QBrush, QColor, QContextMenuEvent, QFont, QKeyEvent, QPainter, QPen
+from PySide6.QtCore import (
+    QEvent,
+    QModelIndex,
+    QPersistentModelIndex,
+    QPoint,
+    QPointF,
+    QRect,
+    Qt,
+    Signal,
+)
+from PySide6.QtGui import (
+    QBrush,
+    QColor,
+    QContextMenuEvent,
+    QFont,
+    QKeyEvent,
+    QMouseEvent,
+    QPainter,
+    QPainterPath,
+    QPen,
+)
 from PySide6.QtWidgets import (
+    QApplication,
     QFrame,
     QLabel,
     QMenu,
@@ -32,6 +55,7 @@ from PySide6.QtWidgets import (
 
 from notes_helper.core.model import NodeType
 from notes_helper.core.sections import Section
+from notes_helper.ui import motion
 from notes_helper.ui.theme import current_tokens
 from notes_helper.ui.themed import theme_signal
 
@@ -40,6 +64,9 @@ FOCUS_TEXT: Final = "Focus on section"
 INDENT: Final = 18  # one level of the tree; the connector lines sit in its middle
 CHEVRON: Final = 4  # half the chevron's size; the lines stop this far from its centre
 ID_ROLE: Final = int(Qt.ItemDataRole.UserRole)
+FOLD_KEYS: Final = frozenset(
+    {Qt.Key.Key_Left, Qt.Key.Key_Right, Qt.Key.Key_Plus, Qt.Key.Key_Minus, Qt.Key.Key_Asterisk}
+)
 
 
 def _shape(entries: tuple[Section, ...]) -> tuple[object, ...]:
@@ -84,8 +111,55 @@ class OutlineTree(QTreeWidget):
         self.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
         self.setSelectionMode(QTreeWidget.SelectionMode.SingleSelection)
         self.itemClicked.connect(lambda item, _column: self.jump_requested.emit(node_id_of(item)))
-        self.itemExpanded.connect(lambda _item: self.fit_height())
-        self.itemCollapsed.connect(lambda _item: self.fit_height())
+        self.itemExpanded.connect(self._on_folded)
+        self.itemCollapsed.connect(self._on_folded)
+        self._folded: QTreeWidgetItem | None = None  # folded by the key or click handled now
+        self._turning: QPersistentModelIndex | None = None  # its chevron, while it turns
+        self._turn = 0.0  # that chevron's angle: 0 right, 90 down
+
+    def _on_folded(self, item: QTreeWidgetItem) -> None:
+        self._folded = item
+        self.fit_height()
+
+    def _fold_action(self, handle: Callable[[], None]) -> None:
+        """Run a key or click Qt handles; if it folded or unfolded an entry, slide what
+        it hid or showed (Full only, task 7.8)."""
+        host = motion.scroll_viewport(self)
+        top = (self.topLevelItem(i) for i in range(self.topLevelItemCount()))
+        nested = any(item is not None and item.childCount() for item in top)
+        if host is None or not nested or not motion.slides():
+            handle()
+            return
+        slide = motion.Slide(host, name="outline fold")
+        height = self.height()
+        self._folded = None
+        handle()
+        item, self._folded = self._folded, None
+        if item is None or not slide.armed:
+            return
+        QApplication.sendPostedEvents(None, QEvent.Type.LayoutRequest)  # the list grows now
+        self._turn_chevron(item)
+        rect = self.visualItemRect(item)
+        bottom = self.viewport().mapTo(host, QPoint(0, rect.bottom() + 1)).y()
+        slide.play(bottom, self.height() - height)
+
+    def _turn_chevron(self, item: QTreeWidgetItem) -> None:
+        end = 90.0 if item.isExpanded() else 0.0
+        start = 90.0 - end
+        self._turning = QPersistentModelIndex(self.indexFromItem(item))
+
+        def step(t: float) -> None:
+            self._turn = motion.lerp(start, end, t)
+            self.viewport().update()
+
+        def done() -> None:
+            self._turning = None
+            self.viewport().update()
+
+        motion.tween(self, motion.MEDIUM_MS, step, done, key="chevron", name="outline chevron")
+
+    def mousePressEvent(self, event: QMouseEvent) -> None:
+        self._fold_action(lambda: super(OutlineTree, self).mousePressEvent(event))
 
     def fit_height(self) -> None:
         """As tall as the entries shown, so it never scrolls inside the sidebar."""
@@ -110,6 +184,9 @@ class OutlineTree(QTreeWidget):
         if key == Qt.Key.Key_Escape:
             self.escape_pressed.emit()
             event.accept()
+            return
+        if key in FOLD_KEYS:
+            self._fold_action(lambda: super(OutlineTree, self).keyPressEvent(event))
             return
         super().keyPressEvent(event)
 
@@ -172,25 +249,33 @@ class OutlineTree(QTreeWidget):
                 painter.drawLine(x, mid + gap, x, bottom)
             painter.drawLine(x + max(gap, 1), mid, left + (column + 1) * indent - 3, mid)
             if item.childCount():
-                self._draw_chevron(painter, QPointF(x + 0.5, mid + 0.5), item.isExpanded())
+                turning = self._turning
+                if turning is not None and turning == QPersistentModelIndex(index):
+                    angle = self._turn
+                else:
+                    angle = 90.0 if item.isExpanded() else 0.0
+                self._draw_chevron(painter, QPointF(x + 0.5, mid + 0.5), angle)
         painter.restore()
 
     @staticmethod
-    def _draw_chevron(painter: QPainter, centre: QPointF, expanded: bool) -> None:
+    def _draw_chevron(painter: QPainter, centre: QPointF, angle: float) -> None:
+        """A chevron pointing right, turned ``angle`` degrees (90: down, expanded)."""
         pen = QPen(QColor(current_tokens().text_muted))
         pen.setWidthF(1.5)
         pen.setCapStyle(Qt.PenCapStyle.RoundCap)
         pen.setJoinStyle(Qt.PenJoinStyle.RoundJoin)
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
         painter.setPen(pen)
-        c, s = centre, CHEVRON - 1
-        if expanded:
-            points = [QPointF(c.x() - s, c.y() - s / 2), c + QPointF(0, s / 2)]
-            points.append(QPointF(c.x() + s, c.y() - s / 2))
-        else:
-            points = [QPointF(c.x() - s / 2, c.y() - s), c + QPointF(s / 2, 0)]
-            points.append(QPointF(c.x() - s / 2, c.y() + s))
-        painter.drawPolyline(points)
+        s = CHEVRON - 1
+        path = QPainterPath()
+        path.moveTo(-s / 2, -s)
+        path.lineTo(s / 2, 0)
+        path.lineTo(-s / 2, s)
+        painter.save()
+        painter.translate(centre)
+        painter.rotate(angle)
+        painter.drawPath(path)
+        painter.restore()
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, False)
 
 

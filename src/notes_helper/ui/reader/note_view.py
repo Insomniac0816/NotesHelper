@@ -55,9 +55,10 @@ at any level ``core.toolbar.drop_levels`` lists, from the next row's to a child 
 above: each indent step the pointer moves sideways from where the drag started is one
 level, starting at the dragged node's own. A full-width accent line with a dot at its start
 (``DropIndicator``) shows the place, starting where the nodes will, and a soft tint marks the
-row they would go under (``ParentMark``; none at the top level). A gap opens there (no
-animation yet), positions are read as if it were closed so it never moves the place under
-the pointer, and a faint ghost of the row follows the pointer (``DragGhost``). Where
+row they would go under (``ParentMark``; none at the top level). A gap opens there (rows
+slide apart, task 7.8), positions are read as if it were closed so it never moves the place
+under the pointer, and a faint ghost of the row follows the pointer (``DragGhost``); the
+dropped row settles into its place. Where
 ``drop_host`` refuses the drop (where the nodes already are, say), no line shows and the
 cursor says no. Near the top or bottom edge the page scrolls. Letting go asks ``drop_host``
 to move the nodes (one undo step); Escape, or anything that redraws the page, cancels with
@@ -69,6 +70,11 @@ the editor never need to know. If a redraw no longer has the hoisted node (delet
 cancelled), the page falls back to its nearest ancestor still there, and says so with
 ``hoist_changed``. Escape steps out one level once nothing else uses it: after typing
 stops and the selection is cleared. A row's context menu hoists it (``hoist_requested``).
+
+Motion (task 7.8, ``ui/motion.py``): a jump (``jump_to``) scrolls smoothly and the row it
+lands on glows; folding a row slides what it hides open or closed and turns its chevron; an
+inserted row grows in and a deleted one shrinks away (undo grows it back). Each change is
+made at once, focus included: the animation only shows it, and a key finishes it.
 
 Study mode (task 6.17, ``set_study``): each hidden highlight is a blank, drawn covered,
 right, wrong or revealed as the ``StudySession`` says (``core.study.display``). One
@@ -127,6 +133,7 @@ from notes_helper.core.search import Match
 from notes_helper.core.selection import Selection
 from notes_helper.core.study import Blank, BlankKey, StudySession, blanks, display, note_blanks
 from notes_helper.core.toolbar import HIDE_LABEL, SHOW_LABEL, DropLevel, DropPlace
+from notes_helper.ui import motion
 from notes_helper.ui.editor.cell_editor import CellEditor, CellHost
 from notes_helper.ui.editor.inline_editor import InlineEditor
 from notes_helper.ui.reader.blank_editor import BlankEditor
@@ -442,6 +449,7 @@ class NoteView(QScrollArea):
         self._page_widgets: list[QWidget] = []  # the page's rows and cards, in order
         self._card_width = 600
         self._built = False
+        self._new_ids: set[int] = set()  # the nodes the last refresh added
         self._image_path: Callable[[str], Path] = Path
         self._text_size, self._show_pages = 16, False
         self._font_family: str | None = None  # None: the default font (task 6.11)
@@ -1177,6 +1185,7 @@ class NoteView(QScrollArea):
         if len(slots) - len(reused) > REFRESH_MAX_NEW_ROWS:
             self.rebuild(forest)
             return
+        rows_slide = self._start_rows_slide(slots)
         before = self._before_redraw()
         self._forest = forest
         self._blank_keys = None
@@ -1248,7 +1257,59 @@ class NoteView(QScrollArea):
             self._settle()
             content.setUpdatesEnabled(True)
         self._after_redraw(before)
+        if rows_slide is not None:
+            self._play_rows_slide(*rows_slide)
         self.tree_shown.emit()
+
+    def _top_in_view(self, node_id: int) -> int | None:
+        """The top of the node's row (or of its card, for a block) in the viewport, or
+        None if it is not shown."""
+        row = self._by_id.get(node_id)
+        if row is None or node_id in self._hidden or not row.isVisible():
+            return None
+        widget: QWidget = self._cards.get(node_id) or row
+        return widget.mapTo(self.viewport(), QPoint(0, 0)).y()
+
+    def _start_rows_slide(
+        self, slots: list[_Slot]
+    ) -> tuple[motion.Slide, bool, int | None, int, int] | None:
+        """Before ``refresh``: when rows only come or only go (an insert, a delete, an undo
+        of either), what their animation needs (task 7.8): the picture before, whether rows
+        come, where the first going row starts, the page height and the scroll position."""
+        if not motion.slides() or not self.isVisible():
+            return None
+        new_ids = {slot.item.node.id for slot in slots}
+        old_ids = set(self._by_id)
+        inserted, deleted = new_ids - old_ids, old_ids - new_ids
+        if bool(inserted) == bool(deleted):
+            return None
+        top: int | None = None
+        if deleted:
+            tops = [y for i in deleted if (y := self._top_in_view(i)) is not None]
+            if not tops or not 0 <= min(tops) < self.viewport().height():
+                return None
+            top = min(tops)
+        slide = motion.Slide(self.viewport(), name="row inserted" if inserted else "row deleted")
+        if not slide.armed:
+            return None
+        height, value = self._page_height(), self.verticalScrollBar().value()
+        return slide, bool(inserted), top, height, value
+
+    def _play_rows_slide(
+        self, slide: motion.Slide, inserted: bool, top: int | None, height: int, value: int
+    ) -> None:
+        """After ``refresh``: new rows grow in, deleted ones shrink away. Not if the page
+        scrolled meanwhile (the pictures would not line up)."""
+        if self.verticalScrollBar().value() != value:
+            return
+        if inserted:
+            new = self._new_ids
+            tops = [y for i in new if (y := self._top_in_view(i)) is not None]
+            if not tops:
+                return
+            top = min(tops)
+        if top is not None:
+            slide.play(top, self._page_height() - height)
 
     def _arrange(
         self, slots: list[_Slot], reused: dict[int, NodeRow], page: QVBoxLayout
@@ -1294,6 +1355,7 @@ class NoteView(QScrollArea):
             if _fill(card.rows, card.widgets, in_card[node_id]):
                 touched.add(card)
             card.widgets = in_card[node_id]
+        self._new_ids = {i for i in by_id if i not in self._by_id}  # inserted nodes (7.8)
         self._rows, self._by_id, self._parent_of, self._cards = rows, by_id, parent_of, cards
         return created, touched
 
@@ -1708,13 +1770,13 @@ class NoteView(QScrollArea):
     # Collapse
 
     def toggle(self, node_id: int) -> None:
-        self.set_collapsed_ids(self._collapsed ^ {node_id})
+        self.set_collapsed_ids(self._collapsed ^ {node_id}, animate=True)
 
     def collapse(self, node_id: int) -> None:
-        self.set_collapsed_ids(self._collapsed | {node_id})
+        self.set_collapsed_ids(self._collapsed | {node_id}, animate=True)
 
     def expand(self, node_id: int) -> None:
-        self.set_collapsed_ids(self._collapsed - {node_id})
+        self.set_collapsed_ids(self._collapsed - {node_id}, animate=True)
 
     def collapse_all(self) -> None:
         self.set_collapsed_ids(collapsible_ids(self.shown_forest))
@@ -1722,18 +1784,20 @@ class NoteView(QScrollArea):
     def expand_all(self) -> None:
         self.set_collapsed_ids(set())
 
-    def set_collapsed_ids(self, ids: set[int]) -> None:
-        """Collapse exactly ``ids``. What search had opened to peek at a match stays open."""
+    def set_collapsed_ids(self, ids: set[int], *, animate: bool = False) -> None:
+        """Collapse exactly ``ids``. What search had opened to peek at a match stays open.
+        ``animate``: one row folded or unfolded by the student slides (task 7.8)."""
         self._peek = set()
-        self._apply_collapsed(ids)
+        self._apply_collapsed(ids, animate=animate)
 
-    def _apply_collapsed(self, ids: set[int]) -> None:
+    def _apply_collapsed(self, ids: set[int], *, animate: bool = False) -> None:
         self.ensure_built()
         ids = prune_collapsed(ids, self._forest) - {self._hoist}  # the hoisted node stays open
         if ids == self._collapsed:
             return
         anchor = self._anchor()
         changed = ids ^ self._collapsed
+        fold = self._start_fold(changed) if animate else None
         self._collapsed = ids
         hidden = hidden_ids(self.shown_forest, ids)
         flipped = hidden ^ self._hidden
@@ -1761,7 +1825,34 @@ class NoteView(QScrollArea):
                 content.setUpdatesEnabled(True)
         if anchor is not None and anchor[0] not in hidden:
             self.scroll_to(*anchor)  # what was at the top stays there
+        if fold is not None:
+            self._play_fold(*fold)
         self.collapsed_changed.emit()
+
+    def _page_height(self) -> int:
+        """The page's laid-out height (not stretched to fill the view)."""
+        content = self._content
+        return content.heightForWidth(self.viewport().width()) if content is not None else 0
+
+    def _bottom_in_view(self, row: NodeRow) -> int:
+        return row.mapTo(self.viewport(), QPoint(0, row.height())).y()
+
+    def _start_fold(self, changed: set[int]) -> tuple[NodeRow, motion.Slide, int, int] | None:
+        """Before one row folds or unfolds: what its animation needs (task 7.8)."""
+        if len(changed) != 1 or not motion.slides():
+            return None
+        row = self._by_id.get(next(iter(changed)))
+        if row is None or not row.isVisible():
+            return None
+        row.turn_chevron_from(row.collapsed)
+        slide = motion.Slide(self.viewport(), name="fold")
+        return row, slide, self._bottom_in_view(row), self._page_height()
+
+    def _play_fold(self, row: NodeRow, slide: motion.Slide, bottom: int, height: int) -> None:
+        """After the fold: what it hid or showed slides closed or open below the row."""
+        row.turn_chevron()
+        if isValid(row) and row.isVisible() and self._bottom_in_view(row) == bottom:
+            slide.play(bottom, self._page_height() - height)
 
     # Search matches
 
@@ -2337,9 +2428,24 @@ class NoteView(QScrollArea):
         self._drag_pos = pos.toPoint()
         self._update_drop()
         drop, ids, host = self._drop, self._drag_ids, self.drop_host
+        ghost = self._ghost.geometry() if self._ghost.isVisible() else None
         self._end_drag()
-        if drop is not None and drop.allowed and host is not None:
-            host.drop(ids, drop.node_id, drop.place)
+        if drop is None or not drop.allowed or host is None:
+            return
+        moved = host.drop(ids, drop.node_id, drop.place)
+        if moved and ghost is not None and ids:
+            self._settle_drop(ids[0], ghost.topLeft())
+
+    def _settle_drop(self, node_id: int, start: QPoint) -> None:
+        """The dropped row glides from where the ghost was let go into its place (Full
+        only, task 7.8). The row is there from the start; only a picture of it moves."""
+        row = self._by_id.get(node_id)
+        if row is None or node_id in self._hidden or not row.isVisible():
+            return
+        end = row.mapTo(self.viewport(), QPoint(0, 0))
+        if not self.viewport().rect().intersects(QRect(end, row.size())):
+            return
+        motion.settle(self.viewport(), row, start, end)
 
     def cancel_drag(self) -> bool:
         """RowHost: Escape stops the drag with no change."""
@@ -2437,16 +2543,18 @@ class NoteView(QScrollArea):
 
     def _open_gap(self, gap: tuple[int | None, int | None] | None) -> None:
         """Move the open space to ``gap`` (None: close it). No space opens where the
-        dragged rows already are: they show the place themselves."""
+        dragged rows already are: they show the place themselves. On Full the rows slide
+        apart to open it, and together where it was (task 7.8); closing it at the end of
+        a drag is instant."""
+        motion.finish(self, "gap")
         self._gap = gap
         old, self._spacer = self._spacer, None
-        if old is not None and isValid(old):
-            parent = old.parentWidget()
-            layout = parent.layout() if parent is not None else None
-            if layout is not None:
-                layout.removeWidget(old)
-            old.hide()
-            old.deleteLater()
+        if old is not None and not isValid(old):
+            old = None
+        slide = gap is not None and old is not None and motion.slides()
+        if old is not None and not slide:
+            _remove_spacer(old)
+            old = None
         source = self._drag_source
         if gap is not None and source is not None and not self._between(gap):
             above, below = gap
@@ -2472,8 +2580,34 @@ class NoteView(QScrollArea):
                 layout.insertWidget(layout.indexOf(anchor) + int(after), spacer)
                 spacer.show()  # a layout shows a new child only later
                 self._spacer = spacer
-        if old is not None or self._spacer is not None:
+        new = self._spacer
+        if new is not None and motion.slides():
+            self._slide_gap(old, new)
+        elif old is not None:
+            self._slide_gap(old, None)
+        if old is not None or new is not None:
             self._settle()
+
+    def _slide_gap(self, old: QWidget | None, new: QWidget | None) -> None:
+        """The old gap closes as the new one opens (Full only)."""
+        old_height = old.height() if old is not None else 0
+        new_height = new.height() if new is not None else 0
+        if new is not None:
+            new.setFixedHeight(0)
+
+        def step(t: float) -> None:
+            if old is not None and isValid(old):
+                old.setFixedHeight(round(old_height * (1 - t)))
+            if new is not None and isValid(new):
+                new.setFixedHeight(round(new_height * t))
+            self._settle()
+
+        def done() -> None:
+            if old is not None and isValid(old):
+                _remove_spacer(old)
+                self._settle()
+
+        motion.tween(self, motion.SHORT_MS, step, done, key="gap", name="drag gap")
 
     def _level_lefts(self, levels: list[DropLevel]) -> list[tuple[DropLevel, int]]:
         """Each level with the x (viewport) its line starts at: where the outline of a row
@@ -2580,6 +2714,25 @@ class NoteView(QScrollArea):
         """(node id, offset): the row at the top of the page and how far past its top."""
         return self._anchor()
 
+    def jump_to(self, node_id: int, move: Callable[[], bool]) -> bool:
+        """A jump to ``node_id``'s row (task 7.8): ``move`` scrolls there at once and puts
+        the focus on it, and returns False if it could not. Then, on Full, the page scrolls
+        smoothly from where it was to where ``move`` left it, and on Full and Reduced the
+        row glows. The focus is in place from the start, and a key finishes the scroll."""
+        bar = self.verticalScrollBar()
+        motion.finish(bar, "scroll")
+        start = bar.value()
+        if not move():
+            return False
+        end = bar.value()
+        if end != start and motion.slides() and self.isVisible():
+            bar.setValue(start)
+            motion.smooth_scroll(bar, end, name="jump")
+        row = self._by_id.get(node_id)
+        if row is not None and node_id not in self._hidden:
+            motion.glow(row)
+        return True
+
     def scroll_to(self, node_id: int, offset: int = 0) -> bool:
         """Scroll so the row of ``node_id`` is at the top, ``offset`` px past it. False if
         the node is not shown."""
@@ -2625,6 +2778,16 @@ class NoteView(QScrollArea):
         self.sync_editor()
         if anchor is not None and self.isVisible():
             self.scroll_to(*anchor)
+
+
+def _remove_spacer(spacer: QWidget) -> None:
+    """Take a drag gap's spacer out of its layout and delete it."""
+    parent = spacer.parentWidget()
+    layout = parent.layout() if parent is not None else None
+    if layout is not None:
+        layout.removeWidget(spacer)
+    spacer.hide()
+    spacer.deleteLater()
 
 
 def _fits(row: NodeRow, slot: _Slot) -> bool:

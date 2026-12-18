@@ -30,11 +30,11 @@ from PySide6.QtWidgets import QApplication
 from pytestqt.qtbot import QtBot
 
 from notes_helper.core.model import NodeType
+from notes_helper.core.settings_defs import Motion
 from notes_helper.db.files import note_dir
 from notes_helper.importer import render
 from notes_helper.importer.render import PageRenderer
-from notes_helper.ui import shortcuts
-from notes_helper.ui.animation import set_animations_enabled
+from notes_helper.ui import motion, shortcuts
 from notes_helper.ui.page_view import PageImages
 from notes_helper.ui.reader.page_preview import PDF_MISSING_MESSAGE, PagePreviewPopup
 from notes_helper.ui.reader.pdf_copy import (
@@ -912,7 +912,7 @@ def test_paging_in_the_strip_scrolls_to_the_page(
     setup, _ids = strip
     pane = setup.reader.pdf_pane
     bar = pane.area.verticalScrollBar()
-    set_animations_enabled(animated)
+    motion.set_override(Motion.FULL if animated else Motion.OFF)  # task 7.8
     try:
         assert pane.show_page(12)
         assert pane.page == 12 and pane.page_box.text() == "12"
@@ -940,7 +940,7 @@ def test_paging_in_the_strip_scrolls_to_the_page(
         assert pane.page == 1 and bar.value() == 0
         _sharp(qtbot, setup.reader)
     finally:
-        set_animations_enabled(True)
+        motion.set_override(Motion.OFF)
 
 
 def test_page_tags_chapters_and_go_to_selected_scroll_the_strip(
