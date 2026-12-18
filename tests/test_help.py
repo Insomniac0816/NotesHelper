@@ -31,6 +31,7 @@ from notes_helper.core.guide import (
     guide_notes,
     guide_shortcuts,
 )
+from notes_helper.core.model import NodeType
 from notes_helper.db import Repository, connect
 from notes_helper.db.files import delete_notebook, note_dir
 from notes_helper.ui import shortcuts
@@ -42,6 +43,7 @@ from notes_helper.ui.help.guide_notebook import (
     mouse_text,
     reset_guide,
 )
+from notes_helper.ui.help.practice_banner import MESSAGE
 from notes_helper.ui.help.shortcuts_popup import ShortcutsPopup, intro_text
 from notes_helper.ui.help.tips import (
     ALL_TIPS_ON_TEXT,
@@ -56,7 +58,7 @@ from notes_helper.ui.help.tips import (
 from notes_helper.ui.library.import_screen import ImportScreen
 from notes_helper.ui.library.notebooks_screen import NotebooksScreen
 from notes_helper.ui.main_window import MainWindow
-from notes_helper.ui.overlay import PopupOverlay, popup_open
+from notes_helper.ui.overlay import ConfirmPopup, PopupOverlay, popup_open
 from notes_helper.ui.reader.drop_zone import PdfDropZone
 from notes_helper.ui.reader.reader_screen import ReaderScreen
 from notes_helper.ui.settings import store
@@ -722,8 +724,10 @@ def test_getting_started_shows_the_practice_banner(app: App) -> None:
     assert banner.isVisible() and banner.message_label.text() == MESSAGE
     assert "cleared when you leave" in MESSAGE
     assert banner.focusPolicy() == Qt.FocusPolicy.NoFocus
-    assert not [b for b in banner.findChildren(QAbstractButton)]  # nothing to close it
-    assert banner.action_row.count() == 0  # room kept for 7.10's copy button
+    # Nothing to close it: its one button copies the guide (task 7.10).
+    assert [b for b in banner.findChildren(QAbstractButton) if b.isVisible()] == [
+        banner.copy_button
+    ]
     other = app.repo.create_notebook("Physics")
     app.repo.create_note(other.id, "Waves")
     app.window.open_notebook(other.id)
@@ -731,3 +735,141 @@ def test_getting_started_shows_the_practice_banner(app: App) -> None:
     assert not banner.isVisible()
     _open_guide(app)
     assert banner.isVisible()
+
+
+# Copy Getting started to my notebooks (task 7.10)
+
+
+def _click(button: QAbstractButton) -> None:
+    QTest.mouseClick(button, Qt.MouseButton.LeftButton)
+
+
+def _focus_in_note(reader: ReaderScreen) -> bool:
+    focus = QApplication.focusWidget()
+    view = reader.note_view
+    return focus is not None and (focus is view or view.isAncestorOf(focus))
+
+
+def _copies(app: App, guide: int) -> list[int]:
+    return [b.id for b in app.repo.list_notebooks() if b.id != guide]
+
+
+def _type_in_guide(app: App, text: str) -> int:
+    """Edit mode on the guide's editing chapter, ``text`` typed at the end of its first
+    text row. Returns the guide's id."""
+    guide = _open_guide_in_edit_mode(app)
+    reader = app.reader
+    reader.note_view.edit(_first_text_node(reader))
+    box = reader.note_view.editor
+    assert box is not None
+    QTest.keyClick(box, Qt.Key.Key_End)
+    QTest.keyClicks(box, text)
+    return guide
+
+
+def test_copy_keeps_the_guide_with_its_edits_and_pictures(qtbot: QtBot, app: App) -> None:
+    guide = _type_in_guide(app, " MINE")
+    reader = app.reader
+    assert reader.save_edits()
+    note = app.repo.list_notes(guide)[0]  # a picture the student added, with its file
+    picture = f"notes/{note.id}/images/shot.png"
+    (app.folder / picture).parent.mkdir(parents=True, exist_ok=True)
+    (app.folder / picture).write_bytes(b"png")
+    app.repo.add_node(note.id, NodeType.IMAGE, "My screenshot", image_path=picture)
+    rows = reader.note_view.visible_rows()
+    reader.note_view.focus_row(rows[1])
+
+    _click(reader.practice_banner.copy_button)
+    [copy_id] = _copies(app, guide)
+    copy = app.repo.get_notebook(copy_id)
+    assert copy is not None and copy.name == "Getting started (copy)"
+    assert "MINE" in _all_text(app.repo, copy_id) and "My screenshot" in _all_text(
+        app.repo, copy_id
+    )
+    copied_note = app.repo.list_notes(copy_id)[0]
+    images = [n for n in app.repo.load_tree(copied_note.id) if n.node.type is NodeType.IMAGE]
+    path = images[-1].node.image_path
+    assert path == f"notes/{copied_note.id}/images/shot.png"
+    assert (app.folder / path).read_bytes() == b"png"
+    # The student stays in the guide, the focus on the row they were on.
+    assert reader.notebook_id == guide and QApplication.focusWidget() is rows[1]
+    banner = reader.practice_banner
+    assert "Getting started (copy)" in banner.message_label.text()
+    assert banner.open_button.isVisible()
+
+    reader.note_view.focus_row(rows[0])
+    _click(banner.copy_button)  # a second copy is numbered
+    names = sorted(b.name for b in app.repo.list_notebooks() if b.id != guide)
+    assert names == ["Getting started (copy 2)", "Getting started (copy)"]
+    assert _focus_in_note(reader)
+
+
+def test_the_copy_is_ordinary_and_the_guide_still_resets(qtbot: QtBot, app: App) -> None:
+    guide = _type_in_guide(app, " MINE")
+    reader = app.reader
+    assert reader.save_edits()
+    _click(reader.practice_banner.copy_button)
+    [copy_id] = _copies(app, guide)
+
+    _click(reader.practice_banner.open_button)  # Open copy: the guide is left
+    assert reader.notebook_id == copy_id and _focus_in_note(reader)
+    assert not reader.practice_banner.isVisible()
+    app.window.show_notebooks()
+    assert app.notebooks.card(copy_id) is not None  # in the grid
+    assert app.notebooks.card(guide) is None
+
+    _open_guide(app)  # opened again: made clean, the copy left as it is
+    new_guide = guide_id(app.repo, app.prefs)
+    assert new_guide is not None and new_guide != guide
+    assert app.repo.get_notebook(guide) is None
+    assert "MINE" not in _all_text(app.repo, new_guide)
+    assert "MINE" in _all_text(app.repo, copy_id)
+    banner = reader.practice_banner
+    assert banner.message_label.text() == MESSAGE and not banner.open_button.isVisible()
+    rail = app.window.side_rail
+    assert rail is not None
+    _click(rail.button(NOTEBOOKS))
+    app.window.open_notebook(copy_id)  # the copy is never reset when left
+    _click(rail.button(NOTEBOOKS))
+    assert "MINE" in _all_text(app.repo, copy_id)
+
+
+def _copy_popup(app: App) -> ConfirmPopup:
+    reader = app.reader
+    _click(reader.practice_banner.copy_button)
+    [overlay] = app.window.findChildren(PopupOverlay)
+    popup = overlay.popup
+    assert isinstance(popup, ConfirmPopup) and popup.objectName() == "copyGuidePopup"
+    assert popup.other_button is not None
+    return popup
+
+
+def test_copy_in_edit_mode_asks_save_or_cancel_first(qtbot: QtBot, app: App) -> None:
+    guide = _type_in_guide(app, " SAVED")
+    reader = app.reader
+
+    popup = _copy_popup(app)  # Keep editing: nothing copied, still editing
+    assert popup.cancel_button.text() == "Keep editing"
+    _click(popup.cancel_button)
+    _wait_closed(qtbot, app)
+    assert _copies(app, guide) == [] and reader.is_editing() and _focus_in_note(reader)
+
+    popup = _copy_popup(app)  # Save and copy: the edit is saved and copied
+    assert popup.confirm_button.text() == "Save and copy"
+    _click(popup.confirm_button)
+    _wait_closed(qtbot, app)
+    [first] = _copies(app, guide)
+    assert not reader.is_editing() and _focus_in_note(reader)
+    assert "SAVED" in _all_text(app.repo, guide) and "SAVED" in _all_text(app.repo, first)
+
+    _type_in_guide(app, " DROPPED")
+    popup = _copy_popup(app)  # Cancel and copy: the edit is dropped, the copy without it
+    assert popup.other_button is not None and popup.other_button.text() == "Cancel and copy"
+    _click(popup.other_button)
+    _wait_closed(qtbot, app)
+    [second] = [i for i in _copies(app, guide) if i != first]
+    assert not reader.is_editing() and _focus_in_note(reader)
+    assert "DROPPED" not in _all_text(app.repo, guide)
+    assert "DROPPED" not in _all_text(app.repo, second)
+    assert "SAVED" in _all_text(app.repo, second)
+    assert reader.notebook_id == guide

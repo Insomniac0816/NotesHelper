@@ -205,6 +205,7 @@ class MainWindow(QMainWindow):
         page.pdf_import_requested.connect(self.import_pdf)
         page.guide_chapter_requested.connect(self.open_guide_chapter)
         page.guide_close_requested.connect(self.close_guide)
+        page.copy_open_requested.connect(self.open_notebook)  # leaves the guide (7.10)
         self._reader = page
         self._gallery = WallpaperGallery(notebooks.library_dir)
         self.backups = BackupManager(

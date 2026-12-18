@@ -177,7 +177,7 @@ from notes_helper.core.history import BEFORE_SAVE
 from notes_helper.core.hoist import branch_forest, find, in_branch, path_to
 from notes_helper.core.kept_history import KeptHistories
 from notes_helper.core.marks import Format
-from notes_helper.core.model import NodeType, Note, TreeNode
+from notes_helper.core.model import NodeType, Note, Notebook, TreeNode
 from notes_helper.core.note_order import neighbour_note
 from notes_helper.core.outline import chapters
 from notes_helper.core.reading import EMPTY_STATS, ReadingStats, reading_stats
@@ -196,7 +196,7 @@ from notes_helper.core.study import BlankKey, StudySession
 from notes_helper.core.study import count_text as study_count_text
 from notes_helper.core.tree import Tree, TreeError
 from notes_helper.db.export import ExportResult, write_markdown
-from notes_helper.db.files import delete_note
+from notes_helper.db.files import delete_note, duplicate_notebook
 from notes_helper.db.repository import Repository
 from notes_helper.importer.pipeline import library_path
 from notes_helper.ui import motion, shortcuts
@@ -209,7 +209,7 @@ from notes_helper.ui.help.practice_banner import PracticeBanner
 from notes_helper.ui.help.tips import EDIT_TIP, offer_tip
 from notes_helper.ui.icon_motion import animate_icons
 from notes_helper.ui.note_font import resolve_family
-from notes_helper.ui.overlay import ConfirmPopup, popup_open, show_popup
+from notes_helper.ui.overlay import ConfirmPopup, MessagePopup, popup_open, show_popup
 from notes_helper.ui.page_view import PageImages
 from notes_helper.ui.reader.breadcrumb import HoistBar
 from notes_helper.ui.reader.drop_zone import PdfDropZone
@@ -254,6 +254,12 @@ IMPORT_PDF_TEXT: Final = "Import PDF..."
 ADD_TIP: Final = "Add a note: write one or import a PDF"
 DISCARD_TITLE: Final = "Discard this new note?"
 DISCARD_MESSAGE: Final = "It has never been saved, so nothing of it will be kept."
+COPY_GUIDE_TITLE: Final = "Save or Cancel first?"
+COPY_GUIDE_MESSAGE: Final = (
+    "The copy holds this notebook as it was last saved. Save your edits to copy them too, "
+    "or Cancel them to copy it without them."
+)
+COPY_GUIDE_ERROR: Final = "The notebook could not be copied"
 SEARCH_PLACEHOLDER: Final = "Find block or keyword (Enter / Shift+Enter to cycle)..."
 EDIT_TEXT: Final = "Edit this note"
 STOP_EDIT_TEXT: Final = "Save and stop editing"
@@ -584,6 +590,7 @@ class ReaderScreen(QWidget):
     pdf_import_requested = Signal(int, object)  # notebook id, the PDF's Path: import it now
     guide_chapter_requested = Signal()  # the editing guide's link to Getting started
     guide_close_requested = Signal()  # the close button of Getting started (task 5.11)
+    copy_open_requested = Signal(int)  # the copy of Getting started to open (task 7.10)
     note_deleted = Signal(int)  # note id
     notebook_renamed = Signal(int)  # notebook id
 
@@ -839,6 +846,9 @@ class ReaderScreen(QWidget):
         # Task 7.9: Getting started says it is a practice notebook, above its notes.
         self.practice_banner = PracticeBanner()
         self.practice_banner.hide()
+        self.practice_banner.copy_requested.connect(self.copy_guide)
+        self.practice_banner.open_requested.connect(self._open_guide_copy)
+        self._guide_copy: tuple[int, int] | None = None  # (the guide, its last copy): 7.10
         banner_row = QHBoxLayout()
         banner_row.setContentsMargins(PAGE_BAR_MARGIN, 0, 18, 0)
         banner_row.addWidget(self.practice_banner)
@@ -1089,8 +1099,73 @@ class ReaderScreen(QWidget):
             self.note_view.set_editing(True, handles=self._prefs.get(store.DRAG_HANDLES))
 
     def set_practice_banner(self, shown: bool) -> None:
-        """Show the practice-notebook banner (in Getting started), or hide it."""
+        """Show the practice-notebook banner (in Getting started), or hide it. The notice
+        of a copy stays only while the same guide is shown: made again, it starts clean."""
+        copied = self._guide_copy
+        if not shown or copied is None or copied[0] != self.notebook_id:
+            self._guide_copy = None
+            self.practice_banner.reset()
         self.practice_banner.setVisible(shown)
+
+    @Slot()
+    def copy_guide(self) -> ConfirmPopup | Notebook | None:
+        """Copy to my notebooks (task 7.10): the Getting started notebook, as it was last
+        saved, becomes an ordinary notebook. In edit mode, asks first: Save and copy,
+        Cancel and copy, or Keep editing (returns the question then). The focus goes back
+        to the note."""
+        if not self.practice_banner.isVisible() or popup_open(self):
+            return None
+        if self._editor is None:
+            return self._copy_guide_now()
+        popup = ConfirmPopup(
+            COPY_GUIDE_TITLE,
+            COPY_GUIDE_MESSAGE,
+            "Save and copy",
+            danger=False,
+            cancel_label="Keep editing",
+            other_label="Cancel and copy",
+        )
+        popup.setObjectName("copyGuidePopup")
+        show_popup(self, popup)
+        popup.accepted.connect(lambda: self._copy_guide_after(popup))
+        popup.rejected.connect(self._focus_note)
+        return popup
+
+    def _copy_guide_after(self, popup: ConfirmPopup) -> None:
+        """The answer to "Save or Cancel first?": end the edit that way, then copy. A new
+        note with typing in it asks again before Cancel drops it: no copy then."""
+        if popup.chose_other:
+            self.cancel_edits()
+        else:
+            self.save_edits()
+        if self._editor is not None or popup_open(self):
+            return
+        self._copy_guide_now()
+
+    def _copy_guide_now(self) -> Notebook | None:
+        notebook_id = self.notebook_id
+        if notebook_id is None:
+            return None
+        QApplication.setOverrideCursor(Qt.CursorShape.WaitCursor)
+        try:
+            copy = duplicate_notebook(self._repo, notebook_id, self._library_dir)
+        except OSError as error:
+            show_popup(self, MessagePopup(COPY_GUIDE_ERROR, f"{error.strerror or error}."))
+            return None
+        finally:
+            QApplication.restoreOverrideCursor()
+        self._guide_copy = (notebook_id, copy.id)
+        self.practice_banner.show_copied(copy.name)
+        self._focus_note()
+        return copy
+
+    @Slot()
+    def _open_guide_copy(self) -> None:
+        """The notice's Open copy: the copy opens as any notebook; leaving the guide so
+        resets it the next time it is opened."""
+        copied = self._guide_copy
+        if copied is not None and not popup_open(self):
+            self.copy_open_requested.emit(copied[1])
 
     def set_guide_close(self, tip: str | None) -> None:
         """Show the close button of Getting started with ``tip`` ("Back to your note"),

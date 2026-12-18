@@ -28,7 +28,7 @@ Git history.
 - [x] 7.8 Interface animations.
 - [x] 7.9 Pop-ups, panel colours and guide banner.
 - [x] 7.19 Import themes.
-- [ ] 7.10 Copy Getting started to my notebooks.
+- [x] 7.10 Copy Getting started to my notebooks.
 - [ ] 7.11 Multi-file import.
 - [ ] 7.12 Pin notebook.
 - [ ] 7.16 Notebook tags and filter.

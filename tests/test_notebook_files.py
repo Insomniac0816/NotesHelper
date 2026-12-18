@@ -9,7 +9,13 @@ from PySide6.QtGui import QColor, QImage
 from animated_images import animated_gif, animated_webp
 from notes_helper.core.model import NodeType, Style
 from notes_helper.db import Repository, connect
-from notes_helper.db.files import delete_note, delete_notebook, duplicate_notebook, note_dir
+from notes_helper.db.files import (
+    delete_note,
+    delete_notebook,
+    duplicate_notebook,
+    note_dir,
+    unique_copy_name,
+)
 from notes_helper.ui.library.cover_gallery import (
     MAX_ANIMATED_BYTES,
     MAX_SIDE,
@@ -238,3 +244,16 @@ def test_duplicate_keeps_the_card_colour(repo: Repository, tmp_path: Path) -> No
     copy = duplicate_notebook(repo, book.id, tmp_path)
     assert copy.card_colour == "#22c55e"
     assert repo.get_notebook(book.id) == book  # the original keeps its own
+
+
+def test_copies_are_numbered_when_the_name_is_taken(repo: Repository, tmp_path: Path) -> None:
+    """Task 7.10: "(copy)", then "(copy 2)", "(copy 3)"; a free number is used again."""
+    book = repo.create_notebook("Computer")
+    names = [duplicate_notebook(repo, book.id, tmp_path).name for _ in range(3)]
+    assert names == ["Computer (copy)", "Computer (copy 2)", "Computer (copy 3)"]
+    [second] = [b for b in repo.list_notebooks() if b.name == "Computer (copy 2)"]
+    repo.delete_notebook(second.id)
+    assert unique_copy_name(repo, "Computer") == "Computer (copy 2)"
+    assert unique_copy_name(repo, "Physics") == "Physics (copy)"
+    copy_of_copy = repo.get_notebook(duplicate_notebook(repo, book.id, tmp_path).id)
+    assert copy_of_copy is not None and copy_of_copy.name == "Computer (copy 2)"

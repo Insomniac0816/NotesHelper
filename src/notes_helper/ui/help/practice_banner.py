@@ -3,16 +3,20 @@ Notebooks — Card colour and practice banner.svg``): it says the notebook is fo
 and that changes are cleared when it is left.
 
 It cannot be dismissed for good (the guide starts clean each time), and it is not a node:
-it is not exported, searched, selected or focused. ``action_row`` is a row at its right end,
-kept for task 7.10's copy button.
+it is not exported, searched, selected or focused. ``action_row`` is a row at its right end.
+
+Task 7.10 puts "Copy to my notebooks" in it: the guide as it is now becomes an ordinary
+notebook. After a copy the message says where it went (``show_copied``) with an Open
+button beside it; ``reset`` brings the first message back, each time the guide is shown.
+The buttons take the focus only from Tab: a click leaves it on the note.
 """
 
 from __future__ import annotations
 
 from typing import Final
 
-from PySide6.QtCore import Qt
-from PySide6.QtWidgets import QFrame, QHBoxLayout, QLabel, QVBoxLayout, QWidget
+from PySide6.QtCore import Qt, Signal
+from PySide6.QtWidgets import QFrame, QHBoxLayout, QLabel, QPushButton, QVBoxLayout, QWidget
 
 from notes_helper.ui.icons import icon
 from notes_helper.ui.theme import current_tokens
@@ -22,9 +26,23 @@ TITLE: Final = "Practice notebook"
 MESSAGE: Final = (
     "Try anything here. Your changes are cleared when you leave, and it starts clean next time."
 )
+COPY_TEXT: Final = "Copy to my notebooks"
+COPY_TIP: Final = "Keep a copy of this notebook, as it is now, in your notebooks"
+OPEN_TEXT: Final = "Open copy"
+
+
+def copied_text(name: str) -> str:
+    """The message after a copy: where it is, and that the guide still starts clean."""
+    return (
+        f"Copied to your notebooks as \u201c{name}\u201d. This notebook is still cleared "
+        "when you leave."
+    )
 
 
 class PracticeBanner(QFrame):
+    copy_requested = Signal()
+    open_requested = Signal()
+
     def __init__(self, parent: QWidget | None = None) -> None:
         super().__init__(parent)
         self.setObjectName("practiceBanner")
@@ -43,16 +61,42 @@ class PracticeBanner(QFrame):
         texts.setSpacing(2)
         texts.addWidget(self.title_label)
         texts.addWidget(self.message_label)
-        self.action_row = QHBoxLayout()  # task 7.10's copy button goes here
+        self.open_button = QPushButton(OPEN_TEXT)
+        self.open_button.setObjectName("practiceOpenButton")
+        self.open_button.setFocusPolicy(Qt.FocusPolicy.TabFocus)
+        self.open_button.clicked.connect(self.open_requested)
+        self.open_button.hide()
+        self.copy_button = QPushButton(COPY_TEXT)
+        self.copy_button.setObjectName("practiceCopyButton")
+        self.copy_button.setToolTip(COPY_TIP)
+        self.copy_button.setFocusPolicy(Qt.FocusPolicy.TabFocus)
+        self.copy_button.clicked.connect(self.copy_requested)
+        self.action_row = QHBoxLayout()
         self.action_row.setContentsMargins(0, 0, 0, 0)
+        self.action_row.setSpacing(8)
+        self.action_row.addWidget(self.open_button)
+        self.action_row.addWidget(self.copy_button)
         layout = QHBoxLayout(self)
         layout.setContentsMargins(14, 10, 14, 10)
         layout.setSpacing(12)
         layout.addWidget(self.icon_label, 0, Qt.AlignmentFlag.AlignTop)
         layout.addLayout(texts, 1)
         layout.addLayout(self.action_row)
+        layout.setAlignment(self.action_row, Qt.AlignmentFlag.AlignVCenter)
         self._restyle()
         theme_signal().changed.connect(self._restyle)
 
     def _restyle(self) -> None:
         self.icon_label.setPixmap(icon("info", current_tokens().accent, 20).pixmap(20, 20))
+
+    def show_copied(self, name: str) -> None:
+        """Say the guide was copied as ``name``, with the button to open the copy."""
+        self.message_label.setText(copied_text(name))
+        self.setAccessibleDescription(self.message_label.text())
+        self.open_button.show()
+
+    def reset(self) -> None:
+        """The banner as the guide starts: the practice message, no Open button."""
+        self.message_label.setText(MESSAGE)
+        self.setAccessibleDescription(MESSAGE)
+        self.open_button.hide()

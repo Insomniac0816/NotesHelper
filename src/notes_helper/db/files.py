@@ -41,10 +41,23 @@ def note_dir(library_dir: Path, note_id: int) -> Path:
     return library_dir / NOTES_DIR / str(note_id)
 
 
+def unique_copy_name(repo: Repository, name: str) -> str:
+    """The name for a copy of notebook ``name``: "<name> (copy)", or "<name> (copy 2)",
+    "(copy 3)" and so on if a notebook has that name already (task 7.10)."""
+    taken = {notebook.name for notebook in repo.list_notebooks()}
+    candidate = name + COPY_SUFFIX
+    number = 2
+    while candidate in taken:
+        candidate = f"{name} (copy {number})"
+        number += 1
+    return candidate
+
+
 def duplicate_notebook(repo: Repository, notebook_id: int, library_dir: Path) -> Notebook:
     """Copy a notebook with all its notes, their nodes and their files (kept PDF and
-    pictures). The copy is named "<name> (copy)" and uses the same cover photo, with the
-    same focus point, and the same card colour (task 7.9).
+    pictures). The copy is named "<name> (copy)", numbered if that name is taken
+    (``unique_copy_name``), and uses the same cover photo, with the same focus point, and
+    the same card colour (task 7.9). Drafts are not copied: the copy holds the saved notes.
 
     All or nothing: if any step fails, the database is rolled back and the copied files
     are deleted.
@@ -56,7 +69,10 @@ def duplicate_notebook(repo: Repository, notebook_id: int, library_dir: Path) ->
     try:
         with repo.transaction():
             copy = repo.create_notebook(
-                source.name + COPY_SUFFIX, source.cover, source.cover_focus, source.card_colour
+                unique_copy_name(repo, source.name),
+                source.cover,
+                source.cover_focus,
+                source.card_colour,
             )
             for note in repo.list_notes(notebook_id):
                 new = repo.create_note(copy.id, note.title)

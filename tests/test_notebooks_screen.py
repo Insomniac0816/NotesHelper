@@ -348,6 +348,10 @@ def test_duplicate_copies_the_notebook(qtbot: QtBot, library: Library) -> None:
     [copied_note] = library.repo.list_notes(copy.id)
     assert (note_dir(library.folder, copied_note.id) / "source.pdf").is_file()
     assert QApplication.focusWidget() is library.screen.card(copy.id)
+    card = library.screen.card(book.id)
+    assert card is not None
+    card.action_chosen.emit(DUPLICATE, book.id)  # task 7.10: numbered, not a second "(copy)"
+    assert sorted(library.names()) == ["Computer", "Computer (copy 2)", "Computer (copy)"]
 
 
 def test_delete_asks_first(qtbot: QtBot, library: Library) -> None:

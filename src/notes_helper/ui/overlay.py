@@ -360,7 +360,10 @@ def _title(text: str) -> QLabel:
 
 class ConfirmPopup(Popup):
     """A question with a confirm button and Cancel. Cancel has focus, so a stray Enter
-    does not delete anything."""
+    does not delete anything.
+
+    ``other_label`` adds a second way to go on, between the two (task 7.10: "Save and
+    copy", "Cancel and copy", "Keep editing"): it accepts too, with ``chose_other`` set."""
 
     def __init__(
         self,
@@ -370,10 +373,12 @@ class ConfirmPopup(Popup):
         *,
         danger: bool = True,
         cancel_label: str = "Cancel",
+        other_label: str | None = None,
         parent: QWidget | None = None,
     ) -> None:
         super().__init__(parent)
         self.setObjectName("confirmPopup")
+        self.chose_other = False
         self.message_label = QLabel(message)
         self.message_label.setWordWrap(True)
         self.message_label.setProperty("role", "muted")
@@ -382,9 +387,14 @@ class ConfirmPopup(Popup):
         self.confirm_button.clicked.connect(self.accept)
         self.cancel_button = QPushButton(cancel_label)
         self.cancel_button.clicked.connect(self.reject)
+        self.other_button: QPushButton | None = None
         buttons = QHBoxLayout()
         buttons.addStretch()
         buttons.addWidget(self.cancel_button)
+        if other_label is not None:
+            self.other_button = QPushButton(other_label)
+            self.other_button.clicked.connect(self._choose_other)
+            buttons.addWidget(self.other_button)
         buttons.addWidget(self.confirm_button)
         layout = QVBoxLayout(self)
         layout.setContentsMargins(28, 24, 28, 24)
@@ -394,8 +404,14 @@ class ConfirmPopup(Popup):
         layout.addSpacing(6)
         layout.addLayout(buttons)
 
+    @Slot()
+    def _choose_other(self) -> None:
+        if not self.finished:
+            self.chose_other = True
+            self.accept()
+
     def preferred_size(self, window: QSize) -> QSize:
-        width = 420
+        width = 420 if self.other_button is None else 480
         height = self.heightForWidth(width) if self.hasHeightForWidth() else -1
         return QSize(width, max(height, self.sizeHint().height()))
 
