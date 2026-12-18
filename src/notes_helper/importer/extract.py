@@ -46,6 +46,7 @@ from notes_helper.importer.items import (
 from notes_helper.importer.layout import reading_order
 from notes_helper.importer.png import PngMode, bgr_to_rgb, encode_png
 from notes_helper.importer.render import PDFIUM_LOCK
+from notes_helper.importer.scripts import Glyph, ScriptConfig, attach_point, find, render
 
 ProgressCallback = Callable[[int, int], None]
 
@@ -276,6 +277,9 @@ class _Char:
     z: int
     hidden: bool
     space_before: bool  # a real space, or a PDFium line break, came before it
+    origin: tuple[float, float] = (0.0, 0.0)  # where its baseline starts, on the page
+    real_space: bool = False  # a real space came before it (not only a line break)
+    script: bool = False  # a sub- or superscript (``scripts``)
 
 
 @dataclass(eq=False)  # compared by identity: two segments can hold equal characters
@@ -314,7 +318,7 @@ def _collect_chars(
 ) -> list[_Char]:
     tp = textpage.raw
     chars: list[_Char] = []
-    space_before = False
+    space_before = real_space = False
     font_cache: dict[int, tuple[str, bool]] = {}
     count = raw.FPDFText_CountChars(tp)
     skip = False
@@ -341,6 +345,7 @@ def _collect_chars(
             continue  # an unpaired half is not a character and cannot be stored as UTF-8
         if text.isspace() or code < 0x20 or code in (0xFFFE, 0xFFFF):
             space_before = space_before or (text.isspace() and not generated)
+            real_space = real_space or (text.isspace() and not generated)
             continue
         if generated:
             continue
@@ -354,6 +359,9 @@ def _collect_chars(
             tp, i, ctypes.byref(left), ctypes.byref(right), ctypes.byref(bottom), ctypes.byref(top)
         )
         tight = view.box(left.value, bottom.value, right.value, top.value)
+        x, y = ctypes.c_double(), ctypes.c_double()
+        raw.FPDFText_GetCharOrigin(tp, i, ctypes.byref(x), ctypes.byref(y))
+        origin = view.box(x.value, y.value, x.value, y.value)[:2]
 
         matrix = raw.FS_MATRIX()
         nominal = float(raw.FPDFText_GetFontSize(tp, i))
@@ -390,9 +398,11 @@ def _collect_chars(
                 z=z,
                 hidden=hidden,
                 space_before=space_before,
+                origin=origin,
+                real_space=real_space,
             )
         )
-        space_before = False
+        space_before = real_space = False
     return chars
 
 
@@ -447,7 +457,7 @@ def _segment(chars: list[_Char], config: ExtractConfig) -> list[_Segment]:
             segments[-1].chars.append(char)
         else:
             segments.append(_Segment([char]))
-    return _merge_labels(segments, config)
+    return _attach_scripts(_merge_labels(segments, config))
 
 
 def _merge_labels(segments: list[_Segment], config: ExtractConfig) -> list[_Segment]:
@@ -468,6 +478,139 @@ def _merge_labels(segments: list[_Segment], config: ExtractConfig) -> list[_Segm
             seg.chars.extend(partner.chars)
             result.remove(partner)
     return result
+
+
+# --- Sub- and superscripts (``scripts``) ---------------------------------------------------
+
+
+def _glyphs(chars: list[_Char]) -> list[Glyph]:
+    """The characters in their line's own coordinates (see ``scripts.Glyph``)."""
+    ux, uy, nx, ny = _direction(chars[0].angle)
+    result = []
+    for c in chars:
+        left, right = _project(c.box, ux, uy)
+        baseline = c.origin[0] * nx + c.origin[1] * ny
+        result.append(Glyph(c.text, left, right, baseline, c.size, c.real_space))
+    return result
+
+
+def _upright(seg: _Segment) -> bool:
+    """Text at a right angle: scripts are only looked for there, not in a diagonal
+    watermark."""
+    return seg.chars[0].angle % 90 == 0
+
+
+class _Pieces:
+    """Segments with their box, largest size and glyphs worked out once: the script steps
+    compare every small piece with the lines near it, and a segment's box is a union over
+    its characters."""
+
+    def __init__(self, segments: list[_Segment]) -> None:
+        self.segments = [seg for seg in segments if _upright(seg)]
+        self._merged: set[int] = set()  # segments put into another one
+        self._box: dict[int, Box] = {}
+        self._size: dict[int, float] = {}
+        self._glyphs: dict[int, list[Glyph]] = {}
+        for seg in self.segments:
+            self.changed(seg)
+
+    def changed(self, seg: _Segment) -> None:
+        self._box[id(seg)] = seg.box
+        self._size[id(seg)] = max(c.size for c in seg.chars)
+        self._glyphs.pop(id(seg), None)
+
+    def merge(self, seg: _Segment, into: _Segment, at: int) -> None:
+        """Put ``seg``'s characters into ``into`` before index ``at``."""
+        into.chars[at:at] = seg.chars
+        self._merged.add(id(seg))
+        self.changed(into)
+
+    def merged(self, seg: _Segment) -> bool:
+        return id(seg) in self._merged
+
+    def box(self, seg: _Segment) -> Box:
+        return self._box[id(seg)]
+
+    def size(self, seg: _Segment) -> float:
+        return self._size[id(seg)]
+
+    def glyphs(self, seg: _Segment) -> list[Glyph]:
+        if id(seg) not in self._glyphs:
+            self._glyphs[id(seg)] = _glyphs(seg.chars)
+        return self._glyphs[id(seg)]
+
+    def nearby(self, skip: tuple[_Segment, ...], box: Box, angle: int, reach: float) -> list[Glyph]:
+        """Glyphs of the other segments at ``angle`` less than ``reach`` from ``box`` (each
+        in its own segment's coordinates, which are the same for one angle)."""
+        return [
+            g
+            for seg in self.segments
+            if seg not in skip
+            and not self.merged(seg)
+            and seg.chars[0].angle == angle
+            and _near(box, self.box(seg), reach)
+            for g in self.glyphs(seg)
+        ]
+
+
+def _attach_scripts(segments: list[_Segment]) -> list[_Segment]:
+    """Put a sub- or superscript that was split off its line back into it: one stacked on
+    another script (they overlap too little to be read as one line), or drawn out of order."""
+    pieces = _Pieces(segments)
+    ratio = ScriptConfig().size_ratio
+    largest = max((pieces.size(seg) for seg in pieces.segments), default=0.0)
+    for stray in pieces.segments:
+        first = stray.chars[0]
+        if pieces.size(stray) >= largest:
+            continue  # holds a character of the page's largest size: not a script
+        for line in pieces.segments:
+            # A script is smaller than its base, which is no larger than the line's largest.
+            size = pieces.size(line)
+            if (
+                line is stray
+                or pieces.merged(line)
+                or first.size > ratio * size
+                or line.chars[0].angle != first.angle
+                or line.chars[0].hidden != first.hidden
+                or not _near(pieces.box(line), pieces.box(stray), size)
+            ):
+                continue
+            others = pieces.nearby((line, stray), pieces.box(stray), first.angle, size)
+            at = attach_point(pieces.glyphs(line), pieces.glyphs(stray), others)
+            if at is not None:
+                pieces.merge(stray, line, at)
+                break
+    return [seg for seg in segments if not pieces.merged(seg)]
+
+
+def _near(a: Box, b: Box, size: float) -> bool:
+    """True if the boxes touch or are less than ``size`` apart."""
+    return a[0] - size < b[2] and b[0] - size < a[2] and a[1] - size < b[3] and b[1] - size < a[3]
+
+
+def _apply_scripts(segments: list[_Segment]) -> None:
+    """Turn each segment's sub- and superscripts into Unicode where they have a form, and
+    drop the space PDFium's line break put around them (``scripts``)."""
+    pieces = _Pieces(segments)
+    for seg in pieces.segments:
+        if len({c.size for c in seg.chars}) < 2:
+            continue  # all one size: nothing is smaller than the main text
+        glyphs = pieces.glyphs(seg)
+        if not any(find(glyphs)):
+            continue  # no scripts even before fractions over two lines are ruled out
+        size = pieces.size(seg)
+        others = pieces.nearby((seg,), pieces.box(seg), seg.chars[0].angle, size)
+        marks = find(glyphs, others)
+        if not any(marks):
+            continue
+        texts = render([c.text for c in seg.chars], marks)
+        for k, (char, text) in enumerate(zip(seg.chars, texts, strict=True)):
+            char.text = text
+            char.script = bool(marks[k])
+            if marks[k] or (k and marks[k - 1]):
+                # Going up to a script and back down makes PDFium report a line break,
+                # which is not a space.
+                char.space_before = char.real_space
 
 
 def _text(chars: list[_Char], word_gap_em: float = 0.2) -> str:
@@ -498,17 +641,19 @@ def _dominant[T](values: Iterable[T]) -> T:
 
 def _to_line(seg: _Segment, page: int, config: ExtractConfig) -> Line:
     chars = seg.chars
-    r, g, b, a = _dominant(c.rgba for c in chars)
+    # The line's style is its main text's: in "CO₃²⁻" the scripts outnumber it.
+    main = [c for c in chars if not c.script] or chars
+    r, g, b, a = _dominant(c.rgba for c in main)
     return Line(
         page=page,
         text=_text(chars, config.word_gap_em),
         box=seg.box,
-        size=_dominant(c.size for c in chars),
-        font=_dominant(c.font for c in chars),
-        bold=_dominant(c.bold for c in chars),
+        size=_dominant(c.size for c in main),
+        font=_dominant(c.font for c in main),
+        bold=_dominant(c.bold for c in main),
         colour=f"#{r:02x}{g:02x}{b:02x}",
         opacity=round(a / 255, 3),
-        angle=_dominant(c.angle for c in chars),
+        angle=_dominant(c.angle for c in main),
         z=min(c.z for c in chars),
     )
 
@@ -683,7 +828,9 @@ def _extract_page(
 
         removed: list[Removed] = []
         lines: list[Line] = []
-        for seg in _segment(chars, config):
+        segments = _segment(chars, config)
+        _apply_scripts(segments)
+        for seg in segments:
             line = _to_line(seg, number, config)
             if not line.text.strip():
                 continue

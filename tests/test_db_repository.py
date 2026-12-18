@@ -289,6 +289,17 @@ def test_search_ignores_accents_and_fts_syntax(repo: Repository, note_id: int) -
     assert repo.search("NOT") == []  # an operator word is just a word
 
 
+def test_search_finds_words_with_subscripts_and_superscripts(
+    repo: Repository, note_id: int
+) -> None:
+    # Imported formulas hold Unicode scripts (task 7.2), and FTS5 keeps them in the word.
+    water = repo.add_node(note_id, NodeType.LINE, "Water, H₂O, is polar")
+    ion = repo.add_node(note_id, NodeType.LINE, "Sulfate is SO₄²⁻ and x² is a square")
+    assert [n.id for n in repo.search("H₂O")] == [water.id]
+    assert [n.id for n in repo.search("SO₄²⁻")] == [ion.id]
+    assert [n.id for n in repo.search("x²")] == [ion.id]
+
+
 def test_search_can_be_limited_to_one_note(repo: Repository, note_id: int) -> None:
     note = repo.get_note(note_id)
     assert note is not None

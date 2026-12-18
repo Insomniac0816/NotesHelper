@@ -19,7 +19,8 @@ Git history.
 ## 7. Version 1.2 (high priority from LATER.md)
 - [x] 7.1 Optimisation from CLEANUP.md.
 - [x] 7.18 Responsive edits and closing Settings.
-- [ ] 7.2 Equation fixtures and sub/superscripts.
+- [x] 7.2 Equation fixtures and sub/superscripts.
+- [ ] 7.20 Type subscripts and superscripts.
 - [ ] 7.3 Display equations and equation pictures.
 - [x] 7.4 Settings and theme out of Qt.
 - [x] 7.5 Home wallpaper rotation.

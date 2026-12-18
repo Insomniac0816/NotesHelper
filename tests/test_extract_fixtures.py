@@ -3,7 +3,10 @@
 Task 2.1 only orders lines; joining wrapped lines, dropping bullets and building the tree
 come later. So the check is: on each page an expected file covers, the text of every
 expected node (and every image node) appears in the extracted page, with each parent's
-children in the expected order.
+children in the expected order. Spaces are left out of the comparison, and so is a hyphen
+that ends a line inside a word ("inter-" / "sects"): this checks order, and maths in LaTeX
+fixtures (task 7.2) is spaced differently from how the expected files write it. Word
+spacing is checked by the tree scores (``test_build_fixtures.py``).
 """
 
 from __future__ import annotations
@@ -18,6 +21,7 @@ from notes_helper.importer.extract import extract
 from notes_helper.importer.items import ExtractResult, Image, Page, ScannedPdfError
 
 _BULLETS = re.compile(r"[•▪▫◦●○■□►▸▶➢➤✓✔❖◆◇\ue000-\uf8ff]")
+_WRAP_HYPHEN = re.compile(r"(?<=\w)-\s+(?=\w)")
 _IMAGE = "\x00"  # stands for an image in the page text
 
 
@@ -25,8 +29,14 @@ def _norm(text: str) -> str:
     return " ".join(_BULLETS.sub(" ", text).split())
 
 
+def _squeeze(text: str) -> str:
+    """``text`` without spaces, for comparing order (see the module docstring)."""
+    return "".join(text.split())
+
+
 def _page_text(page: Page) -> str:
-    return " ".join(_IMAGE if isinstance(it, Image) else _norm(it.text) for it in page.items)
+    joined = " ".join(_IMAGE if isinstance(it, Image) else _norm(it.text) for it in page.items)
+    return _squeeze(_WRAP_HYPHEN.sub("", joined))
 
 
 _cache: dict[str, ExtractResult] = {}
@@ -48,10 +58,8 @@ def _written(scanned: bool) -> list[str]:
     return names
 
 
-@pytest.mark.parametrize("name", _written(scanned=False))
-def test_reading_order_matches_expected(name: str, tmp_path: Path) -> None:
-    fixture = require_fixture(name)
-    result = _extract(fixture, tmp_path)
+def _order_problem(fixture: Fixture, result: ExtractResult) -> str | None:
+    """The first expected text not found in order, as a message; None if all are."""
     for page in result.pages:
         if not fixture.expected.covers_page(page.number):
             continue
@@ -59,13 +67,24 @@ def test_reading_order_matches_expected(name: str, tmp_path: Path) -> None:
         for siblings in fixture.expected.sibling_lists():
             pos = 0
             for node in (n for n in siblings if n.source_page == page.number):
-                needle = _IMAGE if node.type == "image" else _norm(node.content)
+                needle = _IMAGE if node.type == "image" else _squeeze(_norm(node.content))
                 found = text.find(needle, pos)
-                assert found >= 0, (
-                    f"page {page.number}: {needle!r} not found in order; text from there: "
-                    f"{text[pos : pos + 200]!r}"
-                )
+                if found < 0:
+                    return (
+                        f"page {page.number}: {needle!r} not found in order; text from "
+                        f"there: {text[pos : pos + 200]!r}"
+                    )
                 pos = found + len(needle)
+    return None
+
+
+@pytest.mark.parametrize("name", _written(scanned=False))
+def test_reading_order_matches_expected(name: str, tmp_path: Path) -> None:
+    fixture = require_fixture(name)
+    problem = _order_problem(fixture, _extract(fixture, tmp_path))
+    if problem and fixture.expected.order_issue:
+        pytest.xfail(f"{fixture.expected.order_issue}: {problem}")
+    assert problem is None, problem
 
 
 @pytest.mark.parametrize("name", _written(scanned=False))

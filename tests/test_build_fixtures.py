@@ -1,7 +1,8 @@
 """Building the node tree from the real fixture PDFs. Skipped when a PDF is not on this machine.
 
 Task 2.3's check: the fixtures produce trees matching their expected files at least 80
-percent of the time. A node counts as right when the result has a node with the same type,
+percent of the time (or the ``min_score`` an expected file sets, for a fixture whose hard
+parts belong to a later task). A node counts as right when the result has a node with the same type,
 text and page, under a parent with the same type, text and page (or at the top level), in
 the same order among its siblings as the expected file. The score is the right nodes over
 the expected nodes; for a file that is not partial, extra nodes on its pages count against
@@ -10,6 +11,9 @@ it too.
 Task 2.4's check: slide fixtures no longer show a slide title twice in a row (merged with
 its repeat), and fixtures that are not slide exports build the same tree with the merge
 turned off.
+
+Task 7.2's check: every sub- or superscript in an expected file is in the result as Unicode,
+on its page, with the characters on either side of it in the same node ("H₂O", "x²+").
 
 Run this file to see each fixture's score and what went wrong:
 
@@ -44,8 +48,6 @@ from notes_helper.importer.build import BuildResult, DraftNode, build_tree, titl
 from notes_helper.importer.clean import clean
 from notes_helper.importer.extract import extract
 from notes_helper.importer.items import BuildConfig
-
-PASS_SCORE = 0.8
 
 _QUOTES = str.maketrans("\u2018\u2019\u201c\u201d", "''\"\"")
 
@@ -227,9 +229,63 @@ def _build(pdf: Path, image_dir: Path) -> BuildResult:
 def test_fixture_tree_matches_expected(name: str, tmp_path: Path) -> None:
     fixture = require_fixture(name)
     result = score(fixture.expected, _build(fixture.pdf_path, tmp_path).nodes)
-    assert result.value >= PASS_SCORE, "\n".join(
+    assert result.value >= fixture.expected.min_score, "\n".join(
         [f"score {result.value:.0%}", *result.failures, *result.extra]
     )
+
+
+_SCRIPTS = frozenset("⁰¹²³⁴⁵⁶⁷⁸⁹⁺⁻⁽⁾ⁿ₀₁₂₃₄₅₆₇₈₉₊₋₍₎")
+
+
+def _script_pieces(text: str) -> list[str]:
+    """Each run of sub- and superscripts in ``text`` with the character before and after it
+    ("H₂O", "O₄²⁻", "x²+"), spaces left out: maths is often spaced differently."""
+    text = "".join(text.split())
+    pieces = []
+    i = 0
+    while i < len(text):
+        if text[i] not in _SCRIPTS:
+            i += 1
+            continue
+        j = i
+        while j < len(text) and text[j] in _SCRIPTS:
+            j += 1
+        pieces.append(text[max(i - 1, 0) : j + 1])
+        i = j
+    return pieces
+
+
+def scripts_missing(expected: Expected, nodes: Sequence[DraftNode]) -> list[str]:
+    """Sub- and superscripts of the expected tree (see ``_script_pieces``) that no result
+    node on the same page holds."""
+    texts: dict[int, list[str]] = defaultdict(list)
+    for top in nodes:
+        for node in top.walk():
+            texts[node.source_page].append("".join(node.content.split()))
+    return [
+        f"p{node.source_page} {piece!r}"
+        for node in expected.all_nodes()
+        for piece in _script_pieces(node.content)
+        if not any(piece in text for text in texts[node.source_page])
+    ]
+
+
+def _with_scripts() -> list[str]:
+    """Written fixtures whose expected text holds sub- or superscripts; PDFs may be missing."""
+    return [
+        name
+        for name in _written()
+        if any(
+            _SCRIPTS.intersection(node.content)
+            for node in load_expected(FIXTURES_DIR / "expected" / f"{name}.json").all_nodes()
+        )
+    ]
+
+
+@pytest.mark.parametrize("name", _with_scripts())
+def test_scripts_import_as_unicode_in_their_line(name: str, tmp_path: Path) -> None:
+    fixture = require_fixture(name)
+    assert scripts_missing(fixture.expected, _build(fixture.pdf_path, tmp_path).nodes) == []
 
 
 @pytest.mark.parametrize("name", _written())
@@ -293,7 +349,8 @@ def report() -> str:
             except FixtureMissingError:
                 lines.append(f"{name}: PDF missing, skipped")
                 continue
-            result = score(fixture.expected, _build(fixture.pdf_path, Path(tmp) / name).nodes)
+            nodes = _build(fixture.pdf_path, Path(tmp) / name).nodes
+            result = score(fixture.expected, nodes)
             right += result.right
             total += result.total
             lines.append(
@@ -301,6 +358,9 @@ def report() -> str:
                 f"{', partial' if fixture.expected.partial else ''})"
             )
             lines += [f"  {line}" for line in [*result.failures, *result.extra]]
+            lines += [
+                f"  script missing: {word}" for word in scripts_missing(fixture.expected, nodes)
+            ]
     if total:
         lines.append(f"All fixtures: {right / total:.0%} ({right} of {total})")
     return "\n".join(lines)

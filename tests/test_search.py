@@ -58,6 +58,11 @@ def test_matching_ignores_case() -> None:
     assert find_in_text("A cache is small; the CACHE is fast", "Cache") == [(2, 5), (22, 5)]
 
 
+def test_formulas_with_scripts_are_found_inside_words() -> None:
+    assert find_in_text("2H₂ + O₂ → 2H₂O", "H₂O") == [(12, 3)]
+    assert find_in_text("Mg²⁺(aq)", "mg²⁺") == [(0, 4)]
+
+
 def test_matches_do_not_overlap() -> None:
     assert find_in_text("aaaa", "aa") == [(0, 2), (2, 2)]
 

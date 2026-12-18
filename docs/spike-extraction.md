@@ -39,10 +39,14 @@ Named by letter only (see `fixtures/README.md`: no fixture names in committed fi
 | C | slide_export, watermarked | 13 | yes (PowerPoint, Tw Cen MT) |
 | D | scanned, hidden_text | 17 | yes, but covered by a picture on every page |
 | E | slide_export, page_numbers, images | 38 | yes (Arial headings, Calibri body) |
+| F | word_export, page_numbers | 134 | yes (LaTeX course notes, calculus; added in task 7.2) |
+| G | word_export, page_numbers | 75 | yes (LaTeX notes with coloured boxes, chemistry; task 7.2) |
+| H | two_column | 7 | yes (LaTeX paper in Times, maths; task 7.2) |
 
-Missing categories: `word_export` and `two_column`. There is no such material to add, so
-handout headings (1., 1.1), wrapped paragraphs and column order are **untested**. See the
-risks below.
+Missing categories at the time of the spike: `word_export` and `two_column`. There was no
+such material to add, so handout headings (1., 1.1), wrapped paragraphs and column order were
+**untested**. See the risks below. Task 7.2 added F, G and H: see
+`docs/known-import-issues.md` for what they show.
 
 ## What separates headings
 

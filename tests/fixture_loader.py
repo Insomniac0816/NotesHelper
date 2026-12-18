@@ -91,6 +91,13 @@ class Expected:
     # check that everything written appears, in order and under the right parent, but
     # allow extra nodes in the import result. Unlisted removed items are not checked.
     partial: bool = False
+    # The score the import must reach on this fixture (task 2.3's 80% by default). A
+    # fixture whose hard parts belong to a later task records its current score here, so
+    # that it cannot drop.
+    min_score: float = 0.8
+    # Why the reading-order check (test_extract_fixtures.py) is known to fail on this
+    # fixture, for a problem a later task fixes; empty if it must pass.
+    order_issue: str = ""
 
     @property
     def is_written(self) -> bool:
@@ -201,7 +208,7 @@ def parse_expected(data: object, where: str = "expected") -> Expected:
         data,
         where,
         required={"categories"},
-        optional={"pages", "partial", "nodes", "removed", "notes"},
+        optional={"pages", "partial", "min_score", "order_issue", "nodes", "removed", "notes"},
     )
 
     categories = _categories(obj["categories"], f"{where}: categories")
@@ -217,6 +224,18 @@ def parse_expected(data: object, where: str = "expected") -> Expected:
     partial = obj.get("partial", False)
     if not isinstance(partial, bool):
         raise FixtureError(f"{where}: partial: expected true or false, got {_kind(partial)}")
+
+    min_score = obj.get("min_score", 0.8)
+    if (
+        isinstance(min_score, bool)
+        or not isinstance(min_score, int | float)
+        or not 0 <= min_score <= 1
+    ):
+        raise FixtureError(f"{where}: min_score: expected a number from 0 to 1")
+
+    order_issue = obj.get("order_issue", "")
+    if not isinstance(order_issue, str):
+        raise FixtureError(f"{where}: order_issue: expected a string, got {_kind(order_issue)}")
 
     has_nodes = obj.get("nodes") is not None
     has_removed = obj.get("removed") is not None
@@ -246,6 +265,8 @@ def parse_expected(data: object, where: str = "expected") -> Expected:
         removed=removed,
         notes=notes,
         partial=partial,
+        min_score=float(min_score),
+        order_issue=order_issue,
     )
 
     if expected.is_scanned and (nodes or removed):

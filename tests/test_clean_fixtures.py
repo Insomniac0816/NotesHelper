@@ -4,9 +4,11 @@ Task 2.2's checks:
 
 - Every item an expected file lists as removed (watermark, header, footer, page number,
   repeated image, table of contents) is removed, with that reason, on that page.
-- No body text is lost: every expected node is still on its page after cleaning, in order.
+- No body text is lost: every expected node is still on its page after cleaning, in order
+  (compared without spaces and line-end hyphens, as in ``test_extract_fixtures.py``).
 - On every fixture with a text layer, written or not, no page number, credit line or text
-  repeated across the margins of many pages is left.
+  repeated across the margins of many pages is left. An exercise labelled "(c)" is not a
+  credit line.
 """
 
 from __future__ import annotations
@@ -24,6 +26,8 @@ from notes_helper.importer.items import CleanConfig, ExtractResult, Image, Page,
 
 _BULLETS = re.compile(r"[•▪▫◦●○■□►▸▶➢➤✓✔❖◆◇-]")
 _QUOTES = str.maketrans("\u2018\u2019\u201c\u201d", "''\"\"")
+_WRAP_HYPHEN = re.compile(r"(?<=\w)-\s+(?=\w)")
+_LIST_LABEL = re.compile(r"^\([a-z]\)\s+")  # "(c) Sketch the graphs ..."
 _IMAGE = "\x00"  # stands for an image in the page text
 
 
@@ -31,8 +35,15 @@ def _norm(text: str) -> str:
     return " ".join(_BULLETS.sub(" ", text.translate(_QUOTES)).split())
 
 
+def _squeeze(text: str) -> str:
+    return "".join(text.split())
+
+
 def _page_text(page: Page) -> str:
-    return " ".join(_IMAGE if isinstance(it, Image) else _norm(it.text) for it in page.items)
+    """The page's text without spaces, and without hyphens that end a line inside a word.
+    The hyphens go before ``_norm`` drops "-" with the bullets."""
+    joined = " ".join(_IMAGE if isinstance(it, Image) else it.text for it in page.items)
+    return _squeeze(_norm(_WRAP_HYPHEN.sub("", joined)))
 
 
 _cache: dict[str, ExtractResult] = {}
@@ -82,10 +93,8 @@ def test_expected_removed_items_are_removed(name: str, tmp_path: Path) -> None:
     assert missing == []
 
 
-@pytest.mark.parametrize("name", _written())
-def test_no_expected_node_is_removed(name: str, tmp_path: Path) -> None:
-    fixture = require_fixture(name)
-    result = _cleaned(fixture, tmp_path)
+def _lost_node(fixture: Fixture, result: ExtractResult) -> str | None:
+    """The first expected text not on its page in order after cleaning; None if none."""
     for page in result.pages:
         if not fixture.expected.covers_page(page.number):
             continue
@@ -93,13 +102,24 @@ def test_no_expected_node_is_removed(name: str, tmp_path: Path) -> None:
         for siblings in fixture.expected.sibling_lists():
             pos = 0
             for node in (n for n in siblings if n.source_page == page.number):
-                needle = _IMAGE if node.type == "image" else _norm(node.content)
+                needle = _IMAGE if node.type == "image" else _squeeze(_norm(node.content))
                 found = text.find(needle, pos)
-                assert found >= 0, (
-                    f"page {page.number}: {needle!r} missing after cleaning; text from there: "
-                    f"{text[pos : pos + 200]!r}"
-                )
+                if found < 0:
+                    return (
+                        f"page {page.number}: {needle!r} missing after cleaning; text from "
+                        f"there: {text[pos : pos + 200]!r}"
+                    )
                 pos = found + len(needle)
+    return None
+
+
+@pytest.mark.parametrize("name", _written())
+def test_no_expected_node_is_removed(name: str, tmp_path: Path) -> None:
+    fixture = require_fixture(name)
+    problem = _lost_node(fixture, _cleaned(fixture, tmp_path))
+    if problem and fixture.expected.order_issue:
+        pytest.xfail(f"{fixture.expected.order_issue}: {problem}")
+    assert problem is None, problem
 
 
 @pytest.mark.parametrize("name", _with_text())
@@ -121,7 +141,7 @@ def test_no_margin_repeat_or_page_number_is_left(name: str, tmp_path: Path) -> N
             text = line.text.strip()
             if text == str(page.number):
                 problems.append(f"page {page.number}: page number {text!r}")
-            if any(p.search(text) for p in credits):
+            if any(p.search(_LIST_LABEL.sub("", text)) for p in credits):
                 problems.append(f"page {page.number}: credit line {text!r}")
             pages_of[text.casefold()].add(page.number)
     # Stricter than the cleaner's own 50%: nothing left repeats on a third of the pages.

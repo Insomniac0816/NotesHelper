@@ -3,7 +3,7 @@
 Where the import result still differs from the expected files, and other problems seen in
 the fixtures. Fixtures are named by letter, as in `docs/spike-extraction.md` (no fixture
 names in committed files): B and E are slide exports with written expected trees, C and D
-have none.
+have none. F, G and H (task 7.2) are LaTeX notes and a two-column paper with partial trees.
 
 To see the current scores and every failure:
 
@@ -69,8 +69,9 @@ Left as they are:
 
 ### Not yet tested
 
-No fixture has these, so the rules for them are written but untested on real PDFs:
-Word-export headings (1., 1.1), paragraphs that wrap across pages, and two-column text.
+No fixture had these until task 7.2, so the rules for them were written but untested on real
+PDFs: Word-export headings (1., 1.1), paragraphs that wrap across pages, and two-column text.
+F, G and H now have them: see "Task 7.2" below.
 
 ### Pictures behind text
 
@@ -91,3 +92,67 @@ label each, in one style.
 - Also removed by the rule: small pictures of the very text drawn on top of them, such as a
   grey copy of a formula's words (B, pages 51 to 88) or word-art words (C, page 13). The text
   is kept as lines, so nothing is lost.
+
+## Task 7.2: sub- and superscripts
+
+A character that is smaller than the character of main text before it (its base) and raised
+or lowered from that base's baseline becomes a Unicode sub- or superscript in its line
+(`importer/scripts.py`, thresholds in `ScriptConfig`): "H₂O", "SO₄²⁻", "x²", "10⁻³", "Mg²⁺".
+A raised character at the start of a line (a footnote) stays as it is, and so does a run
+with a word space in it (words set apart from a symbol drawn on another baseline). A run
+with a character that has no Unicode form stays as normal text ("A_R" is "AR", "x_n" is
+"xn", "e^{2x}" is "e2x"), and so does a fraction or a limit stacked like scripts (task 7.3).
+A script split off its line (stacked under another script, "a²₀") is put back. The space
+PDFium reports around a script is dropped. A line's size, font and colour come from its main
+text, not its scripts.
+
+Scores (partial trees; each records its score as `min_score` in its expected file, so it
+cannot drop): **F 4%** (1 of 25), **G 44%** (20 of 45; 30% before this task), **H 13%**
+(2 of 15). B and E are unchanged (100%, 96%). Every sub- and superscript in F, G and H's
+expected trees imports as Unicode with its neighbours in one node (85 did not before).
+B also gains "2²⁴" and "2⁴.2²⁰" for "224" and "24 .220" (pages 47 to 88), and D "f₆ = f₅ + f₄".
+
+### Failures against the expected files
+
+The low scores are not about scripts:
+
+- **Numbered LaTeX headings are not titles** (F, G). "6. Examples of limit computations" or
+  "1.2.4 Concentration of a solution" is bold at body size or one step larger, with no
+  smaller paragraph style after it, so it becomes a line and its section's text does not
+  go under it. This is the Word-export heading case the 2.3 rules never met on a fixture.
+- **Ligatures split words and lines** (F, G, H). "fi", "ff" and "ffi" come out as a separate
+  "f" and the rest of the word ("def" / "inition", "coeff" / "icients"), often on separate
+  lines, so the paragraph breaks there.
+- **Words run together in Times** (H). Tight word spacing reads as no space: "answeris",
+  "ofthe", "Forexample".
+- **Maths spacing** (F, G, H). Spaces around "+" and "=" in maths are often lost or added
+  ("2H₂ +O₂", "−−−→ Na⁺(aq)+Cl⁻(aq)"). The expected files write maths as it looks.
+- **≠ splits the line** (H). TeX draws it as a combining slash (U+0338) before "=", which
+  PDFium places apart, so the line breaks between them. The expected file writes it as the
+  PDF holds it.
+- **Display equations** (F, G, H): fractions, limits under "lim", sums and text above an
+  arrow ("NaCl(s) →(H₂O) ...") break into many lines. Left out of the expected trees: task 7.3
+  turns them into pictures.
+
+Column order is right in H: on every page the left column is read before the right.
+
+### Left as they are
+
+- **Stacked script order**: "a₀²" imports as "a²₀" when the PDF draws the superscript first.
+- **Formula lines joined** (D, page 6): "f₆ = f₆₋₁ + f₆₋₂" and the lines under it have no
+  bullet or full stop, so they join into one paragraph, as "f₆ = f₅ + f₄ ..." already did.
+  Before, two of them stayed apart only because their size came out as the subscripts' size;
+  a line's size is now its main text's.
+- **Order checks** (`test_extract_fixtures.py`, and "no expected node is removed" in
+  `test_clean_fixtures.py`) are expected failures on F and H (`order_issue` in their expected
+  files): pieces of words split by a ligature, or by the slash of ≠, are read out of order.
+  Both compare text without spaces now, as maths spacing differs. The margin check no longer
+  takes an exercise labelled "(c)" (F, pages 60, 64 and 94) for a copyright line.
+- **Fractions written as "1 over 12" inline** (G, page 1): the numerator stays on its line,
+  the denominator joins the next one, as before; task 7.3.
+- **Limits on ∫ and ∑** (F, H) stay apart from the line or join it as plain text: a symbol far
+  larger than the text or far off its baseline is not a base, so they are not scripts.
+- **A prime drawn as a raised "0"** (F): this PDF's font maps ′ to "0", so f′(x) imported as
+  "f0(x)" and now as "f⁰(x)". The PDF's text says 0, so it is left as it is.
+- **Search needs the script characters**: "H₂O" finds "H₂O", but "H2O" typed with plain
+  digits does not.

@@ -15,6 +15,8 @@ name starts with `_` are examples and are not treated as fixtures.
 | `categories` | yes      | List of one or more of: `slide_export`, `word_export`, `watermarked`, `page_numbers`, `two_column`, `images`, `scanned`, `hidden_text`. See the table in `fixtures/README.md`. |
 | `pages`      | no       | Pages the expected output covers, e.g. `[1, 2, 3]`. Leave it out to mean the whole PDF. Tests only compare these pages. |
 | `partial`    | no       | `true` if you left some content on those pages out. See "Leaving things out" below. |
+| `min_score`  | no       | The score the import must reach on this fixture, from 0 to 1 (default 0.8, task 2.3's target). For a fixture whose hard parts belong to a later task, write its current score so it cannot drop, and raise it as tasks improve it. |
+| `order_issue` | no      | Why the reading-order check is known to fail on this fixture, for a problem a later task fixes (the check then reports an expected failure with this reason). Remove it once that task is done. |
 | `nodes`      | no       | The expected tree: a list of top-level nodes. Leave out until you have written it. |
 | `removed`    | with `nodes` | Items the import should remove. Use `[]` if nothing should be removed. |
 | `notes`      | no       | Free text: anything tricky about this PDF. |
