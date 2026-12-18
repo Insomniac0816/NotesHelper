@@ -239,6 +239,20 @@ the links is the learning, and a topic in chapter 1 often relates to one in chap
   `docs/data-format.md`.
 - Every drag needs a keyboard equivalent (place, move, connect).
 
+**Table optimisation** (after 6.9). A pass over tables as they are, with no new table
+features (merged cells, per-cell style and line breaks in cells stay out).
+- Responsiveness: measure typing, Tab between cells, inserting rows and columns, and
+  scrolling past a large table (say 50 rows by 8 columns) before and after. Cells are painted
+  from text layouts (`ui/reader/table_row.py`): lay out again only the cell that changed, not
+  the whole table on every key.
+- Narrow widths: equal-width columns get too thin in Split or a small window. Decide when
+  planning between a minimum column width with sideways scrolling and wider columns for
+  longer text.
+- UI/UX: check the cell editor, row menu and header row in every theme style, Light and Dark,
+  with and without a wallpaper (the cell editor's right-click menu was drawn black until
+  6d19943), and that the focus stays in a cell after every table action.
+- Tests: a large-table test for the timing, kept fast enough for the normal test run.
+
 **Optimisation** (last in Medium priority: do it after everything above). A final pass over
 what is already built, with no new features.
 - UI/UX: fix rough edges and inconsistencies across screens, themes, menus, focus and shortcuts.
