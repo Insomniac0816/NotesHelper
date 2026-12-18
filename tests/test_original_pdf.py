@@ -999,3 +999,27 @@ def test_zooming_the_strip_keeps_the_place_being_read(
     qtbot.wait(50)
     _near(pane, 7, 0.3)
     _sharp(qtbot, setup.reader)
+
+
+def test_a_page_late_in_the_strip_stays_when_the_strip_gets_shorter(
+    qtbot: QtBot, strip: tuple[Setup, dict[str, int]]
+) -> None:
+    """Zooming out or narrowing the pane shortens the strip, and Qt pulls the scroll bar
+    back into range: that is not the student scrolling, so the page box keeps its page."""
+    setup, _ids = strip
+    pane = setup.reader.pdf_pane
+    page = STRIP_PAGES - 4
+    places: list[int] = []
+    pane.place_changed.connect(lambda: places.append(pane.page))
+    _scroll_middle_to(pane, page, 0.3)
+    assert places == [page]
+    for change in (pane.zoom_out, pane.zoom_out, pane.fit_page):
+        change()
+        assert pane.page == page and pane.page_box.text() == str(page), change
+        _near(pane, page, 0.3)
+    pane.fit_width()
+    setup.reader.set_pdf_mode(PdfMode.SPLIT)  # the pane is narrower: the strip shorter
+    qtbot.wait(50)
+    assert pane.page == page and pane.page_box.text() == str(page)
+    _near(pane, page, 0.3)
+    assert set(places) == {page}  # zoom and fit tell it too: never another page

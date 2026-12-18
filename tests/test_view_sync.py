@@ -18,7 +18,7 @@ from pytestqt.qtbot import QtBot
 
 from notes_helper.core.model import Node, NodeType, Style, TreeNode
 from notes_helper.ui.reader.node_row import NodeRow
-from notes_helper.ui.reader.pdf_place import PdfMode
+from notes_helper.ui.reader.pdf_place import PdfMode, ScrollMode
 from notes_helper.ui.reader.reader_screen import ReaderScreen
 from notes_helper.ui.reader.view_sync import (
     first_node_on,
@@ -329,3 +329,23 @@ def test_no_sync_while_viewing_an_old_version(
     _turn_to(reader, 6)
     _click_mode(qtbot, reader, PdfMode.NOTES)
     assert _top(reader) == top
+
+
+@pytest.mark.parametrize("to", [PdfMode.SPLIT, PdfMode.NOTES])
+def test_a_page_late_in_the_strip_is_kept_on_a_switch(
+    qtbot: QtBot, lecture: tuple[Setup, dict[str, int]], to: PdfMode
+) -> None:
+    """Continuous scrolling, PDF only, a page in the second half of the PDF: the switch
+    narrows the strip, which must not make the pane (and so the note) read the last page."""
+    setup, ids = lecture
+    reader = setup.reader
+    pane = reader.pdf_pane
+    pane.set_scroll_mode(ScrollMode.CONTINUOUS)
+    _click_mode(qtbot, reader, PdfMode.PDF)
+    _turn_to(reader, 6)
+    qtbot.waitUntil(lambda: not pane.jumping)  # the smooth scroll to the page ends
+    _click_mode(qtbot, reader, to)
+    assert pane.page == 6
+    assert pane.page_box.text() == "6"
+    assert _top(reader) == ids["Page 6"]
+    assert _focused(reader) == ids["Page 6"]

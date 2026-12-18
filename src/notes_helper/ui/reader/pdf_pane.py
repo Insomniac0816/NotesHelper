@@ -492,6 +492,7 @@ class PdfPane(QFrame):
         self._scroll_to_page = True  # once laid out, go to the page (a note just opened)
         self._jumping = False  # a smooth scroll to a page is running
         self._programmatic = False  # the pane is scrolling the strip, not the student
+        self._clamping = False  # the strip got shorter: Qt pulls the bar back into range
         self._anchor: tuple[int, float] | None = None  # the place read: page_offset()
         self._at_top = False  # the strip shows the page's top (a jump), until scrolled
 
@@ -591,6 +592,7 @@ class PdfPane(QFrame):
         self.area.setWidget(self.canvas)
         self.area.zoom_wheel.connect(self._on_wheel)
         self.area.resized.connect(self._on_area_resized)
+        self.area.verticalScrollBar().rangeChanged.connect(self._on_range_changed)
         self.area.verticalScrollBar().valueChanged.connect(self._on_scrolled)
         self._scroll = QPropertyAnimation(self.area.verticalScrollBar(), b"value", self)
         self._scroll.setDuration(SCROLL_MS)
@@ -832,11 +834,21 @@ class PdfPane(QFrame):
         finally:
             self._programmatic = False
 
+    @Slot(int, int)
+    def _on_range_changed(self, low: int, high: int) -> None:
+        """The strip was laid out again (narrower, or zoomed out). Qt emits this before it
+        pulls a bar left out of range back to the end: that move is not the student's."""
+        self._clamping = not low <= self.area.verticalScrollBar().value() <= high
+
     @Slot(int)
     def _on_scrolled(self, _value: int) -> None:
         """The student scrolled the strip: the page at the middle of the view becomes the
         page being read. (After a jump the page jumped to stays, even if it is short and
-        the middle shows the next one, until the student scrolls.)"""
+        the middle shows the next one, until the student scrolls.) A bar pulled back into
+        range by a new layout changes nothing: the layout keeps the place being read."""
+        if self._clamping:
+            self._clamping = False
+            return
         if not self.continuous or self._jumping or not self._tops:
             return
         self._keep_anchor()
