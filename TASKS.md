@@ -22,6 +22,9 @@ Git history.
 - [x] 7.2 Equation fixtures and sub/superscripts.
 - [x] 7.21 Open long notes faster.
 - [ ] 7.20 Type subscripts and superscripts.
+- [ ] 7.22 Symbol picker.
+- [ ] 7.23 Maths font.
+- [ ] 7.24 Typed equations.
 - [x] 7.3 Display equations and equation pictures.
 - [x] 7.4 Settings and theme out of Qt.
 - [x] 7.5 Home wallpaper rotation.
@@ -32,9 +35,6 @@ Git history.
 - [x] 7.19 Import themes.
 - [x] 7.10 Copy Getting started to my notebooks.
 - [ ] 7.11 Multi-file import.
-- [ ] 7.12 Pin notebook.
-- [ ] 7.16 Notebook tags and filter.
-- [ ] 7.17 Link to PDF page.
 - [ ] 7.13 PDF export.
 - [ ] 7.14 v1.2 Settings, guide and changelog.
 - [ ] 7.15 Release 1.2.0.

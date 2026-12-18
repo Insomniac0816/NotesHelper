@@ -133,6 +133,44 @@ node id, so the link text follows the target's title. A collapsible backlinks li
 a heading is referenced; a link whose target is deleted shows as broken. Markdown export writes
 the link as plain text (Markdown cannot hold node ids). Update `docs/data-format.md`.
 
+**Notes side by side or in tabs.** When notes are side by side, turn off the split view of note
+and original PDF. Details to plan later.
+
+**Callouts.** A student boxes a definition, warning or exam tip without turning it into a block:
+a block is structure, a callout is emphasis.
+- A style on the node (beside `pill` in `Style`), not a new node type. "Callout" in the Format
+  dropdown, on any line or block; turning it off gives the same row back.
+- With children, the box wraps the whole subtree. No callout inside a callout.
+- A few presets, each an icon plus a theme-token colour: Note, Definition, Tip, Important,
+  Warning. No free-form border or fill pickers.
+- Markdown export writes `> [!TIP]` style callouts (Obsidian and GitHub render them). Check PDF
+  export, copy/paste, study mode and version history too.
+- Manual only: PDF import does not detect callouts, as coloured boxes on slides often mean nothing.
+
+Planned for 1.2, moved here for now. Each has a full task file in `tasks/later/`: when one
+comes back, give it a new task number, move its file back to `tasks/` and add it to
+TASKS.md.
+
+**Pin notebook** (`tasks/later/T7.12-pin-notebook.md`). "Pin to top" in the notebook card's
+⋮ menu keeps this term's subjects first in the Notebooks grid, whatever the sort; a pin icon
+on the card unpins. A migration adds `notebooks.pinned_at`.
+
+**Notebook tags and filter** (`tasks/later/T7.16-notebook-tags.md`, after pin notebook).
+Custom coloured tags on notebooks ("Sem 2", "Exam soon"), edited from the card's ⋮ menu and
+shown on the card; the funnel button gains "Filter by tag", with chips under the search bar.
+A migration adds `tags` and `notebook_tags`. Mockup first.
+
+**Link to PDF page** (`tasks/later/T7.17-link-to-pdf-page.md`). "Link to PDF page…" in a
+row's menu sets `source_page` on rows the student wrote or that got the wrong page, so the
+page tag and the jump to the PDF work. No migration.
+
+Small groundwork (useful on its own, and for a mobile port later):
+
+**Layering test for `db/`.** `tests/test_layering.py` checks `core/` and `importer/` but not
+`db/`. Add `db/`, and check that none of the three imports `notes_helper.ui`. A few minutes.
+
+## Medium priority
+
 **Drawing annotations** with a pen tablet, touch or the mouse (Qt `QTabletEvent` gives
 pressure, tilt and the eraser end). Four ways to draw, all wanted, on one shared core, built
 in this order:
@@ -165,27 +203,6 @@ in this order:
 - Check pen input on real hardware early (Windows pen drivers vary; palm rejection on
   touchscreens needs a device).
 - About the size of task 5.8: split into tasks along the steps above.
-
-**Notes side by side or in tabs.** When notes are side by side, turn off the split view of note
-and original PDF. Details to plan later.
-
-Small groundwork (useful on its own, and for a mobile port later):
-
-**Layering test for `db/`.** `tests/test_layering.py` checks `core/` and `importer/` but not
-`db/`. Add `db/`, and check that none of the three imports `notes_helper.ui`. A few minutes.
-
-## Medium priority
-
-**Callouts.** A student boxes a definition, warning or exam tip without turning it into a block:
-a block is structure, a callout is emphasis.
-- A style on the node (beside `pill` in `Style`), not a new node type. "Callout" in the Format
-  dropdown, on any line or block; turning it off gives the same row back.
-- With children, the box wraps the whole subtree. No callout inside a callout.
-- A few presets, each an icon plus a theme-token colour: Note, Definition, Tip, Important,
-  Warning. No free-form border or fill pickers.
-- Markdown export writes `> [!TIP]` style callouts (Obsidian and GitHub render them). Check PDF
-  export, copy/paste, study mode and version history too.
-- Manual only: PDF import does not detect callouts, as coloured boxes on slides often mean nothing.
 
 **Workshop screen.** A top-level screen that gathers the study tools (flashcard review and
 the concept map), separate from the Reader. The only way into flashcard review, so it comes
@@ -344,7 +361,7 @@ Details of transports, pairing and the mobile app to plan later.
 - Before building: reword the CLAUDE.md "No network calls" line to "No network calls from the app
   itself; links open in the user's browser; no accounts or telemetry". Any real network feature
   (saving a copy of a page, link-rot checks) needs your explicit OK first.
-- Related: task 7.17 (link to PDF page) covers jumps inside the app.
+- Related: "Link to PDF page" covers jumps inside the app.
 
 **Translucent window styles.** Styles where the window itself is see-through or blurred (Mica or
 acrylic on Windows, vibrancy on macOS). Split off from task 7.19 (Import themes), which only
