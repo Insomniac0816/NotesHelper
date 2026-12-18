@@ -465,7 +465,7 @@ QLineEdit#titleEdit {
     border-radius: 0;
     padding: 0 0 2px 0;
 }
-QTextEdit#inlineEditor, QTextEdit#inlineEditor > QWidget {
+QTextEdit#inlineEditor, QTextEdit#inlineEditor > QWidget#qt_scrollarea_viewport {
     background-color: transparent;
     border: none;
 }
@@ -535,7 +535,7 @@ QTextEdit#sidebarRename {
     selection-background-color: $accent;
     selection-color: $on_accent;
 }
-QTextEdit#sidebarRename > QWidget {
+QTextEdit#sidebarRename > QWidget#qt_scrollarea_viewport {
     background-color: transparent;
 }
 QToolButton[role="sidebarMenu"] {

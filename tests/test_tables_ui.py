@@ -13,9 +13,9 @@ from pathlib import Path
 
 import pytest
 from PySide6.QtCore import QPoint, QSettings, Qt, QTimer
-from PySide6.QtGui import QContextMenuEvent
+from PySide6.QtGui import QColor, QContextMenuEvent
 from PySide6.QtTest import QTest
-from PySide6.QtWidgets import QApplication, QMenu, QWidget
+from PySide6.QtWidgets import QApplication, QMenu, QTextEdit, QWidget
 from pytestqt.qtbot import QtBot
 
 from notes_helper.app import apply_theme
@@ -422,6 +422,59 @@ def test_the_cell_editor_menu_holds_text_and_table_actions(setup: Setup, reason:
     assert {"rowAbove", "deleteRow", "deleteColumn", "headerRow"} <= set(names)
     assert names.index("deleteRow") > max(i for i, n in enumerate(names) if "paste" in n.lower())
     assert _cell(setup) == (table_id, (0, 0)) and typing.hasFocus()  # still typing there
+
+
+def _menu_background(open_menu: Callable[[], object]) -> str:
+    """Open a menu with ``open_menu`` and return the colour its window is filled with."""
+    seen: list[str] = []
+
+    def read(tries: int = 50) -> None:
+        popup = QApplication.activePopupWidget()
+        if not isinstance(popup, QMenu):
+            if tries:
+                QTimer.singleShot(20, lambda: read(tries - 1))
+            return
+        seen.append(popup.palette().window().color().name(QColor.NameFormat.HexArgb))
+        QTest.keyClick(popup, Qt.Key.Key_Escape)
+
+    QTimer.singleShot(0, read)
+    open_menu()
+    assert len(seen) == 1
+    return seen[0]
+
+
+def test_the_cell_editor_menu_is_drawn_on_the_menu_surface(setup: Setup) -> None:
+    """A right-click while typing in a cell: the menu is a child of the text box, whose
+    see-through rule once reached it too and drew it black."""
+    ids, _ = _edit(setup)
+    _insert_table(setup, ids)
+    typing = QApplication.focusWidget()
+    assert isinstance(typing, CellEditor)
+    point = typing.cursorRect().center()
+    target = typing.viewport()
+    reason = QContextMenuEvent.Reason.Mouse
+    background = _menu_background(
+        lambda: QApplication.sendEvent(
+            target, QContextMenuEvent(reason, point, target.mapToGlobal(point))
+        )
+    )
+    assert background == QColor(DARK.surface).name(QColor.NameFormat.HexArgb)
+    assert typing.viewport().palette().window().color().alpha() == 0  # still see-through
+
+
+@pytest.mark.parametrize("name", ["inlineEditor", "sidebarRename"])
+def test_text_box_menus_are_not_see_through(qtbot: QtBot, name: str) -> None:
+    """The see-through rules of the note's and the sidebar's text boxes are for their
+    viewport only, not for the menu a right-click opens on them."""
+    box = QTextEdit()
+    box.setObjectName(name)
+    qtbot.addWidget(box)
+    box.show()
+    menu = box.createStandardContextMenu()
+    menu.ensurePolished()
+    assert menu.palette().window().color().name() == DARK.surface
+    assert box.viewport().palette().window().color().alpha() == 0
+    menu.deleteLater()
 
 
 def test_the_cell_editor_menu_acts_on_its_cell(setup: Setup) -> None:
