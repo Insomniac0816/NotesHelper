@@ -16,6 +16,9 @@ Task 6.8 added Previous note and Next note (Ctrl+PgUp, Ctrl+PgDown).
 
 Task 6.4 added Bold, Italic, Code and Formula (Ctrl+B, Ctrl+I, Ctrl+Shift+C, Ctrl+Shift+E).
 
+Task 7.20 added Subscript and Superscript (Ctrl+=, Ctrl+Shift+=), bound on the note
+only, so the PDF pane's own Ctrl+= (zoom in) still works while it has the focus.
+
 Task 6.9 added Insert table (Ctrl+Shift+T).
 
 Task 6.5 added Copy rows, Cut rows and Paste (Ctrl+C, Ctrl+X, Ctrl+V on selected rows;
@@ -319,6 +322,23 @@ SHORTCUTS: Final[tuple[Shortcut, ...]] = (
         "Formula",
         "The selected text, or the selected rows, as a formula; again to undo it.",
         ("Ctrl+Shift+E",),
+    ),
+    Shortcut(
+        "subscript",
+        Group.EDITING,
+        "Subscript",
+        "While typing: the selected digits, + \u2212 ( ) as subscripts (H₂O); again to undo it. "
+        "With nothing selected, for what is typed next.",
+        ("Ctrl+=",),
+    ),
+    Shortcut(
+        "superscript",
+        Group.EDITING,
+        "Superscript",
+        "While typing: the selected digits, + \u2212 ( ) and n as superscripts (x²); again to "
+        "undo it. With nothing selected, for what is typed next.",
+        # Shift+= is reported as the + key on most layouts.
+        ("Ctrl+Shift+=", "Ctrl+Shift++"),
     ),
     Shortcut(
         "copy_rows",

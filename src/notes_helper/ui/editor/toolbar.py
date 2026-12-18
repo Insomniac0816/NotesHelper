@@ -1,7 +1,8 @@
 """The edit toolbar (task 4.2), as in ``docs/design/General Notes — Edit mode.png``.
 
 Left to right: the selected count, Undo and Redo, the block type dropdown, the Format
-dropdown (task 6.4, not in the mockup: Bold, Italic, Code, Formula), the size dropdown, the
+dropdown (task 6.4, not in the mockup: Bold, Italic, Code, Formula; task 7.20 added
+Subscript and Superscript), the size dropdown, the
 text colour popover
 (five colours and Default), the Highlight popover (task 6.16: five highlight colours and No
 highlight), Indent, Outdent and Move under... (task 4.4, not in the
@@ -46,6 +47,7 @@ from PySide6.QtWidgets import (
 from notes_helper.core import toolbar as choices
 from notes_helper.core.marks import Format
 from notes_helper.core.model import NodeType, Style
+from notes_helper.core.scripts import LABELS, Script
 from notes_helper.ui import motion
 from notes_helper.ui.help.tips import TipBanner
 from notes_helper.ui.shortcuts import insert_name, set_tip, tip_keys
@@ -348,6 +350,7 @@ class EditToolbar(QFrame):
     redo_clicked = Signal()
     type_chosen = Signal(object)  # NodeType
     format_chosen = Signal(object)  # core.marks.Format
+    script_chosen = Signal(object)  # core.scripts.Script: Subscript or Superscript
     highlight_chosen = Signal(object)  # a core.marks.HIGHLIGHTS format, or None
     highlight_toggled = Signal()  # Highlight in the Format menu: the last colour, or off
     hidden_toggled = Signal()  # the eye toggle (task 6.17): hide or show in study mode
@@ -410,6 +413,15 @@ class EditToolbar(QFrame):
             action.setObjectName(f"format_{fmt.value}")
             set_icon(action, FORMAT_ICONS[fmt], "text")
             self.format_actions[fmt] = action
+        self.format_menu.addSeparator()
+        self.script_actions: dict[Script, QAction] = {}
+        for kind in (Script.SUB, Script.SUPER):
+            action = self.format_menu.addAction(
+                LABELS[kind], self._emitter(self.script_chosen, kind)
+            )
+            action.setObjectName(f"format_{kind.value}")
+            set_icon(action, kind.value, "text")
+            self.script_actions[kind] = action
         self.format_menu.addSeparator()
         self.highlight_action = self.format_menu.addAction(
             choices.HIGHLIGHT_LABEL, self.highlight_toggled.emit
@@ -579,6 +591,8 @@ class EditToolbar(QFrame):
         self.show_hidden_state()
         for fmt, label in choices.FORMATS:
             self.format_actions[fmt].setText(f"{label}\t{tip_keys(FORMAT_SHORTCUTS[fmt])}")
+        for kind, action in self.script_actions.items():
+            action.setText(f"{LABELS[kind]}\t{tip_keys(kind.value)}")
         self.highlight_action.setText(f"{choices.HIGHLIGHT_LABEL}\t{tip_keys('highlight')}")
 
     @staticmethod

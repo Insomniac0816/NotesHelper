@@ -201,6 +201,8 @@ def test_the_format_menu_acts_like_the_keys(qtbot: QtBot, window: Window) -> Non
         "Italic\tCtrl+I",
         "Code\tCtrl+Shift+C",
         "Formula\tCtrl+Shift+E",
+        "Subscript\tCtrl+=",  # task 7.20
+        "Superscript\tCtrl+Shift+=",
         "Highlight\tCtrl+Shift+H",
         "Hide in study mode",  # task 6.17: off here, with no highlight at the cursor
     ]

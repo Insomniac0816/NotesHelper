@@ -288,6 +288,17 @@ class NoteEditor(QObject):
         if self.session.tree is not before:
             self._show_row(node_id)
 
+    def text_replaced(self, node_id: int, text: str, marks: Marks, label: str) -> None:
+        """Characters of the editor's text turned into subscripts or superscripts, or back
+        (task 7.20): one undo step of its own, never merged with the typing around it."""
+        if node_id not in self.session.tree:
+            return
+        history = self.session.history
+        history.end_typing()
+        self.session.push(SetContent(node_id, text, label=label, marks=marks))
+        history.end_typing()  # what is typed next is a step of its own
+        self._show_row(node_id)
+
     def _show_row(self, node_id: int) -> None:
         row = self._view.row(node_id)
         if row is not None:

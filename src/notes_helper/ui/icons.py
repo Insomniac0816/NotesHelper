@@ -141,6 +141,9 @@ _SHAPES: Final[dict[str, str]] = {
     "italic": '<path d="M10.5 5h7M6.5 19h7M14 5l-4 14"/>',
     "code": '<path d="m8 7-5 5 5 5"/><path d="m16 7 5 5-5 5"/><path d="m13.5 5-3 14"/>',
     "formula": '<path d="M17.5 5.5h-11l6 6.5-6 6.5h11"/>',
+    # An x with a small 2 raised or lowered (task 7.20).
+    "superscript": ('<path d="m4 9 8 9m0-9-8 9"/><path d="M15 5.5a2 2 0 1 1 3.4 1.4L15 10.5h4"/>'),
+    "subscript": ('<path d="m4 6 8 9m0-9-8 9"/><path d="M15 13.5a2 2 0 1 1 3.4 1.4L15 18.5h4"/>'),
     "move_under": '<path d="M6 4v7.5a3 3 0 0 0 3 3h10"/><path d="m15 10.5 4 4-4 4"/>',
     # A highlighter pen, tip down-left, over the stroke it draws (task 6.16).
     "highlight": (

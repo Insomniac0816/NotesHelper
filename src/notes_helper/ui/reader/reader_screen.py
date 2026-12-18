@@ -181,6 +181,8 @@ from notes_helper.core.model import NodeType, Note, Notebook, TreeNode
 from notes_helper.core.note_order import neighbour_note
 from notes_helper.core.outline import chapters
 from notes_helper.core.reading import EMPTY_STATS, ReadingStats, reading_stats
+from notes_helper.core.scripts import LABELS as SCRIPT_LABELS
+from notes_helper.core.scripts import NO_FORM_MESSAGES, Script
 from notes_helper.core.search import (
     Match,
     count_text,
@@ -245,7 +247,7 @@ from notes_helper.ui.settings.store import (
     OpenAt,
     ReaderWidth,
 )
-from notes_helper.ui.shortcuts import bind, insert_name, keys, set_tip, shortcut
+from notes_helper.ui.shortcuts import bind, insert_name, keys, set_tip, shortcut, tip_keys
 from notes_helper.ui.themed import search_field_icons, set_icon, theme_signal
 
 CLEAR_SEARCH_TEXT: Final = "Clear search"
@@ -329,6 +331,8 @@ NOTE_CHANGING_KEYS: Final = frozenset(
         "italic",
         "code",
         "formula",
+        "subscript",
+        "superscript",
     }
 )
 # Inline formatting keys (task 6.4), by the format they toggle.
@@ -940,6 +944,17 @@ class ReaderScreen(QWidget):
                 *((name, lambda f=fmt: self.toggle_format(f)) for name, fmt in FORMAT_KEYS.items()),
             )
         ]
+        # Subscript and Superscript (task 7.20) on the note only: the PDF pane keeps its
+        # own Ctrl/Cmd+= (zoom in) while it has the focus, and the two never both fire.
+        self._shortcuts += [
+            bind(
+                self.note_view,
+                kind.value,
+                partial(self.toggle_script, kind),
+                guard=self._key_guard(kind.value),
+            )
+            for kind in (Script.SUB, Script.SUPER)
+        ]
         self._shortcuts += [
             bind(self, "note_previous", self.previous_note, guard=self._note_key_guard),
             bind(self, "note_next", self.next_note, guard=self._note_key_guard),
@@ -1023,6 +1038,7 @@ class ReaderScreen(QWidget):
         set_tip(bar.save_button, "save", "Keep the changes ({keys})")
         set_tip(bar.move_under_button, "move_under", "Move under... ({keys})")
         bar.format_chosen.connect(self.toggle_format)
+        bar.script_chosen.connect(self.toggle_script)
         bar.highlight_chosen.connect(self.highlight)
         bar.highlight_toggled.connect(self.toggle_highlight)
         bar.hidden_toggled.connect(self.toggle_hidden)
@@ -2388,6 +2404,39 @@ class ReaderScreen(QWidget):
         if editor is not None and view.editing_row is not None and editor.node_id is not None:
             return editor.toggle_format(fmt)
         return self._on_selection(lambda e, ids: e.set_format(ids, fmt))
+
+    @Slot(object)
+    def toggle_script(self, kind: Script) -> bool:
+        """Subscript or Superscript (key or menu item, task 7.20) in the row being typed
+        in: the selected characters as Unicode scripts, or back, as one undo step; with
+        nothing selected, script typing on or off. The focus and selection stay, and the
+        status line says what happened when there is something to say."""
+        if self._editor is None or popup_open(self):
+            return False
+        view = self.note_view
+        box = view.editor
+        name = SCRIPT_LABELS[kind]
+        if box is None or view.editing_row is None or box.node_id is None:
+            self.edit_status.setText(
+                f"{name}s are typed in a row's text: click into it and select digits first."
+            )
+            return False
+        result = box.toggle_script(kind)
+        key_text = tip_keys(kind.value)
+        if result is None:
+            return False
+        if not result.text:  # nothing selected: script typing on or off
+            self.edit_status.setText(
+                f"{name} off."
+                if result.back
+                else f"{name} on: digits come out as {name.lower()}s until you press "
+                f"{key_text} again or move the cursor."
+            )
+        elif result.no_form:
+            self.edit_status.setText(NO_FORM_MESSAGES[kind])
+        elif self.edit_status.text() in NO_FORM_MESSAGES.values():
+            self.edit_status.clear()
+        return True
 
     def highlight(self, colour: Format | None) -> bool:
         """A Highlight swatch: ``colour`` (None: no highlight) over the text selected in

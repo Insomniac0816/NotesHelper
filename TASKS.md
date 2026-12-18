@@ -21,7 +21,7 @@ Git history.
 - [x] 7.18 Responsive edits and closing Settings.
 - [x] 7.2 Equation fixtures and sub/superscripts.
 - [x] 7.21 Open long notes faster.
-- [ ] 7.20 Type subscripts and superscripts.
+- [x] 7.20 Type subscripts and superscripts.
 - [ ] 7.22 Symbol picker.
 - [ ] 7.23 Maths font.
 - [ ] 7.24 Typed equations.

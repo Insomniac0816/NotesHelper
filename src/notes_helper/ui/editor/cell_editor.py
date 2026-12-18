@@ -149,6 +149,14 @@ class CellEditor(InlineEditor):
             return True
         return False
 
+    def _report_replaced(self, node_id: int, text: str, label: str) -> None:
+        """Subscripts or superscripts in a cell (task 7.20): the cell's text, as an undo
+        step of its own between the typing around it."""
+        host = self._cell_host
+        host.typing_paused()
+        host.cell_edited(node_id, self._row, self._column, text)
+        host.typing_paused()
+
     def canInsertFromMimeData(self, source: QMimeData) -> bool:
         return source.hasText()
 

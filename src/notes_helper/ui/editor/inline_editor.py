@@ -24,6 +24,11 @@ next, as word processors do. Typed text takes the format of the text before it; 
 keystroke reports the text with its marks. A picture's caption stays plain text.
 ``highlight`` does the same for a highlight colour (task 6.16), and ``toggle_hidden``
 hides the highlight the cursor is in from study mode, or shows it again (task 6.17).
+Subscripts and superscripts (task 7.20): ``toggle_script`` turns the selected characters
+into Unicode scripts, or back, as one undo step (``EditorHost.text_replaced``); a caption
+takes them too, as they are plain characters. With nothing selected it starts or stops
+script typing, as in Word: typed digits (and + - ( ), n) come out as scripts until the key
+is pressed again or the cursor moves elsewhere.
 Its context menu holds the text box's own actions, then what ``extend_menu`` adds.
 """
 
@@ -60,6 +65,7 @@ from notes_helper.core.marks import (
     toggle_hidden,
     with_format,
 )
+from notes_helper.core.scripts import LABELS, Converted, Script, convert, script_of
 from notes_helper.core.toolbar import (
     FORMATS,
     HIDE_LABEL,
@@ -89,6 +95,8 @@ class EditorHost(Protocol):
     def text_edited(self, node_id: int, text: str, marks: Marks) -> None: ...
 
     def marks_changed(self, node_id: int, marks: Marks, label: str) -> None: ...
+
+    def text_replaced(self, node_id: int, text: str, marks: Marks, label: str) -> None: ...
 
     def split_node(self, node_id: int, at: int) -> None: ...
 
@@ -143,6 +151,8 @@ class InlineEditor(QTextEdit):
         self._loading = False
         self._leading = 0
         self._formatting = True  # False for a picture's caption: plain text only
+        self._script: Script | None = None  # script typing on (Word's way), or off
+        self._script_typing = False  # a typed script moves the cursor, keeping it on
         self.setAcceptRichText(False)
         self.setUndoRedoEnabled(False)  # undo is the note's, not the text box's
         self.setFrameShape(QFrame.Shape.NoFrame)
@@ -155,6 +165,7 @@ class InlineEditor(QTextEdit):
         self.viewport().setContentsMargins(0, 0, 0, 0)
         self.document().setDocumentMargin(0)
         self.textChanged.connect(self._on_text_changed)
+        self.cursorPositionChanged.connect(self._on_cursor_moved)
         # Adds the row's actions to the context menu (``NoteView``).
         self.extend_menu: Callable[[QMenu], None] | None = None
         self.hide()
@@ -198,6 +209,7 @@ class InlineEditor(QTextEdit):
         self._node_id = node_id
         self._leading = leading
         self._formatting = formatting
+        self._script = None
         tokens = current_tokens()
         # Selected text in the strong accent, not the soft row tint: it must be plain at a
         # glance which words a drag took (task 6.16), over a highlight or a colour too.
@@ -273,6 +285,73 @@ class InlineEditor(QTextEdit):
         self._host.marks_changed(node_id, marks, dict(FORMATS)[fmt])
         return True
 
+    @property
+    def script_typing(self) -> Script | None:
+        """The kind of script typed characters come out as, or None."""
+        return self._script
+
+    def toggle_script(self, kind: Script) -> Converted | None:
+        """The Subscript or Superscript key or menu item: the selected characters as
+        ``kind`` scripts, or back (``core.scripts.convert``), as one undo step, the
+        selection kept. With no selection, script typing on or off: the result is then
+        the empty text, ``back`` True if it went off. None if no row is being edited, or
+        nothing changed."""
+        node_id = self._node_id
+        if node_id is None:
+            return None
+        cursor = self.textCursor()
+        if not cursor.hasSelection():
+            off = self._script is kind
+            self._script = None if off else kind
+            return Converted("", back=off, no_form=False)
+        self._script = None
+        text = self.toPlainText()
+        start = from_qt(text, cursor.selectionStart())
+        end = from_qt(text, cursor.selectionEnd())
+        result = convert(text[start:end], kind)
+        new = text[:start] + result.text + text[end:]
+        if new == text:
+            return result if result.no_form else None  # only what has no form
+        anchor, position = cursor.anchor(), cursor.position()
+        self.set_text(new, self.marks)  # every script is one character: marks stay put
+        kept = self.textCursor()
+        kept.setPosition(anchor)
+        kept.setPosition(position, QTextCursor.MoveMode.KeepAnchor)
+        self.setTextCursor(kept)
+        self._report_replaced(node_id, new, LABELS[kind])
+        return result
+
+    def _report_replaced(self, node_id: int, text: str, label: str) -> None:
+        """Tell the host the text became ``text`` (shown already), as one undo step."""
+        self._host.text_replaced(node_id, text, self.marks, label)
+
+    def _type_script(self, event: QKeyEvent) -> bool:
+        """With script typing on, a typed character that has a form comes out as one."""
+        kind = self._script
+        text = event.text()
+        if kind is None or len(text) != 1 or not text.isprintable():
+            return False
+        held = event.modifiers() & (
+            Qt.KeyboardModifier.ControlModifier
+            | Qt.KeyboardModifier.AltModifier
+            | Qt.KeyboardModifier.MetaModifier
+        )
+        if held:
+            return False
+        script = script_of(text, kind)
+        if script is None:
+            return False
+        self._script_typing = True
+        try:
+            self.textCursor().insertText(script)
+        finally:
+            self._script_typing = False
+        return True
+
+    def _on_cursor_moved(self) -> None:
+        if not self._script_typing and not self._loading:
+            self._script = None  # moved elsewhere: script typing ends, as in Word
+
     def highlight(self, colour: Format | None, *, toggle_: bool = False) -> bool:
         """Highlight the selection in ``colour`` (None: take the highlight away), as one
         undo step; with no selection, for what is typed next. ``toggle_`` (the key): take
@@ -341,6 +420,7 @@ class InlineEditor(QTextEdit):
     def finish(self) -> None:
         """Stop editing: the editor hides and forgets its node."""
         self._node_id = None
+        self._script = None
         self.setExtraSelections([])
         self.hide()
 
@@ -426,8 +506,15 @@ class InlineEditor(QTextEdit):
             host.undo()
         elif matches("save", event):
             host.save()
+        elif self._type_script(event):
+            pass
         elif not self._edit_key(event, node_id):
-            super().keyPressEvent(event)
+            # Typing a character with no script form keeps script typing on.
+            self._script_typing = bool(event.text()) and event.text().isprintable()
+            try:
+                super().keyPressEvent(event)
+            finally:
+                self._script_typing = False
             if event.text() == " " and self._heading_mark_typed():
                 host.heading_typed(node_id)
             return

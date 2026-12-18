@@ -15,7 +15,8 @@ A script is a few characters on its base: a run with a word space inside it is t
 apart from a symbol before it (a "✗" bullet drawn on another baseline), not a script.
 
 A run of scripts is converted only when every character in it has a Unicode form (digits,
-plus, minus, brackets and, raised, n); otherwise it stays as normal text in place, since
+plus, minus, brackets and, raised, n: the tables in ``core.scripts``, which the editor's
+keys use too); otherwise it stays as normal text in place, since
 "e²x" would read as e² times x where "e2x" at least looks flat.
 
 Scripts stacked one above the other (a sub- and a superscript on one base, "a²₀") start at the
@@ -35,8 +36,8 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from typing import Final
 
-_SUPER: Final = dict(zip("0123456789+-\u2212\u2013()n", "⁰¹²³⁴⁵⁶⁷⁸⁹⁺⁻⁻⁻⁽⁾ⁿ", strict=True))
-_SUB: Final = dict(zip("0123456789+-\u2212\u2013()", "₀₁₂₃₄₅₆₇₈₉₊₋₋₋₍₎", strict=True))
+from notes_helper.core.scripts import SUB, SUPER
+
 _RADICALS: Final = frozenset("√∛∜")
 
 
@@ -301,7 +302,7 @@ def render(texts: Sequence[str], marks: Sequence[int]) -> list[str]:
     as it is."""
     result = list(texts)
     for run in _runs(marks):
-        table = _SUPER if marks[run.start] > 0 else _SUB
+        table = SUPER if marks[run.start] > 0 else SUB
         if all(texts[k] in table for k in run):
             for k in run:
                 result[k] = table[texts[k]]
