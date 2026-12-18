@@ -457,6 +457,7 @@ class NoteView(QScrollArea):
         self._leading = LEADING
         self._narrow = False
         self.escape_leaves_rows = False  # the third Escape takes the focus off the rows
+        self._symbol_names = True  # typed LaTeX names become symbols (task 7.22)
         self._editing = False
         self._handles = True
         self._editor: InlineEditor | None = None  # the one in use, or last used
@@ -1570,6 +1571,7 @@ class NoteView(QScrollArea):
                 self._text_editor = InlineEditor(host)
                 self._text_editor.extend_menu = self._text_menu
             editor = self._text_editor
+        editor.symbol_names = self._symbol_names
         if self._editor is not None and self._editor is not editor:
             self._editor.finish()
             self._editor.setParent(self)
@@ -2195,6 +2197,13 @@ class NoteView(QScrollArea):
     @property
     def select_blocks(self) -> bool:
         return self._select_blocks
+
+    def set_symbol_names(self, on: bool) -> None:
+        """Typed LaTeX names (\\sigma) become symbols (on), or stay as typed (task 7.22)."""
+        self._symbol_names = on
+        for editor in (self._text_editor, self._cell_editor):
+            if editor is not None:
+                editor.symbol_names = on
 
     def set_select_blocks(self, on: bool) -> None:
         """Tint a selected node's (edit mode) or frame a focused node's (reading) whole

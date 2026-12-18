@@ -19,6 +19,9 @@ Task 6.4 added Bold, Italic, Code and Formula (Ctrl+B, Ctrl+I, Ctrl+Shift+C, Ctr
 Task 7.20 added Subscript and Superscript (Ctrl+=, Ctrl+Shift+=), bound on the note
 only, so the PDF pane's own Ctrl+= (zoom in) still works while it has the focus.
 
+Task 7.22 added Symbol (Ctrl+Shift+G, G for Greek), which opens the symbol picker beside
+the cursor while typing in a row.
+
 Task 6.9 added Insert table (Ctrl+Shift+T).
 
 Task 6.5 added Copy rows, Cut rows and Paste (Ctrl+C, Ctrl+X, Ctrl+V on selected rows;
@@ -339,6 +342,14 @@ SHORTCUTS: Final[tuple[Shortcut, ...]] = (
         "undo it. With nothing selected, for what is typed next.",
         # Shift+= is reported as the + key on most layouts.
         ("Ctrl+Shift+=", "Ctrl+Shift++"),
+    ),
+    Shortcut(
+        "symbol",
+        Group.EDITING,
+        "Symbol",
+        "While typing: pick a Greek letter, maths symbol or arrow to put at the cursor. "
+        "Typing a LaTeX name such as \\sigma and a space works too.",
+        ("Ctrl+Shift+G",),
     ),
     Shortcut(
         "copy_rows",

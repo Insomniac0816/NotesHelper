@@ -29,6 +29,12 @@ into Unicode scripts, or back, as one undo step (``EditorHost.text_replaced``); 
 takes them too, as they are plain characters. With nothing selected it starts or stops
 script typing, as in Word: typed digits (and + - ( ), n) come out as scripts until the key
 is pressed again or the cursor moves elsewhere.
+Symbols (task 7.22): ``insert_symbol`` puts a symbol from the picker at the cursor, in
+place of any selection, as one undo step, taking the format of the text before it as a
+typed character does. A LaTeX name typed after a backslash (``\\sigma``) becomes its symbol
+when a space or punctuation follows (``core.symbols.typed_name``), as an undo step of its
+own after the typing, so Ctrl+Z straight after puts the name back. Never inside a code
+mark, and not at all while ``symbol_names`` is off (a setting).
 Its context menu holds the text box's own actions, then what ``extend_menu`` adds.
 """
 
@@ -66,6 +72,7 @@ from notes_helper.core.marks import (
     with_format,
 )
 from notes_helper.core.scripts import LABELS, Converted, Script, convert, script_of
+from notes_helper.core.symbols import ends_name, typed_name
 from notes_helper.core.toolbar import (
     FORMATS,
     HIDE_LABEL,
@@ -80,10 +87,12 @@ from notes_helper.ui.text_formats import (
     formats_of,
     from_qt,
     read_marks,
+    to_qt,
 )
 from notes_helper.ui.theme import current_tokens
 
 _NOTE_KEYS: Final = ("undo", "redo", "save")  # the note's, not the text box's
+SYMBOL_LABEL: Final = "Symbol"  # the undo step of a picked or typed symbol
 # Room right of the wrap width: the text wraps exactly where the row's does, but a glyph's
 # ink or the cursor after a full line may run a little past it and must not be clipped.
 RIGHT_SLACK: Final = 4
@@ -153,6 +162,7 @@ class InlineEditor(QTextEdit):
         self._formatting = True  # False for a picture's caption: plain text only
         self._script: Script | None = None  # script typing on (Word's way), or off
         self._script_typing = False  # a typed script moves the cursor, keeping it on
+        self.symbol_names = True  # typed LaTeX names become symbols (a setting, task 7.22)
         self.setAcceptRichText(False)
         self.setUndoRedoEnabled(False)  # undo is the note's, not the text box's
         self.setFrameShape(QFrame.Shape.NoFrame)
@@ -352,6 +362,55 @@ class InlineEditor(QTextEdit):
         if not self._script_typing and not self._loading:
             self._script = None  # moved elsewhere: script typing ends, as in Word
 
+    def insert_symbol(self, char: str) -> bool:
+        """Put ``char`` (from the symbol picker) at the cursor, in place of any selection,
+        as one undo step: in the format typing would take, the cursor after it. False if
+        no row is being edited."""
+        if self._node_id is None or not char:
+            return False
+        self._host.typing_paused()
+        cursor = self.textCursor()
+        cursor.insertText(char, self.currentCharFormat())  # reported as typing
+        self.setTextCursor(cursor)
+        self._host.typing_paused()  # the next pick, or what is typed next, is a new step
+        return True
+
+    def _convert_typed_name(self, node_id: int) -> bool:
+        """The character just typed ends a backslash name: the name becomes its symbol,
+        as an undo step of its own (the typing before it stays a step, so undo brings the
+        name back). Not inside a code mark. False if there was nothing to convert."""
+        cursor = self.textCursor()
+        if cursor.hasSelection():
+            return False
+        text = self.toPlainText()
+        end = from_qt(text, cursor.position()) - 1  # just before the typed character
+        if end <= 0 or not ends_name(text[end]):
+            return False
+        found = typed_name(text, end)
+        if found is None:
+            return False
+        code = [m for m in self.marks if m.format is Format.CODE]
+        if any(m.start < found.end and found.start < m.end for m in code):
+            return False
+        start_qt, end_qt = to_qt(text, found.start), to_qt(text, found.end)
+        typed = cursor.position() - end_qt  # the typed character(s) after the name
+        look = QTextCursor(self.document())
+        look.setPosition(start_qt + 1)  # the backslash's format
+        fmt = look.charFormat()
+        self._loading = True  # reported below as one step, not as typing
+        try:
+            edit = QTextCursor(self.document())
+            edit.setPosition(start_qt)
+            edit.setPosition(end_qt, QTextCursor.MoveMode.KeepAnchor)
+            edit.insertText(found.symbol.char, fmt)
+            after = QTextCursor(self.document())
+            after.setPosition(edit.position() + typed)
+            self.setTextCursor(after)
+        finally:
+            self._loading = False
+        self._report_replaced(node_id, self.toPlainText(), SYMBOL_LABEL)
+        return True
+
     def highlight(self, colour: Format | None, *, toggle_: bool = False) -> bool:
         """Highlight the selection in ``colour`` (None: take the highlight away), as one
         undo step; with no selection, for what is typed next. ``toggle_`` (the key): take
@@ -517,6 +576,8 @@ class InlineEditor(QTextEdit):
                 self._script_typing = False
             if event.text() == " " and self._heading_mark_typed():
                 host.heading_typed(node_id)
+            elif self.symbol_names and ends_name(event.text()):
+                self._convert_typed_name(node_id)
             return
         event.accept()
 

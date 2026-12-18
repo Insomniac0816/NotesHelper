@@ -490,6 +490,50 @@ QPushButton#popoverItem {
 QPushButton#popoverItem:hover, QPushButton#popoverItem:focus {
     background-color: $border;
 }
+QLabel#symbolSection {
+    color: $text_muted;
+    font-size: 13px;
+}
+QListWidget#symbolGrid, QListWidget#symbolRecent {
+    background-color: $surface_sunken;
+    color: $text;
+    border: 1px solid $border;
+    border-radius: 12px;
+    padding: 4px;
+    outline: none;
+}
+QListWidget#symbolGrid:focus, QListWidget#symbolRecent:focus {
+    border-color: $accent;
+}
+QListWidget#symbolGrid::item, QListWidget#symbolRecent::item {
+    color: $text;
+    border-radius: 8px;
+}
+QListWidget#symbolGrid::item:hover, QListWidget#symbolRecent::item:hover {
+    background-color: $surface_raised;
+}
+QListWidget#symbolGrid::item:selected, QListWidget#symbolRecent::item:selected {
+    background-color: $accent_soft;
+    color: $text;
+}
+QPushButton#symbolGroup {
+    background-color: $surface_raised;
+    color: $text;
+    border: 2px solid transparent;
+    border-radius: 12px;
+    padding: 3px 10px;
+    font-size: 13px;
+}
+QPushButton#symbolGroup:hover {
+    background-color: $border;
+}
+QPushButton#symbolGroup:focus {
+    border-color: $accent;
+}
+QPushButton#symbolGroup:checked {
+    background-color: $accent_soft;
+    border-color: $accent;
+}
 QToolButton#swatch {
     border: 2px solid transparent;
     border-radius: 15px;

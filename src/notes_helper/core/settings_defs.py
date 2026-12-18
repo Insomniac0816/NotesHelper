@@ -308,6 +308,11 @@ DRAG_HANDLES: Final = Setting(DRAG_HANDLES_SETTING, True, _bool)
 SELECT_BLOCKS: Final = Setting(SELECT_BLOCKS_SETTING, True, _bool)
 ESCAPE_LEAVES_ROWS: Final = Setting("editor/escape_leaves_rows", False, _bool)
 CONFIRM_DELETE: Final = Setting("editor/confirm_delete", True, _bool)
+# Typed LaTeX names (\sigma) become symbols (task 7.22). Off for code notes with backslashes.
+SYMBOL_NAMES: Final = Setting("editor/symbol_names", True, _bool)
+# Not chosen by the student, so Reset to defaults leaves it: the symbol picker's Recent
+# row, most recent first (task 7.22).
+RECENT_SYMBOLS: Final = Setting("editor/recent_symbols", "", _text)
 # Import
 REMOVE_WATERMARKS: Final = Setting("import/remove_watermarks", True, _bool)
 REMOVE_HEADERS: Final = Setting("import/remove_headers_footers", True, _bool)
@@ -429,6 +434,7 @@ ALL_SETTINGS: Final[tuple[Setting[Any], ...]] = (
     SELECT_BLOCKS,
     ESCAPE_LEAVES_ROWS,
     CONFIRM_DELETE,
+    SYMBOL_NAMES,
     REMOVE_WATERMARKS,
     REMOVE_HEADERS,
     REMOVE_PAGE_NUMBERS,

@@ -117,6 +117,7 @@ def test_reset_restores_every_setting(tmp_path: Path) -> None:
         store.SELECT_BLOCKS: False,
         store.ESCAPE_LEAVES_ROWS: True,
         store.CONFIRM_DELETE: False,
+        store.SYMBOL_NAMES: False,  # task 7.22
         store.REMOVE_WATERMARKS: False,
         store.REMOVE_HEADERS: False,
         store.REMOVE_PAGE_NUMBERS: False,

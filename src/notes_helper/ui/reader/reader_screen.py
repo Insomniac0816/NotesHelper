@@ -196,6 +196,7 @@ from notes_helper.core.search import (
 from notes_helper.core.sections import limit_depth, section_at, sections
 from notes_helper.core.study import BlankKey, StudySession
 from notes_helper.core.study import count_text as study_count_text
+from notes_helper.core.symbols import read_recent, with_recent
 from notes_helper.core.tree import Tree, TreeError
 from notes_helper.db.export import ExportResult, write_markdown
 from notes_helper.db.files import delete_note, duplicate_notebook
@@ -205,6 +206,7 @@ from notes_helper.ui import motion, shortcuts
 from notes_helper.ui.editor.inline_editor import InlineEditor
 from notes_helper.ui.editor.move_picker import MovePickerPopup
 from notes_helper.ui.editor.note_editor import KeptEdit, NoteEditor
+from notes_helper.ui.editor.symbol_picker import SymbolPickerPopup
 from notes_helper.ui.editor.toolbar import FORMAT_SHORTCUTS, EditToolbar
 from notes_helper.ui.help.editing_guide import EditingGuidePanel
 from notes_helper.ui.help.practice_banner import PracticeBanner
@@ -333,6 +335,7 @@ NOTE_CHANGING_KEYS: Final = frozenset(
         "formula",
         "subscript",
         "superscript",
+        "symbol",
     }
 )
 # Inline formatting keys (task 6.4), by the format they toggle.
@@ -613,6 +616,7 @@ class ReaderScreen(QWidget):
         self._library_dir = library_dir
         self._state = ReaderState(settings)
         self._prefs = prefs if prefs is not None else AppSettings(settings, self)
+        self._symbol_picker: SymbolPickerPopup | None = None  # while open (task 7.22)
         self._notebook_id: int | None = None
         self._notebook_name = ""
         self._notes: list[Note] = []
@@ -955,6 +959,15 @@ class ReaderScreen(QWidget):
             )
             for kind in (Script.SUB, Script.SUPER)
         ]
+        # Symbol (task 7.22): the symbol picker beside the cursor, on the note only.
+        self._shortcuts.append(
+            bind(
+                self.note_view,
+                "symbol",
+                self.open_symbol_picker,
+                guard=self._key_guard("symbol"),
+            )
+        )
         self._shortcuts += [
             bind(self, "note_previous", self.previous_note, guard=self._note_key_guard),
             bind(self, "note_next", self.next_note, guard=self._note_key_guard),
@@ -1039,6 +1052,8 @@ class ReaderScreen(QWidget):
         set_tip(bar.move_under_button, "move_under", "Move under... ({keys})")
         bar.format_chosen.connect(self.toggle_format)
         bar.script_chosen.connect(self.toggle_script)
+        # After the Format menu has closed and given the focus back to the row.
+        bar.symbol_clicked.connect(lambda: QTimer.singleShot(0, self.open_symbol_picker))
         bar.highlight_chosen.connect(self.highlight)
         bar.highlight_toggled.connect(self.toggle_highlight)
         bar.hidden_toggled.connect(self.toggle_hidden)
@@ -1088,6 +1103,7 @@ class ReaderScreen(QWidget):
         view.set_line_spacing(COMPACT_LEADING if compact else LEADING)
         view.set_tag_mode(TagMode(prefs.get(store.PAGE_TAGS).value))
         view.escape_leaves_rows = prefs.get(store.ESCAPE_LEAVES_ROWS)
+        view.set_symbol_names(prefs.get(store.SYMBOL_NAMES))
         self._repo.retention = store.retention(prefs)  # version pruning (task 6.15)
 
     @Slot(str)
@@ -2437,6 +2453,55 @@ class ReaderScreen(QWidget):
         elif self.edit_status.text() in NO_FORM_MESSAGES.values():
             self.edit_status.clear()
         return True
+
+    @property
+    def symbol_picker(self) -> SymbolPickerPopup | None:
+        """The symbol picker while it is open."""
+        picker = self._symbol_picker
+        return picker if picker is not None and picker.isVisible() else None
+
+    def open_symbol_picker(self) -> bool:
+        """Symbol... (menu item or key, task 7.22): the symbol picker beside the cursor of
+        the row being typed in. Each symbol picked goes in at the cursor as one undo step;
+        when the picker closes, the focus goes back to the row, the cursor after what went
+        in. False (and a status line hint) with no row being typed in."""
+        if self._editor is None or popup_open(self):
+            return False
+        view = self.note_view
+        box = view.editor
+        if box is None or view.editing_row is None or box.node_id is None:
+            self.edit_status.setText(
+                "Symbols go into a row's text: click into it first, then pick a symbol."
+            )
+            return False
+        if self.symbol_picker is not None:
+            return True
+        recent = read_recent(self._prefs.get(store.RECENT_SYMBOLS))
+        picker = SymbolPickerPopup(recent, box.font(), self)
+        picker.chosen.connect(self._insert_symbol)
+        picker.closed.connect(self._symbol_picker_closed)
+        self._symbol_picker = picker
+        cursor = box.cursorRect()
+        picker.show_at(box.mapToGlobal(cursor.bottomLeft()), cursor.height())
+        return True
+
+    def _insert_symbol(self, char: str) -> None:
+        box = self.note_view.editor
+        if box is None or not box.insert_symbol(char):
+            return
+        recent = read_recent(self._prefs.get(store.RECENT_SYMBOLS))
+        self._prefs.set(store.RECENT_SYMBOLS, "".join(with_recent(recent, char)))
+
+    def _symbol_picker_closed(self) -> None:
+        picker, self._symbol_picker = self._symbol_picker, None
+        if picker is not None:
+            picker.deleteLater()
+        view = self.note_view
+        box = view.editor
+        if box is not None and box.node_id is not None and view.editing_row is not None:
+            box.setFocus(Qt.FocusReason.PopupFocusReason)  # the cursor is after the insert
+        else:
+            view.setFocus()
 
     def highlight(self, colour: Format | None) -> bool:
         """A Highlight swatch: ``colour`` (None: no highlight) over the text selected in

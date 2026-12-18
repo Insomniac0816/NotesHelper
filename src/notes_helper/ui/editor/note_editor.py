@@ -61,6 +61,7 @@ from notes_helper.core.model import Node, NodeType, Note, Style, TreeNode
 from notes_helper.core.table import Table, node_text
 from notes_helper.core.tree import Tree, TreeError, diff
 from notes_helper.db.repository import Repository
+from notes_helper.ui.editor.inline_editor import SYMBOL_LABEL
 from notes_helper.ui.reader.note_view import NoteView
 
 AUTOSAVE_MS: Final = 1000
@@ -82,6 +83,15 @@ def _common_prefix(a: str, b: str) -> int:
     while index < size and a[index] == b[index]:
         index += 1
     return index
+
+
+def _change_end(old: str, new: str) -> int:
+    """Where the change from ``old`` to ``new`` ends in ``new``."""
+    start = _common_prefix(old, new)
+    end = 0
+    while end < min(len(old), len(new)) - start and old[-1 - end] == new[-1 - end]:
+        end += 1
+    return len(new) - end
 
 
 class NoteEditor(QObject):
@@ -453,19 +463,29 @@ class NoteEditor(QObject):
         self._sync_pictures()
         marked = self.session.summary().marked  # once per step (CLEANUP.md item 2)
         self.show(marked)
-        self._focus_change(before, after)
+        # Undoing a typed symbol name (task 7.22) leaves the cursor after the name and the
+        # space or punctuation that ended it, where the student was typing.
+        name = undo and label is not None and label.startswith(SYMBOL_LABEL)
+        self._focus_change(before, after, typed_name=name)
         self._changed(title_changed=history.title != title, marked=marked)
         if undo and label is not None:
             self.undone.emit(label)
 
-    def _focus_change(self, before: Tree, after: Tree) -> None:
+    def _focus_change(self, before: Tree, after: Tree, *, typed_name: bool = False) -> None:
         """Put the cursor where undo or redo changed the text: the first changed node
-        still there, at the first changed character."""
+        still there, at the first changed character. ``typed_name``: a symbol turned back
+        into its name, after the name and the character typed after it."""
         changed = diff(before, after)
         for node in after.walk():
             if node.id in changed:
                 old = node_text(before[node.id]) if node.id in before else ""
-                self._view.edit(node.id, _common_prefix(old, node_text(node)))
+                new = node_text(node)
+                at = (
+                    min(_change_end(old, new) + 1, len(new))
+                    if typed_name
+                    else _common_prefix(old, new)
+                )
+                self._view.edit(node.id, at)
                 return
 
     def save(self) -> None:

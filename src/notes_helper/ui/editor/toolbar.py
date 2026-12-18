@@ -2,7 +2,7 @@
 
 Left to right: the selected count, Undo and Redo, the block type dropdown, the Format
 dropdown (task 6.4, not in the mockup: Bold, Italic, Code, Formula; task 7.20 added
-Subscript and Superscript), the size dropdown, the
+Subscript and Superscript; task 7.22 added Symbol...), the size dropdown, the
 text colour popover
 (five colours and Default), the Highlight popover (task 6.16: five highlight colours and No
 highlight), Indent, Outdent and Move under... (task 4.4, not in the
@@ -55,6 +55,7 @@ from notes_helper.ui.theme import current_tokens
 from notes_helper.ui.themed import set_icon
 
 SWATCH: Final = 30
+SYMBOL_LABEL: Final = "Symbol\u2026"
 # Each format's icon in the Format menu, and its shortcut (``ui.shortcuts``).
 FORMAT_SHORTCUTS: Final = {
     Format.BOLD: "bold",
@@ -351,6 +352,7 @@ class EditToolbar(QFrame):
     type_chosen = Signal(object)  # NodeType
     format_chosen = Signal(object)  # core.marks.Format
     script_chosen = Signal(object)  # core.scripts.Script: Subscript or Superscript
+    symbol_clicked = Signal()  # Symbol... in the Format menu: the symbol picker (7.22)
     highlight_chosen = Signal(object)  # a core.marks.HIGHLIGHTS format, or None
     highlight_toggled = Signal()  # Highlight in the Format menu: the last colour, or off
     hidden_toggled = Signal()  # the eye toggle (task 6.17): hide or show in study mode
@@ -422,6 +424,9 @@ class EditToolbar(QFrame):
             action.setObjectName(f"format_{kind.value}")
             set_icon(action, kind.value, "text")
             self.script_actions[kind] = action
+        self.symbol_action = self.format_menu.addAction(SYMBOL_LABEL, self.symbol_clicked.emit)
+        self.symbol_action.setObjectName("format_symbol")
+        set_icon(self.symbol_action, "symbol", "text")
         self.format_menu.addSeparator()
         self.highlight_action = self.format_menu.addAction(
             choices.HIGHLIGHT_LABEL, self.highlight_toggled.emit
@@ -593,6 +598,7 @@ class EditToolbar(QFrame):
             self.format_actions[fmt].setText(f"{label}\t{tip_keys(FORMAT_SHORTCUTS[fmt])}")
         for kind, action in self.script_actions.items():
             action.setText(f"{LABELS[kind]}\t{tip_keys(kind.value)}")
+        self.symbol_action.setText(f"{SYMBOL_LABEL}\t{tip_keys('symbol')}")
         self.highlight_action.setText(f"{choices.HIGHLIGHT_LABEL}\t{tip_keys('highlight')}")
 
     @staticmethod
