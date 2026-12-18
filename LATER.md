@@ -260,6 +260,12 @@ what is already built, with no new features.
   search, import) and speed it up, measured before and after.
 - Smoothness: remove stutter in scrolling, dragging, resizing and animations.
 - Codebase: final cleanup of dead code, duplication, oversized modules and slow or flaky tests.
+- Import accuracy: make the parsed note much more accurate. Run the fixtures and any real
+  lecture PDFs the student has trouble with, list where the tree is wrong (levels, merged or
+  split lines, missed or wrongly removed headers, footers, watermarks and contents pages,
+  reading order, tables, bullets), and fix the most common cases first. Keep a score per
+  fixture (`min_score` floors) so accuracy only goes up, and add a fixture for each fix.
+- Import speed: measure large PDFs before and after; keep import in the worker, with progress.
 
 ## Deferred: sync
 On hold since 2026-12-16, with the mobile app's sync. Every way to sync a phone had a cost not
