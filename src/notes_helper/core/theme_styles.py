@@ -1,0 +1,808 @@
+"""Styles and accents (task 7.6), free of Qt.
+
+A style is a family of two ``ThemeTokens`` sets, a light and a dark one: the Theme setting
+(Light / Dark / System) picks the version, the Style setting the family. An accent swaps
+only the accent tokens (``ACCENT_TOKENS``) of whichever style is in use; ``AccentName.OWN``
+keeps the style's own.
+
+Every set was mapped by hand from its scheme's palette, by role: surfaces, text, accent,
+note colours, highlights and search matches. Where a scheme's colour was not readable
+enough for its role (``tests/test_theme_styles.py`` checks the contrast of every style,
+version and accent), it was darkened or lightened by hand and the comment says so.
+
+True black (for OLED screens) swaps the surfaces of a dark version for ``TrueBlack``: the
+note page, sidebar and cards (``surface``) become ``#000000``; the window behind them, the
+blocks inside them and the raised chips stay a little lighter, and borders a little
+stronger, so cards and pop-ups still show. Tuned by hand per style. Light is unchanged.
+
+Notes store text and highlight colours by name (``note_blue``, ``highlight_yellow``), so a
+style recolours every note without a migration.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass, fields, replace
+from enum import StrEnum
+from functools import cache
+from typing import Final
+
+from notes_helper.core.theme_tokens import DARK, LIGHT, ThemeTokens
+
+
+class StyleName(StrEnum):
+    DEFAULT = "default"
+    PAPERMINT = "papermint"
+    SAKURA = "sakura"
+    KANAGAWA = "kanagawa"
+    TOKYO_NIGHT = "tokyo_night"
+    CATPPUCCIN = "catppuccin"
+    TERMINAL = "terminal"
+    HIGH_CONTRAST = "high_contrast"
+
+
+class AccentName(StrEnum):
+    OWN = "own"  # the style's own accent
+    BLUE = "blue"
+    LAVENDER = "lavender"
+    MAUVE = "mauve"
+    PINK = "pink"
+    RED = "red"
+    PEACH = "peach"
+    YELLOW = "yellow"
+    GREEN = "green"
+    TEAL = "teal"
+
+
+@dataclass(frozen=True, slots=True)
+class AccentTokens:
+    """The tokens an accent changes: the accent itself and the edit bar's tints."""
+
+    accent: str
+    on_accent: str
+    accent_soft: str
+    toolbar_bg: str
+    toolbar_border: str
+
+
+ACCENT_TOKENS: Final = tuple(f.name for f in fields(AccentTokens))
+
+
+@dataclass(frozen=True, slots=True)
+class TrueBlack:
+    """The surfaces of a dark version with True black on; ``surface`` is ``#000000``."""
+
+    window_bg: str
+    surface_sunken: str
+    surface_raised: str
+    border: str
+
+
+TRUE_BLACK_SURFACE: Final = "#000000"
+
+
+@dataclass(frozen=True, slots=True)
+class Credit:
+    """An open-source colour scheme a style or the accents are based on."""
+
+    scheme: str
+    versions: str  # which of its versions are used
+    licence: str  # SPDX id
+    copyright: str  # as written in its licence file
+    url: str
+
+
+@dataclass(frozen=True, slots=True)
+class Style:
+    name: StyleName
+    label: str
+    description: str
+    light: ThemeTokens
+    dark: ThemeTokens
+    accent_light: str  # the name of the style's own accent, per version
+    accent_dark: str
+    true_black: TrueBlack
+    credit: Credit | None = None  # None: ours
+
+    def tokens(self, *, light: bool) -> ThemeTokens:
+        return self.light if light else self.dark
+
+    def accent_label(self, *, light: bool) -> str:
+        return self.accent_light if light else self.accent_dark
+
+
+@dataclass(frozen=True, slots=True)
+class Accent:
+    name: AccentName
+    label: str
+    light: AccentTokens
+    dark: AccentTokens
+
+    def tokens(self, *, light: bool) -> AccentTokens:
+        return self.light if light else self.dark
+
+
+ROSE_PINE: Final = Credit(
+    "Rosé Pine", "Main and Dawn", "MIT", "Copyright (c) mvllow",
+    "https://github.com/rose-pine/rose-pine-palette",
+)  # fmt: skip
+KANAGAWA: Final = Credit(
+    "Kanagawa", "Wave and Lotus", "MIT", "Copyright (c) 2021 Tommaso Laurenzi",
+    "https://github.com/rebelot/kanagawa.nvim",
+)  # fmt: skip
+TOKYO_NIGHT: Final = Credit(
+    "Tokyo Night", "Tokyo Night and Tokyo Night Light (the VS Code theme)", "MIT",
+    "Copyright (c) 2018-present Enkia", "https://github.com/tokyo-night/tokyo-night-vscode-theme",
+)  # fmt: skip
+CATPPUCCIN: Final = Credit(
+    "Catppuccin", "Mocha and Latte, and the named accents", "MIT",
+    "Copyright (c) 2021 Catppuccin", "https://github.com/catppuccin/palette",
+)  # fmt: skip
+FLEXOKI: Final = Credit(
+    "Flexoki", "Dark and Light", "MIT", "Copyright (c) 2023 Steph Ango",
+    "https://github.com/kepano/flexoki",
+)  # fmt: skip
+
+# Every scheme used, for Settings > About and the installer's notices.
+CREDITS: Final = (ROSE_PINE, KANAGAWA, TOKYO_NIGHT, CATPPUCCIN, FLEXOKI)
+
+
+# Papermint (ours): paper and mint. Dark: deep green-grey with a mint accent; Light: mint
+# #E3F5E1 behind paper-white cards, with a deep forest green accent.
+PAPERMINT_DARK: Final = ThemeTokens(
+    name="papermint-dark",
+    window_bg="#0f1714",
+    surface="#17221e",
+    surface_sunken="#0f1714",
+    surface_raised="#22302a",
+    border="#2f4139",
+    toolbar_bg="#14291f",
+    toolbar_border="#2f6650",
+    text="#e4efe9",
+    text_muted="#a9bdb3",
+    accent="#8ce0c0",
+    on_accent="#0b2a1f",
+    accent_soft="#1c3a30",
+    danger="#f87171",
+    match_bg="#4a3f1c",
+    match_current_bg="#f5c451",
+    on_match_current="#1b1f24",
+    changed_mark="#a3d977",
+    note_white="#e4efe9",
+    note_blue="#7fb2f0",
+    note_green="#74dba6",
+    note_yellow="#f2c661",
+    note_red="#f58a8a",
+    highlight_yellow="#615316",
+    highlight_green="#2f6b47",
+    highlight_blue="#1d4f6e",
+    highlight_pink="#5e2a4c",
+    highlight_orange="#6b3d1c",
+    study_right="#1f6b45",
+    study_wrong="#7a2a2a",
+    scrim="#000000",
+    scrim_opacity=0.5,
+)
+PAPERMINT_LIGHT: Final = ThemeTokens(
+    name="papermint-light",
+    window_bg="#e3f5e1",
+    surface="#f7fcf6",
+    surface_sunken="#eaf6e8",
+    surface_raised="#d6edd4",
+    border="#b5d6b3",
+    toolbar_bg="#dcefdc",
+    toolbar_border="#8fc28f",
+    text="#17241e",
+    text_muted="#4a6152",
+    accent="#1e7b1e",
+    on_accent="#ffffff",
+    accent_soft="#def3de",
+    danger="#c62828",
+    match_bg="#fff0b3",
+    match_current_bg="#f5b700",
+    on_match_current="#1b1f24",
+    changed_mark="#3d9970",
+    note_white="#3c4450",
+    note_blue="#1f5fd1",
+    note_green="#1f7a4c",
+    note_yellow="#8a5f00",
+    note_red="#c62828",
+    highlight_yellow="#ffe45c",
+    highlight_green="#a6e3a1",
+    highlight_blue="#a9d1ff",
+    highlight_pink="#ffb3da",
+    highlight_orange="#ffcf99",
+    study_right="#a8e6bf",
+    study_wrong="#ffc2c2",
+    scrim="#0b0e12",
+    scrim_opacity=0.35,
+)
+
+# Sakura: Rosé Pine Main (dark) and Dawn (light). Rosé Pine has no green: note_green is ours.
+SAKURA_DARK: Final = ThemeTokens(
+    name="sakura-dark",
+    window_bg="#191724",  # base
+    surface="#1f1d2e",  # surface
+    surface_sunken="#191724",
+    surface_raised="#26233a",  # overlay
+    border="#403d52",  # highlight med
+    toolbar_bg="#2b2233",
+    toolbar_border="#6e5a73",
+    text="#e0def4",  # text
+    text_muted="#a19db9",  # subtle, lightened to read over a wallpaper
+    accent="#ebbcba",  # rose
+    on_accent="#191724",
+    accent_soft="#3a2e3f",
+    danger="#eb6f92",  # love
+    match_bg="#4f4224",
+    match_current_bg="#f6c177",  # gold
+    on_match_current="#191724",
+    changed_mark="#9ccfd8",  # foam
+    note_white="#e0def4",
+    note_blue="#9ccfd8",  # foam
+    note_green="#95cfa3",
+    note_yellow="#f6c177",  # gold
+    note_red="#eb6f92",  # love
+    highlight_yellow="#5e4a24",
+    highlight_green="#2c6b4f",
+    highlight_blue="#234f78",
+    highlight_pink="#702a55",
+    highlight_orange="#63391f",
+    study_right="#2c5a45",
+    study_wrong="#6a2a3a",
+    scrim="#000000",
+    scrim_opacity=0.5,
+)
+SAKURA_LIGHT: Final = ThemeTokens(
+    name="sakura-light",
+    window_bg="#faf4ed",  # base
+    surface="#fffaf3",  # surface
+    surface_sunken="#f4ede8",
+    surface_raised="#f2e9e1",  # overlay
+    border="#d4cdca",  # highlight med
+    toolbar_bg="#f6e6e2",
+    toolbar_border="#d9a8a3",
+    text="#464261",  # text
+    text_muted="#625e7d",  # subtle, darkened to read on the overlay
+    accent="#a2525a",  # rose, deepened to read as text and under white
+    on_accent="#ffffff",
+    accent_soft="#f8eae7",
+    danger="#a83a5a",  # love, deepened
+    match_bg="#f8e3bd",
+    match_current_bg="#ea9d34",  # gold
+    on_match_current="#26233a",
+    changed_mark="#286983",  # pine
+    note_white="#464261",
+    note_blue="#286983",  # pine
+    note_green="#37703f",
+    note_yellow="#8a5a10",  # gold, deepened
+    note_red="#a83a5a",  # love, deepened
+    highlight_yellow="#f6d796",
+    highlight_green="#b5dcbb",
+    highlight_blue="#a9cfe0",
+    highlight_pink="#f0aabd",
+    highlight_orange="#f6cfb5",
+    study_right="#cbe5cf",
+    study_wrong="#f3c9d2",
+    scrim="#26233a",
+    scrim_opacity=0.35,
+)
+
+# Kanagawa: Wave (dark) and Lotus (light).
+KANAGAWA_DARK: Final = ThemeTokens(
+    name="kanagawa-dark",
+    window_bg="#16161d",  # sumiInk0
+    surface="#1f1f28",  # sumiInk3
+    surface_sunken="#16161d",
+    surface_raised="#2a2a37",  # sumiInk4
+    border="#3a3a4c",  # sumiInk5
+    toolbar_bg="#223249",  # waveBlue1
+    toolbar_border="#2d4f67",  # waveBlue2
+    text="#dcd7ba",  # fujiWhite
+    text_muted="#a6a69c",  # dragonGray
+    accent="#7e9cd8",  # crystalBlue
+    on_accent="#16161d",
+    accent_soft="#223049",
+    danger="#e46876",  # waveRed
+    match_bg="#49443c",  # winterYellow
+    match_current_bg="#e6c384",  # carpYellow
+    on_match_current="#16161d",
+    changed_mark="#98bb6c",  # springGreen
+    note_white="#dcd7ba",
+    note_blue="#7fb4ca",  # springBlue
+    note_green="#98bb6c",  # springGreen
+    note_yellow="#e6c384",  # carpYellow
+    note_red="#e46876",  # waveRed
+    highlight_yellow="#5c5230",
+    highlight_green="#2c6232",
+    highlight_blue="#1f5a78",
+    highlight_pink="#6e2f52",
+    highlight_orange="#6a4024",
+    study_right="#2f5a2f",
+    study_wrong="#6a2a30",
+    scrim="#000000",
+    scrim_opacity=0.5,
+)
+KANAGAWA_LIGHT: Final = ThemeTokens(
+    name="kanagawa-light",
+    window_bg="#e5ddb0",  # lotusWhite2
+    surface="#f2ecbc",  # lotusWhite3
+    surface_sunken="#ece4b5",
+    surface_raised="#dcd5ac",  # lotusWhite1
+    border="#c9c09a",
+    toolbar_bg="#d8e2e0",
+    toolbar_border="#9fb5c9",  # lotusBlue3
+    text="#3a3a48",  # lotusInk1, darkened to read on the yellowed paper
+    text_muted="#5a574b",  # lotusGray2, darkened
+    accent="#43608f",  # lotusBlue4, deepened a little
+    on_accent="#f2ecbc",
+    accent_soft="#d3dcd2",
+    danger="#b0303f",  # lotusRed, deepened
+    match_bg="#f9d791",  # lotusYellow4
+    match_current_bg="#de9800",  # lotusYellow3
+    on_match_current="#1f1f28",
+    changed_mark="#6f894e",  # lotusGreen
+    note_white="#545464",  # lotusInk1
+    note_blue="#43608f",
+    note_green="#4f6a30",  # lotusGreen, deepened
+    note_yellow="#6e5a20",  # lotusYellow2, deepened
+    note_red="#b0303f",
+    highlight_yellow="#f9d791",
+    highlight_green="#b7d0ae",  # lotusGreen3
+    highlight_blue="#a9c6e0",
+    highlight_pink="#e8b5c4",
+    highlight_orange="#f2c08a",
+    study_right="#b7d0ae",
+    study_wrong="#d9a594",  # lotusRed4
+    scrim="#1f1f28",
+    scrim_opacity=0.35,
+)
+
+# Tokyo Night: the VS Code theme's Tokyo Night (dark) and Tokyo Night Light.
+TOKYO_NIGHT_DARK: Final = ThemeTokens(
+    name="tokyo_night-dark",
+    window_bg="#16161e",
+    surface="#1a1b26",  # editor background (Night)
+    surface_sunken="#16161e",
+    surface_raised="#24283b",  # editor background (Storm)
+    border="#414868",  # terminal black
+    toolbar_bg="#1f2335",
+    toolbar_border="#3b4a78",
+    text="#c0caf5",  # variables
+    text_muted="#9aa5ce",  # markdown text
+    accent="#7aa2f7",  # function names
+    on_accent="#16161e",
+    accent_soft="#283457",
+    danger="#f7768e",
+    match_bg="#4b3d1f",
+    match_current_bg="#e0af68",
+    on_match_current="#16161e",
+    changed_mark="#73daca",
+    note_white="#c0caf5",
+    note_blue="#7aa2f7",
+    note_green="#9ece6a",
+    note_yellow="#e0af68",
+    note_red="#f7768e",
+    highlight_yellow="#5a4a1f",
+    highlight_green="#2c5c2e",
+    highlight_blue="#1f4f7a",
+    highlight_pink="#5a2d4f",
+    highlight_orange="#633a22",
+    study_right="#2a5a3a",
+    study_wrong="#6a2a38",
+    scrim="#000000",
+    scrim_opacity=0.5,
+)
+TOKYO_NIGHT_LIGHT: Final = ThemeTokens(
+    name="tokyo_night-light",
+    window_bg="#d8d9e0",
+    surface="#e6e7ed",  # editor background
+    surface_sunken="#dfe0e7",
+    surface_raised="#cfd1da",
+    border="#b8bbc8",
+    toolbar_bg="#dbe2f2",
+    toolbar_border="#9aaedb",
+    text="#343b58",  # editor foreground
+    text_muted="#4f5468",  # between markdown text and comments
+    accent="#2959aa",  # function names
+    on_accent="#ffffff",
+    accent_soft="#c9d3ea",
+    danger="#8c4351",
+    match_bg="#f2e3b8",
+    match_current_bg="#e0af68",
+    on_match_current="#343b58",
+    changed_mark="#33635c",
+    note_white="#343b58",
+    note_blue="#2959aa",
+    note_green="#385f0d",
+    note_yellow="#7a5010",  # 8f5e15, deepened
+    note_red="#8c4351",
+    highlight_yellow="#f2dc8f",
+    highlight_green="#c4e0b0",
+    highlight_blue="#98bdf0",
+    highlight_pink="#eeaacb",
+    highlight_orange="#f5cfa8",
+    study_right="#b9e0c4",
+    study_wrong="#f0c0c4",
+    scrim="#16161e",
+    scrim_opacity=0.35,
+)
+
+# Catppuccin: Mocha (dark) and Latte (light).
+CATPPUCCIN_DARK: Final = ThemeTokens(
+    name="catppuccin-dark",
+    window_bg="#11111b",  # crust
+    surface="#1e1e2e",  # base
+    surface_sunken="#181825",  # mantle
+    surface_raised="#313244",  # surface0
+    border="#45475a",  # surface1
+    toolbar_bg="#24243a",
+    toolbar_border="#585b70",  # surface2
+    text="#cdd6f4",  # text
+    text_muted="#a6adc8",  # subtext0
+    accent="#cba6f7",  # mauve
+    on_accent="#11111b",
+    accent_soft="#3a3150",
+    danger="#f38ba8",  # red
+    match_bg="#4f4530",
+    match_current_bg="#f9e2af",  # yellow
+    on_match_current="#11111b",
+    changed_mark="#94e2d5",  # teal
+    note_white="#cdd6f4",
+    note_blue="#89b4fa",
+    note_green="#a6e3a1",
+    note_yellow="#f9e2af",
+    note_red="#f38ba8",
+    highlight_yellow="#5a4f2a",
+    highlight_green="#2f5a36",
+    highlight_blue="#26466e",
+    highlight_pink="#70305f",
+    highlight_orange="#66402a",
+    study_right="#2f5a3a",
+    study_wrong="#6a2f3e",
+    scrim="#000000",
+    scrim_opacity=0.5,
+)
+CATPPUCCIN_LIGHT: Final = ThemeTokens(
+    name="catppuccin-light",
+    window_bg="#dce0e8",  # crust
+    surface="#eff1f5",  # base
+    surface_sunken="#e6e9ef",  # mantle
+    surface_raised="#ccd0da",  # surface0
+    border="#bcc0cc",  # surface1
+    toolbar_bg="#e4e0f2",
+    toolbar_border="#b8a6e6",
+    text="#3c3f58",  # text, darkened to read on crust
+    text_muted="#4f5268",  # subtext1, darkened
+    accent="#8839ef",  # mauve
+    on_accent="#ffffff",
+    accent_soft="#efe7fb",
+    danger="#d20f39",  # red
+    match_bg="#f7e3b5",
+    match_current_bg="#df8e1d",  # yellow
+    on_match_current="#1e1e2e",
+    changed_mark="#179299",  # teal
+    note_white="#4c4f69",
+    note_blue="#1a56d6",  # blue, deepened
+    note_green="#286e1a",  # green, deepened
+    note_yellow="#8a5a00",  # yellow, deepened
+    note_red="#c00d34",  # red, deepened
+    highlight_yellow="#f9dc98",
+    highlight_green="#c5e8bd",
+    highlight_blue="#a8c8fa",
+    highlight_pink="#f5a8dc",
+    highlight_orange="#fbd2b5",
+    study_right="#c5e8bd",
+    study_wrong="#f5c2c7",
+    scrim="#11111b",
+    scrim_opacity=0.35,
+)
+
+# Terminal: Flexoki Dark (the 400 accents) and Light (the 600 accents).
+TERMINAL_DARK: Final = ThemeTokens(
+    name="terminal-dark",
+    window_bg="#100f0f",  # black
+    surface="#1c1b1a",  # base-950
+    surface_sunken="#100f0f",
+    surface_raised="#282726",  # base-900
+    border="#403e3c",  # base-800
+    toolbar_bg="#101f1d",  # cyan-950
+    toolbar_border="#143f3c",  # cyan-850
+    text="#cecdc3",  # base-200
+    text_muted="#9f9d96",  # base-400
+    accent="#3aa99f",  # cyan-400
+    on_accent="#100f0f",
+    accent_soft="#122f2c",  # cyan-900
+    danger="#e0645a",  # red-400, lightened
+    match_bg="#3a2d04",  # yellow-900
+    match_current_bg="#d0a215",  # yellow-400
+    on_match_current="#100f0f",
+    changed_mark="#879a39",  # green-400
+    note_white="#cecdc3",
+    note_blue="#5a96cc",  # blue-400, lightened
+    note_green="#879a39",  # green-400
+    note_yellow="#d0a215",  # yellow-400
+    note_red="#e0645a",  # red-400, lightened
+    # The 850 shades, brightened by hand so a selected row still shows over them.
+    highlight_yellow="#503d02",  # yellow-850
+    highlight_green="#3d4f0a",
+    highlight_blue="#133d6b",
+    highlight_pink="#63204a",
+    highlight_orange="#6b300d",
+    study_right="#2f4a1a",
+    study_wrong="#551b18",  # red-850
+    scrim="#000000",
+    scrim_opacity=0.5,
+)
+TERMINAL_LIGHT: Final = ThemeTokens(
+    name="terminal-light",
+    window_bg="#f2f0e5",  # base-50
+    surface="#fffcf0",  # paper
+    surface_sunken="#f2f0e5",
+    surface_raised="#e6e4d9",  # base-100
+    border="#cecdc3",  # base-200
+    toolbar_bg="#e1efe9",
+    toolbar_border="#87d3c3",  # cyan-200
+    text="#100f0f",  # black
+    text_muted="#575653",  # base-700
+    accent="#1c6c66",  # cyan-600, deepened
+    on_accent="#fffcf0",
+    accent_soft="#d5eee4",
+    danger="#af3029",  # red-600
+    match_bg="#f6e2a0",  # yellow-100
+    match_current_bg="#d0a215",  # yellow-400
+    on_match_current="#100f0f",
+    changed_mark="#66800b",  # green-600
+    note_white="#403e3c",  # base-800
+    note_blue="#205ea6",  # blue-600
+    note_green="#55700a",  # green-600, deepened
+    note_yellow="#7a6000",  # yellow-600, deepened
+    note_red="#af3029",  # red-600
+    highlight_yellow="#f1d67e",  # yellow-150
+    highlight_green="#dde2b2",  # green-100
+    highlight_blue="#a8cbe6",  # blue-100, deepened
+    highlight_pink="#f9b0c8",  # magenta-150, deepened
+    highlight_orange="#fed3af",  # orange-100
+    study_right="#dde2b2",
+    study_wrong="#ffcabb",  # red-100
+    scrim="#100f0f",
+    scrim_opacity=0.35,
+)
+
+# High contrast (ours): strong edges and pure colours. Chosen by hand only: the app does
+# not follow the computer's high-contrast setting on its own.
+HIGH_CONTRAST_DARK: Final = ThemeTokens(
+    name="high_contrast-dark",
+    window_bg="#000000",
+    surface="#0a0a0a",
+    surface_sunken="#000000",
+    surface_raised="#1f1f1f",
+    border="#c0c0c0",
+    toolbar_bg="#001a33",
+    toolbar_border="#4da3ff",
+    text="#ffffff",
+    text_muted="#e0e0e0",
+    accent="#ffd400",
+    on_accent="#000000",
+    accent_soft="#20204a",
+    danger="#ff6b6b",
+    match_bg="#00465c",
+    match_current_bg="#00e5ff",
+    on_match_current="#000000",
+    changed_mark="#00ff7f",
+    note_white="#ffffff",
+    note_blue="#6cb6ff",
+    note_green="#4dff88",
+    note_yellow="#ffe14d",
+    note_red="#ff7070",
+    highlight_yellow="#5c4b00",
+    highlight_green="#00512a",
+    highlight_blue="#003f7a",
+    highlight_pink="#6b0047",
+    highlight_orange="#6b3500",
+    study_right="#00512a",
+    study_wrong="#7a0000",
+    scrim="#000000",
+    scrim_opacity=0.6,
+)
+HIGH_CONTRAST_LIGHT: Final = ThemeTokens(
+    name="high_contrast-light",
+    window_bg="#ffffff",
+    surface="#ffffff",
+    surface_sunken="#f0f0f0",
+    surface_raised="#e0e0e0",
+    border="#1a1a1a",
+    toolbar_bg="#e6efff",
+    toolbar_border="#0037a8",
+    text="#000000",
+    text_muted="#262626",
+    accent="#0037a8",
+    on_accent="#ffffff",
+    accent_soft="#d6e0ff",
+    danger="#a30000",
+    match_bg="#ffd966",
+    match_current_bg="#ff9900",
+    on_match_current="#000000",
+    changed_mark="#006b2e",
+    note_white="#1a1a1a",
+    note_blue="#0037a8",
+    note_green="#006b2e",
+    note_yellow="#6b4e00",
+    note_red="#a30000",
+    highlight_yellow="#ffff00",
+    highlight_green="#9dffb0",
+    highlight_blue="#8cc4ff",
+    highlight_pink="#ffb3e6",
+    highlight_orange="#ffc680",
+    study_right="#9dffb0",
+    study_wrong="#ffb3b3",
+    scrim="#000000",
+    scrim_opacity=0.45,
+)
+
+STYLES: Final[dict[StyleName, Style]] = {
+    style.name: style
+    for style in (
+        Style(
+            StyleName.DEFAULT, "Default", "The Notes Helper look: cool greys and a blue accent.",
+            LIGHT, DARK, "Blue", "Blue",
+            TrueBlack("#0b0d0f", "#0e1114", "#1c2026", "#2e343c"),
+        ),
+        Style(
+            StyleName.PAPERMINT, "Papermint", "Fresh paper and mint green, calm on the eyes.",
+            PAPERMINT_LIGHT, PAPERMINT_DARK, "Forest green", "Mint",
+            TrueBlack("#08100c", "#0b1410", "#18241f", "#263830"),
+        ),
+        Style(
+            StyleName.SAKURA, "Sakura", "Soft rose and muted violet.",
+            SAKURA_LIGHT, SAKURA_DARK, "Rose", "Rose",
+            TrueBlack("#0c0b12", "#100e17", "#1e1b2b", "#34314a"), ROSE_PINE,
+        ),
+        Style(
+            StyleName.KANAGAWA, "Kanagawa", "Ink, faded paper and wave blues.",
+            KANAGAWA_LIGHT, KANAGAWA_DARK, "Lotus blue", "Crystal blue",
+            TrueBlack("#0b0b10", "#0f0f15", "#1f1f28", "#2e2e3c"), KANAGAWA,
+        ),
+        Style(
+            StyleName.TOKYO_NIGHT, "Tokyo Night", "Deep navy with bright city blues.",
+            TOKYO_NIGHT_LIGHT, TOKYO_NIGHT_DARK, "Blue", "Blue",
+            TrueBlack("#0b0b11", "#0e0f17", "#1a1b26", "#33395a"), TOKYO_NIGHT,
+        ),
+        Style(
+            StyleName.CATPPUCCIN, "Catppuccin", "Soft pastels on a deep blue-grey.",
+            CATPPUCCIN_LIGHT, CATPPUCCIN_DARK, "Mauve", "Mauve",
+            TrueBlack("#0a0a12", "#0e0e17", "#1e1e2e", "#3a3c4e"), CATPPUCCIN,
+        ),
+        Style(
+            StyleName.TERMINAL, "Terminal", "Warm inky tones with a cyan accent, low glare.",
+            TERMINAL_LIGHT, TERMINAL_DARK, "Cyan", "Cyan",
+            TrueBlack("#0b0a0a", "#100f0f", "#1c1b1a", "#343331"), FLEXOKI,
+        ),
+        Style(
+            StyleName.HIGH_CONTRAST, "High contrast",
+            "Strong edges and pure colours, for low vision.",
+            HIGH_CONTRAST_LIGHT, HIGH_CONTRAST_DARK, "Blue", "Yellow",
+            TrueBlack("#0f0f0f", "#0a0a0a", "#1f1f1f", "#c0c0c0"),
+        ),
+    )
+}  # fmt: skip
+
+
+def _accent(name: AccentName, label: str, light: tuple[str, ...], dark: tuple[str, ...]) -> Accent:
+    return Accent(name, label, AccentTokens(*light), AccentTokens(*dark))
+
+
+# The named accents, from Catppuccin: Mocha's for dark as they are; Latte's for light,
+# deepened by hand so they read as text and under white on every light style.
+# Each: accent, on_accent, accent_soft, toolbar_bg, toolbar_border.
+ACCENTS: Final[dict[AccentName, Accent]] = {
+    accent.name: accent
+    for accent in (
+        _accent(
+            AccentName.BLUE, "Blue",
+            ("#1a56c4", "#ffffff", "#e3ebfb", "#e6edfb", "#9fb6dc"),
+            ("#89b4fa", "#11111b", "#1f2a40", "#1b2433", "#3d5a80"),
+        ),
+        _accent(
+            AccentName.LAVENDER, "Lavender",
+            ("#4652c8", "#ffffff", "#e7e9fb", "#e8eafb", "#a9b0e6"),
+            ("#b4befe", "#11111b", "#252840", "#1e2235", "#4d5590"),
+        ),
+        _accent(
+            AccentName.MAUVE, "Mauve",
+            ("#7a2fd6", "#ffffff", "#f0e7fb", "#f0e8fb", "#c2a6ea"),
+            ("#cba6f7", "#11111b", "#2b2440", "#221d33", "#5e4a85"),
+        ),
+        _accent(
+            AccentName.PINK, "Pink",
+            ("#a3307f", "#ffffff", "#f9e9f3", "#f9e8f3", "#dba6cb"),
+            ("#f5c2e7", "#11111b", "#35263a", "#2a1f2c", "#7a5574"),
+        ),
+        _accent(
+            AccentName.RED, "Red",
+            ("#b00d32", "#ffffff", "#fae6ea", "#fae7ea", "#e0a3ae"),
+            ("#f38ba8", "#11111b", "#38222c", "#2c1d24", "#80455a"),
+        ),
+        _accent(
+            AccentName.PEACH, "Peach",
+            ("#a34400", "#ffffff", "#fcece0", "#fbebe0", "#e6b28f"),
+            ("#fab387", "#11111b", "#36281c", "#2b2119", "#80583d"),
+        ),
+        _accent(
+            AccentName.YELLOW, "Yellow",
+            ("#805300", "#ffffff", "#f8f0da", "#f8f0dc", "#d9bf80"),
+            ("#f9e2af", "#11111b", "#322d20", "#29261b", "#7a6a42"),
+        ),
+        _accent(
+            AccentName.GREEN, "Green",
+            ("#2a731e", "#ffffff", "#e5f3e0", "#e6f3e2", "#9ccc92"),
+            ("#a6e3a1", "#11111b", "#1e3326", "#1c2a1e", "#4a7a4a"),
+        ),
+        _accent(
+            AccentName.TEAL, "Teal",
+            ("#0b6e73", "#ffffff", "#def2f2", "#e2f2f2", "#8fcccc"),
+            ("#94e2d5", "#11111b", "#1b3331", "#1a2a28", "#417a70"),
+        ),
+    )
+}  # fmt: skip
+
+
+def style_of(name: object) -> Style:
+    """The style called ``name``; Default for one this version does not know."""
+    try:
+        return STYLES[StyleName(str(name))]
+    except ValueError:
+        return STYLES[StyleName.DEFAULT]
+
+
+def resolve(
+    style: StyleName, accent: AccentName, *, light: bool, true_black: bool = False
+) -> ThemeTokens:
+    """The tokens for ``style`` in its light or dark version, with ``accent``, and in the
+    dark version with True black's surfaces if ``true_black``. The same choice always
+    gives the very same object; the style's own accent without True black gives back the
+    style's tokens as they are."""
+    return _resolve(style, accent, light, true_black and not light)
+
+
+@cache
+def _resolve(style: StyleName, accent: AccentName, light: bool, true_black: bool) -> ThemeTokens:
+    chosen = STYLES[style]
+    tokens = chosen.tokens(light=light)
+    if true_black:
+        black = chosen.true_black
+        tokens = replace(
+            tokens,
+            name=f"{tokens.name}+black",
+            window_bg=black.window_bg,
+            surface=TRUE_BLACK_SURFACE,
+            surface_sunken=black.surface_sunken,
+            surface_raised=black.surface_raised,
+            border=black.border,
+        )
+    swap = ACCENTS.get(accent)
+    if swap is None:
+        return tokens
+    colours = swap.tokens(light=light)
+    return replace(
+        tokens,
+        name=f"{tokens.name}+{accent.value}",
+        **{token: getattr(colours, token) for token in ACCENT_TOKENS},
+    )
+
+
+def accent_tokens(tokens: ThemeTokens) -> AccentTokens:
+    """The accent tokens of ``tokens``."""
+    return AccentTokens(*(getattr(tokens, token) for token in ACCENT_TOKENS))
+
+
+def luminance(colour: str) -> float:
+    """The relative luminance of ``#rrggbb`` (WCAG 2)."""
+    channels = (int(colour[i : i + 2], 16) / 255 for i in (1, 3, 5))
+    r, g, b = (c / 12.92 if c <= 0.03928 else ((c + 0.055) / 1.055) ** 2.4 for c in channels)
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b
+
+
+def contrast(a: str, b: str) -> float:
+    """The WCAG contrast ratio of two ``#rrggbb`` colours, 1 to 21."""
+    high, low = sorted((luminance(a), luminance(b)), reverse=True)
+    return (high + 0.05) / (low + 0.05)

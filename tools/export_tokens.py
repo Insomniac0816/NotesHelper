@@ -1,8 +1,9 @@
 """Write ``docs/design/tokens.json``: the app's design data as plain JSON (task 7.4).
 
-It holds the theme tokens per theme, the text size, text colour and highlight names, the
-default shortcuts, the icon names and every setting's key, default and valid values, for
-mockups and a later port that cannot read the Python code.
+It holds the theme tokens per theme (Default's light and dark), every style's tokens with
+its True black surfaces and every accent (task 7.6), the text size, text colour and
+highlight names, the default shortcuts, the icon names and every setting's key, default
+and valid values, for mockups and a later port that cannot read the Python code.
 
 Usage::
 
@@ -35,6 +36,7 @@ from notes_helper.core.settings_defs import (
     Setting,
     Text,
 )
+from notes_helper.core.theme_styles import ACCENTS, STYLES
 from notes_helper.core.theme_tokens import THEMES
 from notes_helper.core.toolbar import COLOURS, HIGHLIGHT_COLOURS, SIZE_SCALE, SIZES
 from notes_helper.ui import icons
@@ -52,6 +54,32 @@ def _themes() -> dict[str, dict[str, object]]:
     return {
         name: {f.name: getattr(tokens, f.name) for f in dataclasses.fields(tokens)}
         for name, tokens in THEMES.items()
+    }
+
+
+def _styles() -> dict[str, dict[str, object]]:
+    return {
+        name.value: {
+            "label": style.label,
+            "description": style.description,
+            "based_on": dataclasses.asdict(style.credit) if style.credit else None,
+            "accent_labels": {"light": style.accent_light, "dark": style.accent_dark},
+            "light": dataclasses.asdict(style.light),
+            "dark": dataclasses.asdict(style.dark),
+            "true_black": dataclasses.asdict(style.true_black),
+        }
+        for name, style in STYLES.items()
+    }
+
+
+def _accents() -> dict[str, dict[str, object]]:
+    return {
+        name.value: {
+            "label": accent.label,
+            "light": dataclasses.asdict(accent.light),
+            "dark": dataclasses.asdict(accent.dark),
+        }
+        for name, accent in ACCENTS.items()
     }
 
 
@@ -104,6 +132,8 @@ def build() -> dict[str, object]:
     """Everything the file holds."""
     return {
         "themes": _themes(),
+        "styles": _styles(),
+        "accents": _accents(),
         "text_sizes": [
             {"name": name, "label": label, "scale": SIZE_SCALE.get(name or "", 1.0)}
             for name, label in SIZES

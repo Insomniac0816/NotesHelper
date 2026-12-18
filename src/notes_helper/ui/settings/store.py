@@ -21,6 +21,7 @@ from typing import Final
 from PySide6.QtCore import QObject, QSettings, Signal
 
 from notes_helper.core.settings_defs import (
+    ACCENT,
     ALL_SETTINGS,
     ANIMATIONS,
     AUTOSAVE,
@@ -73,11 +74,13 @@ from notes_helper.core.settings_defs import (
     SIDEBAR_START,
     SLIDESHOW_SPEEDS,
     STUDY_TYPOS,
+    STYLE,
     SYNC_VIEWS,
     TEXT_SIZE,
     TEXT_SIZE_SETTING,
     THEME,
     TIP_PREFIX,
+    TRUE_BLACK,
     WALLPAPER,
     BlankLength,
     EnumOf,
@@ -304,6 +307,7 @@ class AppSettings(QObject):
 
 
 __all__ = [
+    "ACCENT",
     "ALL_SETTINGS",
     "ANIMATIONS",
     "AUTOSAVE",
@@ -356,11 +360,13 @@ __all__ = [
     "SIDEBAR_START",
     "SLIDESHOW_SPEEDS",
     "STUDY_TYPOS",
+    "STYLE",
     "SYNC_VIEWS",
     "TEXT_SIZE",
     "TEXT_SIZE_SETTING",
     "THEME",
     "TIP_PREFIX",
+    "TRUE_BLACK",
     "WALLPAPER",
     "AppSettings",
     "BlankLength",

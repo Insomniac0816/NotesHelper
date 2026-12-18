@@ -733,8 +733,14 @@ QFrame#settingRow QLabel, QFrame#settingRow #wallpaperControl, QFrame#settingRow
 QFrame#settingRow QWidget#sliderHolder, QFrame#settingRow QWidget#settingTexts,
 QFrame#settingRow QWidget#percentField, QFrame#settingRow QWidget#shortcutRecorder,
 QFrame#settingRow QWidget#changelogPanel, QFrame#settingRow QWidget#versionValue,
-QSlider#wallpaperSlider {
+QFrame#settingRow QFrame#stylePicker, QFrame#settingRow QWidget#accentPicker,
+QFrame#settingRow QFrame#accentGap, QFrame#settingRow QWidget#accentNamePanel,
+QFrame#settingRow QWidget#creditsPanel, QSlider#wallpaperSlider {
     background-color: transparent;
+}
+QLabel#accentName, QLabel#creditText {
+    color: $text_muted;
+    font-size: 13px;
 }
 QFrame#settingRow:disabled QLabel#settingTitle {
     color: $text_muted;

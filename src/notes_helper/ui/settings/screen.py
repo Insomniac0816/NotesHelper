@@ -66,6 +66,15 @@ from PySide6.QtWidgets import (
 )
 
 from notes_helper.core.search import count_text
+from notes_helper.core.theme_styles import (
+    ACCENTS,
+    CREDITS,
+    STYLES,
+    AccentName,
+    Credit,
+    StyleName,
+    style_of,
+)
 from notes_helper.core.versions import MOST_CHOICES, RECENT_DAY_CHOICES
 from notes_helper.db.backup import BackupError, Schedule, backup_file_name, read_manifest
 from notes_helper.db.repository import Repository
@@ -77,6 +86,7 @@ from notes_helper.ui.note_font import PREVIEW_TEXT, installed_families, resolve_
 from notes_helper.ui.overlay import ConfirmPopup, popup_open, show_popup
 from notes_helper.ui.search_field import SearchField
 from notes_helper.ui.settings import store
+from notes_helper.ui.settings.appearance import AccentPicker, StylePicker, name_panel
 from notes_helper.ui.settings.backup import BackupManager, Job, parse_time
 from notes_helper.ui.settings.changelog import CHANGELOG, release_text
 from notes_helper.ui.settings.controls import (
@@ -101,7 +111,7 @@ from notes_helper.ui.settings.wallpaper import (
 )
 from notes_helper.ui.shortcuts import SHORTCUTS, Group, shown_forms
 from notes_helper.ui.theme import current_tokens
-from notes_helper.ui.themed import search_field_icons, set_icon, theme_signal
+from notes_helper.ui.themed import is_light, search_field_icons, set_icon, theme_signal
 
 APP_NAME: Final = "Notes Helper"
 # Where leaving Settings goes (task 5.11), on the close button and the rail's Settings icon.
@@ -115,6 +125,14 @@ ROTATION_TEXT: Final = (
     "Notebooks screen opens; Slideshow changes it while the screen is open."
 )
 SPEED_TEXT: Final = "Time before the next picture."
+STYLE_TEXT: Final = (
+    "Colors for the whole app. Notes keep their text and highlight colors by name, "
+    "so they follow the style."
+)
+ACCENT_TEXT: Final = "Buttons, selection and titles. The first is the style's own."
+TRUE_BLACK_TEXT: Final = "A black page for OLED screens, in the dark version of every style."
+CREDITS_TEXT: Final = "Styles based on open-source color schemes, used under their licenses."
+CREDITS_BUTTON_TEXT: Final = "Credits"
 RESET_TITLE: Final = "Reset every setting?"
 RESET_MESSAGE: Final = (
     "Every setting goes back to how it was when the app was new, and both wallpapers are "
@@ -654,7 +672,7 @@ class SettingsScreen(QWidget):
             theme,
             "palette",
             "Theme",
-            "Choose the app's color scheme. System follows your computer.",
+            "Light or dark version of the style. System follows your computer's day and night.",
             self._segmented(
                 store.THEME,
                 [
@@ -665,6 +683,7 @@ class SettingsScreen(QWidget):
                 "Theme",
             ),
         )
+        self._build_styles(theme)
         note_text = self._section(layout, "Note text")
         self._row(
             note_text,
@@ -688,6 +707,46 @@ class SettingsScreen(QWidget):
             "Animated covers and wallpapers play. Off shows their first frame.",
             self._toggle(store.ANIMATIONS, "Play animations"),
         )
+
+    def _build_styles(self, theme: SettingsSection) -> None:
+        """Task 7.6: Style, Accent and True black, under Theme."""
+        self.style_picker = StylePicker()
+        self.style_picker.picked.connect(
+            lambda value: self._prefs.set(store.STYLE, StyleName(value))
+        )
+        self.style_row = self._row(theme, "palette", "Style", STYLE_TEXT)
+        self.style_row.add_details(self.style_picker)
+        self.style_row.set_details_open(True)
+        self._extra_search[self.style_row] = " ".join(
+            f"{s.label} {s.description} {s.credit.scheme if s.credit else ''}"
+            for s in STYLES.values()
+        )
+        self.controls[store.STYLE.key] = self.style_picker
+        self.accent_picker = AccentPicker()
+        self.accent_picker.picked.connect(
+            lambda value: self._prefs.set(store.ACCENT, AccentName(value))
+        )
+        self.accent_row = self._row(theme, "sparkle", "Accent", ACCENT_TEXT, self.accent_picker)
+        self.accent_row.add_details(name_panel(self.accent_picker.name_label))
+        self.accent_row.set_details_open(True)
+        self._extra_search[self.accent_row] = " ".join(a.label for a in ACCENTS.values())
+        self.controls[store.ACCENT.key] = self.accent_picker
+        self.true_black_row = self._row(
+            theme,
+            "monitor",
+            "True black",
+            TRUE_BLACK_TEXT,
+            self._toggle(store.TRUE_BLACK, "True black"),
+        )
+        self._refreshers.append(self._show_style)
+
+    def _show_style(self) -> None:
+        light = is_light(self._prefs.get(store.THEME).value)
+        style = style_of(self._prefs.get(store.STYLE))
+        self.style_picker.set_light(light)
+        self.style_picker.set_value(style.name)
+        self.accent_picker.set_style(style, light=light)
+        self.accent_picker.set_value(self._prefs.get(store.ACCENT))
 
     def _font_control(self) -> QWidget:
         """The Note font list (task 6.11's setting), with a line in the chosen font that
@@ -1542,6 +1601,41 @@ class SettingsScreen(QWidget):
                 row.add_details(self._changelog_panel())
                 # The changelog is found by the search too; its match opens the panel.
                 self._extra_search[row] = " ".join(release_text(r) for r in CHANGELOG)
+        self._build_credits(about)
+
+    def _build_credits(self, about: SettingsSection) -> None:
+        """Task 7.6: the colour schemes the styles are based on, with their licences."""
+        self.credits_button = QPushButton(CREDITS_BUTTON_TEXT)
+        self.credits_button.setObjectName("changelogButton")  # looks like What's new
+        self.credits_button.setCheckable(True)
+        self.credits_button.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.credits_button.setLayoutDirection(Qt.LayoutDirection.RightToLeft)
+        self.credits_button.setToolTip("The color schemes behind the styles")
+        set_icon(self.credits_button, "chevron_right", "text_muted", 14)
+        self.credits_row = self._row(
+            about, "palette", "Color schemes", CREDITS_TEXT, self.credits_button
+        )
+        panel = QWidget()
+        panel.setObjectName("creditsPanel")
+        column = QVBoxLayout(panel)
+        column.setContentsMargins(0, 0, 0, 0)
+        column.setSpacing(6)
+        lines = [credit_line(credit) for credit in CREDITS]
+        for line in lines:
+            text = QLabel(line)
+            text.setObjectName("creditText")
+            text.setWordWrap(True)
+            text.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
+            column.addWidget(text)
+        self.credits_row.add_details(panel)
+        self._extra_search[self.credits_row] = " ".join(lines)
+
+        def toggled(open_: bool) -> None:
+            self.credits_row.set_details_open(open_)
+            chevron = "chevron_down" if open_ else "chevron_right"
+            set_icon(self.credits_button, chevron, "text_muted", 14)
+
+        self.credits_button.toggled.connect(toggled)
 
     def _version_control(self, value: QLabel) -> QWidget:
         """The version number, then What's new: a button that opens the changelog."""
@@ -1753,6 +1847,8 @@ class SettingsScreen(QWidget):
     def _restyle(self) -> None:
         for row in self._rows:
             row.restyle()
+        if hasattr(self, "style_picker"):  # System may have switched day and night
+            self._show_style()
         if self.matches:  # the highlight colours are the theme's
             self._unmark()
             self._mark()
@@ -1822,3 +1918,11 @@ def _set_property(widget: QWidget, name: str, value: str) -> None:
     widget.setProperty(name, value)
     widget.style().unpolish(widget)
     widget.style().polish(widget)
+
+
+def credit_line(credit: Credit) -> str:
+    """One colour scheme for About: what is used, its licence and its copyright."""
+    return (
+        f"{credit.scheme} ({credit.versions}): {credit.licence} License, "
+        f"{credit.copyright}. {credit.url}"
+    )

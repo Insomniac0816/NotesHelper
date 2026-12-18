@@ -23,10 +23,11 @@ Git history.
 - [ ] 7.3 Display equations and equation pictures.
 - [x] 7.4 Settings and theme out of Qt.
 - [x] 7.5 Home wallpaper rotation.
-- [ ] 7.6 Theme presets.
+- [x] 7.6 Theme presets.
 - [ ] 7.7 Appearance shortcut on Home.
 - [ ] 7.8 Interface animations.
 - [ ] 7.9 Pop-ups, panel colours and guide banner.
+- [ ] 7.19 Import themes.
 - [ ] 7.10 Copy Getting started to my notebooks.
 - [ ] 7.11 Multi-file import.
 - [ ] 7.12 Pin notebook.

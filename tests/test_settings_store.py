@@ -9,6 +9,7 @@ import pytest
 from PySide6.QtCore import QSettings
 
 from import_helpers import LECTURE_REMOVED, lecture_pdf
+from notes_helper.core.theme_styles import AccentName, StyleName
 from notes_helper.db import Repository, connect
 from notes_helper.db.backup import Schedule
 from notes_helper.db.files import NOTES_DIR, STAGING_DIR, delete_note, note_dir, remove_leftovers
@@ -91,6 +92,9 @@ def test_reset_restores_every_setting(tmp_path: Path) -> None:
     prefs = AppSettings(_ini(tmp_path))
     changed = {
         store.THEME: Theme.LIGHT,
+        store.STYLE: StyleName.PAPERMINT,
+        store.ACCENT: AccentName.TEAL,
+        store.TRUE_BLACK: True,
         store.ANIMATIONS: False,
         store.TEXT_SIZE: 22,
         store.NOTE_FONT: "Arial",

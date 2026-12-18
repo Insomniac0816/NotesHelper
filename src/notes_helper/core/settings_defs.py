@@ -13,6 +13,7 @@ from dataclasses import dataclass
 from enum import StrEnum
 from typing import Any, Final
 
+from notes_helper.core.theme_styles import AccentName, StyleName
 from notes_helper.core.versions import MOST_CHOICES, RECENT_DAY_CHOICES, RECENT_DAYS
 
 # Keys and limits the reader also uses (``ui/reader/state.py``).
@@ -206,6 +207,12 @@ _text: Final = Text()
 
 # Appearance
 THEME: Final = Setting("appearance/theme", Theme.DARK, EnumOf(Theme))
+# Task 7.6: the style (a family with a light and a dark version), its accent, and True
+# black for OLED screens (dark versions only). A style or accent this version does not
+# know, from a newer version's backup, reads as the default.
+STYLE: Final = Setting("appearance/style", StyleName.DEFAULT, EnumOf(StyleName))
+ACCENT: Final = Setting("appearance/accent", AccentName.OWN, EnumOf(AccentName))
+TRUE_BLACK: Final = Setting("appearance/true_black", False, _bool)
 ANIMATIONS: Final = Setting("appearance/animations", True, _bool)
 # Reader
 TEXT_SIZE: Final = Setting(
@@ -332,6 +339,9 @@ CLEANUP: Final[tuple[tuple[Setting[bool], tuple[str, ...]], ...]] = (
 
 ALL_SETTINGS: Final[tuple[Setting[Any], ...]] = (
     THEME,
+    STYLE,
+    ACCENT,
+    TRUE_BLACK,
     ANIMATIONS,
     TEXT_SIZE,
     NOTE_FONT,

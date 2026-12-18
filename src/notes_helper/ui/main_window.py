@@ -45,7 +45,11 @@ from notes_helper.ui.settings.screen import (
 from notes_helper.ui.settings.store import AppSettings, Place, Theme
 from notes_helper.ui.settings.wallpaper import WallpaperGallery, WallpaperLayer
 from notes_helper.ui.side_rail import NOTEBOOKS, SETTINGS, SideRail
-from notes_helper.ui.themed import apply_theme, tokens_for
+from notes_helper.ui.theme import ThemeTokens
+from notes_helper.ui.themed import apply_theme, style_window, tokens_for
+
+# Settings that change which theme tokens are used (task 7.6 adds the last three).
+_THEME_KEYS = frozenset({store.THEME.key, store.STYLE.key, store.ACCENT.key, store.TRUE_BLACK.key})
 
 APP_TITLE = "Notes Helper"
 RESTORED_TITLE = "Backup restored"
@@ -157,6 +161,7 @@ class MainWindow(QMainWindow):
                 import_screen.imported.connect(self._on_imported)
         elif notebooks_screen is None:
             self._stack.addWidget(QWidget())
+        style_window(self)  # the theme's sheet sits on the window, not the app (task 7.6)
 
     def _build_library(self, notebooks: NotebooksScreen) -> None:
         rail = SideRail()
@@ -329,17 +334,27 @@ class MainWindow(QMainWindow):
         shortcuts the student recorded."""
         app = QApplication.instance()
         if isinstance(app, QApplication):
-            apply_theme(app, tokens_for(self._prefs.get(store.THEME).value))
+            apply_theme(app, self._theme_tokens())
         set_animations_enabled(self._prefs.get(store.ANIMATIONS))
         self._show_wallpapers()
         shortcuts.set_custom(self._prefs.custom_shortcuts())
 
+    def _theme_tokens(self) -> ThemeTokens:
+        """The tokens the Theme, Style, Accent and True black settings pick now."""
+        prefs = self._prefs
+        return tokens_for(
+            prefs.get(store.THEME).value,
+            prefs.get(store.STYLE),
+            prefs.get(store.ACCENT),
+            true_black=prefs.get(store.TRUE_BLACK),
+        )
+
     @Slot(str)
     def _on_setting(self, key: str) -> None:
-        if key == store.THEME.key:
+        if key in _THEME_KEYS:
             app = QApplication.instance()
             if isinstance(app, QApplication):
-                apply_theme(app, tokens_for(self._prefs.get(store.THEME).value))
+                apply_theme(app, self._theme_tokens())
         elif key == store.ANIMATIONS.key:
             set_animations_enabled(self._prefs.get(store.ANIMATIONS))
         elif key.startswith("wallpaper/"):
@@ -352,7 +367,7 @@ class MainWindow(QMainWindow):
         if self._prefs.get(store.THEME) is Theme.SYSTEM:
             app = QApplication.instance()
             if isinstance(app, QApplication):
-                apply_theme(app, tokens_for(Theme.SYSTEM.value))
+                apply_theme(app, self._theme_tokens())
 
     @Slot()
     def _show_wallpapers(self) -> None:

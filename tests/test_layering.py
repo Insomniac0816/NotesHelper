@@ -33,7 +33,7 @@ def test_no_qt_imports(subpackage: str) -> None:
     assert offenders == []
 
 
-@pytest.mark.parametrize("module", ["settings_defs", "theme_tokens"])
+@pytest.mark.parametrize("module", ["settings_defs", "theme_tokens", "theme_styles"])
 def test_settings_and_tokens_are_free_of_qt(module: str) -> None:
     """Task 7.4: the settings definitions and theme tokens stay in core/, without Qt."""
     path = PACKAGE / "core" / f"{module}.py"

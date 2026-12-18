@@ -1,0 +1,246 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1440" height="900" viewBox="0 0 1440 900" font-family="Segoe UI, Helvetica, Arial, sans-serif">
+  <title>Task 7.6 wireframe: Settings &gt; Appearance &gt; Theme with Style and Accent (Papermint Dark shown)</title>
+  <!-- Task 7.6: theme presets. Settings > Appearance > Theme holds three rows:
+         Theme   Light / Dark / System, as now: picks the version.
+         Style   the family, one list of 8 tiles in two columns. Each tile: a small preview of
+                 the version in use (sidebar with the selected entry, a title in the accent,
+                 note lines, one highlighted line), the name, a one-line description and the
+                 scheme it comes from. Click or Enter applies at once; arrow keys move between
+                 tiles (keyboard equivalent). The selected tile gets the accent outline and a
+                 check. With System, the previews switch with day and night too.
+         Accent  a row of swatches. The first is the style's own accent (Default's blue,
+                 Papermint's mint, ...); the rest are named accents from Catppuccin, each tuned
+                 by hand for Light and Dark. Only accent, on_accent, accent_soft and the edit
+                 bar's tints change. Name in a tooltip and under the row; arrow keys move.
+       Styles: Default and Papermint (ours), Sakura (Rosé Pine), Kanagawa, Tokyo Night,
+       Catppuccin, Terminal (Flexoki), High contrast (ours). High contrast is manual only: the app does not
+       follow the OS high-contrast setting on its own.
+       A style or accent this version does not know (removed, or from a newer backup) falls
+       back to Default and the style's own accent. Reset to defaults: Default style, own accent.
+       True black (off by default) makes surface #000000 in every dark version and does
+       nothing in Light; Reset turns it off. PDF pages stay as drawn, the logo keeps its colours, a wallpaper sits on top of the style.
+       Credits for the adopted schemes go in About > Licences and the installer notices. -->
+  <rect width="1440" height="900" fill="#0f1714"/>
+  <rect width="60" height="900" fill="#17221e"/>
+  <rect x="11" y="18" width="38" height="38" rx="10" fill="#f6e6c3"/>
+  <path d="M22 100l8-7 8 7v9h-16z" fill="none" stroke="#a9bdb3" stroke-width="2" stroke-linejoin="round"/>
+  <circle cx="30" cy="806" r="9" fill="none" stroke="#a9bdb3" stroke-width="2"/>
+  <text x="30" y="811" font-size="12" fill="#a9bdb3" text-anchor="middle">?</text>
+  <rect x="10" y="836" width="40" height="32" rx="16" fill="#1c3a30"/>
+  <circle cx="30" cy="852" r="7" fill="none" stroke="#8ce0c0" stroke-width="2"/>
+  <circle cx="30" cy="852" r="2.5" fill="#8ce0c0"/>
+  <text x="96" y="68" font-size="24" font-weight="600" fill="#e4efe9">Settings</text>
+  <rect x="380" y="36" width="560" height="44" rx="22" fill="none" stroke="#2f4139" stroke-width="1.5"/>
+  <circle cx="408" cy="56" r="7" fill="none" stroke="#a9bdb3" stroke-width="2"/>
+  <line x1="413" y1="61" x2="418" y2="66" stroke="#a9bdb3" stroke-width="2" stroke-linecap="round"/>
+  <text x="430" y="64" font-size="15" fill="#71877c">Search settings</text>
+  <circle cx="1392" cy="58" r="24" fill="#22302a"/>
+  <path d="M1385.5 51.5l13 13M1398.5 51.5l-13 13" stroke="#e4efe9" stroke-width="2" stroke-linecap="round"/>
+  <rect x="80" y="110" width="270" height="766" rx="20" fill="#17221e"/>
+  <text x="100" y="140" font-size="11" font-weight="600" fill="#71877c" letter-spacing="0.8">APP</text>
+  <rect x="92" y="144" width="246" height="34" rx="17" fill="#1c3a30"/>
+  <path d="M100 157l3 3 3-3" stroke="#8ce0c0" stroke-width="1.5" fill="none" stroke-linecap="round"/>
+  <circle cx="122" cy="158" r="7" fill="none" stroke="#8ce0c0" stroke-width="1.6"/>
+  <text x="138" y="166" font-size="14" fill="#8ce0c0" font-weight="600">Appearance</text>
+  <text x="146" y="193" font-size="13.5" fill="#8ce0c0" font-weight="600">Theme</text>
+  <text x="146" y="218" font-size="13.5" fill="#a9bdb3">Note text</text>
+  <text x="146" y="243" font-size="13.5" fill="#a9bdb3">Motion</text>
+  <g stroke="#2f4139" stroke-width="1" fill="none"><line x1="121.5" y1="174" x2="121.5" y2="238"/><line x1="121.5" y1="188" x2="136" y2="188"/><line x1="121.5" y1="213" x2="136" y2="213"/><line x1="121.5" y1="238" x2="136" y2="238"/></g>
+  <path d="M101 261l3 3-3 3" stroke="#a9bdb3" stroke-width="1.5" fill="none" stroke-linecap="round"/>
+  <circle cx="122" cy="264" r="7" fill="none" stroke="#a9bdb3" stroke-width="1.6"/>
+  <text x="138" y="272" font-size="14" fill="#e4efe9">Wallpaper</text>
+  <text x="100" y="309" font-size="11" font-weight="600" fill="#71877c" letter-spacing="0.8">READING</text>
+  <path d="M101 328l3 3-3 3" stroke="#a9bdb3" stroke-width="1.5" fill="none" stroke-linecap="round"/>
+  <circle cx="122" cy="331" r="7" fill="none" stroke="#a9bdb3" stroke-width="1.6"/>
+  <text x="138" y="339" font-size="14" fill="#e4efe9">Reader</text>
+  <text x="100" y="389" font-size="11" font-weight="600" fill="#71877c" letter-spacing="0.8">EDITING</text>
+  <path d="M101 408l3 3-3 3" stroke="#a9bdb3" stroke-width="1.5" fill="none" stroke-linecap="round"/>
+  <circle cx="122" cy="411" r="7" fill="none" stroke="#a9bdb3" stroke-width="1.6"/>
+  <text x="138" y="419" font-size="14" fill="#e4efe9">Editor</text>
+  <text x="100" y="469" font-size="11" font-weight="600" fill="#71877c" letter-spacing="0.8">LIBRARY</text>
+  <path d="M101 488l3 3-3 3" stroke="#a9bdb3" stroke-width="1.5" fill="none" stroke-linecap="round"/>
+  <circle cx="122" cy="491" r="7" fill="none" stroke="#a9bdb3" stroke-width="1.6"/>
+  <text x="138" y="499" font-size="14" fill="#e4efe9">Library</text>
+  <text x="100" y="549" font-size="11" font-weight="600" fill="#71877c" letter-spacing="0.8">OTHER</text>
+  <path d="M101 568l3 3-3 3" stroke="#a9bdb3" stroke-width="1.5" fill="none" stroke-linecap="round"/>
+  <circle cx="122" cy="571" r="7" fill="none" stroke="#a9bdb3" stroke-width="1.6"/>
+  <text x="138" y="579" font-size="14" fill="#e4efe9">Storage</text>
+  <line x1="96" y1="812" x2="334" y2="812" stroke="#2f4139"/>
+  <circle cx="112" cy="842" r="7" fill="none" stroke="#f2b8b5" stroke-width="2"/>
+  <text x="128" y="847" font-size="14" fill="#f2b8b5">Reset to defaults</text>
+  <text x="392" y="134" font-size="13" fill="#71877c">APP</text>
+  <text x="392" y="172" font-size="26" font-weight="700" fill="#e4efe9">Appearance</text>
+  <text x="392" y="214" font-size="20" font-weight="600" fill="#e4efe9">Theme</text>
+  <rect x="376" y="230" width="1032" height="72" rx="20" fill="#17221e"/>
+  <circle cx="406" cy="266" r="8" fill="none" stroke="#a9bdb3" stroke-width="1.6"/>
+  <text x="436" y="262" font-size="16" fill="#e4efe9">Theme</text>
+  <text x="436" y="286" font-size="13" fill="#a9bdb3">Light or dark version of the style. System follows your computer's day and night.</text>
+  <rect x="1088" y="249" width="296" height="34" rx="17" fill="none" stroke="#2f4139"/>
+  <rect x="1188" y="251" width="96" height="30" rx="15" fill="#1c3a30"/>
+  <text x="1137" y="271" font-size="13" fill="#e4efe9" text-anchor="middle">Light</text>
+  <text x="1236" y="271" font-size="13" fill="#8ce0c0" text-anchor="middle">Dark</text>
+  <text x="1334" y="271" font-size="13" fill="#e4efe9" text-anchor="middle">System</text>
+  <rect x="376" y="310" width="1032" height="392" rx="20" fill="#17221e"/>
+  <circle cx="406" cy="346" r="8" fill="none" stroke="#a9bdb3" stroke-width="1.6"/>
+  <text x="436" y="342" font-size="16" fill="#e4efe9">Style</text>
+  <text x="436" y="366" font-size="13" fill="#a9bdb3">Colours for the whole app. Notes keep their text and highlight colours by name, so they follow the style.</text>
+  <!-- Default -->
+  <rect x="400" y="384" width="488" height="68" rx="14" fill="#0f1714" stroke="#2f4139"/>
+    <rect x="408" y="390" width="132" height="56" rx="8" fill="#131618" stroke="#00000033"/>
+    <rect x="408" y="390" width="36" height="56" rx="8" fill="#1e2328"/>
+    <rect x="436" y="390" width="8" height="56" fill="#1e2328"/>
+    <rect x="413" y="399" width="26" height="8" rx="4" fill="#1f3043"/>
+    <circle cx="418" cy="403" r="2" fill="#a8c7fa"/>
+    <rect x="415" y="414" width="20" height="3" rx="1.5" fill="#bac1cb"/>
+    <rect x="415" y="422" width="16" height="3" rx="1.5" fill="#bac1cb"/>
+    <rect x="452" y="399" width="46" height="5" rx="2.5" fill="#a8c7fa"/>
+    <rect x="452" y="411" width="78" height="3.5" rx="1.75" fill="#e8eaed"/>
+    <rect x="450" y="419" width="70" height="9" rx="2" fill="#6b5a12"/>
+    <rect x="452" y="422" width="62" height="3.5" rx="1.75" fill="#e8eaed"/>
+    <rect x="452" y="433" width="54" height="3.5" rx="1.75" fill="#bac1cb"/>
+  <text x="556" y="410" font-size="15" font-weight="600" fill="#e4efe9">Default</text>
+  <text x="556" y="430" font-size="12.5" fill="#a9bdb3">The Notes Helper look: cool greys and a blue accent.</text>
+  <!-- Papermint -->
+  <rect x="896" y="384" width="488" height="68" rx="14" fill="#1c3a30" stroke="#8ce0c0" stroke-width="2"/>
+    <rect x="904" y="390" width="132" height="56" rx="8" fill="#0f1714" stroke="#00000033"/>
+    <rect x="904" y="390" width="36" height="56" rx="8" fill="#17221e"/>
+    <rect x="932" y="390" width="8" height="56" fill="#17221e"/>
+    <rect x="909" y="399" width="26" height="8" rx="4" fill="#1c3a30"/>
+    <circle cx="914" cy="403" r="2" fill="#8ce0c0"/>
+    <rect x="911" y="414" width="20" height="3" rx="1.5" fill="#a9bdb3"/>
+    <rect x="911" y="422" width="16" height="3" rx="1.5" fill="#a9bdb3"/>
+    <rect x="948" y="399" width="46" height="5" rx="2.5" fill="#8ce0c0"/>
+    <rect x="948" y="411" width="78" height="3.5" rx="1.75" fill="#e4efe9"/>
+    <rect x="946" y="419" width="70" height="9" rx="2" fill="#2f5f4a"/>
+    <rect x="948" y="422" width="62" height="3.5" rx="1.75" fill="#e4efe9"/>
+    <rect x="948" y="433" width="54" height="3.5" rx="1.75" fill="#a9bdb3"/>
+  <text x="1052" y="410" font-size="15" font-weight="600" fill="#8ce0c0">Papermint</text>
+  <text x="1052" y="430" font-size="12.5" fill="#a9bdb3">Fresh paper and mint green, calm on the eyes.</text>
+  <circle cx="1358" cy="406" r="11" fill="#8ce0c0"/>
+  <path d="M1352 406l4 4 8-8" stroke="#0b2a1f" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+  <!-- Sakura -->
+  <rect x="400" y="460" width="488" height="68" rx="14" fill="#0f1714" stroke="#2f4139"/>
+    <rect x="408" y="466" width="132" height="56" rx="8" fill="#191724" stroke="#00000033"/>
+    <rect x="408" y="466" width="36" height="56" rx="8" fill="#1f1d2e"/>
+    <rect x="436" y="466" width="8" height="56" fill="#1f1d2e"/>
+    <rect x="413" y="475" width="26" height="8" rx="4" fill="#26233a"/>
+    <circle cx="418" cy="479" r="2" fill="#ebbcba"/>
+    <rect x="415" y="490" width="20" height="3" rx="1.5" fill="#908caa"/>
+    <rect x="415" y="498" width="16" height="3" rx="1.5" fill="#908caa"/>
+    <rect x="452" y="475" width="46" height="5" rx="2.5" fill="#ebbcba"/>
+    <rect x="452" y="487" width="78" height="3.5" rx="1.75" fill="#e0def4"/>
+    <rect x="450" y="495" width="70" height="9" rx="2" fill="#5a3f2c"/>
+    <rect x="452" y="498" width="62" height="3.5" rx="1.75" fill="#e0def4"/>
+    <rect x="452" y="509" width="54" height="3.5" rx="1.75" fill="#908caa"/>
+  <text x="556" y="486" font-size="15" font-weight="600" fill="#e4efe9">Sakura</text>
+  <text x="556" y="506" font-size="12.5" fill="#a9bdb3">Soft rose and muted violet.</text>
+  <text x="556" y="522" font-size="11" fill="#71877c">Based on Rosé Pine</text>
+  <!-- Kanagawa -->
+  <rect x="896" y="460" width="488" height="68" rx="14" fill="#0f1714" stroke="#2f4139"/>
+    <rect x="904" y="466" width="132" height="56" rx="8" fill="#16161d" stroke="#00000033"/>
+    <rect x="904" y="466" width="36" height="56" rx="8" fill="#1f1f28"/>
+    <rect x="932" y="466" width="8" height="56" fill="#1f1f28"/>
+    <rect x="909" y="475" width="26" height="8" rx="4" fill="#2d4f67"/>
+    <circle cx="914" cy="479" r="2" fill="#7e9cd8"/>
+    <rect x="911" y="490" width="20" height="3" rx="1.5" fill="#a6a69c"/>
+    <rect x="911" y="498" width="16" height="3" rx="1.5" fill="#a6a69c"/>
+    <rect x="948" y="475" width="46" height="5" rx="2.5" fill="#7e9cd8"/>
+    <rect x="948" y="487" width="78" height="3.5" rx="1.75" fill="#dcd7ba"/>
+    <rect x="946" y="495" width="70" height="9" rx="2" fill="#49443c"/>
+    <rect x="948" y="498" width="62" height="3.5" rx="1.75" fill="#dcd7ba"/>
+    <rect x="948" y="509" width="54" height="3.5" rx="1.75" fill="#a6a69c"/>
+  <text x="1052" y="486" font-size="15" font-weight="600" fill="#e4efe9">Kanagawa</text>
+  <text x="1052" y="506" font-size="12.5" fill="#a9bdb3">Ink, faded paper and wave blues.</text>
+  <text x="1052" y="522" font-size="11" fill="#71877c">Based on Kanagawa</text>
+  <!-- Tokyo Night -->
+  <rect x="400" y="536" width="488" height="68" rx="14" fill="#0f1714" stroke="#2f4139"/>
+    <rect x="408" y="542" width="132" height="56" rx="8" fill="#16161e" stroke="#00000033"/>
+    <rect x="408" y="542" width="36" height="56" rx="8" fill="#1a1b26"/>
+    <rect x="436" y="542" width="8" height="56" fill="#1a1b26"/>
+    <rect x="413" y="551" width="26" height="8" rx="4" fill="#292e42"/>
+    <circle cx="418" cy="555" r="2" fill="#7aa2f7"/>
+    <rect x="415" y="566" width="20" height="3" rx="1.5" fill="#9aa5ce"/>
+    <rect x="415" y="574" width="16" height="3" rx="1.5" fill="#9aa5ce"/>
+    <rect x="452" y="551" width="46" height="5" rx="2.5" fill="#7aa2f7"/>
+    <rect x="452" y="563" width="78" height="3.5" rx="1.75" fill="#c0caf5"/>
+    <rect x="450" y="571" width="70" height="9" rx="2" fill="#4b3d1f"/>
+    <rect x="452" y="574" width="62" height="3.5" rx="1.75" fill="#c0caf5"/>
+    <rect x="452" y="585" width="54" height="3.5" rx="1.75" fill="#9aa5ce"/>
+  <text x="556" y="562" font-size="15" font-weight="600" fill="#e4efe9">Tokyo Night</text>
+  <text x="556" y="582" font-size="12.5" fill="#a9bdb3">Deep navy with bright city blues.</text>
+  <text x="556" y="598" font-size="11" fill="#71877c">Based on Tokyo Night</text>
+  <!-- Catppuccin -->
+  <rect x="896" y="536" width="488" height="68" rx="14" fill="#0f1714" stroke="#2f4139"/>
+    <rect x="904" y="542" width="132" height="56" rx="8" fill="#11111b" stroke="#00000033"/>
+    <rect x="904" y="542" width="36" height="56" rx="8" fill="#1e1e2e"/>
+    <rect x="932" y="542" width="8" height="56" fill="#1e1e2e"/>
+    <rect x="909" y="551" width="26" height="8" rx="4" fill="#313244"/>
+    <circle cx="914" cy="555" r="2" fill="#cba6f7"/>
+    <rect x="911" y="566" width="20" height="3" rx="1.5" fill="#a6adc8"/>
+    <rect x="911" y="574" width="16" height="3" rx="1.5" fill="#a6adc8"/>
+    <rect x="948" y="551" width="46" height="5" rx="2.5" fill="#cba6f7"/>
+    <rect x="948" y="563" width="78" height="3.5" rx="1.75" fill="#cdd6f4"/>
+    <rect x="946" y="571" width="70" height="9" rx="2" fill="#5a4a2a"/>
+    <rect x="948" y="574" width="62" height="3.5" rx="1.75" fill="#cdd6f4"/>
+    <rect x="948" y="585" width="54" height="3.5" rx="1.75" fill="#a6adc8"/>
+  <text x="1052" y="562" font-size="15" font-weight="600" fill="#e4efe9">Catppuccin</text>
+  <text x="1052" y="582" font-size="12.5" fill="#a9bdb3">Soft pastels on a deep blue-grey.</text>
+  <text x="1052" y="598" font-size="11" fill="#71877c">Based on Catppuccin</text>
+  <!-- Terminal -->
+  <rect x="400" y="612" width="488" height="68" rx="14" fill="#0f1714" stroke="#2f4139"/>
+    <rect x="408" y="618" width="132" height="56" rx="8" fill="#100f0f" stroke="#00000033"/>
+    <rect x="408" y="618" width="36" height="56" rx="8" fill="#1c1b1a"/>
+    <rect x="436" y="618" width="8" height="56" fill="#1c1b1a"/>
+    <rect x="413" y="627" width="26" height="8" rx="4" fill="#282726"/>
+    <circle cx="418" cy="631" r="2" fill="#3aa99f"/>
+    <rect x="415" y="642" width="20" height="3" rx="1.5" fill="#878580"/>
+    <rect x="415" y="650" width="16" height="3" rx="1.5" fill="#878580"/>
+    <rect x="452" y="627" width="46" height="5" rx="2.5" fill="#3aa99f"/>
+    <rect x="452" y="639" width="78" height="3.5" rx="1.75" fill="#cecdc3"/>
+    <rect x="450" y="647" width="70" height="9" rx="2" fill="#4d3a0b"/>
+    <rect x="452" y="650" width="62" height="3.5" rx="1.75" fill="#cecdc3"/>
+    <rect x="452" y="661" width="54" height="3.5" rx="1.75" fill="#878580"/>
+  <text x="556" y="638" font-size="15" font-weight="600" fill="#e4efe9">Terminal</text>
+  <text x="556" y="658" font-size="12.5" fill="#a9bdb3">Warm inky tones with a cyan accent, low glare.</text>
+  <text x="556" y="674" font-size="11" fill="#71877c">Based on Flexoki</text>
+  <!-- High contrast -->
+  <rect x="896" y="612" width="488" height="68" rx="14" fill="#0f1714" stroke="#2f4139"/>
+    <rect x="904" y="618" width="132" height="56" rx="8" fill="#000000" stroke="#00000033"/>
+    <rect x="904" y="618" width="36" height="56" rx="8" fill="#0b0b0b"/>
+    <rect x="932" y="618" width="8" height="56" fill="#0b0b0b"/>
+    <rect x="909" y="627" width="26" height="8" rx="4" fill="#2b2b2b"/>
+    <circle cx="914" cy="631" r="2" fill="#ffd400"/>
+    <rect x="911" y="642" width="20" height="3" rx="1.5" fill="#e0e0e0"/>
+    <rect x="911" y="650" width="16" height="3" rx="1.5" fill="#e0e0e0"/>
+    <rect x="948" y="627" width="46" height="5" rx="2.5" fill="#ffd400"/>
+    <rect x="948" y="639" width="78" height="3.5" rx="1.75" fill="#ffffff"/>
+    <rect x="946" y="647" width="70" height="9" rx="2" fill="#5c4b00"/>
+    <rect x="948" y="650" width="62" height="3.5" rx="1.75" fill="#ffffff"/>
+    <rect x="948" y="661" width="54" height="3.5" rx="1.75" fill="#e0e0e0"/>
+  <text x="1052" y="638" font-size="15" font-weight="600" fill="#e4efe9">High contrast</text>
+  <text x="1052" y="658" font-size="12.5" fill="#a9bdb3">Strong edges and pure colours, for low vision.</text>
+  <rect x="376" y="710" width="1032" height="104" rx="20" fill="#17221e"/>
+  <circle cx="406" cy="746" r="8" fill="none" stroke="#a9bdb3" stroke-width="1.6"/>
+  <text x="436" y="742" font-size="16" fill="#e4efe9">Accent</text>
+  <text x="436" y="766" font-size="13" fill="#a9bdb3">Buttons, selection and titles. The first swatch is the style's own.</text>
+  <text x="436" y="796" font-size="12.5" fill="#71877c">Mint (Papermint's own)</text>
+  <circle cx="1008" cy="760" r="14" fill="#8ce0c0"><title>own</title></circle>
+  <circle cx="1008" cy="760" r="19" fill="none" stroke="#e4efe9" stroke-width="2"/>
+  <path d="M1002 760l4 4 8-8" stroke="#0b2a1f" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+  <circle cx="1054" cy="760" r="14" fill="#89b4fa"><title>Blue</title></circle>
+  <circle cx="1094" cy="760" r="14" fill="#b4befe"><title>Lavender</title></circle>
+  <circle cx="1134" cy="760" r="14" fill="#cba6f7"><title>Mauve</title></circle>
+  <circle cx="1174" cy="760" r="14" fill="#f5c2e7"><title>Pink</title></circle>
+  <circle cx="1214" cy="760" r="14" fill="#f38ba8"><title>Red</title></circle>
+  <circle cx="1254" cy="760" r="14" fill="#fab387"><title>Peach</title></circle>
+  <circle cx="1294" cy="760" r="14" fill="#f9e2af"><title>Yellow</title></circle>
+  <circle cx="1334" cy="760" r="14" fill="#a6e3a1"><title>Green</title></circle>
+  <circle cx="1374" cy="760" r="14" fill="#94e2d5"><title>Teal</title></circle>
+  <line x1="1031" y1="744" x2="1031" y2="776" stroke="#2f4139"/>
+  <rect x="376" y="822" width="1032" height="72" rx="20" fill="#17221e"/>
+  <circle cx="406" cy="858" r="8" fill="none" stroke="#a9bdb3" stroke-width="1.6"/>
+  <text x="436" y="854" font-size="16" fill="#e4efe9">True black</text>
+  <text x="436" y="878" font-size="13" fill="#a9bdb3">A black page for OLED screens, in the dark version of every style.</text>
+  <rect x="1336" y="845" width="48" height="26" rx="13" fill="#22302a" stroke="#2f4139"/>
+  <circle cx="1349" cy="858" r="9" fill="#a9bdb3"/>
+</svg>

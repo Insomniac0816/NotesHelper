@@ -59,6 +59,45 @@ Microsoft Visual C++ runtime (Windows only)
 Redistributable, which Microsoft allows to be distributed with applications.
 
 
+Colour schemes
+--------------
+Some of the app's styles (Settings > Appearance > Style) use colours from these schemes,
+mapped to the app's colours by hand and adjusted where text needed more contrast. Each is
+used under the MIT License, below.
+
+- Rosé Pine (Main and Dawn), for the Sakura style. Copyright (c) mvllow.
+  https://github.com/rose-pine/rose-pine-palette
+- Kanagawa (Wave and Lotus), for the Kanagawa style. Copyright (c) 2021 Tommaso Laurenzi.
+  https://github.com/rebelot/kanagawa.nvim
+- Tokyo Night (Tokyo Night and Tokyo Night Light, the VS Code theme), for the Tokyo Night
+  style. Copyright (c) 2018-present Enkia.
+  https://github.com/tokyo-night/tokyo-night-vscode-theme
+- Catppuccin (Mocha and Latte), for the Catppuccin style and the named accents.
+  Copyright (c) 2021 Catppuccin. https://github.com/catppuccin/palette
+- Flexoki (Dark and Light), for the Terminal style. Copyright (c) 2023 Steph Ango.
+  https://github.com/kepano/flexoki
+
+The MIT License, as it applies to each scheme above with its copyright line:
+
+    Permission is hereby granted, free of charge, to any person obtaining a copy
+    of this software and associated documentation files (the "Software"), to deal
+    in the Software without restriction, including without limitation the rights
+    to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+    copies of the Software, and to permit persons to whom the Software is
+    furnished to do so, subject to the following conditions:
+
+    The above copyright notice and this permission notice shall be included in all
+    copies or substantial portions of the Software.
+
+    THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+    IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+    FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+    AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+    LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+    OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+    SOFTWARE.
+
+
 Notes Helper
 ------------
 Notes Helper itself: Copyright (c) 2026 Insomniac0816. MIT License, in the `LICENSE` file of

@@ -8,6 +8,7 @@ from pathlib import Path
 from types import ModuleType
 
 from notes_helper.core.settings_defs import ALL_SETTINGS
+from notes_helper.core.theme_styles import ACCENTS, STYLES
 from notes_helper.core.theme_tokens import THEMES
 from notes_helper.ui.shortcuts import SHORTCUTS
 
@@ -37,6 +38,17 @@ def test_tokens_json_holds_everything() -> None:
     data = json.loads((ROOT / "docs" / "design" / "tokens.json").read_text(encoding="utf-8"))
     assert set(data["themes"]) == set(THEMES)
     assert data["themes"]["dark"]["window_bg"] == THEMES["dark"].window_bg
+    assert list(data["styles"]) == [name.value for name in STYLES]
+    papermint = data["styles"]["papermint"]
+    assert papermint["light"]["accent"] == "#1e7b1e"
+    assert papermint["based_on"] is None and data["styles"]["sakura"]["based_on"]["licence"]
+    assert set(papermint["true_black"]) == {
+        "window_bg",
+        "surface_sunken",
+        "surface_raised",
+        "border",
+    }
+    assert list(data["accents"]) == [name.value for name in ACCENTS]
     assert [s["name"] for s in data["shortcuts"]] == [s.name for s in SHORTCUTS]
     keys = {row["key"] for row in data["settings"]}
     assert {setting.key for setting in ALL_SETTINGS} <= keys
