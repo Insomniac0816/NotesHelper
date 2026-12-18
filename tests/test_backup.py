@@ -22,6 +22,7 @@ from notes_helper.db.backup import (
     MANIFEST,
     MOVED_ASIDE,
     NOT_A_BACKUP,
+    PLAIN_FORMAT,
     READY,
     SETTINGS,
     STAGING,
@@ -139,7 +140,7 @@ def test_a_backup_holds_the_whole_library(tmp_path: Path) -> None:
     assert {n for n in names if n.startswith("notes/")} == {
         f"notes/{p}" for p in ("1/source.pdf", "1/images/fig.png")
     }
-    assert manifest.format == FORMAT_VERSION and manifest.schema == len(MIGRATIONS)
+    assert manifest.format == PLAIN_FORMAT and manifest.schema == len(MIGRATIONS)  # no themes
     assert manifest.app_version == "1.2.3" and manifest.created_at.endswith("Z")
     assert read_manifest(made) == manifest
     assert not list(tmp_path.glob("*.part"))

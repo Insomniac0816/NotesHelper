@@ -1,0 +1,35 @@
+// Harbour Light: a sample VS Code colour theme written for Notes Helper's tests (task 7.19).
+// MIT License, as the rest of this repository. Only a light version, with comments,
+// trailing commas, short and alpha colours, as real VS Code themes have.
+{
+  "$schema": "vscode://schemas/color-theme",
+  "name": "Harbour Light",
+  "type": "light",
+  "author": "Notes Helper sample",
+  "license": "MIT",
+  "colors": {
+    "editor.background": "#fbfaf7",
+    "editor.foreground": "#2b3440",
+    "sideBar.background": "#eef0f2",
+    "input.background": "#f3f4f6",
+    "editorWidget.background": "#e6e9ed",
+    "panel.border": "#d0d5db",
+    "descriptionForeground": "#9aa3ad", /* too faint: the import must darken it */
+    "textLink.foreground": "#3b8fd9",   // a little too light for text on the page
+    "list.activeSelectionBackground": "#3b8fd933",
+    "editor.findMatchHighlightBackground": "#f2c94c66",
+    "editor.findMatchBackground": "#f2c94c",
+    "errorForeground": "#d64545",
+    "editorGutter.modifiedBackground": "#2f9e6e",
+    "terminal.ansiRed": "#c62f2f",
+    "terminal.ansiGreen": "#2b8a3e",
+    "terminal.ansiYellow": "#b08800",
+    "terminal.ansiBlue": "#1f6fc4",
+    "terminal.ansiMagenta": "#b43f9a",
+    "editorWarning.foreground": "#d9822b",
+    "window.activeBorder": "#00000000",
+  },
+  "tokenColors": [
+    { "scope": "comment", "settings": { "foreground": "#8a96a3", "fontStyle": "italic" } },
+  ],
+}

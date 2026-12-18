@@ -107,6 +107,7 @@ def test_the_notebook_covers_every_topic() -> None:
         "Original PDF",
         "Version history",
         "Export and backup",
+        "Themes",  # task 7.19
     ]
     for note in guide_notes(_keys, _caps):
         assert note.nodes, note.title  # never an empty (new) note

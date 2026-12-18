@@ -37,9 +37,10 @@ from notes_helper.core.settings_defs import (
     IntIn,
     IntOf,
     Setting,
+    StyleKey,
     Text,
 )
-from notes_helper.core.theme_styles import ACCENTS, STYLES
+from notes_helper.core.theme_styles import ACCENTS, IMPORTED_NAME, STYLES, StyleName
 from notes_helper.core.theme_tokens import THEMES
 from notes_helper.core.toolbar import COLOURS, HIGHLIGHT_COLOURS, SIZE_SCALE, SIZES
 from notes_helper.ui import icons
@@ -112,6 +113,12 @@ def _settings() -> list[dict[str, object]]:
             row |= {"type": "int", "choices": list(parse.choices)}
         elif isinstance(parse, EnumOf):
             row |= {"type": "choice", "choices": [member.value for member in parse.kind]}
+        elif isinstance(parse, StyleKey):  # task 7.19: or an imported style's name
+            row |= {
+                "type": "choice",
+                "choices": [member.value for member in StyleName],
+                "or_imported": IMPORTED_NAME.pattern,
+            }
         else:  # a new kind of reader: teach this script to describe it
             raise TypeError(f"{setting.key}: cannot describe {parse!r}")
         row["reset_to_default"] = setting.key in reset

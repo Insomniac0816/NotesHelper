@@ -39,6 +39,13 @@ their own licences. pdfium-binaries: Copyright Benoit Blanchon, MIT.
 All texts are in the `pypdfium2/licenses` folder.
 
 
+PyYAML
+------
+PyYAML reads base16 and base24 colour schemes for Import theme (Settings > Appearance > Style).
+Copyright (c) 2017-2021 Ingy döt Net, Copyright (c) 2006-2016 Kirill Simonov. MIT License; the
+text is in the `pyyaml` folder.
+
+
 Python
 ------
 Python 3.12, Copyright (c) Python Software Foundation. PSF License Agreement, in

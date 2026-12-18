@@ -8,7 +8,10 @@ A backup is one zip holding:
   the app keeps working;
 - ``settings.ini``: the student's settings;
 - ``notes/`` (each note's kept PDF and pictures), ``covers/`` and ``wallpapers/`` (the
-  two galleries).
+  two galleries), and ``themes/`` (imported styles, task 7.19).
+
+A backup with imported styles is format 2, so an app from before them, which would not
+know the ``themes/`` folder, says it is from a newer version; one without stays format 1.
 
 A zip from a newer app (a newer format or schema) is refused; an older one is brought up
 to date by the migrations when it is opened.
@@ -46,14 +49,15 @@ from typing import Final
 
 from notes_helper.core.settings_defs import Schedule as Schedule  # task 7.4
 from notes_helper.db.connection import BUSY_TIMEOUT_SECONDS, connect
-from notes_helper.db.files import COVERS_DIR, NOTES_DIR, WALLPAPERS_DIR
+from notes_helper.db.files import COVERS_DIR, NOTES_DIR, THEMES_DIR, WALLPAPERS_DIR
 from notes_helper.db.migrations import MIGRATIONS, SchemaTooNewError
 
-FORMAT_VERSION: Final = 1
+FORMAT_VERSION: Final = 2  # 2: themes/ (task 7.19)
+PLAIN_FORMAT: Final = 1  # a backup without imported styles
 MANIFEST: Final = "manifest.json"
 DATABASE: Final = "library.db"
 SETTINGS: Final = "settings.ini"
-FOLDERS: Final = (NOTES_DIR, COVERS_DIR, WALLPAPERS_DIR)
+FOLDERS: Final = (NOTES_DIR, COVERS_DIR, WALLPAPERS_DIR, THEMES_DIR)
 # Everything a restore replaces, in the data folder. The -wal and -shm files belong to the
 # database: an old one left beside a new database would corrupt it.
 LIBRARY_ITEMS: Final = (DATABASE, f"{DATABASE}-wal", f"{DATABASE}-shm", SETTINGS, *FOLDERS)
@@ -186,7 +190,9 @@ def create_backup(
             db_copy = Path(temp) / DATABASE
             schema = snapshot_database(library_dir / DATABASE, db_copy)
             stamp = (now or datetime.now(UTC)).astimezone(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
-            manifest = Manifest(FORMAT_VERSION, schema, app_version, stamp)
+            themes = any(name.startswith(f"{THEMES_DIR}/") for _path, name in files)
+            fmt = FORMAT_VERSION if themes else PLAIN_FORMAT
+            manifest = Manifest(fmt, schema, app_version, stamp)
             with zipfile.ZipFile(partial, "w", zipfile.ZIP_DEFLATED) as archive:
                 archive.writestr(MANIFEST, manifest.to_json())
                 archive.write(db_copy, DATABASE)

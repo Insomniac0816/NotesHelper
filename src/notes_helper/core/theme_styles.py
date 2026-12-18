@@ -17,14 +17,21 @@ stronger, so cards and pop-ups still show. Tuned by hand per style. Light is unc
 
 Notes store text and highlight colours by name (``note_blue``, ``highlight_yellow``), so a
 style recolours every note without a migration.
+
+Task 7.19 adds imported styles (``core.theme_import`` reads the files): they sit in a
+registry next to ``STYLES`` (``set_imported_styles``), named ``imported-<slug>``, and
+``style_of`` and ``resolve`` find them too. ``make_readable`` moves the colours of a set
+that fails the contrast check by the smallest step that passes.
 """
 
 from __future__ import annotations
 
+import re
+from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass, fields, replace
 from enum import StrEnum
 from functools import cache
-from typing import Final
+from typing import Any, Final
 
 from notes_helper.core.marks import HIGHLIGHTS
 from notes_helper.core.theme_tokens import DARK, LIGHT, ThemeTokens
@@ -93,8 +100,25 @@ class Credit:
 
 
 @dataclass(frozen=True, slots=True)
+class Source:
+    """Where an imported style came from (task 7.19), shown on its tile."""
+
+    file_name: str
+    author: str = ""
+    licence: str = ""
+
+    def credit_line(self) -> str:
+        parts = [f"From {self.file_name}"]
+        if self.author:
+            parts.append(f"by {self.author}")
+        if self.licence:
+            parts.append(self.licence)
+        return " · ".join(parts)
+
+
+@dataclass(frozen=True, slots=True)
 class Style:
-    name: StyleName
+    name: str  # a ``StyleName``, or ``imported-<slug>`` for an imported style
     label: str
     description: str
     light: ThemeTokens
@@ -103,6 +127,11 @@ class Style:
     accent_dark: str
     true_black: TrueBlack
     credit: Credit | None = None  # None: ours
+    source: Source | None = None  # task 7.19: an imported style's file
+
+    @property
+    def imported(self) -> bool:
+        return self.source is not None
 
     def tokens(self, *, light: bool) -> ThemeTokens:
         return self.light if light else self.dark
@@ -641,7 +670,7 @@ HIGH_CONTRAST_LIGHT: Final = ThemeTokens(
 )
 
 STYLES: Final[dict[StyleName, Style]] = {
-    style.name: style
+    StyleName(style.name): style
     for style in (
         Style(
             StyleName.DEFAULT, "Default", "The Notes Helper look: cool greys and a blue accent.",
@@ -747,27 +776,62 @@ ACCENTS: Final[dict[AccentName, Accent]] = {
 }  # fmt: skip
 
 
+# Task 7.19: imported styles, by name, in the order they were imported.
+IMPORTED_NAME: Final = re.compile(r"imported-[a-z0-9]+(?:-[a-z0-9]+)*")
+_imported: dict[str, Style] = {}
+
+
+def set_imported_styles(styles: Iterable[Style]) -> None:
+    """Make ``styles`` the imported styles that ``style_of`` and ``resolve`` know."""
+    _imported.clear()
+    for style in styles:
+        _imported[style.name] = style
+
+
+def imported_styles() -> tuple[Style, ...]:
+    return tuple(_imported.values())
+
+
+def all_styles() -> tuple[Style, ...]:
+    """The built-in styles, then the imported ones."""
+    return (*STYLES.values(), *_imported.values())
+
+
+def is_style_name(value: str) -> bool:
+    """Whether ``value`` can name a style: a built-in one, or an imported one's name."""
+    return value in {s.value for s in StyleName} or bool(IMPORTED_NAME.fullmatch(value))
+
+
 def style_of(name: object) -> Style:
-    """The style called ``name``; Default for one this version does not know."""
+    """The style called ``name``; Default for one this version does not know, or an
+    imported one that is no longer there."""
     try:
         return STYLES[StyleName(str(name))]
     except ValueError:
-        return STYLES[StyleName.DEFAULT]
+        return _imported.get(str(name), STYLES[StyleName.DEFAULT])
 
 
 def resolve(
-    style: StyleName, accent: AccentName, *, light: bool, true_black: bool = False
+    style: str, accent: AccentName, *, light: bool, true_black: bool = False
 ) -> ThemeTokens:
     """The tokens for ``style`` in its light or dark version, with ``accent``, and in the
     dark version with True black's surfaces if ``true_black``. The same choice always
     gives the very same object; the style's own accent without True black gives back the
-    style's tokens as they are."""
-    return _resolve(style, accent, light, true_black and not light)
+    style's tokens as they are. An imported style's accents and True black, made for the
+    built-in styles, are made readable on its colours (``make_readable``)."""
+    return _resolve(style_of(style), accent, light, true_black and not light)
 
 
 @cache
-def _resolve(style: StyleName, accent: AccentName, light: bool, true_black: bool) -> ThemeTokens:
-    chosen = STYLES[style]
+def _resolve(chosen: Style, accent: AccentName, light: bool, true_black: bool) -> ThemeTokens:
+    tokens = _mixed(chosen, accent, light, true_black)
+    if chosen.imported and tokens is not chosen.tokens(light=light):
+        fallback = _mixed(STYLES[StyleName.DEFAULT], accent, light, true_black)
+        tokens = make_readable(tokens, fallback).tokens
+    return tokens
+
+
+def _mixed(chosen: Style, accent: AccentName, light: bool, true_black: bool) -> ThemeTokens:
     tokens = chosen.tokens(light=light)
     if true_black:
         black = chosen.true_black
@@ -890,3 +954,199 @@ def readability_problems(
         need(f"text on {panel}", t.text, shade, 4.5)
         need(f"muted text on {panel}", t.text_muted, shade, 4.5)
     return found
+
+
+# Task 7.19: making a set of tokens readable.
+
+NOTE_TOKENS: Final = ("note_white", "note_blue", "note_green", "note_yellow", "note_red")
+WALLPAPER_TESTS: Final = ("#ffffff", "#000000", "#ff00ff")
+_STEP: Final = 0.02  # one step: 2 % of the way to white or black
+_ROUNDS: Final = 8
+
+
+@dataclass(frozen=True, slots=True)
+class Fix:
+    """One colour ``make_readable`` changed."""
+
+    token: str
+    old: str
+    new: str
+
+
+@dataclass(frozen=True, slots=True)
+class Readable:
+    tokens: ThemeTokens
+    fixes: tuple[Fix, ...]
+    fell_back: bool = False  # nothing helped: the fallback's colours were used
+
+
+@dataclass(frozen=True, slots=True)
+class _Rule:
+    moved: str  # the token that moves
+    other: str | None  # the token it is read against, if it is one
+    against: Callable[[ThemeTokens], str]
+    ratio: float
+
+
+def with_colours(t: ThemeTokens, colours: Mapping[str, str]) -> ThemeTokens:
+    """``t`` with the colour tokens in ``colours`` changed."""
+    changes: dict[str, Any] = dict(colours)
+    return replace(t, **changes)
+
+
+def _token(name: str) -> Callable[[ThemeTokens], str]:
+    return lambda t: str(getattr(t, name))
+
+
+def _rules(body: float) -> list[_Rule]:
+    """``readability_problems``' contrast rules, each with the token to move first."""
+    rules: list[_Rule] = []
+
+    def rule(moved: str, other: str, ratio: float) -> None:
+        rules.append(_Rule(moved, other, _token(other), ratio))
+
+    for background in ("window_bg", "surface", "surface_sunken"):
+        rule("text", background, body)
+        rule("text_muted", background, 4.5)
+    rule("text", "surface_raised", 4.5)
+    rule("text_muted", "surface_raised", 4.5)
+    rule("toolbar_bg", "text", 4.5)
+    rule("accent", "surface", 4.5)
+    rule("accent", "surface_sunken", 3.0)
+    rule("accent_soft", "text", 4.5)
+    rule("accent_soft", "accent", 4.5)
+    rule("on_accent", "accent", 4.5)
+    rule("danger", "surface", 4.5)
+    for name in NOTE_TOKENS:
+        rule(name, "surface", 4.5)
+        rule(name, "surface_sunken", 4.5)
+    for colour in HIGHLIGHTS:
+        rule(colour.value, "text", 4.5)
+    rule("match_bg", "text", 4.5)
+    rule("on_match_current", "match_current_bg", 4.5)
+    rule("study_right", "text", 4.5)
+    rule("study_wrong", "text", 4.5)
+    for picture in WALLPAPER_TESTS:
+        for surface in ("surface", "surface_sunken"):
+
+            def glass(t: ThemeTokens, s: str = surface, p: str = picture) -> str:
+                return mix(getattr(t, s), p, GLASS_ALPHA)
+
+            rules.append(_Rule("text", None, glass, body))
+            rules.append(_Rule("text_muted", None, glass, 4.5))
+    rule("border", "surface", 1.4)
+    return rules
+
+
+def _away(colour: str, other: str, step: float) -> str:
+    """``colour`` moved ``step`` of the way to white or black, away from ``other``."""
+    target = "#ffffff" if luminance(colour) >= luminance(other) else "#000000"
+    return mix(target, colour, step)
+
+
+def _push(colour: str, other: str, step: float) -> str:
+    """``colour`` made more different from ``other`` in hue, at about the same brightness."""
+    a = [int(colour[i : i + 2], 16) for i in (1, 3, 5)]
+    b = [int(other[i : i + 2], 16) for i in (1, 3, 5)]
+    diff = [x - y for x, y in zip(a, b, strict=True)]
+    grey = sum(diff) / 3
+    tint = [d - grey for d in diff]
+    if max(abs(t) for t in tint) < 4:  # no hue to push: change the brightness instead
+        return _away(colour, other, step)
+    scale = 1 + step * 4
+    parts = (min(255, max(0, round(y + grey + t * scale))) for y, t in zip(b, tint, strict=True))
+    return "#" + "".join(f"{p:02x}" for p in parts)
+
+
+def _smallest_move(start: str, against: str, ratio: float) -> str | None:
+    """``start`` moved by the fewest steps towards white or black (whichever is fewer) so
+    that it reads on ``against`` at ``ratio``; None if neither gets there."""
+    for n in range(1, round(1 / _STEP) + 1):
+        for target in ("#ffffff", "#000000"):
+            moved = mix(target, start, n * _STEP)
+            if contrast(moved, against) >= ratio:
+                return moved
+    return None
+
+
+def _fix_rule(t: ThemeTokens, rule: _Rule) -> ThemeTokens:
+    """``t`` with ``rule`` met by the smallest step: its token moves first; if even white or
+    black does not pass, the token it is read against moves instead."""
+    against = rule.against(t)
+    start = getattr(t, rule.moved)
+    moved = _smallest_move(start, against, rule.ratio)
+    if moved is not None:
+        return with_colours(t, {rule.moved: moved})
+    if rule.other is None:
+        return with_colours(t, {rule.moved: _away(start, against, 1.0)})
+    other = _smallest_move(getattr(t, rule.other), start, rule.ratio)
+    return t if other is None else with_colours(t, {rule.other: other})
+
+
+_APART: Final = (("accent_soft", 60), ("accent", 150), ("changed_mark", 60), ("surface", 60))
+
+
+def _fix_apart(t: ThemeTokens) -> ThemeTokens:
+    """Highlights far enough from the selection, the accent, the changed-row bar and the
+    page; edit bar, border, muted text and accent told apart."""
+    for colour in HIGHLIGHTS:
+        for other, least in _APART:
+            value, against = getattr(t, colour.value), getattr(t, other)
+            n = 1
+            while distance(value, against) < least and n <= round(1 / _STEP):
+                value = _push(getattr(t, colour.value), against, n * _STEP)
+                n += 1
+            t = with_colours(t, {colour.value: value})
+    if t.border in (t.text_muted, t.accent):
+        t = replace(t, border=_away(t.border, t.text, 2 * _STEP))
+    if t.text_muted == t.accent:
+        t = replace(t, text_muted=_away(t.text_muted, t.surface, 2 * _STEP))
+    n = 1
+    while t.toolbar_bg in (t.surface, t.surface_sunken, t.surface_raised) and n < 20:
+        t = replace(t, toolbar_bg=mix(t.accent, t.toolbar_bg, 0.04 * n))
+        n += 1
+    if t.toolbar_border == t.border:
+        t = replace(t, toolbar_border=mix(t.accent, t.toolbar_border, 0.3))
+    return t
+
+
+def make_readable(t: ThemeTokens, fallback: ThemeTokens, *, body: float = 7.0) -> Readable:
+    """``t`` with every contrast rule of ``readability_problems`` met, each failing colour
+    moved by the smallest step that passes, and what changed. A colour that cannot be
+    fixed so takes ``fallback``'s; if even that fails, ``fallback`` is used whole (it
+    must pass). ``t`` itself when it already passes."""
+    if not readability_problems(t, body=body):
+        return Readable(t, ())
+    rules = _rules(body)
+    fixed = t
+    for _ in range(_ROUNDS):
+        for rule in rules:
+            if contrast(getattr(fixed, rule.moved), rule.against(fixed)) < rule.ratio:
+                fixed = _fix_rule(fixed, rule)
+        fixed = _fix_apart(fixed)
+        if not readability_problems(fixed, body=body):
+            break
+    fell_back = False
+    if readability_problems(fixed, body=body):
+        # Whatever still fails takes the fallback's colour, then the fallback is used whole.
+        failing = {
+            rule.moved
+            for rule in rules
+            if contrast(getattr(fixed, rule.moved), rule.against(fixed)) < rule.ratio
+        }
+        failing |= {
+            colour.value
+            for colour in HIGHLIGHTS
+            for other, least in _APART
+            if distance(getattr(fixed, colour.value), getattr(fixed, other)) < least
+        }
+        fixed = with_colours(fixed, {name: getattr(fallback, name) for name in failing})
+        if readability_problems(fixed, body=body):
+            fixed = replace(fallback, name=t.name, panels=t.panels)
+            fell_back = True
+    fixes = tuple(
+        Fix(name, old, fixed.colours()[name])
+        for name, old in t.colours().items()
+        if fixed.colours()[name] != old
+    )
+    return Readable(fixed, fixes, fell_back)

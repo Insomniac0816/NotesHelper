@@ -13,9 +13,11 @@ from PySide6.QtCore import QProcess, QSettings, QStandardPaths, Qt
 from PySide6.QtGui import QIcon
 from PySide6.QtWidgets import QApplication, QWidget
 
+from notes_helper.core.theme_styles import StyleName, set_imported_styles, style_of
 from notes_helper.db import Repository, connect
 from notes_helper.db.backup import RestoreResult, apply_pending_restore
 from notes_helper.db.files import remove_leftovers
+from notes_helper.db.themes import Loaded, ThemeStore
 from notes_helper.single_instance import SingleInstance
 from notes_helper.ui import icons, shortcuts
 from notes_helper.ui.help.guide_notebook import reset_guide
@@ -23,6 +25,7 @@ from notes_helper.ui.library.import_screen import ImportScreen
 from notes_helper.ui.library.notebooks_screen import NotebooksScreen
 from notes_helper.ui.main_window import APP_TITLE, MainWindow
 from notes_helper.ui.reader.pdf_copy import remove_old_copies
+from notes_helper.ui.settings import store
 from notes_helper.ui.settings.store import AppSettings, keep_local_values, local_values
 from notes_helper.ui.themed import apply_theme
 
@@ -65,6 +68,17 @@ def restore_at_start(folder: Path) -> RestoreResult | None:
             local = local_values(QSettings(str(kept), QSettings.Format.IniFormat))
             keep_local_values(settings_path, local)
     return result
+
+
+def load_styles(folder: Path, prefs: AppSettings) -> Loaded:
+    """Task 7.19: make the imported styles in ``folder`` known. If the style in use is one
+    that failed to load (or is gone), the Style setting goes back to Default."""
+    loaded = ThemeStore(folder).load()
+    set_imported_styles(loaded.styles)
+    chosen = prefs.get(store.STYLE)
+    if style_of(chosen).name != chosen:
+        prefs.set(store.STYLE, StyleName.DEFAULT)
+    return loaded
 
 
 def relaunch_command(argv: Sequence[str] | None = None) -> tuple[str, list[str]]:
@@ -147,6 +161,7 @@ def run(argv: Sequence[str] | None = None) -> int:
             # Settings live in the data folder with the library, so a backup holds both.
             settings = QSettings(str(folder / SETTINGS_NAME), QSettings.Format.IniFormat)
             prefs = AppSettings(settings)
+            load_styles(folder, prefs)  # before the theme is applied (task 7.19)
             shortcuts.set_custom(prefs.custom_shortcuts())  # the guide is written with them
             reset_guide(repo, prefs, folder)  # the Getting started sandbox, clean and current
             window = MainWindow(

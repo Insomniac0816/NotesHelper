@@ -1,0 +1,36 @@
+{
+  "kind": "notes-helper-style",
+  "format": 1,
+  "app": "Notes Helper",
+  "label": "Moss",
+  "description": "A sample style in the app's own format, written for the tests (task 7.19).",
+  "author": "Notes Helper sample",
+  "licence": "MIT",
+  "based_on": null,
+  "light": {
+    "window_bg": "#e9eee4",
+    "surface": "#f8faf5",
+    "surface_sunken": "#eef2e9",
+    "text": "#1f2a1c",
+    "text_muted": "#56634f",
+    "accent": "#3f6d2e",
+    "accent_soft": "#3f6d2e22",
+    "note_green": "#2f6b2a"
+  },
+  "dark": {
+    "window_bg": "#101510",
+    "surface": "#182018",
+    "surface_sunken": "#101510",
+    "surface_raised": "#222c22",
+    "text": "#dfe8da",
+    "text_muted": "#566252",
+    "accent": "#9fd18a",
+    "highlight_yellow": "#5a5220"
+  },
+  "true_black": {
+    "window_bg": "#080b08",
+    "surface_sunken": "#0b0f0b",
+    "surface_raised": "#182018",
+    "border": "#2a362a"
+  }
+}

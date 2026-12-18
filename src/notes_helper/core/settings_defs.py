@@ -15,7 +15,7 @@ from typing import Any, Final
 
 from notes_helper.core.customise import DEFAULT_OPACITY as DEFAULT_TINT
 from notes_helper.core.customise import MAX_OPACITY, MIN_OPACITY, Slot, is_colour
-from notes_helper.core.theme_styles import AccentName, StyleName
+from notes_helper.core.theme_styles import AccentName, StyleName, is_style_name
 from notes_helper.core.versions import MOST_CHOICES, RECENT_DAY_CHOICES, RECENT_DAYS
 
 # Keys and limits the reader also uses (``ui/reader/state.py``).
@@ -214,6 +214,19 @@ class EnumOf[E: StrEnum]:
 
 
 @dataclass(frozen=True)
+class StyleKey:
+    """Reads a style's name (task 7.19): a ``StyleName``, or an imported style's
+    ``imported-<slug>``. Whether that one is still there is ``style_of``'s to say."""
+
+    def __call__(self, value: object) -> str | None:
+        text = str(value)
+        try:
+            return StyleName(text)
+        except ValueError:
+            return text if is_style_name(text) else None
+
+
+@dataclass(frozen=True)
 class Colour:
     """Reads a ``#rrggbb`` colour, or "" for none."""
 
@@ -231,8 +244,9 @@ _text: Final = Text()
 THEME: Final = Setting("appearance/theme", Theme.DARK, EnumOf(Theme))
 # Task 7.6: the style (a family with a light and a dark version), its accent, and True
 # black for OLED screens (dark versions only). A style or accent this version does not
-# know, from a newer version's backup, reads as the default.
-STYLE: Final = Setting("appearance/style", StyleName.DEFAULT, EnumOf(StyleName))
+# know, from a newer version's backup, reads as the default. Task 7.19: or an imported
+# style's name; one no longer there draws as Default.
+STYLE: Final[Setting[str]] = Setting("appearance/style", StyleName.DEFAULT, StyleKey())
 ACCENT: Final = Setting("appearance/accent", AccentName.OWN, EnumOf(AccentName))
 TRUE_BLACK: Final = Setting("appearance/true_black", False, _bool)
 # Task 7.9, Customise: a colour ("" for the style's own) and an opacity per panel, and the

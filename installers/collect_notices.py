@@ -33,7 +33,7 @@ LICENSE_SHA256 = {
 LICENSE_TEXTS = tuple(LICENSE_SHA256)
 
 # Distributions whose code ships in the app. PyInstaller ships only its bootloader.
-BUNDLED = ("pypdfium2", "pyside6-essentials", "shiboken6", "pyinstaller")
+BUNDLED = ("pypdfium2", "pyside6-essentials", "shiboken6", "pyyaml", "pyinstaller")
 SKIPPED_FILES = ("LicenseRef-Qt-Commercial.txt",)  # the app uses Qt under the LGPL, not this
 
 

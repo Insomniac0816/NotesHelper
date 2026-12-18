@@ -65,7 +65,7 @@ def is_light(choice: str) -> bool:
 
 def tokens_for(
     choice: str,
-    style: StyleName = StyleName.DEFAULT,
+    style: str = StyleName.DEFAULT,
     accent: AccentName = AccentName.OWN,
     *,
     true_black: bool = False,

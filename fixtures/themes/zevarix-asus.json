@@ -1,0 +1,107 @@
+{
+  "version": "1.0.0",
+  "name": "gaming-consoles-asus-colorations",
+  "description": "Colorations inspired by ASUS gaming hardware, with light and dark interface colors and four decorative pop colors.",
+  "defaultColoration": "rogally",
+  "defaultTheme": "light",
+  "semantic": {
+    "light": {
+      "red": "#e42d2c",
+      "red-dark": "#bc2322",
+      "red-soft": "#fbeae9",
+      "amber": "#8a5f00",
+      "amber-bg": "#f8edd3",
+      "amber-line": "#c99b2e",
+      "green": "#1d7a38",
+      "green-dark": "#155c2a",
+      "green-bg": "#e3f0e6",
+      "info": "#175cd3",
+      "info-bg": "#e8effc",
+      "info-line": "#84adff"
+    },
+    "dark": {
+      "red": "#f0524f",
+      "red-dark": "#d63a38",
+      "red-soft": "#3d2322",
+      "amber": "#d2a24a",
+      "amber-bg": "#3a2f14",
+      "amber-line": "#8a6d2a",
+      "green": "#4caf6a",
+      "green-dark": "#3a8a52",
+      "green-bg": "#1e3324",
+      "info": "#84adff",
+      "info-bg": "#14273f",
+      "info-line": "#2e5aa8"
+    }
+  },
+  "colorations": [
+    {
+      "dark": {
+        "card": "#232323",
+        "detail": "#676767",
+        "ground": "#151515",
+        "ink": "#f1f1f1",
+        "ink-2": "#aeaeae",
+        "ink-3": "#7f7f7f",
+        "ink-hover": "#d9d9d9",
+        "line": "#3a3a3a",
+        "line-2": "#4e4e4e",
+        "on-ink": "#151515",
+        "panel": "#2c2c2c",
+        "side-dim": "#8c8c8c",
+        "side-ink": "#eeeeee",
+        "side-line": "#2f2f2f",
+        "side-strong": "#ffffff",
+        "sidebar": "#080808",
+        "sidebar-2": "#1e1e1e",
+        "sidebar-text": "#a5a5a5",
+        "switch-off-bg": "#464646",
+        "track": "#313131"
+      },
+      "id": "rogally",
+      "inspiration": "ASUS ROG Ally",
+      "label": "ASUS ROG Ally",
+      "light": {
+        "card": "#f8f8f8",
+        "detail": "#717171",
+        "ground": "#ececec",
+        "ink": "#171717",
+        "ink-2": "#4e4e4e",
+        "ink-3": "#7f7f7f",
+        "ink-hover": "#343434",
+        "line": "#cdcdcd",
+        "line-2": "#b1b1b1",
+        "on-ink": "#ffffff",
+        "panel": "#dcdcdc",
+        "side-dim": "#9c9c9c",
+        "side-ink": "#eeeeee",
+        "side-line": "#343434",
+        "side-strong": "#ffffff",
+        "sidebar": "#101010",
+        "sidebar-2": "#272727",
+        "sidebar-text": "#aaaaaa",
+        "switch-off-bg": "#c8c8c8",
+        "track": "#d6d6d6"
+      },
+      "pop": [
+        {
+          "hex": "#f2f2f0",
+          "label": "Shell white"
+        },
+        {
+          "hex": "#e60012",
+          "label": "ROG red"
+        },
+        {
+          "hex": "#171717",
+          "label": "Stick black"
+        },
+        {
+          "hex": "#00d5e9",
+          "label": "RGB cyan"
+        }
+      ],
+      "source": "The white shell of the ROG Ally, the black thumbsticks and buttons, the red Republic of Gamers logo, and the cyan of its RGB stick rings of the 2023 handheld."
+    }
+  ]
+}

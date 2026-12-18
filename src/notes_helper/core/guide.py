@@ -686,6 +686,66 @@ def guide_notes(keys: Callable[[str], str], caps: Callable[[str], str]) -> list[
                 ),
             ),
         ),
+        # Task 7.19
+        GuideNote(
+            "Themes",
+            (
+                _block(
+                    "Settings > Appearance > Style has eight styles. Import theme..., after "
+                    "them, adds a colour scheme you like from elsewhere as a style of your own."
+                ),
+                _heading(
+                    "From VS Code",
+                    _line(
+                        "Install the theme in VS Code. Its files are in "
+                        "%USERPROFILE%\\.vscode\\extensions on Windows, or "
+                        "~/.vscode/extensions on a Mac, in a folder named after the theme."
+                    ),
+                    _line(
+                        "Pick its package.json, or any file in its themes folder. If the "
+                        "theme comes in several versions, the app lists them by the names "
+                        "VS Code shows: pick one."
+                    ),
+                    _line(
+                        "Want the Light and the Dark version? Import each: one import is one style."
+                    ),
+                ),
+                _heading(
+                    "Other places",
+                    _line(
+                        "base16 and base24 schemes: hundreds of .yaml files in the schemes "
+                        "collection of tinted-theming on GitHub."
+                    ),
+                    _line(
+                        "themes.zevarix.com: pick a palette, then Export > Selected palette "
+                        "(DTCG or JSON)."
+                    ),
+                    _line(
+                        "A friend's style: they use Export... on its ⋮ menu and send you the "
+                        ".json file."
+                    ),
+                ),
+                _heading(
+                    "What happens",
+                    _line(
+                        "A theme with only a dark or only a light version gets the other from "
+                        "the built-in style closest to it."
+                    ),
+                    _line(
+                        "Colours that would be hard to read are adjusted, and the app lists "
+                        "every change."
+                    ),
+                    _line(
+                        "See-through themes, and files for other editors (Sublime, JetBrains, "
+                        "Vim), can't be imported: the app says why."
+                    ),
+                    _line(
+                        "The ⋮ menu on a style renames, exports or removes it. Removing the "
+                        "style in use goes back to Default."
+                    ),
+                ),
+            ),
+        ),
     ]
 
 

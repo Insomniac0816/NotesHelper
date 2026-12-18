@@ -6,6 +6,11 @@
   one), the name, a short description and the scheme it is based on. A click, Enter or
   Space picks a tile; the arrow keys, Home and End move to another and pick it, as the
   Theme buttons do. The chosen tile has the accent outline and a check.
+  Task 7.19: imported styles follow the built-in ones, with their file, author and licence
+  in place of "Based on", and an Import theme tile comes last (click, Enter or Space opens
+  the file picker; the arrow keys reach it without opening it). Each tile has a ⋮ button,
+  also opened with Shift+F10 or the Menu key: Export… on every style, and Rename… and
+  Remove on an imported one.
 - ``AccentPicker``: a row of round swatches, the style's own accent first. Left and Right
   move; each swatch has its name as a tooltip, and ``name_label`` shows the chosen one.
 
@@ -16,8 +21,17 @@ from __future__ import annotations
 
 from typing import Final
 
-from PySide6.QtCore import QPointF, QRectF, QSize, Qt, Signal
-from PySide6.QtGui import QColor, QFont, QKeyEvent, QPainter, QPainterPath, QPaintEvent, QPen
+from PySide6.QtCore import QPoint, QPointF, QRectF, QSize, Qt, Signal
+from PySide6.QtGui import (
+    QColor,
+    QContextMenuEvent,
+    QFont,
+    QKeyEvent,
+    QPainter,
+    QPainterPath,
+    QPaintEvent,
+    QPen,
+)
 from PySide6.QtWidgets import (
     QAbstractButton,
     QButtonGroup,
@@ -26,6 +40,7 @@ from PySide6.QtWidgets import (
     QHBoxLayout,
     QLabel,
     QSizePolicy,
+    QToolButton,
     QVBoxLayout,
     QWidget,
 )
@@ -36,14 +51,25 @@ from notes_helper.core.theme_styles import (
     AccentName,
     Style,
     StyleName,
+    all_styles,
     style_of,
 )
+from notes_helper.ui.more_menu import MenuAction, MoreMenu
 from notes_helper.ui.theme import ThemeTokens, current_tokens
+from notes_helper.ui.themed import set_icon
 
 TILE_HEIGHT: Final = 72
 PREVIEW_SIZE: Final = QSize(132, 56)
 SWATCH: Final = 30  # a swatch's diameter, with room for the ring around the chosen one
 COLUMNS: Final = 2
+MENU_BUTTON: Final = 26  # the ⋮ button on a tile
+IMPORT_TEXT: Final = "Import theme…"
+IMPORT_DETAIL: Final = (
+    "A VS Code theme, a base16 or base24 scheme, a Zevarix palette or a shared style"
+)
+EXPORT_TEXT: Final = "Export…"
+RENAME_TEXT: Final = "Rename…"
+REMOVE_TEXT: Final = "Remove"
 
 
 def _check(painter: QPainter, centre: QPointF, size: float, colour: str) -> None:
@@ -90,7 +116,9 @@ def paint_preview(painter: QPainter, rect: QRectF, tokens: ThemeTokens) -> None:
 
 
 class StyleTile(QAbstractButton):
-    """One style in the list."""
+    """One style in the list, with a ⋮ button for its menu (task 7.19)."""
+
+    menu_requested = Signal(QPoint)  # where to open the menu, in global coordinates
 
     def __init__(self, style: Style, parent: QWidget | None = None) -> None:
         super().__init__(parent)
@@ -100,18 +128,51 @@ class StyleTile(QAbstractButton):
         self.setCheckable(True)
         self.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
         self.setCursor(Qt.CursorShape.PointingHandCursor)
-        self.setAccessibleName(f"Style: {style.label}")
-        self.setAccessibleDescription(style.description)
-        self.setToolTip(style.description)
         self.setMinimumHeight(TILE_HEIGHT)
         self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
+        self.menu_button = QToolButton(self)
+        self.menu_button.setObjectName("styleMenuButton")
+        self.menu_button.setFixedSize(MENU_BUTTON, MENU_BUTTON)
+        self.menu_button.setFocusPolicy(Qt.FocusPolicy.NoFocus)  # Shift+F10 on the tile
+        self.menu_button.setCursor(Qt.CursorShape.PointingHandCursor)
+        set_icon(self.menu_button, "more", "text_muted", 16)
+        self.menu_button.clicked.connect(self._menu_from_button)
+        self.set_style(style)
+
+    def set_style(self, style: Style) -> None:
+        """Show ``style`` (an imported one renamed, say)."""
+        self.style_ = style
+        self.setAccessibleName(f"Style: {style.label}")
+        self.setAccessibleDescription(style.description)
+        self.setToolTip(f"{style.description}\nShift+F10: more")
+        self.menu_button.setToolTip(f"More for {style.label}")
+        self.menu_button.setAccessibleName(f"More for {style.label}")
+        self.update()
 
     def sizeHint(self) -> QSize:
         return QSize(360, TILE_HEIGHT)
 
+    def resizeEvent(self, event: object) -> None:
+        self.menu_button.move(self.width() - MENU_BUTTON - 8, self.height() - MENU_BUTTON - 6)
+
+    def _menu_from_button(self) -> None:
+        self.setFocus(Qt.FocusReason.MouseFocusReason)
+        button = self.menu_button
+        self.menu_requested.emit(button.mapToGlobal(QPoint(0, button.height())))
+
+    def contextMenuEvent(self, event: QContextMenuEvent) -> None:
+        self.setFocus(Qt.FocusReason.MouseFocusReason)
+        self.menu_requested.emit(event.globalPos())
+
     def keyPressEvent(self, event: QKeyEvent) -> None:
         if event.key() in (Qt.Key.Key_Return, Qt.Key.Key_Enter):
             self.click()
+            return
+        shift_f10 = event.key() == Qt.Key.Key_F10 and (
+            event.modifiers() & Qt.KeyboardModifier.ShiftModifier
+        )
+        if event.key() == Qt.Key.Key_Menu or shift_f10:
+            self.menu_requested.emit(self.mapToGlobal(QPoint(self.width() - 40, self.height())))
             return
         super().keyPressEvent(event)
 
@@ -136,14 +197,17 @@ class StyleTile(QAbstractButton):
         preview = QRectF(QPointF(9, (self.height() - PREVIEW_SIZE.height()) / 2), PREVIEW_SIZE)
         paint_preview(painter, preview, self.style_.tokens(light=self.light))
         left = preview.right() + 16
-        right = self.width() - (44 if chosen else 14)
+        right = self.width() - 44  # room for the check and the ⋮ button
         name = QFont(self.font())
         name.setPixelSize(15)
         name.setWeight(QFont.Weight.DemiBold)
         painter.setFont(name)
         painter.setPen(QColor(tokens.accent if chosen else tokens.text))
+        label = painter.fontMetrics().elidedText(
+            self.style_.label, Qt.TextElideMode.ElideRight, int(right - left)
+        )
         painter.drawText(QRectF(left, 10, right - left, 22), Qt.AlignmentFlag.AlignVCenter,
-                         self.style_.label)  # fmt: skip
+                         label)  # fmt: skip
         small = QFont(self.font())
         small.setPixelSize(13)
         painter.setFont(small)
@@ -154,12 +218,15 @@ class StyleTile(QAbstractButton):
         )
         painter.drawText(QRectF(left, 32, right - left, 18), Qt.AlignmentFlag.AlignVCenter,
                          description)  # fmt: skip
-        credit = self.style_.credit
-        if credit is not None:
+        credit = self.credit_text()
+        if credit:
             small.setPixelSize(11)
             painter.setFont(small)
+            credit = painter.fontMetrics().elidedText(
+                credit, Qt.TextElideMode.ElideRight, int(right - left)
+            )
             painter.drawText(QRectF(left, 50, right - left, 14), Qt.AlignmentFlag.AlignVCenter,
-                             f"Based on {credit.scheme}")  # fmt: skip
+                             credit)  # fmt: skip
         if chosen:
             centre = QPointF(self.width() - 26, 24)
             painter.setPen(Qt.PenStyle.NoPen)
@@ -168,11 +235,96 @@ class StyleTile(QAbstractButton):
             _check(painter, centre, 11, tokens.on_accent)
         painter.end()
 
+    def credit_text(self) -> str:
+        """The third line: the scheme a built-in style is based on, or where an imported
+        one came from (its file, author and licence)."""
+        if self.style_.source is not None:
+            return self.style_.source.credit_line()
+        credit = self.style_.credit
+        return f"Based on {credit.scheme}" if credit is not None else ""
+
+
+_MOVE_KEYS: Final = (
+    Qt.Key.Key_Left,
+    Qt.Key.Key_Right,
+    Qt.Key.Key_Up,
+    Qt.Key.Key_Down,
+    Qt.Key.Key_Home,
+    Qt.Key.Key_End,
+)
+
+
+class ImportTile(QAbstractButton):
+    """The last tile: Import theme… (task 7.19)."""
+
+    def __init__(self, parent: QWidget | None = None) -> None:
+        super().__init__(parent)
+        self.setObjectName("importThemeTile")
+        self.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
+        self.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.setMinimumHeight(TILE_HEIGHT)
+        self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
+        self.setAccessibleName(IMPORT_TEXT)
+        self.setAccessibleDescription(IMPORT_DETAIL)
+        self.setToolTip(IMPORT_DETAIL)
+
+    def sizeHint(self) -> QSize:
+        return QSize(360, TILE_HEIGHT)
+
+    def keyPressEvent(self, event: QKeyEvent) -> None:
+        if event.key() in (Qt.Key.Key_Return, Qt.Key.Key_Enter):
+            self.click()
+            return
+        if event.key() in _MOVE_KEYS:  # the picker moves between the tiles
+            event.ignore()
+            return
+        super().keyPressEvent(event)
+
+    def paintEvent(self, event: QPaintEvent) -> None:
+        tokens = current_tokens()
+        painter = QPainter(self)
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+        box = QRectF(self.rect()).adjusted(1, 1, -1, -1)
+        focus = self.hasFocus()
+        pen = QPen(QColor(tokens.text_muted if focus else tokens.border), 2 if focus else 1)
+        pen.setStyle(Qt.PenStyle.SolidLine if focus else Qt.PenStyle.DashLine)
+        painter.setPen(pen)
+        painter.setBrush(Qt.BrushStyle.NoBrush)
+        painter.drawRoundedRect(box, 14, 14)
+        centre = QPointF(9 + 20, self.height() / 2)
+        painter.setPen(QPen(QColor(tokens.accent), 2))
+        painter.drawEllipse(centre, 13, 13)
+        painter.drawLine(QPointF(centre.x() - 6, centre.y()), QPointF(centre.x() + 6, centre.y()))
+        painter.drawLine(QPointF(centre.x(), centre.y() - 6), QPointF(centre.x(), centre.y() + 6))
+        left, right = 64.0, self.width() - 14.0
+        name = QFont(self.font())
+        name.setPixelSize(15)
+        name.setWeight(QFont.Weight.DemiBold)
+        painter.setFont(name)
+        painter.setPen(QColor(tokens.accent))
+        painter.drawText(QRectF(left, 14, right - left, 22), Qt.AlignmentFlag.AlignVCenter,
+                         IMPORT_TEXT)  # fmt: skip
+        small = QFont(self.font())
+        small.setPixelSize(13)
+        painter.setFont(small)
+        painter.setPen(QColor(tokens.text_muted))
+        detail = painter.fontMetrics().elidedText(
+            IMPORT_DETAIL, Qt.TextElideMode.ElideRight, int(right - left)
+        )
+        painter.drawText(QRectF(left, 36, right - left, 18), Qt.AlignmentFlag.AlignVCenter,
+                         detail)  # fmt: skip
+        painter.end()
+
 
 class StylePicker(QFrame):
-    """Every style as a tile, two to a row. ``picked(name)`` fires on a new choice."""
+    """Every style as a tile, two to a row, then Import theme…. ``picked(name)`` fires on
+    a new choice; the other signals ask the Settings screen to act on a style."""
 
     picked = Signal(str)
+    import_requested = Signal()
+    export_requested = Signal(str)
+    rename_requested = Signal(str)
+    remove_requested = Signal(str)
 
     def __init__(self, parent: QWidget | None = None) -> None:
         super().__init__(parent)
@@ -180,38 +332,124 @@ class StylePicker(QFrame):
         self.setAccessibleName("Style")
         self._group = QButtonGroup(self)
         self._group.setExclusive(True)
-        self.tiles: dict[StyleName, StyleTile] = {}
-        grid = QGridLayout(self)
-        grid.setContentsMargins(0, 0, 0, 0)
-        grid.setHorizontalSpacing(8)
-        grid.setVerticalSpacing(8)
-        for index, style in enumerate(STYLES.values()):
-            tile = StyleTile(style)
-            tile.clicked.connect(lambda _=False, name=style.name: self._chosen(name))
-            self._group.addButton(tile)
-            self.tiles[style.name] = tile
-            grid.addWidget(tile, index // COLUMNS, index % COLUMNS)
+        self.tiles: dict[str, StyleTile] = {}
+        self.menu: MoreMenu | None = None  # a tile's menu, while open
+        self._light = False
+        self._grid = QGridLayout(self)
+        self._grid.setContentsMargins(0, 0, 0, 0)
+        self._grid.setHorizontalSpacing(8)
+        self._grid.setVerticalSpacing(8)
+        self.import_tile = ImportTile()
+        self.import_tile.clicked.connect(self._import_clicked)
+        self.set_styles(all_styles())
+
+    def set_styles(self, styles: tuple[Style, ...]) -> None:
+        """Show ``styles`` (built-in, then imported). Tiles of styles still shown are kept,
+        so the focus stays where it was."""
+        chosen = self.value
+        wanted = {style.name: style for style in styles}
+        for name in [n for n in self.tiles if n not in wanted]:
+            gone = self.tiles.pop(name)
+            self._group.removeButton(gone)
+            self._grid.removeWidget(gone)
+            gone.hide()
+            gone.deleteLater()
+        for style in styles:
+            kept = self.tiles.get(style.name)
+            if kept is None:
+                tile = StyleTile(style)
+                tile.light = self._light
+                tile.clicked.connect(lambda _=False, name=style.name: self._chosen(name))
+                tile.menu_requested.connect(
+                    lambda point, name=style.name: self.open_menu(name, point)
+                )
+                self._group.addButton(tile)
+                self.tiles[style.name] = tile
+            elif kept.style_ != style:
+                kept.set_style(style)
+        self.tiles = {name: self.tiles[name] for name in wanted}  # in the order given
+        self._grid.removeWidget(self.import_tile)
+        widgets: list[QWidget] = [*self.tiles.values(), self.import_tile]
+        for index, widget in enumerate(widgets):
+            self._grid.addWidget(widget, index // COLUMNS, index % COLUMNS)
+            if self.isVisible():
+                widget.show()  # now, not when the layout gets to it: it may take the focus
+        if chosen in self.tiles:
+            self.tiles[chosen].setChecked(True)
 
     @property
-    def value(self) -> StyleName | None:
+    def value(self) -> str | None:
         return next((name for name, tile in self.tiles.items() if tile.isChecked()), None)
 
-    def set_value(self, name: StyleName) -> None:
+    def set_value(self, name: str) -> None:
         self.tiles[style_of(name).name].setChecked(True)
 
     def set_light(self, light: bool) -> None:
         """Show the previews in the light or the dark version."""
+        self._light = light
         for tile in self.tiles.values():
             tile.light = light
             tile.update()
 
-    def _chosen(self, name: StyleName) -> None:
+    def focus_style(self, name: str) -> None:
+        """Put the keyboard focus on ``name``'s tile, or Default's if it is gone."""
+        tile = self.tiles.get(name) or self.tiles[StyleName.DEFAULT]
+        tile.setFocus(Qt.FocusReason.OtherFocusReason)
+
+    def _chosen(self, name: str) -> None:
         self.tiles[name].setFocus(Qt.FocusReason.MouseFocusReason)
-        self.picked.emit(name.value)
+        self.picked.emit(name)
+
+    def _import_clicked(self) -> None:
+        self.import_tile.setFocus(Qt.FocusReason.MouseFocusReason)
+        self.import_requested.emit()
+
+    def open_menu(self, name: str, point: QPoint) -> MoreMenu:
+        """The menu of ``name``'s tile at ``point``: Export…, and for an imported style
+        Rename… and Remove. Returns it, open. Closed without a choice, the focus goes back
+        to the tile."""
+        if self.menu is not None:
+            self.menu.close()
+        tile = self.tiles[name]
+        actions = [MenuAction("export", "export", EXPORT_TEXT)]
+        if tile.style_.imported:
+            actions.insert(0, MenuAction("rename", "rename", RENAME_TEXT))
+            actions.append(MenuAction("remove", "delete", REMOVE_TEXT, danger=True))
+        menu = MoreMenu(actions, self)
+        menu.setObjectName("styleMenu")
+        signals = {
+            "export": self.export_requested,
+            "rename": self.rename_requested,
+            "remove": self.remove_requested,
+        }
+        chosen: list[str] = []
+
+        def closed() -> None:
+            self.menu = None
+            if not chosen and name in self.tiles:
+                self.tiles[name].setFocus(Qt.FocusReason.PopupFocusReason)
+
+        def choose(key: str) -> None:
+            chosen.append(key)
+            if name in self.tiles:
+                self.tiles[name].setFocus(Qt.FocusReason.PopupFocusReason)
+            signals[key].emit(name)
+
+        menu.chosen.connect(choose)
+        menu.closed.connect(closed)
+        self.menu = menu
+        menu.popup_at(point)
+        return menu
 
     def keyPressEvent(self, event: QKeyEvent) -> None:
-        names = list(self.tiles)
-        focused = next((n for n, t in self.tiles.items() if t.hasFocus()), self.value)
+        names: list[str | None] = [*self.tiles, None]  # None: the Import tile
+        if self.import_tile.hasFocus():
+            focused: str | None = None
+        else:
+            focused = next((n for n, t in self.tiles.items() if t.hasFocus()), self.value)
+            if focused is None:
+                super().keyPressEvent(event)
+                return
         key = Qt.Key(event.key())
         steps = {
             Qt.Key.Key_Left: -1,
@@ -219,22 +457,26 @@ class StylePicker(QFrame):
             Qt.Key.Key_Up: -COLUMNS,
             Qt.Key.Key_Down: COLUMNS,
         }
-        if focused is None or (key not in steps and key not in (Qt.Key.Key_Home, Qt.Key.Key_End)):
+        if key not in steps and key not in (Qt.Key.Key_Home, Qt.Key.Key_End):
             super().keyPressEvent(event)
             return
         index = names.index(focused)
         if key is Qt.Key.Key_Home:
             target = 0
         elif key is Qt.Key.Key_End:
-            target = len(names) - 1
+            target = len(names) - 2  # the last style: Import theme… opens a file picker
         else:
             target = index + steps[key]
         if not 0 <= target < len(names) or target == index:
             return
-        tile = self.tiles[names[target]]
+        name = names[target]
+        if name is None:  # reach Import theme… without opening it
+            self.import_tile.setFocus(Qt.FocusReason.TabFocusReason)
+            return
+        tile = self.tiles[name]
         tile.setChecked(True)
         tile.setFocus(Qt.FocusReason.TabFocusReason)
-        self.picked.emit(names[target].value)
+        self.picked.emit(name)
 
 
 class Swatch(QAbstractButton):

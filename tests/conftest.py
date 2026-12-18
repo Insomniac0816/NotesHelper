@@ -10,6 +10,7 @@ from PySide6.QtCore import QCoreApplication, QEvent
 from PySide6.QtWidgets import QApplication
 
 from notes_helper.core.settings_defs import Motion
+from notes_helper.core.theme_styles import imported_styles, set_imported_styles
 from notes_helper.ui import motion
 
 
@@ -30,6 +31,15 @@ def _no_motion() -> Iterator[None]:
     yield
     motion.finish_all()
     motion.set_override(Motion.OFF)
+
+
+@pytest.fixture(autouse=True)
+def _no_imported_styles() -> Iterator[None]:
+    """Imported styles (task 7.19) are app-wide: none before or after each test."""
+    set_imported_styles(())
+    yield
+    if imported_styles():
+        set_imported_styles(())
 
 
 @pytest.fixture(autouse=True)
