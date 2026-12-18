@@ -232,3 +232,47 @@ every row out).
 - What is left of an edit is spread out: the core's tree operations and change summary,
   the reader's search again and the outline (about 15 ms together), the layout plan and
   placing every row (about 15 ms), and painting the page (about 15 ms).
+
+# Opening a long note (task 7.21)
+
+Same machine as above. Fixture F, a 134-page calculus PDF, imports as a note of 8,657 rows.
+Opening it from Home froze the window for 2.7 s (each row is a widget made and laid out
+before the page shows); with the profiler on, as first measured, 3.6 to 3.8 s.
+
+## How the numbers are taken
+
+- **Synthetic**: `uv run python tools/perf_edit.py`, "Open a long note": a note of 1,400
+  blocks of 5 lines (8,401 nodes) opened from Home in a real `MainWindow`, until the page
+  is shown. The median of 3 runs.
+- **Fixture F**: the same, on the note imported from fixture F (not in git), with the
+  longest gap between ticks of a 10 ms timer as the freeze. Three runs each.
+
+| Open from Home | Before | After |
+|---|---:|---:|
+| Synthetic, 8,401 nodes | 3.37 s | **2.42 s** |
+| Fixture F, 8,657 nodes | 2.72 s | **1.92 s** |
+| Text layouts per row | 2 | **1** |
+
+## What was slow, and the fix
+
+- **Every row was laid out twice.** The reader asked for the page's scroll position (to
+  keep the PDF pane in step) before it was shown, which made every row at a width the page
+  did not have yet; showing it laid them all out again at the real width.
+  `NoteView.scroll_position` is now None for a page not made yet: it has no place to keep.
+- **The page being replaced was laid out again.** Opening a note applies the view settings
+  (text size, page tags, line spacing) before the new page replaces the old one, and each
+  setter laid out every old row again, about 0.8 s on fixture F when another long note was
+  open. They now do nothing when the value is unchanged. Marking a tip as seen applied them
+  too.
+- **Work per character for text with no marks.** `study.blanks` (whether the note has
+  anything to study) and `marks.runs` (the inline formats each row draws) went through
+  every character of every row; text with no hidden highlight, or no marks at all, now
+  returns at once.
+
+## Not changed
+
+What is left is one widget per row: making the 8,657 rows (about 0.5 s), then showing the
+page, which styles and lays out each of them (about 1.1 s). Opening still grows with the
+note's length. Making only the rows near the view is in the Optimisation pass of
+`LATER.md`. Leaving a long note for another also costs about 0.3 s, as its page is taken
+down.

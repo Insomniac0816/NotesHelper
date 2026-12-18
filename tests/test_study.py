@@ -189,6 +189,8 @@ def test_blanks_are_hidden_runs_of_one_colour() -> None:
     )
     assert blanks(TEXT, hidden) == [Blank(4, 9, Y), Blank(9, 14, G)]
     assert blanks(TEXT, ()) == []
+    assert blanks(TEXT, [Mark(4, 9, Y), Mark(0, 3, Format.BOLD)]) == []  # nothing hidden
+    assert blanks(TEXT, iter(hidden)) == [Blank(4, 9, Y), Blank(9, 14, G)]  # read once
 
 
 def test_note_blanks_in_reading_order() -> None:

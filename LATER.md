@@ -266,6 +266,13 @@ what is already built, with no new features.
   reading order, tables, bullets), and fix the most common cases first. Keep a score per
   fixture (`min_score` floors) so accuracy only goes up, and add a fixture for each fix.
 - Import speed: measure large PDFs before and after; keep import in the worker, with progress.
+- Opening long notes: make only the rows near the view, and the rest as the student scrolls
+  (a virtual list), so any note opens at once, however long. Task 7.21 took the quick wins,
+  but every row is still a widget made and laid out when the note opens, so the time still
+  grows with the note: 1.9 s for fixture F's 8,657 rows (`docs/performance.md`). Find,
+  selection, drag, edit mode, study mode, focus, scroll position, the outline and the PDF
+  sync all assume every row exists: each needs a test with real input, and the numbers
+  before and after.
 
 ## Deferred: sync
 On hold since 2026-12-16, with the mobile app's sync. Every way to sync a phone had a cost not

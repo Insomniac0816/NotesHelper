@@ -1,9 +1,9 @@
-"""Time the edit redraw, opening and closing Settings, and look for widget leaks (tasks 7.1
-and 7.18).
+"""Time the edit redraw, opening and closing Settings, opening a long note, and look for
+widget leaks (tasks 7.1, 7.18 and 7.21).
 
 Usage::
 
-    uv run python tools/perf_edit.py              # all four
+    uv run python tools/perf_edit.py              # all five
     uv run python tools/perf_edit.py --rounds 50  # a longer leak check
 
 Everything runs in a real ``MainWindow`` on a library in a temporary folder, which is
@@ -16,6 +16,8 @@ deleted at the end. Record the numbers in ``docs/performance.md``.
   6.15), once after ``prepare_settings`` built it while the app was idle (as the app does).
 - **Settings, close**: back to the 1,501-node note being read, with no setting changed and
   with the text size changed. The median of 5 runs.
+- **Open a long note**: from Home, a note of 1,400 blocks of 5 lines (8,401 nodes, about
+  as many as a 134-page lecture PDF gives), until the page is shown. The median of 3 runs.
 - **Leaks**: the widgets alive before and after rounds of what a long session does over
   and over: hovering every row, the row menu (Ctrl+Shift+F10), the note's ⋮ menu and the
   outline's menu in the sidebar, the page preview and the Format dropdown, in reading
@@ -187,6 +189,22 @@ def settings_close(repo: Repository, folder: Path, notebook_id: int, blocks: int
     settle()
 
 
+def open_long_note(repo: Repository, folder: Path, notebook_id: int, blocks: int) -> None:
+    """Open a long note from Home, as the student does, and time it until it is shown."""
+    note_id, _ids = big_note(repo, notebook_id, blocks)
+    window = make_window(repo, folder)
+    took = []
+    for _ in range(3):
+        window.show_notebooks()
+        settle()
+        took.append(timed(lambda: window.open_notebook(notebook_id, note_id)))
+    nodes = len(reader_of(window).note_view.rows())
+    print(f"Open a long note, {nodes} nodes: {statistics.median(took):.2f} s")
+    window.close()
+    window.deleteLater()
+    settle()
+
+
 def close_popups_soon() -> None:
     """Close the menu or popup about to open (``exec`` blocks until it closes)."""
 
@@ -284,6 +302,7 @@ def main() -> None:
         for blocks in (100, 250):
             edit_redraw(repo, folder, book.id, blocks)
         settings_close(repo, folder, book.id, 250)
+        open_long_note(repo, folder, book.id, 1400)
         leaks(repo, folder, book.id, args.rounds)
     finally:
         shutil.rmtree(folder, ignore_errors=True)

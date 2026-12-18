@@ -312,3 +312,14 @@ def test_markdown_formatting_in_titles_and_headings() -> None:
 def test_markdown_leaves_captions_plain() -> None:
     text = _export("a *caption*", (), NodeType.IMAGE)
     assert "\\*caption\\*" in text
+
+
+def test_runs_of_text_without_marks() -> None:
+    # Task 7.21: the common case skips the work per character, with the same result.
+    assert fm.runs("", ()) == []
+    assert fm.runs("plain text", ()) == [("plain text", fm.PLAIN)]
+    bold = Mark(0, 5, Format.BOLD)
+    assert fm.runs("plain text", iter([bold])) == [
+        ("plain", frozenset({Format.BOLD})),
+        (" text", fm.PLAIN),
+    ]

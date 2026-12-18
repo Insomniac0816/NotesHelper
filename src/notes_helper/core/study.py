@@ -49,6 +49,9 @@ class Blank:
 
 def blanks(text: str, marks: Iterable[Mark]) -> list[Blank]:
     """The hidden highlights of ``text``, one blank per run of one colour, in order."""
+    marks = tuple(marks)
+    if not any(m.format == Format.HIDDEN for m in marks):  # a str or a Format
+        return []  # most text: nothing hidden, so no blank (task 7.21)
     out: list[Blank] = []
     for i, formats in enumerate(formats_per_char(len(text), marks)):
         colour = highlight_of(formats)

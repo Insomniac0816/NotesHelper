@@ -301,6 +301,9 @@ def adjust(marks: Iterable[Mark], old: str, new: str) -> Marks:
 
 def runs(text: str, marks: Iterable[Mark]) -> list[tuple[str, FormatSet]]:
     """``text`` cut into runs of characters with the same formats, in order."""
+    marks = tuple(marks)
+    if not marks:  # most text: one plain run (task 7.21)
+        return [(text, PLAIN)] if text else []
     out: list[tuple[str, FormatSet]] = []
     for char, formats in zip(text, formats_per_char(len(text), marks), strict=True):
         if out and out[-1][1] == formats:

@@ -737,6 +737,8 @@ class NoteView(QScrollArea):
         return card
 
     def set_text_size(self, size: int) -> None:
+        if size == self._text_size:
+            return  # unchanged: a note opening applies every setting (task 7.21)
         self._text_size = size
         for row in self._rows:
             row.set_text_size(size)
@@ -770,6 +772,8 @@ class NoteView(QScrollArea):
         return self._tags
 
     def set_tag_mode(self, mode: TagMode) -> None:
+        if mode == self._tags:
+            return
         self._tags = mode
         for row in self._rows:
             row.set_tag_mode(mode)
@@ -780,6 +784,8 @@ class NoteView(QScrollArea):
         return self._leading
 
     def set_line_spacing(self, leading: float) -> None:
+        if leading == self._leading:
+            return
         self._leading = leading
         for row in self._rows:
             row.set_line_spacing(leading)
@@ -2711,8 +2717,10 @@ class NoteView(QScrollArea):
         return row.node_id, self.verticalScrollBar().value() - self.row_y(row)
 
     def scroll_position(self) -> tuple[int, int] | None:
-        """(node id, offset): the row at the top of the page and how far past its top."""
-        return self._anchor()
+        """(node id, offset): the row at the top of the page and how far past its top.
+        None if the page was not made yet (task 7.21): it has no place to keep, and making
+        it before the view has its real width lays every row out twice."""
+        return self._anchor() if self._built else None
 
     def jump_to(self, node_id: int, move: Callable[[], bool]) -> bool:
         """A jump to ``node_id``'s row (task 7.8): ``move`` scrolls there at once and puts
