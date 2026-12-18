@@ -452,3 +452,26 @@ def test_a_save_into_a_deleted_notebook_fails_and_keeps_the_draft(
 
     assert draft.staging.is_dir()
     draft.discard()
+
+
+def test_a_display_equation_is_saved_as_a_picture_found_by_search(
+    tmp_path: Path, repo: Repository, library: Path
+) -> None:
+    page = (
+        PageSpec()
+        .text("Fractions", 50, 60, size=24)
+        .text("A fraction on its own line:", 50, 250)
+        .text("y =", 100, 294)
+        .text("a+b", 130, 286)
+        .text("c", 137, 302)
+        .text("Then more text follows here.", 50, 330)
+    )
+    note = import_pdf(build_pdf(tmp_path / "fraction.pdf", [page]), repo, "Maths", library).note
+
+    (equation,) = repo.search("a+b")
+    assert equation.type == NodeType.IMAGE
+    assert equation.content == "y = a+b c"
+    assert equation.source_page == 1
+    assert equation.image_path is not None
+    assert library_path(library, equation.image_path).read_bytes().startswith(b"\x89PNG")
+    assert equation.note_id == note.id

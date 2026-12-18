@@ -89,9 +89,9 @@ are in `BuildConfig` (`badge_*`, `panel_*`).
 
 Kept as image nodes: diagrams with labels on top (B, pages 25 and 26), whose boxes hold one
 label each, in one style.
-- Also removed by the rule: small pictures of the very text drawn on top of them, such as a
-  grey copy of a formula's words (B, pages 51 to 88) or word-art words (C, page 13). The text
-  is kept as lines, so nothing is lost.
+- Also removed by the rule: small pictures of the very text drawn on top of them, such as
+  word-art words (C, page 13). The text is kept as lines, so nothing is lost. B's grey
+  copies of its formulas (pages 47 to 88) are their shadows: see "Task 7.3".
 
 ## Task 7.2: sub- and superscripts
 
@@ -131,8 +131,7 @@ The low scores are not about scripts:
   PDFium places apart, so the line breaks between them. The expected file writes it as the
   PDF holds it.
 - **Display equations** (F, G, H): fractions, limits under "lim", sums and text above an
-  arrow ("NaCl(s) →(H₂O) ...") break into many lines. Left out of the expected trees: task 7.3
-  turns them into pictures.
+  arrow ("NaCl(s) →(H₂O) ...") broke into many lines. Task 7.3 turns them into pictures.
 
 Column order is right in H: on every page the left column is read before the right.
 
@@ -156,3 +155,43 @@ Column order is right in H: on every page the left column is read before the rig
   "f0(x)" and now as "f⁰(x)". The PDF's text says 0, so it is left as it is.
 - **Search needs the script characters**: "H₂O" finds "H₂O", but "H2O" typed with plain
   digits does not.
+
+## Task 7.3: display equations
+
+A display equation (on its own lines, with pieces stacked: a fraction, a limit under "lim",
+the bounds of ∫ or ∑, the rows of a matrix, text over an arrow) becomes one picture, cropped
+from the page at 3×, with its text as the caption so search finds it
+(`importer/maths.py`, thresholds in `MathsConfig`; switch, scale and margin in
+`ExtractConfig`). Prose, bullet lines, code (monospace) and maths inside a sentence stay
+text. Equations that need no stacking ("E = mc²", aligned rows of plain maths) stay text
+too: task 7.2 already reads them well. An equation's caption is in reading order of its
+pieces, top to bottom in a stack ("1 ∫ 0 x² dx"), so it reads oddly but holds every symbol.
+
+Scores: **G 60%** (29 of 48; 44% before): the equations no longer break the paragraphs
+around them, and the expected tree now holds its three pictures. F, H, B and E are
+unchanged. F, G and H list their display equations under `equations` in their expected
+files (12 in all); each imports as a picture found by search.
+
+**Shadows** (B, pages 47 to 88). Each formula on these slides has a blurred grey picture of
+itself drawn right before it, reaching a little past its ends. Read as covers, they hid the
+end of the run before ("2⁴.2²⁰" lost its "4", "24 – 2 – 14 = 8" its dashes). A picture that
+holds the text object drawn right after it, within 1.5 times its size on each side, is now
+that text's shadow: it hides nothing and is removed as `decorative_image` (restorable).
+"16MB = 2⁴.2²⁰ = 2²⁴", "Bit address = 24" and "Tag = 24 – 2 – 14 = 8" import whole.
+
+**A picture of its own text** (CLAUDE.md's exception): where an equation picture made by
+the PDF covers nothing but its own equation (most of the picture's width, a few lines), the
+picture is kept and the text under it becomes its caption instead of being removed as
+covered. Other covered text is still removed as `hidden_text`.
+
+### Left as they are
+
+- **Rows with words** stay text: "lim x→0 sign(x) does not exist." or "Here f(x) = ... and
+  a = 2" have too many words to be maths, so their stacked parts still break apart (F).
+- **A limit beside a wrapped line**: a line of maths right under a prose line, at line
+  spacing and starting where it starts, is the end of that sentence and stays text, even
+  if it was meant as a short display line.
+- **Tables of maths** (F, page 59) stay text: rows of a table are not a fraction's parts.
+- **A PDF of nothing but display equations** imports as pictures, but the builder finds no
+  title and reports an empty note; no fixture has one.
+- **Search needs the caption's characters**, as for scripts: "x²" finds "x²", not "x^2".

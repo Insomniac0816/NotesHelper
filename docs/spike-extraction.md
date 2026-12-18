@@ -147,7 +147,9 @@ such material to add, so handout headings (1., 1.1), wrapped paragraphs and colu
    over the same equation's text (13 lines on 5 pages; what is under looks the same as the
    picture). The rule "text covered by an image is not imported" removes those digits. Decide
    whether a cover needs a minimum size, or whether this is accepted because the items are
-   flagged and restorable.
+   flagged and restorable. *Settled in task 7.3:* they are the text's shadows, each drawn
+   right before its text and just around it, so they hide nothing and are flagged as
+   decorative pictures.
 8. Colour does not show faintness: B's footer is pure white on a red band. Opacity (alpha) and
    render mode are reliable signals. "Light colour" is not, without rendering the background.
 9. There is no fixture with a real translucent or diagonal watermark, so that path can only be

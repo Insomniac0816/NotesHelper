@@ -401,3 +401,101 @@ def test_every_picture_is_written_by_the_time_extract_returns(tmp_path: Path) ->
     for i, path in enumerate(paths):
         assert path is not None
         assert read_png(path).pixel(30, 20) == (i, 9, 9)
+
+
+# --- Display equations and pictures of their own text (task 7.3) --------------------------
+
+
+def _fraction_page() -> PageSpec:
+    return (
+        PageSpec()
+        .text("A fraction on its own line:", 50, 250)
+        .text("y =", 100, 294)
+        .text("a+b", 130, 286)
+        .text("c", 137, 302)
+        .text("Then more text follows here.", 50, 330)
+    )
+
+
+def test_a_display_equation_becomes_a_cropped_picture_with_its_text(tmp_path: Path) -> None:
+    image_dir = tmp_path / "images"
+    result = extract(build_pdf(tmp_path / "fraction.pdf", [_fraction_page()]), image_dir)
+    items = result.pages[0].items
+    assert [it.text if isinstance(it, Line) else "IMAGE" for it in items] == [
+        "A fraction on its own line:",
+        "IMAGE",
+        "Then more text follows here.",
+    ]
+    equation = items[1]
+    assert isinstance(equation, Image)
+    assert equation.caption == "y = a+b c"
+    above, below = items[0].box, items[2].box
+    assert above[3] <= equation.box[1] < equation.box[3] <= below[1]  # between, not over
+    assert equation.path is not None and equation.path.parent == image_dir
+    png = read_png(equation.path)
+    assert (png.width, png.height) == equation.pixel_size
+    width, height = equation.box[2] - equation.box[0], equation.box[3] - equation.box[1]
+    assert abs(png.width - 3 * width) <= 2 and abs(png.height - 3 * height) <= 2  # 3x: sharp
+    assert any(
+        png.pixel(x, y)[:3] != (255, 255, 255) for x in range(png.width) for y in range(png.height)
+    )
+    assert result.removed == ()
+
+
+def test_display_equations_can_be_kept_as_text(tmp_path: Path) -> None:
+    pdf = build_pdf(tmp_path / "fraction.pdf", [_fraction_page()])
+    result = extract(pdf, None, ExtractConfig(display_equations=False))
+    assert result.pages[0].images == ()
+    assert "a+b" in _texts(result.lines)
+
+
+def test_a_display_equation_is_not_saved_without_a_folder(tmp_path: Path) -> None:
+    result = extract(build_pdf(tmp_path / "fraction.pdf", [_fraction_page()]), None)
+    (equation,) = result.pages[0].images
+    assert equation.path is None and equation.caption == "y = a+b c"
+
+
+def test_a_page_with_only_an_equation_is_not_a_picture_page(tmp_path: Path) -> None:
+    page = PageSpec().text("y =", 100, 294).text("a+b", 130, 286).text("c", 137, 302)
+    result = extract(build_pdf(tmp_path / "only.pdf", [page]), None)
+    assert not result.pages[0].scanned
+    assert result.pages[0].images[0].caption == "y = a+b c"
+
+
+def test_a_text_shadow_hides_nothing_and_is_flagged(tmp_path: Path) -> None:
+    # PowerPoint draws each run's shadow as a picture just before the run; it reaches over
+    # the end of the run before it.
+    page = (
+        PageSpec()
+        .text("ab", 100, 100, size=20)
+        .image(95, 85, 70, 45, px=(40, 30), colour=(200, 200, 200))
+        .text("cd", 118, 100, size=20)
+    )
+    result = extract(build_pdf(tmp_path / "shadow.pdf", [page]), None)
+    assert _texts(result.lines) == ["abcd"] or _texts(result.lines) == ["ab cd"]
+    assert result.pages[0].images == ()
+    assert [r.reason for r in result.removed] == ["decorative_image"]
+
+
+def test_an_equation_picture_over_its_own_text_keeps_the_text_as_caption(tmp_path: Path) -> None:
+    page = (
+        PageSpec()
+        .text("Energy:", 50, 60)
+        .text("E = mc2", 100, 100)
+        .image(96, 96, 52, 20, px=(52, 20), mark=True)
+        .text("After the picture.", 50, 200)
+    )
+    result = extract(build_pdf(tmp_path / "own.pdf", [page]), None)
+    assert _texts(result.lines) == ["Energy:", "After the picture."]
+    (picture,) = result.pages[0].images
+    assert picture.caption == "E = mc2"
+    assert result.removed == ()
+
+
+def test_other_covered_text_is_still_flagged(tmp_path: Path) -> None:
+    # A large picture over a small line (a screenshot over leftover text) is not a picture
+    # of that text.
+    page = PageSpec().text("Leftover", 100, 100).image(50, 50, 300, 200).text("After", 50, 400)
+    result = extract(build_pdf(tmp_path / "big.pdf", [page]), None)
+    assert [(r.content, r.reason) for r in result.removed] == [("Leftover", "hidden_text")]
+    assert result.pages[0].images[0].caption == ""

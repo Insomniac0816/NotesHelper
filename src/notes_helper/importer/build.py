@@ -81,7 +81,7 @@ class DraftNode:
     """A node of the imported tree, before it is saved (it has no id yet)."""
 
     type: NodeType
-    content: str  # the text; for an image, its caption (empty until the student adds one)
+    content: str  # the text; for an image, its caption (a display equation's text, or empty)
     source_page: int
     image_path: Path | None = None  # image nodes only
     sources: tuple[Item, ...] = ()  # the lines or image this node was made from
@@ -629,7 +629,7 @@ class _Builder:
         if isinstance(item, Image):
             return DraftNode(
                 type=NodeType.IMAGE,
-                content="",
+                content=item.caption,
                 source_page=item.page,
                 image_path=item.path,
                 sources=(item,),

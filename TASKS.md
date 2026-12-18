@@ -22,7 +22,7 @@ Git history.
 - [x] 7.2 Equation fixtures and sub/superscripts.
 - [x] 7.21 Open long notes faster.
 - [ ] 7.20 Type subscripts and superscripts.
-- [ ] 7.3 Display equations and equation pictures.
+- [x] 7.3 Display equations and equation pictures.
 - [x] 7.4 Settings and theme out of Qt.
 - [x] 7.5 Home wallpaper rotation.
 - [x] 7.6 Theme presets.

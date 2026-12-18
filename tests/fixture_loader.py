@@ -79,6 +79,15 @@ class RemovedItem:
 
 
 @dataclass(frozen=True)
+class ExpectedEquation:
+    """A display equation the import takes as a picture (task 7.3): its page, and text its
+    caption must hold."""
+
+    page: int
+    text: str
+
+
+@dataclass(frozen=True)
 class Expected:
     categories: tuple[Category, ...]
     # Pages the expected tree covers; None means the whole document.
@@ -98,6 +107,9 @@ class Expected:
     # Why the reading-order check (test_extract_fixtures.py) is known to fail on this
     # fixture, for a problem a later task fixes; empty if it must pass.
     order_issue: str = ""
+    # Display equations that must import as pictures with this text in their caption. They
+    # may be on any page, not only those in ``pages``.
+    equations: tuple[ExpectedEquation, ...] = ()
 
     @property
     def is_written(self) -> bool:
@@ -208,7 +220,16 @@ def parse_expected(data: object, where: str = "expected") -> Expected:
         data,
         where,
         required={"categories"},
-        optional={"pages", "partial", "min_score", "order_issue", "nodes", "removed", "notes"},
+        optional={
+            "pages",
+            "partial",
+            "min_score",
+            "order_issue",
+            "nodes",
+            "removed",
+            "notes",
+            "equations",
+        },
     )
 
     categories = _categories(obj["categories"], f"{where}: categories")
@@ -236,6 +257,11 @@ def parse_expected(data: object, where: str = "expected") -> Expected:
     order_issue = obj.get("order_issue", "")
     if not isinstance(order_issue, str):
         raise FixtureError(f"{where}: order_issue: expected a string, got {_kind(order_issue)}")
+
+    equations = tuple(
+        _equation(item, f"{where}: equations[{i}]")
+        for i, item in enumerate(_list(obj.get("equations", []), f"{where}: equations"))
+    )
 
     has_nodes = obj.get("nodes") is not None
     has_removed = obj.get("removed") is not None
@@ -267,6 +293,7 @@ def parse_expected(data: object, where: str = "expected") -> Expected:
         partial=partial,
         min_score=float(min_score),
         order_issue=order_issue,
+        equations=equations,
     )
 
     if expected.is_scanned and (nodes or removed):
@@ -289,6 +316,14 @@ def parse_expected(data: object, where: str = "expected") -> Expected:
                 f"which is not listed in 'pages'"
             )
     return expected
+
+
+def _equation(value: object, where: str) -> ExpectedEquation:
+    obj = _object(value, where, required={"page", "text"}, optional=set())
+    text = obj["text"]
+    if not isinstance(text, str) or not text.strip():
+        raise FixtureError(f"{where}.text: expected the equation's text, got {_kind(text)}")
+    return ExpectedEquation(page=_page(obj["page"], f"{where}.page"), text=text)
 
 
 def _node(value: object, where: str) -> ExpectedNode:

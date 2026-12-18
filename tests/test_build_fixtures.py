@@ -15,6 +15,10 @@ turned off.
 Task 7.2's check: every sub- or superscript in an expected file is in the result as Unicode,
 on its page, with the characters on either side of it in the same node ("H₂O", "x²+").
 
+Task 7.3's check: every display equation an expected file lists under ``equations`` is an
+image node on its page, with a saved picture and the equation's text in its caption, and
+search finds it after the PDF is imported.
+
 Run this file to see each fixture's score and what went wrong:
 
     uv run python tests/test_build_fixtures.py
@@ -44,10 +48,12 @@ from fixture_loader import (
     require_fixture,
 )
 from notes_helper.core import model
+from notes_helper.db import Repository, connect
 from notes_helper.importer.build import BuildResult, DraftNode, build_tree, title_key
 from notes_helper.importer.clean import clean
 from notes_helper.importer.extract import extract
 from notes_helper.importer.items import BuildConfig
+from notes_helper.importer.pipeline import import_pdf
 
 _QUOTES = str.maketrans("\u2018\u2019\u201c\u201d", "''\"\"")
 
@@ -288,6 +294,45 @@ def test_scripts_import_as_unicode_in_their_line(name: str, tmp_path: Path) -> N
     assert scripts_missing(fixture.expected, _build(fixture.pdf_path, tmp_path).nodes) == []
 
 
+def equations_missing(expected: Expected, nodes: Sequence[DraftNode]) -> list[str]:
+    """Display equations of the expected file (task 7.3) that no image node on their page
+    holds in its caption, compared without spaces, or whose picture was not saved."""
+    captions: dict[int, list[str]] = defaultdict(list)
+    for top in nodes:
+        for node in top.walk():
+            if node.type == "image" and node.image_path is not None and node.image_path.is_file():
+                captions[node.source_page].append("".join(node.content.split()))
+    return [
+        f"p{equation.page} {equation.text!r}"
+        for equation in expected.equations
+        if not any("".join(equation.text.split()) in text for text in captions[equation.page])
+    ]
+
+
+def _with_equations() -> list[str]:
+    """Fixtures whose expected file lists display equations; PDFs may be missing."""
+    return [
+        name
+        for name in fixture_names()
+        if load_expected(FIXTURES_DIR / "expected" / f"{name}.json").equations
+    ]
+
+
+@pytest.mark.parametrize("name", _with_equations())
+def test_display_equations_import_as_pictures_found_by_search(name: str, tmp_path: Path) -> None:
+    fixture = require_fixture(name)
+    assert equations_missing(fixture.expected, _build(fixture.pdf_path, tmp_path).nodes) == []
+    connection = connect()
+    try:
+        repo = Repository(connection)
+        import_pdf(fixture.pdf_path, repo, "Fixture", tmp_path / "library")
+        for equation in fixture.expected.equations:
+            found = [(node.type, node.source_page) for node in repo.search(equation.text)]
+            assert (model.NodeType.IMAGE, equation.page) in found, equation
+    finally:
+        connection.close()
+
+
 @pytest.mark.parametrize("name", _written())
 def test_every_node_keeps_its_source_page(name: str, tmp_path: Path) -> None:
     fixture = require_fixture(name)
@@ -360,6 +405,9 @@ def report() -> str:
             lines += [f"  {line}" for line in [*result.failures, *result.extra]]
             lines += [
                 f"  script missing: {word}" for word in scripts_missing(fixture.expected, nodes)
+            ]
+            lines += [
+                f"  equation missing: {eq}" for eq in equations_missing(fixture.expected, nodes)
             ]
     if total:
         lines.append(f"All fixtures: {right / total:.0%} ({right} of {total})")

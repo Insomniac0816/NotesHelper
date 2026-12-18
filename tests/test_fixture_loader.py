@@ -146,6 +146,28 @@ def test_scanned_pdf_with_empty_output_is_valid() -> None:
     assert expected.is_written
 
 
+def test_equations_are_read_with_their_page_and_text() -> None:
+    expected = parse_expected(
+        {"categories": ["word_export"], "equations": [{"page": 28, "text": "lim f(x) = 0"}]}
+    )
+
+    assert [(e.page, e.text) for e in expected.equations] == [(28, "lim f(x) = 0")]
+    assert parse_expected({"categories": ["word_export"]}).equations == ()
+
+
+@pytest.mark.parametrize(
+    ("equation", "message"),
+    [
+        ({"page": 0, "text": "x"}, r"equations\[0\]\.page"),
+        ({"page": 2, "text": " "}, r"equations\[0\]\.text"),
+        ({"page": 2}, r"missing 'text'"),
+    ],
+)
+def test_equation_errors(equation: object, message: str) -> None:
+    with pytest.raises(FixtureError, match=message):
+        parse_expected({"categories": ["word_export"], "equations": [equation]})
+
+
 def test_image_node_may_have_no_content() -> None:
     expected = parse_expected(
         {

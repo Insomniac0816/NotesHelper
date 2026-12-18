@@ -14,9 +14,11 @@ from typing import Final, Literal
 Box = tuple[float, float, float, float]
 
 # Found by the extractor (extract.py):
-# hidden_text: invisible, or under an image drawn on top of it.
+# hidden_text: invisible, or under an image drawn on top of it (unless that image is a
+#   picture of the same text: then the text is its caption, task 7.3).
 # hidden_image: under another image drawn on top of it.
-# decorative_image: an icon, bullet, rule or solid fill, or drawn off the page.
+# decorative_image: an icon, bullet, rule or solid fill, a text's shadow, a piece of a display
+#   equation's picture, or drawn off the page.
 #   The tree builder (build.py) adds badges behind a label and plain card panels behind text.
 # Found by the cleaner (clean.py), from what repeats across pages:
 # watermark: repeated text that is see-through, rotated, or a credit line ("slide by ...").
@@ -76,6 +78,22 @@ class ExtractConfig:
     margin_band_share: float = 0.1
     # Slack, in points, when testing whether an image covers a character.
     cover_slack_pt: float = 1.0
+    # A picture drawn just before a text object and round it, reaching at most this many
+    # times the text's font size past it on each side, is that text's shadow: decorative,
+    # and it hides nothing (a PowerPoint text shadow or glow, saved as a picture).
+    shadow_margin_em: float = 1.5
+    # Display equations (``maths``) are taken as a picture of the page at this many pixels
+    # per point, with this margin (points) round them, never reaching past half the way
+    # to the text beside them. Set ``display_equations`` False to keep them as text.
+    display_equations: bool = True
+    equation_scale: float = 3.0
+    equation_margin_pt: float = 3.0
+    # A picture drawn over text is a picture of that text (an equation picture over its own
+    # equation) when no visible text is on it, the text under it spans at least this share
+    # of its width, and it is at most this many lines of that text tall. The text becomes
+    # its caption instead of being flagged as hidden.
+    own_text_min_width_share: float = 0.5
+    own_text_max_lines: float = 4.0
 
 
 @dataclass(frozen=True)
@@ -230,6 +248,9 @@ class Image:
     # 1.0 for a flat fill such as a blank panel. Measured only for pictures with text drawn
     # on top of them; 0.0 otherwise, or if it could not be decoded.
     plain_share: float = 0.0
+    # The text the picture shows, which becomes the image node's caption: a display
+    # equation's text, or the text an equation picture is drawn over. Empty otherwise.
+    caption: str = ""
 
     @property
     def description(self) -> str:

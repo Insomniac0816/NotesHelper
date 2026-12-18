@@ -17,6 +17,7 @@ reason, and keep everything needed to restore them.
 from __future__ import annotations
 
 import ctypes
+import dataclasses
 import hashlib
 import itertools
 import math
@@ -44,6 +45,9 @@ from notes_helper.importer.items import (
     ScannedPdfError,
 )
 from notes_helper.importer.layout import reading_order
+from notes_helper.importer.maths import MathsChar, MathsLine, find_regions
+from notes_helper.importer.maths import caption as maths_caption
+from notes_helper.importer.maths import reading_order as maths_reading_order
 from notes_helper.importer.png import PngMode, bgr_to_rgb, encode_png
 from notes_helper.importer.render import PDFIUM_LOCK
 from notes_helper.importer.scripts import Glyph, ScriptConfig, attach_point, find, render
@@ -89,7 +93,7 @@ def extract(
     try:
         pages, removed = _extract_pages(pdf_path, image_dir, config, progress, writer)
         writer.finish()
-        if all(page.scanned or not page.lines for page in pages):
+        if all(page.scanned or not _has_text(page) for page in pages):
             raise ScannedPdfError()
     except BaseException:
         # Nothing is imported, so leave no image files behind.
@@ -98,6 +102,11 @@ def extract(
             path.unlink(missing_ok=True)
         raise
     return ExtractResult(pages=tuple(pages), removed=tuple(removed))
+
+
+def _has_text(page: Page) -> bool:
+    """Lines, or a picture whose text is its caption (a display equation)."""
+    return bool(page.lines) or any(image.caption for image in page.images)
 
 
 def _extract_pages(
@@ -209,16 +218,21 @@ class _ImageObj:
     on_page: bool
     pixel_size: tuple[int, int]
     digest: str
+    shadow: bool = False  # the shadow of the text drawn right after it (``_is_shadow``)
 
 
 def _addr(handle: Any) -> int:
     return ctypes.cast(handle, ctypes.c_void_p).value or 0
 
 
-def _collect_objects(page: pdfium.PdfPage, view: _View) -> tuple[list[_ImageObj], dict[int, int]]:
+def _collect_objects(
+    page: pdfium.PdfPage, view: _View, config: ExtractConfig | None = None
+) -> tuple[list[_ImageObj], dict[int, int]]:
     """Images on the page, and the drawing order (z) of every object by handle address."""
+    config = config or ExtractConfig()
     images: list[_ImageObj] = []
     z_of: dict[int, int] = {}
+    texts: dict[int, tuple[Box, float]] = {}  # each text object's box and font size, by z
     width, height = view.size
     # Matrices of the enclosing form objects, by nesting level: bounds inside a form are
     # in the form's space.
@@ -228,6 +242,20 @@ def _collect_objects(page: pdfium.PdfPage, view: _View) -> tuple[list[_ImageObj]
         z_of[_addr(obj.raw)] = z
         if obj.type == raw.FPDF_PAGEOBJ_FORM:
             form_stack.append(obj.get_matrix())
+            continue
+        if obj.type == raw.FPDF_PAGEOBJ_TEXT:
+            left, bottom, right, top = obj.get_bounds()
+            for parent in reversed(form_stack):
+                left, bottom, right, top = parent.on_rect(left, bottom, right, top)
+            size = ctypes.c_float()
+            raw.FPDFTextObj_GetFontSize(obj.raw, ctypes.byref(size))
+            matrix = obj.get_matrix()
+            for parent in reversed(form_stack):
+                matrix = matrix.multiply(parent)
+            texts[z] = (
+                view.box(left, bottom, right, top),
+                size.value * math.hypot(matrix.c, matrix.d),
+            )
             continue
         if obj.type != raw.FPDF_PAGEOBJ_IMAGE or not isinstance(obj, pdfium.PdfImage):
             continue
@@ -250,7 +278,35 @@ def _collect_objects(page: pdfium.PdfPage, view: _View) -> tuple[list[_ImageObj]
                 digest=_image_digest(obj, z),
             )
         )
+    images = [
+        dataclasses.replace(img, shadow=True) if _is_shadow(img, texts, config) else img
+        for img in images
+    ]
     return images, z_of
+
+
+def _is_shadow(img: _ImageObj, texts: dict[int, tuple[Box, float]], config: ExtractConfig) -> bool:
+    """True if the picture is the shadow (or glow) of the text drawn right after it: that
+    text object lies inside it, at most ``shadow_margin_em`` of its font size from each edge.
+    PowerPoint saves a text shadow as a blurred picture of the same text, drawn just before
+    the text; it can reach over the end of the text before, which is not hidden by it. The
+    text object's box is only its ink (a dash is a thin bar, a space has no size), so the
+    margin is measured in font sizes."""
+    found = texts.get(img.z + 1)
+    if found is None or not img.on_page:
+        return False
+    text, size = found
+    reach = config.shadow_margin_em * max(size, 1.0)
+    slack = config.cover_slack_pt
+    return _contains(img.box, text, slack) and all(
+        margin <= reach
+        for margin in (
+            text[0] - img.box[0],
+            text[1] - img.box[1],
+            img.box[2] - text[2],
+            img.box[3] - text[3],
+        )
+    )
 
 
 def _image_digest(obj: pdfium.PdfImage, z: int) -> str:
@@ -280,6 +336,7 @@ class _Char:
     origin: tuple[float, float] = (0.0, 0.0)  # where its baseline starts, on the page
     real_space: bool = False  # a real space came before it (not only a line break)
     script: bool = False  # a sub- or superscript (``scripts``)
+    covered: bool = False  # hidden under an image drawn on top of it (not invisible)
 
 
 @dataclass(eq=False)  # compared by identity: two segments can hold equal characters
@@ -385,7 +442,8 @@ def _collect_chars(
         ):
             rgba = (r.value, g.value, b.value, a.value)
 
-        hidden = mode in _INVISIBLE_MODES or rgba[3] == 0 or _is_covered(tight, z, images, config)
+        covered = _is_covered(tight, z, images, config)
+        hidden = mode in _INVISIBLE_MODES or rgba[3] == 0 or covered
         chars.append(
             _Char(
                 text=text,
@@ -397,6 +455,7 @@ def _collect_chars(
                 angle=round(angle - view.rotation) % 360,
                 z=z,
                 hidden=hidden,
+                covered=covered and mode not in _INVISIBLE_MODES and rgba[3] != 0,
                 space_before=space_before,
                 origin=origin,
                 real_space=real_space,
@@ -407,11 +466,14 @@ def _collect_chars(
 
 
 def _is_covered(box: Box, z: int, images: list[_ImageObj], config: ExtractConfig) -> bool:
-    """True if an image drawn after the character hides it."""
+    """True if an image drawn after the character hides it. A text's shadow hides nothing."""
     if _area(box) <= 0:
         return False
     return any(
-        img.z > z and img.on_page and _contains(img.box, box, config.cover_slack_pt)
+        img.z > z
+        and img.on_page
+        and not img.shadow
+        and _contains(img.box, box, config.cover_slack_pt)
         for img in images
     )
 
@@ -621,18 +683,29 @@ def _text(chars: list[_Char], word_gap_em: float = 0.2) -> str:
     """
     if not chars:
         return ""
+    parts = []
+    for char, space in zip(chars, _spaces(chars, word_gap_em), strict=True):
+        if space:
+            parts.append(" ")
+        parts.append(char.text)
+    return "".join(parts)
+
+
+def _spaces(chars: list[_Char], word_gap_em: float = 0.2) -> list[bool]:
+    """For each character, whether a word space comes before it (see ``_text``). Never
+    before the first."""
+    if not chars:
+        return []
     ux, uy, _, _ = _direction(chars[0].angle)
     gaps = [
         _project(b.box, ux, uy)[0] - _project(a.box, ux, uy)[1]
         for a, b in itertools.pairwise(chars)
     ]
     usual = max(0.0, statistics.median(gaps)) if len(gaps) >= 3 else 0.0
-    parts = [chars[0].text]
-    for char, gap in zip(chars[1:], gaps, strict=True):
-        if char.space_before or gap > usual + word_gap_em * char.size:
-            parts.append(" ")
-        parts.append(char.text)
-    return "".join(parts)
+    return [False] + [
+        char.space_before or gap > usual + word_gap_em * char.size
+        for char, gap in zip(chars[1:], gaps, strict=True)
+    ]
 
 
 def _dominant[T](values: Iterable[T]) -> T:
@@ -731,6 +804,11 @@ def _pixels(obj: pdfium.PdfImage, render: bool) -> _Pixels | None:
     except pdfium.PdfiumError:
         return None
     # The bitmap belongs to PDFium; pypdfium2 frees it, so it is not closed here.
+    return _bitmap_pixels(bitmap)
+
+
+def _bitmap_pixels(bitmap: pdfium.PdfBitmap) -> _Pixels | None:
+    """A bitmap's pixels with any row padding dropped; None for a format not handled."""
     channels = {
         raw.FPDFBitmap_Gray: 1,
         raw.FPDFBitmap_BGR: 3,
@@ -821,27 +899,44 @@ def _extract_page(
         width, height = view.size
         textpage = page.get_textpage()
         try:
-            image_objs, z_of = _collect_objects(page, view)
+            image_objs, z_of = _collect_objects(page, view, config)
             chars = _collect_chars(textpage, view, z_of, image_objs, config)
         finally:
             textpage.close()
 
-        removed: list[Removed] = []
         lines: list[Line] = []
+        hidden: list[Line] = []
+        covered: set[int] = set()  # id() of hidden lines under a picture (not invisible)
+        segment_of: dict[int, _Segment] = {}  # by id() of the line
         segments = _segment(chars, config)
         _apply_scripts(segments)
         for seg in segments:
             line = _to_line(seg, number, config)
             if not line.text.strip():
                 continue
+            segment_of[id(line)] = seg
             if seg.chars[0].hidden:
-                removed.append(Removed(line, "hidden_text"))
+                hidden.append(line)
+                if all(c.covered for c in seg.chars):
+                    covered.add(id(line))
             else:
                 lines.append(line)
 
+        equations: list[_Equation] = []
+        if config.display_equations:
+            equations = _find_equations(lines, hidden, covered, segment_of, width, height, config)
+        in_equation = {id(line) for eq in equations for line in eq.lines}
+
+        removed: list[Removed] = [
+            Removed(line, "hidden_text") for line in hidden if id(line) not in in_equation
+        ]
         images: list[Image] = []
         for obj in image_objs:
-            decorative = _is_decorative(obj, config)
+            decorative = (
+                obj.shadow
+                or _is_decorative(obj, config)
+                or any(_contains(eq.box, obj.box, config.cover_slack_pt) for eq in equations)
+            )
             # Only a picture with text on top can be a card panel (build.py), so only those
             # are measured: decoding every scanned page would be slow.
             text_on_top = any(
@@ -866,6 +961,9 @@ def _extract_page(
             else:
                 images.append(image)
         scanned = _is_picture_page(lines, images, width, height, config)
+        images, removed = _pictures_of_own_text(images, lines, removed, covered, config)
+        lines = [line for line in lines if id(line) not in in_equation]
+        images += [_equation_image(page, eq, number, image_dir, writer, config) for eq in equations]
         return (
             Page(
                 number=number,
@@ -879,6 +977,184 @@ def _extract_page(
         )
     finally:
         page.close()
+
+
+# --- Display equations and pictures of their own text (task 7.3) ------------------------
+
+
+@dataclass(frozen=True)
+class _Equation:
+    """A display equation found on the page, to be taken as a picture."""
+
+    lines: tuple[Line, ...]  # its lines, and hidden text under pictures inside it
+    box: Box  # with its margin
+    caption: str
+    z: int
+
+
+def _maths_line(line: Line, seg: _Segment, config: ExtractConfig) -> MathsLine:
+    spaces = _spaces(seg.chars, config.word_gap_em)
+    return MathsLine(
+        text=line.text,
+        box=line.box,
+        size=line.size,
+        chars=tuple(
+            MathsChar(c.text, c.font, space) for c, space in zip(seg.chars, spaces, strict=True)
+        ),
+    )
+
+
+def _find_equations(
+    lines: list[Line],
+    hidden: list[Line],
+    covered: set[int],
+    segment_of: dict[int, _Segment],
+    width: float,
+    height: float,
+    config: ExtractConfig,
+) -> list[_Equation]:
+    """The page's display equations (``maths``). Text hidden under a picture inside one (a
+    piece of the equation drawn as a picture over its own text) is part of it: the picture
+    of the page shows what the student sees, and the text goes in the caption."""
+    upright = [line for line in lines if line.angle == 0]
+    maths = [_maths_line(line, segment_of[id(line)], config) for line in upright]
+    taken: set[int] = set()
+    found = []
+    for region in find_regions(maths):
+        members = [upright[i] for i in region.lines]
+        under = [
+            line
+            for line in hidden
+            if id(line) in covered
+            and id(line) not in taken
+            and line.angle == 0
+            and _contains(region.box, line.box, config.cover_slack_pt)
+        ]
+        taken.update(id(line) for line in under)
+        parts = [*members, *under]
+        part_lines = [*(maths[i] for i in region.lines)]
+        part_lines += [_maths_line(line, segment_of[id(line)], config) for line in under]
+        order = maths_reading_order(part_lines, range(len(parts)))
+        member_ids = {id(line) for line in members}
+        others = [line.box for line in lines if id(line) not in member_ids]
+        box = _padded(region.box, others, config.equation_margin_pt, width, height)
+        if box[2] - box[0] < 1 or box[3] - box[1] < 1:
+            continue
+        found.append(
+            _Equation(
+                lines=tuple(parts[i] for i in order),
+                box=box,
+                caption=maths_caption(part_lines, order),
+                z=min(line.z for line in members),
+            )
+        )
+    return found
+
+
+def _padded(box: Box, others: list[Box], margin: float, width: float, height: float) -> Box:
+    """``box`` with ``margin`` round it, but at most half way to the text beside it, and
+    on the page."""
+    x0, y0, x1, y1 = box[0] - margin, box[1] - margin, box[2] + margin, box[3] + margin
+    for other in others:
+        if not _intersects((x0, y0, x1, y1), other):
+            continue
+        if other[3] <= box[1]:
+            y0 = max(y0, (other[3] + box[1]) / 2)
+        elif other[1] >= box[3]:
+            y1 = min(y1, (other[1] + box[3]) / 2)
+        elif other[2] <= box[0]:
+            x0 = max(x0, (other[2] + box[0]) / 2)
+        elif other[0] >= box[2]:
+            x1 = min(x1, (other[0] + box[2]) / 2)
+    return _clip((x0, y0, x1, y1), width, height)
+
+
+def _equation_image(
+    page: pdfium.PdfPage,
+    equation: _Equation,
+    number: int,
+    image_dir: Path | None,
+    writer: ImageWriter,
+    config: ExtractConfig,
+) -> Image:
+    """The equation as an image item: the page drawn at ``equation_scale``, cropped to its
+    box, saved like any other picture, with its text as the caption."""
+    width, height = float(page.get_width()), float(page.get_height())
+    x0, top, x1, bottom = equation.box
+    bitmap = page.render(
+        scale=config.equation_scale,
+        crop=(x0, max(height - bottom, 0.0), max(width - x1, 0.0), top),
+    )
+    try:
+        pixels = _bitmap_pixels(bitmap)
+    finally:
+        bitmap.close()
+    data = pixels.data if pixels is not None else b""
+    digest = hashlib.sha1(b"equation:" + data).hexdigest()
+    path = None
+    if image_dir is not None and pixels is not None:
+        path = image_dir / f"{digest[:16]}.png"
+        if path not in writer and not path.exists():
+            image_dir.mkdir(parents=True, exist_ok=True)
+            writer.submit(path, pixels.png)
+    return Image(
+        page=number,
+        box=equation.box,
+        z=equation.z,
+        pixel_size=(pixels.width, pixels.height) if pixels is not None else (0, 0),
+        digest=digest,
+        path=path,
+        caption=equation.caption,
+    )
+
+
+def _pictures_of_own_text(
+    images: list[Image],
+    lines: list[Line],
+    removed: list[Removed],
+    covered: set[int],
+    config: ExtractConfig,
+) -> tuple[list[Image], list[Removed]]:
+    """Give a picture drawn over its own text (an equation picture over the same equation)
+    that text as its caption, instead of flagging the text as hidden.
+
+    That is a picture with no visible text on it, over hidden text that spans most of its
+    width (``own_text_min_width_share``), and at most a few lines of that text tall
+    (``own_text_max_lines``). Any other covered text keeps the rule: removed and flagged."""
+    slack = config.cover_slack_pt
+    hidden = [
+        r
+        for r in removed
+        if r.reason == "hidden_text" and isinstance(r.item, Line) and id(r.item) in covered
+    ]
+    used: set[int] = set()
+    result = []
+    for image in images:
+        under = [
+            r.item
+            for r in hidden
+            if isinstance(r.item, Line)
+            and id(r) not in used
+            and r.item.z < image.z
+            and _contains(image.box, r.item.box, slack)
+        ]
+        if not under or any(_contains(image.box, line.box, slack) for line in lines):
+            result.append(image)
+            continue
+        span = _union(line.box for line in under)
+        tallest = max(line.box[3] - line.box[1] for line in under)
+        image_width, image_height = image.box[2] - image.box[0], image.box[3] - image.box[1]
+        if (
+            span[2] - span[0] < config.own_text_min_width_share * image_width
+            or image_height > config.own_text_max_lines * tallest
+        ):
+            result.append(image)
+            continue
+        ordered = sorted(under, key=lambda line: (line.box[1], line.box[0]))
+        caption = " ".join(" ".join(line.text.split()) for line in ordered)
+        result.append(dataclasses.replace(image, caption=caption))
+        used.update(id(r) for r in hidden if any(r.item is line for line in under))
+    return result, [r for r in removed if id(r) not in used]
 
 
 def _is_picture_page(

@@ -57,7 +57,10 @@ Node: `id, note_id, parent_id, position, type, content, style, source_page, imag
 - Keep the original PDF, and `source_page` on every node.
 - A PDF with no text layer gets a clear "scanned PDF not supported yet" message.
 - Text covered by an image drawn on top of it, or invisible text, is not what the student
-  sees: do not import it; flag it as removed. A page left with only a full-page picture counts
+  sees: do not import it; flag it as removed. Unless the picture shows that same text: a
+  text's shadow drawn right before it (flag the shadow as decorative; it hides nothing), or
+  an equation picture with nothing else in it over its own equation (keep the picture; the
+  text becomes its caption). A page left with only a full-page picture counts
   as scanned, and so does the PDF if every page is like that.
 
 ## Saving

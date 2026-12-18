@@ -6,6 +6,7 @@ on its own. A line is ``0.5 * size`` points wide per character.
 
 from __future__ import annotations
 
+import dataclasses
 from collections.abc import Sequence
 
 import pytest
@@ -841,3 +842,24 @@ def test_a_diagram_with_labels_on_top_stays_an_image() -> None:
     )
     assert [r for r in result.removed if r.reason == "decorative_image"] == []
     assert image_sources(result) == [outer, inner, photo]
+
+
+def test_an_equation_picture_keeps_its_text_as_the_caption_where_it_was_read() -> None:
+    equation = dataclasses.replace(img(2, (300, 150, 500, 200), z=5), caption="lim x→2 x² = 4")
+    result = build_tree(
+        doc(
+            title_page(),
+            [
+                ln(2, "Limits", 56, 40, 40),
+                ln(2, "One has", 56, 110),
+                equation,
+                ln(2, "by the product rule.", 56, 230),
+            ],
+        )
+    )
+    block = result.nodes[0].children[0]
+    assert [(n.type, n.content) for n in block.children] == [
+        ("line", "One has"),
+        ("image", "lim x→2 x² = 4"),
+        ("line", "by the product rule."),
+    ]
