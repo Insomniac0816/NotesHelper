@@ -4,6 +4,13 @@ Within a group, items are in suggested build order.
 
 ## High priority
 
+**Cleanup v2** (do first). Work through
+[`docs/maintenance/CLEANUP_v2.md`](docs/maintenance/CLEANUP_v2.md) as v1 was done in task 7.1:
+P2 items first, P3 only where it touches code changed anyway. Students see no difference
+unless an item says so; ask before any behaviour change it lists as needing a decision. Mark
+each item done in `CLEANUP_v2.md`. Done when lint, mypy and the full test suite pass on an idle
+machine.
+
 **PDF pane extras: crop tool** (after 5.8). A crop mode in the original PDF pane: drag a
 rectangle on a page (or with the keyboard: arrow keys move and resize it, Enter confirms, Esc
 leaves crop mode), then pick what to do with it. Until then, 5.8's "Open in PDF viewer".
