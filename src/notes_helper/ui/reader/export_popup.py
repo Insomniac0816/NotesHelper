@@ -73,7 +73,13 @@ class ExportJob(QThread):
         super().__init__()
         self._job = job
         _RUNNING.add(self)
-        self.finished.connect(lambda: _RUNNING.discard(self))
+        self.finished.connect(self._forget)
+
+    def _forget(self) -> None:
+        # ``finished`` comes just before the thread has quite ended, and Qt aborts if a
+        # running QThread is destroyed: wait for the end (at once) before letting go.
+        self.wait()
+        _RUNNING.discard(self)
 
     def run(self) -> None:
         # The job is mostly Python, which holds Python's lock in turns of the switch

@@ -8,6 +8,11 @@ name: macOS build
 
 on:
   workflow_dispatch:
+    inputs:
+      only:
+        description: "Build one architecture only (arm64 or x86_64); empty for both"
+        required: false
+        default: ""
   push:
     tags:
       - "v*"
@@ -43,13 +48,15 @@ jobs:
       # Runs the tests, the PyInstaller build, the --check-bundle step and makes the DMG.
       # The sample lecture PDFs are not in git, so the tests that need them are skipped.
       - name: Build (tests, app, bundle check, DMG)
+        if: ${{ !inputs.only || inputs.only == matrix.arch }}
         run: bash installers/macos/build.sh
         env:
-          # Name each test, and let Qt's own messages reach the log: a Qt abort (arm64
-          # runs died inside Qt) prints why on stderr, which pytest would otherwise hold.
-          PYTEST_ADDOPTS: "--capture=sys -v"
+          # Name each test (build.sh passes -q), and let Qt's own messages reach the log:
+          # a Qt abort prints why, which pytest and pytest-qt would otherwise hold.
+          PYTEST_ADDOPTS: "--capture=sys --no-qt-log -vv"
 
       - name: Upload the DMG
+        if: ${{ !inputs.only || inputs.only == matrix.arch }}
         uses: actions/upload-artifact@v4
         with:
           name: NotesHelper-macos-${{ matrix.arch }}-dmg
@@ -57,7 +64,7 @@ jobs:
           if-no-files-found: error
 
       - name: Upload the bundle check
-        if: always()
+        if: ${{ always() && (!inputs.only || inputs.only == matrix.arch) }}
         uses: actions/upload-artifact@v4
         with:
           name: bundle-check-macos-${{ matrix.arch }}
