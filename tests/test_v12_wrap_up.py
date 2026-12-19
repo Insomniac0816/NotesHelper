@@ -176,7 +176,7 @@ def test_saving_rows_are_two_lines_at_full_width(qtbot: QtBot) -> None:
 
 def test_the_changelog_has_a_1_2_entry_with_its_fixes() -> None:
     release = CHANGELOG[0]
-    assert release.version == "1.2"
+    assert release.version == "1.2" and len(CHANGELOG) == 1  # 1.1's are on GitHub
     text = release_text(release)
     for words in ("Symbol picker", "equations", "several PDFs", "as a PDF", "Fixes"):
         assert words in text, words
@@ -189,7 +189,7 @@ def test_report_a_problem_opens_issues_only_on_a_click(app: App) -> None:
     screen.url_opener = opened.append
     screen.show_category("about")
     assert opened == []
-    for button in (screen.report_button, screen.feature_link):
+    for button in (screen.report_button,):
         screen.page_scroll.ensureWidgetVisible(button)
         assert button.focusPolicy() & Qt.FocusPolicy.TabFocus  # keyboard reachable
         QTest.mouseClick(button, Qt.MouseButton.LeftButton)
@@ -205,3 +205,32 @@ def test_the_issue_templates_exist() -> None:
     for words in ("Version", "Operating system", "What I did", "What I expected"):
         assert words in bug, words
     assert (folder / "feature_request.md").exists() and (folder / "config.yml").exists()
+
+
+def test_the_editing_guide_fits_its_panel(qtbot: QtBot) -> None:
+    """Nothing is cut off at the panel's right edge: keys and buttons included."""
+    panel = EditingGuidePanel()
+    qtbot.addWidget(panel)
+    panel.show()
+    qtbot.waitExposed(panel)
+    viewport = panel.scroll_area.viewport().width()
+    body = panel.scroll_area.widget()
+    assert body is not None and body.minimumSizeHint().width() <= viewport
+
+
+def test_the_banner_button_keeps_to_its_text(qtbot: QtBot) -> None:
+    from notes_helper.ui.help.practice_banner import PracticeBanner
+
+    banner = PracticeBanner()
+    qtbot.addWidget(banner)
+    banner.resize(900, 80)
+    banner.show()
+    qtbot.waitExposed(banner)
+    assert banner.copy_button.width() == banner.copy_button.sizeHint().width()
+    assert banner.message_label.width() > banner.copy_button.width()
+
+
+def test_one_button_covers_problems_and_features(app: App) -> None:
+    screen = _settings(app)
+    assert screen.report_button.text() == "Report a problem or request a feature"
+    assert not screen.report_button.isFlat()

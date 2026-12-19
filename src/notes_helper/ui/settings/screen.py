@@ -219,11 +219,10 @@ SEARCH_PLACEHOLDER: Final = "Find a setting (Enter / Shift+Enter to cycle)..."
 CHANGELOG_BUTTON_TEXT: Final = "What's new"
 # Task 7.14: reporting problems, in the browser only on a click
 ISSUES_URL: Final = "https://github.com/Insomniac0816/NotesHelper/issues"
-REPORT_TEXT: Final = "Report a problem"
-FEATURE_TEXT: Final = "Request a feature"
+REPORT_TEXT: Final = "Report a problem or request a feature"
 REPORT_HINT: Final = (
-    "Opens the GitHub Issues page. Say what you did, what you expected, and the version "
-    "above. Don't attach notebooks or PDFs that are private."
+    "Opens the GitHub Issues page. For a problem, say what you did, what you expected, and "
+    "the version above. Don't attach notebooks or PDFs that are private."
 )
 COLUMN_GAP: Final = 32  # between the section list and the page
 SCROLL_MARGIN: Final = 8  # room above a category or section scrolled to the top
@@ -1856,26 +1855,16 @@ class SettingsScreen(QWidget):
         self._build_report(about)
 
     def _build_report(self, about: SettingsSection) -> None:
-        """Task 7.14: Report a problem and Request a feature open the GitHub Issues page in
-        the browser, only on a click: the app sends nothing itself. The focus stays on the
-        button clicked."""
+        """Task 7.14: one button opens the GitHub Issues page in the browser, for problems
+        and feature requests alike, only on a click: the app sends nothing itself. The
+        focus stays on the button."""
         self.report_button = QPushButton(REPORT_TEXT)
         self.report_button.setObjectName("reportButton")
         self.report_button.setToolTip(f"Opens {ISSUES_URL} in your browser")
         self.report_button.clicked.connect(lambda: self._open_issues(self.report_button))
-        self.feature_link = QPushButton(FEATURE_TEXT)
-        self.feature_link.setObjectName("helpLink")
-        self.feature_link.setFlat(True)
-        self.feature_link.setCursor(Qt.CursorShape.PointingHandCursor)
-        self.feature_link.setToolTip(f"Opens {ISSUES_URL} in your browser")
-        self.feature_link.clicked.connect(lambda: self._open_issues(self.feature_link))
-        box = QWidget()
-        line = QHBoxLayout(box)
-        line.setContentsMargins(0, 0, 0, 0)
-        line.setSpacing(12)
-        line.addWidget(self.feature_link)
-        line.addWidget(self.report_button)
-        self.report_row = self._row(about, "info", "Report a problem", REPORT_HINT, box)
+        self.report_row = self._row(
+            about, "info", "Problems and ideas", REPORT_HINT, self.report_button
+        )
 
     def _open_issues(self, button: QPushButton) -> None:
         self.url_opener(QUrl(ISSUES_URL))

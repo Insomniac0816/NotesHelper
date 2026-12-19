@@ -165,7 +165,9 @@ class EditingGuidePanel(QFrame):
             label.setObjectName("helpRowLabel")
             self.label_labels.append(label)
             top.addWidget(label, 1)
-            top.addWidget(self._how(row, across=True), 0, Qt.AlignmentFlag.AlignVCenter)
+            # Keys over the button, not side by side: two key forms and a button in one
+            # line are wider than the panel (Redo).
+            top.addWidget(self._how(row), 0, Qt.AlignmentFlag.AlignTop)
             lines.addLayout(top)
             text = QLabel(row.text)
             text.setObjectName("helpRowDescription")
@@ -175,11 +177,10 @@ class EditingGuidePanel(QFrame):
             column.addWidget(box)
         self._rows.addLayout(column)
 
-    def _how(self, row: GuideRow, *, across: bool = False) -> QWidget:
-        """The keys, mouse action and toolbar button of a row, stacked at its right, or
-        side by side (``across``)."""
+    def _how(self, row: GuideRow) -> QWidget:
+        """The keys, mouse action and toolbar button of a row, stacked at its right."""
         box = QWidget()
-        column = QHBoxLayout(box) if across else QVBoxLayout(box)
+        column = QVBoxLayout(box)
         column.setContentsMargins(0, 0, 0, 0)
         column.setSpacing(4)
         for name in row.shortcuts:

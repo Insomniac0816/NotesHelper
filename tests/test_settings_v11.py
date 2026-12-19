@@ -493,8 +493,7 @@ def test_the_guide_documents_every_v11_feature() -> None:
 
 def test_whats_new_opens_the_changelog_under_version(qtbot: QtBot, app: App) -> None:
     screen = _open(app)
-    release = next(r for r in CHANGELOG if r.version == "1.1")
-    assert len(release.features) >= 17  # 6.1 to 6.14, 6.16, 6.17, the pill toggle
+    assert [r.version for r in CHANGELOG] == ["1.2"]  # older notes are on GitHub releases
     row = screen.version_row
     assert row.title == "Version" and not screen.changelog_open  # closed at first
     button = screen.changelog_button
@@ -502,9 +501,9 @@ def test_whats_new_opens_the_changelog_under_version(qtbot: QtBot, app: App) -> 
     QTest.mouseClick(button, Qt.MouseButton.LeftButton)
     assert screen.changelog_open and button.isChecked()
     shown = "\n".join(label.text() for label in screen.changelog_texts)
-    assert "Version 1.1" in shown
-    assert "Study mode" in shown and "Tables." in shown
-    assert "Fixes" in shown and "taskbar" in shown
+    assert "Version 1.2" in shown and "Version 1.1" not in shown
+    assert "Symbol picker" in shown and "several PDFs" in shown
+    assert "Fixes" in shown and "jumps to its end" in shown
     assert all(label.isVisible() for label in screen.changelog_texts)
     assert _focused() is button  # the keyboard stays on the button
     QTest.keyClick(button, Qt.Key.Key_Space)  # and it closes from the keyboard
@@ -541,7 +540,7 @@ def test_whats_new_opens_without_a_flash(qtbot: QtBot, app: App) -> None:
 
 def test_the_changelog_is_found_by_the_search_and_opens(app: App) -> None:
     screen = _open(app)
-    screen.search.setText("taskbar")  # only in the changelog
+    screen.search.setText("jumps to its end")  # only in the changelog
     assert [r.title for r in screen.matches] == ["Version"]
     assert screen.changelog_open
     screen.search.clear()

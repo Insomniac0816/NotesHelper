@@ -390,7 +390,7 @@ def guide_notes(keys: Callable[[str], str], caps: Callable[[str], str]) -> list[
                 _heading(
                     "Found a problem?",
                     _line(
-                        "Settings > About > Report a problem, or Request a feature, opens the "
+                        "Settings > About > Report a problem or request a feature opens the "
                         "app's GitHub Issues page in your browser. Nothing is sent on its own."
                     ),
                 ),
