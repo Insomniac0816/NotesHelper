@@ -26,7 +26,7 @@ from notes_helper.ui.help.guide_notebook import editing_note_id, guide_id, reset
 from notes_helper.ui.help.menu import HelpMenu
 from notes_helper.ui.help.shortcuts_popup import ShortcutsPopup
 from notes_helper.ui.help.tips import REVIEW_TIP, offer_tip, tips_again_text
-from notes_helper.ui.library.import_screen import ImportScreen, pdf_from_mime
+from notes_helper.ui.library.import_screen import ImportScreen, files_from_mime
 from notes_helper.ui.library.import_worker import PendingImport, SaveFunction
 from notes_helper.ui.library.notebooks_screen import NotebooksScreen
 from notes_helper.ui.library.review_screen import ReviewScreen
@@ -90,8 +90,9 @@ class MainWindow(QMainWindow):
     Opening a notebook shows it in the reader, whose + goes to the import screen with that
     notebook chosen. Without one it shows only the import screen, when given one.
 
-    Each PDF read goes to a review screen. A PDF dropped anywhere on the window goes to the
-    import screen, unless a review or a pop-up is open.
+    Each PDF read goes to a review screen; a batch of them (task 7.11) to one review after
+    another. PDFs dropped anywhere on the window go to the import screen, unless a review
+    or a pop-up is open.
 
     Settings (task 5.2) live in ``prefs``; the window applies the app-wide ones as they
     change (theme, Play animated pictures, Interface motion, the two wallpapers) and the
@@ -450,17 +451,17 @@ class MainWindow(QMainWindow):
         screen.choose_button.setFocus(Qt.FocusReason.OtherFocusReason)
 
     @Slot(int, object)
-    def import_pdf(self, notebook_id: int, path: Path) -> None:
-        """Import ``path`` into the notebook at once (the empty notebook's drop zone):
-        the import screen shows its progress, then the review follows."""
+    def import_pdf(self, notebook_id: int, paths: Path | list[Path]) -> None:
+        """Import the PDFs into the notebook at once (the empty notebook's drop zone):
+        the import screen shows its progress, then the reviews follow."""
         screen = self._import_screen
         if screen is None:
             return
         into_guide = notebook_id == self._guide_id()
         self.show_import(notebook_id)
-        if not screen.is_importing():
-            screen.set_pdf(path)
-            if not into_guide:  # from the sandbox, the student picks a real notebook
+        if not screen.is_importing() and not screen.is_reviewing_batch():
+            taken = screen.set_pdfs([paths] if isinstance(paths, Path) else paths)
+            if taken and not into_guide:  # from the sandbox, the student picks a real notebook
                 screen.start_import()
 
     @Slot()
@@ -848,22 +849,22 @@ class MainWindow(QMainWindow):
         )
 
     def dragEnterEvent(self, event: QDragEnterEvent) -> None:
-        if self._accepts_drop() and pdf_from_mime(event.mimeData()):
+        if self._accepts_drop() and files_from_mime(event.mimeData()):
             event.acceptProposedAction()
         else:
             event.ignore()
 
     def dropEvent(self, event: QDropEvent) -> None:
-        path = pdf_from_mime(event.mimeData())
+        paths = files_from_mime(event.mimeData())
         screen = self._import_screen
-        if screen is None or not self._accepts_drop() or path is None:
+        if screen is None or not self._accepts_drop() or not paths:
             event.ignore()
             return
         if self._notebooks is not None and self._stack.currentWidget() is not screen:
             page = self._reader
             on_page = page is not None and self._stack.currentWidget() is page
             self.show_import(page.notebook_id if on_page and page else None)
-        screen.set_pdf(path)
+        screen.set_pdfs(paths)
         event.acceptProposedAction()
 
     def showEvent(self, event: QShowEvent) -> None:

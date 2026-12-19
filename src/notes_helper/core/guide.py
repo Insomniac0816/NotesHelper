@@ -289,6 +289,10 @@ def guide_notes(keys: Callable[[str], str], caps: Callable[[str], str]) -> list[
                     "Bring a PDF in",
                     _line("Drop a PDF anywhere on the window, or open a notebook and use +."),
                     _line("In an empty notebook, drop it on the box, or choose a file."),
+                    _line(
+                        "Drop or choose several PDFs at once: each becomes its own note, "
+                        "in order of their names, and you review them one after another."
+                    ),
                     _line("The PDF is read in the background; you can cancel at any time."),
                 ),
                 _heading(

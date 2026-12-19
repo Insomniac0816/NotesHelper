@@ -24,8 +24,8 @@ another note opens or the note is read again (after Save), and finds in what is 
 A notebook opens on the note it was last left on, at the place that note was left, or on
 its first note at its first chapter the first time ("The first chapter" in Settings always
 opens the first note). A notebook with no notes shows a PDF drop zone instead (task 5.3):
-"Drop a lecture PDF here or choose a file" imports the PDF into the notebook at once
-(``pdf_import_requested``), and a New note button beside it starts a blank note.
+"Drop a lecture PDF here or choose a file" imports the PDFs (one or more, task 7.11) into the
+notebook at once (``pdf_import_requested``), and a New note button beside it starts a blank note.
 
 New note (task 4.6) makes an "Untitled note" with no PDF at once, after the notebook's
 other notes. Until its first Save it opens in edit mode on one empty block
@@ -595,7 +595,7 @@ def _round_button(name: str, tip: str, *, colour: str = "text") -> QToolButton:
 
 class ReaderScreen(QWidget):
     import_requested = Signal(int)  # notebook id
-    pdf_import_requested = Signal(int, object)  # notebook id, the PDF's Path: import it now
+    pdf_import_requested = Signal(int, object)  # notebook id, list of PDF Paths: import now
     guide_chapter_requested = Signal()  # the editing guide's link to Getting started
     guide_close_requested = Signal()  # the close button of Getting started (task 5.11)
     copy_open_requested = Signal(int)  # the copy of Getting started to open (task 7.10)
@@ -1029,20 +1029,21 @@ class ReaderScreen(QWidget):
 
     @Slot()
     def choose_pdf(self) -> None:
-        """The drop zone's "choose a file": pick a PDF, and import it into this notebook."""
-        path = self._ask_pdf()
-        if path is not None:
-            self._import_pdf(path)
+        """The drop zone's "choose a file": pick one or more PDFs (task 7.11), and import
+        them into this notebook."""
+        paths = self._ask_pdfs()
+        if paths:
+            self._import_pdf(paths)
 
-    def _ask_pdf(self) -> Path | None:
-        name, _ = QFileDialog.getOpenFileName(self, "Choose a PDF", "", PDF_FILTER)
-        return Path(name) if name else None
+    def _ask_pdfs(self) -> list[Path]:
+        names, _ = QFileDialog.getOpenFileNames(self, "Choose PDFs", "", PDF_FILTER)
+        return [Path(name) for name in names]
 
-    def _import_pdf(self, path: Path) -> None:
-        if self._notebook_id is not None:
+    def _import_pdf(self, paths: list[Path]) -> None:
+        if self._notebook_id is not None and paths:
             self.leave_edit_mode()
             self.save_view_state()
-            self.pdf_import_requested.emit(self._notebook_id, path)
+            self.pdf_import_requested.emit(self._notebook_id, list(paths))
 
     def _build_edit_bar(self) -> EditToolbar:
         """The edit toolbar (task 4.2): shown in edit mode, acting on the selection."""

@@ -1,6 +1,11 @@
-"""Import screen: choose or drop a PDF, choose the notebook, watch the PDF being read.
+"""Import screen: choose or drop PDFs, choose the notebook, watch the PDFs being read.
 
 Reading ends in a draft for the review screen (``drafted``); nothing is saved here.
+
+Several PDFs (task 7.11) make a batch: one notebook for all of them, read one after another
+in natural order of their names ("Lecture 2" before "Lecture 10"), each draft then reviewed
+in turn ("File 2 of 5"). A file that cannot be read does not stop the others; it is listed
+with its reason when the batch ends. Cancel while reading stops the batch and keeps nothing.
 
 With ``AppSettings`` (task 5.2) the import follows the cleanup toggles (an item type that is
 off stays in the note, still listed for review) and ``choose_default_notebook()`` picks the
@@ -8,6 +13,8 @@ default notebook for imports, or leaves the notebook unchosen ("Ask each time").
 
 from __future__ import annotations
 
+import re
+from collections.abc import Iterable, Sequence
 from pathlib import Path
 from typing import Final
 
@@ -43,6 +50,8 @@ CHOOSE_NOTEBOOK_TEXT: Final = "Choose a notebook"
 NOT_A_PDF_MESSAGE: Final = "Only PDF files can be imported. Choose a file that ends in .pdf."
 CANCELLED_MESSAGE: Final = "Import cancelled. Nothing was saved."
 NOT_SAVED_MESSAGE: Final = "The note was not saved. Import the PDF again to review it again."
+NOT_A_PDF_REASON: Final = "Not a PDF file."
+NAMES_SHOWN: Final = 4  # files named on the file line before "and N more"
 # Share of the progress bar for each stage: reading pages takes nearly all of the time.
 _READ_END: Final = 80
 _CLEAN_AT: Final = 82
@@ -50,16 +59,78 @@ _BUILD_AT: Final = 86
 _SAVE_START: Final = 90
 
 
-def pdf_from_mime(mime: QMimeData) -> Path | None:
-    """The one local file in a drag, whatever its type; None for anything else."""
+def files_from_mime(mime: QMimeData) -> list[Path]:
+    """Every local file in a drag, whatever its type; none if anything in it is not a
+    local file (a web link, text)."""
     urls = mime.urls() if mime.hasUrls() else []
-    if len(urls) != 1 or not urls[0].isLocalFile():
-        return None
-    return Path(urls[0].toLocalFile())
+    if not urls or not all(url.isLocalFile() for url in urls):
+        return []
+    return [Path(url.toLocalFile()) for url in urls]
 
 
 def is_pdf(path: Path) -> bool:
     return path.suffix.lower() == ".pdf"
+
+
+def natural_key(path: Path) -> tuple[tuple[str | int, ...], str]:
+    """Sort key for file names with numbers read as numbers: "Lecture 2" before
+    "Lecture 10", case ignored."""
+    parts = re.split(r"(\d+)", path.name.casefold())
+    return tuple(int(part) if i % 2 else part for i, part in enumerate(parts)), path.name
+
+
+def natural_sorted(paths: Iterable[Path]) -> list[Path]:
+    return sorted(paths, key=natural_key)
+
+
+def batch_percent(index: int, count: int, stage: str, done: int, total: int) -> int:
+    """Where a batch is, from 0 to 100, while file ``index`` (from 0) of ``count`` is at
+    ``stage``."""
+    return round((100 * index + progress_percent(stage, done, total)) / max(count, 1))
+
+
+def batch_file_text(position: int, count: int, name: str) -> str:
+    return f"File {position} of {count}: {name}"
+
+
+def files_text(paths: Sequence[Path]) -> str:
+    """The file line: the one file's name, or how many and the first few names."""
+    if len(paths) == 1:
+        return paths[0].name
+    names = ", ".join(path.name for path in paths[:NAMES_SHOWN])
+    more = len(paths) - NAMES_SHOWN
+    if more > 0:
+        names += f" and {more} more"
+    return f"{len(paths)} PDFs: {names}"
+
+
+def not_pdfs_text(paths: Sequence[Path]) -> str:
+    return "Not a PDF, so left out: " + ", ".join(path.name for path in paths) + "."
+
+
+def batch_summary(
+    total: int,
+    saved: Sequence[ImportOutcome],
+    skipped: Sequence[str],
+    failed: Sequence[tuple[str, str]],
+) -> str:
+    """What a batch of ``total`` files came to: the notes saved, the files left without
+    saving at review, and each file that could not be imported with its reason."""
+    files = "1 file" if total == 1 else f"{total} files"
+    if saved:
+        lines = [f"Imported {len(saved)} of {files} into {saved[-1].notebook_name}."]
+        removed = sum(outcome.removed for outcome in saved)
+        if removed:
+            items = "1 item" if removed == 1 else f"{removed} items"
+            lines[0] += f" Left out {items} such as page numbers, headers and watermarks."
+    else:
+        lines = [f"None of the {files} was imported."]
+    if skipped:
+        lines.append("Not saved at review: " + ", ".join(skipped) + ".")
+    if failed:
+        lines.append("Could not import:")
+        lines.extend(f"• {name}: {reason}" for name, reason in failed)
+    return "\n".join(lines)
 
 
 def progress_percent(stage: str, done: int, total: int) -> int:
@@ -99,13 +170,18 @@ def _discard_draft(result: object) -> None:
 
 
 class ImportScreen(QWidget):
-    """Choose a PDF (button or drop), choose a notebook, read it with progress and Cancel.
+    """Choose PDFs (button or drop), choose a notebook, read them with progress and Cancel.
 
     Reading runs on its own thread (``WorkerRunner``), so the window never waits on it.
     When it ends, ``drafted`` hands a ``PendingImport`` on for review; the review screen
     then saves it, or throws it away, and the window calls ``show_saved()`` or
     ``show_not_saved()``. Call ``shutdown()`` before the screen goes away: it cancels a
     running import and waits for its thread to end.
+
+    In a batch (several PDFs) every file is read first, then each draft goes to ``drafted``
+    in turn: ``show_saved()`` or ``show_not_saved()`` hands on the next one, and after the
+    last the status sums the batch up. A new notebook is made by the first note saved, and
+    the rest go into it.
     """
 
     drafted = Signal(object)  # PendingImport, once the PDF is read
@@ -129,7 +205,21 @@ class ImportScreen(QWidget):
         self._db_path = db_path
         self._library_dir = library_dir
         self._read_fn = read_fn
-        self._pdf: Path | None = None
+        self._pdfs: list[Path] = []  # the PDFs chosen, in natural order
+        self._not_pdfs: list[Path] = []  # other files chosen with them, listed as failed
+        # The running batch (task 7.11)
+        self._batch = False
+        self._batch_total = 0  # files chosen for it, PDFs or not
+        self._queue: list[Path] = []  # PDFs still to read
+        self._reading: Path | None = None
+        self._batch_cancelled = False
+        self._drafts: list[tuple[Path, ImportDraft]] = []  # read, waiting for review
+        self._reviewing: Path | None = None  # in review now
+        self._review_count = 0
+        self._review_position = 0
+        self._saved: list[ImportOutcome] = []
+        self._skipped: list[str] = []
+        self._failed: list[tuple[str, str]] = []  # file name, reason
         self._auto_name = ""  # the notebook name filled in from the PDF, until edited
         self._notebook: int | str = ""  # what the running import was started with
         self._notebook_label = ""
@@ -145,10 +235,10 @@ class ImportScreen(QWidget):
         intro = QLabel("Turn a PDF into an editable tree of notes. The original PDF is kept.")
         intro.setProperty("role", "muted")
 
-        self.drop_hint = QLabel("Drop a PDF anywhere on this window, or")
+        self.drop_hint = QLabel("Drop one or more PDFs anywhere on this window, or")
         self.drop_hint.setProperty("role", "muted")
         self.choose_button = QPushButton("Choose PDF…")
-        self.choose_button.setToolTip("Pick a PDF file to import")
+        self.choose_button.setToolTip("Pick one or more PDF files to import")
         self.choose_button.clicked.connect(self.choose_pdf)
         self.file_label = QLabel("No file chosen")
         self.file_label.setObjectName("importFile")
@@ -196,7 +286,17 @@ class ImportScreen(QWidget):
         progress_row = QHBoxLayout()
         progress_row.addWidget(self.progress_bar, 1)
         progress_row.addWidget(self.cancel_button)
+        # A batch: which file, and how far through all of them
+        self.batch_label = QLabel()
+        self.batch_label.setObjectName("importBatch")
+        self.batch_bar = QProgressBar()
+        self.batch_bar.setRange(0, 100)
+        self.batch_bar.setTextVisible(False)
+        self.batch_bar.setAccessibleName("All files")
+        self.progress_bar.setAccessibleName("This file")
         progress_layout = QVBoxLayout()
+        progress_layout.addWidget(self.batch_label)
+        progress_layout.addWidget(self.batch_bar)
         progress_layout.addLayout(progress_row)
         progress_layout.addWidget(self.stage_label)
 
@@ -250,7 +350,16 @@ class ImportScreen(QWidget):
         return self._library_dir
 
     def is_importing(self) -> bool:
-        return self._runner.busy
+        """Reading a PDF, or a batch of them."""
+        return self._runner.busy or bool(self._queue)
+
+    def is_reviewing_batch(self) -> bool:
+        """A batch's drafts are being reviewed one after another."""
+        return self._reviewing is not None
+
+    @property
+    def chosen_pdfs(self) -> list[Path]:
+        return list(self._pdfs)
 
     @property
     def prefs(self) -> AppSettings | None:
@@ -264,29 +373,39 @@ class ImportScreen(QWidget):
 
     def select_notebook(self, notebook_id: int) -> None:
         """Choose ``notebook_id`` as the notebook to import into (not during an import)."""
-        if not self.is_importing():
+        if not self._busy():
             self.refresh_notebooks(select_id=notebook_id)
 
     def show_saved(self, outcome: ImportOutcome) -> None:
-        """The reviewed note was saved: say so, and get ready for the next file."""
-        self._pdf = None
-        self.file_label.setText("No file chosen")
-        self.file_label.setToolTip("")
-        self._auto_name = ""
-        self.notebook_name.clear()
+        """The reviewed note was saved: say so, and get ready for the next file. In a
+        batch, hand on the next draft, or sum the batch up after the last."""
+        if self._reviewing is not None:
+            self._saved.append(outcome)
+            if isinstance(self._notebook, str):  # made by this save: the rest go in it
+                self._notebook = outcome.note.notebook_id
+                self._notebook_label = outcome.notebook_name
+            self.imported.emit(outcome)
+            self._review_next()
+            return
+        self._clear_files()
         self.refresh_notebooks(select_id=outcome.note.notebook_id)
         self._set_status(outcome_text(outcome), error=False)
         self.imported.emit(outcome)
 
     def show_not_saved(self) -> None:
-        """The student left the review without saving. The file and notebook stay chosen."""
+        """The student left the review without saving. The file and notebook stay chosen.
+        In a batch, that file is skipped and the next draft handed on."""
+        if self._reviewing is not None:
+            self._skipped.append(self._reviewing.name)
+            self._review_next()
+            return
         self.refresh_notebooks()
         self._set_status(NOT_SAVED_MESSAGE, error=False)
 
     def choose_default_notebook(self) -> None:
         """Choose the default notebook for imports (a setting), or none, so the student
         picks one ("Ask each time"). Not during an import."""
-        if self.is_importing() or self._prefs is None:
+        if self._busy() or self._prefs is None:
             return
         default = self._prefs.default_notebook()
         self.refresh_notebooks(select_id=default)
@@ -313,56 +432,76 @@ class ImportScreen(QWidget):
 
     @Slot()
     def choose_pdf(self) -> None:
-        name, _ = QFileDialog.getOpenFileName(self, "Choose a PDF", "", "PDF files (*.pdf)")
-        if name:
-            self.set_pdf(Path(name))
+        names, _ = QFileDialog.getOpenFileNames(self, "Choose PDFs", "", "PDF files (*.pdf)")
+        if names:
+            self.set_pdfs([Path(name) for name in names])
 
-    def set_pdf(self, path: Path) -> None:
+    def set_pdf(self, path: Path) -> bool:
         """Make ``path`` the file to import (from the file dialog or a drop)."""
-        if self.is_importing():
-            return
-        if not is_pdf(path):
+        return self.set_pdfs([path])
+
+    def set_pdfs(self, paths: Sequence[Path]) -> bool:
+        """Make ``paths`` the files to import, in natural order of their names. Files that
+        are not PDFs are left out, and said so; with no PDF at all, the choice stays.
+        True if the files were taken."""
+        if self._busy():
+            return False
+        pdfs = natural_sorted(path for path in paths if is_pdf(path))
+        others = [path for path in paths if not is_pdf(path)]
+        if not pdfs:
             self._set_status(NOT_A_PDF_MESSAGE, error=True)
-            return
-        self._pdf = path
-        self.file_label.setText(path.name)
-        self.file_label.setToolTip(str(path))
+            return False
+        self._pdfs, self._not_pdfs = pdfs, others
+        self.file_label.setText(files_text(pdfs))
+        self.file_label.setToolTip("\n".join(str(path) for path in pdfs))
         if self.notebook_name.text() in ("", self._auto_name):
-            self._auto_name = path.stem
-            self.notebook_name.setText(path.stem)
-        self._set_status("", error=False)
+            self._auto_name = _notebook_name_for(pdfs)
+            self.notebook_name.setText(self._auto_name)
+        if others:
+            self._set_status(not_pdfs_text(others), error=True)
+        else:
+            self._set_status("", error=False)
         self._update_controls()
+        return True
 
     @Slot()
     def start_import(self) -> None:
         notebook = self._chosen_notebook()
-        if self.is_importing() or self._pdf is None or notebook is None:
+        if self._busy() or not self._pdfs or notebook is None:
             return
         self._notebook = notebook
         self._notebook_label = (
             notebook if isinstance(notebook, str) else self.notebook_combo.currentText()
         )
+        self._batch = len(self._pdfs) > 1
+        self._batch_total = len(self._pdfs) + len(self._not_pdfs)
+        self._queue = list(self._pdfs)
+        self._batch_cancelled = False
+        self._saved, self._skipped = [], []
+        self._failed = [(path.name, NOT_A_PDF_REASON) for path in self._not_pdfs]
         self._set_status("", error=False)
-        self.progress_bar.setValue(0)
-        self.stage_label.setText("Opening the PDF")
         self.cancel_button.setEnabled(True)
         self._show_progress(True)
-        keep = self._prefs.removed_kept() if self._prefs is not None else frozenset()
-        self._runner.start(read_task(self._pdf, self._library_dir, self._read_fn, keep))
-        self._update_controls()
+        self._read_next()
 
     @Slot()
     def cancel_import(self) -> None:
+        """Stop reading: the file being read and, in a batch, the rest. Nothing is kept."""
         if not self.is_importing():
             return
+        self._batch_cancelled = True
+        self._queue.clear()
         self._runner.cancel()
         self.cancel_button.setEnabled(False)
         self.stage_label.setText("Cancelling…")
 
     def shutdown(self) -> None:
         """Cancel a running import and wait for its thread to end. A draft read just
-        before is thrown away."""
+        before, and a batch's drafts still waiting for review, are thrown away."""
+        self._queue.clear()
         self._runner.shutdown()
+        self._discard_drafts()
+        self._reviewing = None
 
     # Worker signals (queued onto the UI thread)
 
@@ -372,14 +511,25 @@ class ImportScreen(QWidget):
             return  # keep showing "Cancelling…"
         self.progress_bar.setValue(progress_percent(stage, done, total))
         self.stage_label.setText(progress_text(stage, done, total))
+        if self._batch:
+            index = self._read_position() - 1
+            self.batch_bar.setValue(batch_percent(index, len(self._pdfs), stage, done, total))
 
     @Slot(object)
     def _on_succeeded(self, draft: ImportDraft) -> None:
         self.progress_bar.setValue(100)
+        if self._batch:
+            assert self._reading is not None
+            self._drafts.append((self._reading, draft))
+            return
         self.drafted.emit(PendingImport(draft, self._notebook, self._notebook_label))
 
     @Slot(str)
     def _on_failed(self, message: str) -> None:
+        if self._batch:
+            assert self._reading is not None
+            self._failed.append((self._reading.name, message))
+            return
         self._set_status(message, error=True)
 
     @Slot()
@@ -388,10 +538,89 @@ class ImportScreen(QWidget):
 
     @Slot()
     def _on_thread_finished(self) -> None:
+        self._reading = None
+        if self._batch and not self._batch_cancelled and self._queue:
+            self._read_next()  # the next file, on a new thread
+            return
         self._show_progress(False)
+        if self._batch:
+            if self._batch_cancelled:
+                self._discard_drafts()
+                self._batch = False
+                self._set_status(CANCELLED_MESSAGE, error=False)
+            else:
+                self._review_count = len(self._drafts)
+                self._review_position = 0
+                self._review_next()
         self._update_controls()
 
+    # The batch
+
+    def _read_next(self) -> None:
+        path = self._queue.pop(0)
+        self._reading = path
+        self.progress_bar.setValue(0)
+        self.stage_label.setText("Opening the PDF")
+        if self._batch:
+            position, count = self._read_position(), len(self._pdfs)
+            self.batch_label.setText(batch_file_text(position, count, path.name))
+            self.batch_bar.setValue(round(100 * (position - 1) / count))
+        keep = self._prefs.removed_kept() if self._prefs is not None else frozenset()
+        self._runner.start(read_task(path, self._library_dir, self._read_fn, keep))
+        self._update_controls()
+
+    def _read_position(self) -> int:
+        """The file being read, counted from 1."""
+        return len(self._pdfs) - len(self._queue)
+
+    def _review_next(self) -> None:
+        """Hand on the next draft for review, or sum the batch up after the last."""
+        if not self._drafts:
+            self._finish_batch()
+            return
+        path, draft = self._drafts.pop(0)
+        self._reviewing = path
+        self._review_position += 1
+        self._update_controls()
+        self.drafted.emit(
+            PendingImport(
+                draft,
+                self._notebook,
+                self._notebook_label,
+                self._review_position,
+                self._review_count,
+            )
+        )
+
+    def _finish_batch(self) -> None:
+        self._reviewing = None
+        self._batch = False
+        saved = self._saved
+        text = batch_summary(self._batch_total, saved, self._skipped, self._failed)
+        if saved:
+            self._clear_files()
+            self.refresh_notebooks(select_id=saved[-1].note.notebook_id)
+        else:
+            self.refresh_notebooks()
+        self._set_status(text, error=not saved)
+        self._update_controls()
+
+    def _discard_drafts(self) -> None:
+        drafts, self._drafts = self._drafts, []
+        for _path, draft in drafts:
+            draft.discard()
+
     # Helpers
+
+    def _busy(self) -> bool:
+        return self.is_importing() or self._reviewing is not None
+
+    def _clear_files(self) -> None:
+        self._pdfs, self._not_pdfs = [], []
+        self.file_label.setText("No file chosen")
+        self.file_label.setToolTip("")
+        self._auto_name = ""
+        self.notebook_name.clear()
 
     def _selected_notebook_id(self) -> int | None:
         data = self.notebook_combo.currentData()
@@ -411,6 +640,8 @@ class ImportScreen(QWidget):
     def _show_progress(self, visible: bool) -> None:
         for widget in (self.progress_bar, self.cancel_button, self.stage_label):
             widget.setVisible(visible)
+        for widget in (self.batch_label, self.batch_bar):
+            widget.setVisible(visible and self._batch)
 
     def _set_status(self, text: str, *, error: bool) -> None:
         self.status_label.setText(text)
@@ -421,7 +652,7 @@ class ImportScreen(QWidget):
 
     @Slot()
     def _update_controls(self) -> None:
-        busy = self.is_importing()
+        busy = self._busy()
         chosen = self.notebook_combo.currentIndex() >= 0
         new = chosen and self._selected_notebook_id() is None
         self.notebook_name.setVisible(new)
@@ -432,5 +663,15 @@ class ImportScreen(QWidget):
             self.back_button,
         ):
             widget.setEnabled(not busy)
-        ready = self._pdf is not None and self._chosen_notebook() is not None
+        ready = bool(self._pdfs) and self._chosen_notebook() is not None
         self.import_button.setEnabled(ready and not busy)
+
+
+def _notebook_name_for(pdfs: Sequence[Path]) -> str:
+    """A new notebook's name from the PDFs: the one PDF's name, or the folder they all
+    came from (a course or a week), else the first PDF's name."""
+    if len(pdfs) > 1:
+        folders = {path.parent for path in pdfs}
+        if len(folders) == 1 and pdfs[0].parent.name:
+            return pdfs[0].parent.name
+    return pdfs[0].stem

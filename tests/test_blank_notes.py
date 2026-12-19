@@ -200,10 +200,10 @@ def test_the_empty_notebook_has_new_note_and_import_buttons(
     assert reader.is_empty()
     assert reader.empty_new_button.isVisible() and reader.empty_import_button.isVisible()
     pdf = setup.folder / "lecture.pdf"
-    monkeypatch.setattr(reader, "_ask_pdf", lambda: pdf)  # "choose a file" picks it
+    monkeypatch.setattr(reader, "_ask_pdfs", lambda: [pdf])  # "choose a file" picks it
     with qtbot.waitSignal(reader.pdf_import_requested) as asked:
         QTest.mouseClick(reader.empty_import_button, Qt.MouseButton.LeftButton)
-    assert asked.args == [book_id, pdf]
+    assert asked.args == [book_id, [pdf]]
     QTest.mouseClick(reader.empty_new_button, Qt.MouseButton.LeftButton)
     assert not popup_shown(reader)
     assert not reader.is_empty() and reader.is_editing()

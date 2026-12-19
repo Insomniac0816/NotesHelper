@@ -53,6 +53,13 @@ class PendingImport:
     draft: ImportDraft
     notebook: int | str  # an existing notebook's id, or the name of a new one
     notebook_name: str
+    # In a batch (task 7.11): this is file ``position`` of the ``count`` read for review.
+    position: int = 1
+    count: int = 1
+
+    @property
+    def in_batch(self) -> bool:
+        return self.count > 1
 
 
 class ReadFunction(Protocol):

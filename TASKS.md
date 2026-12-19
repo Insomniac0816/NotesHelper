@@ -34,7 +34,7 @@ Git history.
 - [x] 7.9 Pop-ups, panel colours and guide banner.
 - [x] 7.19 Import themes.
 - [x] 7.10 Copy Getting started to my notebooks.
-- [ ] 7.11 Multi-file import.
+- [x] 7.11 Multi-file import.
 - [ ] 7.13 PDF export.
 - [ ] 7.14 v1.2 Settings, guide and changelog.
 - [ ] 7.15 Release 1.2.0.

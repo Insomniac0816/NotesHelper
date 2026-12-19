@@ -3,6 +3,9 @@ with a Restore button each, and Save note or Back.
 
 Nothing is saved until the student chooses Save note: the draft lives in memory and in
 its staging folder. Back throws it away. Saving runs on a worker thread.
+
+In a batch of PDFs (task 7.11) the screen says which file it is ("File 2 of 5") and Back
+becomes Skip: this file is not saved, and the next one comes up for review.
 """
 
 from __future__ import annotations
@@ -72,6 +75,17 @@ REMOVE_AGAIN_LABEL: Final = "Remove again"
 SAVE_CANCELLED_MESSAGE: Final = "Saving cancelled. Nothing was saved."
 SUMMARY_MAX_CHARS: Final = 80
 _NODE_ROLE: Final = Qt.ItemDataRole.UserRole
+
+
+SKIP_TEXT: Final = "Skip"
+SKIP_TIP: Final = "Leave this file without saving it, and review the next one"
+
+
+def batch_text(pending: PendingImport) -> str:
+    """Which file of a batch this review is, or nothing outside a batch."""
+    if not pending.in_batch:
+        return ""
+    return f"File {pending.position} of {pending.count}: {pending.draft.pdf_path.name}"
 
 
 def reason_label(removed: Removed) -> str:
@@ -197,6 +211,10 @@ class ReviewScreen(QWidget):
         title = QLabel(f"Review “{pending.draft.title}”")
         title.setProperty("role", "title")
         title.setWordWrap(True)
+        self.batch_label = QLabel(batch_text(pending))
+        self.batch_label.setObjectName("reviewBatch")
+        self.batch_label.setProperty("role", "muted")
+        self.batch_label.setVisible(pending.in_batch)
         self.summary_label = QLabel()
         self.summary_label.setProperty("role", "muted")
 
@@ -284,8 +302,10 @@ class ReviewScreen(QWidget):
         self.cancel_button.setProperty("role", "danger")
         self.cancel_button.setToolTip("Stop saving. Nothing is kept, and you stay here.")
         self.cancel_button.clicked.connect(self.cancel_save)
-        self.back_button = QPushButton("Back")
-        self.back_button.setToolTip("Leave without saving the note")
+        self.back_button = QPushButton(SKIP_TEXT if pending.in_batch else "Back")
+        self.back_button.setToolTip(
+            SKIP_TIP if pending.in_batch else "Leave without saving the note"
+        )
         self.back_button.clicked.connect(self.go_back)
         self.save_button = QPushButton("Save note")
         self.save_button.setProperty("role", "primary")
@@ -305,6 +325,7 @@ class ReviewScreen(QWidget):
         outer = QVBoxLayout(self)
         outer.setContentsMargins(24, 24, 24, 24)
         outer.setSpacing(12)
+        outer.addWidget(self.batch_label)
         outer.addWidget(title)
         outer.addWidget(self.summary_label)
         outer.addWidget(splitter, 1)

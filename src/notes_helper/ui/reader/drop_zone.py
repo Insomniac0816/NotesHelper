@@ -1,21 +1,22 @@
 """The PDF drop zone of an empty notebook (task 5.3, ``docs/design/Help — Empty
 notebook.svg``): "Drop a lecture PDF here or choose a file".
 
-A PDF dropped on it (``pdf_dropped``) or chosen with its link (``choose_clicked``) is
-imported into the notebook at once. It accepts a drag of one local PDF only, and lights up
-while one is over it; anything else goes on to the window, which explains what it takes.
+PDFs dropped on it (``pdf_dropped``, one or more since task 7.11) or chosen with its link
+(``choose_clicked``) are imported into the notebook at once. It accepts a drag of local files
+with at least one PDF among them, and lights up while one is over it; anything else goes on
+to the window, which explains what it takes. Other files in the drag are listed as not PDFs
+by the import screen.
 """
 
 from __future__ import annotations
 
-from pathlib import Path
 from typing import Final
 
 from PySide6.QtCore import QSize, Qt, Signal
 from PySide6.QtGui import QDragEnterEvent, QDragLeaveEvent, QDropEvent
 from PySide6.QtWidgets import QFrame, QHBoxLayout, QLabel, QPushButton, QToolButton, QVBoxLayout
 
-from notes_helper.ui.library.import_screen import is_pdf, pdf_from_mime
+from notes_helper.ui.library.import_screen import files_from_mime, is_pdf
 from notes_helper.ui.themed import set_icon
 
 DROP_TEXT: Final = "Drop a lecture PDF here or"
@@ -24,7 +25,7 @@ DROP_HINT: Final = "It is read, then you review what was left out before it is s
 
 
 class PdfDropZone(QFrame):
-    pdf_dropped = Signal(object)  # Path
+    pdf_dropped = Signal(object)  # list[Path], every local file dropped
     choose_clicked = Signal()
 
     def __init__(self) -> None:
@@ -80,8 +81,7 @@ class PdfDropZone(QFrame):
         self.style().polish(self)
 
     def dragEnterEvent(self, event: QDragEnterEvent) -> None:
-        path = pdf_from_mime(event.mimeData())
-        if path is not None and is_pdf(path):
+        if any(is_pdf(path) for path in files_from_mime(event.mimeData())):
             event.acceptProposedAction()
             self._set_dragging(True)
         else:
@@ -93,9 +93,9 @@ class PdfDropZone(QFrame):
 
     def dropEvent(self, event: QDropEvent) -> None:
         self._set_dragging(False)
-        path = pdf_from_mime(event.mimeData())
-        if path is None or not is_pdf(path):
+        paths = files_from_mime(event.mimeData())
+        if not any(is_pdf(path) for path in paths):
             event.ignore()
             return
         event.acceptProposedAction()
-        self.pdf_dropped.emit(Path(path))
+        self.pdf_dropped.emit(paths)

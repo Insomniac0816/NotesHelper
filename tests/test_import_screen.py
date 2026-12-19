@@ -40,8 +40,8 @@ from notes_helper.ui.library.import_screen import (
     NOT_A_PDF_MESSAGE,
     NOT_SAVED_MESSAGE,
     ImportScreen,
+    files_from_mime,
     outcome_text,
-    pdf_from_mime,
     progress_percent,
     progress_text,
 )
@@ -162,16 +162,19 @@ def _mime(*paths: Path) -> QMimeData:
     return mime
 
 
-def test_pdf_from_mime_takes_one_local_file(tmp_path: Path) -> None:
-    one = tmp_path / "a.pdf"
-    assert pdf_from_mime(_mime(one)) == one
-    assert pdf_from_mime(_mime(one, tmp_path / "b.pdf")) is None
+def test_files_from_mime_takes_local_files_only(tmp_path: Path) -> None:
+    one, two = tmp_path / "a.pdf", tmp_path / "b.docx"
+    assert files_from_mime(_mime(one)) == [one]
+    assert files_from_mime(_mime(one, two)) == [one, two]
     web = QMimeData()
     web.setUrls([QUrl("https://example.com/a.pdf")])
-    assert pdf_from_mime(web) is None
+    assert files_from_mime(web) == []
+    mixed = QMimeData()
+    mixed.setUrls([QUrl.fromLocalFile(str(one)), QUrl("https://example.com/a.pdf")])
+    assert files_from_mime(mixed) == []
     text = QMimeData()
     text.setText("a.pdf")
-    assert pdf_from_mime(text) is None
+    assert files_from_mime(text) == []
 
 
 # Choosing the file and notebook
@@ -466,7 +469,6 @@ def test_dropping_a_pdf_on_the_window_chooses_it(
     _drop(window, _mime(pdf))
     assert screen.file_label.text() == "lecture.pdf"
 
-    assert not _drag(window, _mime(pdf, tmp_path / "b.pdf"))  # one file at a time
     word = tmp_path / "notes.docx"
     _drop(window, _mime(word))
     assert screen.status_label.text() == NOT_A_PDF_MESSAGE
