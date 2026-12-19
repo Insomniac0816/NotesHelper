@@ -37,7 +37,7 @@ Git history.
 - [x] 7.11 Multi-file import.
 - [x] 7.13 PDF export.
 - [x] 7.14 v1.2 Settings, guide and changelog.
-- [ ] 7.15 Release 1.2.0.
+- [x] 7.15 Release 1.2.0.
 
 ## Later
 See `LATER.md` (grouped by priority).
