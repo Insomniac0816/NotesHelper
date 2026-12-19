@@ -66,6 +66,7 @@ from PySide6.QtGui import (
 from PySide6.QtWidgets import QFrame, QMenu, QTextEdit, QWidget
 
 from notes_helper.core.editing import is_multiline, pasted_lines
+from notes_helper.core.equation import typed_equation
 from notes_helper.core.formula import apply_typed, pieces, typed_formula
 from notes_helper.core.marks import (
     HIGHLIGHTS,
@@ -120,6 +121,8 @@ class EditorHost(Protocol):
     def split_node(self, node_id: int, at: int) -> None: ...
 
     def heading_typed(self, node_id: int) -> None: ...
+
+    def equation_typed(self, node_id: int) -> None: ...
 
     def merge_back(self, node_id: int) -> None: ...
 
@@ -651,8 +654,17 @@ class InlineEditor(QTextEdit):
             self._host.heading_typed(node_id)
         elif self.symbol_names and ends_name(typed):
             self._convert_typed_name(node_id)
-            if typed == "$":
-                self._convert_typed_formula(node_id)
+            if typed == "$" and not self._convert_typed_formula(node_id):
+                self._equation_typed(node_id)
+
+    def _equation_typed(self, node_id: int) -> None:
+        """The ``$`` just typed ends a row that is all ``$$...$$`` (task 7.24): the row
+        becomes an equation. Not in a caption or a table cell, nor inside code."""
+        if not self._formatting or typed_equation(self.toPlainText()) is None:
+            return
+        if any(m.format is Format.CODE for m in self.marks):
+            return
+        self._host.equation_typed(node_id)
 
     def _heading_mark_typed(self) -> bool:
         """The space just typed completes "# " at the very start of the text."""

@@ -11,6 +11,10 @@ Bundled, beyond what PyInstaller finds by following imports:
   wallpapers, tasks 3.1 and 5.2), ``qsvg`` (icons), ``qjpeg`` and ``qico``, plus the SVG icon
   engine. PyInstaller's Qt hooks usually collect them; naming them makes it certain.
 - The logo (``notes_helper/ui/assets/logo.svg``), read with ``importlib.resources``.
+- Typed equations (task 7.24): ziamath's ``fonts/STIXTwoMath-Regular.ttf``, which it loads
+  when imported (the app then draws in its own copy from task 7.23), and latex2mathml's
+  ``unimathsymbols.txt``, its table of symbols. ziafont's DejaVu Sans is left out: ziafont
+  loads it only for plain text set without a font, which the app never draws.
 - The ``notes-helper`` package metadata, so Settings > About shows the real version.
 
 Left out: optional pypdfium2 extras (Pillow, NumPy), the dev tools, and Qt parts the app does
@@ -181,6 +185,8 @@ def datas(include_licenses: bool) -> list[tuple[str, str]]:
     )
     found += collect_data_files("pypdfium2", includes=["version.json"])
     found += collect_data_files("pypdfium2_raw", includes=["version.json"])
+    found += collect_data_files("ziamath", includes=["fonts/*.ttf"])
+    found += collect_data_files("latex2mathml", includes=["unimathsymbols.txt"])
     found += copy_metadata("notes-helper")
     if include_licenses:
         if not (LICENSE_DIR / "THIRD-PARTY-NOTICES.txt").is_file():

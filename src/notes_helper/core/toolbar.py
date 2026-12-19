@@ -36,10 +36,12 @@ from notes_helper.core.history import (
     DropBlock,
     Indent,
     Insert,
+    MakeEquation,
     Move,
     MoveMany,
     Outdent,
     RemoveLine,
+    SetEquation,
     SetMarks,
     SetStyle,
     SetTable,
@@ -108,8 +110,12 @@ INSERT_KEYS: Final[dict[NodeType, str]] = {
     NodeType.LINE: "Ctrl+Alt+4",
     NodeType.IMAGE: "Ctrl+Alt+5",
 }
-# Types whose text is not plain formatted text: no bold, highlight or type change.
-_NO_FORMAT: Final = frozenset({NodeType.IMAGE, NodeType.TABLE})
+# Types whose text is not plain formatted text: no bold, highlight or type change. An
+# equation (task 7.24) takes a highlight all the same, over the whole equation.
+_NO_FORMAT: Final = frozenset({NodeType.IMAGE, NodeType.TABLE, NodeType.EQUATION})
+EQUATION_LABEL: Final = "Equation…"  # Format dropdown and row menu (task 7.24)
+EDIT_EQUATION_LABEL: Final = "Edit equation…"
+TYPE_EQUATION_LABEL: Final = "Type this equation…"
 
 NOTES_DIR: Final = "notes"
 IMAGES_DIR: Final = "images"  # the same folder the importer uses
@@ -180,11 +186,20 @@ def _text_rows(tree: Tree, ids: Collection[int]) -> list[int]:
     return [i for i in in_order(tree, ids) if tree[i].type not in _NO_FORMAT and tree[i].content]
 
 
+def _highlight_rows(tree: Tree, ids: Collection[int]) -> list[int]:
+    """Rows a highlight acts on: text rows, and equations as a whole (task 7.24)."""
+    return [
+        i
+        for i in in_order(tree, ids)
+        if tree[i].content and (tree[i].type not in _NO_FORMAT or tree[i].type is NodeType.EQUATION)
+    ]
+
+
 def set_highlight(tree: Tree, ids: Collection[int], colour: Format | None) -> list[Command]:
     """The whole text of each selected row highlighted in ``colour`` (None: no highlight).
     Rows it would not change, pictures and empty rows are left alone."""
     commands: list[Command] = []
-    for i in _text_rows(tree, ids):
+    for i in _highlight_rows(tree, ids):
         node = tree[i]
         size = len(node.content)
         new = marks.set_highlight(node.marks, size, 0, size, colour)
@@ -196,7 +211,7 @@ def set_highlight(tree: Tree, ids: Collection[int], colour: Format | None) -> li
 def toggle_highlight(tree: Tree, ids: Collection[int], colour: Format) -> list[Command]:
     """Ctrl/Cmd+Shift+H on selected rows: no highlight if every one is highlighted
     throughout already, else all of them in ``colour``."""
-    chosen = _text_rows(tree, ids)
+    chosen = _highlight_rows(tree, ids)
     on = not all(marks.highlighted(tree[i].marks, 0, len(tree[i].content)) for i in chosen)
     return set_highlight(tree, chosen, colour if on else None)
 
@@ -206,7 +221,7 @@ def rows_hidden_state(tree: Tree, ids: Collection[int]) -> bool | None:
     False if one is shown, None if they have no highlight."""
     states = [
         marks.hidden_state(tree[i].marks, len(tree[i].content), 0, len(tree[i].content))
-        for i in _text_rows(tree, ids)
+        for i in _highlight_rows(tree, ids)
     ]
     known = [s for s in states if s is not None]
     return all(known) if known else None
@@ -220,7 +235,7 @@ def toggle_hidden(tree: Tree, ids: Collection[int]) -> tuple[list[Command], str]
         return [], HIDE_LABEL
     label = SHOW_LABEL if state else HIDE_LABEL
     commands: list[Command] = []
-    for i in _text_rows(tree, ids):
+    for i in _highlight_rows(tree, ids):
         node = tree[i]
         size = len(node.content)
         if marks.hidden_state(node.marks, size, 0, size) is not state:
@@ -450,6 +465,49 @@ def new_node(
     )
     label = "Paste picture" if type is NodeType.IMAGE else f"Insert {type.value}"
     return Insert(node, after.parent_id, after.position + 1, label=label)
+
+
+# Typed equations (task 7.24): insert, edit and turning a picture into one are each one
+# undo step.
+
+
+def new_equation(tree: Tree, after_id: int, node_id: int, source: str) -> Insert:
+    """A new equation holding ``source`` right after ``after_id`` (and its subtree)."""
+    insert = new_node(tree, after_id, node_id, NodeType.EQUATION)
+    return replace(insert, node=replace(insert.node, content=source), label="Insert equation")
+
+
+def edit_equation(tree: Tree, node_id: int, source: str) -> list[Command]:
+    """The equation's source changed to ``source``; nothing if it is the same, or if the
+    node is not an equation."""
+    if node_id not in tree or tree[node_id].type is not NodeType.EQUATION:
+        return []
+    return [] if tree[node_id].content == source else [SetEquation(node_id, source)]
+
+
+def is_equation_picture(tree: Tree, node_id: int) -> bool:
+    """An equation picture the importer made (task 7.3), which "Type this equation..."
+    turns into a typed one: an imported picture with a caption (the importer gives only
+    those the text they show), and no children (an equation has none)."""
+    if node_id not in tree:
+        return False
+    node = tree[node_id]
+    return (
+        node.type is NodeType.IMAGE
+        and node.source_page is not None
+        and bool(node.content.strip())
+        and not tree.children(node_id)
+    )
+
+
+def make_equation(tree: Tree, node_id: int, source: str, label: str) -> list[Command]:
+    """Turn the picture or text row into an equation holding ``source`` (nothing for a
+    node with children, a table or an equation)."""
+    if node_id not in tree or tree[node_id].type in _NO_FORMAT - {NodeType.IMAGE}:
+        return []
+    if tree.children(node_id) or not source.strip():
+        return []
+    return [MakeEquation(node_id, source, label=label)]
 
 
 def picture_place(

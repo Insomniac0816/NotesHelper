@@ -183,6 +183,20 @@ def set_highlight(
     return from_formats(sets)
 
 
+def whole_highlight(marks: Iterable[Mark], length: int) -> Marks:
+    """Only the highlight of ``marks``, over all ``length`` characters (an equation, task
+    7.24, is highlighted as a whole or not at all): the colour of the first highlighted
+    character, hidden if any hidden highlight is there. () if nothing is highlighted."""
+    marks = tuple(marks)
+    colour = next((Format(m.format) for m in marks if m.format in HIGHLIGHTS), None)
+    if colour is None or length <= 0:
+        return ()
+    out = [Mark(0, length, colour)]
+    if any(m.format == Format.HIDDEN for m in marks):
+        out.append(Mark(0, length, Format.HIDDEN))
+    return tuple(sorted(out, key=_sort_key))
+
+
 def toggle_highlight(
     marks: Iterable[Mark], length: int, start: int, end: int, colour: Format
 ) -> Marks:

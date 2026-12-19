@@ -24,6 +24,10 @@ the cursor while typing in a row.
 
 Task 6.9 added Insert table (Ctrl+Shift+T).
 
+Task 7.24 added Equation (Ctrl+Shift+Q, free on every layout: Ctrl+Alt+E is AltGr+E, the
+euro sign, on many), which opens the equation editor for a new equation or the one on
+the current row.
+
 Task 6.5 added Copy rows, Cut rows and Paste (Ctrl+C, Ctrl+X, Ctrl+V on selected rows;
 Paste took over Paste a picture) and Row menu (Ctrl+Shift+F10, for while typing).
 
@@ -484,6 +488,14 @@ SHORTCUTS: Final[tuple[Shortcut, ...]] = (
         "Insert table",
         "Insert a table after the selected row.",
         ("Ctrl+Shift+T",),
+    ),
+    Shortcut(
+        "equation",
+        Group.EDITING,
+        "Equation",
+        "Write an equation in LaTeX, drawn on its own row (\\frac{a}{b}). On an equation "
+        "row: change it.",
+        ("Ctrl+Shift+Q",),
     ),
     Shortcut(
         "highlight",

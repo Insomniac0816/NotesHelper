@@ -31,7 +31,7 @@ from enum import StrEnum
 from typing import Final
 
 from notes_helper.core.marks import Format, Mark, formats_per_char, highlight_of
-from notes_helper.core.model import TreeNode
+from notes_helper.core.model import NodeType, TreeNode
 
 BLANK_CHAR: Final = "\u2007"  # figure space: as wide as a digit, never breaks a line
 BLANK_WIDTH: Final = 10  # characters of BLANK_CHAR in an empty covered blank
@@ -186,12 +186,25 @@ class StudySession:
 
 
 def note_blanks(forest: Iterable[TreeNode]) -> list[BlankKey]:
-    """Every blank of the tree, in reading order."""
+    """Every blank of the tree, in reading order. Not a hidden equation's (task 7.24): it
+    is covered as a whole and never typed into (``equation_blanks``)."""
     return [
         (item.node.id, blank.start)
         for top in forest
         for item in top.walk()
+        if item.node.type is not NodeType.EQUATION
         for blank in blanks(item.node.content, item.node.marks)
+    ]
+
+
+def equation_blanks(forest: Iterable[TreeNode]) -> list[BlankKey]:
+    """Every hidden equation of the tree (task 7.24), as ``(node id, 0)``, in reading
+    order: covered as a whole, shown by holding its eye or by Reveal all."""
+    return [
+        (item.node.id, 0)
+        for top in forest
+        for item in top.walk()
+        if item.node.type is NodeType.EQUATION and blanks(item.node.content, item.node.marks)
     ]
 
 

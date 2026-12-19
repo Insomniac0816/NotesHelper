@@ -8,7 +8,7 @@ Invariants of every ``Tree``:
 - all nodes belong to the same note, and every ``parent_id`` names a node in the tree;
 - no node is its own ancestor;
 - siblings have positions 0, 1, 2, ... in order, with no gaps or repeats;
-- a table (task 6.9) has no children.
+- a table (task 6.9) or an equation (task 7.24) has no children.
 
 Operations that cannot apply raise ``TreeError`` (``TreeCycleError`` for a move under
 the node itself or one of its descendants) and change nothing.
@@ -21,7 +21,7 @@ from dataclasses import replace
 
 from notes_helper.core import marks as fmt
 from notes_helper.core.marks import Marks
-from notes_helper.core.model import Node, NodeType, Style, TreeNode
+from notes_helper.core.model import CHILDLESS, Node, NodeType, Style, TreeNode
 from notes_helper.core.table import Table
 
 
@@ -34,7 +34,8 @@ class TreeCycleError(TreeError):
 
 
 class TableChildError(TreeError):
-    """The change would put a node under a table: a table never has children."""
+    """The change would put a node under a table or an equation: neither ever has
+    children."""
 
 
 class Tree:
@@ -77,8 +78,8 @@ class Tree:
         if sum(1 for _ in self._walk_ids(None)) != len(by_id):
             raise TreeCycleError("some nodes are their own ancestors")
         for parent_id in self._children:
-            if parent_id is not None and by_id[parent_id].type is NodeType.TABLE:
-                raise TableChildError(f"table {parent_id} has children")
+            if parent_id is not None and by_id[parent_id].type in CHILDLESS:
+                raise TableChildError(f"{by_id[parent_id].type} {parent_id} has children")
         for parent_id in list(self._children):
             _renumber(self._nodes, self._children, parent_id)
 
@@ -172,9 +173,10 @@ class Tree:
             raise TreeError(f"no node {node_id} in this tree") from None
 
     def _require_parent(self, parent_id: int | None) -> None:
-        """A node that can take children: raises for an unknown node or a table."""
-        if parent_id is not None and self._require(parent_id).type is NodeType.TABLE:
-            raise TableChildError(f"table {parent_id} cannot have children")
+        """A node that can take children: raises for an unknown node, a table or an
+        equation."""
+        if parent_id is not None and self._require(parent_id).type in CHILDLESS:
+            raise TableChildError(f"node {parent_id} cannot have children")
 
     def _walk_ids(self, parent_id: int | None) -> Iterator[int]:
         stack = list(reversed(self._children.get(parent_id, ())))
@@ -363,8 +365,8 @@ def split(tree: Tree, node_id: int, at: int, new_id: int) -> Tree:
     student will write it).
     """
     node = tree[node_id]
-    if node.type is NodeType.TABLE:
-        raise TreeError("tables cannot be split")
+    if node.type in CHILDLESS:
+        raise TreeError(f"a {node.type} cannot be split")
     if not 0 <= at <= len(node.content):
         raise TreeError(f"split position {at} is outside 0..{len(node.content)}")
     if new_id in tree:
@@ -404,8 +406,8 @@ def merge(tree: Tree, node_id: int, into_id: int) -> Tree:
         raise TreeCycleError(f"node {node_id} cannot merge into its own subtree")
     if NodeType.IMAGE in (node.type, into.type):
         raise TreeError("pictures cannot be merged")
-    if NodeType.TABLE in (node.type, into.type):
-        raise TreeError("tables cannot be merged")
+    if {node.type, into.type} & CHILDLESS:
+        raise TreeError("tables and equations cannot be merged")
     draft = _Draft(tree)
     draft.take(node.parent_id).remove(node_id)
     draft.renumber(node.parent_id)
@@ -467,8 +469,8 @@ def insert_tree(
         if tree.note_id is not None and node.note_id != tree.note_id:
             raise TreeError(f"node {node.id} belongs to note {node.note_id}, not {tree.note_id}")
         if node.parent_id in seen:
-            if by_new[node.parent_id].type is NodeType.TABLE:
-                raise TableChildError(f"table {node.parent_id} cannot have children")
+            if by_new[node.parent_id].type in CHILDLESS:
+                raise TableChildError(f"node {node.parent_id} cannot have children")
             kids.setdefault(node.parent_id, []).append(node.id)
         else:
             roots.append(node.id)
@@ -492,19 +494,42 @@ def insert_tree(
 def change_type(tree: Tree, node_id: int, type: NodeType) -> Tree:
     """Change the node's type, keeping its place and children. A node that stops being
     an image loses its ``image_path`` (its caption stays as the text); a node that
-    becomes one loses its formatting (captions are plain text). Tables neither change
-    type nor are changed into: raises ``TreeError``."""
+    becomes one loses its formatting (captions are plain text). Tables and equations
+    neither change type nor are changed into here: raises ``TreeError`` (an equation is
+    made with ``make_equation``)."""
     node = tree[node_id]
     type = NodeType(type)
     if type == node.type:
         return tree
-    if NodeType.TABLE in (type, node.type):
-        raise TreeError("a table's type cannot change, and nothing changes into a table")
+    if {type, node.type} & CHILDLESS:
+        raise TreeError(f"a {node.type} cannot become a {type}")
     image = type == NodeType.IMAGE
     image_path = node.image_path if image else None
     draft = _Draft(tree)
     marks = () if image else node.marks
     draft.nodes[node_id] = replace(node, type=type, image_path=image_path, marks=marks)
+    return draft.done()
+
+
+def make_equation(tree: Tree, node_id: int, source: str) -> Tree:
+    """Turn a childless picture or text row into an equation (task 7.24) holding the LaTeX
+    ``source``, in place: "Type this equation..." on an imported equation picture, or a row
+    typed as ``$$...$$``. It loses its picture file (deleted with the rest once nothing
+    uses it) and keeps only a whole-row highlight. Raises ``TreeError`` for a node with
+    children, a table, or one that is an equation already."""
+    node = tree[node_id]
+    if node.type in CHILDLESS:
+        raise TreeError(f"a {node.type} cannot become an equation")
+    if tree.children(node_id):
+        raise TableChildError(f"node {node_id} has children: an equation cannot")
+    draft = _Draft(tree)
+    draft.nodes[node_id] = replace(
+        node,
+        type=NodeType.EQUATION,
+        content=source,
+        image_path=None,
+        marks=fmt.whole_highlight(node.marks, len(source)),
+    )
     return draft.done()
 
 
@@ -518,6 +543,8 @@ def set_content(tree: Tree, node_id: int, content: str, marks: Marks | None = No
         new_marks: Marks = ()
     elif node.type is NodeType.IMAGE:
         new_marks = ()
+    elif node.type is NodeType.EQUATION:  # highlighted as a whole, or not at all
+        new_marks = fmt.whole_highlight(node.marks if marks is None else marks, len(content))
     elif marks is None:
         new_marks = fmt.adjust(node.marks, node.content, content)
     else:
@@ -534,7 +561,12 @@ def set_marks(tree: Tree, node_id: int, marks: Marks) -> Tree:
     A picture's caption stays plain: nothing changes."""
     node = tree[node_id]
     plain = node.type in (NodeType.IMAGE, NodeType.TABLE)
-    new_marks = () if plain else fmt.normalise(marks, len(node.content))
+    if plain:
+        new_marks: Marks = ()
+    elif node.type is NodeType.EQUATION:
+        new_marks = fmt.whole_highlight(marks, len(node.content))
+    else:
+        new_marks = fmt.normalise(marks, len(node.content))
     if new_marks == node.marks:
         return tree
     draft = _Draft(tree)

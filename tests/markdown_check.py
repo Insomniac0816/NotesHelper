@@ -16,6 +16,7 @@ from urllib.parse import unquote
 from markdown_it import MarkdownIt
 from markdown_it.token import Token
 
+from notes_helper.core.equation import MARKDOWN_FENCE, markdown_lines
 from notes_helper.core.markdown import MAX_HEADING_LEVEL, MISSING_PICTURE, text_lines
 from notes_helper.core.marks import Format, runs
 from notes_helper.core.model import NodeType, TreeNode
@@ -23,7 +24,8 @@ from notes_helper.core.model import NodeType, TreeNode
 
 @dataclass(frozen=True)
 class Block:
-    kind: str  # "h1".."h6", "bold", "item", "item-bold", "image", "item-image", "missing", ...
+    kind: str  # "h1".."h6", "bold", "item", "item-bold", "image", "item-image", "missing",
+    # "equation", "item-equation" (task 7.24: its LaTeX source, read back raw), ...
     text: str  # lines joined by "\n"; for a picture, its caption
     depth: int = 0  # bullets only: 0 for a top-level bullet
     src: str = ""  # pictures only
@@ -94,6 +96,10 @@ def rendered_outline(markdown: str) -> list[Block]:
             assert not inline.unexpected, inline.unexpected
             blocks.append(Block(token.tag, inline.text))
             i += 2
+        elif kind == "paragraph_open" and (source := _equation(tokens[i + 1])) is not None:
+            prefix = "item-" if depth >= 0 else ""
+            blocks.append(Block(prefix + "equation", source, max(depth, 0)))
+            i += 2
         elif kind == "paragraph_open":
             inline = _inline(tokens[i + 1])
             assert not inline.unexpected, f"{inline.unexpected} in {tokens[i + 1].content!r}"
@@ -117,6 +123,21 @@ def rendered_outline(markdown: str) -> list[Block]:
             raise AssertionError(f"unexpected Markdown block {kind}: {token.content!r}")
         i += 1
     return blocks
+
+
+def _equation(token: Token) -> str | None:
+    """Task 7.24: the LaTeX source of a ``$$`` paragraph, as maths-aware viewers (GitHub,
+    Obsidian, Typora) read it: raw, line by line; None for any other paragraph."""
+    lines = token.content.split("\n")
+    if len(lines) < 3 or lines[0] != MARKDOWN_FENCE or lines[-1] != MARKDOWN_FENCE:
+        return None
+    return "\n".join(lines[1:-1])
+
+
+def _equation_source(item: TreeNode) -> str:
+    """An equation's source as the export writes it (``markdown_lines``): no blank line,
+    no trailing spaces."""
+    return "\n".join(markdown_lines(item.node.content)[1:-1])
 
 
 def _text(item: TreeNode) -> str:
@@ -148,7 +169,10 @@ def expected_outline(
     def section(items: Sequence[TreeNode], level: int) -> None:
         for item in items:
             node, text = item.node, _text(item)
-            if node.type is NodeType.IMAGE:
+            if node.type is NodeType.EQUATION:
+                if node.content.strip():
+                    blocks.append(Block("equation", _equation_source(item)))
+            elif node.type is NodeType.IMAGE:
                 blocks.append(_picture(item, images, "", 0))
                 bullets(item.children, 0)
             elif not text:
@@ -167,6 +191,10 @@ def expected_outline(
     def bullets(items: Sequence[TreeNode], depth: int) -> None:
         for item in items:
             node, text = item.node, _text(item)
+            if node.type is NodeType.EQUATION:
+                if node.content.strip():
+                    blocks.append(Block("item-equation", _equation_source(item), depth))
+                continue
             if node.type is NodeType.IMAGE:
                 blocks.append(_picture(item, images, "item-", depth))
             elif not text:

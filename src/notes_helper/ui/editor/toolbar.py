@@ -2,7 +2,7 @@
 
 Left to right: the selected count, Undo and Redo, the block type dropdown, the Format
 dropdown (task 6.4, not in the mockup: Bold, Italic, Code, Formula; task 7.20 added
-Subscript and Superscript; task 7.22 added Symbol...), the size dropdown, the
+Subscript and Superscript; task 7.22 added Symbol..., task 7.24 Equation...), the size dropdown, the
 text colour popover
 (five colours and Default), the Highlight popover (task 6.16: five highlight colours and No
 highlight), Indent, Outdent and Move under... (task 4.4, not in the
@@ -353,6 +353,7 @@ class EditToolbar(QFrame):
     format_chosen = Signal(object)  # core.marks.Format
     script_chosen = Signal(object)  # core.scripts.Script: Subscript or Superscript
     symbol_clicked = Signal()  # Symbol... in the Format menu: the symbol picker (7.22)
+    equation_clicked = Signal()  # Equation... in the Format menu: the equation editor (7.24)
     highlight_chosen = Signal(object)  # a core.marks.HIGHLIGHTS format, or None
     highlight_toggled = Signal()  # Highlight in the Format menu: the last colour, or off
     hidden_toggled = Signal()  # the eye toggle (task 6.17): hide or show in study mode
@@ -427,6 +428,11 @@ class EditToolbar(QFrame):
         self.symbol_action = self.format_menu.addAction(SYMBOL_LABEL, self.symbol_clicked.emit)
         self.symbol_action.setObjectName("format_symbol")
         set_icon(self.symbol_action, "symbol", "text")
+        self.equation_action = self.format_menu.addAction(
+            choices.EQUATION_LABEL, self.equation_clicked.emit
+        )
+        self.equation_action.setObjectName("format_equation")
+        set_icon(self.equation_action, "equation", "text")
         self.format_menu.addSeparator()
         self.highlight_action = self.format_menu.addAction(
             choices.HIGHLIGHT_LABEL, self.highlight_toggled.emit
@@ -599,6 +605,7 @@ class EditToolbar(QFrame):
         for kind, action in self.script_actions.items():
             action.setText(f"{LABELS[kind]}\t{tip_keys(kind.value)}")
         self.symbol_action.setText(f"{SYMBOL_LABEL}\t{tip_keys('symbol')}")
+        self.equation_action.setText(f"{choices.EQUATION_LABEL}\t{tip_keys('equation')}")
         self.highlight_action.setText(f"{choices.HIGHLIGHT_LABEL}\t{tip_keys('highlight')}")
 
     @staticmethod
@@ -657,12 +664,16 @@ class EditToolbar(QFrame):
         self.count_label.setText(selected_text(len(nodes)))
         for control in self.selection_controls:
             control.setEnabled(bool(nodes))
-        plain = (NodeType.IMAGE, NodeType.TABLE)
+        plain = (NodeType.IMAGE, NodeType.TABLE, NodeType.EQUATION)
         text_types = {t for t, _ in nodes if t not in plain}
+        equations = any(t is NodeType.EQUATION for t, _ in nodes)
         self.type_button.setEnabled(bool(text_types))
-        # A caption stays plain text, and so do table cells.
-        self.format_button.setEnabled(bool(text_types))
-        self.highlight_button.setEnabled(bool(text_types))
+        # A caption stays plain text, and so do table cells; an equation takes only a
+        # highlight, over all of it. Equation... is there for any row (task 7.24).
+        for action in (*self.format_actions.values(), *self.script_actions.values()):
+            action.setEnabled(bool(text_types))
+        self.highlight_action.setEnabled(bool(text_types) or equations)
+        self.highlight_button.setEnabled(bool(text_types) or equations)
         labels = dict(choices.BLOCK_TYPES)
         only = next(iter(text_types)) if len(text_types) == 1 else None
         self.type_button.setText(labels.get(only, "Block type") if only else "Block type")

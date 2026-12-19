@@ -76,7 +76,15 @@ def load_maths_fonts() -> tuple[str, ...]:
 
 
 @cache
-def _code_family() -> str:
+def math_font_file() -> str | None:
+    """The bundled STIX Two Math file, for drawing typed equations (task 7.24); None if
+    it is missing (the drawing then uses the equation renderer's own copy)."""
+    path = files("notes_helper.ui").joinpath("assets", "fonts", MATH_FONT_FILES[0])
+    return str(path) if path.is_file() else None
+
+
+@cache
+def code_family() -> str:
     return QFontDatabase.systemFont(QFontDatabase.SystemFont.FixedFont).family()
 
 
@@ -93,7 +101,7 @@ def char_format(formats: FormatSet, *, italic: bool = False, tint: bool = True) 
     if Format.CODE in formats or (Format.MATH in formats and tint):
         look.setBackground(QColor(current_tokens().surface_raised))
     if Format.CODE in formats:
-        look.setFontFamilies([_code_family()])
+        look.setFontFamilies([code_family()])
     elif Format.MATH in formats:
         load_maths_fonts()
         math_look(look, italic=italic)

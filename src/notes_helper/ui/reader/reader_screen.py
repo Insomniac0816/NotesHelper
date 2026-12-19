@@ -336,6 +336,7 @@ NOTE_CHANGING_KEYS: Final = frozenset(
         "subscript",
         "superscript",
         "symbol",
+        "equation",
     }
 )
 # Inline formatting keys (task 6.4), by the format they toggle.
@@ -941,6 +942,7 @@ class ReaderScreen(QWidget):
                 ("row_menu", self.note_view.open_row_menu),
                 ("move_under", self._move_under_key),
                 ("insert_table", self.insert_table),
+                ("equation", self.insert_equation),
                 ("move_up", self.move_up),
                 ("move_down", self.move_down),
                 ("edit", self._edit_key),
@@ -1054,6 +1056,7 @@ class ReaderScreen(QWidget):
         bar.script_chosen.connect(self.toggle_script)
         # After the Format menu has closed and given the focus back to the row.
         bar.symbol_clicked.connect(lambda: QTimer.singleShot(0, self.open_symbol_picker))
+        bar.equation_clicked.connect(lambda: QTimer.singleShot(0, self.insert_equation))
         bar.highlight_chosen.connect(self.highlight)
         bar.highlight_toggled.connect(self.toggle_highlight)
         bar.hidden_toggled.connect(self.toggle_hidden)
@@ -2062,6 +2065,23 @@ class ReaderScreen(QWidget):
         6.9), the cursor in its first cell."""
         return self.insert_node(NodeType.TABLE)
 
+    def insert_equation(self) -> bool:
+        """Equation... (Format menu or key, task 7.24): the equation editor under the
+        selected row, else the row with the focus (after Esc, undo or a delete a row has
+        the focus but is not selected), for a new equation after it; on an equation row,
+        its own source. The keyboard goes into the editor's source box."""
+        editor = self._editor
+        if editor is None or popup_open(self):
+            return False
+        ids = self.selected_ids()
+        row = self.note_view.current_row
+        if not ids and row is not None and row.node_id in editor.tree:
+            ids = (row.node_id,)
+        if not ids:
+            self.edit_status.setText("Pick a row first: the equation goes after it.")
+            return False
+        return editor.insert_equation(ids)
+
     def pick_picture(self) -> bool:
         if self._editor is None or not self.selected_ids():
             return False
@@ -2469,7 +2489,8 @@ class ReaderScreen(QWidget):
             return False
         view = self.note_view
         box = view.editor
-        if box is None or view.editing_row is None or box.node_id is None:
+        equation = view.equation_editor  # task 7.24: symbols go into its source
+        if equation is None and (box is None or view.editing_row is None or box.node_id is None):
             self.edit_status.setText(
                 "Symbols go into a row's text: click into it first, then pick a symbol."
             )
@@ -2477,17 +2498,29 @@ class ReaderScreen(QWidget):
         if self.symbol_picker is not None:
             return True
         recent = read_recent(self._prefs.get(store.RECENT_SYMBOLS))
-        picker = SymbolPickerPopup(recent, box.font(), self)
+        if equation is not None:
+            font = equation.source.font()
+        else:
+            font = box.font() if box is not None else self.font()
+        picker = SymbolPickerPopup(recent, font, self)
         picker.chosen.connect(self._insert_symbol)
         picker.closed.connect(self._symbol_picker_closed)
         self._symbol_picker = picker
-        cursor = box.cursorRect()
-        picker.show_at(box.mapToGlobal(cursor.bottomLeft()), cursor.height())
+        if equation is not None:
+            cursor = equation.source.cursorRect()
+            place = equation.source.viewport().mapToGlobal(cursor.bottomLeft())
+        elif box is not None:
+            cursor = box.cursorRect()
+            place = box.mapToGlobal(cursor.bottomLeft())
+        picker.show_at(place, cursor.height())
         return True
 
     def _insert_symbol(self, char: str) -> None:
+        equation = self.note_view.equation_editor
         box = self.note_view.editor
-        if box is None or not box.insert_symbol(char):
+        if equation is not None:
+            equation.insert_symbol(char)
+        elif box is None or not box.insert_symbol(char):
             return
         recent = read_recent(self._prefs.get(store.RECENT_SYMBOLS))
         self._prefs.set(store.RECENT_SYMBOLS, "".join(with_recent(recent, char)))
@@ -2498,7 +2531,10 @@ class ReaderScreen(QWidget):
             picker.deleteLater()
         view = self.note_view
         box = view.editor
-        if box is not None and box.node_id is not None and view.editing_row is not None:
+        equation = view.equation_editor
+        if equation is not None:
+            equation.focus_source()
+        elif box is not None and box.node_id is not None and view.editing_row is not None:
             box.setFocus(Qt.FocusReason.PopupFocusReason)  # the cursor is after the insert
         else:
             view.setFocus()
@@ -2790,7 +2826,7 @@ class ReaderScreen(QWidget):
             self._note is not None
             and self._editor is None
             and self.effective_pdf_mode() is not PdfMode.PDF
-            and bool(self.note_view.study_keys())
+            and bool(self.note_view.study_keys() or self.note_view.equation_study_keys())
         )
 
     def set_study_mode(self, on: bool) -> bool:
@@ -2851,8 +2887,9 @@ class ReaderScreen(QWidget):
         session = self.note_view.study
         if session is None or popup_open(self):
             return False
-        session.reveal_all(self.note_view.study_keys())
-        self.note_view.repaint_study()
+        view = self.note_view
+        session.reveal_all([*view.study_keys(), *view.equation_study_keys()])
+        view.repaint_study()
         self._focus_note()
         return True
 

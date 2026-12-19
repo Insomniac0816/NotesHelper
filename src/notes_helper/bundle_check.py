@@ -7,8 +7,10 @@ first import. A file, not the console: a packaged windowed app has no console to
 
 The checks: pdfium loads and can make a PDF, Qt can read GIF, WebP and SVG pictures (the
 ``qgif``, ``qwebp`` and ``qsvg`` plugins that animated covers, wallpapers and icons need), the
-logo asset is there, the formula fonts and their licence are there (task 7.23), and the
-version comes from the package metadata, not the fallback.
+logo asset is there, the formula fonts and their licence are there (task 7.23), a typed
+equation draws (task 7.24: ziamath's own font and latex2mathml's symbol table are data files
+PyInstaller would not find by itself), and the version comes from the package metadata, not
+the fallback.
 """
 
 from __future__ import annotations
@@ -86,6 +88,13 @@ def _maths_fonts() -> Check:
     )
 
 
+def _equations() -> Check:
+    from notes_helper.core.equation import render
+
+    drawn = render(r"\frac{a}{\sigma}", 20.0, "#000000")
+    return Check("equations", drawn.ok, drawn.problem or f"{len(drawn.svg)} characters of SVG")
+
+
 def _version() -> Check:
     from importlib.metadata import version
 
@@ -100,6 +109,7 @@ def run_checks() -> list[Check]:
         _guard("image formats", _image_formats),
         _guard("logo asset", _logo),
         _guard("maths fonts", _maths_fonts),
+        _guard("equations", _equations),
         _guard("version", _version),
     ]
 

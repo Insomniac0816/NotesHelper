@@ -180,6 +180,31 @@ class SetTable(Command):
 
 
 @dataclass(frozen=True)
+class SetEquation(Command):
+    """An equation's LaTeX source changed in the equation editor (task 7.24). Never merged
+    with typing: each confirmed edit is an undo step of its own."""
+
+    node_id: int
+    content: str
+    label: str = "Edit equation"
+
+    def apply(self, tree: Tree) -> Tree:
+        return ops.set_content(tree, self.node_id, self.content)
+
+
+@dataclass(frozen=True)
+class MakeEquation(Command):
+    """A picture or a text row turned into an equation holding ``source`` (task 7.24)."""
+
+    node_id: int
+    source: str
+    label: str = "Type equation"
+
+    def apply(self, tree: Tree) -> Tree:
+        return ops.make_equation(tree, self.node_id, self.source)
+
+
+@dataclass(frozen=True)
 class SetMarks(Command):
     """Bold, italic, code or formula on or off: a node's formatting, its text unchanged.
     Never merged with typing: a format change is an undo step of its own."""

@@ -269,6 +269,88 @@ ALTER TABLE notebooks ADD COLUMN card_colour TEXT
     CHECK (card_colour IS NULL OR (length(card_colour) = 7 AND card_colour GLOB '#*'));
 """
 
+# Typed equations (task 7.24): a new node type, whose ``content`` is LaTeX source, indexed
+# as it is (so search finds ``frac``). Rebuilt as migration 10 did, for the same reasons:
+# the old triggers go first, the copy's parent reference names itself until the rename,
+# and ids are kept, so the full-text index keeps its rows. An equation, like a table,
+# never has children.
+_M0012_EQUATIONS: Final = f"""
+DROP TRIGGER nodes_parent_same_note_insert;
+DROP TRIGGER nodes_parent_same_note_update;
+DROP TRIGGER nodes_table_childless_insert;
+DROP TRIGGER nodes_table_childless_update;
+DROP TRIGGER nodes_fts_insert;
+DROP TRIGGER nodes_fts_delete;
+DROP TRIGGER nodes_fts_update;
+
+CREATE TABLE nodes_new (
+    id           INTEGER PRIMARY KEY,
+    note_id      INTEGER NOT NULL REFERENCES notes(id) ON DELETE CASCADE,
+    parent_id    INTEGER REFERENCES nodes_new(id) ON DELETE CASCADE,
+    position     INTEGER NOT NULL,
+    type         TEXT NOT NULL
+                 CHECK (type IN ('chapter', 'heading', 'block', 'line', 'image', 'table',
+                                 'equation')),
+    content      TEXT NOT NULL DEFAULT '' CHECK (type != 'table' OR json_valid(content)),
+    style        TEXT NOT NULL DEFAULT '{{}}' CHECK (json_valid(style)),
+    source_page  INTEGER CHECK (source_page IS NULL OR source_page >= 1),
+    image_path   TEXT CHECK (image_path IS NULL OR type = 'image'),
+    marks        TEXT NOT NULL DEFAULT '[]' CHECK (json_valid(marks))
+);
+INSERT INTO nodes_new(id, note_id, parent_id, position, type, content, style, source_page,
+                      image_path, marks)
+    SELECT id, note_id, parent_id, position, type, content, style, source_page, image_path,
+           marks
+    FROM nodes;
+DROP TABLE nodes;
+ALTER TABLE nodes_new RENAME TO nodes;
+
+CREATE INDEX nodes_note_parent ON nodes(note_id, parent_id, position);
+CREATE INDEX nodes_parent ON nodes(parent_id);
+
+CREATE TRIGGER nodes_parent_same_note_insert BEFORE INSERT ON nodes
+WHEN new.parent_id IS NOT NULL
+     AND (SELECT note_id FROM nodes WHERE id = new.parent_id) IS NOT new.note_id
+BEGIN
+    SELECT RAISE(ABORT, 'parent node must belong to the same note');
+END;
+
+CREATE TRIGGER nodes_parent_same_note_update BEFORE UPDATE OF parent_id, note_id ON nodes
+WHEN new.parent_id IS NOT NULL
+     AND (SELECT note_id FROM nodes WHERE id = new.parent_id) IS NOT new.note_id
+BEGIN
+    SELECT RAISE(ABORT, 'parent node must belong to the same note');
+END;
+
+-- A table or an equation never has children (the names stay from migration 10).
+CREATE TRIGGER nodes_table_childless_insert BEFORE INSERT ON nodes
+WHEN new.parent_id IS NOT NULL
+     AND (SELECT type FROM nodes WHERE id = new.parent_id) IN ('table', 'equation')
+BEGIN
+    SELECT RAISE(ABORT, 'a table or an equation cannot have children');
+END;
+
+CREATE TRIGGER nodes_table_childless_update BEFORE UPDATE OF parent_id ON nodes
+WHEN new.parent_id IS NOT NULL
+     AND (SELECT type FROM nodes WHERE id = new.parent_id) IN ('table', 'equation')
+BEGIN
+    SELECT RAISE(ABORT, 'a table or an equation cannot have children');
+END;
+
+CREATE TRIGGER nodes_fts_insert AFTER INSERT ON nodes BEGIN
+    INSERT INTO nodes_fts(rowid, content) VALUES (new.id, {_INDEXED_NEW});
+END;
+
+CREATE TRIGGER nodes_fts_delete AFTER DELETE ON nodes BEGIN
+    INSERT INTO nodes_fts(nodes_fts, rowid, content) VALUES ('delete', old.id, {_INDEXED_OLD});
+END;
+
+CREATE TRIGGER nodes_fts_update AFTER UPDATE OF content, type ON nodes BEGIN
+    INSERT INTO nodes_fts(nodes_fts, rowid, content) VALUES ('delete', old.id, {_INDEXED_OLD});
+    INSERT INTO nodes_fts(rowid, content) VALUES (new.id, {_INDEXED_NEW});
+END;
+"""
+
 MIGRATIONS: Final[tuple[str, ...]] = (
     _M0001_INITIAL,
     _M0002_IMAGE_PATH,
@@ -281,6 +363,7 @@ MIGRATIONS: Final[tuple[str, ...]] = (
     _M0009_NODE_MARKS,
     _M0010_TABLES,
     _M0011_CARD_COLOUR,
+    _M0012_EQUATIONS,
 )
 
 

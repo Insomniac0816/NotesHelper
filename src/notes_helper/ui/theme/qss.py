@@ -490,6 +490,25 @@ QPushButton#popoverItem {
 QPushButton#popoverItem:hover, QPushButton#popoverItem:focus {
     background-color: $border;
 }
+QFrame#equationEditor {
+    background-color: $surface_sunken;
+    border: 1px solid $accent;
+    border-radius: 12px;
+}
+QPlainTextEdit#equationSource {
+    background-color: $surface;
+    color: $text;
+    border: 1px solid $border;
+    border-radius: 8px;
+    padding: 2px 4px;
+}
+QPlainTextEdit#equationSource:focus {
+    border-color: $accent;
+}
+QLabel#equationHint {
+    color: $text_muted;
+    font-size: 12px;
+}
 QLabel#symbolSection {
     color: $text_muted;
     font-size: 13px;

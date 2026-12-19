@@ -76,6 +76,15 @@ lands on glows; folding a row slides what it hides open or closed and turns its 
 inserted row grows in and a deleted one shrinks away (undo grows it back). Each change is
 made at once, focus included: the animation only shows it, and a key finishes it.
 
+Typed equations (task 7.24): an equation is an ``EquationRow``. In edit mode a click
+selects it, and a double-click, Enter or F2 opens the ``EquationEditor`` under it (its
+row menu too, as "Edit equation..."); "Equation..." in any row's menu opens it under that
+row for a new one, and "Type this equation..." on an imported equation picture opens it on
+the picture's caption. Enter in the editor hands the source to the editor host
+(``equation_confirmed``: one undo step) and Esc closes it; either way the focus goes back
+to the row. Anything that redraws the page, or the focus moving to another row, closes it
+with no change. Putting the cursor in an equation's text (``edit``) focuses its row.
+
 Study mode (task 6.17, ``set_study``): each hidden highlight is a blank, drawn covered,
 right, wrong or revealed as the ``StudySession`` says (``core.study.display``). One
 ``BlankEditor`` sits over the covered blank being answered, and the block grows as it is
@@ -131,16 +140,34 @@ from notes_helper.core.outline import (
 from notes_helper.core.pill import shows_as_pill
 from notes_helper.core.search import Match
 from notes_helper.core.selection import Selection
-from notes_helper.core.study import Blank, BlankKey, StudySession, blanks, display, note_blanks
-from notes_helper.core.toolbar import HIDE_LABEL, SHOW_LABEL, DropLevel, DropPlace
+from notes_helper.core.study import (
+    Blank,
+    BlankKey,
+    StudySession,
+    blanks,
+    display,
+    equation_blanks,
+    note_blanks,
+)
+from notes_helper.core.toolbar import (
+    EDIT_EQUATION_LABEL,
+    EQUATION_LABEL,
+    HIDE_LABEL,
+    SHOW_LABEL,
+    TYPE_EQUATION_LABEL,
+    DropLevel,
+    DropPlace,
+)
 from notes_helper.ui import motion
 from notes_helper.ui.editor.cell_editor import CellEditor, CellHost
+from notes_helper.ui.editor.equation_editor import EquationEditor
 from notes_helper.ui.editor.inline_editor import InlineEditor
 from notes_helper.ui.reader.blank_editor import BlankEditor
 from notes_helper.ui.reader.node_row import (
     GUTTER,
     INDENT_STEP,
     LEADING,
+    EquationRow,
     ImageRow,
     NodeRow,
     RowKind,
@@ -149,6 +176,7 @@ from notes_helper.ui.reader.node_row import (
 )
 from notes_helper.ui.reader.note_nav import NoteNav
 from notes_helper.ui.reader.table_row import TableRow
+from notes_helper.ui.text_formats import math_font_file
 from notes_helper.ui.theme import current_tokens
 from notes_helper.ui.themed import set_icon
 
@@ -189,6 +217,22 @@ def drag_scroll_step(y: int, height: int) -> int:
     if y > height - edge:
         return math.ceil(DRAG_SCROLL_MAX * min((y - (height - edge)) / edge, 1.0))
     return 0
+
+
+class NoteHost(CellHost, Protocol):
+    """What the page asks of the note being edited: an editor's and a cell's keys, and
+    typed equations (task 7.24)."""
+
+    def is_equation_picture(self, node_id: int) -> bool:
+        """An imported equation picture, which "Type this equation..." can turn into one."""
+
+    def equation_confirmed(
+        self, node_id: int | None, host_id: int, source: str, *, picture: bool
+    ) -> bool:
+        """Enter in the equation editor: insert ``source`` after row ``host_id`` (no
+        ``node_id``), change equation ``node_id``, or (``picture``) turn picture
+        ``node_id`` into it. One undo step, then the focus on the equation row. False if
+        nothing changed."""
 
 
 class DropHost(Protocol):
@@ -464,7 +508,9 @@ class NoteView(QScrollArea):
         self._text_editor: InlineEditor | None = None  # for a row's text
         self._cell_editor: CellEditor | None = None  # for a table cell (task 6.9)
         self._editor_row: NodeRow | None = None
-        self.editor_host: CellHost | None = None
+        self.editor_host: NoteHost | None = None
+        self._equation_editor: EquationEditor | None = None  # task 7.24, once opened
+        self._equation_row: NodeRow | None = None  # the row it is open under
         self._changed: frozenset[int] = frozenset()
         self._marked: set[int] = set()  # rows showing the changed mark
         self.drop_host: DropHost | None = None
@@ -519,6 +565,7 @@ class NoteView(QScrollArea):
         hoist_changed = self._follow_hoist()
         self._end_drag()
         self._release_editor()
+        self._drop_equation_editor()
         self._release_blank()
         self._rows, self._by_id, self._cards, self._parent_of = [], {}, {}, {}
         self._set_current(None)
@@ -626,6 +673,19 @@ class NoteView(QScrollArea):
         self.ensure_built()
 
     def _row(self, item: TreeNode, kind: RowKind, indent: int) -> NodeRow:
+        if item.node.type is NodeType.EQUATION:
+            return EquationRow(
+                item,
+                self,
+                font_file=math_font_file(),
+                indent=indent,
+                text_size=self._text_size,
+                show_page=self._show_pages,
+                editing=self._editing,
+                handles=self._handles,
+                tags=self._tags,
+                leading=self._leading,
+            )
         if item.node.type is NodeType.TABLE:
             return TableRow(
                 item,
@@ -813,6 +873,7 @@ class NoteView(QScrollArea):
         """The theme changed: draw every row again in its colours."""
         for row in self._rows:
             row.restyle()
+        self._restyle_equation_editor()
         self.viewport().update()
 
     def _side_margin(self, width: int) -> int:
@@ -946,7 +1007,8 @@ class NoteView(QScrollArea):
         menu = QMenu(self)
         menu.setObjectName("rowMenu")
         hoist = menu.addAction(FOCUS_ON_TEXT)
-        hoist.setEnabled(row.node_id != self._hoist and not isinstance(row, TableRow))
+        leaf = isinstance(row, (TableRow, EquationRow))
+        hoist.setEnabled(row.node_id != self._hoist and not leaf)
         hoist.triggered.connect(lambda: self.hoist_requested.emit(row.node_id))
         if self._hoist is not None:
             parent = self._hoist_path[-2] if len(self._hoist_path) > 1 else None
@@ -967,9 +1029,34 @@ class NoteView(QScrollArea):
                 auto.triggered.connect(lambda: self.pill_requested.emit(ids, None))
         if self._editing and isinstance(row, TableRow):
             self._table_actions(menu, row)
+        if self._editing:
+            self._equation_actions(menu, row)
         if self._editing and not isinstance(row, (TableRow, ImageRow)):
             self._hide_action(menu, row)
         return menu
+
+    def _equation_actions(self, menu: QMenu, row: NodeRow) -> None:
+        """Edit mode (task 7.24): a new equation after the row, the row's own equation, or
+        an imported equation picture typed as one."""
+        host = self.editor_host
+        if host is None:
+            return
+        menu.addSeparator()
+        if isinstance(row, EquationRow):
+            change = menu.addAction(EDIT_EQUATION_LABEL)
+            change.setObjectName("editEquation")
+            set_icon(change, "equation", "text")
+            change.triggered.connect(lambda: self.open_equation(row))
+        elif host.is_equation_picture(row.node_id):
+            typed = menu.addAction(TYPE_EQUATION_LABEL)
+            typed.setObjectName("typeEquation")
+            set_icon(typed, "equation", "text")
+            typed.triggered.connect(lambda: self.type_picture_equation(row.node_id))
+        add = menu.addAction(EQUATION_LABEL)
+        add.setObjectName("insertEquation")
+        if not isinstance(row, EquationRow) and not host.is_equation_picture(row.node_id):
+            set_icon(add, "equation", "text")
+        add.triggered.connect(lambda: self.new_equation(row.node_id))
 
     def _exec_row_menu(self, row: NodeRow, at: QPoint) -> None:
         """Show the row's menu at ``at`` until it closes, then delete it: one is made for
@@ -1199,6 +1286,7 @@ class NoteView(QScrollArea):
         self._follow_hoist()  # the hoisted node is still there: only its path may change
         self._end_drag()
         self._release_editor()
+        self._drop_equation_editor()
         self._release_blank()
         old_rows, old_cards = self._rows, self._cards
         homes = {row: row.parentWidget() for row in reused.values()}
@@ -1472,8 +1560,13 @@ class NoteView(QScrollArea):
 
     def edit_row(self, row: NodeRow, point: QPointF | None) -> None:
         """RowHost: edit the row's text, the cursor at ``point`` or the end. A plain
-        click or Enter selects that row alone."""
+        click or Enter selects that row alone. A click on an equation only focuses it:
+        its source opens on a double-click (``open_equation``)."""
         self._select_only(row)
+        if isinstance(row, EquationRow):
+            self._release_editor()
+            self.focus_row(row)
+            return
         if isinstance(row, TableRow):
             r, c = row.cell_at(point) if point is not None else row.cell
             editor = self._open_editor(row, (r, c))
@@ -1505,6 +1598,10 @@ class NoteView(QScrollArea):
             return False
         if node_id in self._hidden:
             self.set_collapsed_ids(self._collapsed - self._ancestors(node_id))
+        if isinstance(row, EquationRow):  # no text to type in: the row takes the focus
+            self._release_editor()
+            self.focus_row(row)
+            return True
         if isinstance(row, TableRow):
             return self._edit_table(row, position, x=x, last_line=last_line)
         editor = self._open_editor(row)
@@ -1664,6 +1761,166 @@ class NoteView(QScrollArea):
         if editor is not None:
             editor.finish()
             editor.setParent(self)  # out of a row that may be deleted
+
+    # The equation editor (task 7.24)
+
+    @property
+    def equation_editor(self) -> EquationEditor | None:
+        """The equation editor while it is open."""
+        editor = self._equation_editor
+        return editor if editor is not None and self._equation_row is not None else None
+
+    def open_equation(self, row: NodeRow) -> None:
+        """RowHost: double-click, Enter or F2 on an equation row: its source in the
+        editor, under it."""
+        if isinstance(row, EquationRow):
+            self.open_equation_editor(row.node_id, row.text, node_id=row.node_id)
+
+    def new_equation(self, after_id: int) -> bool:
+        """Equation... on a row (menu, toolbar or key): the editor under it, empty; Enter
+        inserts the equation after it. On an equation row, its own source instead."""
+        row = self._by_id.get(after_id)
+        if isinstance(row, EquationRow):
+            return self.open_equation_editor(after_id, row.text, node_id=after_id)
+        return self.open_equation_editor(after_id, "", node_id=None)
+
+    def type_picture_equation(self, node_id: int) -> bool:
+        """Type this equation... on an imported equation picture: the editor on its
+        caption (close to LaTeX, rarely quite it). Enter makes the picture an equation."""
+        row = self._by_id.get(node_id)
+        if row is None:
+            return False
+        return self.open_equation_editor(node_id, row.text, node_id=node_id, picture=True)
+
+    def open_equation_editor(
+        self, host_id: int, source: str, *, node_id: int | None, picture: bool = False
+    ) -> bool:
+        """Open the equation editor under row ``host_id`` on ``source``: changing equation
+        ``node_id``, or a new one (None) to go after the row. The keyboard goes into its
+        source box. False if not in edit mode or the row is not shown."""
+        self.ensure_built()
+        row = self._by_id.get(host_id)
+        if row is None or not self._editing or self.editor_host is None:
+            return False
+        if host_id in self._hidden:
+            self.set_collapsed_ids(self._collapsed - self._ancestors(host_id))
+        self._release_editor()
+        self._drop_equation_editor()
+        editor = self._equation_editor
+        if editor is None:
+            editor = self._equation_editor = EquationEditor(self)
+            editor.accepted.connect(self._equation_accepted)
+            editor.cancelled.connect(self.cancel_equation_editor)
+            editor.resized.connect(self._equation_resized)
+            app = QApplication.instance()
+            if isinstance(app, QApplication):
+                app.focusChanged.connect(self._equation_focus_moved)
+        self._select_only(row)
+        self._set_current(row)
+        size, colour = self._equation_look(row)
+        editor.start(
+            source,
+            node_id=node_id,
+            host_id=host_id,
+            size=size,
+            colour=colour,
+            font_file=math_font_file(),
+            picture=picture,
+        )
+        self._equation_row = row
+        row.set_panel(editor)
+        self._settle()
+        row.place_panel()
+        editor.focus_source()
+        self._show_equation_editor()
+        self._show_equation_editor_later()
+        return True
+
+    def _show_equation_editor_later(self) -> None:
+        """Scroll to the editor again once the page has grown to hold it. A row inside a
+        block sits in the block's own frame, which lays itself out only when the event loop
+        comes round: before that there may be nothing to scroll to, and an editor under the
+        last rows would open out of sight. Twice: the frame, then the page around it."""
+        QTimer.singleShot(0, self._show_equation_editor)
+        QTimer.singleShot(30, self._show_equation_editor)
+
+    def _show_equation_editor(self) -> None:
+        """Scroll so the equation editor shows whole, its row above it where there is
+        room."""
+        editor, row = self._equation_editor, self._equation_row
+        if editor is None or row is None or not isValid(editor) or not editor.isVisible():
+            return
+        self._settle()
+        row.place_panel()
+        self.ensureWidgetVisible(row, 0, 48)
+        self.ensureWidgetVisible(editor, 0, 24)
+
+    def _equation_look(self, row: NodeRow) -> tuple[int, str]:
+        """The preview's size and colour: the equation row's own, else the text's."""
+        if isinstance(row, EquationRow):
+            return row.text_font.pixelSize(), row.text_colour().name()
+        return max(self._text_size, 8), QColor(current_tokens().text).name()
+
+    def _restyle_equation_editor(self) -> None:
+        editor, row = self._equation_editor, self._equation_row
+        if editor is not None and row is not None:
+            editor.set_look(*self._equation_look(row))
+
+    def _equation_resized(self) -> None:
+        row = self._equation_row
+        if row is not None:
+            row.updateGeometry()
+            self._settle()
+            row.place_panel()
+            self._show_equation_editor_later()  # a new line stays in sight
+
+    def _equation_accepted(self, source: str) -> None:
+        editor, row, host = self._equation_editor, self._equation_row, self.editor_host
+        if editor is None or row is None or host is None:
+            return
+        node_id, host_id, picture = editor.node_id, row.node_id, editor.picture
+        self._drop_equation_editor()
+        if source.strip() and host.equation_confirmed(node_id, host_id, source, picture=picture):
+            return  # the host focused the equation
+        self._focus_after_equation(host_id)
+
+    def cancel_equation_editor(self) -> None:
+        """Esc in the equation editor: close it with no change; the row keeps the focus."""
+        row = self._equation_row
+        self._drop_equation_editor()
+        if row is not None:
+            self._focus_after_equation(row.node_id)
+
+    def _focus_after_equation(self, node_id: int) -> None:
+        row = self._by_id.get(node_id)
+        if row is not None and node_id not in self._hidden:
+            self.focus_row(row)
+        else:
+            self.setFocus(Qt.FocusReason.OtherFocusReason)
+
+    def _drop_equation_editor(self) -> None:
+        """Take the equation editor out of its row (which a redraw may delete), closed."""
+        editor, row = self._equation_editor, self._equation_row
+        self._equation_row = None
+        if editor is None:
+            return
+        if row is not None and isValid(row):
+            row.set_panel(None)
+        editor.hide()
+        editor.setParent(self)
+
+    def _equation_focus_moved(self, old: QWidget | None, new: QWidget | None) -> None:
+        """The focus went to another part of the note: the editor closes, no change. A
+        pop-up (the symbol picker) or another window leaves it open."""
+        editor = self._equation_editor
+        if editor is None or self._equation_row is None or new is None:
+            return
+        if not isValid(editor) or not isValid(new):
+            return
+        if new is editor or editor.isAncestorOf(new):
+            return
+        if new is self or self.isAncestorOf(new):
+            self._drop_equation_editor()
 
     # Changes since the last save
 
@@ -1990,12 +2247,21 @@ class NoteView(QScrollArea):
 
     @staticmethod
     def _row_blanks(row: NodeRow) -> list[Blank]:
-        if isinstance(row, (TableRow, ImageRow)) or not row.marks:
+        if isinstance(row, (TableRow, ImageRow, EquationRow)) or not row.marks:
             return []
         return blanks(row.text, row.marks)
 
+    def equation_study_keys(self) -> list[BlankKey]:
+        """Study mode: every hidden equation (task 7.24), for Reveal all. Not typed into,
+        so not in ``study_keys`` (or the count)."""
+        return equation_blanks(self._forest)
+
     def _paint_row_study(self, row: NodeRow) -> None:
         session = self._study
+        if isinstance(row, EquationRow):
+            covered = session is not None and session.state((row.node_id, 0)).covered
+            row.set_covered(covered and bool(blanks(row.text, row.marks)))
+            return
         spans = self._row_blanks(row) if session is not None else []
         if session is None or not spans:
             row.set_study(None)
@@ -2813,6 +3079,8 @@ def _fits(row: NodeRow, slot: _Slot) -> bool:
     node = slot.item.node
     if node.type is NodeType.TABLE:
         return isinstance(row, TableRow)
+    if node.type is NodeType.EQUATION:
+        return isinstance(row, EquationRow)
     if node.type is NodeType.IMAGE:
         return isinstance(row, ImageRow) and row.item.node.image_path == node.image_path
     return type(row) is NodeRow

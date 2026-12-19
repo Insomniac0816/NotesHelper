@@ -1,7 +1,7 @@
 """Markdown export of a note's node tree (task 5.1). Must not import Qt.
 
-Markdown is an export format only: it cannot hold colour, size or node ids, so nothing is
-ever read back from it.
+Markdown is an export format only: it cannot hold colour, size or node ids, so the app
+never reads it back (the tests parse it, to check it shows as intended).
 
 How each node type is written:
 
@@ -16,6 +16,9 @@ How each node type is written:
 - ``table`` (task 6.9): a pipe table, ``|`` in a cell escaped. Markdown needs a header
   row, so a table without one gets an empty header. Under a bullet it is written after
   the list, not inside it: few viewers show a table nested in a list.
+- ``equation`` (task 7.24): its LaTeX source between ``$$`` lines, as GitHub, Obsidian
+  and Typora read display maths; a blank line in the source is left out (it would end
+  the maths). Under a bullet, the bullet holds it. Its highlight is not written.
 - Anything under a bullet is a nested bullet, whatever its type: a block title or heading
   there is a bold bullet, a picture a bullet holding the picture.
 - A node with no text (a blank line, an untitled block) is skipped; its children are
@@ -46,6 +49,7 @@ import re
 from collections.abc import Mapping, Sequence
 from typing import Final
 
+from notes_helper.core.equation import markdown_lines
 from notes_helper.core.marks import HIGHLIGHTS, Format, FormatSet, Marks, formats_per_char
 from notes_helper.core.model import NodeType, TreeNode
 from notes_helper.core.table import Table
@@ -284,6 +288,9 @@ class _Writer:
             lines = formatted_lines(node.content, node.marks)
             if node.type is NodeType.TABLE:
                 self._paragraph(pipe_table(Table.from_json(node.content)))
+            elif node.type is NodeType.EQUATION:
+                if node.content.strip():
+                    self._paragraph(markdown_lines(node.content))
             elif node.type is NodeType.IMAGE:
                 self._paragraph(self._picture(item))
                 self.bullets(item.children, 0)
@@ -310,6 +317,10 @@ class _Writer:
             lines = formatted_lines(node.content, node.marks)
             if node.type is NodeType.TABLE:
                 self._paragraph(pipe_table(Table.from_json(node.content)))
+                continue
+            if node.type is NodeType.EQUATION:
+                if node.content.strip():
+                    self._bullet(depth, markdown_lines(node.content))
                 continue
             if node.type is NodeType.IMAGE:
                 self._bullet(depth, self._picture(item))

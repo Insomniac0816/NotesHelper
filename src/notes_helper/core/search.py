@@ -4,6 +4,8 @@ Search reads the node tree in memory, not the database, so it sees what is on th
 including edits not saved yet. Every node's text is searched; for an image that is its
 caption, never its file path; for a table (task 6.9), its cell text
 (``core.table.Table.cell_text``), never its JSON, so a match's start indexes that text.
+An equation (task 7.24) is found by its LaTeX source, and by the symbols its
+names stand for (sigma's symbol finds ``\\sigma``; ``core.equation.find_in_source``).
 Matching ignores case, and matches do not overlap. In study mode (task 6.17) a match that
 touches hidden highlighted text is left out, so search cannot give an answer away.
 
@@ -16,7 +18,8 @@ from __future__ import annotations
 from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
 
-from notes_helper.core.model import TreeNode
+from notes_helper.core.equation import find_in_source
+from notes_helper.core.model import NodeType, TreeNode
 from notes_helper.core.study import blanks, in_blank
 from notes_helper.core.table import node_text
 
@@ -69,9 +72,13 @@ def find_matches(
         for item in top.walk():
             node = item.node
             hidden = blanks(node.content, node.marks) if skip_hidden and node.marks else []
+            if node.type is NodeType.EQUATION:
+                spans = find_in_source(node.content, query, find_in_text)
+            else:
+                spans = find_in_text(node_text(node), query)
             matches.extend(
                 Match(node.id, start, length)
-                for start, length in find_in_text(node_text(node), query)
+                for start, length in spans
                 if not in_blank(hidden, start, start + length)
             )
     return matches

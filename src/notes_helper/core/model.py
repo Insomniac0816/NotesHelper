@@ -22,6 +22,11 @@ class NodeType(StrEnum):
     LINE = "line"
     IMAGE = "image"
     TABLE = "table"  # content is JSON cells (core.table); never has children
+    EQUATION = "equation"  # content is LaTeX source (core.equation); never has children
+
+
+# Types that never have children: a table (task 6.9), an equation (task 7.24).
+CHILDLESS: Final = frozenset({NodeType.TABLE, NodeType.EQUATION})
 
 
 @dataclass(frozen=True)
@@ -169,12 +174,15 @@ class Node:
     parent_id: int | None
     position: int  # order among siblings, ascending
     type: NodeType
-    content: str  # the text; for an image, its caption (searchable); a table's JSON cells
+    # The text; for an image, its caption (searchable); a table's JSON cells; an
+    # equation's LaTeX source.
+    content: str
     style: Style
     source_page: int | None  # counting from 1; None for nodes the student added
     image_path: str | None  # image nodes only: the picture file, never searchable
     # Bold, italic, code and formula spans in ``content`` (``core.marks``); always ()
-    # for an image, whose caption stays plain text.
+    # for an image, whose caption stays plain text. An equation has only a highlight
+    # (and its hidden mark), over the whole source.
     marks: Marks = ()
 
 

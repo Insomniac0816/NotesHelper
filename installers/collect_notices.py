@@ -10,6 +10,8 @@ Writes into the output folder:
   PyInstaller bundles;
 - one folder per bundled distribution with the licence files from its metadata, and for Qt
   the SPDX lists of the third-party code inside the Qt libraries.
+- for a distribution whose wheel has no licence file (``OWN_NOTICES``), the copy kept in
+  ``installers/licenses/<name>/``.
 
 It reads the installed packages, so their notices always match the versions being bundled.
 """
@@ -33,7 +35,18 @@ LICENSE_SHA256 = {
 LICENSE_TEXTS = tuple(LICENSE_SHA256)
 
 # Distributions whose code ships in the app. PyInstaller ships only its bootloader.
-BUNDLED = ("pypdfium2", "pyside6-essentials", "shiboken6", "pyyaml", "pyinstaller")
+BUNDLED = (
+    "pypdfium2",
+    "pyside6-essentials",
+    "shiboken6",
+    "pyyaml",
+    "ziamath",
+    "ziafont",
+    "pyinstaller",
+)
+# Licences of bundled distributions whose wheel carries no licence file, kept in
+# ``licenses/<name>/`` and copied as they are (latex2mathml 3.81: MIT, task 7.24).
+OWN_NOTICES = ("latex2mathml",)
 SKIPPED_FILES = ("LicenseRef-Qt-Commercial.txt",)  # the app uses Qt under the LGPL, not this
 
 
@@ -100,6 +113,11 @@ def collect(folder: Path, distributions: tuple[str, ...] = BUNDLED) -> list[Path
         shutil.copyfile(source, written[-1])
     written.append(folder / "Python-LICENSE.txt")
     shutil.copyfile(python_license(), written[-1])
+    for name in OWN_NOTICES:
+        for source in sorted((HERE / "licenses" / name).iterdir()):
+            written.append(folder / name / source.name)
+            written[-1].parent.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(source, written[-1])
     for name in distributions:
         try:
             written += copy_distribution_notices(name, folder)

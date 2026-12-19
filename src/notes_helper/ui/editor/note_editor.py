@@ -19,6 +19,11 @@ like any; Tab, Enter and the arrows move between cells, and Tab past the last ce
 row. Adding or removing a row or column, or turning the header row on or off, is one undo
 step, after which the cursor is back in the cell acted on (or the nearest one left).
 
+Typed equations (task 7.24): the equation editor's Enter inserts an equation, changes one,
+or turns an imported equation picture into one (``equation_confirmed``), and a row typed
+as ``$$...$$`` becomes one (``equation_typed``, after the typing, so Ctrl/Cmd+Z right
+after brings the text back). Each is one undo step, then the focus is on the equation row.
+
 It is also the view's drop host (task 4.5): a dragged selection lands where it is dropped
 as one undo step, and Ctrl/Cmd+Shift+Up/Down move it a place up or down.
 
@@ -41,6 +46,7 @@ from PySide6.QtGui import QImage
 
 from notes_helper.core import clipboard, toolbar
 from notes_helper.core.editing import heading_mark
+from notes_helper.core.equation import typed_equation
 from notes_helper.core.history import (
     ChangeType,
     Command,
@@ -331,7 +337,11 @@ class NoteEditor(QObject):
         if above is None:
             return
         tree = self.session.tree
-        if {tree[node_id].type, tree[above.node_id].type} & {NodeType.IMAGE, NodeType.TABLE}:
+        if {tree[node_id].type, tree[above.node_id].type} & {
+            NodeType.IMAGE,
+            NodeType.TABLE,
+            NodeType.EQUATION,
+        }:
             self._view.edit(above.node_id)
             return
         end = len(tree[above.node_id].content)
@@ -347,6 +357,54 @@ class NoteEditor(QObject):
             x += here.mapToGlobal(here.editor_rect().topLeft().toPoint()).x()
             x -= row.mapToGlobal(row.editor_rect().topLeft().toPoint()).x()
         return self._view.edit(row.node_id, x=x, last_line=step < 0)
+
+    # Typed equations (task 7.24)
+
+    def is_equation_picture(self, node_id: int) -> bool:
+        return toolbar.is_equation_picture(self.tree, node_id)
+
+    def equation_confirmed(
+        self, node_id: int | None, host_id: int, source: str, *, picture: bool
+    ) -> bool:
+        """NoteHost: Enter in the equation editor. One undo step, then the focus on the
+        equation row. False if nothing changed (the same source, a node gone)."""
+        tree = self.tree
+        self.session.history.end_typing()
+        if node_id is None:
+            if host_id not in tree:
+                return False
+            new_id = self.session.new_id()
+            insert = toolbar.new_equation(tree, host_id, new_id, source)
+            return self.push(insert, focus=(new_id, None))
+        if picture:
+            commands = toolbar.make_equation(tree, node_id, source, toolbar.TYPE_EQUATION_LABEL)
+            label = "Type equation"
+        else:
+            commands = toolbar.edit_equation(tree, node_id, source)
+            label = "Edit equation"
+        return self.push_all(label, commands, focus=(node_id, None))
+
+    def equation_typed(self, node_id: int) -> None:
+        """A row was just typed as ``$$...$$``: it becomes an equation, as one undo step
+        after the typing (Ctrl/Cmd+Z right after brings the text back). A row with
+        children stays text: an equation never has any."""
+        tree = self.tree
+        if node_id not in tree:
+            return
+        source = typed_equation(tree[node_id].content)
+        if source is None:
+            return
+        commands = toolbar.make_equation(tree, node_id, source, "Equation")
+        if not commands:
+            return
+        self.session.history.end_typing()
+        self.push_all("Equation", commands, focus=(node_id, None))
+
+    def insert_equation(self, ids: Collection[int]) -> bool:
+        """Equation... (toolbar or key): the editor under the last selected row, or on the
+        selected equation's source."""
+        after = toolbar.last_selected(self.tree, ids)
+        return after is not None and self._view.new_equation(after)
 
     # Tables (task 6.9)
 

@@ -24,7 +24,7 @@ Git history.
 - [x] 7.20 Type subscripts and superscripts.
 - [x] 7.22 Symbol picker.
 - [x] 7.23 Maths font.
-- [ ] 7.24 Typed equations.
+- [x] 7.24 Typed equations.
 - [x] 7.3 Display equations and equation pictures.
 - [x] 7.4 Settings and theme out of Qt.
 - [x] 7.5 Home wallpaper rotation.

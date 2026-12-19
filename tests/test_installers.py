@@ -47,6 +47,7 @@ def test_bundle_checks_pass_from_source(qapp: QApplication) -> None:
         "image formats",
         "logo asset",
         "maths fonts",
+        "equations",
         "version",
     ]
     assert all(c.ok for c in checks), [c.line() for c in checks]
@@ -63,7 +64,7 @@ def test_check_bundle_writes_a_report(qapp: QApplication, tmp_path: Path) -> Non
     assert check_bundle(report) == 0
     lines = report.read_text(encoding="utf-8").splitlines()
     assert lines[0] == "Notes Helper bundle check (from source)"
-    assert len(lines) == 6 and all(line.startswith("PASS") for line in lines[1:])
+    assert len(lines) == 7 and all(line.startswith("PASS") for line in lines[1:])
 
 
 def test_main_runs_the_check_without_starting_the_app(

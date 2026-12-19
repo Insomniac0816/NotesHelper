@@ -46,6 +46,17 @@ Copyright (c) 2017-2021 Ingy döt Net, Copyright (c) 2006-2016 Kirill Simonov. M
 text is in the `pyyaml` folder.
 
 
+ziamath, ziafont and latex2mathml
+---------------------------------
+They draw typed equations (LaTeX turned into MathML, then into a picture).
+ziamath and ziafont: Copyright (c) 2021-2025 Collin J. Delker, MIT License; the texts are in the
+`ziamath` and `ziafont` folders. latex2mathml: Copyright (c) 2016 Ronie Martinez, MIT License;
+the text is in the `latex2mathml` folder. latex2mathml's symbol table, `unimathsymbols.txt`
+(inside the app's `latex2mathml` folder), is Copyright 2011 Günter Milde, distributed unmodified
+under the LaTeX Project Public License 1.3, as its first lines say. ziamath also ships its own
+copy of STIX Two Math (`ziamath/fonts`), under the SIL Open Font License 1.1 described below.
+
+
 STIX Two fonts
 --------------
 STIX Two Math and STIX Two Text Italic draw formulas. Copyright 2001-2021 The STIX Fonts Project

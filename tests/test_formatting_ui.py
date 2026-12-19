@@ -204,6 +204,7 @@ def test_the_format_menu_acts_like_the_keys(qtbot: QtBot, window: Window) -> Non
         "Subscript\tCtrl+=",  # task 7.20
         "Superscript\tCtrl+Shift+=",
         "Symbol\u2026\tCtrl+Shift+G",  # task 7.22
+        "Equation\u2026\tCtrl+Shift+Q",  # task 7.24
         "Highlight\tCtrl+Shift+H",
         "Hide in study mode",  # task 6.17: off here, with no highlight at the cursor
     ]
