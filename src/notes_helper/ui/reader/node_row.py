@@ -107,7 +107,7 @@ class RowKind(StrEnum):
 
 
 # Font size (times the reader's text size), weight, padding above and below the text.
-_LOOK: Final[dict[RowKind, tuple[float, QFont.Weight, int, int]]] = {
+ROW_LOOK: Final[dict[RowKind, tuple[float, QFont.Weight, int, int]]] = {
     RowKind.CHAPTER: (2.0, QFont.Weight.DemiBold, 4, 12),
     RowKind.HEADING: (1.35, QFont.Weight.DemiBold, 18, 8),
     RowKind.BLOCK_TITLE: (1.05, QFont.Weight.DemiBold, 4, 2),
@@ -695,7 +695,7 @@ class NodeRow(QWidget):
 
     def set_text_size(self, size: int) -> None:
         self._base_size = size
-        scale, weight, _, _ = _LOOK[self._kind]
+        scale, weight, _, _ = ROW_LOOK[self._kind]
         scale *= size_scale(self._item.node.style.size)
         self._font.setPixelSize(max(round(size * scale), 8))
         self._font.setWeight(weight)
@@ -754,7 +754,7 @@ class NodeRow(QWidget):
         return max(float(width - self._text_left() - right), 40.0)
 
     def _padding(self) -> tuple[int, int]:
-        _, _, top, bottom = _LOOK[self._kind]
+        _, _, top, bottom = ROW_LOOK[self._kind]
         if self._editing:
             return top + EDIT_PAD_Y, bottom + EDIT_PAD_Y
         return top, bottom

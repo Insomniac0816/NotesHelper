@@ -9,7 +9,7 @@ drag a note's title to where a line shows it will go, or press Alt+Up / Alt+Down
 notebook again.
 
 Each note has a ⋮ menu (a right-click opens it too): Rename (``rename_requested``),
-Export as Markdown (``export_requested``), Outline (``outline_requested``: a toggle, ticked
+Export... (``export_requested``: Markdown or PDF), Outline (``outline_requested``: a toggle, ticked
 on the open note while its outline is on, see ``set_outline_open``) and Delete note
 (``delete_requested``). While a note is edited, its title is a field
 (``set_renaming``); what is typed there is sent as ``note_renamed(note id, title)`` on
@@ -67,7 +67,7 @@ OUTLINE_NOTE: Final = "outline"
 OUTLINE_TEXT: Final = "Outline"
 NOTE_ACTIONS: Final = (
     MenuAction(RENAME_NOTE, "rename", "Rename"),
-    MenuAction(EXPORT_NOTE, "export", "Export as Markdown..."),
+    MenuAction(EXPORT_NOTE, "export", "Export..."),
     MenuAction(OUTLINE_NOTE, "outline", OUTLINE_TEXT, checked=False),
     MenuAction(DELETE_NOTE, "delete", "Delete note", danger=True),
 )
@@ -455,7 +455,7 @@ class ChapterSidebar(QFrame):
     note_moved = Signal(int, int)  # note id, its new index among the notes (from 0)
     rename_requested = Signal(int)  # note id: its menu's Rename, or F2 on it
     delete_requested = Signal(int)  # note id: its menu's Delete note
-    export_requested = Signal(int)  # note id: its menu's Export as Markdown
+    export_requested = Signal(int)  # note id: its menu's Export...
     outline_requested = Signal(int)  # note id: its menu's Outline toggle
     note_renamed = Signal(int, str)  # note id, the title typed in its field
     rename_done = Signal()  # Enter or Escape in the title field

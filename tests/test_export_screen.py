@@ -1,15 +1,19 @@
-"""Exporting a note as Markdown from the reader (task 5.1): the sidebar ⋮ menu opens the
-export pop-up, which says colour and size are dropped, asks before replacing a file,
-remembers the folder, and exports the note as last saved."""
+"""Exporting a note from the reader (task 5.1): the sidebar ⋮ menu opens the export pop-up,
+which says colour and size are dropped, asks before replacing a file, remembers the folder,
+and exports the note as last saved. Task 7.13 adds PDF, written on a worker thread."""
 
 from __future__ import annotations
 
+import time
 from collections.abc import Iterator
 from dataclasses import dataclass
+from itertools import pairwise
 from pathlib import Path
 
+import pypdfium2 as pdfium
 import pytest
-from PySide6.QtCore import QSettings, QStandardPaths
+from PySide6.QtCore import QSettings, QStandardPaths, Qt, QTimer
+from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QApplication
 from pytestqt.qtbot import QtBot
 
@@ -20,8 +24,12 @@ from notes_helper.db.export import ExportResult
 from notes_helper.db.files import note_dir
 from notes_helper.ui.overlay import ConfirmPopup, PopupOverlay
 from notes_helper.ui.reader.export_popup import (
+    BUSY_TEXT,
     DROPPED_TEXT,
+    MARKDOWN,
     NO_NAME_TEXT,
+    PDF,
+    PDF_TEXT,
     ExportPopup,
     exported_message,
 )
@@ -30,6 +38,7 @@ from notes_helper.ui.reader.state import EXPORT_FOLDER_SETTING, ReaderState
 from notes_helper.ui.theme import DARK
 
 WAIT_MS = 5_000
+PDF_WAIT_MS = 30_000  # a PDF is written on a worker: allow for a busy test machine
 
 
 @dataclass
@@ -240,3 +249,134 @@ def test_exported_message_counts_pictures(tmp_path: Path) -> None:
     text = exported_message(many)
     assert "2 pictures were copied" in text
     assert "1 picture was not found" in text
+
+
+# PDF export (task 7.13)
+
+
+def _pdf_words(path: Path) -> list[str]:
+    document = pdfium.PdfDocument(str(path))
+    try:
+        return [w for page in document for w in page.get_textpage().get_text_range().split()]
+    finally:
+        document.close()
+
+
+def _pick_pdf(popup: ExportPopup) -> None:
+    QTest.mouseClick(popup.format_choice.button(PDF), Qt.MouseButton.LeftButton)
+    assert popup.format_name == PDF
+
+
+def _top_and_block(setup: Setup) -> tuple[int, int]:
+    top = setup.repo.load_tree(setup.note_id)[0]
+    return top.node.id, top.children[0].node.id
+
+
+def test_export_as_pdf_from_the_sidebar_menu(qtbot: QtBot, setup: Setup) -> None:
+    popup = _from_menu(setup)
+    assert popup.format_name == MARKDOWN  # the first time
+    _pick_pdf(popup)
+    assert popup.suffix_label.text() == ".pdf"
+    assert popup.dropped_label.text() == PDF_TEXT
+    assert popup.target == setup.out / "Chapter 4 Memory.pdf"
+
+    QTest.mouseClick(popup.export_button, Qt.MouseButton.LeftButton)
+    # Written on a worker: the pop-up shows it is busy, and keeps the focus.
+    assert popup.busy and not popup.finished
+    assert popup.export_button.text() == BUSY_TEXT and not popup.export_button.isEnabled()
+    assert not popup.cancel_button.isEnabled()
+    assert QApplication.focusWidget() is popup
+    qtbot.waitUntil(lambda: popup.finished, timeout=PDF_WAIT_MS)
+
+    target = setup.out / "Chapter 4 Memory.pdf"
+    words = _pdf_words(target)
+    for word in ("Memory", "Location", "Internal", "external", "Hierarchy"):
+        assert word in words
+    assert not (setup.out / "images").exists()  # pictures are inside the PDF
+    done = _confirm(setup)
+    assert "Chapter 4 Memory.pdf" in done.message_label.text()
+    assert "copied" not in done.message_label.text()
+    assert done.confirm_button.text() == "Show in folder"
+    QTest.mouseClick(done.cancel_button, Qt.MouseButton.LeftButton)
+    _wait_closed(qtbot, setup)
+    focused = QApplication.focusWidget()
+    assert focused is not None and setup.reader.isAncestorOf(focused)
+
+    # The format is remembered for next time.
+    again = _from_menu(setup)
+    assert again.format_name == PDF and again.suffix_label.text() == ".pdf"
+    QTest.mouseClick(again.format_choice.button(MARKDOWN), Qt.MouseButton.LeftButton)
+    assert again.suffix_label.text() == ".md" and again.dropped_label.text() == DROPPED_TEXT
+    assert ReaderState(setup.settings).export_format() == MARKDOWN
+
+
+def test_escape_waits_while_the_pdf_is_written(qtbot: QtBot, setup: Setup) -> None:
+    popup = _from_menu(setup)
+    _pick_pdf(popup)
+    QTest.mouseClick(popup.export_button, Qt.MouseButton.LeftButton)
+    assert popup.busy
+    QTest.keyClick(popup, Qt.Key.Key_Escape)
+    assert not popup.finished
+    qtbot.waitUntil(lambda: popup.finished, timeout=PDF_WAIT_MS)
+    assert (setup.out / "Chapter 4 Memory.pdf").is_file()
+    _confirm(setup).cancel_button.click()
+    _wait_closed(qtbot, setup)
+
+
+def test_a_large_note_exports_without_freezing(qtbot: QtBot, setup: Setup) -> None:
+    top, _ = _top_and_block(setup)
+    for n in range(3000):
+        text = f"Point {n} with enough words to wrap now and then across the page width"
+        setup.repo.add_node(setup.note_id, NodeType.LINE, text, parent_id=top)
+    ticks: list[float] = []
+    timer = QTimer()
+    timer.timeout.connect(lambda: ticks.append(time.perf_counter()))
+    timer.start(10)
+    popup = _from_menu(setup)
+    _pick_pdf(popup)
+    QTest.mouseClick(popup.export_button, Qt.MouseButton.LeftButton)
+    started = time.perf_counter()
+    qtbot.waitUntil(lambda: popup.finished, timeout=60_000)
+    ended = time.perf_counter()
+    timer.stop()
+    # The event loop kept running while the PDF was written: no gap between ticks near as
+    # long as the export (a frozen window would show one gap the length of it all).
+    during = [started, *(t for t in ticks if started <= t <= ended), ended]
+    longest = max(b - a for a, b in pairwise(during))
+    assert longest < (ended - started) / 4, (longest, ended - started)
+    words = _pdf_words(setup.out / "Chapter 4 Memory.pdf")
+    assert "2999" in words
+    _confirm(setup).cancel_button.click()
+    _wait_closed(qtbot, setup)
+
+
+def test_folded_rows_and_a_hoisted_branch_export_the_whole_note(qtbot: QtBot, setup: Setup) -> None:
+    _, block = _top_and_block(setup)
+    reader = setup.reader
+    reader.note_view.collapse(block)
+    assert block in reader.note_view.collapsed
+    assert reader.hoist(block)
+    popup = _from_menu(setup)
+    _pick_pdf(popup)
+    QTest.mouseClick(popup.export_button, Qt.MouseButton.LeftButton)
+    qtbot.waitUntil(lambda: popup.finished, timeout=PDF_WAIT_MS)
+    words = _pdf_words(setup.out / "Chapter 4 Memory.pdf")
+    assert "Memory" in words and "Internal" in words and "Hierarchy" in words
+    _confirm(setup).cancel_button.click()
+    _wait_closed(qtbot, setup)
+
+
+def test_a_failed_pdf_export_shows_why_and_stays_open(qtbot: QtBot, setup: Setup) -> None:
+    blocker = setup.out / "not a folder"
+    blocker.write_text("x", encoding="utf-8")
+    popup = _from_menu(setup)
+    _pick_pdf(popup)
+    popup.folder_chooser = lambda _parent, _start: blocker
+    QTest.mouseClick(popup.choose_button, Qt.MouseButton.LeftButton)
+    QTest.mouseClick(popup.export_button, Qt.MouseButton.LeftButton)
+    qtbot.waitUntil(lambda: not popup.busy, timeout=PDF_WAIT_MS)
+    assert popup.error_label.isVisibleTo(popup)
+    assert popup.error_label.text().startswith("Could not export")
+    assert not popup.finished and popup.export_button.isEnabled()
+    assert popup.export_button.text() == "Export"
+    assert QApplication.focusWidget() is popup.name_edit

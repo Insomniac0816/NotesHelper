@@ -1163,7 +1163,7 @@ def test_each_note_has_a_menu_with_rename_and_delete(setup: Setup) -> None:
     assert menu is not None
     assert [b.text() for b in menu.buttons.values()] == [
         "Rename",
-        "Export as Markdown...",
+        "Export...",
         "Outline",
         "Delete note",
     ]

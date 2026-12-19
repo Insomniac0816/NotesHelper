@@ -1,17 +1,21 @@
-"""Export a note as Markdown (task 5.1): a file name, a folder, and what Markdown leaves out.
+"""Export a note (task 5.1): a format, a file name, a folder, and what the format keeps.
 
-The pop-up asks before replacing a file of the same name. The export itself is passed in
-(``export(target)``), so the pop-up does not touch the database; see
-``notes_helper.db.export``.
+Markdown (task 5.1) leaves out colour and size; PDF (task 7.13) keeps the note's look. The
+pop-up asks before replacing a file of the same name. The exports are passed in, so the
+pop-up does not touch the database: ``export(target)`` writes Markdown at once (see
+``notes_helper.db.export``); ``export_pdf(target)`` reads what the PDF needs and returns a
+job, which runs on a worker thread (see ``pdf_export``) while the pop-up shows that it is
+busy, so a long note never freezes the window.
 """
 
 from __future__ import annotations
 
+import sys
 from collections.abc import Callable
 from pathlib import Path
 from typing import Final
 
-from PySide6.QtCore import QSize, Qt, Signal
+from PySide6.QtCore import QSize, Qt, QThread, Signal
 from PySide6.QtGui import QResizeEvent
 from PySide6.QtWidgets import (
     QFileDialog,
@@ -25,12 +29,24 @@ from PySide6.QtWidgets import (
 
 from notes_helper.db.export import MARKDOWN_SUFFIX, ExportResult, file_stem, markdown_path
 from notes_helper.ui.overlay import ConfirmPopup, Popup, show_popup
+from notes_helper.ui.reader.pdf_export import PDF_SUFFIX, pdf_path
+from notes_helper.ui.settings.controls import SegmentedControl
 
-TITLE: Final = "Export as Markdown"
+TITLE: Final = "Export note"
+MARKDOWN: Final = "markdown"
+PDF: Final = "pdf"
+FORMATS: Final = ((MARKDOWN, "Markdown"), (PDF, "PDF"))
 DROPPED_TEXT: Final = (
     "Colour and text size are not kept: Markdown has no way to store them. "
     "Pictures are copied to an images folder beside the file."
 )
+PDF_TEXT: Final = (
+    "Colours, text sizes, highlights, tables, pictures and equations are kept, in the "
+    "light version of your style. The whole note is exported, folded rows too."
+)
+EXPORT_TEXT: Final = "Export"
+BUSY_TEXT: Final = "Exporting..."
+JOB_SWITCH_INTERVAL: Final = 0.001  # s, while a PDF is written: see ``ExportJob.run``
 EDITING_TEXT: Final = "Your unsaved changes are not included: this exports the note as last saved."
 NO_NAME_TEXT: Final = "Type a file name."
 REPLACE_TITLE: Final = "Replace file?"
@@ -40,9 +56,42 @@ def replace_message(name: str) -> str:
     return f"“{name}” is already in this folder. Replacing it cannot be undone."
 
 
-def failed_message(error: OSError) -> str:
-    reason = error.strerror or str(error)
+def failed_message(error: Exception) -> str:
+    reason = (error.strerror if isinstance(error, OSError) else None) or str(error)
     return f"Could not export: {reason}."
+
+
+class ExportJob(QThread):
+    """Runs an export job off the UI thread: ``done(result)`` or ``failed(error)``, both
+    received on the UI thread. Kept in ``_RUNNING`` until it ends, so closing the window
+    mid-export never destroys a running thread."""
+
+    done = Signal(object)  # ExportResult
+    failed = Signal(object)  # Exception
+
+    def __init__(self, job: Callable[[], ExportResult]) -> None:
+        super().__init__()
+        self._job = job
+        _RUNNING.add(self)
+        self.finished.connect(lambda: _RUNNING.discard(self))
+
+    def run(self) -> None:
+        # The job is mostly Python, which holds Python's lock in turns of the switch
+        # interval (5 ms): the UI thread waited that long each time it ran Python code
+        # (a slot, a paint event), and those waits added up to visible stalls.
+        switch = sys.getswitchinterval()
+        sys.setswitchinterval(JOB_SWITCH_INTERVAL)
+        try:
+            result = self._job()
+        except Exception as error:  # reported in the pop-up, never lost
+            self.failed.emit(error)
+            return
+        finally:
+            sys.setswitchinterval(switch)
+        self.done.emit(result)
+
+
+_RUNNING: set[ExportJob] = set()
 
 
 def exported_message(result: ExportResult) -> str:
@@ -99,10 +148,13 @@ class PathLabel(QLabel):
 
 
 class ExportPopup(Popup):
-    """File name, folder and Export. ``exported`` fires with the result once the file is
-    written; a failure shows its reason and keeps the pop-up open."""
+    """Format, file name, folder and Export. ``exported`` fires with the result once the
+    file is written; a failure shows its reason and keeps the pop-up open.
+    ``format_changed(name)`` fires when the student picks the other format. Without
+    ``export_pdf`` there is no format choice: Markdown only."""
 
     exported = Signal(object)  # ExportResult
+    format_changed = Signal(str)
 
     def __init__(
         self,
@@ -110,18 +162,35 @@ class ExportPopup(Popup):
         folder: Path,
         export: Callable[[Path], ExportResult],
         *,
+        export_pdf: Callable[[Path], Callable[[], ExportResult]] | None = None,
+        format_name: str = MARKDOWN,
         editing: bool = False,
         parent: QWidget | None = None,
     ) -> None:
         super().__init__(parent)
         self.setObjectName("exportPopup")
         self._export = export
+        self._export_pdf = export_pdf
         self._folder = folder
+        self._job: ExportJob | None = None
         # Tests replace this to avoid the system folder dialog.
         self.folder_chooser: Callable[[QWidget, Path], Path | None] = _choose_folder
 
         heading = QLabel(TITLE)
         heading.setProperty("role", "popupTitle")
+
+        format_label = QLabel("Format")
+        format_label.setProperty("role", "muted")
+        self.format_choice = SegmentedControl(FORMATS, "Format")
+        self.format_choice.set_value(format_name if export_pdf is not None else MARKDOWN)
+        if self.format_choice.value is None:
+            self.format_choice.set_value(MARKDOWN)
+        self.format_choice.changed.connect(self._format_picked)
+        format_label.setVisible(export_pdf is not None)
+        self.format_choice.setVisible(export_pdf is not None)
+        format_row = QHBoxLayout()
+        format_row.addWidget(self.format_choice)
+        format_row.addStretch()
 
         name_label = QLabel("File name")
         name_label.setProperty("role", "muted")
@@ -131,12 +200,12 @@ class ExportPopup(Popup):
         self.name_edit.setAccessibleName("File name")
         self.name_edit.returnPressed.connect(self.export)
         name_label.setBuddy(self.name_edit)
-        suffix = QLabel(MARKDOWN_SUFFIX)
-        suffix.setProperty("role", "muted")
+        self.suffix_label = QLabel(MARKDOWN_SUFFIX)
+        self.suffix_label.setProperty("role", "muted")
         name_row = QHBoxLayout()
         name_row.setSpacing(6)
         name_row.addWidget(self.name_edit, 1)
-        name_row.addWidget(suffix)
+        name_row.addWidget(self.suffix_label)
 
         folder_label = QLabel("Folder")
         folder_label.setProperty("role", "muted")
@@ -166,7 +235,7 @@ class ExportPopup(Popup):
 
         self.cancel_button = QPushButton("Cancel")
         self.cancel_button.clicked.connect(self.reject)
-        self.export_button = QPushButton("Export")
+        self.export_button = QPushButton(EXPORT_TEXT)
         self.export_button.setProperty("role", "primary")
         self.export_button.clicked.connect(self.export)
         buttons = QHBoxLayout()
@@ -178,6 +247,9 @@ class ExportPopup(Popup):
         layout.setContentsMargins(28, 24, 28, 24)
         layout.setSpacing(10)
         layout.addWidget(heading)
+        layout.addSpacing(4)
+        layout.addWidget(format_label)
+        layout.addLayout(format_row)
         layout.addSpacing(4)
         layout.addWidget(name_label)
         layout.addLayout(name_row)
@@ -191,8 +263,19 @@ class ExportPopup(Popup):
         layout.addSpacing(8)
         layout.addLayout(buttons)
         self.folder_label.set_path(str(folder))
+        self._show_format()
 
     # State
+
+    @property
+    def format_name(self) -> str:
+        """ "markdown" or "pdf"."""
+        return self.format_choice.value or MARKDOWN
+
+    @property
+    def busy(self) -> bool:
+        """True while a PDF is being written."""
+        return self._job is not None
 
     @property
     def folder(self) -> Path:
@@ -200,12 +283,40 @@ class ExportPopup(Popup):
 
     @property
     def target(self) -> Path:
-        """The file Export writes, from the name typed and the folder."""
-        return markdown_path(self._folder, self.name_edit.text().strip())
+        """The file Export writes, from the format, the name typed and the folder."""
+        name = self.name_edit.text().strip()
+        if self.format_name == PDF:
+            return pdf_path(self._folder, name)
+        return markdown_path(self._folder, name)
 
     def _show_error(self, text: str) -> None:
         self.error_label.setText(text)
         self.error_label.setVisible(bool(text))
+
+    def _show_format(self) -> None:
+        pdf = self.format_name == PDF
+        self.suffix_label.setText(PDF_SUFFIX if pdf else MARKDOWN_SUFFIX)
+        self.dropped_label.setText(PDF_TEXT if pdf else DROPPED_TEXT)
+
+    def _format_picked(self, value: str) -> None:
+        self._show_format()
+        self._show_error("")
+        self.format_changed.emit(value)
+
+    def _set_busy(self, busy: bool) -> None:
+        for widget in (
+            self.format_choice,
+            self.name_edit,
+            self.choose_button,
+            self.cancel_button,
+            self.export_button,
+        ):
+            widget.setEnabled(not busy)
+        self.export_button.setText(BUSY_TEXT if busy else EXPORT_TEXT)
+        if busy:
+            self.setFocus(Qt.FocusReason.OtherFocusReason)  # the focused field is disabled
+        else:
+            self.name_edit.setFocus(Qt.FocusReason.OtherFocusReason)
 
     # Actions
 
@@ -218,7 +329,7 @@ class ExportPopup(Popup):
 
     def export(self) -> ConfirmPopup | None:
         """Export, after asking if a file of that name is there. Returns the question."""
-        if self.finished:
+        if self.finished or self.busy:
             return None
         if not self.name_edit.text().strip():
             self._show_error(NO_NAME_TEXT)
@@ -234,15 +345,62 @@ class ExportPopup(Popup):
         return confirm
 
     def _write(self, target: Path) -> None:
+        if self.format_name == PDF and self._export_pdf is not None:
+            self._start_pdf(target)
+            return
         try:
             result = self._export(target)
         except OSError as error:
             self._show_error(failed_message(error))
             return
+        self._done(result)
+
+    def _start_pdf(self, target: Path) -> None:
+        if self._export_pdf is None or self.busy:
+            return
+        try:
+            job = self._export_pdf(target)
+        except OSError as error:
+            self._show_error(failed_message(error))
+            return
+        self._show_error("")
+        self._job = ExportJob(job)
+        self._job.done.connect(self._pdf_done)
+        self._job.failed.connect(self._pdf_failed)
+        self._set_busy(True)
+        self._job.start()
+
+    def _pdf_done(self, result: ExportResult) -> None:
+        self._end_job()
+        self._done(result)
+
+    def _pdf_failed(self, error: Exception) -> None:
+        self._end_job()
+        self._set_busy(False)
+        self._show_error(failed_message(error))
+
+    def _end_job(self) -> None:
+        job, self._job = self._job, None
+        if job is not None:
+            job.wait()
+            job.deleteLater()
+
+    def _done(self, result: ExportResult) -> None:
         self.accept()
         self.exported.emit(result)
 
+    def wait_for_export(self, timeout_ms: int = 60_000) -> None:
+        """Tests: block until a PDF being written is done (its result still arrives as a
+        queued signal)."""
+        if self._job is not None:
+            self._job.wait(timeout_ms)
+
     # Popup
+
+    def reject(self) -> None:
+        if self.busy:
+            return  # Cancel and Esc wait until the PDF is written
+        super().reject()
 
     def preferred_size(self, window: QSize) -> QSize:
         width = 480

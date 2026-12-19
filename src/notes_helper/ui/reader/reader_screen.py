@@ -7,11 +7,11 @@ Collapse All and Expand All, + (a menu: New note, task 4.6, or Import PDF...) an
 Enter or F2 on it) to rename the notebook in place; not while a note is being edited,
 since Cancel could not take it back.
 
-Each note in the sidebar has a ⋮ menu: Rename, Export as Markdown... (task 5.1: the
-note as last saved, to a folder the reader remembers) and Delete note (after asking). Rename,
-or F2, opens the note in edit mode if it is not there already and puts the cursor in its
-title, which is a field in the sidebar while the note is edited (one undo step, taken back
-by Cancel). F2 opens a collapsed sidebar for it; nothing else does.
+Each note in the sidebar has a ⋮ menu: Rename, Export... (task 5.1, as Markdown, or as a PDF
+by task 7.13: the note as last saved, to a folder the reader remembers) and Delete note
+(after asking). Rename, or F2, opens the note in edit mode if it is not there already and
+puts the cursor in its title, which is a field in the sidebar while the note is edited (one
+undo step, taken back by Cancel). F2 opens a collapsed sidebar for it; nothing else does.
 
 Search (task 3.3) finds text in the open note as it is typed: every match is highlighted,
 the count shows beside the bar, and the first match from the top of the page in view
@@ -223,6 +223,7 @@ from notes_helper.ui.reader.node_row import COMPACT_LEADING, LEADING, TagMode
 from notes_helper.ui.reader.note_view import NoteView
 from notes_helper.ui.reader.page_preview import PDF_MISSING_MESSAGE, PagePreviewPopup
 from notes_helper.ui.reader.pdf_copy import make_copy
+from notes_helper.ui.reader.pdf_export import PdfLook, locale_page_size, paper_tokens, write_pdf
 from notes_helper.ui.reader.pdf_pages import Load, PdfPages
 from notes_helper.ui.reader.pdf_pane import (
     GO_TO_SELECTED_TIP,
@@ -250,6 +251,7 @@ from notes_helper.ui.settings.store import (
     ReaderWidth,
 )
 from notes_helper.ui.shortcuts import bind, insert_name, keys, set_tip, shortcut, tip_keys
+from notes_helper.ui.text_formats import load_maths_fonts, math_font_file
 from notes_helper.ui.themed import search_field_icons, set_icon, theme_signal
 
 CLEAR_SEARCH_TEXT: Final = "Clear search"
@@ -1698,9 +1700,10 @@ class ReaderScreen(QWidget):
         return popup
 
     def export_note(self, note_id: int | None = None) -> ExportPopup | None:
-        """Ask for a file name and folder, then write a note (the open one by default) as
-        Markdown with its pictures. It exports the note as last saved: in edit mode the
-        pop-up says that unsaved changes are left out."""
+        """Ask for a format, file name and folder, then write a note (the open one by
+        default) as Markdown with its pictures, or as a PDF (task 7.13: the whole note,
+        whatever is collapsed or hoisted, as Markdown does). It exports the note as last
+        saved: in edit mode the pop-up says that unsaved changes are left out."""
         if note_id is None:
             note = self._note
         else:
@@ -1712,11 +1715,42 @@ class ReaderScreen(QWidget):
         def export(target: Path) -> ExportResult:
             return write_markdown(self._repo.load_tree(note.id), self._library_dir, target)
 
+        def export_pdf(target: Path) -> Callable[[], ExportResult]:
+            # The tree and the look are read here, on the UI thread; the job runs on a worker.
+            forest = self._repo.load_tree(note.id)
+            look = self.pdf_look(note.title)
+            library = self._library_dir
+            return lambda: write_pdf(forest, library, target, look)
+
         folder = self._prefs.export_folder(self._state.export_folder())
-        popup = ExportPopup(note.title, folder, export, editing=editing)
+        popup = ExportPopup(
+            note.title,
+            folder,
+            export,
+            export_pdf=export_pdf,
+            format_name=self._state.export_format(),
+            editing=editing,
+        )
+        popup.format_changed.connect(self._state.set_export_format)
         popup.exported.connect(self._on_exported)
         show_popup(self, popup)
         return popup
+
+    def pdf_look(self, title: str = "") -> PdfLook:
+        """How a PDF export looks now: the Light version of the style, the reader's text
+        size, line spacing and note font, and the locale's page size."""
+        prefs = self._prefs
+        load_maths_fonts()
+        compact = prefs.get(store.LINE_SPACING) is LineSpacing.COMPACT
+        return PdfLook(
+            tokens=paper_tokens(prefs.get(store.STYLE), prefs.get(store.ACCENT)),
+            family=resolve_family(prefs.get(store.NOTE_FONT)) or self.font().family(),
+            text_size=prefs.get(store.TEXT_SIZE),
+            leading=COMPACT_LEADING if compact else LEADING,
+            page=locale_page_size(),
+            math_font=math_font_file(),
+            title=title,
+        )
 
     def _on_exported(self, result: ExportResult) -> ConfirmPopup:
         """Remember the folder and say where the file went, with a way to open it."""

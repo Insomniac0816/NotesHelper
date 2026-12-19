@@ -668,12 +668,17 @@ def guide_notes(keys: Callable[[str], str], caps: Callable[[str], str]) -> list[
             "Export and backup",
             (
                 _heading(
-                    "Export as Markdown",
-                    _line("Use the ⋮ menu beside a note's name > Export as Markdown..."),
-                    _line("You get a .md file, and its pictures in an images folder beside it."),
+                    "Export as Markdown or PDF",
+                    _line("Use the ⋮ menu beside a note's name > Export..., then pick a format."),
+                    _line("Markdown: a .md file, and its pictures in an images folder beside it."),
                     _line(
                         "Markdown has no colours or sizes, so keep working in the app: "
                         "the export is a copy."
+                    ),
+                    _line(
+                        "PDF: the note as it looks, with colours, sizes, highlights, tables, "
+                        "pictures and equations, in the light version of your style. "
+                        "Good for printing and sharing."
                     ),
                 ),
                 _heading(

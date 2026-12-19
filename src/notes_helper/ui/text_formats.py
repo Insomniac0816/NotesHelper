@@ -48,7 +48,7 @@ from notes_helper.core.marks import (
     runs,
 )
 from notes_helper.core.study import Display, Piece, Result
-from notes_helper.ui.theme import current_tokens
+from notes_helper.ui.theme import ThemeTokens, current_tokens
 
 FORMATS_PROPERTY: Final = int(QTextFormat.Property.UserProperty) + 64
 MATH_FAMILIES: Final = ["STIX Two Math", "Cambria Math", "Times New Roman", "Times", "serif"]
@@ -88,10 +88,18 @@ def code_family() -> str:
     return QFontDatabase.systemFont(QFontDatabase.SystemFont.FixedFont).family()
 
 
-def char_format(formats: FormatSet, *, italic: bool = False, tint: bool = True) -> QTextCharFormat:
+def char_format(
+    formats: FormatSet,
+    *,
+    italic: bool = False,
+    tint: bool = True,
+    tokens: ThemeTokens | None = None,
+) -> QTextCharFormat:
     """The look of text with ``formats`` (none: the plain text of the row). In a formula,
     ``italic`` is for its letters (``core.formula.pieces``), and ``tint`` puts the
-    ``surface_raised`` tint behind it (in edit mode; code always has it)."""
+    ``surface_raised`` tint behind it (in edit mode; code always has it). ``tokens``: the
+    colours to use (None: the app's theme now; PDF export passes paper's)."""
+    tokens = tokens or current_tokens()
     look = QTextCharFormat()
     look.setProperty(FORMATS_PROPERTY, ",".join(f.value for f in ORDER if f in formats))
     if Format.BOLD in formats:
@@ -99,7 +107,7 @@ def char_format(formats: FormatSet, *, italic: bool = False, tint: bool = True) 
     if Format.ITALIC in formats:
         look.setFontItalic(True)
     if Format.CODE in formats or (Format.MATH in formats and tint):
-        look.setBackground(QColor(current_tokens().surface_raised))
+        look.setBackground(QColor(tokens.surface_raised))
     if Format.CODE in formats:
         look.setFontFamilies([code_family()])
     elif Format.MATH in formats:
@@ -107,7 +115,7 @@ def char_format(formats: FormatSet, *, italic: bool = False, tint: bool = True) 
         math_look(look, italic=italic)
     colour = highlight_of(formats)
     if colour is not None:
-        look.setBackground(QColor(getattr(current_tokens(), colour.value)))
+        look.setBackground(QColor(getattr(tokens, colour.value)))
     return look
 
 
@@ -118,14 +126,15 @@ def math_look(look: QTextCharFormat, *, italic: bool) -> None:
 
 
 def formatted_pieces(
-    text: str, formats: FormatSet, *, tint: bool = True
+    text: str, formats: FormatSet, *, tint: bool = True, tokens: ThemeTokens | None = None
 ) -> list[tuple[int, int, QTextCharFormat]]:
     """The looks of ``text`` (one run of ``formats``) as ``(start, end, look)``: one piece,
-    or a formula's italic and upright pieces."""
+    or a formula's italic and upright pieces (``tokens``: see ``char_format``)."""
     if Format.MATH not in formats or Format.CODE in formats:
-        return [(0, len(text), char_format(formats, tint=tint))]
+        return [(0, len(text), char_format(formats, tint=tint, tokens=tokens))]
     return [
-        (p.start, p.end, char_format(formats, italic=p.italic, tint=tint)) for p in pieces(text)
+        (p.start, p.end, char_format(formats, italic=p.italic, tint=tint, tokens=tokens))
+        for p in pieces(text)
     ]
 
 

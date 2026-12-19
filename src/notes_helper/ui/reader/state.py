@@ -33,6 +33,7 @@ from notes_helper.ui.reader.pdf_place import (
 SIDEBAR_SETTING: Final = "reader/sidebar_open"
 OUTLINE_SETTING: Final = "reader/outline_open"  # task 6.3: the outline is on
 EXPORT_FOLDER_SETTING: Final = "export/folder"  # the last folder a note was exported to
+EXPORT_FORMAT_SETTING: Final = "export/format"  # task 7.13: "markdown" or "pdf", as last used
 PDF_MODE_SETTING: Final = "reader/pdf_mode"  # task 5.8: Notes only, Split or PDF only
 SPLIT_SETTING: Final = "reader/pdf_split"  # the note's share of Split's width
 PDF_SCROLL_SETTING: Final = "reader/pdf_scroll"  # one page at a time, or Continuous
@@ -245,3 +246,11 @@ class ReaderState:
 
     def set_export_folder(self, folder: Path) -> None:
         self._set(EXPORT_FOLDER_SETTING, str(folder))
+
+    def export_format(self) -> str:
+        """The format the export pop-up starts on: the one used last, else Markdown."""
+        value = self._get(EXPORT_FORMAT_SETTING)
+        return value if value in ("markdown", "pdf") else "markdown"
+
+    def set_export_format(self, value: str) -> None:
+        self._set(EXPORT_FORMAT_SETTING, value)
