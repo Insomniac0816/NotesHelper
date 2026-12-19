@@ -195,3 +195,26 @@ covered. Other covered text is still removed as `hidden_text`.
 - **A PDF of nothing but display equations** imports as pictures, but the builder finds no
   title and reports an empty note; no fixture has one.
 - **Search needs the caption's characters**, as for scripts: "x²" finds "x²", not "x^2".
+
+## Seen after task 7.11: symbol-font characters
+
+Found in a student's own slide export (not a fixture), imported after task 7.11. Not fixed;
+no task yet.
+
+- **Arrows from a Symbol or Wingdings font come in as private-use characters.** The PDF's
+  font has no real Unicode mapping for its arrow glyphs, so "Y ← A + B" imports as
+  "Y \uF0DF A + B": U+F0xx is the Symbol/Wingdings font's own code (0xDF here) moved into
+  the Private Use Area. The note shows a box or nothing where the arrow was, and search
+  cannot find it. Seen on 8 rows across two lectures of one deck, all U+F0DF, meaning ←
+  in one lecture and → in the other in context, so the glyph alone does not settle the
+  direction.
+  Possible fix: in extraction, map U+F020–U+F0FF from a font named Symbol to Unicode by
+  the Adobe Symbol encoding (0xAC ←, 0xAE →, 0xDC ⇐, 0xDE ⇒ ...), and from Wingdings by
+  its own table, keeping any character it cannot map as it is. Check first which arrow
+  the PDF really draws for 0xDF: the font name decides the table, and a wrong table
+  turns one arrow into another.
+- **A stray letter from another script** (U+0D25, Malayalam letter tha, alone on a row in
+  the same deck): most likely a shape or symbol glyph whose font maps it to the wrong
+  character. Qt then logs "OpenType support missing for ..., script 19" for every font it
+  tries while drawing it. The PDF's text says this letter, so it is left as it is; the
+  student can delete the row.
