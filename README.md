@@ -2,9 +2,9 @@
 
 An offline desktop notebook app for students. Import a lecture PDF and get a clean, editable
 tree of notes (chapters, headings, blocks, lines and pictures). Read it, search it, fix it up,
-and export it as Markdown.
+and export it as Markdown or PDF.
 
-**Version 1.1** for Windows; macOS is coming soon. Free and open source
+**Version 1.2** for Windows; an experimental macOS build, not yet tested on a Mac. Free and open source
 ([MIT License](LICENSE)).
 Everything stays on your computer: no accounts, no internet, no telemetry.
 
@@ -13,7 +13,8 @@ Everything stays on your computer: no accounts, no internet, no telemetry.
 ## What it does
 
 - **Imports lecture PDFs** (slides or handouts) and turns them into a tree of notes, using
-  font size, numbering, bullets and indentation. Slides with the same title ("Memory",
+  font size, numbering, bullets and indentation. Import several PDFs at once (new in 1.2), each
+  as its own note. Slides with the same title ("Memory",
   "Memory (cont.)") become one heading. Every row remembers the page it came from.
 - **Cleans up the PDF**: it leaves out watermarks, headers, footers, page numbers, the table of
   contents, and hidden text. Nothing is thrown away silently: you review what was left out
@@ -30,11 +31,20 @@ Everything stays on your computer: no accounts, no internet, no telemetry.
 - **Study mode** (new in 1.1): hide highlighted words and fill them in to test yourself.
 - **Version history** (new in 1.1): every Save keeps a version you can read or restore, and
   undo goes back past a Save.
+- **Maths** (new in 1.2): subscripts and superscripts (H₂O, x²) from the PDF or typed, a
+  symbol picker for Greek letters, maths symbols and arrows, formulas in a maths font, and
+  typed equations written in LaTeX and drawn on their own row. Equations that plain text
+  cannot hold import as a picture from the page, with their text as a searchable caption.
 - **Blank notes**: write a note from scratch, with no PDF.
-- **Exports Markdown** with the pictures in an images folder.
+- **Exports Markdown** with the pictures in an images folder, or **a PDF** (new in 1.2) that
+  looks like the note, with its colours, highlights, tables and equations.
 - **Backups**: back up now or on a schedule, and restore from a backup.
-- Dark, light or system theme, notebook covers and wallpapers, the font of your notes, and
-  keys you can change. Settings has a search bar to find any setting.
+- **Your look**: eight colour styles (new in 1.2), each light and dark, with an accent colour;
+  themes imported from VS Code, base16 and more; panel tints and a colour for each notebook
+  card; notebook covers and wallpapers, which can rotate; the font of your notes; short
+  animations; and keys you can change. Settings has a search bar to find any setting.
+- **Getting started**: a sandbox notebook that shows every feature, which you can copy to your
+  own notebooks (new in 1.2).
 
 | Review an import | Read | Edit |
 |---|---|---|
@@ -47,15 +57,15 @@ Download the installer for your computer from the
 
 | Computer | File |
 |----------|------|
-| Windows 10 or 11 (64-bit) | `NotesHelper-1.1.0-windows-x64-setup.exe` |
-| Mac with Apple silicon (M1 or later), macOS 14 Sonoma or later | Coming soon |
-| Mac with an Intel processor, macOS 14 Sonoma or later | Coming soon |
+| Windows 10 or 11 (64-bit) | `NotesHelper-1.2.0-windows-x64-setup.exe` |
+| Mac with Apple silicon (M1 or later), macOS 14 Sonoma or later | `NotesHelper-1.2.0-macos-arm64.dmg` (experimental, untested on a Mac) |
+| Mac with an Intel processor, macOS 14 Sonoma or later | `NotesHelper-1.2.0-macos-x86_64.dmg` (experimental, untested on a Mac) |
 
 The app needs about 100 MB of disk space, plus room for your notes.
 
 ### Windows
 
-1. Run `NotesHelper-1.1.0-windows-x64-setup.exe`.
+1. Run `NotesHelper-1.2.0-windows-x64-setup.exe`.
 2. The app is not signed yet, so Windows may show **"Windows protected your PC"**. Choose
    **More info**, then **Run anyway**.
 3. Follow the installer. By default it installs for you only, with no administrator prompt.
@@ -68,11 +78,17 @@ To uninstall, find Notes Helper in **Settings > Apps** and choose **Uninstall**.
 notebooks stay in the data folder (see [Privacy and your data](#privacy-and-your-data)) until
 you delete it yourself.
 
-### macOS (coming soon)
+### macOS (experimental, untested on a Mac)
 
-The macOS version is not released yet. When it is, there will be one `.dmg` file for Macs with
-Apple silicon and one for Intel Macs. Not sure which Mac you have? Apple menu > **About This
-Mac**: "Chip: Apple M…" means Apple silicon, "Processor: Intel…" means Intel.
+The macOS version is built automatically on GitHub's Mac servers, but nobody has opened it on a
+real Mac yet. It is on a separate **pre-release** on the Releases page, named "experimental,
+untested on a Mac", not on the main 1.2.0 release. It may not start, and the macOS shortcuts
+(⌘ keys) are not checked yet. If you try it, please tell us how it went (see
+[Reporting problems](#reporting-problems)). Back up your notebooks first.
+
+There is one `.dmg` file for Macs with Apple silicon (`arm64`) and one for Intel Macs
+(`x86_64`). Not sure which Mac you have? Apple menu > **About This Mac**: "Chip: Apple M…"
+means Apple silicon, "Processor: Intel…" means Intel.
 
 1. Open the `.dmg` file and drag **Notes Helper** into the **Applications** folder.
 2. The app is not notarised by Apple yet, so the first time you open it macOS says it "cannot be
@@ -97,7 +113,8 @@ Getting started**. Try anything in it; it starts again clean each time you open 
 1. **Make a notebook.** A notebook is a subject, such as Physics. On the Notebooks screen,
    choose **+ New Notebook** (Ctrl+N; ⌘N on a Mac) and give it a name.
 2. **Import a PDF.** Drop a lecture PDF anywhere on the window, or open the notebook and choose
-   **+ > Import PDF...**. Pick the notebook and choose **Import**. A big PDF takes a moment;
+   **+ > Import PDF...**. Pick the notebook and choose **Import**. Drop or pick several PDFs to
+   import them at once: you review each in turn, and each becomes its own note. A big PDF takes a moment;
    you can cancel at any time. A scanned PDF (pictures of pages, with no text you can select)
    can't be imported yet.
 3. **Review it.** The review screen shows the new tree, the original page and the list of
@@ -115,10 +132,11 @@ Getting started**. Try anything in it; it starts again clean each time you open 
    Autosave keeps a draft as you type, so closing the app loses nothing.
 6. **Save or Cancel.** **Save** (Ctrl+S) keeps your changes and leaves edit mode. **Cancel**
    puts the note back as it was at the last Save.
-7. **Export Markdown.** In the sidebar, open the **⋮** menu beside the note's name and choose
-   **Export as Markdown...**. Pick a name and folder and choose **Export**. You get a `.md`
-   file and an images folder beside it. Markdown has no colours or text sizes, so keep working
-   in the app: the export is a copy.
+7. **Export.** In the sidebar, open the **⋮** menu beside the note's name and choose
+   **Export...**. Choose Markdown or PDF, pick a name and folder and choose **Export**.
+   Markdown gives a `.md` file and an images folder beside it, with no colours or text sizes.
+   PDF gives one file that looks like the note on light paper. Keep working in the app: the
+   export is a copy.
 8. **Back up.** Open **Settings** (the gear on the left, or Ctrl+,) **> Storage**. **Back
    up...** saves your whole library (notebooks, PDFs, pictures and settings) as one `.zip`
    file. Under **Automatic backups**, choose Daily or Weekly and a folder. **Restore...**
@@ -143,6 +161,9 @@ On a Mac, use ⌘ wherever this README says Ctrl.
 | Ctrl+Shift+O | ⌘⇧O | Show or hide the outline |
 | Ctrl+B, Ctrl+I | ⌘B, ⌘I | Bold, italic (in edit mode) |
 | Ctrl+Shift+H | ⌘⇧H | Highlight (in edit mode) |
+| Ctrl+= / Ctrl+Shift+= | ⌘= / ⌘⇧= | Subscript / superscript (in edit mode) |
+| Ctrl+Shift+G | ⌘⇧G | Symbol picker: Greek letters, maths symbols, arrows (in edit mode) |
+| Ctrl+Shift+Q | ⌘⇧Q | Typed equation in LaTeX, on its own row (in edit mode) |
 | Ctrl+PgUp / PgDn | ⌘PgUp / PgDn | Previous / next note |
 | Ctrl+, | ⌘, | Open Settings; again to go back |
 | F1 | F1 | Help; in edit mode, the editing guide |
@@ -150,12 +171,14 @@ On a Mac, use ⌘ wherever this README says Ctrl.
 Every shortcut is listed in **Help > Keyboard shortcuts**, and you can change them in
 **Settings > Shortcuts**.
 
-## Not in version 1.1
+## Not in version 1.2
 
 - **Scanned PDFs**: there is no text recognition (OCR), so a PDF without a text layer can't be
   imported.
 - **PowerPoint (PPTX) and Word (DOCX) files**: save them as PDF first, then import the PDF.
-- **PDF export**: export to Markdown instead.
+- **Sync between computers**: move your library with Back up and Restore instead.
+- **A tested macOS version**: the macOS build is experimental until it has been tried on a
+  real Mac.
 - The import is not always right: every lecture is laid out differently. Check the note
   against the original page (Split helps) and fix it in edit mode.
 

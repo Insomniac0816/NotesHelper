@@ -79,6 +79,18 @@ Developer account.
 
 Notebooks live in `~/Library/Application Support/Notes Helper`.
 
+### macOS in GitHub Actions (task 7.15)
+
+Without a Mac, `.github/workflows/macos.yml` builds both DMGs on GitHub's runners: `arm64` on
+`macos-latest` and `x86_64` on `macos-15-intel`. It runs by hand (Actions > macOS build > Run
+workflow) and on every `v*` tag. Each job runs `build.sh` as it is (tests, bundle check, DMG)
+and uploads the DMG and `build/bundle-check.txt` as artifacts. It only builds: no secrets, ad
+hoc signing, no notarisation, nothing published.
+
+The DMGs go on a separate GitHub pre-release (not latest) named "experimental, untested on a
+Mac", with the Open Anyway steps above. It becomes a normal release only after someone has
+opened it on a real Mac and checked the macOS shortcuts.
+
 ## Testing on a clean machine
 
 "Clean" means no Python, no uv and no copy of this repository: a second computer, or a virtual

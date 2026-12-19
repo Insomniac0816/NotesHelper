@@ -87,7 +87,15 @@ if [ "$skip_dmg" -eq 0 ]; then
   ditto "$app" "$staging/Notes Helper.app"  # ditto keeps the bundle's symlinks and signature
   ln -s /Applications "$staging/Applications"
   cp "$license_dir/THIRD-PARTY-NOTICES.txt" "$staging/"
-  hdiutil create -volname "Notes Helper $version" -srcfolder "$staging" -ov -format UDZO "$dmg"
+  # hdiutil sometimes fails with "Resource busy" on CI runners (task 7.15): try three times.
+  for attempt in 1 2 3; do
+    if hdiutil create -volname "Notes Helper $version" -srcfolder "$staging" -ov -format UDZO "$dmg"; then
+      break
+    fi
+    [ "$attempt" -eq 3 ] && { echo "hdiutil could not make the DMG" >&2; exit 1; }
+    echo "hdiutil failed (attempt $attempt); trying again in 10 seconds" >&2
+    sleep 10
+  done
   rm -rf "$staging"
 fi
 

@@ -1,0 +1,63 @@
+# Build the macOS DMGs (task 7.15). It only builds: no secrets, no signing identity (the app
+# is signed ad hoc), no notarisation, and nothing is published. The DMGs and bundle-check
+# reports are uploaded as workflow artifacts; a person attaches them to a GitHub pre-release.
+#
+# One DMG per architecture, since pypdfium2 has no universal2 build: arm64 on macos-latest
+# (Apple silicon) and x86_64 on macos-15-intel (macos-13 has been retired).
+name: macOS build
+
+on:
+  workflow_dispatch:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: macOS ${{ matrix.arch }}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: macos-latest
+            arch: arm64
+          - runner: macos-15-intel
+            arch: x86_64
+    steps:
+      - name: Check out
+        uses: actions/checkout@v4
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v6
+
+      - name: Check the runner's architecture
+        run: |
+          echo "Runner architecture: $(uname -m)"
+          test "$(uname -m)" = "${{ matrix.arch }}"
+
+      # Runs the tests, the PyInstaller build, the --check-bundle step and makes the DMG.
+      # The sample lecture PDFs are not in git, so the tests that need them are skipped.
+      - name: Build (tests, app, bundle check, DMG)
+        run: bash installers/macos/build.sh
+
+      - name: Upload the DMG
+        uses: actions/upload-artifact@v4
+        with:
+          name: NotesHelper-macos-${{ matrix.arch }}-dmg
+          path: dist/macos/NotesHelper-*-macos-${{ matrix.arch }}.dmg
+          if-no-files-found: error
+
+      - name: Upload the bundle check
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: bundle-check-macos-${{ matrix.arch }}
+          path: |
+            build/bundle-check.txt
+            build/pyinstaller-macos/notes_helper/warn-notes_helper.txt
+          if-no-files-found: warn
