@@ -44,6 +44,10 @@ jobs:
       # The sample lecture PDFs are not in git, so the tests that need them are skipped.
       - name: Build (tests, app, bundle check, DMG)
         run: bash installers/macos/build.sh
+        env:
+          # Name each test, and let Qt's own messages reach the log: a Qt abort (arm64
+          # runs died inside Qt) prints why on stderr, which pytest would otherwise hold.
+          PYTEST_ADDOPTS: "--capture=sys -v"
 
       - name: Upload the DMG
         uses: actions/upload-artifact@v4
