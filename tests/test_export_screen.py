@@ -101,6 +101,12 @@ def _from_menu(setup: Setup) -> ExportPopup:
     menu.buttons["export"].click()
     popup = setup.reader.window().findChild(ExportPopup)
     assert isinstance(popup, ExportPopup)
+    # The menu is a window of its own: on macOS the reader is active again (and its focus
+    # widget known) only once the events of the menu closing are handled.
+    for _ in range(300):
+        if setup.reader.isActiveWindow() and QApplication.focusWidget() is not None:
+            break
+        QTest.qWait(10)
     return popup
 
 

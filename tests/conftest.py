@@ -23,23 +23,6 @@ def pytest_addoption(parser: pytest.Parser) -> None:
     )
 
 
-_app: object = None
-
-
-def pytest_report_header() -> str:
-    """The screen the test windows open on: layout tests skip on one too small for them
-    (``screen_fit.needs_window``), and a CI log shows why."""
-    from PySide6.QtGui import QGuiApplication
-
-    global _app  # kept alive: pytest-qt's qapp fixture then uses this one
-    _app = QApplication.instance() or QApplication([])
-    screen = QGuiApplication.primaryScreen()
-    if screen is None:
-        return "screen: none"
-    size = screen.availableGeometry()
-    return f"screen: {size.width()}x{size.height()} available, ratio {screen.devicePixelRatio()}"
-
-
 @pytest.fixture(autouse=True)
 def _no_motion() -> Iterator[None]:
     """Tests run with Interface motion off (task 7.8), whatever the computer's setting;

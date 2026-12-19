@@ -81,16 +81,15 @@ class Shortcut:
     group: Group
     label: str  # what the Settings screen calls it
     description: str
-    keys: tuple[str, ...]  # every form bound; the first is the one shown
+    default_keys: tuple[str, ...]  # every form bound; the first is the one shown
     standard: QKeySequence.StandardKey | None = None
     widget: bool = False  # handled by a widget's key handling, not a QShortcut
+    mac_keys: tuple[str, ...] | None = None  # in place of default_keys on macOS
 
-
-# Focus mode and Step out: Alt+Right and Alt+Left, but on macOS Option+arrow moves one word
-# while typing, so there they are Option+Cmd+arrow ("Ctrl" is Cmd in Qt's portable form).
-_MAC_KEYS: Final = sys.platform == "darwin"
-_HOIST_RIGHT: Final = ("Ctrl+Alt+Right",) if _MAC_KEYS else ("Alt+Right",)
-_HOIST_LEFT: Final = ("Ctrl+Alt+Left",) if _MAC_KEYS else ("Alt+Left",)
+    @property
+    def keys(self) -> tuple[str, ...]:
+        """The keys on this computer: ``mac_keys`` on macOS if it has them."""
+        return self.mac_keys if self.mac_keys is not None and is_mac() else self.default_keys
 
 
 SHORTCUTS: Final[tuple[Shortcut, ...]] = (
@@ -263,14 +262,17 @@ SHORTCUTS: Final[tuple[Shortcut, ...]] = (
         Group.READING,
         "Focus mode",
         "Show only the row you are on and what is under it.",
-        _HOIST_RIGHT,
+        ("Alt+Right",),
+        # Option+arrow moves one word while typing on macOS: Option+Cmd+arrow there.
+        mac_keys=("Ctrl+Alt+Right",),
     ),
     Shortcut(
         "step_out",
         Group.READING,
         "Step out of focus mode",
         "Show one level more, up to the whole note.",
-        _HOIST_LEFT,
+        ("Alt+Left",),
+        mac_keys=("Ctrl+Alt+Left",),
     ),
     Shortcut(
         "outline",

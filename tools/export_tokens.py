@@ -155,7 +155,8 @@ def _shortcuts() -> list[dict[str, object]]:
             "group": item.group.value,
             "label": item.label,
             "description": item.description,
-            "keys": list(item.keys),
+            "keys": list(item.default_keys),
+            "mac_keys": list(item.mac_keys) if item.mac_keys is not None else None,
             "standard": item.standard.name if item.standard is not None else None,
             "widget": item.widget,
         }
