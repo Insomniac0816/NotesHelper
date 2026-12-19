@@ -5,6 +5,7 @@ nothing written to the database."""
 
 from __future__ import annotations
 
+import math
 from pathlib import Path
 
 import pytest
@@ -406,7 +407,9 @@ def test_the_block_grows_with_a_long_answer_and_shows_all_of_it(study: Study) ->
     editor = study.blank()
     assert row.cover_rect(0).width() > empty
     assert editor.width() >= editor.fontMetrics().horizontalAdvance(typed)
-    assert editor.geometry().left() == round(row.cover_rect(0).left())
+    # The editor covers the blank: its left edge is the blank's, rounded down (macOS places
+    # text at fractions of a pixel).
+    assert editor.geometry().left() == math.floor(row.cover_rect(0).left())
     assert editor.cursorRect().right() <= editor.width()  # never scrolled out of sight
     QTest.keyClick(editor, Qt.Key.Key_Tab)  # what was typed stays in the block
     assert typed.replace(" ", "\u00a0") in row.shown_text

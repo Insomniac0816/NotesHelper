@@ -153,17 +153,17 @@ On a Mac, use ⌘ wherever this README says Ctrl.
 | Ctrl+E | ⌘E | Edit the note; again to save and stop |
 | Ctrl+S | ⌘S | Save changes and leave edit mode |
 | Ctrl+Z | ⌘Z | Undo |
-| Ctrl+Shift+Z or Ctrl+Y | ⌘⇧Z | Redo |
-| Ctrl+Shift+M | ⌘⇧M | Move under... (choose a new parent for the selected rows) |
-| Ctrl+Shift+↑ / ↓ | ⌘⇧↑ / ↓ | Move the selected rows up or down |
+| Ctrl+Shift+Z or Ctrl+Y | ⇧⌘Z | Redo |
+| Ctrl+Shift+M | ⇧⌘M | Move under... (choose a new parent for the selected rows) |
+| Ctrl+Shift+↑ / ↓ | ⇧⌘↑ / ↓ | Move the selected rows up or down |
 | Ctrl+\\ | ⌘\\ | Notes only, Split or PDF only |
-| Alt+→ / Alt+← | ⌥→ / ⌥← | Focus on the selected part / step back out |
-| Ctrl+Shift+O | ⌘⇧O | Show or hide the outline |
+| Alt+→ / Alt+← | ⌥⌘→ / ⌥⌘← | Focus on the selected part / step back out |
+| Ctrl+Shift+O | ⇧⌘O | Show or hide the outline |
 | Ctrl+B, Ctrl+I | ⌘B, ⌘I | Bold, italic (in edit mode) |
-| Ctrl+Shift+H | ⌘⇧H | Highlight (in edit mode) |
-| Ctrl+= / Ctrl+Shift+= | ⌘= / ⌘⇧= | Subscript / superscript (in edit mode) |
-| Ctrl+Shift+G | ⌘⇧G | Symbol picker: Greek letters, maths symbols, arrows (in edit mode) |
-| Ctrl+Shift+Q | ⌘⇧Q | Typed equation in LaTeX, on its own row (in edit mode) |
+| Ctrl+Shift+H | ⇧⌘H | Highlight (in edit mode) |
+| Ctrl+= / Ctrl+Shift+= | ⌘= / ⇧⌘= | Subscript / superscript (in edit mode) |
+| Ctrl+Shift+G | ⇧⌘G | Symbol picker: Greek letters, maths symbols, arrows (in edit mode) |
+| Ctrl+Shift+Q | ⇧⌘Q | Typed equation in LaTeX, on its own row (in edit mode) |
 | Ctrl+PgUp / PgDn | ⌘PgUp / PgDn | Previous / next note |
 | Ctrl+, | ⌘, | Open Settings; again to go back |
 | F1 | F1 | Help; in edit mode, the editing guide |

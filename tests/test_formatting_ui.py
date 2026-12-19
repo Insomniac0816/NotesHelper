@@ -4,6 +4,7 @@ the focus staying in the note, and the rows drawing what the editor shows."""
 
 from __future__ import annotations
 
+import sys
 from collections.abc import Iterator
 from pathlib import Path
 
@@ -20,6 +21,7 @@ from notes_helper.ui.editor.inline_editor import InlineEditor
 from notes_helper.ui.editor.note_editor import NoteEditor
 from notes_helper.ui.reader.node_row import NodeRow
 from notes_helper.ui.reader.reader_screen import ReaderScreen
+from notes_helper.ui.shortcuts import tip_text
 from notes_helper.ui.text_formats import from_qt, read_marks, to_qt
 from notes_helper.ui.theme import DARK
 from test_pill import _choose_in_popup
@@ -29,6 +31,9 @@ CACHE = "Cache is another form of internal memory"
 LINE = "Internal memory is often main memory"
 CTRL = Qt.KeyboardModifier.ControlModifier
 SHIFT = Qt.KeyboardModifier.ShiftModifier
+# A word to the left is Ctrl+Left on Windows and Option+Left on macOS (Cmd+Left goes to the
+# start of the line there).
+WORD = Qt.KeyboardModifier.AltModifier if sys.platform == "darwin" else CTRL
 LEFT = Qt.MouseButton.LeftButton
 B, IT, C, M = Format.BOLD, Format.ITALIC, Format.CODE, Format.MATH
 
@@ -80,7 +85,7 @@ class Window:
 
     def select_last_word(self) -> None:
         QTest.keyClick(self.focused(), Qt.Key.Key_End)
-        QTest.keyClick(self.focused(), Qt.Key.Key_Left, CTRL | SHIFT)
+        QTest.keyClick(self.focused(), Qt.Key.Key_Left, WORD | SHIFT)
 
     def assert_editing(self, node_id: int) -> None:
         view = self.reader.note_view
@@ -197,15 +202,15 @@ def test_the_format_menu_acts_like_the_keys(qtbot: QtBot, window: Window) -> Non
     # The dropdown opens once the click is handled, then the choice is made in it.
     qtbot.waitUntil(lambda: bool(window.editor.tree[node_id].marks))
     assert seen == [
-        "Bold\tCtrl+B",
-        "Italic\tCtrl+I",
-        "Code\tCtrl+Shift+C",
-        "Formula\tCtrl+Shift+E",
-        "Subscript\tCtrl+=",  # task 7.20
-        "Superscript\tCtrl+Shift+=",
-        "Symbol\u2026\tCtrl+Shift+G",  # task 7.22
-        "Equation\u2026\tCtrl+Shift+Q",  # task 7.24
-        "Highlight\tCtrl+Shift+H",
+        f"Bold\t{tip_text('Ctrl+B')}",
+        f"Italic\t{tip_text('Ctrl+I')}",
+        f"Code\t{tip_text('Ctrl+Shift+C')}",
+        f"Formula\t{tip_text('Ctrl+Shift+E')}",
+        f"Subscript\t{tip_text('Ctrl+=')}",  # task 7.20
+        f"Superscript\t{tip_text('Ctrl+Shift+=')}",
+        f"Symbol\u2026\t{tip_text('Ctrl+Shift+G')}",  # task 7.22
+        f"Equation\u2026\t{tip_text('Ctrl+Shift+Q')}",  # task 7.24
+        f"Highlight\t{tip_text('Ctrl+Shift+H')}",
         "Hide in study mode",  # task 6.17: off here, with no highlight at the cursor
     ]
     assert window.editor.tree[node_id].marks == (Mark(len(CACHE) - 6, len(CACHE), C),)

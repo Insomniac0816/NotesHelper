@@ -9,6 +9,7 @@ the hoisted node's text makes a first child, and the hoist is kept with the view
 
 from __future__ import annotations
 
+import sys
 from collections.abc import Iterator
 from pathlib import Path
 
@@ -26,6 +27,13 @@ from notes_helper.ui import shortcuts
 from notes_helper.ui.reader.reader_screen import HOIST_KEYS, STEP_OUT_KEYS
 from notes_helper.ui.theme import DARK
 from test_reader_screen import Setup, _lecture, _open, _reader
+
+# Focus mode keys: Alt+arrow, and Option+Cmd+arrow on macOS (Option+arrow moves by word).
+HOIST_MODS = (
+    Qt.KeyboardModifier.AltModifier | Qt.KeyboardModifier.ControlModifier
+    if sys.platform == "darwin"
+    else Qt.KeyboardModifier.AltModifier
+)
 
 TITLE = "Chapter 4 Memory"
 HEADING = "1. Key Characteristics of Computer Memory"
@@ -138,11 +146,11 @@ def test_the_keys_hoist_and_step_out(setup: Setup) -> None:
     row = view.row(ids[LOCATION])
     assert row is not None
     view.focus_row(row)
-    QTest.keyClick(row, Qt.Key.Key_Right, Qt.KeyboardModifier.AltModifier)
+    QTest.keyClick(row, Qt.Key.Key_Right, HOIST_MODS)
     assert view.hoist == ids[LOCATION]
     focused = QApplication.focusWidget()
     assert focused is not None
-    QTest.keyClick(focused, Qt.Key.Key_Left, Qt.KeyboardModifier.AltModifier)
+    QTest.keyClick(focused, Qt.Key.Key_Left, HOIST_MODS)
     assert view.hoist == ids[HEADING]
 
 

@@ -16,6 +16,7 @@ from notes_helper.core.marks import Format, Mark
 from notes_helper.core.scripts import NO_FORM_MESSAGES, SUB, SUPER, Script, convert, plain
 from notes_helper.ui import shortcuts
 from notes_helper.ui.reader.pdf_place import PdfMode
+from notes_helper.ui.shortcuts import tip_text
 from test_formatting_ui import Window
 from test_formatting_ui import _theme as _theme
 from test_original_pdf import _kept_pdf, _ready
@@ -188,7 +189,10 @@ def test_the_format_menu_has_subscript_and_superscript(qtbot: QtBot, window: Win
     _choose_in_popup("format_subscript", seen)
     QTest.mouseClick(window.reader.toolbar.format_button, LEFT)
     qtbot.waitUntil(lambda: window.editor.tree[node_id].content.endswith("CO₂"))
-    assert "Subscript\tCtrl+=" in seen and "Superscript\tCtrl+Shift+=" in seen
+    assert (
+        f"Subscript\t{tip_text('Ctrl+=')}" in seen
+        and f"Superscript\t{tip_text('Ctrl+Shift+=')}" in seen
+    )
     assert window.editor.session.history.undo_label == "Subscript"
     window.assert_editing(node_id)  # the menu gave the focus back to the text
     assert window.text_box.textCursor().selectedText() == "₂"

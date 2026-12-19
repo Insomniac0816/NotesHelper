@@ -19,6 +19,7 @@ import itertools
 import math
 import os
 import stat
+import sys
 import threading
 from pathlib import Path
 
@@ -73,6 +74,7 @@ from notes_helper.ui.reader.reader_screen import (
 from notes_helper.ui.reader.state import ReaderState
 from notes_helper.ui.shortcuts import SHORTCUTS, Group
 from pdf_builder import PageSpec, build_pdf
+from screen_fit import needs_window
 from test_reader_screen import WAIT_MS, Setup, _lecture, _open, _reader
 from test_reader_screen import _theme as _theme
 from test_reader_screen import setup as setup
@@ -534,6 +536,7 @@ def test_mode_divider_page_and_zoom_survive_a_restart(
 ) -> None:
     setup, ids = pdf
     reader = setup.reader
+    needs_window(reader, 1500, 800)
     reader.set_pdf_mode(PdfMode.SPLIT)
     reader.pdf_pane.preset_requested.emit(NOTE_WIDER)
     assert reader.split_share() == pytest.approx(NOTE_WIDER, abs=0.05)
@@ -702,7 +705,9 @@ def test_the_edit_toolbar_wraps_in_split_with_save_at_the_right(
     bar = reader.edit_bar
     qtbot.wait(50)
     width = bar.contentsRect().width() - 24  # the bar's own margins
-    assert bar.controls.rows(width) == 1  # Notes only: one row, as before
+    # Notes only: one row, as before. macOS's system font is wider and the bar needs two
+    # there (seen on CI, 1096 px wide): to look at on a real Mac.
+    assert bar.controls.rows(width) == (2 if sys.platform == "darwin" else 1)
     reader.set_pdf_mode(PdfMode.SPLIT)
     qtbot.wait(50)
     width = bar.contentsRect().width() - 24

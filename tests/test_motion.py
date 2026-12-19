@@ -64,6 +64,7 @@ from notes_helper.ui.settings.wallpaper import WallpaperLayer
 from notes_helper.ui.side_rail import NOTEBOOKS, SETTINGS, SideRail
 from notes_helper.ui.theme import current_tokens
 from notes_helper.ui.themed import set_icon
+from screen_fit import needs_window
 from test_drag_reorder import CACHE, REFERS, _grab, _point, _row
 from test_drag_reorder import _drag_to as _drag_to
 from test_drag_reorder import _start as _start_editing
@@ -341,6 +342,7 @@ def test_folding_a_settings_category_slides_and_turns_its_chevron(qtbot: QtBot, 
 def test_inserted_rows_grow_in_deleted_ones_shrink_and_undo_grows_back(
     qtbot: QtBot, setup: Setup, full: None
 ) -> None:
+    needs_window(setup.reader, 1500, 800)
     ids, editor = _start_editing(setup)
     view = setup.reader.note_view
     view.scroll_to_top()

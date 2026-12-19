@@ -17,6 +17,7 @@ from notes_helper.core.marks import HIGHLIGHTS, Format, Mark
 from notes_helper.core.model import Style
 from notes_helper.ui.editor.toolbar import NoColourSwatch
 from notes_helper.ui.reader.node_row import NodeRow
+from notes_helper.ui.shortcuts import tip_text
 from notes_helper.ui.text_formats import char_format, read_marks
 from notes_helper.ui.theme import DARK, LIGHT
 from notes_helper.ui.theme.tokens import ThemeTokens
@@ -109,7 +110,10 @@ def test_highlight_in_the_format_menu_acts_like_the_key(qtbot: QtBot, window: Wi
     _choose_in_popup("format_highlight", seen)
     QTest.mouseClick(window.reader.toolbar.format_button, LEFT)
     qtbot.waitUntil(lambda: bool(window.editor.tree[node_id].marks))
-    assert seen[-2:] == ["Highlight\tCtrl+Shift+H", "Hide in study mode"]  # then 6.17's eye
+    assert seen[-2:] == [
+        f"Highlight\t{tip_text('Ctrl+Shift+H')}",
+        "Hide in study mode",
+    ]  # then 6.17's eye
     assert window.editor.tree[node_id].marks == _word(CACHE, Y)
     window.assert_editing(node_id)
 

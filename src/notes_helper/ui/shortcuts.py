@@ -32,7 +32,8 @@ Task 6.5 added Copy rows, Cut rows and Paste (Ctrl+C, Ctrl+X, Ctrl+V on selected
 Paste took over Paste a picture) and Row menu (Ctrl+Shift+F10, for while typing).
 
 Task 6.15 put in the keys v1.1 tasks had bound on their own: Focus mode and Step out
-(Alt+Right, Alt+Left, 6.2), Outline (Ctrl+Shift+O, 6.3), Highlight (Ctrl+Shift+H, 6.16) and
+(Alt+Right, Alt+Left, 6.2; Option+Cmd+arrows on macOS, where Option+arrows move
+by word), Outline (Ctrl+Shift+O, 6.3), Highlight (Ctrl+Shift+H, 6.16) and
 the quick insert keys (Ctrl+Alt+1 to 5, 6.6), so each is on the Shortcuts card and can be
 recorded. ``default_clashes()`` checks that no two actions share a key.
 
@@ -83,6 +84,13 @@ class Shortcut:
     keys: tuple[str, ...]  # every form bound; the first is the one shown
     standard: QKeySequence.StandardKey | None = None
     widget: bool = False  # handled by a widget's key handling, not a QShortcut
+
+
+# Focus mode and Step out: Alt+Right and Alt+Left, but on macOS Option+arrow moves one word
+# while typing, so there they are Option+Cmd+arrow ("Ctrl" is Cmd in Qt's portable form).
+_MAC_KEYS: Final = sys.platform == "darwin"
+_HOIST_RIGHT: Final = ("Ctrl+Alt+Right",) if _MAC_KEYS else ("Alt+Right",)
+_HOIST_LEFT: Final = ("Ctrl+Alt+Left",) if _MAC_KEYS else ("Alt+Left",)
 
 
 SHORTCUTS: Final[tuple[Shortcut, ...]] = (
@@ -255,14 +263,14 @@ SHORTCUTS: Final[tuple[Shortcut, ...]] = (
         Group.READING,
         "Focus mode",
         "Show only the row you are on and what is under it.",
-        ("Alt+Right",),
+        _HOIST_RIGHT,
     ),
     Shortcut(
         "step_out",
         Group.READING,
         "Step out of focus mode",
         "Show one level more, up to the whole note.",
-        ("Alt+Left",),
+        _HOIST_LEFT,
     ),
     Shortcut(
         "outline",
@@ -642,6 +650,7 @@ def is_mac() -> bool:
 
 
 _MAC_MODIFIERS: Final = {"Ctrl": "⌘", "Meta": "⌃", "Alt": "⌥", "Shift": "⇧"}
+_MAC_ORDER: Final = "⌃⌥⇧⌘"
 _KEY_NAMES: Final = {
     "Return": "Enter",
     "Escape": "Esc",
@@ -665,6 +674,9 @@ def key_caps(keys_text: str, *, mac: bool | None = None) -> list[str]:
             caps.append(_MAC_MODIFIERS[part])
         else:
             caps.append(_KEY_NAMES.get(part, part))
+    if mac:  # Apple writes the modifiers in one order, ⌃⌥⇧⌘, as macOS menus show them
+        mods = sorted((c for c in caps[:-1] if c in _MAC_ORDER), key=_MAC_ORDER.index)
+        caps = [*mods, *(c for c in caps[:-1] if c not in _MAC_ORDER), caps[-1]]
     return caps
 
 

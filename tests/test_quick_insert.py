@@ -204,7 +204,7 @@ def test_insert_keys_do_nothing_outside_edit_mode(setup: Setup) -> None:
 
 def test_insert_menu_items_show_their_keys(setup: Setup) -> None:
     tips = {b.text(): b.toolTip() for b in setup.reader.toolbar.insert_popover.buttons()}
-    assert "Ctrl+Alt+1" in tips["+ Chapter"] or "⌘⌥1" in tips["+ Chapter"]
+    assert "Ctrl+Alt+1" in tips["+ Chapter"] or "⌥⌘1" in tips["+ Chapter"]
     assert tips["+ Image"].startswith("Insert an image (")
     assert "T" in tips["+ Table"]
 

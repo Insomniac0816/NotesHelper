@@ -390,8 +390,8 @@ def test_move_keys_use_cmd_on_macos() -> None:
     # Qt reads Ctrl as Cmd on macOS, so the keyboard twin is Cmd+Shift+Up/Down there.
     # Checked here on Windows; pressing them on a Mac is still to do by hand.
     assert keys("move_up") == ("Ctrl+Shift+Up",) and keys("move_down") == ("Ctrl+Shift+Down",)
-    assert tip_keys("move_up", mac=True) == "⌘⇧↑"
-    assert tip_keys("move_down", mac=True) == "⌘⇧↓"
+    assert tip_keys("move_up", mac=True) == "⇧⌘↑"
+    assert tip_keys("move_down", mac=True) == "⇧⌘↓"
 
 
 def test_reordered_rows_show_the_change_bar(setup: Setup) -> None:

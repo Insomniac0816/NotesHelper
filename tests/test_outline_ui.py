@@ -10,11 +10,12 @@ mode, and the connector lines drawn in the border colour.
 
 from __future__ import annotations
 
+import sys
 from pathlib import Path
 
 import pytest
 from PySide6.QtCore import QEvent, QPoint, QSettings, Qt
-from PySide6.QtGui import QColor, QContextMenuEvent, QKeySequence
+from PySide6.QtGui import QColor, QContextMenuEvent, QGuiApplication, QKeySequence
 from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QApplication, QMenu, QWidget
 from pytestqt.qtbot import QtBot
@@ -30,6 +31,13 @@ from notes_helper.ui.theme import DARK
 from test_original_pdf import _kept_pdf, _ready
 from test_reader_screen import Setup, _lecture, _open, _reader
 from test_reader_screen import _theme as _theme
+
+# Focus mode keys: Alt+arrow, and Option+Cmd+arrow on macOS (Option+arrow moves by word).
+HOIST_MODS = (
+    Qt.KeyboardModifier.AltModifier | Qt.KeyboardModifier.ControlModifier
+    if sys.platform == "darwin"
+    else Qt.KeyboardModifier.AltModifier
+)
 
 TITLE = "Chapter 4 Memory"
 HEADING = "1. Key Characteristics of Computer Memory"
@@ -334,7 +342,7 @@ def test_alt_right_in_the_outline_puts_focus_mode_on_the_entry(setup: Setup) -> 
     panel = _outline(setup)
     panel.focus_list()
     panel.set_current(ids[MAPPING])
-    _key(panel.tree, Qt.Key.Key_Right, Qt.KeyboardModifier.AltModifier)
+    _key(panel.tree, Qt.Key.Key_Right, HOIST_MODS)
     assert setup.reader.note_view.hoist == ids[MAPPING]
     assert setup.reader.hoist_bar.isVisible()
     assert _focused_row_id(setup) == ids[MAPPING]  # the keyboard carries on in the section
@@ -508,6 +516,9 @@ def test_the_menu_key_opens_an_entrys_menu(setup: Setup) -> None:
 
 
 def test_tab_goes_from_the_notes_title_into_its_outline_then_on(setup: Setup) -> None:
+    if QGuiApplication.styleHints().tabFocusBehavior() != Qt.TabFocusBehavior.TabFocusAllControls:
+        # macOS: Tab reaches buttons only with Keyboard navigation on in System Settings.
+        pytest.skip("Tab skips buttons on this system (macOS Keyboard navigation is off)")
     ids = _start(setup)
     book = setup.repo.list_notebooks()[0]
     other = _lecture(setup.repo, book.id, "Chapter 6 Buses")

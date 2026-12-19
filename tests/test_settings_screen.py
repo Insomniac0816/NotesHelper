@@ -44,8 +44,16 @@ from notes_helper.ui.settings.screen import (
 )
 from notes_helper.ui.settings.store import AppSettings, ExportFolder, Place, Theme
 from notes_helper.ui.settings.wallpaper import WallpaperGallery, paint_wallpaper, window_shape
-from notes_helper.ui.shortcuts import SHORTCUTS, bound_names, key_caps, shown_forms, tip_keys
+from notes_helper.ui.shortcuts import (
+    SHORTCUTS,
+    bound_names,
+    key_caps,
+    shown_forms,
+    tip_keys,
+    tip_text,
+)
 from notes_helper.ui.theme import DARK, LIGHT, ThemeTokens, build_qss, current_tokens
+from screen_fit import needs_window
 from test_reader_screen import _lecture
 
 WAIT_MS = 3000
@@ -270,6 +278,7 @@ def test_text_is_readable_on_every_surface(tokens: ThemeTokens) -> None:
 
 
 def test_text_size_width_and_spacing_change_an_open_note_at_once(app: App) -> None:
+    needs_window(app.window, 1400, 800)
     ids = _open_lecture(app)
     view = app.reader.note_view
     row = _row(app, ids[CACHE])
@@ -462,7 +471,7 @@ def test_every_bound_shortcut_is_in_the_table_and_listed(app: App) -> None:
     assert set(app.screen.key_caps) == names
     for item in SHORTCUTS:
         assert app.screen.key_caps[item.name].text() == " / ".join(
-            "+".join(key_caps(form)) for form in shown_forms(item)
+            tip_text(form) for form in shown_forms(item)
         )
 
 
@@ -471,7 +480,7 @@ def test_every_bound_shortcut_is_in_the_table_and_listed(app: App) -> None:
     [
         ("Ctrl+S", False, ["Ctrl", "S"]),
         ("Ctrl+S", True, ["⌘", "S"]),
-        ("Ctrl+Shift+[", True, ["⌘", "⇧", "["]),
+        ("Ctrl+Shift+[", True, ["⇧", "⌘", "["]),
         ("Shift+Return", False, ["Shift", "Enter"]),
         ("Ctrl+Shift+Up", False, ["Ctrl", "Shift", "↑"]),
     ],

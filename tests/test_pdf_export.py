@@ -143,14 +143,15 @@ def _words(text: str) -> list[str]:
 
 
 def _in_order(found: list[str], rows: list[str]) -> None:
-    """Every row's words appear in ``found``, one row after the other."""
+    """Every row's words appear in ``found``, one row after the other. Spaces are left
+    out of the comparison: the text layer Qt writes on macOS has no space between some
+    words ("Section0"), though the page shows one."""
+    text = "".join(found)
     at = 0
     for row in rows:
-        words = _words(row)
-        while found[at : at + len(words)] != words:
-            at += 1
-            assert at < len(found), f"{row!r} is missing or out of order"
-        at += len(words)
+        at = text.find("".join(_words(row)), at)
+        assert at >= 0, f"{row!r} is missing or out of order"
+        at += len("".join(_words(row)))
 
 
 def _blocks(document: QTextDocument) -> dict[str, list[tuple[str, QTextCharFormat]]]:

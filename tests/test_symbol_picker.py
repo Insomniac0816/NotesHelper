@@ -22,6 +22,7 @@ from notes_helper.core.theme_styles import AccentName, StyleName, resolve
 from notes_helper.ui import shortcuts
 from notes_helper.ui.editor.symbol_picker import SymbolPickerPopup, has_glyph, symbol_font
 from notes_helper.ui.settings import store
+from notes_helper.ui.shortcuts import tip_text
 from test_formatting_ui import Window
 from test_formatting_ui import _theme as _theme
 from test_pill import _choose_in_popup
@@ -213,7 +214,7 @@ def test_symbol_in_the_format_menu_opens_the_picker(qtbot: QtBot, window: Window
     _choose_in_popup("format_symbol", seen)
     QTest.mouseClick(window.reader.toolbar.format_button, LEFT)
     qtbot.waitUntil(lambda: window.reader.symbol_picker is not None)
-    assert "Symbol…\tCtrl+Shift+G" in seen
+    assert f"Symbol…\t{tip_text('Ctrl+Shift+G')}" in seen
     picker = window.reader.symbol_picker
     assert picker is not None
     qtbot.waitUntil(lambda: QApplication.focusWidget() is picker.search)

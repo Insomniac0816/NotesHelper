@@ -17,6 +17,7 @@ from notes_helper.core.note_order import neighbour_note
 from notes_helper.ui import shortcuts
 from notes_helper.ui.reader.node_row import NodeRow
 from notes_helper.ui.reader.pdf_place import PdfMode
+from notes_helper.ui.shortcuts import tip_text
 from test_original_pdf import _kept_pdf, _ready
 from test_reader_screen import Setup, _lecture
 from test_reader_screen import _theme as _theme
@@ -80,7 +81,7 @@ def test_the_bar_names_the_notes_either_side(setup: Setup, notes: list[dict[str,
     assert _titles(setup) == (None, "Caches")
     assert not nav.previous_button.isVisible() and nav.next_button.isVisible()
     assert nav.next_button.text() == "Next: Caches"
-    assert nav.next_button.toolTip() == "Next note: Caches (Ctrl+PgDown)"
+    assert nav.next_button.toolTip() == f"Next note: Caches ({tip_text('Ctrl+PgDown')})"
     setup.reader.open_note(notes[1]["note"])
     assert _titles(setup) == ("Memory", "Virtual memory")
     setup.reader.open_note(notes[2]["note"])
@@ -192,7 +193,7 @@ def test_pdf_only_has_the_buttons_and_opens_the_first_page(
     reader.set_pdf_mode(PdfMode.PDF)
     assert pane.note_next_button.isVisible() and pane.note_next_button.isEnabled()
     assert not pane.note_previous_button.isEnabled()  # the first note
-    assert pane.note_next_button.toolTip() == "Next note: Caches (Ctrl+PgDown)"
+    assert pane.note_next_button.toolTip() == f"Next note: Caches ({tip_text('Ctrl+PgDown')})"
     pane.show_page(3)
 
     QTest.mouseClick(pane.note_next_button, LEFT)
