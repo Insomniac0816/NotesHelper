@@ -9,15 +9,21 @@ Task 7.10 puts "Copy to my notebooks" in it: the guide as it is now becomes an o
 notebook. After a copy the message says where it went (``show_copied``) with an Open
 button beside it; ``reset`` brings the first message back, each time the guide is shown.
 The buttons take the focus only from Tab: a click leaves it on the note.
+
+Task 7.14: a guide note can point to web pages (``core.guide.GUIDE_LINKS``, the LaTeX
+guides). ``set_links`` shows them under the message while that note is open; a click asks
+for the page (``link_requested``), which the reader opens in the browser. Nothing goes
+online without the click.
 """
 
 from __future__ import annotations
 
 from typing import Final
 
-from PySide6.QtCore import Qt, Signal
+from PySide6.QtCore import Qt, Signal, Slot
 from PySide6.QtWidgets import QFrame, QHBoxLayout, QLabel, QPushButton, QVBoxLayout, QWidget
 
+from notes_helper.core.guide import GuideLink
 from notes_helper.ui.icons import icon
 from notes_helper.ui.theme import current_tokens
 from notes_helper.ui.themed import theme_signal
@@ -42,6 +48,7 @@ def copied_text(name: str) -> str:
 class PracticeBanner(QFrame):
     copy_requested = Signal()
     open_requested = Signal()
+    link_requested = Signal(str)  # the URL of a link clicked
 
     def __init__(self, parent: QWidget | None = None) -> None:
         super().__init__(parent)
@@ -61,6 +68,11 @@ class PracticeBanner(QFrame):
         texts.setSpacing(2)
         texts.addWidget(self.title_label)
         texts.addWidget(self.message_label)
+        self.links_row = QHBoxLayout()
+        self.links_row.setContentsMargins(0, 4, 0, 0)
+        self.links_row.setSpacing(14)
+        texts.addLayout(self.links_row)
+        self.link_buttons: list[QPushButton] = []
         self.open_button = QPushButton(OPEN_TEXT)
         self.open_button.setObjectName("practiceOpenButton")
         self.open_button.setFocusPolicy(Qt.FocusPolicy.TabFocus)
@@ -85,6 +97,35 @@ class PracticeBanner(QFrame):
         layout.setAlignment(self.action_row, Qt.AlignmentFlag.AlignVCenter)
         self._restyle()
         theme_signal().changed.connect(self._restyle)
+
+    def set_links(self, links: tuple[GuideLink, ...]) -> None:
+        """Show these links under the message (none: no row)."""
+        for button in self.link_buttons:
+            self.links_row.removeWidget(button)
+            button.deleteLater()
+        self.link_buttons = []
+        for link in links:
+            button = QPushButton(f"{link.text} \u2197")
+            button.setObjectName("helpLink")
+            button.setFlat(True)
+            button.setCursor(Qt.CursorShape.PointingHandCursor)
+            button.setFocusPolicy(Qt.FocusPolicy.TabFocus)
+            button.setToolTip(f"Opens {link.url} in your browser")
+            button.setProperty("url", link.url)
+            button.clicked.connect(self._link_clicked)
+            self.links_row.addWidget(button)
+            self.link_buttons.append(button)
+        if links:
+            self.links_row.addStretch(1)
+        else:
+            while self.links_row.count():
+                self.links_row.takeAt(0)
+
+    @Slot()
+    def _link_clicked(self) -> None:
+        sender = self.sender()
+        if isinstance(sender, QPushButton):
+            self.link_requested.emit(str(sender.property("url")))
 
     def _restyle(self) -> None:
         self.icon_label.setPixmap(icon("info", current_tokens().accent, 20).pixmap(20, 20))

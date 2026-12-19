@@ -24,6 +24,61 @@ from notes_helper.core.model import NodeType
 
 GUIDE_NOTEBOOK_NAME: Final = "Getting started"
 EDITING_TITLE: Final = "Edit mode"
+LATEX_TITLE: Final = "LaTeX guide"
+
+
+@dataclass(frozen=True)
+class GuideLink:
+    """A web page a guide note points to. It opens in the student's browser only when
+    they click it (the app itself never goes online)."""
+
+    text: str
+    url: str
+
+
+# Links shown above a guide note, by its title (task 7.14).
+GUIDE_LINKS: Final[dict[str, tuple[GuideLink, ...]]] = {
+    LATEX_TITLE: (
+        GuideLink(
+            "LaTeX maths guide (Wikibooks)", "https://en.wikibooks.org/wiki/LaTeX/Mathematics"
+        ),
+        GuideLink("LaTeX documentation", "https://www.latex-project.org/help/documentation/"),
+    ),
+}
+
+# The LaTeX guide's examples (task 7.14): what each shows, and its source. Each draws
+# (tests check them with ``core.equation.problem``).
+LATEX_EXAMPLES: Final[tuple[tuple[str, tuple[str, ...]], ...]] = (
+    ("Fractions: \\frac{top}{bottom}", ("\\frac{a}{b}", "\\frac{1}{1+x^2}")),
+    (
+        "Powers and indices: ^ and _, with braces for more than one character",
+        ("x^2", "x_1", "e^{-kt}", "a_{n+1}"),
+    ),
+    ("Roots: \\sqrt, and \\sqrt[n] for other roots", ("\\sqrt{x}", "\\sqrt[3]{8}")),
+    (
+        "Sums and integrals: limits with _ and ^",
+        ("\\sum_{i=1}^{n} i", "\\int_0^1 x^2 \\, dx", "\\lim_{x \\to 0} \\frac{\\sin x}{x}"),
+    ),
+    ("Greek letters: their names", ("\\alpha + \\beta = \\gamma", "\\Delta G")),
+    (
+        "Brackets that grow: \\left( and \\right)",
+        ("\\left( \\frac{a}{b} \\right)^2",),
+    ),
+    (
+        "Matrices: & between columns, \\\\ between rows",
+        ("\\begin{pmatrix} 1 & 2 \\\\ 3 & 4 \\end{pmatrix}",),
+    ),
+    (
+        "Cases: the same, with a condition after the &",
+        ("f(x) = \\begin{cases} x & x \\geq 0 \\\\ -x & x < 0 \\end{cases}",),
+    ),
+    ("Words in an equation: \\text{}", ("v = \\frac{d}{t} \\text{ (speed)}",)),
+)
+
+
+def latex_sources() -> list[str]:
+    """Every source in the LaTeX guide."""
+    return [source for _, sources in LATEX_EXAMPLES for source in sources]
 
 
 @dataclass(frozen=True)
@@ -33,6 +88,9 @@ class GuideRow:
     mouse: str = ""  # a mouse action in key form: "Click", "Shift+Click", "Drag"
     icon: str = ""  # the toolbar button's icon, if it has one
     button: str = ""  # the toolbar button's name
+    # A short bold label: the editing guide shows it with the keys on one line and ``text``
+    # across the whole panel below (task 7.14, Saving).
+    label: str = ""
 
 
 @dataclass(frozen=True)
@@ -124,7 +182,19 @@ EDITING_GUIDE: Final[tuple[GuideGroup, ...]] = (
             GuideRow("Bold the selected text, or the selected rows", ("bold",)),
             GuideRow("Italic", ("italic",)),
             GuideRow("Code", ("code",)),
-            GuideRow("Formula", ("formula",)),
+            GuideRow("Formula: maths in the maths font; or type $x^2$", ("formula",)),
+            GuideRow("Subscript, as in H₂O", ("subscript",)),
+            GuideRow("Superscript, as in x²", ("superscript",)),
+            GuideRow(
+                "Pick a Greek letter, maths symbol or arrow; or type \\sigma and a space",
+                ("symbol",),
+                button="Format > Symbol…",
+            ),
+            GuideRow(
+                "Write an equation in LaTeX, drawn on its own row",
+                ("equation",),
+                button="Format > Equation…",
+            ),
             GuideRow(
                 "Highlight the selected text in the last colour used; again to take it off",
                 ("highlight",),
@@ -148,17 +218,14 @@ EDITING_GUIDE: Final[tuple[GuideGroup, ...]] = (
     GuideGroup(
         "Saving",
         (
-            GuideRow("Save: keep the changes and stop editing", ("save",), button="Save"),
-            GuideRow("Cancel: go back to the note as it was at the last Save", button="Cancel"),
-            GuideRow("Undo the last change", ("undo",), icon="undo", button="Undo"),
-            GuideRow("Redo it", ("redo",), icon="redo", button="Redo"),
+            GuideRow("Keep changes and exit edit mode", ("save",), button="Save", label="Save"),
+            GuideRow("Revert to the last Save", button="Cancel", label="Cancel"),
+            GuideRow("Undo the last change", ("undo",), icon="undo", button="Undo", label="Undo"),
+            GuideRow("Redo the undone change", ("redo",), icon="redo", button="Redo", label="Redo"),
+            GuideRow("Edit again and undo to go back past a Save", ("undo",), label="Undo a Save"),
             GuideRow(
-                "Undo goes back past a Save too: edit the note again and undo",
-                ("undo",),
-            ),
-            GuideRow(
-                "Autosave keeps a draft as you type, so closing the app loses nothing; "
-                "the note opens on the draft next time"
+                "A draft is kept as you type, so closing the app loses nothing",
+                label="Autosave",
             ),
         ),
     ),
@@ -195,6 +262,37 @@ def _line(text: str) -> GuideNode:
     return GuideNode(NodeType.LINE, text)
 
 
+def _equation(source: str) -> GuideNode:
+    return GuideNode(NodeType.EQUATION, source)
+
+
+def latex_nodes(keys: Callable[[str], str]) -> list[GuideNode]:
+    """The LaTeX guide: a heading per form, each source on a line, then its equation."""
+    nodes = [
+        _block(
+            "Each line below is the LaTeX you type, and the row under it is what it draws. "
+            f"Press {keys('equation')} (or Format > Equation…) in edit mode to write one; "
+            "Enter inserts it. Edit any of them here to try."
+        ),
+    ]
+    for title, sources in LATEX_EXAMPLES:
+        rows: list[GuideNode] = []
+        for source in sources:
+            rows += [_line(source), _equation(source)]
+        nodes.append(_heading(title, *rows))
+    nodes.append(
+        _heading(
+            "More",
+            _line(f"{keys('symbol')} picks a symbol from a list, also while writing an equation."),
+            _line(
+                "For everything else, open one of the LaTeX guides from the links above "
+                "this note: they open in your browser."
+            ),
+        )
+    )
+    return nodes
+
+
 def row_how(row: GuideRow, keys: Callable[[str], str], caps: Callable[[str], str]) -> str:
     """How to do a guide row, in words: "Ctrl+S, or the Save button"."""
     ways = [keys(name) for name in row.shortcuts]
@@ -212,7 +310,8 @@ def editing_nodes(keys: Callable[[str], str], caps: Callable[[str], str]) -> lis
         lines = []
         for row in group.rows:
             how = row_how(row, keys, caps)
-            lines.append(_line(f"{row.text}: {how}." if how else f"{row.text}."))
+            text = f"{row.label}: {row.text}" if row.label else row.text
+            lines.append(_line(f"{text}: {how}." if how else f"{text}."))
         nodes.append(_heading(group.title, *lines))
     return nodes
 
@@ -265,6 +364,10 @@ def guide_notes(keys: Callable[[str], str], caps: Callable[[str], str]) -> list[
                         "Every key can be changed in Settings > Shortcuts: click Change, "
                         "then press the keys you want."
                     ),
+                    _line(
+                        "The brush button on the Notebooks screen goes straight to the look: "
+                        "theme, style, accent and wallpaper (see Look and feel)."
+                    ),
                 ),
                 _heading(
                     "This notebook is a sandbox",
@@ -275,10 +378,21 @@ def guide_notes(keys: Callable[[str], str], caps: Callable[[str], str]) -> list[
                         "notes in a notebook of your own."
                     ),
                     _line(
+                        "Want to keep what you did here? Copy to my notebooks, in the banner "
+                        "at the top, makes an ordinary notebook of it as it is now."
+                    ),
+                    _line(
                         f"Open it again any time: Help > Getting started (the ? on the left, "
                         f"or {k('help')})."
                     ),
                     _line("Close it with the ✕ at the top right to go back to where you were."),
+                ),
+                _heading(
+                    "Found a problem?",
+                    _line(
+                        "Settings > About > Report a problem, or Request a feature, opens the "
+                        "app's GitHub Issues page in your browser. Nothing is sent on its own."
+                    ),
                 ),
             ),
         ),
@@ -299,6 +413,15 @@ def guide_notes(keys: Callable[[str], str], caps: Callable[[str], str]) -> list[
                     "What the import does",
                     _line("Headings, bullets and indentation become the rows of the tree."),
                     _line("Slides with the same title are merged into one heading."),
+                    _line(
+                        "Subscripts and superscripts stay as they are (H₂O, x²), and text in "
+                        "a maths font becomes a formula."
+                    ),
+                    _line(
+                        "An equation plain text cannot hold (a fraction, an integral, a "
+                        "matrix) becomes a picture cut from the page, with its text as the "
+                        "caption, so search still finds it."
+                    ),
                     _line(
                         "Watermarks, headers, footers, page numbers and the table of "
                         "contents are left out, but kept so you can restore them."
@@ -522,6 +645,17 @@ def guide_notes(keys: Callable[[str], str], caps: Callable[[str], str]) -> list[
                     "part of a row: bold, italic, code and formulas."
                 ),
                 _heading(
+                    "Subscripts and superscripts",
+                    _line(
+                        f"Select text and press {k('subscript')} for a subscript (H₂O) or "
+                        f"{k('superscript')} for a superscript (x²)."
+                    ),
+                    _line(
+                        "With nothing selected, the keys switch it on for what you type "
+                        "next; press them again to switch it off."
+                    ),
+                ),
+                _heading(
                     "Highlights",
                     _line(
                         "Select text and choose a colour in Highlight, or press "
@@ -555,6 +689,59 @@ def guide_notes(keys: Callable[[str], str], caps: Callable[[str], str]) -> list[
                 ),
             ),
         ),
+        GuideNote(
+            "Maths and equations",
+            (
+                _block(
+                    "Type maths straight into a note, as on paper or in LaTeX. All of it is "
+                    "plain text that search finds and exports keep."
+                ),
+                _heading(
+                    "Symbols",
+                    _line(
+                        f"While typing, {k('symbol')} (or Format > Symbol…) opens the symbol "
+                        "picker: Greek letters, operators, arrows and more. Type to search it "
+                        "by name, and pick as many as you like; Esc closes it."
+                    ),
+                    _line(
+                        "Or type a LaTeX name and a space: \\sigma becomes σ, \\to becomes "  # noqa: RUF001
+                        f"→. {k('undo')} right after puts the name back."
+                    ),
+                ),
+                _heading(
+                    "Formulas in a line",
+                    _line(
+                        "Type $x^2+1$: the dollar signs go and the text between them becomes "
+                        "a formula, drawn in a maths font as in LaTeX."
+                    ),
+                    _line(
+                        f"Or select text and press {k('formula')}. Prices such as $5 are "
+                        "left alone."
+                    ),
+                    _line(
+                        "Settings > Editing > Type maths as in LaTeX turns off the typed names "
+                        "and dollar signs, for notes with backslashes or dollars in them."
+                    ),
+                ),
+                _heading(
+                    "Equations on their own row",
+                    _line(
+                        f"{k('equation')}, or Format > Equation… or the row menu, opens the "
+                        "equation editor under the row: type LaTeX and see it drawn live."
+                    ),
+                    _line(
+                        "Enter inserts it, Shift+Enter adds a line, Esc cancels. Typing "
+                        "$$...$$ alone on a row makes one too."
+                    ),
+                    _line(
+                        "Search finds an equation by its LaTeX, and σ finds \\sigma. In study "  # noqa: RUF001
+                        "mode a highlighted equation is hidden whole."
+                    ),
+                    _line("The LaTeX guide, the next note, shows the forms you need most."),
+                ),
+            ),
+        ),
+        GuideNote(LATEX_TITLE, tuple(latex_nodes(keys))),
         GuideNote(
             "Study mode",
             (
@@ -692,6 +879,46 @@ def guide_notes(keys: Callable[[str], str], caps: Callable[[str], str]) -> list[
                         "backups are kept there and older ones deleted."
                     ),
                     _line("Restore... replaces your library with a backup and restarts the app."),
+                ),
+            ),
+        ),
+        GuideNote(
+            "Look and feel",
+            (
+                _block(
+                    "Settings > Appearance sets how the app looks. The brush on the "
+                    "Notebooks screen opens it."
+                ),
+                _heading(
+                    "Style and colours",
+                    _line(
+                        "Style picks one of eight colour schemes, each with a light and a "
+                        "dark version; Accent picks the colour of buttons and links."
+                    ),
+                    _line(
+                        "Customise… tints the panels, such as the sidebar and the page, and "
+                        "sets the text colour, only as far as text stays easy to read."
+                    ),
+                    _line("A notebook's ⋮ menu > Colour gives its card a colour of its own."),
+                ),
+                _heading(
+                    "Wallpaper",
+                    _line(
+                        "Settings > Wallpaper > Rotation: Cycle shows a different picture each "
+                        "time the Notebooks screen opens, Slideshow changes it while you look."
+                    ),
+                    _line("Choose... picks the pictures to rotate: two or more."),
+                ),
+                _heading(
+                    "Motion",
+                    _line(
+                        "Short animations show what changed: where a jump landed, what folded, "
+                        "what was added or deleted. They never make you wait."
+                    ),
+                    _line(
+                        "Settings > Appearance > Interface motion: Follow system, Full, "
+                        "Reduced (fades only) or Off."
+                    ),
                 ),
             ),
         ),

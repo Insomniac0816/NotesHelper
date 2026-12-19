@@ -493,8 +493,7 @@ def test_the_guide_documents_every_v11_feature() -> None:
 
 def test_whats_new_opens_the_changelog_under_version(qtbot: QtBot, app: App) -> None:
     screen = _open(app)
-    release = CHANGELOG[0]
-    assert release.version == "1.1"
+    release = next(r for r in CHANGELOG if r.version == "1.1")
     assert len(release.features) >= 17  # 6.1 to 6.14, 6.16, 6.17, the pill toggle
     row = screen.version_row
     assert row.title == "Version" and not screen.changelog_open  # closed at first

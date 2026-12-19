@@ -177,6 +177,14 @@ PDF, pictures and settings) is in one data folder:
 folder you choose in Settings, which keeps the most recent ones and deletes older automatic
 backups there. Uninstalling the app does not delete the data folder.
 
+## Reporting problems
+
+Found a bug or want a feature? In the app, open Settings > About and press
+**Report a problem** or **Request a feature**: it opens the
+[GitHub Issues page](https://github.com/Insomniac0816/NotesHelper/issues) in your browser.
+Say what you did, what you expected, and the version shown in About. Don't attach notebooks
+or PDFs that are private. The app sends nothing on its own.
+
 ## Licence
 
 Notes Helper is released under the [MIT License](LICENSE).

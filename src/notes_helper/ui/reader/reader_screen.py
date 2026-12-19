@@ -173,6 +173,7 @@ from notes_helper.core.blank_note import (
     starting_tree,
 )
 from notes_helper.core.editing import EditSummary
+from notes_helper.core.guide import GUIDE_LINKS
 from notes_helper.core.history import BEFORE_SAVE
 from notes_helper.core.hoist import branch_forest, find, in_branch, path_to
 from notes_helper.core.kept_history import KeptHistories
@@ -859,6 +860,7 @@ class ReaderScreen(QWidget):
         self.practice_banner.hide()
         self.practice_banner.copy_requested.connect(self.copy_guide)
         self.practice_banner.open_requested.connect(self._open_guide_copy)
+        self.practice_banner.link_requested.connect(self._open_guide_link)
         self._guide_copy: tuple[int, int] | None = None  # (the guide, its last copy): 7.10
         banner_row = QHBoxLayout()
         banner_row.setContentsMargins(PAGE_BAR_MARGIN, 0, 18, 0)
@@ -1144,6 +1146,19 @@ class ReaderScreen(QWidget):
             self._guide_copy = None
             self.practice_banner.reset()
         self.practice_banner.setVisible(shown)
+        self._sync_guide_links()
+
+    def _sync_guide_links(self) -> None:
+        """The links of the guide note on show (task 7.14), in the practice banner."""
+        note = self._note
+        links = GUIDE_LINKS.get(note.title, ()) if note is not None else ()
+        self.practice_banner.set_links(links if self.practice_banner.isVisibleTo(self) else ())
+
+    @Slot(str)
+    def _open_guide_link(self, url: str) -> None:
+        """Open a guide link in the browser (only on its click), focus back on the note."""
+        self.url_opener(QUrl(url))
+        self._focus_note()
 
     @Slot()
     def copy_guide(self) -> ConfirmPopup | Notebook | None:
@@ -1384,6 +1399,7 @@ class ReaderScreen(QWidget):
         self._viewing = None
         self._shown_id = note.id
         self._note = note
+        self._sync_guide_links()
         self._state.set_last_note(note.notebook_id, note.id)
         self._forest = self._repo.load_tree(note.id)
         self._new_note_id = note.id if is_new_note(note, self._forest) else None

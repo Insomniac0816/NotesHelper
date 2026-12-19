@@ -6,6 +6,10 @@ the shortcut table (recorded keys included), and the matching toolbar button. It
 takes the focus, so the student keeps typing in the note with it open. The close button
 hides it (``closed``); the link at the bottom asks for the editing chapter of the Getting
 started notebook (``chapter_requested``).
+
+A row with a label (Saving, task 7.14) takes two lines across the whole panel: the bold
+label with its keys and button at the right, then the description in muted text below, so
+it wraps at full width instead of a word a line beside the keys.
 """
 
 from __future__ import annotations
@@ -62,7 +66,8 @@ class EditingGuidePanel(QFrame):
         self.setFocusPolicy(Qt.FocusPolicy.NoFocus)
         self.key_caps: dict[str, KeyCaps] = {}  # by shortcut name, as shown
         self.mouse_caps: dict[str, KeyCaps] = {}  # by mouse action, as shown
-        self.row_labels: list[QLabel] = []
+        self.row_labels: list[QLabel] = []  # each row's description
+        self.label_labels: list[QLabel] = []  # the bold labels of two-line rows
 
         title = QLabel(TITLE)
         title.setObjectName("helpPanelTitle")
@@ -117,10 +122,14 @@ class EditingGuidePanel(QFrame):
         self.key_caps.clear()
         self.mouse_caps.clear()
         self.row_labels.clear()
+        self.label_labels.clear()
         for group in EDITING_GUIDE:
             heading = QLabel(group.title.upper())
             heading.setObjectName("helpGroupTitle")
             self._rows.addWidget(heading)
+            if any(row.label for row in group.rows):
+                self._two_line_rows(group.rows)
+                continue
             grid = QGridLayout()
             grid.setHorizontalSpacing(10)
             grid.setVerticalSpacing(10)
@@ -140,10 +149,37 @@ class EditingGuidePanel(QFrame):
             self._rows.addLayout(grid)
         self._rows.addStretch(1)
 
-    def _how(self, row: GuideRow) -> QWidget:
-        """The keys, mouse action and toolbar button of a row, stacked at its right."""
+    def _two_line_rows(self, rows: tuple[GuideRow, ...]) -> None:
+        """Rows as two lines each: label and keys, then the full-width description."""
+        column = QVBoxLayout()
+        column.setSpacing(12)
+        for row in rows:
+            box = QWidget()
+            box.setObjectName("helpTwoLineRow")
+            lines = QVBoxLayout(box)
+            lines.setContentsMargins(0, 0, 0, 0)
+            lines.setSpacing(3)
+            top = QHBoxLayout()
+            top.setSpacing(10)
+            label = QLabel(row.label)
+            label.setObjectName("helpRowLabel")
+            self.label_labels.append(label)
+            top.addWidget(label, 1)
+            top.addWidget(self._how(row, across=True), 0, Qt.AlignmentFlag.AlignVCenter)
+            lines.addLayout(top)
+            text = QLabel(row.text)
+            text.setObjectName("helpRowDescription")
+            text.setWordWrap(True)
+            self.row_labels.append(text)
+            lines.addWidget(text)
+            column.addWidget(box)
+        self._rows.addLayout(column)
+
+    def _how(self, row: GuideRow, *, across: bool = False) -> QWidget:
+        """The keys, mouse action and toolbar button of a row, stacked at its right, or
+        side by side (``across``)."""
         box = QWidget()
-        column = QVBoxLayout(box)
+        column = QHBoxLayout(box) if across else QVBoxLayout(box)
         column.setContentsMargins(0, 0, 0, 0)
         column.setSpacing(4)
         for name in row.shortcuts:

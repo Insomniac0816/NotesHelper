@@ -36,7 +36,7 @@ Git history.
 - [x] 7.10 Copy Getting started to my notebooks.
 - [x] 7.11 Multi-file import.
 - [x] 7.13 PDF export.
-- [ ] 7.14 v1.2 Settings, guide and changelog.
+- [x] 7.14 v1.2 Settings, guide and changelog.
 - [ ] 7.15 Release 1.2.0.
 
 ## Later

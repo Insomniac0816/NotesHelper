@@ -1114,6 +1114,17 @@ QLabel#helpGroupTitle {
 QLabel#helpRowText {
     font-size: 13px;
 }
+QLabel#helpRowLabel {
+    font-size: 13px;
+    font-weight: 700;
+}
+QLabel#helpRowDescription {
+    color: $text_muted;
+    font-size: 12px;
+}
+QFrame#editingGuide QWidget#helpTwoLineRow {
+    background-color: transparent;
+}
 QLabel#helpButtonName {
     color: $text_muted;
     font-size: 12px;

@@ -16,6 +16,7 @@ from notes_helper.core.guide import (
     EDITING_GUIDE,
     EDITING_TITLE,
     GUIDE_NOTEBOOK_NAME,
+    LATEX_TITLE,
     GuideNode,
     count_nodes,
     editing_nodes,
@@ -80,7 +81,7 @@ def test_every_row_says_how_but_autosave() -> None:
     for group in EDITING_GUIDE:
         for row in group.rows:
             how = row_how(row, _keys, _caps)
-            assert bool(how) is (not row.text.startswith("Autosave")), row.text
+            assert bool(how) is (row.label != "Autosave"), row.text
 
 
 def test_row_how_joins_keys_mouse_and_button() -> None:
@@ -103,10 +104,13 @@ def test_the_notebook_covers_every_topic() -> None:
         "Remove line vs Drop block",
         "Move under",
         "Formatting and tables",
+        "Maths and equations",  # task 7.14
+        LATEX_TITLE,  # task 7.14
         "Study mode",
         "Original PDF",
         "Version history",
         "Export and backup",
+        "Look and feel",  # task 7.14
         "Themes",  # task 7.19
     ]
     for note in guide_notes(_keys, _caps):
@@ -128,7 +132,8 @@ def test_the_editing_chapter_covers_the_editing_guide() -> None:
 
 
 def test_keys_are_filled_in_and_nothing_is_left_as_a_placeholder() -> None:
-    text = "\n".join(t for n in guide_notes(_keys, _caps) for t in _texts(n.nodes))
+    notes = [n for n in guide_notes(_keys, _caps) if n.title != LATEX_TITLE]  # LaTeX has braces
+    text = "\n".join(t for n in notes for t in _texts(n.nodes))
     assert "<edit>" in text and "<help>" in text and "<save>" in text
     assert "[Alt+Up]" in text  # the sidebar's own keys, written for the platform
     assert "{" not in text and "}" not in text
