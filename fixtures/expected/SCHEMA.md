@@ -18,6 +18,7 @@ name starts with `_` are examples and are not treated as fixtures.
 | `min_score`  | no       | The score the import must reach on this fixture, from 0 to 1 (default 0.8, task 2.3's target). For a fixture whose hard parts belong to a later task, write its current score so it cannot drop, and raise it as tasks improve it. |
 | `order_issue` | no      | Why the reading-order check is known to fail on this fixture, for a problem a later task fixes (the check then reports an expected failure with this reason). Remove it once that task is done. |
 | `equations` | no      | Display equations that must import as pictures (task 7.3): a list of `{ "page": 28, "text": "lim x→2 f(x) = 0" }`. The image node on that page must hold `text` in its caption (spaces are ignored), and search must find it. Use it when the tree around the equation is not written; the page need not be in `pages`. |
+| `formulas` | no       | Inline maths that must import with the Formula mark (task 7.23): a list of `{ "page": 6, "text": "H₂SO₄ → Na₂SO₄" }`. A node on that page must have a Formula mark whose text holds `text` (spaces are ignored). List a few per fixture, set in a maths font in the PDF; the page need not be in `pages`. |
 | `nodes`      | no       | The expected tree: a list of top-level nodes. Leave out until you have written it. |
 | `removed`    | with `nodes` | Items the import should remove. Use `[]` if nothing should be removed. |
 | `notes`      | no       | Free text: anything tricky about this PDF. |

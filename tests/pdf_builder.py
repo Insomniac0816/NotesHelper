@@ -28,6 +28,7 @@ class TextOp:
     mode: int
     rgba: RGBA
     angle: float  # degrees counter-clockwise, turned about the start of the baseline
+    font_file: Path | None = None  # an embedded font instead of Helvetica
 
 
 @dataclass(frozen=True)
@@ -60,10 +61,12 @@ class PageSpec:
         mode: int = 0,
         rgba: RGBA = (0, 0, 0, 255),
         angle: float = 0,
+        font_file: Path | None = None,
     ) -> PageSpec:
         """Text whose glyphs start about ``top`` points from the top edge. ``rgba``'s alpha
-        makes it see-through; ``angle`` turns it counter-clockwise."""
-        self.ops.append(TextOp(text, x, top, size, mode, rgba, angle))
+        makes it see-through; ``angle`` turns it counter-clockwise. ``font_file``: a font
+        to embed and draw it in (a maths font, say) instead of Helvetica."""
+        self.ops.append(TextOp(text, x, top, size, mode, rgba, angle, font_file))
         return self
 
     def spaced(self, text: str, x: float, top: float, size: float, gap: float) -> PageSpec:
@@ -112,7 +115,19 @@ def build_pdf(path: Path, pages: list[PageSpec]) -> Path:
 
 
 def _add_text(doc: pdfium.PdfDocument, page: pdfium.PdfPage, spec: PageSpec, op: TextOp) -> None:
-    obj = raw.FPDFPageObj_NewTextObj(doc.raw, b"Helvetica", ctypes.c_float(op.size))
+    if op.font_file is None:
+        obj = raw.FPDFPageObj_NewTextObj(doc.raw, b"Helvetica", ctypes.c_float(op.size))
+    else:
+        data = op.font_file.read_bytes()
+        font = raw.FPDFText_LoadFont(
+            doc.raw,
+            ctypes.cast(ctypes.c_char_p(data), ctypes.POINTER(ctypes.c_uint8)),
+            len(data),
+            raw.FPDF_FONT_TRUETYPE,
+            True,
+        )
+        assert font, f"PDFium could not load {op.font_file}"
+        obj = raw.FPDFPageObj_CreateTextObj(doc.raw, font, ctypes.c_float(op.size))
     buf = ctypes.create_string_buffer((op.text + "\0").encode("utf-16-le"))
     raw.FPDFText_SetText(obj, ctypes.cast(buf, ctypes.POINTER(ctypes.c_ushort)))
     baseline = spec.height - op.top - 0.72 * op.size

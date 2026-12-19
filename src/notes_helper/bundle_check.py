@@ -7,7 +7,8 @@ first import. A file, not the console: a packaged windowed app has no console to
 
 The checks: pdfium loads and can make a PDF, Qt can read GIF, WebP and SVG pictures (the
 ``qgif``, ``qwebp`` and ``qsvg`` plugins that animated covers, wallpapers and icons need), the
-logo asset is there, and the version comes from the package metadata, not the fallback.
+logo asset is there, the formula fonts and their licence are there (task 7.23), and the
+version comes from the package metadata, not the fallback.
 """
 
 from __future__ import annotations
@@ -68,6 +69,23 @@ def _logo() -> Check:
     return Check("logo asset", "<svg" in text, f"{len(text)} characters")
 
 
+def _maths_fonts() -> Check:
+    from importlib.resources import files
+
+    from notes_helper.ui.text_formats import MATH_FONT_FILES
+
+    # Read, not loaded: Qt's font database needs a GUI application, and this check has none.
+    folder = files("notes_helper.ui").joinpath("assets", "fonts")
+    sizes = [len(folder.joinpath(name).read_bytes()) for name in MATH_FONT_FILES]
+    heads = [folder.joinpath(name).read_bytes()[:4] for name in MATH_FONT_FILES]
+    ok = all(head == b"OTTO" for head in heads) and folder.joinpath("STIX-OFL.txt").is_file()
+    return Check(
+        "maths fonts",
+        ok,
+        ", ".join(f"{n} {k // 1024} KB" for n, k in zip(MATH_FONT_FILES, sizes, strict=True)),
+    )
+
+
 def _version() -> Check:
     from importlib.metadata import version
 
@@ -81,6 +99,7 @@ def run_checks() -> list[Check]:
         _guard("pdfium", _pdfium),
         _guard("image formats", _image_formats),
         _guard("logo asset", _logo),
+        _guard("maths fonts", _maths_fonts),
         _guard("version", _version),
     ]
 

@@ -27,6 +27,7 @@ from notes_helper.ui.main_window import APP_TITLE, MainWindow
 from notes_helper.ui.reader.pdf_copy import remove_old_copies
 from notes_helper.ui.settings import store
 from notes_helper.ui.settings.store import AppSettings, keep_local_values, local_values
+from notes_helper.ui.text_formats import load_maths_fonts
 from notes_helper.ui.themed import apply_theme
 
 __all__ = [
@@ -151,6 +152,7 @@ def run(argv: Sequence[str] | None = None) -> int:
     restart = False
     try:
         apply_theme(app)
+        load_maths_fonts()  # the formula fonts (task 7.23)
         restored = restore_at_start(folder)  # a backup chosen before the last restart
         db_path = folder / DATABASE_NAME
         conn = connect(db_path)

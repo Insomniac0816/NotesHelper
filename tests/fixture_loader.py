@@ -81,7 +81,7 @@ class RemovedItem:
 @dataclass(frozen=True)
 class ExpectedEquation:
     """A display equation the import takes as a picture (task 7.3): its page, and text its
-    caption must hold."""
+    caption must hold. Also an inline formula (task 7.23): text a Formula mark must hold."""
 
     page: int
     text: str
@@ -110,6 +110,8 @@ class Expected:
     # Display equations that must import as pictures with this text in their caption. They
     # may be on any page, not only those in ``pages``.
     equations: tuple[ExpectedEquation, ...] = ()
+    # Inline formulas that must import with the Formula mark (task 7.23), same shape.
+    formulas: tuple[ExpectedEquation, ...] = ()
 
     @property
     def is_written(self) -> bool:
@@ -229,6 +231,7 @@ def parse_expected(data: object, where: str = "expected") -> Expected:
             "removed",
             "notes",
             "equations",
+            "formulas",
         },
     )
 
@@ -263,6 +266,11 @@ def parse_expected(data: object, where: str = "expected") -> Expected:
         for i, item in enumerate(_list(obj.get("equations", []), f"{where}: equations"))
     )
 
+    formulas = tuple(
+        _equation(item, f"{where}: formulas[{i}]")
+        for i, item in enumerate(_list(obj.get("formulas", []), f"{where}: formulas"))
+    )
+
     has_nodes = obj.get("nodes") is not None
     has_removed = obj.get("removed") is not None
     if has_nodes != has_removed:
@@ -294,6 +302,7 @@ def parse_expected(data: object, where: str = "expected") -> Expected:
         min_score=float(min_score),
         order_issue=order_issue,
         equations=equations,
+        formulas=formulas,
     )
 
     if expected.is_scanned and (nodes or removed):

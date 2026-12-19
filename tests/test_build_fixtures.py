@@ -48,6 +48,7 @@ from fixture_loader import (
     require_fixture,
 )
 from notes_helper.core import model
+from notes_helper.core.marks import Format
 from notes_helper.db import Repository, connect
 from notes_helper.importer.build import BuildResult, DraftNode, build_tree, title_key
 from notes_helper.importer.clean import clean
@@ -333,6 +334,37 @@ def test_display_equations_import_as_pictures_found_by_search(name: str, tmp_pat
         connection.close()
 
 
+def formulas_missing(expected: Expected, nodes: Sequence[DraftNode]) -> list[str]:
+    """The expected inline formulas (task 7.23) that no Formula mark on their page holds."""
+    marked: dict[int, list[str]] = defaultdict(list)
+    for top in nodes:
+        for node in top.walk():
+            for mark in node.marks:
+                if mark.format is Format.MATH:
+                    text = node.content[mark.start : mark.end]
+                    marked[node.source_page].append("".join(text.split()))
+    return [
+        f"p{formula.page} {formula.text!r}"
+        for formula in expected.formulas
+        if not any("".join(formula.text.split()) in text for text in marked[formula.page])
+    ]
+
+
+def _with_formulas() -> list[str]:
+    """Fixtures whose expected file lists inline formulas; PDFs may be missing."""
+    return [
+        name
+        for name in fixture_names()
+        if load_expected(FIXTURES_DIR / "expected" / f"{name}.json").formulas
+    ]
+
+
+@pytest.mark.parametrize("name", _with_formulas())
+def test_maths_font_text_imports_as_formulas(name: str, tmp_path: Path) -> None:
+    fixture = require_fixture(name)
+    assert formulas_missing(fixture.expected, _build(fixture.pdf_path, tmp_path).nodes) == []
+
+
 @pytest.mark.parametrize("name", _written())
 def test_every_node_keeps_its_source_page(name: str, tmp_path: Path) -> None:
     fixture = require_fixture(name)
@@ -416,3 +448,13 @@ def report() -> str:
 
 if __name__ == "__main__":
     print(report())
+
+
+@pytest.mark.parametrize("name", _text_fixtures(slides=True))
+def test_slide_exports_gain_few_formulas(name: str, tmp_path: Path) -> None:
+    """PowerPoint maths (Cambria Math) counts, but slides without maths gain next to no
+    marks: no more than one node in twenty."""
+    fixture = require_fixture(name)
+    nodes = [n for top in _build(fixture.pdf_path, tmp_path).nodes for n in top.walk()]
+    marked = [n for n in nodes if any(m.format is Format.MATH for m in n.marks)]
+    assert len(marked) <= max(1, len(nodes) // 20), [n.content for n in marked]

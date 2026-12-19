@@ -46,6 +46,14 @@ Copyright (c) 2017-2021 Ingy döt Net, Copyright (c) 2006-2016 Kirill Simonov. M
 text is in the `pyyaml` folder.
 
 
+STIX Two fonts
+--------------
+STIX Two Math and STIX Two Text Italic draw formulas. Copyright 2001-2021 The STIX Fonts Project
+Authors (https://github.com/stipub/stixfonts), version 2.13 b171, unmodified. SIL Open Font
+License 1.1; the text is `STIX-OFL.txt`, next to the font files in the app's
+`notes_helper/ui/assets/fonts` folder (inside `_internal` on Windows).
+
+
 Python
 ------
 Python 3.12, Copyright (c) Python Software Foundation. PSF License Agreement, in

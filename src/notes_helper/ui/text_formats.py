@@ -1,11 +1,15 @@
 """How inline formatting (task 6.4, ``core.marks``) looks on the page and in the inline
 editor, and the bridge between marks and Qt's text.
 
-Bold and italic are the font's own. Code is the system's fixed-width font and a formula a
-serif italic, each on a ``surface_raised`` tint so its extent shows. A highlight (task
-6.16) is its colour's theme token behind the text, over any code or formula tint. Every format also
-records which formats it stands for (``FORMATS_PROPERTY``), so the editor reads marks
-back from its document without guessing from fonts.
+Bold and italic are the font's own. Code is the system's fixed-width font on a
+``surface_raised`` tint. A formula (task 7.23) is set as in LaTeX in the bundled STIX Two fonts
+(``assets/fonts``, loaded by ``load_maths_fonts``): its letters in STIX Two Text's own italic,
+digits, operators and function names upright in STIX Two Math (``core.formula.pieces``). Its
+tint shows only while editing (``tint``), where it marks the formula's extent; LaTeX has
+none. A highlight (task 6.16) is its colour's theme token behind the text, over any code or
+formula tint. Every format also records which formats it stands for
+(``FORMATS_PROPERTY``), so the editor reads marks back from its document without guessing
+from fonts.
 
 Qt counts text in UTF-16 units and Python in code points; the two differ after a
 character outside the Basic Multilingual Plane (most emoji). ``to_qt`` and ``from_qt``
@@ -19,6 +23,7 @@ from __future__ import annotations
 
 from collections.abc import Iterable
 from functools import cache
+from importlib.resources import files
 from typing import Final
 
 from PySide6.QtGui import (
@@ -31,6 +36,7 @@ from PySide6.QtGui import (
     QTextLayout,
 )
 
+from notes_helper.core.formula import pieces
 from notes_helper.core.marks import (
     ORDER,
     Format,
@@ -45,7 +51,28 @@ from notes_helper.core.study import Display, Piece, Result
 from notes_helper.ui.theme import current_tokens
 
 FORMATS_PROPERTY: Final = int(QTextFormat.Property.UserProperty) + 64
-MATH_FAMILIES: Final = ["Cambria Math", "STIX Two Math", "Times New Roman", "Times", "serif"]
+MATH_FAMILIES: Final = ["STIX Two Math", "Cambria Math", "Times New Roman", "Times", "serif"]
+# The letters of a formula: STIX Two Text's own italic, not Qt's slanted upright letters.
+MATH_ITALIC_FAMILIES: Final = ["STIX Two Text", *MATH_FAMILIES]
+MATH_FONT_FILES: Final = ("STIXTwoMath-Regular.otf", "STIXTwoText-Italic.otf")
+
+
+@cache
+def load_maths_fonts() -> tuple[str, ...]:
+    """Add the bundled maths fonts to Qt's font database (once; needs a ``QGuiApplication``)
+    and return the families they gave. A missing file leaves the system fonts in
+    ``MATH_FAMILIES`` to stand in."""
+    folder = files("notes_helper.ui").joinpath("assets", "fonts")
+    found: list[str] = []
+    for name in MATH_FONT_FILES:
+        try:
+            data = folder.joinpath(name).read_bytes()
+        except OSError:
+            continue
+        font_id = QFontDatabase.addApplicationFontFromData(data)
+        if font_id >= 0:
+            found += QFontDatabase.applicationFontFamilies(font_id)
+    return tuple(dict.fromkeys(found))
 
 
 @cache
@@ -53,25 +80,45 @@ def _code_family() -> str:
     return QFontDatabase.systemFont(QFontDatabase.SystemFont.FixedFont).family()
 
 
-def char_format(formats: FormatSet) -> QTextCharFormat:
-    """The look of text with ``formats`` (none: the plain text of the row)."""
+def char_format(formats: FormatSet, *, italic: bool = False, tint: bool = True) -> QTextCharFormat:
+    """The look of text with ``formats`` (none: the plain text of the row). In a formula,
+    ``italic`` is for its letters (``core.formula.pieces``), and ``tint`` puts the
+    ``surface_raised`` tint behind it (in edit mode; code always has it)."""
     look = QTextCharFormat()
     look.setProperty(FORMATS_PROPERTY, ",".join(f.value for f in ORDER if f in formats))
     if Format.BOLD in formats:
         look.setFontWeight(QFont.Weight.Bold)
     if Format.ITALIC in formats:
         look.setFontItalic(True)
-    if Format.CODE in formats or Format.MATH in formats:
+    if Format.CODE in formats or (Format.MATH in formats and tint):
         look.setBackground(QColor(current_tokens().surface_raised))
     if Format.CODE in formats:
         look.setFontFamilies([_code_family()])
     elif Format.MATH in formats:
-        look.setFontFamilies(MATH_FAMILIES)
-        look.setFontItalic(True)
+        load_maths_fonts()
+        math_look(look, italic=italic)
     colour = highlight_of(formats)
     if colour is not None:
         look.setBackground(QColor(getattr(current_tokens(), colour.value)))
     return look
+
+
+def math_look(look: QTextCharFormat, *, italic: bool) -> None:
+    """Set ``look``'s font to a formula's: italic letters, or the upright rest."""
+    look.setFontFamilies(MATH_ITALIC_FAMILIES if italic else MATH_FAMILIES)
+    look.setFontItalic(italic)
+
+
+def formatted_pieces(
+    text: str, formats: FormatSet, *, tint: bool = True
+) -> list[tuple[int, int, QTextCharFormat]]:
+    """The looks of ``text`` (one run of ``formats``) as ``(start, end, look)``: one piece,
+    or a formula's italic and upright pieces."""
+    if Format.MATH not in formats or Format.CODE in formats:
+        return [(0, len(text), char_format(formats, tint=tint))]
+    return [
+        (p.start, p.end, char_format(formats, italic=p.italic, tint=tint)) for p in pieces(text)
+    ]
 
 
 def formats_of(look: QTextCharFormat) -> FormatSet:
@@ -98,17 +145,21 @@ def from_qt(text: str, position: int) -> int:
     return len(text)
 
 
-def format_ranges(text: str, marks: Iterable[Mark]) -> list[QTextLayout.FormatRange]:
-    """The formatted stretches of ``text`` as ranges for a ``QTextLayout``."""
+def format_ranges(
+    text: str, marks: Iterable[Mark], *, tint: bool = True
+) -> list[QTextLayout.FormatRange]:
+    """The formatted stretches of ``text`` as ranges for a ``QTextLayout`` (``tint``: see
+    ``char_format``)."""
     ranges = []
     at = 0
     for part, formats in runs(text, marks):
         if formats:
-            span = QTextLayout.FormatRange()
-            span.start = to_qt(text, at)
-            span.length = to_qt(text, at + len(part)) - span.start
-            span.format = char_format(formats)
-            ranges.append(span)
+            for start, end, look in formatted_pieces(part, formats, tint=tint):
+                span = QTextLayout.FormatRange()
+                span.start = to_qt(text, at + start)
+                span.length = to_qt(text, at + end) - span.start
+                span.format = look
+                ranges.append(span)
         at += len(part)
     return ranges
 
@@ -149,7 +200,9 @@ def _study_look(piece: Piece, result: Result, colour: Format | None) -> QTextCha
     return look
 
 
-def study_ranges(text: str, marks: Iterable[Mark], shown: Display) -> list[QTextLayout.FormatRange]:
+def study_ranges(
+    text: str, marks: Iterable[Mark], shown: Display, *, tint: bool = False
+) -> list[QTextLayout.FormatRange]:
     """The look of ``shown`` (study mode's version of ``text``) for a ``QTextLayout``:
     the text's own formats where it is unchanged, each blank's look over its pieces."""
     ranges = []
@@ -165,7 +218,8 @@ def study_ranges(text: str, marks: Iterable[Mark], shown: Display) -> list[QText
     for part, formats in runs(text, marks):
         if formats and Format.HIDDEN not in formats:  # hidden text is in a blank
             start = shown.place(at)
-            add(start, start + len(part), char_format(formats))
+            for piece_start, piece_end, look in formatted_pieces(part, formats, tint=tint):
+                add(start + piece_start, start + piece_end, look)
         at += len(part)
     for piece in shown.spans:
         add(piece.start, piece.end, _study_look(piece.piece, piece.result, piece.colour))

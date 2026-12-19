@@ -1367,10 +1367,11 @@ class SettingsScreen(QWidget):
         self._row(
             keyboard,
             "formula",
-            "Type symbols by name",
-            "Typing \\sigma, \\int or \\to then a space makes σ, ∫ or →, as in LaTeX. Turn "  # noqa: RUF001
-            "it off if you write backslashes in notes. Code is never changed.",
-            self._toggle(store.SYMBOL_NAMES, "Type symbols by name"),
+            "Type maths as in LaTeX",
+            "Typing \\sigma, \\int or \\to then a space makes σ, ∫ or →, and $x+1$ "  # noqa: RUF001
+            "makes a formula. Turn it off if you write backslashes or dollar signs in "
+            "notes. Code is never changed.",
+            self._toggle(store.SYMBOL_NAMES, "Type maths as in LaTeX"),
         )
 
     def _build_shortcuts(self, layout: QVBoxLayout) -> None:

@@ -17,6 +17,7 @@ from markdown_it import MarkdownIt
 from markdown_it.token import Token
 
 from notes_helper.core.markdown import MAX_HEADING_LEVEL, MISSING_PICTURE, text_lines
+from notes_helper.core.marks import Format, runs
 from notes_helper.core.model import NodeType, TreeNode
 
 
@@ -119,7 +120,14 @@ def rendered_outline(markdown: str) -> list[Block]:
 
 
 def _text(item: TreeNode) -> str:
-    return "\n".join(text_lines(item.node.content))
+    """The node's text as shown: a formula between dollar signs (CommonMark leaves them
+    as they are; task 7.23 imports formulas from the PDF)."""
+    node = item.node
+    shown = "".join(
+        f"${part}$" if Format.MATH in formats and Format.CODE not in formats else part
+        for part, formats in runs(node.content, node.marks)
+    )
+    return "\n".join(text_lines(shown))
 
 
 def _picture(item: TreeNode, images: dict[str, str], prefix: str, depth: int) -> Block:

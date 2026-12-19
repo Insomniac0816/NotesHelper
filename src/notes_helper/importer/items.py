@@ -232,6 +232,8 @@ class Line:
     opacity: float  # 0 (invisible) to 1 (opaque)
     angle: int  # degrees counter-clockwise as shown on screen; 0 is upright
     z: int  # drawing order of its first text object; higher is drawn later (on top)
+    # Stretches of ``text`` set in a maths font, ``(start, end)``: Formula marks (task 7.23).
+    maths: tuple[tuple[int, int], ...] = ()
 
 
 @dataclass(frozen=True)

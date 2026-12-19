@@ -35,6 +35,12 @@ typed character does. A LaTeX name typed after a backslash (``\\sigma``) becomes
 when a space or punctuation follows (``core.symbols.typed_name``), as an undo step of its
 own after the typing, so Ctrl+Z straight after puts the name back. Never inside a code
 mark, and not at all while ``symbol_names`` is off (a setting).
+Formulas (task 7.23): a ``$`` typed to close ``$...$`` on the row turns the text between into
+a formula and drops both dollar signs (``core.formula.typed_formula``), as an undo step of its
+own, so Ctrl+Z straight after puts the dollars back. The same setting turns it off; never in
+a code mark or a caption. While typing, each formula's letters stay italic and the rest
+upright (``_restyle_formulas``). Text an input method commits (Microsoft Pinyin) converts
+as typed text does.
 Its context menu holds the text box's own actions, then what ``extend_menu`` adds.
 """
 
@@ -50,6 +56,7 @@ from PySide6.QtGui import (
     QFocusEvent,
     QFont,
     QImage,
+    QInputMethodEvent,
     QKeyEvent,
     QTextBlockFormat,
     QTextCharFormat,
@@ -59,6 +66,7 @@ from PySide6.QtGui import (
 from PySide6.QtWidgets import QFrame, QMenu, QTextEdit, QWidget
 
 from notes_helper.core.editing import is_multiline, pasted_lines
+from notes_helper.core.formula import apply_typed, pieces, typed_formula
 from notes_helper.core.marks import (
     HIGHLIGHTS,
     Format,
@@ -86,6 +94,7 @@ from notes_helper.ui.text_formats import (
     format_ranges,
     formats_of,
     from_qt,
+    math_look,
     read_marks,
     to_qt,
 )
@@ -93,6 +102,7 @@ from notes_helper.ui.theme import current_tokens
 
 _NOTE_KEYS: Final = ("undo", "redo", "save")  # the note's, not the text box's
 SYMBOL_LABEL: Final = "Symbol"  # the undo step of a picked or typed symbol
+FORMULA_LABEL: Final = "Formula"  # the undo step of a typed $...$
 # Room right of the wrap width: the text wraps exactly where the row's does, but a glyph's
 # ink or the cursor after a full line may run a little past it and must not be clipped.
 RIGHT_SLACK: Final = 4
@@ -411,6 +421,47 @@ class InlineEditor(QTextEdit):
         self._report_replaced(node_id, self.toPlainText(), SYMBOL_LABEL)
         return True
 
+    def _convert_typed_formula(self, node_id: int) -> bool:
+        """The ``$`` just typed closes ``$...$``: the text between becomes a formula and
+        both dollar signs go, as an undo step of its own. False if there was nothing to
+        convert (a price, a lone dollar, code, a caption)."""
+        cursor = self.textCursor()
+        if cursor.hasSelection() or not self._formatting:
+            return False
+        text = self.toPlainText()
+        close = from_qt(text, cursor.position()) - 1
+        found = typed_formula(text, close)
+        if found is None:
+            return False
+        result = apply_typed(text, self.marks, found)
+        if result is None:
+            return False
+        new_text, marks = result
+        self.set_text(new_text, marks)
+        after = QTextCursor(self.document())
+        after.setPosition(to_qt(new_text, close - 1))  # just after the formula
+        self.setTextCursor(after)
+        self.setCurrentCharFormat(char_format(formats_of(after.charFormat()) - {Format.MATH}))
+        self._report_replaced(node_id, new_text, FORMULA_LABEL)
+        return True
+
+    def _restyle_formulas(self) -> None:
+        """Give each formula's characters their look (italic letters, the rest upright)
+        after typing, which takes the look of the character before."""
+        text = self.toPlainText()
+        for mark in self.marks:
+            if mark.format is not Format.MATH:
+                continue
+            for piece in pieces(text[mark.start : mark.end]):
+                cursor = QTextCursor(self.document())
+                cursor.setPosition(to_qt(text, mark.start + piece.start))
+                cursor.setPosition(
+                    to_qt(text, mark.start + piece.end), QTextCursor.MoveMode.KeepAnchor
+                )
+                look = QTextCharFormat()
+                math_look(look, italic=piece.italic)
+                cursor.mergeCharFormat(look)
+
     def highlight(self, colour: Format | None, *, toggle_: bool = False) -> bool:
         """Highlight the selection in ``colour`` (None: take the highlight away), as one
         undo step; with no selection, for what is typed next. ``toggle_`` (the key): take
@@ -535,6 +586,12 @@ class InlineEditor(QTextEdit):
 
     def _on_text_changed(self) -> None:
         if not self._loading and self._node_id is not None:
+            if self._formatting:
+                self._loading = True  # a change of look only, not an edit
+                try:
+                    self._restyle_formulas()
+                finally:
+                    self._loading = False
             self._host.text_edited(self._node_id, self.toPlainText(), self.marks)
 
     def event(self, event: QEvent) -> bool:
@@ -574,12 +631,28 @@ class InlineEditor(QTextEdit):
                 super().keyPressEvent(event)
             finally:
                 self._script_typing = False
-            if event.text() == " " and self._heading_mark_typed():
-                host.heading_typed(node_id)
-            elif self.symbol_names and ends_name(event.text()):
-                self._convert_typed_name(node_id)
+            self._after_typed(node_id, event.text())
             return
         event.accept()
+
+    def inputMethodEvent(self, event: QInputMethodEvent) -> None:
+        # An input method (Microsoft Pinyin, even in its English mode) sends typed
+        # characters here, not as key presses: they convert as typed ones do.
+        super().inputMethodEvent(event)
+        node_id = self._node_id
+        typed = event.commitString()
+        if node_id is not None and typed and not event.preeditString():
+            self._after_typed(node_id, typed[-1])
+
+    def _after_typed(self, node_id: int, typed: str) -> None:
+        """What the character just typed completes: "# " a heading, a backslash name its
+        symbol, ``$...$`` a formula."""
+        if typed == " " and self._heading_mark_typed():
+            self._host.heading_typed(node_id)
+        elif self.symbol_names and ends_name(typed):
+            self._convert_typed_name(node_id)
+            if typed == "$":
+                self._convert_typed_formula(node_id)
 
     def _heading_mark_typed(self) -> bool:
         """The space just typed completes "# " at the very start of the text."""

@@ -45,7 +45,13 @@ from notes_helper.importer.items import (
     ScannedPdfError,
 )
 from notes_helper.importer.layout import reading_order
-from notes_helper.importer.maths import MathsChar, MathsLine, find_regions
+from notes_helper.importer.maths import (
+    MathsChar,
+    MathsLine,
+    document_maths_fonts,
+    find_regions,
+    formula_spans,
+)
 from notes_helper.importer.maths import caption as maths_caption
 from notes_helper.importer.maths import reading_order as maths_reading_order
 from notes_helper.importer.png import PngMode, bgr_to_rgb, encode_png
@@ -712,11 +718,15 @@ def _dominant[T](values: Iterable[T]) -> T:
     return Counter(values).most_common(1)[0][0]
 
 
-def _to_line(seg: _Segment, page: int, config: ExtractConfig) -> Line:
+def _to_line(
+    seg: _Segment, page: int, config: ExtractConfig, extra: frozenset[str] = frozenset()
+) -> Line:
+    """The segment as a line; ``extra``: fonts that count as maths on its page."""
     chars = seg.chars
     # The line's style is its main text's: in "CO₃²⁻" the scripts outnumber it.
     main = [c for c in chars if not c.script] or chars
     r, g, b, a = _dominant(c.rgba for c in main)
+    spaces = _spaces(chars, config.word_gap_em)
     return Line(
         page=page,
         text=_text(chars, config.word_gap_em),
@@ -728,6 +738,7 @@ def _to_line(seg: _Segment, page: int, config: ExtractConfig) -> Line:
         opacity=round(a / 255, 3),
         angle=_dominant(c.angle for c in main),
         z=min(c.z for c in chars),
+        maths=formula_spans([c.text for c in chars], [c.font for c in chars], spaces, extra),
     )
 
 
@@ -910,8 +921,9 @@ def _extract_page(
         segment_of: dict[int, _Segment] = {}  # by id() of the line
         segments = _segment(chars, config)
         _apply_scripts(segments)
+        extra = document_maths_fonts(c.font for c in chars if c.text.strip())
         for seg in segments:
-            line = _to_line(seg, number, config)
+            line = _to_line(seg, number, config, extra)
             if not line.text.strip():
                 continue
             segment_of[id(line)] = seg

@@ -46,6 +46,7 @@ from itertools import pairwise
 from pathlib import Path
 from typing import Final, Literal
 
+from notes_helper.core.marks import Format, Mark, Marks, normalise
 from notes_helper.core.model import NodeType
 from notes_helper.importer.items import (
     Box,
@@ -88,6 +89,7 @@ class DraftNode:
     children: list[DraftNode] = field(default_factory=list)
     # The last page of a slide title merged with its repeats; None if it has none.
     last_page: int | None = None
+    marks: Marks = ()  # Formula marks of text set in a maths font (task 7.23)
 
     @property
     def page_range(self) -> tuple[int, int]:
@@ -166,6 +168,11 @@ class _Para:
     lines: list[Line]
     text: str  # bullet dropped, wrapped lines joined
     labelled: bool  # started with a bullet or numbering
+    maths: list[tuple[int, int]] = field(default_factory=list)  # Formula stretches of text
+
+    @property
+    def marks(self) -> Marks:
+        return normalise((Mark(a, b, Format.MATH) for a, b in self.maths), len(self.text))
 
     @property
     def first(self) -> Line:
@@ -273,6 +280,15 @@ def _join(text: str, more: str) -> str:
     return f"{text} {more}"
 
 
+def _shifted(
+    spans: Sequence[tuple[int, int]], cut: int, length: int, shift: int
+) -> list[tuple[int, int]]:
+    """``spans`` of a line without its first ``cut`` characters, kept within ``length``
+    characters after that, then moved ``shift`` along (where they land in the paragraph)."""
+    moved = ((max(a - cut, 0), min(b - cut, length)) for a, b in spans)
+    return [(a + shift, b + shift) for a, b in moved if b > a]
+
+
 def _body_size(pages: Sequence[Page]) -> float:
     """The size most of the document's text is set in."""
     sizes: Counter[float] = Counter()
@@ -301,11 +317,29 @@ def _add_page(
             )
             if joins:
                 last.lines.append(item)
-                last.text = _join(last.text, item.text)
+                joined = _join(last.text, item.text)
+                more = item.text.strip()
+                lead = len(item.text) - len(item.text.lstrip())
+                at = len(joined) - len(more)
+                added = _shifted(item.maths, lead, len(more), at)
+                # A formula running on from the line before is one formula (the joining
+                # space is inside it, as a space between maths characters is).
+                if (
+                    last.maths
+                    and added
+                    and last.maths[-1][1] == len(last.text)
+                    and added[0][0] == at
+                ):
+                    added[0] = (last.maths.pop()[0], added[0][1])
+                last.maths += added
+                last.text = joined
                 continue
         text, labelled = _strip_label(item.text)
         if text:
-            stream.append(_Para(lines=[item], text=text, labelled=labelled))
+            # _strip_label keeps the end of the text: what it took is at the start.
+            cut = len(item.text.rstrip()) - len(text)
+            maths = _shifted(item.maths, cut, len(text), 0)
+            stream.append(_Para(lines=[item], text=text, labelled=labelled, maths=maths))
 
 
 # --- Badges and panels behind text --------------------------------------------------------------
@@ -551,6 +585,7 @@ class _Builder:
         chapter = DraftNode(
             type=NodeType.CHAPTER,
             content=chapter_para.text,
+            marks=chapter_para.marks,
             source_page=chapter_para.page,
             sources=tuple(chapter_para.lines),
         )
@@ -593,6 +628,7 @@ class _Builder:
                 node = DraftNode(
                     type=NodeType.BLOCK,
                     content=item.text,
+                    marks=item.marks,
                     source_page=item.page,
                     sources=tuple(item.lines),
                 )
@@ -635,7 +671,11 @@ class _Builder:
                 sources=(item,),
             )
         return DraftNode(
-            type=NodeType.LINE, content=item.text, source_page=item.page, sources=tuple(item.lines)
+            type=NodeType.LINE,
+            content=item.text,
+            marks=item.marks,
+            source_page=item.page,
+            sources=tuple(item.lines),
         )
 
     def _attach_images(self, parent: DraftNode, pending: list[Image]) -> None:

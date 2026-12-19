@@ -175,6 +175,10 @@ def datas(include_licenses: bool) -> list[tuple[str, str]]:
     from PyInstaller.utils.hooks import collect_data_files, copy_metadata
 
     found = [(str(SRC / "notes_helper" / "ui" / "assets" / "logo.svg"), "notes_helper/ui/assets")]
+    # The formula fonts (task 7.23), with their licence beside them.
+    found.append(
+        (str(SRC / "notes_helper" / "ui" / "assets" / "fonts"), "notes_helper/ui/assets/fonts")
+    )
     found += collect_data_files("pypdfium2", includes=["version.json"])
     found += collect_data_files("pypdfium2_raw", includes=["version.json"])
     found += copy_metadata("notes-helper")

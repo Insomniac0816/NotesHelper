@@ -31,7 +31,8 @@ from __future__ import annotations
 
 import re
 import unicodedata
-from collections.abc import Sequence
+from collections import Counter
+from collections.abc import Collection, Iterable, Sequence
 from dataclasses import dataclass
 from typing import Final
 
@@ -194,6 +195,98 @@ def is_maths_char(char: MathsChar) -> bool:
         or 0x391 <= code <= 0x3C9
         or 0x1D400 <= code <= 0x1D7FF
     )
+
+
+def _formula_like(text: str) -> bool:
+    """A maths-font run worth a Formula mark: a letter or a maths symbol in it, not only
+    digits and punctuation (a page number or a comma set in CMR inside prose)."""
+    return any(c.isalpha() or c in _MATHS_SYMBOLS or 0x1D400 <= ord(c) <= 0x1D7FF for c in text)
+
+
+_ITALIC_FONT: Final = re.compile(r"ital|oblique|-it$|-it\b|^cmmi", re.IGNORECASE)
+# Computer Modern and Latin Modern text fonts: LaTeX's maths digits and brackets when the
+# body text is in another font (Times with mathptmx, say). See ``document_maths_fonts``.
+_TEX_TEXT_FONT: Final = re.compile(r"^(?:cmr\d|lmroman\d+-regular)", re.IGNORECASE)
+
+
+def _is_script(char: str) -> bool:
+    """A Unicode sub- or superscript (``scripts`` turns a PDF's small raised or lowered
+    characters into these)."""
+    return unicodedata.decomposition(char).startswith(("<super>", "<sub>"))
+
+
+def document_maths_fonts(fonts: Iterable[str]) -> frozenset[str]:
+    """Fonts that count as maths in one document beyond ``is_maths_font``: Computer Modern
+    Roman when the body (the most used of ``fonts``, one entry per character) is another
+    font, as LaTeX sets maths digits in CMR whatever the text font."""
+    counts = Counter(fonts)
+    if not counts:
+        return frozenset()
+    body = counts.most_common(1)[0][0]
+    if _TEX_TEXT_FONT.search(body):
+        return frozenset()
+    return frozenset(f for f in counts if _TEX_TEXT_FONT.search(f))
+
+
+def formula_spans(
+    texts: Sequence[str],
+    fonts: Sequence[str],
+    spaces: Sequence[bool],
+    extra: Collection[str] = frozenset(),
+) -> tuple[tuple[int, int], ...]:
+    """The stretches of a line's text that its PDF set in a maths font (task 7.23), as
+    ``(start, end)`` indices into the text that ``texts`` make with a space before each
+    character whose ``spaces`` is True. ``extra``: more fonts that count as maths here
+    (``document_maths_fonts``).
+
+    A stretch covers whole runs of maths characters, the italic letters and the sub- and
+    superscripts touching them (LaTeX with Times sets its maths letters in Times Italic), the
+    text between two of them with no space ("2" in "x+2x", in a Computer Modern body), and
+    the spaces between them, never the spaces around them; a run of only digits and
+    punctuation is left out."""
+    flags: list[bool] = []
+    italic: list[bool] = []
+    out: list[str] = []
+    for text, font, space in zip(texts, fonts, spaces, strict=True):
+        if space:
+            flags.append(False)
+            italic.append(False)
+            out.append(" ")
+        maths = (is_maths_font(font) or font in extra) and not _MONOSPACE.search(font)
+        flags += [maths] * len(text)
+        italic += [bool(_ITALIC_FONT.search(font))] * len(text)
+        out.append(text)
+    line = "".join(out)
+    grown = True
+    while grown:  # italic letters and scripts touching maths join it: "f(x)", "x²"
+        grown = False
+        for i, char in enumerate(line):
+            if flags[i] or not (_is_script(char) or (italic[i] and char.isalpha())):
+                continue
+            if (i > 0 and flags[i - 1]) or (i + 1 < len(line) and flags[i + 1]):
+                flags[i] = grown = True
+    i = 0
+    while i < len(line):  # what lies between maths, touching it on both sides: "x+2x"
+        end = i
+        while end < len(line) and not flags[end] and line[end] != " ":
+            end += 1
+        if end > i and i > 0 and end < len(line) and flags[i - 1] and flags[end]:
+            flags[i:end] = [True] * (end - i)
+        i = max(end, i + 1)
+    for i, char in enumerate(line):  # a space between two maths characters is inside
+        if char == " " and not flags[i]:
+            before = next((flags[j] for j in range(i - 1, -1, -1) if line[j] != " "), False)
+            after = next((flags[j] for j in range(i + 1, len(line)) if line[j] != " "), False)
+            flags[i] = before and after
+    spans: list[tuple[int, int]] = []
+    start: int | None = None
+    for i, flag in enumerate([*flags, False]):
+        if flag and start is None:
+            start = i
+        elif not flag and start is not None:
+            spans.append((start, i))
+            start = None
+    return tuple((a, b) for a, b in spans if _formula_like(line[a:b]))
 
 
 def is_prose(line: MathsLine, config: MathsConfig | None = None) -> bool:

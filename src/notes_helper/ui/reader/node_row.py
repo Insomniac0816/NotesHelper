@@ -757,9 +757,9 @@ class NodeRow(QWidget):
         # layout_text keeps every place
         shown = self._study
         formats = (
-            study_ranges(self.text, self.marks, shown)
+            study_ranges(self.text, self.marks, shown, tint=self._editing)
             if shown is not None
-            else format_ranges(self.text, self.marks)
+            else format_ranges(self.text, self.marks, tint=self._editing)
         )
         if badge:
             muted = QTextCharFormat()

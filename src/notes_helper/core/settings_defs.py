@@ -308,7 +308,8 @@ DRAG_HANDLES: Final = Setting(DRAG_HANDLES_SETTING, True, _bool)
 SELECT_BLOCKS: Final = Setting(SELECT_BLOCKS_SETTING, True, _bool)
 ESCAPE_LEAVES_ROWS: Final = Setting("editor/escape_leaves_rows", False, _bool)
 CONFIRM_DELETE: Final = Setting("editor/confirm_delete", True, _bool)
-# Typed LaTeX names (\sigma) become symbols (task 7.22). Off for code notes with backslashes.
+# Typed LaTeX names (\sigma) become symbols (task 7.22) and $...$ a formula (task 7.23).
+# Off for notes with backslashes or dollar signs.
 SYMBOL_NAMES: Final = Setting("editor/symbol_names", True, _bool)
 # Not chosen by the student, so Reset to defaults leaves it: the symbol picker's Recent
 # row, most recent first (task 7.22).
