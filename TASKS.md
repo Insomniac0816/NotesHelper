@@ -1,5 +1,5 @@
 # Tasks
-v1.0.0 (sections 0-5) and v1.1.0 (section 6) are done and released; their task lists are in
+v1.0.0 (sections 0-5), v1.1.0 (section 6) and v1.2.0 (section 7) are done and released; their task lists are in
 Git history.
 
 ## Rules
@@ -16,28 +16,26 @@ Git history.
   the clean-machine test, the tag and the release. The next version starts a new section.
 
 
-## 7. Version 1.2 (high priority from LATER.md)
-- [x] 7.1 Optimisation from CLEANUP.md.
-- [x] 7.18 Responsive edits and closing Settings.
-- [x] 7.2 Equation fixtures and sub/superscripts.
-- [x] 7.21 Open long notes faster.
-- [x] 7.20 Type subscripts and superscripts.
-- [x] 7.22 Symbol picker.
-- [x] 7.23 Maths font.
-- [x] 7.24 Typed equations.
-- [x] 7.3 Display equations and equation pictures.
-- [x] 7.4 Settings and theme out of Qt.
-- [x] 7.5 Home wallpaper rotation.
-- [x] 7.6 Theme presets.
-- [x] 7.7 Appearance shortcut on Home.
-- [x] 7.8 Interface animations.
-- [x] 7.9 Pop-ups, panel colours and guide banner.
-- [x] 7.19 Import themes.
-- [x] 7.10 Copy Getting started to my notebooks.
-- [x] 7.11 Multi-file import.
-- [x] 7.13 PDF export.
-- [x] 7.14 v1.2 Settings, guide and changelog.
-- [x] 7.15 Release 1.2.0.
+## 8. Version 1.3 (high priority from LATER.md)
+- [ ] 8.1 Cleanup v2.
+- [ ] 8.2 PDF pane crop tool.
+- [ ] 8.3 Bookmarks.
+- [ ] 8.4 OCR for scanned PDFs.
+- [ ] 8.5 PPTX and DOCX import.
+- [ ] 8.6 Live linked scrolling in Split.
+- [ ] 8.7 Fonts per language.
+- [ ] 8.8 Font per notebook.
+- [ ] 8.9 Cover initials for numbered names.
+- [ ] 8.10 Credit-line watermarks imported as lines.
+- [ ] 8.11 Links between notes and backlinks.
+- [ ] 8.12 Notes side by side or in tabs.
+- [ ] 8.13 Callouts.
+- [ ] 8.14 Pin notebook.
+- [ ] 8.15 Notebook tags and filter.
+- [ ] 8.16 Link to PDF page.
+- [ ] 8.17 Layering test for db.
+- [ ] 8.18 v1.3 Settings, guide and changelog.
+- [ ] 8.19 Release 1.3.0.
 
 ## Later
 See `LATER.md` (grouped by priority).
