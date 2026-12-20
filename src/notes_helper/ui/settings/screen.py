@@ -2107,7 +2107,11 @@ class SettingsScreen(QWidget):
             refresh()
 
     @Slot(str)
-    def _on_setting(self, _key: str) -> None:
+    def _on_setting(self, key: str) -> None:
+        if key in (store.HISTORY_DAYS.key, store.HISTORY_MOST.key) and self._repo is not None:
+            # A lower limit takes effect at once, so Space used goes down (cleanup v2 item 1).
+            self._repo.retention = store.retention(self._prefs)
+            self._repo.prune_all_versions()
         self.refresh()
 
     @Slot()

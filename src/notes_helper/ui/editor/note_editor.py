@@ -241,7 +241,7 @@ class NoteEditor(QObject):
         if self.session.tree == before and self.session.title == title:
             return False
         self._sync_pictures()
-        marked = self.session.summary().marked  # once per command (CLEANUP.md item 2)
+        marked = self.session.summary().marked  # once per command (CLEANUP_v1.md item 2)
         self.show(marked)
         if focus is not None:
             self._view.edit(*focus)
@@ -519,7 +519,7 @@ class NoteEditor(QObject):
         before, title, label = history.tree, history.title, history.undo_label
         after = history.undo() if undo else history.redo()
         self._sync_pictures()
-        marked = self.session.summary().marked  # once per step (CLEANUP.md item 2)
+        marked = self.session.summary().marked  # once per step (CLEANUP_v1.md item 2)
         self.show(marked)
         # Undoing a typed symbol name (task 7.22) leaves the cursor after the name and the
         # space or punctuation that ended it, where the student was typing.

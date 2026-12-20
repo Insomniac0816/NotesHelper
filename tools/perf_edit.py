@@ -3,7 +3,7 @@ widget leaks (tasks 7.1, 7.18 and 7.21).
 
 Usage::
 
-    uv run python tools/perf_edit.py              # all five
+    uv run python tools/perf_edit.py              # all six
     uv run python tools/perf_edit.py --rounds 50  # a longer leak check
 
 Everything runs in a real ``MainWindow`` on a library in a temporary folder, which is
@@ -12,6 +12,8 @@ deleted at the end. Record the numbers in ``docs/performance.md``.
 - **Edit redraw**: a note of 100 blocks of 5 lines (601 nodes) and one of 250 blocks
   (1,501 nodes); one Indent, one Move and one undo, each with the page drawn again. The
   median of 5 runs.
+- **Typing**: 50 characters typed with real key presses into a line of the 1,501-node
+  note in edit mode (cleanup v2 item 3); the median time per character.
 - **Settings, first open**: once with Settings built when it is opened (as before task
   6.15), once after ``prepare_settings`` built it while the app was idle (as the app does).
 - **Settings, close**: back to the 1,501-node note being read, with no setting changed and
@@ -35,7 +37,7 @@ from collections import Counter
 from collections.abc import Callable
 from pathlib import Path
 
-from PySide6.QtCore import QEvent, QPoint, QSettings, Qt, QTimer
+from PySide6.QtCore import QEvent, QPoint, QPointF, QSettings, Qt, QTimer
 from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QApplication, QMenu
 
@@ -127,6 +129,35 @@ def edit_redraw(repo: Repository, folder: Path, notebook_id: int, blocks: int) -
         f"Edit redraw, {nodes} nodes: Indent {statistics.median(indent) * 1000:.0f} ms, "
         f"Move {statistics.median(move) * 1000:.0f} ms, "
         f"undo {statistics.median(undo) * 1000:.0f} ms"
+    )
+    reader.cancel_edits()
+    window.close()
+    window.deleteLater()
+    settle()
+
+
+def typing(repo: Repository, folder: Path, notebook_id: int, blocks: int) -> None:
+    """Type 50 characters into a line, one real key press at a time, and time each."""
+    note_id, ids = big_note(repo, notebook_id, blocks)
+    window = make_window(repo, folder)
+    window.open_notebook(notebook_id, note_id)
+    settle()
+    reader = reader_of(window)
+    assert reader.enter_edit_mode()
+    settle()
+    view = reader.note_view
+    row = view.row(ids[1])
+    assert row is not None and reader.editor is not None
+    nodes = len(list(reader.editor.tree.walk()))
+    rect = row.editor_rect()
+    view.edit_row(row, QPointF(rect.left() + 1, rect.center().y()))
+    settle()
+    field = view.editor
+    assert field is not None
+    keys = [timed(lambda c=c: QTest.keyClicks(field, c)) for c in "abcdefghij" * 5]
+    print(
+        f"Typing, {nodes} nodes: {statistics.median(keys) * 1000:.1f} ms per character "
+        f"(slowest {max(keys) * 1000:.1f} ms)"
     )
     reader.cancel_edits()
     window.close()
@@ -301,6 +332,7 @@ def main() -> None:
         )
         for blocks in (100, 250):
             edit_redraw(repo, folder, book.id, blocks)
+        typing(repo, folder, book.id, 250)
         settings_close(repo, folder, book.id, 250)
         open_long_note(repo, folder, book.id, 1400)
         leaks(repo, folder, book.id, args.rounds)

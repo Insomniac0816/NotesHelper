@@ -1445,18 +1445,26 @@ class ReaderScreen(QWidget):
         """Leaving Settings (task 7.18): True if the reader can show the note as it was
         left, with nothing drawn again. False if it must open it again: it shows another
         notebook or note (Getting started), the note was being edited (its draft carries
-        on in edit mode), it is gone, or a setting that lays the page out differently
-        changed (``LOOK_KEYS``)."""
+        on in edit mode), or it is gone.
+
+        After a setting that lays the page out differently (``LOOK_KEYS``) it still
+        resumes: the rows already follow it, and the saved place is scrolled to again."""
         note = self._note
         if (
-            self._look_changed
-            or note is None
+            note is None
             or note.id != note_id
             or self._notebook_id != notebook_id
             or self._editor is not None
         ):
             return False
-        return self._repo.get_note(note.id) is not None and self._repo.load_draft(note.id) is None
+        if self._repo.get_note(note.id) is None or self._repo.load_draft(note.id) is not None:
+            return False
+        if self._look_changed:
+            # The rows took the new look in place while Settings was open (cleanup v2
+            # item 2): only the saved place is found again, once the page is shown.
+            self._look_changed = False
+            self._pending_scroll = True
+        return True
 
     def reload_note(self) -> None:
         """Read the open note again, after Save (task 4.1): the page, the sidebar and the

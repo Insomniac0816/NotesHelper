@@ -49,7 +49,7 @@ def _delete_leftover_widgets() -> Iterator[None]:
     ``qtbot.addWidget`` closes a widget but does not delete it, and the deferred deletes
     are never run, so widgets piled up across a test session. Each test's
     ``QApplication.setStyleSheet`` then restyled all of them, and every test was slower
-    than the one before (CLEANUP.md item 1)."""
+    than the one before (CLEANUP_v1.md item 1)."""
     yield
     app = QApplication.instance()
     if not isinstance(app, QApplication):

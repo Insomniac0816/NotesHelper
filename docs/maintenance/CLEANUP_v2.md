@@ -52,6 +52,23 @@ was left "for the tasks that touch those areas".
 | 8 | P3 | Redundancy | `_area`, `_union` (importer), `_round_button` (UI) | Copy-pasted helpers, plus same-named helpers that do different things | Indirectly |
 | 9 | P3 | Docs debt | Comments and docs that mention `CLEANUP.md` | They point to the old path now that the file has moved | n/a |
 
+## Status of every cleanup item (task 8.1, 2026-12-20)
+
+| # | Status |
+|---|---|
+| 1 | **Done, the user's decision: prune at once.** Changing either Version history setting prunes every note (`Repository.prune_all_versions`, one transaction), and Space used updates. Tests: `test_versions.py::test_pruning_every_note_applies_a_lower_limit_at_once`, `test_settings_v11.py::test_a_lower_history_limit_prunes_existing_versions_at_once`. |
+| 2 | **Done.** `ReaderScreen.resume` keeps the rows after a look change (they already follow it) and only scrolls back to the saved place: 1,040–1,240 ms → 75 ms (`docs/performance.md`). `test_responsive_edits.py` checks the rows are kept, the size changed, the place and the focus. |
+| 3 | **Measured, left as is.** `tools/perf_edit.py` now types 50 characters: 5.3–5.4 ms per key at 1,501 nodes (slowest 10 ms), so the tree passes were not changed. |
+| 4 | **Not needed now (P3).** Still there (`ui/page_view.py:63`, `:84`, `:98`). Students see the same thing either way: a bad PDF and a code bug both end as "can't be shown". It only matters for diagnosing a future pypdfium2 upgrade, so narrow the catch in the task that upgrades pypdfium2 or next changes `page_view.py`. |
+| 5 | **Not needed now (P3).** Still there (`_find`, `reader_screen.py:1508`–`:1518`). Never seen as lag: the 200-page open and scroll test passes, and the search box has never been reported as slow. Do it together with splitting out a search controller (item 7). |
+| 6 | **Not needed now (P3).** Still there (`save_tree` and `_version_data`, `db/repository.py:469`, `:665`). Full snapshots are by design (6.1), pruning limits how many build up (item 1 now applies at once), and Save has never been measured as slow. |
+| 7 | **Not needed now (P3).** Still there (3,446 / 3,112 / 2,199 / 1,723 / 1,106 lines). Students see no difference, and the UI tests cover these classes. Splitting without a task that needs it would be churn with risk; split a piece when a v1.3 task changes it. |
+| 8 | **Not needed now (P3).** Still there (`_area` ×2, `_union` ×2, `_round_button` ×2). No run-time effect, and these helpers have not changed in v1.2. Move the box helpers into `importer/geometry.py` the next time importer geometry changes (for example task 8.10). |
+| v1 1, 2, 4, 5 | **Done** in task 7.1 (`CLEANUP_v1.md`). |
+| v1 2, step 3 | **Done** in task 7.18. |
+| v1 3 | **Not done**, carried over as item 7 above. |
+| 9 | **Done** for `docs/performance.md`, `note_editor.py` and `conftest.py`. Finished tasks' files left as historical records. |
+
 ---
 
 ## 1. A lower history limit only takes effect on the next save (P2, bug or decision)

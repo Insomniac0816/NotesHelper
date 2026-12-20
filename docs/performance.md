@@ -83,7 +83,7 @@ characters into lines (about 1.2 s each on the lecture mix).
 
 # Test suite, Settings, edit redraw and leaks (task 7.1)
 
-Same machine as above. Follows `CLEANUP.md` (2026-12-16).
+Same machine as above. Follows `maintenance/CLEANUP_v1.md` (2026-12-16).
 
 ## Test suite
 
@@ -100,7 +100,7 @@ the one before. With it, every test starts with no widgets alive.
 | Full `uv run pytest` (1,778 tests before, 1,780 after) | 16 min 48 s | 9 min 8 s, 9 min 14 s |
 
 The full "before" run used an export of the commit with the local `fixtures/` PDFs copied
-in, so both runs ran the same tests. `CLEANUP.md` stopped a full run after 50 minutes at
+in, so both runs ran the same tests. `maintenance/CLEANUP_v1.md` stopped a full run after 50 minutes at
 commit `0c16745`. The suite was much faster by `d10d36c`, but each test still paid for the
 tests before it. No test failed because of the fixture: no test depended on a widget left
 over from an earlier one. One full run had a focus test fail
@@ -116,10 +116,10 @@ fixture-PDF imports (`test_review.py`, `test_import_pipeline.py`) at up to 13 s 
 
 | | Time |
 |---|---:|
-| Built when opened (as `CLEANUP.md` measured it: 0.61 s at 6.14) | 1.55 s |
+| Built when opened (as `maintenance/CLEANUP_v1.md` measured it: 0.61 s at 6.14) | 1.55 s |
 | Built while the app is idle after startup (`prepare_settings`, the app's way since 6.15) | 0.11 s |
 
-`CLEANUP.md` item 5 was already done in task 6.15, by its second option: `MainWindow`
+`maintenance/CLEANUP_v1.md` item 5 was already done in task 6.15, by its second option: `MainWindow`
 builds one Settings category per idle moment after startup and shows the page once where
 nobody sees it, so the first open only shows it. Building pages only when shown was not
 needed on top of that. Settings is bigger since 6.15, so building it when opened would now
@@ -137,7 +137,7 @@ command instead of twice (`NoteEditor.push_all` and `_step`):
 | 250 blocks of 5 lines (1,501 nodes) | 781 ms | 770 ms | 767 ms |
 
 This grows with the note and is noticeable on long lectures, so updating rows in place
-(`CLEANUP.md` item 2, step 3) is task 7.18 in version 1.2. Closing Settings has the same
+(`maintenance/CLEANUP_v1.md` item 2, step 3) is task 7.18 in version 1.2. Closing Settings has the same
 cost, as it opens the note again (0.3 s at 601 nodes, 0.8 to 1.2 s at 1,501), so 7.18 fixes
 it too.
 
@@ -276,3 +276,20 @@ page, which styles and lays out each of them (about 1.1 s). Opening still grows 
 note's length. Making only the rows near the view is in the Optimisation pass of
 `LATER.md`. Leaving a long note for another also costs about 0.3 s, as its page is taken
 down.
+
+# Cleanup v2 (task 8.1)
+
+Same tool, `tools/perf_edit.py`, on the same machine (2026-12-20).
+
+| | Before | After |
+|---|---:|---:|
+| **Close Settings, 1,501 nodes, text size changed** | 1,040 to 1,240 ms | **75 ms** |
+| Close Settings, 1,501 nodes, nothing changed | 34 to 44 ms | 42 ms |
+| Typing, 1,501 nodes, edit mode, per character (new case) | | 5.3 to 5.4 ms (slowest 10 ms) |
+
+- **Closing Settings after a look change** (`CLEANUP_v2.md` item 2): the rows already take
+  a new text size, font, spacing, width or page tags in place while Settings is open, so
+  `ReaderScreen.resume` no longer opens the note again; it only scrolls back to the saved
+  place.
+- **Typing** (item 3): about 5 ms per key at 1,501 nodes, well under a frame, so the
+  repeated tree passes were left as they are.

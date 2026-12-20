@@ -641,6 +641,17 @@ class Repository:
         self._conn.executemany("DELETE FROM note_versions WHERE id = ?", gone)
         return len(gone)
 
+    def prune_all_versions(self, now: datetime | None = None) -> int:
+        """Prune every note's versions at once, as when the retention setting changes
+        (cleanup v2 item 1: a lower limit takes effect now, not at each note's next
+        Save); returns how many versions went."""
+        moment = now or datetime.now(UTC)
+        with self.transaction():
+            ids = [
+                row[0] for row in self._conn.execute("SELECT DISTINCT note_id FROM note_versions")
+            ]
+            return sum(self.prune_versions(note_id, moment) for note_id in ids)
+
     def history_size(self) -> tuple[int, int]:
         """How many versions the library keeps, and the bytes of their data."""
         count_, size = self._conn.execute(

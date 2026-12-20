@@ -541,7 +541,7 @@ def test_closing_settings_with_nothing_changed_goes_back_as_it_was(
     assert QApplication.focusWidget() is row
 
 
-def test_closing_settings_after_a_look_change_draws_the_note_again(
+def test_closing_settings_after_a_look_change_keeps_the_rows(
     qtbot: QtBot, main_window: MainWindow
 ) -> None:
     reader, row = _reading(qtbot, main_window)
@@ -557,7 +557,8 @@ def test_closing_settings_after_a_look_change_draws_the_note_again(
 
     assert main_window.current_page() is reader
     new_rows = view.rows()
-    assert all(a is not b for a, b in zip(new_rows, rows, strict=True))  # opened again
+    # Cleanup v2 item 2: the rows took the new size in place; nothing is drawn again.
+    assert all(a is b for a, b in zip(new_rows, rows, strict=True))
     assert new_rows[0].text_font.pixelSize() > size or new_rows[1].text_font.pixelSize() > size
 
     def at_saved_place() -> bool:

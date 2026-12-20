@@ -17,7 +17,7 @@ Git history.
 
 
 ## 8. Version 1.3 (high priority from LATER.md)
-- [ ] 8.1 Cleanup v2.
+- [x] 8.1 Cleanup v2.
 - [ ] 8.2 PDF pane crop tool.
 - [ ] 8.3 Bookmarks.
 - [ ] 8.4 OCR for scanned PDFs.

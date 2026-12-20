@@ -294,3 +294,16 @@ def test_saving_prunes_with_the_retention_set_on_the_repository(tmp_path: Path) 
     for hour in range(25):
         repo.add_version(note.id, now=NOW + timedelta(hours=hour))
     assert len(repo.list_versions(note.id)) == 20
+
+
+def test_pruning_every_note_applies_a_lower_limit_at_once(tmp_path: Path) -> None:
+    """Cleanup v2 item 1: lowering the limit prunes notes never saved again."""
+    repo = Repository(connect(tmp_path / "library.db"))
+    book = repo.create_notebook("N").id
+    notes = [repo.create_note(book, name).id for name in ("A", "B")]
+    for note_id in notes:
+        for hour in range(25):
+            repo.add_version(note_id, now=NOW + timedelta(hours=hour))
+    repo.retention = Retention(most=20)
+    assert repo.prune_all_versions(now=NOW + timedelta(hours=25)) == 10
+    assert [len(repo.list_versions(n)) for n in notes] == [20, 20]

@@ -418,6 +418,20 @@ def test_version_history_settings_reach_the_pruning(app: App) -> None:
     assert app.repo.retention == Retention(recent_days=1, most=20)
 
 
+def test_a_lower_history_limit_prunes_existing_versions_at_once(app: App) -> None:
+    """Cleanup v2 item 1: no need to save each note again; Space used goes down."""
+    _open_lecture(app)
+    note_id = app.reader.note_id
+    assert note_id is not None
+    for _ in range(25):
+        app.repo.add_version(note_id)
+    screen = _open(app)
+    before = screen.history_row.description_label.text()
+    app.prefs.set(store.HISTORY_MOST, 20)
+    assert len(app.repo.list_versions(note_id)) == 20
+    assert screen.history_row.description_label.text() != before
+
+
 # Shortcuts
 
 
