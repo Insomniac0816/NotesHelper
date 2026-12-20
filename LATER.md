@@ -1,9 +1,9 @@
 # Later
-Features not yet in a version, grouped by priority (v1.3's are tasks 8.1-8.20 in `TASKS.md`).
+Features not yet in a version, grouped by priority (v1.3's are tasks 8.1-8.23 in `TASKS.md`).
 Within a group, items are in suggested build order.
 
 ## High priority
-None: v1.3's are tasks 8.1-8.20 in `TASKS.md`.
+None: v1.3's are tasks 8.1-8.23 in `TASKS.md`.
 
 ## Medium priority
 
@@ -149,12 +149,11 @@ what is already built, with no new features.
   sync all assume every row exists: each needs a test with real input, and the numbers
   before and after.
 
-**Notemate, next steps** (the first version, task 8.20, is one global GIF/WebP overlay).
-- **Reactions:** the notemate changes animation on events: typing, Save, a long idle, finishing a
-  study round. The student gives one file per state (idle, typing, happy, sleeping) or one
-  sprite sheet. Keep the notemate behind a small "source" object in `ui/notemate/`, so a state machine
-  can pick the file without touching the overlay.
-- **Per-notebook notemates:** a notemate per notebook, with the global one as the fallback.
+**Notemate, next steps** (the first version, task 8.20, is one global GIF/WebP overlay;
+states and idle variants, reactions and per-notebook notemates are tasks 8.21-8.23).
+- **Sprite sheets** in place of one file per state: needs the student to give the frame grid
+  and timing; GIF and WebP cover the same need.
+- Maybe: a Liveliness setting (calm, normal, lively) that scales 8.21's variant timing.
 - **Video:** `QtMultimedia` (`QMediaPlayer` + `QVideoWidget`, ffmpeg backend) can play MP4 or
   WebM, but it adds a large module to the PyInstaller folder, has no reliable transparency
   (the notemate becomes a rectangle) and needs a muted, looping, pausing player. Worth it only if
