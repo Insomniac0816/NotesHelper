@@ -1,9 +1,9 @@
 # Later
-Features not yet in a version, grouped by priority (v1.3's are tasks 8.1-8.19 in `TASKS.md`).
+Features not yet in a version, grouped by priority (v1.3's are tasks 8.1-8.20 in `TASKS.md`).
 Within a group, items are in suggested build order.
 
 ## High priority
-None: v1.3's are tasks 8.1-8.19 in `TASKS.md`.
+None: v1.3's are tasks 8.1-8.20 in `TASKS.md`.
 
 ## Medium priority
 
@@ -148,6 +148,19 @@ what is already built, with no new features.
   selection, drag, edit mode, study mode, focus, scroll position, the outline and the PDF
   sync all assume every row exists: each needs a test with real input, and the numbers
   before and after.
+
+**Desktop pet, next steps** (the first version, task 8.20, is one global GIF/WebP overlay).
+- **Reactions:** the pet changes animation on events: typing, Save, a long idle, finishing a
+  study round. The student gives one file per state (idle, typing, happy, sleeping) or one
+  sprite sheet. Keep the pet behind a small "source" object in `ui/pet/`, so a state machine
+  can pick the file without touching the overlay.
+- **Per-notebook pets:** a pet per notebook, with the global one as the fallback.
+- **Video:** `QtMultimedia` (`QMediaPlayer` + `QVideoWidget`, ffmpeg backend) can play MP4 or
+  WebM, but it adds a large module to the PyInstaller folder, has no reliable transparency
+  (the pet becomes a rectangle) and needs a muted, looping, pausing player. Worth it only if
+  students ask for it; ask before adding it, as it grows the installer.
+- **APNG:** Qt has no APNG plugin; supporting it means a decoder dependency (ask first).
+- Maybe: pet picks from a few bundled originals, so no file is needed.
 
 ## Deferred: sync
 On hold since 2026-12-16, with the mobile app's sync. Every way to sync a phone had a cost not
