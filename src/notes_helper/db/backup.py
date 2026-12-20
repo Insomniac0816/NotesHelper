@@ -8,10 +8,12 @@ A backup is one zip holding:
   the app keeps working;
 - ``settings.ini``: the student's settings;
 - ``notes/`` (each note's kept PDF and pictures), ``covers/`` and ``wallpapers/`` (the
-  two galleries), and ``themes/`` (imported styles, task 7.19).
+  two galleries), ``themes/`` (imported styles, task 7.19) and ``notemate/`` (the
+  notemate's picture, task 8.20).
 
-A backup with imported styles is format 2, so an app from before them, which would not
-know the ``themes/`` folder, says it is from a newer version; one without stays format 1.
+A backup with imported styles is format 2, and one with a notemate format 3, so an app
+from before them, which would not know the folder, says it is from a newer version; one
+with neither stays format 1.
 
 A zip from a newer app (a newer format or schema) is refused; an older one is brought up
 to date by the migrations when it is opened.
@@ -41,7 +43,7 @@ import sqlite3
 import tempfile
 import time
 import zipfile
-from collections.abc import Callable, Iterator
+from collections.abc import Callable, Iterable, Iterator
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from pathlib import Path, PurePosixPath
@@ -49,15 +51,22 @@ from typing import Final
 
 from notes_helper.core.settings_defs import Schedule as Schedule  # task 7.4
 from notes_helper.db.connection import BUSY_TIMEOUT_SECONDS, connect
-from notes_helper.db.files import COVERS_DIR, NOTES_DIR, THEMES_DIR, WALLPAPERS_DIR
+from notes_helper.db.files import (
+    COVERS_DIR,
+    NOTEMATE_DIR,
+    NOTES_DIR,
+    THEMES_DIR,
+    WALLPAPERS_DIR,
+)
 from notes_helper.db.migrations import MIGRATIONS, SchemaTooNewError
 
-FORMAT_VERSION: Final = 2  # 2: themes/ (task 7.19)
-PLAIN_FORMAT: Final = 1  # a backup without imported styles
+FORMAT_VERSION: Final = 3  # 2: themes/ (task 7.19), 3: notemate/ (task 8.20)
+THEMES_FORMAT: Final = 2  # a backup with imported styles and no notemate
+PLAIN_FORMAT: Final = 1  # a backup without imported styles or a notemate
 MANIFEST: Final = "manifest.json"
 DATABASE: Final = "library.db"
 SETTINGS: Final = "settings.ini"
-FOLDERS: Final = (NOTES_DIR, COVERS_DIR, WALLPAPERS_DIR, THEMES_DIR)
+FOLDERS: Final = (NOTES_DIR, COVERS_DIR, WALLPAPERS_DIR, THEMES_DIR, NOTEMATE_DIR)
 # Everything a restore replaces, in the data folder. The -wal and -shm files belong to the
 # database: an old one left beside a new database would corrupt it.
 LIBRARY_ITEMS: Final = (DATABASE, f"{DATABASE}-wal", f"{DATABASE}-shm", SETTINGS, *FOLDERS)
@@ -165,6 +174,15 @@ def _library_files(library_dir: Path) -> Iterator[tuple[Path, str]]:
                 yield path, path.relative_to(library_dir).as_posix()
 
 
+def _format_for(names: Iterable[str]) -> int:
+    """The oldest format that holds these files: an app that knows no ``notemate/`` or
+    ``themes/`` folder must refuse the backup rather than drop them."""
+    tops = {name.split("/", 1)[0] for name in names}
+    if NOTEMATE_DIR in tops:
+        return FORMAT_VERSION
+    return THEMES_FORMAT if THEMES_DIR in tops else PLAIN_FORMAT
+
+
 def create_backup(
     library_dir: Path,
     target: Path,
@@ -190,8 +208,7 @@ def create_backup(
             db_copy = Path(temp) / DATABASE
             schema = snapshot_database(library_dir / DATABASE, db_copy)
             stamp = (now or datetime.now(UTC)).astimezone(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
-            themes = any(name.startswith(f"{THEMES_DIR}/") for _path, name in files)
-            fmt = FORMAT_VERSION if themes else PLAIN_FORMAT
+            fmt = _format_for(name for _path, name in files)
             manifest = Manifest(fmt, schema, app_version, stamp)
             with zipfile.ZipFile(partial, "w", zipfile.ZIP_DEFLATED) as archive:
                 archive.writestr(MANIFEST, manifest.to_json())

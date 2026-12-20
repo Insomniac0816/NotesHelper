@@ -30,6 +30,8 @@ from notes_helper.ui.library.import_screen import ImportScreen, files_from_mime
 from notes_helper.ui.library.import_worker import PendingImport, SaveFunction
 from notes_helper.ui.library.notebooks_screen import NotebooksScreen
 from notes_helper.ui.library.review_screen import ReviewScreen
+from notes_helper.ui.notemate.files import NotemateFiles
+from notes_helper.ui.notemate.view import Notemate
 from notes_helper.ui.overlay import MessagePopup, popup_open, show_popup
 from notes_helper.ui.reader.reader_screen import ReaderScreen
 from notes_helper.ui.settings import store
@@ -143,6 +145,7 @@ class MainWindow(QMainWindow):
         self._stack.setObjectName("central")
         self._rail: SideRail | None = None
         self._reader: ReaderScreen | None = None
+        self._notemate: Notemate | None = None  # task 8.20
         self._settings_page: SettingsScreen | None = None
         self._prepare_timer: QTimer | None = None
         self._theme_timer = QTimer(self)  # Customise: one restyle for every key kept
@@ -208,6 +211,15 @@ class MainWindow(QMainWindow):
         page.guide_close_requested.connect(self.close_guide)
         page.copy_open_requested.connect(self.open_notebook)  # leaves the guide (7.10)
         self._reader = page
+        # Task 8.20: over the notebook screen only, so it hides with it.
+        mate = Notemate(page, self._prefs, NotemateFiles(notebooks.library_dir))
+        self._notemate = mate
+        shortcuts.bind(
+            page,
+            "notemate",
+            mate.toggle_shown,
+            guard=lambda: not popup_open(self),
+        )
         self._gallery = WallpaperGallery(notebooks.library_dir)
         self.backups = BackupManager(
             self._prefs, notebooks.library_dir, self, app_version=app_version()
@@ -331,6 +343,10 @@ class MainWindow(QMainWindow):
     @property
     def prefs(self) -> AppSettings:
         return self._prefs
+
+    @property
+    def notemate(self) -> Notemate | None:
+        return self._notemate
 
     def wallpaper_layer(self, place: Place) -> WallpaperLayer | None:
         return self._wallpapers.get(place)

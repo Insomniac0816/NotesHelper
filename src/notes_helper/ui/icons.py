@@ -250,6 +250,17 @@ _SHAPES: Final[dict[str, str]] = {
         '<rect x="5" y="3.5" width="14" height="17" rx="2"/><path d="M9 3.5v17"/>'
         '<path d="M12 8h4M12 11.5h4"/>'
     ),
+    # Notemate (task 8.20): a face, a resize arrow, a pointer and a corner of a screen.
+    "smile": (
+        '<circle cx="12" cy="12" r="8.5"/><path d="M8.5 14q3.5 3 7 0"/>'
+        '<circle cx="9.5" cy="10" r="0.9" fill="C"/><circle cx="14.5" cy="10" r="0.9" fill="C"/>'
+    ),
+    "resize": '<path d="M5 19 19 5"/><path d="M12.5 5H19v6.5"/><path d="M5 12.5V19h6.5"/>',
+    "pointer": '<path d="M6 3.5v15l4-3.8 2.8 6 2.7-1.3-2.8-5.8H18z"/>',
+    "corner": (
+        '<rect x="3.5" y="5" width="17" height="14" rx="2"/>'
+        '<rect x="13" y="13" width="5" height="3.5" rx="0.8" fill="C"/>'
+    ),
     "reset": '<path d="M4.5 12a7.5 7.5 0 1 0 2.2-5.3"/><path d="M4.5 4.5v4h4"/>',
     "archive": (
         '<rect x="3.5" y="4.5" width="17" height="4.5" rx="1"/>'

@@ -6,6 +6,7 @@ The library folder sits next to the database and holds:
 - ``covers/``: the cover gallery, shared by all notebooks
 - ``wallpapers/``: the wallpaper gallery (task 5.2), kept apart from the covers
 - ``themes/``: imported styles (task 7.19), one ``<name>.json`` each (``db.themes``)
+- ``notemate/``: the copy of the notemate's picture (task 8.20), one file at most
 - ``.importing/``: pictures of an import being read, until it is saved or thrown away
 
 A failed delete (a file locked by a sync tool or antivirus on Windows) can leave a note's
@@ -32,6 +33,7 @@ IMAGES_DIR: Final = "images"  # in a note's folder: its pictures
 COVERS_DIR: Final = "covers"
 WALLPAPERS_DIR: Final = "wallpapers"
 THEMES_DIR: Final = "themes"
+NOTEMATE_DIR: Final = "notemate"
 STAGING_DIR: Final = ".importing"
 COPY_SUFFIX: Final = " (copy)"
 

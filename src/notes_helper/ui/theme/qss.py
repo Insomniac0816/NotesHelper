@@ -877,7 +877,8 @@ QFrame#settingRow QWidget#percentField, QFrame#settingRow QWidget#shortcutRecord
 QFrame#settingRow QWidget#changelogPanel, QFrame#settingRow QWidget#versionValue,
 QFrame#settingRow QFrame#stylePicker, QFrame#settingRow QWidget#accentPicker,
 QFrame#settingRow QFrame#accentGap, QFrame#settingRow QWidget#accentNamePanel,
-QFrame#settingRow QWidget#creditsPanel, QSlider#wallpaperSlider, QSlider#tintSlider {
+QFrame#settingRow QWidget#creditsPanel, QSlider#wallpaperSlider, QSlider#tintSlider,
+QFrame#settingRow QWidget#notemateControl, QFrame#settingRow QWidget#cornerPicker {
     background-color: transparent;
 }
 QLabel#accentName, QLabel#creditText {
@@ -994,6 +995,26 @@ QSlider#tintSlider::handle:horizontal {
 QSlider#wallpaperSlider::handle:horizontal:focus,
 QSlider#tintSlider::handle:horizontal:focus {
     border: 3px solid $text;
+}
+QWidget#cornerScreen {
+    background-color: $surface_sunken;
+    border: 1px solid $border;
+    border-radius: 8px;
+}
+QToolButton#cornerButton {
+    background-color: $surface_raised;
+    border: 2px solid transparent;
+    border-radius: 4px;
+}
+QToolButton#cornerButton:checked {
+    background-color: $accent_soft;
+    border-color: $accent;
+}
+QToolButton#cornerButton:focus {
+    border-color: $text;
+}
+QToolButton#cornerButton:disabled {
+    background-color: $surface;
 }
 QFrame[role="dropzone"][dragging="true"] {
     background-color: $accent_soft;

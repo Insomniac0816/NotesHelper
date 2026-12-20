@@ -1,0 +1,178 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1440" height="1060" viewBox="0 0 1440 1060" font-family="Segoe UI, Helvetica, Arial, sans-serif">
+  <title>Task 8.20 mockup: Settings, Notemate category</title>
+  <!-- Settings > App > Notemate (task 8.20). Same notebook look as 6.15 / 7.9: the
+       section list on the left, the category drawn like a chapter, sections like
+       headings, setting rows as cards. Dark theme tokens; Light and System use the same.
+
+       One global notemate for the whole app. It shows only inside a notebook (note sidebar,
+       reader, editor, Split), never on the Notebooks grid or in Settings.
+
+       Shown: a notemate chosen, shown, not click-through, placed bottom right.
+       Inset (bottom): the notemate on a notebook screen, with its corner handle on hover, and
+       the Picture row when the file cannot be read. -->
+  <rect width="1440" height="1060" fill="#131618"/>
+
+  <!-- Rail: Settings highlighted while shown -->
+  <rect width="60" height="1060" fill="#1e2328"/>
+  <rect x="11" y="18" width="38" height="38" rx="10" fill="#f6e6c3"/>
+  <path d="M22 100l8-7 8 7v9h-16z" fill="none" stroke="#bac1cb" stroke-width="2" stroke-linejoin="round"/>
+  <circle cx="30" cy="966" r="9" fill="none" stroke="#bac1cb" stroke-width="2"/>
+  <text x="30" y="971" font-size="12" fill="#bac1cb" text-anchor="middle">?</text>
+  <rect x="10" y="996" width="40" height="32" rx="16" fill="#1f3043"/>
+  <circle cx="30" cy="1012" r="7" fill="none" stroke="#a8c7fa" stroke-width="2"/>
+  <circle cx="30" cy="1012" r="2.5" fill="#a8c7fa"/>
+
+  <!-- Header: title, search, close -->
+  <text x="96" y="68" font-size="24" font-weight="600" fill="#e8eaed">Settings</text>
+  <rect x="380" y="36" width="560" height="44" rx="22" fill="#1e2328" stroke="#39414d"/>
+  <circle cx="408" cy="56" r="7" fill="none" stroke="#bac1cb" stroke-width="2"/>
+  <line x1="413" y1="61" x2="418" y2="66" stroke="#bac1cb" stroke-width="2" stroke-linecap="round"/>
+  <text x="430" y="64" font-size="15" fill="#7d8590">Search settings</text>
+  <circle cx="1392" cy="58" r="24" fill="#2a3038"/>
+  <path d="M1385.5 51.5l13 13M1398.5 51.5l-13 13" stroke="#e8eaed" stroke-width="2" stroke-linecap="round"/>
+
+  <!-- Section list: Notemate is a new App category after Wallpaper -->
+  <rect x="80" y="110" width="270" height="926" rx="20" fill="#1e2328"/>
+  <text x="100" y="140" font-size="11" font-weight="600" fill="#7d8590" letter-spacing="0.8">APP</text>
+  <path d="M101 155l3 3-3 3" stroke="#bac1cb" stroke-width="1.5" fill="none" stroke-linecap="round"/>
+  <circle cx="122" cy="158" r="7" fill="none" stroke="#bac1cb" stroke-width="1.6"/>
+  <text x="138" y="166" font-size="14" fill="#e8eaed">Appearance</text>
+  <path d="M101 189l3 3-3 3" stroke="#bac1cb" stroke-width="1.5" fill="none" stroke-linecap="round"/>
+  <rect x="115" y="185" width="14" height="14" rx="3" fill="none" stroke="#bac1cb" stroke-width="1.6"/>
+  <text x="138" y="200" font-size="14" fill="#e8eaed">Wallpaper</text>
+  <rect x="92" y="211" width="246" height="34" rx="17" fill="#1f3043"/>
+  <path d="M100 225l3 3 3-3" stroke="#a8c7fa" stroke-width="1.5" fill="none" stroke-linecap="round"/>
+  <!-- smiley icon -->
+  <g stroke="#a8c7fa" stroke-width="1.6" fill="none" stroke-linecap="round"><circle cx="122" cy="228" r="7"/><path d="M118.5 230.5q3.5 3 7 0"/></g><g fill="#a8c7fa"><circle cx="119.5" cy="226" r="1"/><circle cx="124.5" cy="226" r="1"/></g>
+  <text x="138" y="233" font-size="14" fill="#a8c7fa" font-weight="600">Notemate</text>
+  <text x="146" y="263" font-size="13.5" fill="#a8c7fa" font-weight="600">Picture</text>
+  <text x="146" y="288" font-size="13.5" fill="#bac1cb">Size and look</text>
+  <text x="146" y="313" font-size="13.5" fill="#bac1cb">Position</text>
+  <g stroke="#39414d" stroke-width="1" fill="none"><line x1="121.5" y1="241" x2="121.5" y2="308"/><line x1="121.5" y1="258" x2="136" y2="258"/><line x1="121.5" y1="283" x2="136" y2="283"/><line x1="121.5" y1="308" x2="136" y2="308"/></g>
+  <text x="100" y="350" font-size="11" font-weight="600" fill="#7d8590" letter-spacing="0.8">READING</text>
+  <path d="M101 365l3 3-3 3" stroke="#bac1cb" stroke-width="1.5" fill="none" stroke-linecap="round"/>
+  <circle cx="122" cy="368" r="7" fill="none" stroke="#bac1cb" stroke-width="1.6"/>
+  <text x="138" y="376" font-size="14" fill="#e8eaed">Reader</text>
+  <text x="100" y="413" font-size="11" font-weight="600" fill="#7d8590" letter-spacing="0.8">EDITING</text>
+  <path d="M101 428l3 3-3 3" stroke="#bac1cb" stroke-width="1.5" fill="none" stroke-linecap="round"/>
+  <circle cx="122" cy="431" r="7" fill="none" stroke="#bac1cb" stroke-width="1.6"/>
+  <text x="138" y="439" font-size="14" fill="#e8eaed">Editor</text>
+  <path d="M101 462l3 3-3 3" stroke="#bac1cb" stroke-width="1.5" fill="none" stroke-linecap="round"/>
+  <circle cx="122" cy="465" r="7" fill="none" stroke="#bac1cb" stroke-width="1.6"/>
+  <text x="138" y="473" font-size="14" fill="#e8eaed">Shortcuts</text>
+  <text x="100" y="510" font-size="11" font-weight="600" fill="#7d8590" letter-spacing="0.8">LIBRARY</text>
+  <path d="M101 525l3 3-3 3" stroke="#bac1cb" stroke-width="1.5" fill="none" stroke-linecap="round"/>
+  <circle cx="122" cy="528" r="7" fill="none" stroke="#bac1cb" stroke-width="1.6"/>
+  <text x="138" y="536" font-size="14" fill="#e8eaed">Import</text>
+  <path d="M101 559l3 3-3 3" stroke="#bac1cb" stroke-width="1.5" fill="none" stroke-linecap="round"/>
+  <circle cx="122" cy="562" r="7" fill="none" stroke="#bac1cb" stroke-width="1.6"/>
+  <text x="138" y="570" font-size="14" fill="#e8eaed">Storage</text>
+  <text x="100" y="607" font-size="11" font-weight="600" fill="#7d8590" letter-spacing="0.8">OTHER</text>
+  <path d="M101 622l3 3-3 3" stroke="#bac1cb" stroke-width="1.5" fill="none" stroke-linecap="round"/>
+  <circle cx="122" cy="625" r="7" fill="none" stroke="#bac1cb" stroke-width="1.6"/>
+  <text x="138" y="633" font-size="14" fill="#e8eaed">About</text>
+  <text x="215" y="1012" font-size="13.5" fill="#bac1cb" text-anchor="middle">Reset to defaults</text>
+
+  <!-- Page: category title like a chapter -->
+  <text x="390" y="132" font-size="26" font-weight="700" fill="#e8eaed">Notemate</text>
+  <text x="390" y="160" font-size="14" fill="#bac1cb">A small picture that keeps you company inside a notebook. Drag it to move it; drag its corner or scroll over it to resize.</text>
+
+  <!-- Section: Picture -->
+  <text x="390" y="204" font-size="20" font-weight="600" fill="#e8eaed">Picture</text>
+  <rect x="380" y="218" width="1020" height="104" rx="20" fill="#1e2328"/>
+  <rect x="404" y="252" width="18" height="16" rx="3" fill="none" stroke="#bac1cb" stroke-width="1.6"/>
+  <text x="440" y="258" font-size="17" fill="#e8eaed">Picture</text>
+  <text x="440" y="282" font-size="14" fill="#bac1cb">A GIF, an animated WebP, or a still PNG or JPEG. A copy is kept in the library,</text>
+  <text x="440" y="302" font-size="14" fill="#bac1cb">so the original can move. Removing the notemate deletes the copy.</text>
+  <!-- preview: checkerboard-free sunken box, playing frame, file name under it -->
+  <rect x="1046" y="232" width="76" height="76" rx="10" fill="#131618" stroke="#39414d"/>
+  <g transform="translate(1084 276)">
+    <ellipse cx="0" cy="12" rx="20" ry="14" fill="#fcc45a"/>
+    <circle cx="0" cy="-6" r="14" fill="#fcc45a"/>
+    <path d="M-13 -12l-3 -13 11 7zM13 -12l3 -13 -11 7z" fill="#fcc45a"/>
+    <circle cx="-5" cy="-7" r="2" fill="#1b1f24"/><circle cx="5" cy="-7" r="2" fill="#1b1f24"/>
+    <path d="M-3 -1q3 3 6 0" stroke="#1b1f24" stroke-width="1.4" fill="none"/>
+  </g>
+  <text x="1084" y="320" font-size="11" fill="#7d8590" text-anchor="middle">cat.gif · 24 frames</text>
+  <rect x="1146" y="238" width="100" height="32" rx="10" fill="#2a3038"/><text x="1196" y="259" font-size="14" fill="#e8eaed" text-anchor="middle">Choose...</text>
+  <rect x="1260" y="238" width="100" height="32" rx="10" fill="#2a3038"/><text x="1310" y="259" font-size="14" fill="#e8eaed" text-anchor="middle">Remove</text>
+
+  <rect x="380" y="326" width="1020" height="72" rx="20" fill="#1e2328"/>
+  <g stroke="#bac1cb" stroke-width="1.6" fill="none"><path d="M402 362q10 -10 20 0q-10 10 -20 0z"/><circle cx="412" cy="362" r="3"/></g>
+  <text x="440" y="358" font-size="17" fill="#e8eaed">Show the notemate</text>
+  <text x="440" y="382" font-size="14" fill="#bac1cb">Inside a notebook only. Ctrl+Shift+P shows or hides it there too.</text>
+  <rect x="1320" y="350" width="48" height="26" rx="13" fill="#a8c7fa"/><circle cx="1355" cy="363" r="9" fill="#102642"/>
+
+  <!-- Section: Size and look -->
+  <text x="390" y="444" font-size="20" font-weight="600" fill="#e8eaed">Size and look</text>
+  <rect x="380" y="458" width="1020" height="72" rx="20" fill="#1e2328"/>
+  <g stroke="#bac1cb" stroke-width="1.6" fill="none" stroke-linecap="round"><path d="M404 500l14-14M410 486h8v8M404 492v8h8"/></g>
+  <text x="440" y="490" font-size="17" fill="#e8eaed">Size</text>
+  <text x="440" y="514" font-size="14" fill="#bac1cb">Its longer side, from 48 to 480 px. Keeps the picture's shape.</text>
+  <line x1="1110" y1="494" x2="1320" y2="494" stroke="#39414d" stroke-width="4" stroke-linecap="round"/>
+  <line x1="1110" y1="494" x2="1180" y2="494" stroke="#a8c7fa" stroke-width="4" stroke-linecap="round"/>
+  <circle cx="1180" cy="494" r="9" fill="#a8c7fa"/>
+  <text x="1376" y="499" font-size="14" fill="#e8eaed" text-anchor="end">160 px</text>
+
+  <rect x="380" y="534" width="1020" height="72" rx="20" fill="#1e2328"/>
+  <path d="M412 556q-9 11 -9 17a9 9 0 0 0 18 0q0 -6 -9 -17z" stroke="#bac1cb" stroke-width="1.6" fill="none"/>
+  <text x="440" y="566" font-size="17" fill="#e8eaed">Opacity</text>
+  <text x="440" y="590" font-size="14" fill="#bac1cb">Lower lets the notes show through it.</text>
+  <line x1="1110" y1="570" x2="1320" y2="570" stroke="#39414d" stroke-width="4" stroke-linecap="round"/>
+  <line x1="1110" y1="570" x2="1320" y2="570" stroke="#a8c7fa" stroke-width="4" stroke-linecap="round"/>
+  <circle cx="1320" cy="570" r="9" fill="#a8c7fa"/>
+  <text x="1376" y="575" font-size="14" fill="#e8eaed" text-anchor="end">100%</text>
+
+  <rect x="380" y="610" width="1020" height="72" rx="20" fill="#1e2328"/>
+  <path d="M406 632l0 20 5-5 4 8 3-1.5-4-8h7z" stroke="#bac1cb" stroke-width="1.6" fill="none" stroke-linejoin="round"/>
+  <text x="440" y="642" font-size="17" fill="#e8eaed">Click-through</text>
+  <text x="440" y="666" font-size="14" fill="#bac1cb">The notemate ignores the mouse, so clicks reach the notes under it. Move and size it here instead.</text>
+  <rect x="1320" y="633" width="48" height="26" rx="13" fill="#2a3038" stroke="#39414d"/><circle cx="1333" cy="646" r="9" fill="#bac1cb"/>
+
+  <!-- Section: Position -->
+  <text x="390" y="728" font-size="20" font-weight="600" fill="#e8eaed">Position</text>
+  <rect x="380" y="742" width="1020" height="84" rx="20" fill="#1e2328"/>
+  <rect x="404" y="776" width="18" height="14" rx="2" fill="none" stroke="#bac1cb" stroke-width="1.6"/><rect x="415" y="784" width="5" height="4" fill="#bac1cb"/>
+  <text x="440" y="778" font-size="17" fill="#e8eaed">Placement</text>
+  <text x="440" y="802" font-size="14" fill="#bac1cb">Start it in a corner of the notebook screen; drag it anywhere from there. Arrow keys pick a corner.</text>
+  <!-- four-corner picker: a mini screen with corner buttons, no centre (it would cover the text) -->
+  <rect x="1250" y="752" width="118" height="64" rx="8" fill="#131618" stroke="#39414d"/>
+  <rect x="1256" y="758" width="22" height="16" rx="4" fill="#2a3038"/>
+  <rect x="1340" y="758" width="22" height="16" rx="4" fill="#2a3038"/>
+  <rect x="1256" y="794" width="22" height="16" rx="4" fill="#2a3038"/>
+  <rect x="1340" y="794" width="22" height="16" rx="4" fill="#1f3043" stroke="#a8c7fa" stroke-width="2"/>
+  <text x="1236" y="789" font-size="13" fill="#bac1cb" text-anchor="end">Bottom right</text>
+
+  <rect x="380" y="830" width="1020" height="72" rx="20" fill="#1e2328"/>
+  <path d="M404 866a9 9 0 1 0 3 -7M404 853v6h6" stroke="#bac1cb" stroke-width="1.6" fill="none" stroke-linecap="round"/>
+  <text x="440" y="862" font-size="17" fill="#e8eaed">Reset position</text>
+  <text x="440" y="886" font-size="14" fill="#bac1cb">Back to the bottom-right corner at 160 px, wherever it was dragged.</text>
+  <rect x="1276" y="850" width="100" height="32" rx="10" fill="#2a3038"/><text x="1326" y="871" font-size="14" fill="#e8eaed" text-anchor="middle">Reset</text>
+
+  <!-- Inset 1: on a notebook screen, hovered, with the corner handle -->
+  <text x="380" y="940" font-size="12" font-weight="600" fill="#7d8590" letter-spacing="0.8">IN A NOTEBOOK (HOVER)</text>
+  <rect x="380" y="950" width="300" height="96" rx="10" fill="#131618" stroke="#39414d"/>
+  <rect x="388" y="958" width="70" height="80" rx="6" fill="#1e2328"/>
+  <rect x="466" y="964" width="150" height="8" rx="4" fill="#2a3038"/>
+  <rect x="466" y="980" width="120" height="8" rx="4" fill="#2a3038"/>
+  <rect x="466" y="996" width="140" height="8" rx="4" fill="#2a3038"/>
+  <g transform="translate(642 1016) scale(0.62)">
+    <ellipse cx="0" cy="12" rx="20" ry="14" fill="#fcc45a"/>
+    <circle cx="0" cy="-6" r="14" fill="#fcc45a"/>
+    <path d="M-13 -12l-3 -13 11 7zM13 -12l3 -13 -11 7z" fill="#fcc45a"/>
+    <circle cx="-5" cy="-7" r="2" fill="#1b1f24"/><circle cx="5" cy="-7" r="2" fill="#1b1f24"/>
+  </g>
+  <rect x="624" y="992" width="38" height="44" fill="none" stroke="#a8c7fa" stroke-width="1" stroke-dasharray="3 2"/>
+  <path d="M656 1036h6v-6" stroke="#a8c7fa" stroke-width="2.4" fill="none" stroke-linecap="round"/>
+
+  <!-- Inset 2: unreadable file -->
+  <text x="700" y="940" font-size="12" font-weight="600" fill="#7d8590" letter-spacing="0.8">A FILE THAT CANNOT BE READ</text>
+  <rect x="700" y="950" width="700" height="64" rx="16" fill="#1e2328"/>
+  <text x="724" y="976" font-size="15" fill="#e8eaed">Picture</text>
+  <text x="724" y="999" font-size="13.5" fill="#f87171">"clip.mp4" can't be shown. Choose a GIF, WebP, PNG or JPEG. Videos aren't supported.</text>
+  <rect x="1290" y="966" width="92" height="30" rx="10" fill="#2a3038"/><text x="1336" y="986" font-size="13.5" fill="#e8eaed" text-anchor="middle">Choose...</text>
+
+  <!-- Notes for the builder -->
+  <text x="700" y="1034" font-size="12.5" fill="#7fd1ae">No notemate: the preview is an empty box, Remove is hidden, and the other rows are greyed out.</text>
+  <text x="700" y="1052" font-size="12.5" fill="#7fd1ae">Drag or wheel on it: Size follows, no corner lit. Animations Off: first frame only.</text>
+</svg>

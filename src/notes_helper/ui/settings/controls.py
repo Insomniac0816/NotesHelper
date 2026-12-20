@@ -274,24 +274,35 @@ class PercentField(QWidget):
 
     changed = Signal(int)
 
-    def __init__(self, top: int, name: str = "", parent: QWidget | None = None) -> None:
+    def __init__(
+        self,
+        top: int,
+        name: str = "",
+        parent: QWidget | None = None,
+        *,
+        bottom: int = 0,
+        suffix: str = "%",
+    ) -> None:
+        """``bottom`` and ``suffix`` serve other ranges and units (the notemate's size in
+        pixels, task 8.20)."""
         super().__init__(parent)
         self.setObjectName("percentField")
         self.slider = QSlider(Qt.Orientation.Horizontal)
         self.slider.setObjectName("wallpaperSlider")
-        self.slider.setRange(0, top)
+        self.slider.setRange(bottom, top)
         self.slider.setSingleStep(1)
         self.slider.setPageStep(10)
         self.slider.setFixedWidth(180)
         self.slider.setAccessibleName(name)
         self.field = QSpinBox()
         self.field.setObjectName("percentInput")
-        self.field.setRange(0, top)
-        self.field.setSuffix("%")
+        self.field.setRange(bottom, top)
+        self.field.setSuffix(suffix)
         self.field.setButtonSymbols(QAbstractSpinBox.ButtonSymbols.NoButtons)
         self.field.setAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
         self.field.setFixedWidth(68)
-        self.field.setAccessibleName(f"{name}, percent" if name else "Percent")
+        unit = "percent" if suffix == "%" else suffix.strip()
+        self.field.setAccessibleName(f"{name}, {unit}" if name else unit.capitalize())
         self.field.setKeyboardTracking(False)  # typing "45" is one change, not "4" then "45"
         row = QHBoxLayout(self)
         row.setContentsMargins(0, 0, 0, 0)

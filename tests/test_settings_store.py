@@ -133,6 +133,14 @@ def test_reset_restores_every_setting(tmp_path: Path) -> None:
         store.HOME_ROTATION: store.Rotation.SLIDESHOW,
         store.HOME_SET: "a.png|b.png",
         store.HOME_SPEED: 300,
+        # Task 8.20: the notemate
+        store.NOTEMATE_FILE: "abc.gif",
+        store.NOTEMATE_SHOWN: False,
+        store.NOTEMATE_SIZE: 300,
+        store.NOTEMATE_OPACITY: 50,
+        store.NOTEMATE_CLICK_THROUGH: True,
+        store.NOTEMATE_X: 0.25,
+        store.NOTEMATE_Y: 0.0,
     }
     for setting, value in changed.items():
         prefs.set(setting, value)

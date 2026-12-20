@@ -13,6 +13,7 @@ from dataclasses import dataclass
 from enum import StrEnum
 from typing import Any, Final
 
+from notes_helper.core import notemate
 from notes_helper.core.customise import DEFAULT_OPACITY as DEFAULT_TINT
 from notes_helper.core.customise import MAX_OPACITY, MIN_OPACITY, Slot, is_colour
 from notes_helper.core.theme_styles import AccentName, StyleName, is_style_name
@@ -398,6 +399,31 @@ def join_set(names: Iterable[str]) -> str:
     return SET_SEPARATOR.join(dict.fromkeys(name for name in names if name))
 
 
+# Notemate (task 8.20): one picture over the notebook screen for the whole app. The file
+# is the name of the app's copy in ``notemate/`` ("" for none); the place is a fraction of
+# the room it can move in (``core.notemate``), so (1, 1) is the bottom-right corner.
+NOTEMATE_FILE: Final = Setting("notemate/file", "", _text)
+NOTEMATE_SHOWN: Final = Setting("notemate/shown", True, _bool)
+NOTEMATE_SIZE: Final = Setting(
+    "notemate/size", notemate.DEFAULT_SIZE, IntIn(notemate.MIN_SIZE, notemate.MAX_SIZE)
+)
+NOTEMATE_OPACITY: Final = Setting(
+    "notemate/opacity", notemate.DEFAULT_OPACITY, IntIn(notemate.MIN_OPACITY, 100)
+)
+NOTEMATE_CLICK_THROUGH: Final = Setting("notemate/click_through", False, _bool)
+NOTEMATE_X: Final = Setting("notemate/x", notemate.DEFAULT_FRACTION[0], FloatIn(0.0, 1.0))
+NOTEMATE_Y: Final = Setting("notemate/y", notemate.DEFAULT_FRACTION[1], FloatIn(0.0, 1.0))
+NOTEMATE_SETTINGS: Final[tuple[Setting[Any], ...]] = (
+    NOTEMATE_FILE,
+    NOTEMATE_SHOWN,
+    NOTEMATE_SIZE,
+    NOTEMATE_OPACITY,
+    NOTEMATE_CLICK_THROUGH,
+    NOTEMATE_X,
+    NOTEMATE_Y,
+)
+NOTEMATE_PREFIX: Final = "notemate/"
+
 # Which removal reasons of the import (``importer.items.RemovedReason``) each cleanup
 # toggle covers. A toggle that is off keeps those items in the note.
 CLEANUP: Final[tuple[tuple[Setting[bool], tuple[str, ...]], ...]] = (
@@ -452,6 +478,7 @@ ALL_SETTINGS: Final[tuple[Setting[Any], ...]] = (
     HOME_ROTATION,
     HOME_SET,
     HOME_SPEED,
+    *NOTEMATE_SETTINGS,
 )
 
 SHORTCUT_PREFIX: Final = "shortcuts/"

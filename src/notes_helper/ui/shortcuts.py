@@ -14,6 +14,9 @@ only, and the PDF pane handles its own paging and zoom keys while it has the foc
 
 Task 8.2 added Crop (Ctrl+Shift+R), which starts or leaves the PDF pane's crop mode.
 
+Task 8.20 added Notemate (Ctrl+Shift+P, P for picture), which shows or hides the notemate
+inside a notebook.
+
 Task 6.8 added Previous note and Next note (Ctrl+PgUp, Ctrl+PgDown).
 
 Task 6.4 added Bold, Italic, Code and Formula (Ctrl+B, Ctrl+I, Ctrl+Shift+C, Ctrl+Shift+E).
@@ -289,6 +292,13 @@ SHORTCUTS: Final[tuple[Shortcut, ...]] = (
         "Outline",
         "Show the note's chapters and headings in the sidebar and go to them; again to hide them.",
         ("Ctrl+Shift+O",),
+    ),
+    Shortcut(
+        "notemate",
+        Group.READING,
+        "Show or hide the notemate",
+        "Inside a notebook: show or hide the notemate picture (Settings > Notemate).",
+        ("Ctrl+Shift+P",),
     ),
     Shortcut(
         "edit",

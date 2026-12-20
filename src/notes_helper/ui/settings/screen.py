@@ -27,6 +27,10 @@ runs in ``BackupManager``'s worker.
 
 The header has a close button at the top right (task 5.11, ``docs/design/Settings — Close
 button.svg``). It, and Esc, ask the window to go back to where Settings was opened from.
+
+Notemate (task 8.20, ``docs/design/Settings — Notemate.svg``): the picture over the
+notebook screen. Choose... copies it into the library (``NotemateFiles``), Remove deletes
+the copy; a file that cannot be one gets its reason under Picture, in the danger colour.
 """
 
 from __future__ import annotations
@@ -65,6 +69,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from notes_helper.core import notemate
 from notes_helper.core.search import count_text
 from notes_helper.core.theme_import import FILE_FILTER as THEME_FILTER
 from notes_helper.core.theme_import import ThemeFileError, slug
@@ -88,6 +93,10 @@ from notes_helper.ui.help.guide_notebook import guide_id
 from notes_helper.ui.help.menu import SHOW_TIPS_TEXT
 from notes_helper.ui.help.tips import ALL_TIPS_ON_TEXT, tips_again_text
 from notes_helper.ui.note_font import PREVIEW_TEXT, installed_families, resolve_family
+from notes_helper.ui.notemate.controls import CornerPicker, NotematePreview
+from notes_helper.ui.notemate.files import FILE_FILTER as NOTEMATE_FILTER
+from notes_helper.ui.notemate.files import NotemateFileError, NotemateFiles
+from notes_helper.ui.notemate.view import BROKEN_TEXT as NOTEMATE_BROKEN_TEXT
 from notes_helper.ui.overlay import (
     ConfirmPopup,
     MessagePopup,
@@ -233,6 +242,7 @@ APPEARANCE: Final = "appearance"  # the category the brush on Home opens (task 7
 CATEGORIES: Final = (
     (APPEARANCE, "App", "monitor", "Appearance"),
     ("wallpaper", "App", "image", "Wallpaper"),
+    ("notemate", "App", "smile", "Notemate"),  # task 8.20
     ("reader", "Reading", "book", "Reader"),
     ("editor", "Editing", "edit", "Editor"),
     ("shortcuts", "Editing", "keyboard", "Shortcuts"),
@@ -241,6 +251,34 @@ CATEGORIES: Final = (
     ("about", "Other", "info", "About"),
 )
 
+
+# Notemate (task 8.20)
+NOTEMATE_INTRO: Final = (
+    "A small picture that keeps you company inside a notebook. Drag it to move it; drag "
+    "its corner or scroll over it to resize."
+)
+NOTEMATE_PICTURE_TEXT: Final = (
+    "A GIF, an animated WebP, or a still PNG or JPEG. A copy is kept in the library, so the "
+    "original can move. Removing the notemate deletes the copy."
+)
+NOTEMATE_SHOW_TEXT: Final = "Inside a notebook only. {keys} shows or hides it there too."
+NOTEMATE_SIZE_TEXT: Final = (
+    f"Its longer side, from {notemate.MIN_SIZE} to {notemate.MAX_SIZE} px. Keeps the "
+    "picture's shape."
+)
+NOTEMATE_OPACITY_TEXT: Final = "Lower lets the notes show through it."
+NOTEMATE_CLICK_TEXT: Final = (
+    "The notemate ignores the mouse, so clicks reach the notes under it. Move and size it "
+    "here instead."
+)
+NOTEMATE_PLACEMENT_TEXT: Final = (
+    "Start it in a corner of the notebook screen; drag it anywhere from there. Arrow keys "
+    "pick a corner."
+)
+NOTEMATE_RESET_TEXT: Final = (
+    f"Back to the bottom-right corner at {notemate.DEFAULT_SIZE} px, wherever it was dragged."
+)
+NOTEMATE_CHOOSE_TITLE: Final = "Choose a notemate picture"
 
 TIPS_ROW_TEXT: Final = "Tips show once each. Show them all again, once more."
 HISTORY_KEPT_TEXT: Final = "The versions of every note, together."
@@ -318,6 +356,9 @@ class SettingsScreen(QWidget):
         self._repo = repo
         self._wallpapers = wallpapers or WallpaperGallery(library_dir)
         self._themes = ThemeStore(library_dir)  # imported styles (task 7.19)
+        self.notemate_files = NotemateFiles(library_dir)  # task 8.20
+        self._notemate_error = ""  # why the last file chosen could not be one
+        self._notemate_rows: list[SettingRow] = []  # greyed out with no notemate
         self._refreshers: list[Callable[[], None]] = []
         self._combo_refreshers: dict[str, Callable[[], None]] = {}
         self._rows: list[SettingRow] = []
@@ -406,6 +447,7 @@ class SettingsScreen(QWidget):
         self._builders: dict[str, Callable[[QVBoxLayout], None]] = {
             "appearance": self._build_appearance,
             "wallpaper": self._build_wallpaper,
+            "notemate": self._build_notemate,
             "reader": self._build_reader,
             "editor": self._build_editor,
             "shortcuts": self._build_shortcuts,
@@ -1168,6 +1210,143 @@ class SettingsScreen(QWidget):
         popup.rejected.connect(self._drop_removed_pictures)
         show_popup(self, popup)
         return popup
+
+    # Notemate (task 8.20)
+
+    def _build_notemate(self, layout: QVBoxLayout) -> None:
+        intro = QLabel(NOTEMATE_INTRO)
+        intro.setObjectName("pageIntro")
+        intro.setWordWrap(True)
+        layout.addWidget(intro)
+        picture = self._section(layout, "Picture")
+        self.notemate_preview = NotematePreview()
+        self.notemate_choose = QPushButton("Choose...")
+        self.notemate_choose.setObjectName("chooseNotemate")
+        self.notemate_choose.setAccessibleName("Choose the notemate picture")
+        self.notemate_choose.clicked.connect(self.choose_notemate)
+        self.notemate_remove = QPushButton("Remove")
+        self.notemate_remove.setObjectName("removeNotemate")
+        self.notemate_remove.setAccessibleName("Remove the notemate")
+        self.notemate_remove.clicked.connect(self.remove_notemate)
+        holder = QWidget()
+        holder.setObjectName("notemateControl")
+        row = QHBoxLayout(holder)
+        row.setContentsMargins(0, 0, 0, 0)
+        row.setSpacing(14)
+        row.addWidget(self.notemate_preview)
+        row.addWidget(self.notemate_choose, 0, Qt.AlignmentFlag.AlignVCenter)
+        row.addWidget(self.notemate_remove, 0, Qt.AlignmentFlag.AlignVCenter)
+        self.notemate_picture_row = self._row(
+            picture, "image", "Picture", NOTEMATE_PICTURE_TEXT, holder
+        )
+        self._extra_search[self.notemate_picture_row] = "gif webp animated mascot companion"
+        self.notemate_show_row = self._row(
+            picture,
+            "eye",
+            "Show the notemate",
+            NOTEMATE_SHOW_TEXT.format(keys=shortcuts.tip_keys("notemate")),
+            self._toggle(store.NOTEMATE_SHOWN, "Show the notemate"),
+        )
+        look = self._section(layout, "Size and look")
+        size = PercentField(
+            notemate.MAX_SIZE, "Notemate size", bottom=notemate.MIN_SIZE, suffix=" px"
+        )
+        size.changed.connect(lambda number: self._prefs.set(store.NOTEMATE_SIZE, number))
+        self._refreshers.append(lambda: size.set_value(self._prefs.get(store.NOTEMATE_SIZE)))
+        self.controls[store.NOTEMATE_SIZE.key] = size
+        opacity = PercentField(100, "Notemate opacity", bottom=notemate.MIN_OPACITY)
+        opacity.changed.connect(lambda number: self._prefs.set(store.NOTEMATE_OPACITY, number))
+        self._refreshers.append(lambda: opacity.set_value(self._prefs.get(store.NOTEMATE_OPACITY)))
+        self.controls[store.NOTEMATE_OPACITY.key] = opacity
+        self._notemate_rows = [
+            self.notemate_show_row,
+            self._row(look, "resize", "Size", NOTEMATE_SIZE_TEXT, size),
+            self._row(look, "droplet", "Opacity", NOTEMATE_OPACITY_TEXT, opacity),
+            self._row(
+                look,
+                "pointer",
+                "Click-through",
+                NOTEMATE_CLICK_TEXT,
+                self._toggle(store.NOTEMATE_CLICK_THROUGH, "Click-through"),
+            ),
+        ]
+        position = self._section(layout, "Position")
+        self.corner_picker = CornerPicker()
+        self.corner_picker.picked.connect(
+            lambda corner: self._prefs.set_notemate_place(notemate.CORNER_FRACTIONS[corner])
+        )
+        self.notemate_reset = QPushButton("Reset")
+        self.notemate_reset.setObjectName("resetNotemate")
+        self.notemate_reset.setAccessibleName("Reset the notemate's position")
+        self.notemate_reset.clicked.connect(self.reset_notemate_place)
+        self._notemate_rows += [
+            self._row(position, "corner", "Placement", NOTEMATE_PLACEMENT_TEXT, self.corner_picker),
+            self._row(
+                position, "reset", "Reset position", NOTEMATE_RESET_TEXT, self.notemate_reset
+            ),
+        ]
+        self._refreshers.append(self._show_notemate)
+
+    def _show_notemate(self) -> None:
+        """The Picture row, the preview, and the other rows greyed out with no notemate."""
+        prefs = self._prefs
+        file = prefs.get(store.NOTEMATE_FILE)
+        ok = self.notemate_preview.set_path(self.notemate_files.path(file) if file else None)
+        self.notemate_choose.setText("Change..." if file else "Choose...")
+        self.notemate_remove.setVisible(bool(file))
+        for row in self._notemate_rows:
+            row.setEnabled(bool(file) and ok)
+        self.corner_picker.set_corner(notemate.corner_of(prefs.notemate_place()))
+        problem = self._notemate_error or ("" if ok else NOTEMATE_BROKEN_TEXT)
+        self._set_description(
+            self.notemate_picture_row, problem or NOTEMATE_PICTURE_TEXT, warning=bool(problem)
+        )
+        self._set_description(
+            self.notemate_show_row,
+            NOTEMATE_SHOW_TEXT.format(keys=shortcuts.tip_keys("notemate")),
+        )
+
+    @Slot()
+    def choose_notemate(self) -> bool:
+        """Ask for a picture and make it the notemate, shown. False if cancelled or it
+        cannot be one: then its reason shows under Picture and nothing else changes."""
+        chosen = self._ask_notemate_file(str(Path.home()))
+        self.notemate_choose.setFocus(Qt.FocusReason.OtherFocusReason)
+        if not chosen:
+            return False
+        try:
+            name = self.notemate_files.choose(Path(chosen))
+        except NotemateFileError as error:
+            self._notemate_error = str(error)
+            self._show_notemate()
+            return False
+        self._notemate_error = ""
+        self._prefs.set(store.NOTEMATE_SHOWN, True)
+        self._prefs.set(store.NOTEMATE_FILE, name)
+        self._show_notemate()
+        self.notemate_files.prune(name)  # the old copy, now the preview has let go of it
+        return True
+
+    def _ask_notemate_file(self, start: str) -> str:
+        path, _filter = QFileDialog.getOpenFileName(
+            self, NOTEMATE_CHOOSE_TITLE, start, NOTEMATE_FILTER
+        )
+        return path
+
+    @Slot()
+    def remove_notemate(self) -> None:
+        """No notemate any more: its copy is deleted."""
+        self._notemate_error = ""
+        self.notemate_preview.set_path(None)  # lets go of the file before it is deleted
+        self._prefs.set(store.NOTEMATE_FILE, "")  # the notebook screen lets go of it too
+        self.notemate_files.remove()
+        self._show_notemate()
+        self.notemate_choose.setFocus(Qt.FocusReason.OtherFocusReason)  # Remove is hidden
+
+    @Slot()
+    def reset_notemate_place(self) -> None:
+        self._prefs.set_notemate_place(notemate.DEFAULT_FRACTION)
+        self._prefs.set(store.NOTEMATE_SIZE, notemate.DEFAULT_SIZE)
 
     def _build_reader(self, layout: QVBoxLayout) -> None:
         text = self._section(layout, "Text")

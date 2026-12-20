@@ -60,6 +60,15 @@ from notes_helper.core.settings_defs import (
     MAX_TEXT_SIZE,
     MIN_TEXT_SIZE,
     NOTE_FONT,
+    NOTEMATE_CLICK_THROUGH,
+    NOTEMATE_FILE,
+    NOTEMATE_OPACITY,
+    NOTEMATE_PREFIX,
+    NOTEMATE_SETTINGS,
+    NOTEMATE_SHOWN,
+    NOTEMATE_SIZE,
+    NOTEMATE_X,
+    NOTEMATE_Y,
     OPEN_AT,
     OUTLINE_DEPTH,
     PAGE_TAGS,
@@ -328,6 +337,14 @@ class AppSettings(QObject):
     def set_home_set(self, names: Iterable[str]) -> None:
         self.set(HOME_SET, join_set(names))
 
+    def notemate_place(self) -> tuple[float, float]:
+        """Where the notemate sits: a fraction of the room it can move in (task 8.20)."""
+        return (self.get(NOTEMATE_X), self.get(NOTEMATE_Y))
+
+    def set_notemate_place(self, fraction: tuple[float, float]) -> None:
+        self.set(NOTEMATE_X, min(max(float(fraction[0]), 0.0), 1.0))
+        self.set(NOTEMATE_Y, min(max(float(fraction[1]), 0.0), 1.0))
+
     def removed_kept(self) -> frozenset[str]:
         """The import's removal reasons whose cleanup toggle is off: those items stay in
         the note (still flagged, so they can be removed again on the review screen)."""
@@ -387,6 +404,15 @@ __all__ = [
     "MAX_DIM",
     "MAX_TEXT_SIZE",
     "MIN_TEXT_SIZE",
+    "NOTEMATE_CLICK_THROUGH",
+    "NOTEMATE_FILE",
+    "NOTEMATE_OPACITY",
+    "NOTEMATE_PREFIX",
+    "NOTEMATE_SETTINGS",
+    "NOTEMATE_SHOWN",
+    "NOTEMATE_SIZE",
+    "NOTEMATE_X",
+    "NOTEMATE_Y",
     "NOTE_FONT",
     "OPEN_AT",
     "OUTLINE_DEPTH",

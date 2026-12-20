@@ -44,8 +44,8 @@ from notes_helper.core.theme_tokens import DARK
 from notes_helper.db import connect
 from notes_helper.db.backup import (
     DATABASE,
-    FORMAT_VERSION,
     MANIFEST,
+    THEMES_FORMAT,
     Manifest,
     apply_pending_restore,
     create_backup,
@@ -492,7 +492,7 @@ def test_backup_and_restore_bring_imported_styles_back(tmp_path: Path) -> None:
     with zipfile.ZipFile(made) as archive:
         assert f"themes/{style.name}.json" in archive.namelist()
         manifest = Manifest.from_json(archive.read(MANIFEST).decode())
-    assert manifest.format == FORMAT_VERSION  # an app without themes says it is too new
+    assert manifest.format == THEMES_FORMAT  # an app without themes says it is too new
     fresh = tmp_path / "fresh"
     fresh.mkdir()
     connect(fresh / DATABASE).close()
