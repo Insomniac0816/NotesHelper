@@ -39,7 +39,7 @@ from notes_helper.core.versions import NoteVersion, Retention, format_time, vers
 
 _NOW: Final = "strftime('%Y-%m-%dT%H:%M:%SZ', 'now')"
 _NOTEBOOK_COLUMNS: Final = (  # Notebook
-    "id, name, cover, created_at, updated_at, cover_x, cover_y, card_colour"
+    "id, name, cover, created_at, updated_at, cover_x, cover_y, card_colour, pinned_at"
 )
 _DEFAULT_STYLE: Final = Style()
 _VERSION_COLUMNS: Final = (
@@ -188,6 +188,14 @@ class Repository:
         self._update("notebooks", notebook_id, changes, touch=True)
         return self._require_notebook(notebook_id)
 
+    def set_pinned(self, notebook_id: int, pinned: bool) -> Notebook:
+        """Bookmark the notebook, or remove its bookmark (task 8.14). Leaves ``updated_at``
+        alone, so it does not move in the Last changed sort."""
+        self._require_notebook(notebook_id)
+        value = _NOW if pinned else "NULL"
+        self._conn.execute(f"UPDATE notebooks SET pinned_at = {value} WHERE id = ?", (notebook_id,))
+        return self._require_notebook(notebook_id)
+
     def delete_notebook(self, notebook_id: int) -> None:
         """Delete the notebook with all its notes and their nodes. Their files are not
         touched: see ``notes_helper.db.files.delete_notebook()``."""
@@ -198,7 +206,7 @@ class Repository:
         id. ``last_changed`` is the latest ``updated_at`` of the notebook and its notes."""
         rows = self._conn.execute(
             "SELECT b.id, b.name, b.cover, b.created_at, b.updated_at, b.cover_x, b.cover_y,"
-            " b.card_colour,"
+            " b.card_colour, b.pinned_at,"
             " (SELECT COUNT(*) FROM notes WHERE notebook_id = b.id),"
             " (SELECT COUNT(*) FROM nodes JOIN notes ON notes.id = nodes.note_id"
             "  WHERE notes.notebook_id = b.id AND nodes.type = 'image'),"
@@ -207,7 +215,7 @@ class Repository:
             " FROM notebooks AS b ORDER BY b.id"
         )
         return [
-            NotebookSummary(Notebook(*row[:8]), notes=row[8], figures=row[9], last_changed=row[10])
+            NotebookSummary(Notebook(*row[:9]), notes=row[9], figures=row[10], last_changed=row[11])
             for row in rows
         ]
 

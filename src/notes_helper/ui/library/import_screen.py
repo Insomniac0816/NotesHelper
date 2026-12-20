@@ -421,7 +421,8 @@ class ImportScreen(QWidget):
         self.notebook_combo.blockSignals(True)
         self.notebook_combo.clear()
         hidden = guide_id(self._repo, self._prefs)  # the Getting started sandbox
-        for notebook in self._repo.list_notebooks():
+        # Bookmarked notebooks first (task 8.14), each group in id order.
+        for notebook in sorted(self._repo.list_notebooks(), key=lambda n: not n.pinned):
             if notebook.id != hidden:
                 self.notebook_combo.addItem(notebook.name, notebook.id)
         self.notebook_combo.addItem(NEW_NOTEBOOK_LABEL, None)

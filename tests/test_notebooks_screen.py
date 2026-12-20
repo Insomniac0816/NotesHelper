@@ -610,3 +610,55 @@ def test_cancel_keeps_the_position_and_a_new_picture_starts_centred(
     assert popup.cover_focus == (0.5, 0.5)  # picking again starts centred too
     popup.pick(None)
     assert popup.position_panel.isHidden() and popup.cover_focus == (0.5, 0.5)
+
+
+def _ids(library: Library) -> list[int]:
+    return [card.notebook_id for card in library.screen.cards()]
+
+
+def test_bookmark_toggle_by_click_and_keys(qtbot: QtBot, library: Library) -> None:
+    """Task 8.14: the corner toggle bookmarks and unbookmarks; bookmarked cards come first;
+    the focus follows the card; "last changed" stays."""
+    old = library.repo.create_notebook("Old")
+    new = library.repo.create_notebook("New")
+    library.screen.set_sort(NotebookSort.NAME)
+    library.screen.reload()
+    assert _ids(library) == [new.id, old.id]
+    before = library.repo.get_notebook(old.id)
+    card = library.screen.card(old.id)
+    assert card is not None
+    button = card.bookmark_button
+    assert button.isVisibleTo(card) and button.toolTip() == "Bookmark"
+    corner = button.mapTo(card.cover, QPoint(button.width(), 0))
+    assert corner.y() < 20 and card.cover.width() - corner.x() < 20  # top-right
+
+    QTest.mouseClick(button, Qt.MouseButton.LeftButton)
+    assert _ids(library) == [old.id, new.id]
+    after = library.repo.get_notebook(old.id)
+    assert after is not None and before is not None
+    assert after.pinned and after.updated_at == before.updated_at
+    card = library.screen.card(old.id)
+    assert card is not None and card.bookmark_button.toolTip() == "Remove bookmark"
+    assert QApplication.focusWidget() is card
+
+    QTest.keyClick(card, Qt.Key.Key_Tab)  # the card, then its bookmark toggle
+    assert QApplication.focusWidget() is card.bookmark_button
+    QTest.keyClick(card.bookmark_button, Qt.Key.Key_Space)
+    assert _ids(library) == [new.id, old.id]
+    gone = library.repo.get_notebook(old.id)
+    assert gone is not None and not gone.pinned
+    assert QApplication.focusWidget() is library.screen.card(old.id)
+
+
+def test_bookmark_survives_restart_and_is_not_duplicated(qtbot: QtBot, library: Library) -> None:
+    book = library.repo.create_notebook("Computer")
+    library.screen.reload()
+    library.screen.toggle_bookmark(book.id)
+    card = library.screen.card(book.id)
+    assert card is not None
+    card.action_chosen.emit(DUPLICATE, book.id)
+    [copy] = [b for b in library.repo.list_notebooks() if b.id != book.id]
+    assert not copy.pinned
+    reopened = Repository(connect(library.folder / "library.db"))
+    got = reopened.get_notebook(book.id)
+    assert got is not None and got.pinned

@@ -30,7 +30,7 @@ Git history.
 - [ ] 8.11 Links between notes and backlinks.
 - [ ] 8.12 Notes side by side or in tabs.
 - [ ] 8.13 Callouts.
-- [ ] 8.14 Pin notebook.
+- [x] 8.14 Pin notebook.
 - [ ] 8.15 Notebook tags and filter.
 - [ ] 8.16 Link to PDF page.
 - [ ] 8.17 Layering test for db.

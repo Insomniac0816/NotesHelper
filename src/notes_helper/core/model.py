@@ -119,6 +119,12 @@ class Notebook:
     # Task 7.9: the card's own colour, ``#rrggbb``, tinting the card over the style;
     # None for the style's own.
     card_colour: str | None = None
+    # Task 8.14: when the student bookmarked it (ISO 8601, UTC); None if not bookmarked.
+    pinned_at: str | None = None
+
+    @property
+    def pinned(self) -> bool:
+        return self.pinned_at is not None
 
     @property
     def cover_focus(self) -> tuple[float, float]:

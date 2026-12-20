@@ -51,6 +51,7 @@ from notes_helper.ui.icon_motion import animate_icons
 from notes_helper.ui.library.cover_dialog import ChangeCoverPopup
 from notes_helper.ui.library.cover_gallery import CoverGallery
 from notes_helper.ui.library.notebook_card import (
+    BOOKMARK,
     CARD_MIN_WIDTH,
     CARD_SIZE,
     CHANGE_COVER,
@@ -382,7 +383,8 @@ class NotebooksScreen(QWidget):
             self._flow.addWidget(card)
             card.show()
             QWidget.setTabOrder(previous, card)
-            QWidget.setTabOrder(card, card.menu_button)
+            QWidget.setTabOrder(card, card.bookmark_button)
+            QWidget.setTabOrder(card.bookmark_button, card.menu_button)
             previous = card.menu_button
         self._flow.place_now()
         no_match = bool(self._summaries) and not shown
@@ -446,6 +448,8 @@ class NotebooksScreen(QWidget):
             self.change_cover(notebook_id)
         elif action == COLOUR:
             self.choose_colour(notebook_id)
+        elif action == BOOKMARK:
+            self.toggle_bookmark(notebook_id)
         elif action == DUPLICATE:
             self.duplicate(notebook_id)
         elif action == DELETE:
@@ -529,6 +533,15 @@ class NotebooksScreen(QWidget):
         if self._repo.get_notebook(notebook_id) is None:
             return
         self._repo.update_notebook(notebook_id, card_colour=colour)
+        self._changed(notebook_id)
+
+    def toggle_bookmark(self, notebook_id: int) -> None:
+        """Bookmark the notebook, or remove its bookmark (task 8.14); the focus follows its
+        card to its new place."""
+        notebook = self._repo.get_notebook(notebook_id)
+        if notebook is None:
+            return
+        self._repo.set_pinned(notebook_id, not notebook.pinned)
         self._changed(notebook_id)
 
     def duplicate(self, notebook_id: int) -> None:

@@ -122,3 +122,13 @@ def test_upgrade_adds_a_card_colour_to_every_notebook(tmp_path: Path) -> None:
         assert [tuple(row) for row in rows] == [("Old", "#3b82f6")]
     finally:
         reopened.close()
+
+
+def test_upgrade_leaves_notebooks_unbookmarked(tmp_path: Path) -> None:
+    """Task 8.14: notebooks made before are not bookmarked."""
+    conn = sqlite3.connect(tmp_path / "library.db", isolation_level=None)
+    migrate(conn, MIGRATIONS[:12])
+    conn.execute("INSERT INTO notebooks(name) VALUES ('Old')")
+    assert migrate(conn) == len(MIGRATIONS) - 12
+    assert conn.execute("SELECT pinned_at FROM notebooks").fetchall() == [(None,)]
+    conn.close()

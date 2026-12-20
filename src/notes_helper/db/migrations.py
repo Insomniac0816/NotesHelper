@@ -351,6 +351,12 @@ CREATE TRIGGER nodes_fts_update AFTER UPDATE OF content, type ON nodes BEGIN
 END;
 """
 
+# Bookmarked notebooks (task 8.14): when the student bookmarked it, NULL if not. Bookmarked
+# notebooks come first on the Notebooks screen. Setting it does not touch ``updated_at``.
+_M0013_NOTEBOOK_PINNED: Final = """
+ALTER TABLE notebooks ADD COLUMN pinned_at TEXT;
+"""
+
 MIGRATIONS: Final[tuple[str, ...]] = (
     _M0001_INITIAL,
     _M0002_IMAGE_PATH,
@@ -364,6 +370,7 @@ MIGRATIONS: Final[tuple[str, ...]] = (
     _M0010_TABLES,
     _M0011_CARD_COLOUR,
     _M0012_EQUATIONS,
+    _M0013_NOTEBOOK_PINNED,
 )
 
 

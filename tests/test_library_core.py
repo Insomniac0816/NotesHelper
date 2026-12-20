@@ -1,5 +1,6 @@
 """Card labels, search and sort for the Notebooks screen (core/library.py)."""
 
+from dataclasses import replace
 from datetime import datetime
 
 import pytest
@@ -88,3 +89,27 @@ def test_arrange_filters_and_breaks_ties_newest_first() -> None:
         _summary(3, "Other", "2026-01-01T00:00:00Z", "2026-01-01T00:00:00Z"),
     ]
     assert [s.notebook.id for s in arrange(same, "SAME", NotebookSort.NAME)] == [2, 1]
+
+
+def _pinned(summary: NotebookSummary) -> NotebookSummary:
+    notebook = replace(summary.notebook, pinned_at="2026-12-20T00:00:00Z")
+    return replace(summary, notebook=notebook)
+
+
+@pytest.mark.parametrize("sort", list(NotebookSort))
+def test_arrange_puts_bookmarked_first_in_every_sort(sort: NotebookSort) -> None:
+    """Task 8.14: bookmarked notebooks first, each group in the chosen order."""
+    plain = [s.notebook.id for s in arrange(SUMMARIES, "", sort)]
+    marked = {plain[-1], plain[1]}
+    summaries = [_pinned(s) if s.notebook.id in marked else s for s in SUMMARIES]
+    got = [s.notebook.id for s in arrange(summaries, "", sort)]
+    assert got == [i for i in plain if i in marked] + [i for i in plain if i not in marked]
+
+
+def test_arrange_search_keeps_bookmarked_matches_first() -> None:
+    same = [
+        _summary(1, "Maths A", "2026-01-01T00:00:00Z", "2026-01-01T00:00:00Z"),
+        _pinned(_summary(2, "Maths B", "2026-01-01T00:00:00Z", "2026-01-01T00:00:00Z")),
+        _pinned(_summary(3, "Physics", "2026-01-01T00:00:00Z", "2026-01-01T00:00:00Z")),
+    ]
+    assert [s.notebook.id for s in arrange(same, "maths", NotebookSort.NAME)] == [2, 1]

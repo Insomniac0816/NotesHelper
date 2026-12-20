@@ -62,6 +62,7 @@ SHADOW_PX: Final = 10  # how far its shadow spreads below it
 RENAME: Final = "rename"
 CHANGE_COVER: Final = "cover"
 COLOUR: Final = "colour"  # task 7.9: the card's own colour
+BOOKMARK: Final = "bookmark"  # task 8.14: bookmark the notebook, or remove its bookmark
 DUPLICATE: Final = "duplicate"
 DELETE: Final = "delete"
 CARD_ACTIONS: Final = (
@@ -86,6 +87,7 @@ class CoverView(QWidget):
         self._focus: Focus = CENTRE
         self._art: CoverArt | None = None
         self._gate: PlaybackGate | None = None
+        self.corner: QWidget | None = None  # kept in the top-right corner (task 8.14)
         self.setAttribute(Qt.WidgetAttribute.WA_OpaquePaintEvent, False)
 
     @property
@@ -134,6 +136,14 @@ class CoverView(QWidget):
     def refresh_playback(self) -> None:
         if self._gate is not None:
             self._gate.refresh()
+
+    def resizeEvent(self, event: QResizeEvent) -> None:
+        super().resizeEvent(event)
+        if self.corner is not None:
+            margin = 10
+            x = max(self.width() - self.corner.width() - margin, margin)
+            self.corner.move(x, margin)
+            self.corner.raise_()
 
     def paintEvent(self, event: QPaintEvent) -> None:
         painter = QPainter(self)
@@ -238,6 +248,18 @@ class NotebookCard(QFrame):
         self.menu_button.setFocusPolicy(Qt.FocusPolicy.TabFocus)
         self.menu_button.setCursor(Qt.CursorShape.PointingHandCursor)
         self.menu_button.clicked.connect(lambda: self.open_menu())
+        # Task 8.14: the bookmark toggle in the cover's top-right corner, outlined when off
+        # and filled when on; Tab reaches it and Space presses it.
+        self.bookmark_button = QToolButton(self.cover)
+        self.bookmark_button.setProperty("role", "cardMenu")
+        self.bookmark_button.setIconSize(QSize(20, 20))
+        self.bookmark_button.setFixedSize(32, 32)
+        self.bookmark_button.setFocusPolicy(Qt.FocusPolicy.TabFocus)
+        self.bookmark_button.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.cover.corner = self.bookmark_button
+        self.bookmark_button.clicked.connect(
+            lambda: self.action_chosen.emit(BOOKMARK, self.notebook_id)
+        )
         self.date_label = QLabel()
         self.date_label.setProperty("role", "muted")
         self.notes_pill = QLabel()
@@ -329,6 +351,14 @@ class NotebookCard(QFrame):
         self.cover.set_cover(
             notebook.name, notebook.cover_image, notebook.cover_colour, notebook.cover_focus
         )
+        if notebook.pinned:
+            set_icon(self.bookmark_button, "bookmark_filled", "accent")
+            self.bookmark_button.setToolTip("Remove bookmark")
+            self.bookmark_button.setAccessibleName(f"Remove bookmark from {notebook.name}")
+        else:
+            set_icon(self.bookmark_button, "bookmark", "text_muted")
+            self.bookmark_button.setToolTip("Bookmark")
+            self.bookmark_button.setAccessibleName(f"Bookmark {notebook.name}")
         self.menu_button.setToolTip(f"More for {notebook.name}")
         self.menu_button.setAccessibleName(f"More for {notebook.name}")
         self.setAccessibleName(

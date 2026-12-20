@@ -354,7 +354,7 @@ def test_drafts_and_versions_keep_equations(repo: Repository) -> None:
 def test_the_migration_keeps_every_row_and_allows_equations() -> None:
     conn = sqlite3.connect(":memory:", isolation_level=None)
     conn.execute("PRAGMA foreign_keys = ON")
-    migrate(conn, MIGRATIONS[:-1])
+    migrate(conn, MIGRATIONS[:11])
     conn.executescript(
         "INSERT INTO notebooks(name) VALUES ('A');"
         "INSERT INTO notes(notebook_id, title) VALUES (1, 'N');"
@@ -367,7 +367,7 @@ def test_the_migration_keeps_every_row_and_allows_equations() -> None:
             "INSERT INTO nodes(note_id, position, type, content) VALUES (1, 1, 'equation', 'x')"
         )
     before = conn.execute("SELECT * FROM nodes ORDER BY id").fetchall()
-    assert migrate(conn) == 1
+    assert migrate(conn, MIGRATIONS[:12]) == 1
     assert conn.execute("SELECT * FROM nodes ORDER BY id").fetchall() == before
     conn.execute(
         "INSERT INTO nodes(note_id, position, type, content) VALUES (1, 1, 'equation', '\\frac')"

@@ -69,7 +69,8 @@ def matches(name: str, query: str) -> bool:
 def arrange(
     summaries: Iterable[NotebookSummary], query: str, sort: NotebookSort
 ) -> list[NotebookSummary]:
-    """The notebooks matching ``query``, in ``sort`` order. Ties put the newest first."""
+    """The notebooks matching ``query``: bookmarked ones first (task 8.14), then the rest,
+    each group in ``sort`` order. Ties put the newest first."""
     found = [s for s in summaries if matches(s.notebook.name, query)]
     found.sort(key=lambda s: s.notebook.id, reverse=True)  # stable sorts keep this for ties
     if sort is NotebookSort.NAME:
@@ -78,4 +79,5 @@ def arrange(
         found.sort(key=lambda s: s.notebook.created_at, reverse=True)
     else:
         found.sort(key=lambda s: s.last_changed, reverse=True)
+    found.sort(key=lambda s: not s.notebook.pinned)  # stable: each group keeps its order
     return found

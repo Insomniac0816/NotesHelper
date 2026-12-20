@@ -217,6 +217,7 @@ _SHAPES: Final[dict[str, str]] = {
         '<circle cx="8.5" cy="8.5" r="1.3"/>'
     ),
     "bookmark": '<path d="M7 4h10v16l-5-4-5 4z"/>',
+    "bookmark_filled": '<path d="M7 4h10v16l-5-4-5 4z" fill="C"/>',  # a bookmarked card
     "sparkle": '<path d="M12 3.5 13.8 10 20.5 12 13.8 14 12 20.5 10.2 14 3.5 12 10.2 10z"/>',
     "save": (
         '<path d="M5 4.5h11l3.5 3.5V19a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V5.5a1 1 0 0 1 1-1z"/>'
