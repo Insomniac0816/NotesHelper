@@ -50,6 +50,7 @@ _SHAPES: Final[dict[str, str]] = {
         '<path d="M6.5 6.5l1 13h9l1-13"/><path d="M10.5 10.5v6M13.5 10.5v6"/>'
     ),
     "plus": '<path d="M12 5v14M5 12h14"/>',
+    "crop": '<path d="M7 3v14h14"/><path d="M3 7h14v14"/>',
     "hoist": (
         '<rect x="4.5" y="4.5" width="15" height="15" rx="2"/>'
         '<path d="M8.5 15.5l7-7"/><path d="M10 8.5h5.5V14"/>'

@@ -18,7 +18,7 @@ Git history.
 
 ## 8. Version 1.3 (high priority from LATER.md)
 - [x] 8.1 Cleanup v2.
-- [ ] 8.2 PDF pane crop tool.
+- [x] 8.2 PDF pane crop tool.
 - [ ] 8.3 Quick type switch (Ctrl+Shift+1 to 4).
 - [ ] 8.4 OCR for scanned PDFs.
 - [ ] 8.5 PPTX and DOCX import.

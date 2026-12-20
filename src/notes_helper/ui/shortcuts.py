@@ -12,6 +12,8 @@ Task 5.11 added Settings (Ctrl+,), which opens Settings and leaves it again.
 Task 5.8 added the Original PDF group: Ctrl+\\ steps through Notes only, Split and PDF
 only, and the PDF pane handles its own paging and zoom keys while it has the focus.
 
+Task 8.2 added Crop (Ctrl+Shift+R), which starts or leaves the PDF pane's crop mode.
+
 Task 6.8 added Previous note and Next note (Ctrl+PgUp, Ctrl+PgDown).
 
 Task 6.4 added Bold, Italic, Code and Formula (Ctrl+B, Ctrl+I, Ctrl+Shift+C, Ctrl+Shift+E).
@@ -242,6 +244,13 @@ SHORTCUTS: Final[tuple[Shortcut, ...]] = (
         "With the PDF in focus: the page as wide as the pane.",
         ("Ctrl+0",),
         widget=True,
+    ),
+    Shortcut(
+        "pdf_crop",
+        Group.PDF,
+        "Crop",
+        "Box part of a PDF page to insert it as a picture or as text; Esc leaves crop mode.",
+        ("Ctrl+Shift+R",),
     ),
     Shortcut(
         "note_previous",

@@ -22,6 +22,11 @@ focus stays on the page.
 Pages are drawn by ``PdfPages`` on its worker thread at the zoom times the screen's pixel
 ratio, so they stay sharp; until the sharp drawing arrives the last one is shown scaled.
 
+Crop (task 8.2, ``pdf_crop``): the toolbar's Crop button or Ctrl/Cmd+Shift+R starts crop
+mode, where a box drawn on a page (mouse or keys) offers Insert as cropped image and Extract
+text in box (only when the box has visible text). The pick goes out as ``crop_chosen``; the
+reader inserts it. Esc, the button again, another note or the pane hiding leaves crop mode.
+
 In Continuous, every page's size is known when the PDF opens, so the strip is laid out at
 once, but only the pages in view and one either side are drawn. The page box follows the
 page at the middle of the view. Paging, the page box, a page tag, a chapter in PDF only and
@@ -51,6 +56,7 @@ from PySide6.QtCore import (
     Slot,
 )
 from PySide6.QtGui import (
+    QAction,
     QColor,
     QCursor,
     QFocusEvent,
@@ -77,11 +83,23 @@ from PySide6.QtWidgets import (
     QToolButton,
     QVBoxLayout,
     QWidget,
+    QWidgetAction,
 )
 
+from notes_helper.importer.crop import crop_lines
 from notes_helper.ui import motion, shortcuts
 from notes_helper.ui.flow_layout import FlowLayout
 from notes_helper.ui.icon_motion import animate_icons
+from notes_helper.ui.reader.pdf_crop import (
+    CROP_TIP,
+    END_TIP,
+    IMAGE_ACTION_TEXT,
+    NO_TEXT_TIP,
+    TEXT_ACTION_TEXT,
+    CropAction,
+    CropChoice,
+    CropOverlay,
+)
 from notes_helper.ui.reader.pdf_mouse import (
     AUTOSCROLL_MS,
     AutoscrollAnchor,
@@ -245,6 +263,8 @@ class PageArea(QScrollArea):
         self._wheel = 0
         self._side_wheel = 0.0  # Shift+wheel pixels not scrolled yet
         self.drag_pan = True
+        # In crop mode (task 8.2), the crop box's keys: True if the key was one of them.
+        self.crop_keys: Callable[[QKeyEvent], bool] | None = None
         # A middle press: where (global), the scroll bars then, and whether it is a drag.
         self._press: QPointF | None = None
         self._press_values = (0, 0)
@@ -390,6 +410,9 @@ class PageArea(QScrollArea):
             self.stop_autoscroll()
             event.accept()
             return
+        if self.crop_keys is not None and self.crop_keys(event):
+            event.accept()
+            return
         if pane_key(event) is not None:
             event.ignore()  # the pane acts on it
             return
@@ -476,6 +499,8 @@ class PdfPane(QFrame):
     preset_requested = Signal(float)
     note_previous_requested = Signal()  # PDF only (task 6.8): the note before
     note_next_requested = Signal()  # and after, in the sidebar
+    crop_chosen = Signal(object)  # CropChoice: a crop box's action was picked (task 8.2)
+    crop_mode_changed = Signal(bool)
 
     def __init__(self, pages: PdfPages, parent: QWidget | None = None) -> None:
         super().__init__(parent)
@@ -494,6 +519,7 @@ class PdfPane(QFrame):
         self._programmatic = False  # the pane is scrolling the strip, not the student
         self._clamping = False  # the strip got shorter: Qt pulls the bar back into range
         self._anchor: tuple[int, float] | None = None  # the place read: page_offset()
+        self._crop_on = False
         self._at_top = False  # the strip shows the page's top (a jump), until scrolled
 
         self.previous_button = _tool_button("chevron_left", "Previous page")
@@ -537,6 +563,14 @@ class PdfPane(QFrame):
         self.scroll_button = _tool_button("scroll_pages", CONTINUOUS_TIP, checkable=True)
         self.scroll_button.setAccessibleName("Continuous scroll")
         self.scroll_button.clicked.connect(self._on_scroll_button)
+        self.crop_button = _tool_button("crop", CROP_TIP, checkable=True)
+        set_tip(self.crop_button, "pdf_crop", f"{CROP_TIP} ({{keys}})")
+        self.crop_button.setAccessibleName("Crop")
+        self.crop_button.clicked.connect(self.set_crop_mode)
+        self.crop_menu: QMenu | None = None
+        # Where a crop will go, when the student cannot see it (PDF only): a line for
+        # the crop menu, or None. Set by the reader.
+        self.crop_destination: Callable[[], str | None] = lambda: None
         self.go_button = _tool_button("locate", GO_TO_SELECTED_TIP)
         self.go_button.setAccessibleName(GO_TO_SELECTED_TEXT)
         self.go_button.clicked.connect(self.go_to_selected_requested)
@@ -583,13 +617,24 @@ class PdfPane(QFrame):
                 self.zoom_in_button,
             )
         )
-        flow.addWidget(_group(self.scroll_button, self.go_button, self.more_button))
+        flow.addWidget(
+            _group(self.crop_button, self.scroll_button, self.go_button, self.more_button)
+        )
         flow.addWidget(self._note_group)
 
         self.canvas = PageCanvas()
         self.canvas.set_source(self._pages.drawing)
         self.area = PageArea()
         self.area.setWidget(self.canvas)
+        self.crop_overlay = CropOverlay(
+            self.canvas,
+            slots=lambda: self.canvas.slots,
+            page_size=self._pages.page_size,
+            current_page=lambda: self.page_offset()[0],
+            focus_page=lambda: self.area.setFocus(Qt.FocusReason.MouseFocusReason),
+        )
+        self.crop_overlay.confirmed.connect(self._on_crop_confirmed)
+        self.crop_overlay.leave_requested.connect(lambda: self.set_crop_mode(False))
         self.area.zoom_wheel.connect(self._on_wheel)
         self.area.resized.connect(self._on_area_resized)
         self.area.verticalScrollBar().rangeChanged.connect(self._on_range_changed)
@@ -622,6 +667,7 @@ class PdfPane(QFrame):
             self.fit_page_button,
             self.zoom_out_button,
             self.zoom_in_button,
+            self.crop_button,
             self.scroll_button,
             self.go_button,
             self.more_button,
@@ -673,6 +719,7 @@ class PdfPane(QFrame):
         """Show ``place`` (a note just opened); the page is checked once the PDF opens."""
         self._place = place
         self._scroll_to_page = True
+        self.set_crop_mode(False)
         self._show()
 
     # Single page or Continuous
@@ -978,8 +1025,11 @@ class PdfPane(QFrame):
             self.zoom_out_button,
             self.zoom_in_button,
             self.scroll_button,
+            self.crop_button,
         ):
             widget.setEnabled(ready)
+        if not ready:
+            self.set_crop_mode(False)
         self._show_nav()
         self.open_viewer_action.setEnabled(load is not Load.FAILED and self._pages.path is not None)
         self.fit_width_button.setChecked(self._place.fit is Fit.WIDTH)
@@ -1086,11 +1136,18 @@ class PdfPane(QFrame):
         self._show()
         self._draw_timer.start()
 
+    def hideEvent(self, event: QHideEvent) -> None:
+        self.set_crop_mode(False)
+        super().hideEvent(event)
+
     # Keys
 
     def keyPressEvent(self, event: QKeyEvent) -> None:
         """The pane's keys act here; every other key stops here too, so nothing typed in
         the pane reaches the note."""
+        if self.crop_mode and self._crop_key(event):
+            event.accept()
+            return
         name = pane_key(event)
         actions = {
             "pdf_page_previous": self.previous_page,
@@ -1104,3 +1161,109 @@ class PdfPane(QFrame):
         if name is not None and self.page_count:
             actions[name]()
         event.accept()
+
+    # The crop tool (task 8.2)
+
+    @property
+    def crop_mode(self) -> bool:
+        return self.crop_button.isChecked()
+
+    @Slot(bool)
+    def set_crop_mode(self, on: bool) -> bool:
+        """Start or leave crop mode. Starting needs the PDF open; the page takes the
+        keyboard focus, for the box's keys. Leaving drops the box. False if nothing
+        changed."""
+        on = on and self.crop_button.isEnabled()
+        changed = on != self._crop_on
+        self.crop_button.setChecked(on)
+        self._crop_on = on
+        overlay = self.crop_overlay
+        overlay.clear()
+        overlay.setVisible(on)
+        if on:
+            overlay.raise_()
+        self.area.crop_keys = self._crop_key if on else None
+        if on and changed:
+            self.area.setFocus(Qt.FocusReason.OtherFocusReason)
+        if changed:
+            self.crop_mode_changed.emit(on)
+        return changed
+
+    def _crop_key(self, event: QKeyEvent) -> bool:
+        if not self.crop_overlay.key(event):
+            return False
+        rect = self.crop_overlay.box_rect()
+        if rect is not None and self.crop_mode:  # the box in view as it moves
+            centre = rect.center().toPoint()
+            self.area.ensureVisible(
+                centre.x(), centre.y(), round(rect.width() / 2) + 8, round(rect.height() / 2) + 8
+            )
+        return True
+
+    @Slot()
+    def _on_crop_confirmed(self) -> None:
+        """A box was drawn: offer what to do with it, under the box. Extract text is
+        offered only for a box with visible text in it; the box stays if the menu
+        closes with nothing picked."""
+        overlay, path = self.crop_overlay, self._pages.path
+        page, box = overlay.page, overlay.box
+        rect = overlay.box_rect()
+        if page is None or box is None or rect is None or path is None:
+            return
+        lines = tuple(crop_lines(path, page, box))
+        if self.crop_menu is not None:
+            self.crop_menu.deleteLater()
+        menu = QMenu(self)
+        menu.setObjectName("pdfCropMenu")
+        menu.setToolTipsVisible(True)
+        image = menu.addAction(IMAGE_ACTION_TEXT)
+        set_icon(image, "image", "text")
+        text = menu.addAction(TEXT_ACTION_TEXT)
+        if not lines:
+            text.setEnabled(False)
+            text.setText(f"{TEXT_ACTION_TEXT} (no selectable text)")
+            text.setToolTip(NO_TEXT_TIP)
+        destination = self.crop_destination()
+        if destination is not None:  # PDF only hides where it goes: say so, in red
+            menu.addSeparator()
+            label = QLabel(destination)
+            label.setObjectName("pdfCropWarning")
+            label.setAlignment(Qt.AlignmentFlag.AlignCenter)
+            label.setToolTip(END_TIP)
+            warning = QWidgetAction(menu)
+            warning.setDefaultWidget(label)
+            warning.setText(destination)
+            warning.setToolTip(END_TIP)
+            warning.setEnabled(False)  # not a choice: the keys pass over it
+            menu.addAction(warning)
+        image.triggered.connect(lambda: self._choose(CropChoice(CropAction.IMAGE, page, box)))
+        text.triggered.connect(lambda: self._choose(CropChoice(CropAction.TEXT, page, box, lines)))
+        menu.aboutToHide.connect(self._on_crop_menu_hidden)
+        self.crop_menu = menu
+        viewport = self.area.viewport()
+        corner = self.canvas.mapTo(viewport, rect.bottomLeft().toPoint())
+        inside = viewport.rect().adjusted(0, 0, -40, -40)
+        corner.setX(min(max(corner.x(), inside.left()), inside.right()))
+        corner.setY(min(max(corner.y() + 4, inside.top()), inside.bottom()))
+        menu.popup(viewport.mapToGlobal(corner))
+        menu.setActiveAction(image)
+
+    def crop_actions(self) -> list[QAction]:
+        """The actions of the open crop menu: image, then text, then the destination
+        warning if any ([] with no menu)."""
+        if self.crop_menu is None:
+            return []
+        return [a for a in self.crop_menu.actions() if not a.isSeparator()]
+
+    @Slot()
+    def _on_crop_menu_hidden(self) -> None:
+        if self.crop_mode:  # closed with nothing picked: back to the box
+            QTimer.singleShot(0, self._refocus_crop)
+
+    def _refocus_crop(self) -> None:
+        if self.crop_mode and self.isVisible():
+            self.area.setFocus(Qt.FocusReason.PopupFocusReason)
+
+    def _choose(self, choice: CropChoice) -> None:
+        self.set_crop_mode(False)
+        self.crop_chosen.emit(choice)

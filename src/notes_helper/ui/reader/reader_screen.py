@@ -202,6 +202,7 @@ from notes_helper.core.tree import Tree, TreeError
 from notes_helper.db.export import ExportResult, write_markdown
 from notes_helper.db.files import delete_note, duplicate_notebook
 from notes_helper.db.repository import Repository
+from notes_helper.importer.crop import crop_png
 from notes_helper.importer.pipeline import library_path
 from notes_helper.ui import motion, shortcuts
 from notes_helper.ui.editor.inline_editor import InlineEditor
@@ -224,6 +225,12 @@ from notes_helper.ui.reader.node_row import COMPACT_LEADING, LEADING, TagMode
 from notes_helper.ui.reader.note_view import NoteView
 from notes_helper.ui.reader.page_preview import PDF_MISSING_MESSAGE, PagePreviewPopup
 from notes_helper.ui.reader.pdf_copy import make_copy
+from notes_helper.ui.reader.pdf_crop import (
+    END_OF_BRANCH_TEXT,
+    END_OF_NOTE_TEXT,
+    CropAction,
+    CropChoice,
+)
 from notes_helper.ui.reader.pdf_export import PdfLook, locale_page_size, paper_tokens, write_pdf
 from notes_helper.ui.reader.pdf_pages import Load, PdfPages
 from notes_helper.ui.reader.pdf_pane import (
@@ -639,6 +646,7 @@ class ReaderScreen(QWidget):
         self._pdf_pages = PdfPages(self)  # the open note's PDF, drawn on a worker (5.8)
         self._pdf_mode = self._state.pdf_mode()
         self._hidden_anchor: tuple[int, int] | None = None  # the note's place, in PDF only
+        self._reveal_on_settle: int | None = None  # a crop's row, shown once the note settles
         # Each side's place when it was hidden, to see whether the other side moved (6.12)
         self._hidden_page: int | None = None  # the pane's page when the note hid
         self._pane_hidden_at: tuple[int, int] | None = None  # the note's place when the pane hid
@@ -905,6 +913,8 @@ class ReaderScreen(QWidget):
         self.note_view.note_nav.next_requested.connect(self.next_note)
         self.pdf_pane.open_viewer_requested.connect(self.open_in_viewer)
         self.pdf_pane.preset_requested.connect(self.set_split_share)
+        self.pdf_pane.crop_chosen.connect(self.insert_crop)
+        self.pdf_pane.crop_destination = self.crop_destination
         self.pdf_pane.set_scroll_mode(self._state.pdf_scroll_mode())
         self.pdf_pane.scroll_mode_changed.connect(self._state.set_pdf_scroll_mode)
         self.pdf_pane.hide()
@@ -951,6 +961,7 @@ class ReaderScreen(QWidget):
                 ("move_down", self.move_down),
                 ("edit", self._edit_key),
                 ("pdf_mode", self.cycle_pdf_mode),
+                ("pdf_crop", self.toggle_crop),
                 *((name, lambda f=fmt: self.toggle_format(f)) for name, fmt in FORMAT_KEYS.items()),
             )
         ]
@@ -3185,7 +3196,14 @@ class ReaderScreen(QWidget):
     ) -> None:
         """The note shows again, laid out: go to ``page``'s row if the pane was turned while
         the note was hidden, else back to where the note was."""
+        reveal, self._reveal_on_settle = self._reveal_on_settle, None
         if self._note is None or self._note.id != note_id or not self.note_shown():
+            return
+        row = self.note_view.row(reveal) if reveal is not None else None
+        if reveal is not None and row is not None:  # a crop just inserted (task 8.2)
+            self.note_view.reveal(reveal)
+            row.setFocus(Qt.FocusReason.OtherFocusReason)
+            self._keep_place_for_pane()
             return
         if (page is None or not self._sync_note_to_page(page)) and kept is not None:
             self.note_view.scroll_to(*kept)
@@ -3366,6 +3384,79 @@ class ReaderScreen(QWidget):
     def _on_divider_moved(self, _pos: int, _index: int) -> None:
         if self.effective_pdf_mode() is PdfMode.SPLIT:
             self._state.set_split_share(self.split_share())
+
+    # The crop tool (task 8.2)
+
+    @Slot()
+    def toggle_crop(self) -> bool:
+        """Ctrl/Cmd+Shift+R: start or leave the PDF pane's crop mode. In Notes only the
+        PDF comes into view (Split) first. False for a note with no PDF to show."""
+        pane = self.pdf_pane
+        if pane.crop_mode:
+            return pane.set_crop_mode(False)
+        if self.pdf_path() is None or not self.pdf_usable():
+            return False
+        if self.effective_pdf_mode() is PdfMode.NOTES and not self.set_pdf_mode(PdfMode.SPLIT):
+            return False
+        return pane.set_crop_mode(True)
+
+    @Slot(object)
+    def insert_crop(self, choice: object) -> bool:
+        """A crop box's action was picked: its picture or its text goes into the note
+        as one undo step, with its page as ``source_page``. From PDF only the note comes
+        back (Split), and edit mode starts if it is off, so the insert is its first undo
+        step and Cancel takes it back. It goes after the selected row, else the row in
+        focus, else at the end of the note (or the hoisted node); the focus ends on it."""
+        path = self.pdf_path()
+        if not isinstance(choice, CropChoice) or path is None or self._note is None:
+            return False
+        png = None
+        if choice.action is CropAction.IMAGE:
+            png = crop_png(path, choice.page, choice.box)
+            if png is None:
+                return False
+        elif not choice.lines:
+            return False
+        row = self._crop_row()  # before edit mode starts, which moves the focus
+        switched = self.effective_pdf_mode() is PdfMode.PDF
+        if switched:
+            self.set_pdf_mode(PdfMode.SPLIT)
+        if self._editor is None and not self.enter_edit_mode():
+            return False
+        editor = self._editor
+        if editor is None:
+            return False
+        if row is not None and row not in editor.tree:
+            row = None
+        if png is not None:
+            done = editor.insert_cropped_picture(row, png, choice.page)
+        else:
+            done = editor.insert_cropped_lines(row, choice.lines, choice.page)
+        current = self.note_view.current_row
+        if done and switched and current is not None:
+            # The note scrolls to the new row now; from PDF only, again once the note has
+            # settled, as that goes back to the place the note was left at.
+            self._reveal_on_settle = current.node_id
+        return done
+
+    def crop_destination(self) -> str | None:
+        """In PDF only, where the note cannot be seen: a warning for the crop menu when
+        the crop will go at the end of the note (or the hoisted section), no row being
+        picked. None otherwise."""
+        if self.effective_pdf_mode() is not PdfMode.PDF or self._crop_row() is not None:
+            return None
+        return END_OF_BRANCH_TEXT if self.note_view.hoist is not None else END_OF_NOTE_TEXT
+
+    def _crop_row(self) -> int | None:
+        """The row a crop goes after: the last selected (edit mode), else the one in
+        focus (reading too), else None (the end)."""
+        editor, ids = self._editor, self.selected_ids()
+        if editor is not None and ids:
+            return toolbar_choices.last_selected(editor.tree, ids)
+        row = self.note_view.current_row
+        if row is None or self.note_view.is_hidden(row.node_id):
+            row = self.note_view.last_focused_row()
+        return row.node_id if row is not None else None
 
     # Go to selected, and Open in PDF viewer
 

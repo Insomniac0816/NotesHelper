@@ -484,6 +484,9 @@ class NoteView(QScrollArea):
         self._selecting = False  # the current row moves without resetting the selection
         self._select_blocks = True  # tint or frame a node's whole block, not its row alone
         self._framed: int | None = None  # reading: the focused row, framed with its block
+        # The row that last had the focus, kept when the focus leaves the note (task 8.2:
+        # a crop from the PDF pane goes after it).
+        self._last_focused: int | None = None
         self._matches: list[Match] = []
         self._current_match: int | None = None
         self._lit: set[int] = set()  # ids of rows showing matches
@@ -2430,6 +2433,16 @@ class NoteView(QScrollArea):
                 self._select_only(child)
                 self.focus_row(child)
 
+    def last_focused_row(self) -> NodeRow | None:
+        """The row that last had the keyboard focus, if it is still on the page and not
+        hidden, else None. Unlike ``current_row`` (edit mode), it is kept while reading
+        too, and after the focus went elsewhere (the PDF pane)."""
+        node_id = self._last_focused
+        row = self._by_id.get(node_id) if node_id is not None else None
+        if row is None or node_id in self._hidden:
+            return None
+        return row
+
     def _set_current(self, row: NodeRow | None) -> None:
         if row is not self._current:
             self._current = row
@@ -2502,6 +2515,7 @@ class NoteView(QScrollArea):
         """RowHost: when reading, the focused row is framed with its block."""
         if row.hasFocus():
             self._framed = row.node_id
+            self._last_focused = row.node_id
         elif self._framed == row.node_id:
             self._framed = None
         if not self._editing and self._select_blocks:

@@ -1183,6 +1183,18 @@ QWidget#pdfCanvas {
     qproperty-paperColour: $surface;
     qproperty-edgeColour: $border;
 }
+QMenu#pdfCropMenu::item {
+    padding: 7px 18px 7px 6px;
+}
+QLabel#pdfCropWarning, QLabel#pdfCropWarning:disabled {
+    color: $danger;
+    font-weight: 600;
+    padding: 6px 12px;
+}
+QWidget#pdfCropOverlay {
+    background-color: transparent;
+    qproperty-boxColour: $accent;
+}
 QWidget#pdfToolbar, QWidget#pdfToolGroup {
     background-color: transparent;
 }

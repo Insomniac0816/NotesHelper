@@ -36,7 +36,7 @@ see.
 
 from __future__ import annotations
 
-from collections.abc import Collection, Mapping
+from collections.abc import Collection, Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Final
@@ -44,7 +44,7 @@ from typing import Final
 from PySide6.QtCore import QBuffer, QIODevice, QObject, QTimer, Signal, Slot
 from PySide6.QtGui import QImage
 
-from notes_helper.core import clipboard, toolbar
+from notes_helper.core import clipboard, crop, toolbar
 from notes_helper.core.editing import heading_mark
 from notes_helper.core.equation import typed_equation
 from notes_helper.core.history import (
@@ -599,6 +599,41 @@ class NoteEditor(QObject):
             return False
         self._view.close_editor()
         self._view.select_nodes([new_id])
+        return True
+
+    # The crop tool (task 8.2)
+
+    def insert_cropped_picture(self, row_id: int | None, png: bytes, page: int) -> bool:
+        """A box of the original PDF's page ``page``, drawn as ``png``, as a new picture
+        row (``core.crop.cropped_picture``), one undo step, selected with the focus."""
+        if self.pictures is None or not png:
+            return False
+        picture = self.pictures.new(png)
+        new_id = self.session.new_id()
+        command = crop.cropped_picture(
+            self.session.tree, row_id, new_id, picture.stored, page, self._note_id, self._view.hoist
+        )
+        return self._insert_cropped(command, [new_id])
+
+    def insert_cropped_lines(self, row_id: int | None, lines: Sequence[str], page: int) -> bool:
+        """The text in a box of the original PDF's page ``page`` as new line rows
+        (``core.crop.cropped_lines``), one undo step, selected with the focus on the
+        first. False if there is no text."""
+        command = crop.cropped_lines(
+            self.session.tree, row_id, lines, page, self._note_id, self.session.new_id,
+            self._view.hoist,
+        )  # fmt: skip
+        if command is None:
+            return False
+        return self._insert_cropped(command, [n.id for n in command.nodes])
+
+    def _insert_cropped(self, command: Command, ids: list[int]) -> bool:
+        self.session.history.end_typing()
+        if not self.push(command):
+            self._sync_pictures()  # forget the picture: no node shows it
+            return False
+        self._view.close_editor()
+        self._view.select_nodes(ids)
         return True
 
     # Copy, cut and paste rows (task 6.5)
