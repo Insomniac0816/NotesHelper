@@ -878,8 +878,17 @@ QFrame#settingRow QWidget#changelogPanel, QFrame#settingRow QWidget#versionValue
 QFrame#settingRow QFrame#stylePicker, QFrame#settingRow QWidget#accentPicker,
 QFrame#settingRow QFrame#accentGap, QFrame#settingRow QWidget#accentNamePanel,
 QFrame#settingRow QWidget#creditsPanel, QSlider#wallpaperSlider, QSlider#tintSlider,
-QFrame#settingRow QWidget#notemateControl, QFrame#settingRow QWidget#cornerPicker {
+QFrame#settingRow QWidget#notemateControl, QFrame#settingRow QWidget#cornerPicker,
+QFrame#settingRow QWidget#notemateStrip, QFrame#settingRow QWidget#notemateSet {
     background-color: transparent;
+}
+QLabel#notemateTileName, QLabel#notemateHint {
+    color: $text_muted;
+    font-size: 12px;
+}
+QLabel#notemateTileName[main="true"] {
+    color: $accent;
+    font-weight: 600;
 }
 QLabel#accentName, QLabel#creditText {
     color: $text_muted;

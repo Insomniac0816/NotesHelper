@@ -135,6 +135,7 @@ def test_reset_restores_every_setting(tmp_path: Path) -> None:
         store.HOME_SPEED: 300,
         # Task 8.20: the notemate
         store.NOTEMATE_FILE: "abc.gif",
+        store.NOTEMATE_IDLE_VARIANTS: "blink.gif|look.gif",  # task 8.21
         store.NOTEMATE_SHOWN: False,
         store.NOTEMATE_SIZE: 300,
         store.NOTEMATE_OPACITY: 50,

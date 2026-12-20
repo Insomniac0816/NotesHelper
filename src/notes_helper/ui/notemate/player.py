@@ -6,7 +6,9 @@ once. A picture too big to keep (over ``CACHE_BUDGET`` bytes at that size) is de
 it plays on every loop instead. A new size starts the cache again.
 
 ``FramePlayer`` is a ``Playable`` (``ui.animation``): a ``PlaybackGate`` runs it only
-while it is on screen and the app is in front.
+while it is on screen and the app is in front (on the notebook screen, through the
+notemate's ``NotemateSource``). ``loop_ended`` fires each time a loop has played to its
+end, and ``loop_ms`` is a loop's length, the sum of the frame delays (task 8.21).
 """
 
 from __future__ import annotations
@@ -16,6 +18,8 @@ from typing import Final
 
 from PySide6.QtCore import QObject, QSize, QTimer, Signal, Slot
 from PySide6.QtGui import QImage, QImageReader, QPixmap
+
+from notes_helper.core.notemate_idle import loop_ms
 
 CACHE_BUDGET: Final = 64 * 1024 * 1024  # bytes of decoded frames kept
 MIN_DELAY_MS: Final = 20
@@ -35,9 +39,11 @@ def _delay(ms: int) -> int:
 
 
 class FramePlayer(QObject):
-    """``changed`` fires when the frame to show changes."""
+    """``changed`` fires when the frame to show changes, ``loop_ended`` after the last
+    frame of a loop has played (frame 0 shows again)."""
 
     changed = Signal()
+    loop_ended = Signal()
 
     def __init__(self, path: Path, parent: QObject | None = None) -> None:
         super().__init__(parent)
@@ -52,6 +58,12 @@ class FramePlayer(QObject):
         if animated and self._ok:  # a one-frame GIF or WebP plays as a still
             animated = probe.canRead()
         self._animated = animated and self._ok
+        self._loop_ms: int | None = None
+        if self._animated:
+            try:
+                self._loop_ms = loop_ms(path.read_bytes())
+            except OSError:
+                self._loop_ms = None
         self._target = QSize()
         self._ratio = 1.0
         self._frames: list[tuple[QPixmap, int]] = []  # pixmap, delay before the next
@@ -75,6 +87,11 @@ class FramePlayer(QObject):
     @property
     def animated(self) -> bool:
         return self._animated
+
+    @property
+    def loop_ms(self) -> int | None:
+        """One loop's length in milliseconds; None for a still, or a file it cannot tell."""
+        return self._loop_ms
 
     @property
     def picture_size(self) -> QSize:
@@ -196,9 +213,11 @@ class FramePlayer(QObject):
     def _advance(self) -> None:
         if not self._running:
             return
+        looped = False
         if self._complete:
             self._index = (self._index + 1) % len(self._frames)
             self._current, self._delay = self._frames[self._index]
+            looped = self._index == 0
         else:
             frame = self._read()
             if frame is None:  # the end of a loop
@@ -214,6 +233,7 @@ class FramePlayer(QObject):
                     self._current, self._delay = self._frames[0]
                 else:
                     self._restart_stream()
+                looped = True
             else:
                 self._index += 1
                 if self._index == len(self._frames):
@@ -221,3 +241,5 @@ class FramePlayer(QObject):
                 self._current, self._delay = frame
         self.changed.emit()
         self._timer.start(self._delay)
+        if looped:
+            self.loop_ended.emit()  # last: a listener may stop it or play another picture

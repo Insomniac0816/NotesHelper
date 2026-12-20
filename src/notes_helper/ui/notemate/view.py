@@ -12,10 +12,13 @@ Notebooks screen or in Settings, and it stays put when the student switches note
 - Click-through: it ignores the mouse, so clicks reach the notes under it.
 - It plays only while on screen and the app is in front, and shows its first frame when
   Play animated pictures or Interface motion is off.
+- Which picture plays (the main idle, now and then a variant: task 8.21) is its
+  ``NotemateSource``'s to say; every picture is drawn inside the same box.
 """
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Final
 
@@ -32,11 +35,13 @@ from PySide6.QtGui import (
 from PySide6.QtWidgets import QWidget
 
 from notes_helper.core import notemate as place
+from notes_helper.core.notemate_idle import Chance
 from notes_helper.core.settings_defs import Motion
 from notes_helper.ui import motion
 from notes_helper.ui.animation import PlaybackGate
 from notes_helper.ui.notemate.files import NotemateFiles
 from notes_helper.ui.notemate.player import FramePlayer
+from notes_helper.ui.notemate.source import NotemateSource
 from notes_helper.ui.settings import store
 from notes_helper.ui.settings.store import AppSettings
 from notes_helper.ui.theme import current_tokens
@@ -61,9 +66,18 @@ class _Drag:
 
 
 class Notemate(QWidget):
-    """The notemate of ``screen``, kept in ``prefs`` with its picture in ``files``."""
+    """The notemate of ``screen``, kept in ``prefs`` with its pictures in ``files``.
+    ``clock`` and ``chance`` go to its source (tests)."""
 
-    def __init__(self, screen: QWidget, prefs: AppSettings, files: NotemateFiles) -> None:
+    def __init__(
+        self,
+        screen: QWidget,
+        prefs: AppSettings,
+        files: NotemateFiles,
+        *,
+        clock: Callable[[], float] | None = None,
+        chance: Chance | None = None,
+    ) -> None:
         super().__init__(screen)
         self.setObjectName("notemate")
         self.setAccessibleName("Notemate")
@@ -74,28 +88,41 @@ class Notemate(QWidget):
         self._screen = screen
         self._prefs = prefs
         self._files = files
-        self._file = ""
-        self._player: FramePlayer | None = None
-        self._gate: PlaybackGate | None = None
         self._problem = ""
         self._hover = False
         self._drag: _Drag | None = None
         self._committing = False
         self.hide()
-        files.prune(prefs.get(store.NOTEMATE_FILE) or None)  # one left by a Reset, say
+        files.prune(prefs.notemate_pictures())  # one left by a Reset, say
+        if clock is None:
+            self._source = NotemateSource(prefs, files, self, chance=chance)
+        else:
+            self._source = NotemateSource(prefs, files, self, clock=clock, chance=chance)
+        self._source.changed.connect(self.update)
+        self._gate = PlaybackGate(self, self._source, may_play)
         screen.installEventFilter(self)
         prefs.changed.connect(self._on_setting)
-        self._load()
+        self._check()
         self.apply()
 
     # State, for Settings and tests
 
     @property
-    def player(self) -> FramePlayer | None:
-        return self._player
+    def source(self) -> NotemateSource:
+        return self._source
 
     @property
-    def gate(self) -> PlaybackGate | None:
+    def player(self) -> FramePlayer | None:
+        """The player of the picture showing now."""
+        return self._source.player
+
+    @property
+    def _player(self) -> FramePlayer | None:
+        """The main idle picture's player: its shape is the box's."""
+        return self._source.main
+
+    @property
+    def gate(self) -> PlaybackGate:
         return self._gate
 
     @property
@@ -118,37 +145,18 @@ class Notemate(QWidget):
 
     @Slot(str)
     def _on_setting(self, key: str) -> None:
-        if key == store.NOTEMATE_FILE.key:
-            self._load()  # first: the old picture's file is let go
-            self._files.prune(self._prefs.get(store.NOTEMATE_FILE) or None)
+        if key in (store.NOTEMATE_FILE.key, store.NOTEMATE_IDLE_VARIANTS.key):
+            self._source.reload()  # first: the old pictures' files are let go
+            self._check()
+            self._files.prune(self._prefs.notemate_pictures())
         if key.startswith(store.NOTEMATE_PREFIX) and not self._committing:
             self.apply()
         elif key == store.INTERFACE_MOTION.key:
             self._refresh_playback()
 
-    def _load(self) -> None:
-        file = self._prefs.get(store.NOTEMATE_FILE)
-        if file == self._file and (self._player is not None or not file):
-            return
-        self._file = file
-        if self._gate is not None:
-            self._gate.deleteLater()
-            self._gate = None
-        if self._player is not None:
-            self._player.close()
-            self._player.deleteLater()
-            self._player = None
-        self._problem = ""
-        if not file:
-            return
-        player = FramePlayer(self._files.path(file), self)
-        if not player.ok:
-            player.deleteLater()
-            self._problem = BROKEN_TEXT
-            return
-        player.changed.connect(self.update)
-        self._player = player
-        self._gate = PlaybackGate(self, player, may_play)
+    def _check(self) -> None:
+        main = self._prefs.get(store.NOTEMATE_FILE)
+        self._problem = BROKEN_TEXT if main and self._source.main is None else ""
 
     def apply(self) -> None:
         """Show it as the settings say, or hide it."""
@@ -165,7 +173,7 @@ class Notemate(QWidget):
             Qt.WidgetAttribute.WA_TransparentForMouseEvents,
             self._prefs.get(store.NOTEMATE_CLICK_THROUGH),
         )
-        player.set_target(QSize(*size), self.devicePixelRatioF())
+        self._source.set_box(QSize(*size), self.devicePixelRatioF(), self._fraction())
         if self.isHidden():
             self.show()  # on screen once its screen is (not on the Notebooks screen)
         self.raise_()
@@ -173,10 +181,10 @@ class Notemate(QWidget):
         self._refresh_playback()
 
     def _refresh_playback(self) -> None:
-        if self._player is None or self._gate is None:
+        if self._player is None:
             return
         if not may_play():
-            self._player.show_first_frame()
+            self._source.show_first_frame()
         self._gate.refresh()
 
     def _area(self) -> place.Size:
@@ -259,7 +267,7 @@ class Notemate(QWidget):
         y = drag.anchor.y() - height if drag.sides[1] else drag.anchor.y()
         x, y = place.clamp_point(area, (width, height), (x, y))
         self.setGeometry(x, y, width, height)
-        self._player.set_target(QSize(width, height), self.devicePixelRatioF())
+        self._source.set_box(QSize(width, height), self.devicePixelRatioF(), self._fraction())
 
     def mouseReleaseEvent(self, event: QMouseEvent) -> None:
         event.accept()
@@ -309,15 +317,14 @@ class Notemate(QWidget):
     # Painting
 
     def paintEvent(self, event: QPaintEvent) -> None:
-        player = self._player
-        if player is None:
+        if self._player is None:
             return
         painter = QPainter(self)
         painter.setRenderHint(QPainter.RenderHint.SmoothPixmapTransform)
         painter.setOpacity(self._prefs.get(store.NOTEMATE_OPACITY) / 100)
-        frame = player.pixmap()
+        frame = self._source.pixmap()
         if not frame.isNull():
-            painter.drawPixmap(self.rect(), frame)
+            painter.drawPixmap(self._source.picture_rect(), frame)
         if (self._hover or self._drag is not None) and not self._prefs.get(
             store.NOTEMATE_CLICK_THROUGH
         ):

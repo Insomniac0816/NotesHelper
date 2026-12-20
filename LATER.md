@@ -154,6 +154,10 @@ states and idle variants, reactions and per-notebook notemates are tasks 8.21-8.
 - **Sprite sheets** in place of one file per state: needs the student to give the frame grid
   and timing; GIF and WebP cover the same need.
 - Maybe: a Liveliness setting (calm, normal, lively) that scales 8.21's variant timing.
+- Maybe: one rule for every loop length in place of 8.21's 10 s split (a timer for short
+  loops, a growing coin for long ones): at each loop end past the minimum, a chance from
+  the loop's length plus a bonus that grows with the time played. Simpler to explain, but
+  short loops would switch less evenly. Kept the split on 2026-12-21.
 - **Video:** `QtMultimedia` (`QMediaPlayer` + `QVideoWidget`, ffmpeg backend) can play MP4 or
   WebM, but it adds a large module to the PyInstaller folder, has no reliable transparency
   (the notemate becomes a rectangle) and needs a muted, looping, pausing player. Worth it only if

@@ -1,17 +1,27 @@
-"""The notemate's controls on the Settings screen (task 8.20,
-``docs/design/Settings — Notemate.svg``): a preview that plays the picture, and the
-Placement picker, a small screen with a button in each corner (no centre: there it would
-cover the text). The arrow keys move between the corners and pick one.
+"""The notemate's controls on the Settings screen (tasks 8.20, 8.21,
+``docs/design/Settings — Notemate.svg``): a preview that plays a picture; the strip of
+Idle pictures, main first, then its variants (one Tab stop: the arrow keys pick a
+picture, Delete removes it); and the Placement picker, a small screen with a button in
+each corner (no centre: there it would cover the text). The arrow keys move between the
+corners and pick one.
 """
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from pathlib import Path
 from typing import Final
 
 from PySide6.QtCore import QEvent, QObject, QRectF, QSize, Qt, Signal
-from PySide6.QtGui import QColor, QKeyEvent, QPainter, QPaintEvent
-from PySide6.QtWidgets import QGridLayout, QHBoxLayout, QLabel, QToolButton, QWidget
+from PySide6.QtGui import QColor, QFocusEvent, QKeyEvent, QMouseEvent, QPainter, QPaintEvent, QPen
+from PySide6.QtWidgets import (
+    QGridLayout,
+    QHBoxLayout,
+    QLabel,
+    QToolButton,
+    QVBoxLayout,
+    QWidget,
+)
 
 from notes_helper.core.notemate import CORNER_NAMES, Corner
 from notes_helper.ui.animation import PlaybackGate
@@ -45,7 +55,15 @@ class NotematePreview(QWidget):
         self._path: Path | None = None
         self._player: FramePlayer | None = None
         self._gate: PlaybackGate | None = None
+        self._selected = False
+        self._focused = False
         self.setAccessibleName("No notemate")
+
+    def set_selected(self, selected: bool, focused: bool = False) -> None:
+        """Ring it in the accent colour (thicker while its strip has the focus)."""
+        if (selected, focused) != (self._selected, self._focused):
+            self._selected, self._focused = selected, focused
+            self.update()
 
     @property
     def player(self) -> FramePlayer | None:
@@ -91,6 +109,14 @@ class NotematePreview(QWidget):
         painter.setPen(QColor(tokens.border))
         painter.setBrush(QColor(tokens.surface_sunken))
         painter.drawRoundedRect(QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5), 10, 10)
+        if self._selected:
+            width = 2.5 if self._focused else 1.5
+            painter.setPen(QPen(QColor(tokens.accent), width))
+            painter.setBrush(Qt.BrushStyle.NoBrush)
+            inset = width / 2
+            painter.drawRoundedRect(
+                QRectF(self.rect()).adjusted(inset, inset, -inset, -inset), 10, 10
+            )
         if self._player is not None:
             frame = self._player.pixmap()
             if not frame.isNull():
@@ -173,3 +199,139 @@ class CornerPicker(QWidget):
         target = next(c for c, spot in _GRID.items() if spot == (row, column))
         self._pick(target)
         return True
+
+
+MAIN_NAME: Final = "Main"
+
+
+def picture_name(index: int) -> str:
+    """A picture's name under its tile: "Main", then "Variant 1", "Variant 2"..."""
+    return MAIN_NAME if index == 0 else f"Variant {index}"
+
+
+class _Tile(QWidget):
+    def __init__(self, path: Path, parent: QWidget | None = None) -> None:
+        super().__init__(parent)
+        self.path = path
+        self.preview = NotematePreview()
+        self.ok = self.preview.set_path(path)
+        self.label = QLabel()
+        self.label.setObjectName("notemateTileName")
+        self.label.setAlignment(Qt.AlignmentFlag.AlignHCenter)
+        column = QVBoxLayout(self)
+        column.setContentsMargins(0, 0, 0, 0)
+        column.setSpacing(4)
+        column.addWidget(self.preview)
+        column.addWidget(self.label)
+
+    def close_file(self) -> None:
+        self.preview.set_path(None)
+
+
+class NotemateStrip(QWidget):
+    """A set's pictures as a row of playing tiles, main first (task 8.21). One Tab stop:
+    Left and Right (Home and End) pick a picture, Delete asks to remove it, and a click
+    picks the one under it. ``picked(index)`` fires when the picked picture changes;
+    ``remove_asked`` on Delete."""
+
+    picked = Signal(int)
+    remove_asked = Signal()
+
+    def __init__(self, parent: QWidget | None = None) -> None:
+        super().__init__(parent)
+        self.setObjectName("notemateStrip")
+        self.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
+        self.setAccessibleName("Idle pictures")
+        self._row = QHBoxLayout(self)
+        self._row.setContentsMargins(0, 0, 0, 0)
+        self._row.setSpacing(16)
+        self.tiles: list[_Tile] = []
+        self._current = -1
+
+    @property
+    def current(self) -> int:
+        """The picked picture's index; -1 with none."""
+        return self._current
+
+    def set_paths(self, paths: Sequence[Path]) -> list[bool]:
+        """Show these pictures, in order (a tile already there keeps playing). Whether
+        each can be read."""
+        old = {tile.path: tile for tile in self.tiles}
+        tiles = [old.pop(path) if path in old else _Tile(path, self) for path in paths]
+        for tile in old.values():
+            tile.close_file()
+            tile.hide()
+            tile.deleteLater()
+        for tile in self.tiles:
+            self._row.removeWidget(tile)
+        for index, tile in enumerate(tiles):
+            self._row.addWidget(tile)
+            tile.label.setText(picture_name(index))
+            tile.label.setProperty("main", index == 0)
+            tile.label.style().unpolish(tile.label)
+            tile.label.style().polish(tile.label)
+            tile.show()
+        self.tiles = tiles
+        self.set_current(min(max(self._current, 0), len(tiles) - 1), emit=False)
+        return [tile.ok for tile in tiles]
+
+    def close_files(self) -> None:
+        """Every preview lets go of its file."""
+        self.set_paths(())
+
+    def set_current(self, index: int, *, emit: bool = True) -> None:
+        index = min(max(index, -1), len(self.tiles) - 1)
+        changed = index != self._current
+        self._current = index
+        self._paint_rings()
+        name = picture_name(index) if index >= 0 else "No pictures"
+        self.setAccessibleDescription(f"{name}, {index + 1} of {len(self.tiles)}")
+        if changed and emit:
+            self.picked.emit(index)
+
+    def _paint_rings(self) -> None:
+        focused = self.hasFocus()
+        for index, tile in enumerate(self.tiles):
+            tile.preview.set_selected(index == self._current, focused)
+
+    def focusInEvent(self, event: QFocusEvent) -> None:
+        super().focusInEvent(event)
+        self._paint_rings()
+
+    def focusOutEvent(self, event: QFocusEvent) -> None:
+        super().focusOutEvent(event)
+        self._paint_rings()
+
+    def keyPressEvent(self, event: QKeyEvent) -> None:
+        key = event.key()
+        if event.modifiers() not in (
+            Qt.KeyboardModifier.NoModifier,
+            Qt.KeyboardModifier.KeypadModifier,
+        ):
+            super().keyPressEvent(event)
+            return
+        last = len(self.tiles) - 1
+        moves = {
+            Qt.Key.Key_Left: self._current - 1,
+            Qt.Key.Key_Right: self._current + 1,
+            Qt.Key.Key_Home: 0,
+            Qt.Key.Key_End: last,
+        }
+        if key in moves and self.tiles:
+            self.set_current(min(max(moves[Qt.Key(key)], 0), last))
+        elif key in (Qt.Key.Key_Delete, Qt.Key.Key_Backspace) and self._current >= 0:
+            self.remove_asked.emit()
+        else:
+            super().keyPressEvent(event)
+
+    def mousePressEvent(self, event: QMouseEvent) -> None:
+        at = event.position().toPoint()
+        for index, tile in enumerate(self.tiles):
+            if tile.geometry().contains(at):
+                self.set_current(index)
+                break
+        self.setFocus(Qt.FocusReason.MouseFocusReason)
+        event.accept()
+
+    def mouseReleaseEvent(self, event: QMouseEvent) -> None:
+        event.accept()  # not the setting row's: it would give its Add... button the focus

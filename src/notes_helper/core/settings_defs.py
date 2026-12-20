@@ -403,6 +403,10 @@ def join_set(names: Iterable[str]) -> str:
 # is the name of the app's copy in ``notemate/`` ("" for none); the place is a fraction of
 # the room it can move in (``core.notemate``), so (1, 1) is the bottom-right corner.
 NOTEMATE_FILE: Final = Setting("notemate/file", "", _text)
+# Task 8.21: each state's set of pictures, main first. ``notemate/file`` stays the Idle
+# main picture (so an 8.20 notemate carries over, and an older app still shows it); the
+# Idle variants follow it here, joined by ``SET_SEPARATOR``.
+NOTEMATE_IDLE_VARIANTS: Final = Setting("notemate/idle_variants", "", _text)
 NOTEMATE_SHOWN: Final = Setting("notemate/shown", True, _bool)
 NOTEMATE_SIZE: Final = Setting(
     "notemate/size", notemate.DEFAULT_SIZE, IntIn(notemate.MIN_SIZE, notemate.MAX_SIZE)
@@ -415,6 +419,7 @@ NOTEMATE_X: Final = Setting("notemate/x", notemate.DEFAULT_FRACTION[0], FloatIn(
 NOTEMATE_Y: Final = Setting("notemate/y", notemate.DEFAULT_FRACTION[1], FloatIn(0.0, 1.0))
 NOTEMATE_SETTINGS: Final[tuple[Setting[Any], ...]] = (
     NOTEMATE_FILE,
+    NOTEMATE_IDLE_VARIANTS,
     NOTEMATE_SHOWN,
     NOTEMATE_SIZE,
     NOTEMATE_OPACITY,

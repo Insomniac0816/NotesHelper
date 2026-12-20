@@ -29,8 +29,10 @@ The header has a close button at the top right (task 5.11, ``docs/design/Setting
 button.svg``). It, and Esc, ask the window to go back to where Settings was opened from.
 
 Notemate (task 8.20, ``docs/design/Settings — Notemate.svg``): the picture over the
-notebook screen. Choose... copies it into the library (``NotemateFiles``), Remove deletes
-the copy; a file that cannot be one gets its reason under Picture, in the danger colour.
+notebook screen. Task 8.21: Idle pictures is a set, the main picture first, then its
+variants. Add... copies a picture into the library (``NotemateFiles``); Remove and "Use as
+main" act on the one picked in the strip, and a copy no set uses is deleted. A file that
+cannot be one gets its reason under Idle pictures, in the danger colour.
 """
 
 from __future__ import annotations
@@ -70,6 +72,7 @@ from PySide6.QtWidgets import (
 )
 
 from notes_helper.core import notemate
+from notes_helper.core.notemate_idle import MAX_PICTURES
 from notes_helper.core.search import count_text
 from notes_helper.core.theme_import import FILE_FILTER as THEME_FILTER
 from notes_helper.core.theme_import import ThemeFileError, slug
@@ -93,7 +96,7 @@ from notes_helper.ui.help.guide_notebook import guide_id
 from notes_helper.ui.help.menu import SHOW_TIPS_TEXT
 from notes_helper.ui.help.tips import ALL_TIPS_ON_TEXT, tips_again_text
 from notes_helper.ui.note_font import PREVIEW_TEXT, installed_families, resolve_family
-from notes_helper.ui.notemate.controls import CornerPicker, NotematePreview
+from notes_helper.ui.notemate.controls import CornerPicker, NotemateStrip
 from notes_helper.ui.notemate.files import FILE_FILTER as NOTEMATE_FILTER
 from notes_helper.ui.notemate.files import NotemateFileError, NotemateFiles
 from notes_helper.ui.notemate.view import BROKEN_TEXT as NOTEMATE_BROKEN_TEXT
@@ -258,9 +261,14 @@ NOTEMATE_INTRO: Final = (
     "its corner or scroll over it to resize."
 )
 NOTEMATE_PICTURE_TEXT: Final = (
-    "A GIF, an animated WebP, or a still PNG or JPEG. A copy is kept in the library, so the "
-    "original can move. Removing the notemate deletes the copy."
+    "The main picture plays most of the time; now and then a variant (a blink, a stretch) "
+    "plays once. GIF, animated WebP, PNG or JPEG. Copies are kept in the library, so the "
+    "originals can move."
 )
+NOTEMATE_HINT_TEXT: Final = (
+    f"Up to {MAX_PICTURES} pictures.\nArrow keys pick one; Delete removes it."
+)
+NOTEMATE_VARIANT_BROKEN_TEXT: Final = "A variant's picture can't be read any more. Remove it."
 NOTEMATE_SHOW_TEXT: Final = "Inside a notebook only. {keys} shows or hides it there too."
 NOTEMATE_SIZE_TEXT: Final = (
     f"Its longer side, from {notemate.MIN_SIZE} to {notemate.MAX_SIZE} px. Keeps the "
@@ -1219,26 +1227,37 @@ class SettingsScreen(QWidget):
         intro.setWordWrap(True)
         layout.addWidget(intro)
         picture = self._section(layout, "Picture")
-        self.notemate_preview = NotematePreview()
-        self.notemate_choose = QPushButton("Choose...")
-        self.notemate_choose.setObjectName("chooseNotemate")
-        self.notemate_choose.setAccessibleName("Choose the notemate picture")
-        self.notemate_choose.clicked.connect(self.choose_notemate)
+        # Task 8.21: the Idle set, main first, then its variants.
+        self.notemate_add = QPushButton("Add...")
+        self.notemate_add.setObjectName("addNotemate")
+        self.notemate_add.setAccessibleName("Add an idle picture")
+        self.notemate_add.clicked.connect(self.add_notemate_picture)
+        self.notemate_strip = NotemateStrip()
+        self.notemate_strip.picked.connect(lambda _index: self._show_notemate_buttons())
+        self.notemate_strip.remove_asked.connect(self.remove_notemate_picture)
+        hint = QLabel(NOTEMATE_HINT_TEXT)
+        hint.setObjectName("notemateHint")
+        self.notemate_use_main = QPushButton("Use as main")
+        self.notemate_use_main.setObjectName("useNotemateAsMain")
+        self.notemate_use_main.setAccessibleName("Use the picked picture as the main one")
+        self.notemate_use_main.clicked.connect(self.use_notemate_as_main)
         self.notemate_remove = QPushButton("Remove")
         self.notemate_remove.setObjectName("removeNotemate")
-        self.notemate_remove.setAccessibleName("Remove the notemate")
-        self.notemate_remove.clicked.connect(self.remove_notemate)
+        self.notemate_remove.setAccessibleName("Remove the picked picture")
+        self.notemate_remove.clicked.connect(self.remove_notemate_picture)
         holder = QWidget()
-        holder.setObjectName("notemateControl")
+        holder.setObjectName("notemateSet")
         row = QHBoxLayout(holder)
         row.setContentsMargins(0, 0, 0, 0)
-        row.setSpacing(14)
-        row.addWidget(self.notemate_preview)
-        row.addWidget(self.notemate_choose, 0, Qt.AlignmentFlag.AlignVCenter)
+        row.setSpacing(18)
+        row.addWidget(self.notemate_strip, 0, Qt.AlignmentFlag.AlignVCenter)
+        row.addWidget(hint, 1, Qt.AlignmentFlag.AlignVCenter)
+        row.addWidget(self.notemate_use_main, 0, Qt.AlignmentFlag.AlignVCenter)
         row.addWidget(self.notemate_remove, 0, Qt.AlignmentFlag.AlignVCenter)
         self.notemate_picture_row = self._row(
-            picture, "image", "Picture", NOTEMATE_PICTURE_TEXT, holder
+            picture, "image", "Idle pictures", NOTEMATE_PICTURE_TEXT, self.notemate_add
         )
+        self.notemate_picture_row.add_details(holder)
         self._extra_search[self.notemate_picture_row] = "gif webp animated mascot companion"
         self.notemate_show_row = self._row(
             picture,
@@ -1288,16 +1307,22 @@ class SettingsScreen(QWidget):
         self._refreshers.append(self._show_notemate)
 
     def _show_notemate(self) -> None:
-        """The Picture row, the preview, and the other rows greyed out with no notemate."""
+        """The Idle pictures row and its strip, and the other rows greyed out with no
+        notemate."""
         prefs = self._prefs
-        file = prefs.get(store.NOTEMATE_FILE)
-        ok = self.notemate_preview.set_path(self.notemate_files.path(file) if file else None)
-        self.notemate_choose.setText("Change..." if file else "Choose...")
-        self.notemate_remove.setVisible(bool(file))
+        names = prefs.notemate_pictures()
+        oks = self.notemate_strip.set_paths([self.notemate_files.path(n) for n in names])
+        ok = bool(oks) and oks[0]
+        self.notemate_picture_row.set_details_open(bool(names))
+        self.notemate_add.setEnabled(len(names) < MAX_PICTURES)
+        self._show_notemate_buttons()
         for row in self._notemate_rows:
-            row.setEnabled(bool(file) and ok)
+            row.setEnabled(ok)
         self.corner_picker.set_corner(notemate.corner_of(prefs.notemate_place()))
-        problem = self._notemate_error or ("" if ok else NOTEMATE_BROKEN_TEXT)
+        broken = NOTEMATE_BROKEN_TEXT if names and not ok else ""
+        if not broken and not all(oks):
+            broken = NOTEMATE_VARIANT_BROKEN_TEXT
+        problem = self._notemate_error or broken
         self._set_description(
             self.notemate_picture_row, problem or NOTEMATE_PICTURE_TEXT, warning=bool(problem)
         )
@@ -1306,12 +1331,34 @@ class SettingsScreen(QWidget):
             NOTEMATE_SHOW_TEXT.format(keys=shortcuts.tip_keys("notemate")),
         )
 
+    def _show_notemate_buttons(self) -> None:
+        current = self.notemate_strip.current
+        self.notemate_use_main.setEnabled(current > 0)
+        self.notemate_remove.setEnabled(current >= 0)
+
+    def _focus_notemate_set(self) -> None:
+        """The strip after an action on a picture; Add... once the set is empty."""
+        if self.notemate_strip.tiles:
+            self.notemate_strip.setFocus(Qt.FocusReason.OtherFocusReason)
+        else:
+            self.notemate_add.setFocus(Qt.FocusReason.OtherFocusReason)
+
+    def _keep_notemate_pictures(self, names: Sequence[str], current: int) -> None:
+        """Keep ``names`` as the Idle set and pick ``current`` in the strip; copies no set
+        uses any more are deleted, once the previews have let go of them."""
+        self._prefs.set_notemate_pictures(names)
+        self._show_notemate()
+        self.notemate_strip.set_current(current)
+        self._show_notemate_buttons()
+        self.notemate_files.prune(self._prefs.notemate_pictures())
+
     @Slot()
-    def choose_notemate(self) -> bool:
-        """Ask for a picture and make it the notemate, shown. False if cancelled or it
-        cannot be one: then its reason shows under Picture and nothing else changes."""
+    def add_notemate_picture(self) -> bool:
+        """Ask for a picture and add it to the Idle set (the first one is the main one,
+        and shows the notemate). False if cancelled or it cannot be one: then its reason
+        shows under Idle pictures and nothing else changes."""
         chosen = self._ask_notemate_file(str(Path.home()))
-        self.notemate_choose.setFocus(Qt.FocusReason.OtherFocusReason)
+        self.notemate_add.setFocus(Qt.FocusReason.OtherFocusReason)
         if not chosen:
             return False
         try:
@@ -1321,10 +1368,13 @@ class SettingsScreen(QWidget):
             self._show_notemate()
             return False
         self._notemate_error = ""
-        self._prefs.set(store.NOTEMATE_SHOWN, True)
-        self._prefs.set(store.NOTEMATE_FILE, name)
-        self._show_notemate()
-        self.notemate_files.prune(name)  # the old copy, now the preview has let go of it
+        names = self._prefs.notemate_pictures()
+        if not names:
+            self._prefs.set(store.NOTEMATE_SHOWN, True)
+        if name not in names:
+            names = (*names, name)
+        self._keep_notemate_pictures(names, names.index(name))
+        self._focus_notemate_set()
         return True
 
     def _ask_notemate_file(self, start: str) -> str:
@@ -1334,14 +1384,28 @@ class SettingsScreen(QWidget):
         return path
 
     @Slot()
-    def remove_notemate(self) -> None:
-        """No notemate any more: its copy is deleted."""
+    def remove_notemate_picture(self) -> None:
+        """Remove the picked picture (and its copy). The next one becomes the main one if
+        it was; removing the last removes the notemate."""
+        names = list(self._prefs.notemate_pictures())
+        index = self.notemate_strip.current
+        if not 0 <= index < len(names):
+            return
         self._notemate_error = ""
-        self.notemate_preview.set_path(None)  # lets go of the file before it is deleted
-        self._prefs.set(store.NOTEMATE_FILE, "")  # the notebook screen lets go of it too
-        self.notemate_files.remove()
-        self._show_notemate()
-        self.notemate_choose.setFocus(Qt.FocusReason.OtherFocusReason)  # Remove is hidden
+        del names[index]
+        self._keep_notemate_pictures(names, min(index, len(names) - 1))
+        self._focus_notemate_set()
+
+    @Slot()
+    def use_notemate_as_main(self) -> None:
+        """The picked picture becomes the main one; the old main one a variant."""
+        names = list(self._prefs.notemate_pictures())
+        index = self.notemate_strip.current
+        if not 0 < index < len(names):
+            return
+        names.insert(0, names.pop(index))
+        self._keep_notemate_pictures(names, 0)
+        self._focus_notemate_set()
 
     @Slot()
     def reset_notemate_place(self) -> None:

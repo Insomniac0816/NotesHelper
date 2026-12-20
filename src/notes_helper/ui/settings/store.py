@@ -21,6 +21,7 @@ from typing import Final
 from PySide6.QtCore import QObject, QSettings, Signal
 
 from notes_helper.core.customise import Customisation, Tint
+from notes_helper.core.notemate_idle import MAX_PICTURES, State
 from notes_helper.core.settings_defs import (
     ACCENT,
     ALL_SETTINGS,
@@ -62,6 +63,7 @@ from notes_helper.core.settings_defs import (
     NOTE_FONT,
     NOTEMATE_CLICK_THROUGH,
     NOTEMATE_FILE,
+    NOTEMATE_IDLE_VARIANTS,
     NOTEMATE_OPACITY,
     NOTEMATE_PREFIX,
     NOTEMATE_SETTINGS,
@@ -191,14 +193,19 @@ class AppSettings(QObject):
         return setting.default if parsed is None else parsed
 
     def set[T](self, setting: Setting[T], value: T) -> None:
+        if self._store(setting, value):
+            self.changed.emit(setting.key)
+
+    def _store[T](self, setting: Setting[T], value: T) -> bool:
+        """Write ``value`` without firing ``changed``; False if it was there already."""
         if self.get(setting) == value and self._raw(setting.key) is not None:
-            return
+            return False
         stored = value.value if isinstance(value, StrEnum) else value
         if self._settings is None:
             self._memory[setting.key] = stored
         else:
             self._settings.setValue(setting.key, stored)
-        self.changed.emit(setting.key)
+        return True
 
     def is_default[T](self, setting: Setting[T]) -> bool:
         return self.get(setting) == setting.default
@@ -337,6 +344,30 @@ class AppSettings(QObject):
     def set_home_set(self, names: Iterable[str]) -> None:
         self.set(HOME_SET, join_set(names))
 
+    def notemate_pictures(self, state: State = State.IDLE) -> tuple[str, ...]:
+        """The pictures of the notemate's ``state`` (task 8.21), main first; () for none.
+        The Idle main is the 8.20 ``notemate/file``, so an older notemate carries over."""
+        main = self.get(NOTEMATE_FILE)
+        if not main:
+            return ()
+        assert state is State.IDLE  # the other states come with task 8.22
+        stored = join_set((main, self.get(NOTEMATE_IDLE_VARIANTS)))
+        return split_set(stored)[:MAX_PICTURES]
+
+    def set_notemate_pictures(self, names: Iterable[str], state: State = State.IDLE) -> None:
+        """Keep ``names`` (main first) as the pictures of ``state``. Both keys are written
+        before either change fires, so no listener sees half a set (and prunes a file
+        still in it)."""
+        assert state is State.IDLE
+        kept = split_set(join_set(names))[:MAX_PICTURES]
+        values = (
+            (NOTEMATE_IDLE_VARIANTS, join_set(kept[1:])),
+            (NOTEMATE_FILE, kept[0] if kept else ""),
+        )
+        changed = [setting.key for setting, value in values if self._store(setting, value)]
+        for key in changed:
+            self.changed.emit(key)
+
     def notemate_place(self) -> tuple[float, float]:
         """Where the notemate sits: a fraction of the room it can move in (task 8.20)."""
         return (self.get(NOTEMATE_X), self.get(NOTEMATE_Y))
@@ -406,6 +437,7 @@ __all__ = [
     "MIN_TEXT_SIZE",
     "NOTEMATE_CLICK_THROUGH",
     "NOTEMATE_FILE",
+    "NOTEMATE_IDLE_VARIANTS",
     "NOTEMATE_OPACITY",
     "NOTEMATE_PREFIX",
     "NOTEMATE_SETTINGS",

@@ -10,7 +10,7 @@ focus-on-click rules are what the student gets.
 from __future__ import annotations
 
 import zipfile
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator, Sequence
 from pathlib import Path
 
 import pytest
@@ -24,6 +24,7 @@ from animated_images import animated_gif, animated_webp
 from notes_helper.app import apply_theme
 from notes_helper.core import notemate as mate
 from notes_helper.core.notemate import Corner
+from notes_helper.core.notemate_idle import Chance
 from notes_helper.core.settings_defs import Motion
 from notes_helper.db import Repository, connect
 from notes_helper.db.backup import FORMAT_VERSION, create_backup, read_manifest, stage_restore
@@ -89,12 +90,15 @@ def test_choosing_copies_the_picture_so_the_original_can_go(tmp_path: Path) -> N
     assert name.endswith(".gif")  # animated: kept as it is
 
 
-def test_choosing_again_replaces_the_copy_and_remove_deletes_it(tmp_path: Path) -> None:
+def test_copies_stay_until_pruned_and_remove_deletes_them(tmp_path: Path) -> None:
     files = NotemateFiles(tmp_path)
     first = files.choose(_gif(tmp_path))
     second = files.choose(_png(tmp_path))
-    assert [f.name for f in files.files()] == [second]
     assert first != second
+    assert files.choose(_gif(tmp_path, "again.gif")) == first  # the same picture
+    assert sorted(f.name for f in files.files()) == sorted([first, second])  # task 8.21
+    files.prune([second])
+    assert [f.name for f in files.files()] == [second]
     files.remove()
     assert files.files() == []
 
@@ -135,9 +139,19 @@ def test_a_video_gets_its_own_message(tmp_path: Path) -> None:
 
 class Setup:
     """A notebook open in the reader, behind a focusable "Home" button standing in for the
-    side rail, with a notemate chosen (bottom right, 160 px, shown)."""
+    side rail, with a notemate chosen (bottom right, 160 px, shown). ``variants`` are
+    its idle variants (task 8.21); ``clock`` and ``chance`` go to its source."""
 
-    def __init__(self, qtbot: QtBot, tmp_path: Path, *, picture: Path | None = None) -> None:
+    def __init__(
+        self,
+        qtbot: QtBot,
+        tmp_path: Path,
+        *,
+        picture: Path | None = None,
+        variants: Sequence[Path] = (),
+        clock: Callable[[], float] | None = None,
+        chance: Chance | None = None,
+    ) -> None:
         self.tmp_path = tmp_path
         self.settings = QSettings(str(tmp_path / "settings.ini"), QSettings.Format.IniFormat)
         self.prefs = AppSettings(self.settings)
@@ -150,8 +164,8 @@ class Setup:
         row.addWidget(self.reader, 1)
         self.files = NotemateFiles(tmp_path)
         name = self.files.choose(picture or _gif(tmp_path))
-        self.prefs.set(store.NOTEMATE_FILE, name)
-        self.mate = Notemate(self.reader, self.prefs, self.files)
+        self.prefs.set_notemate_pictures([name, *(self.files.choose(v) for v in variants)])
+        self.mate = Notemate(self.reader, self.prefs, self.files, clock=clock, chance=chance)
         qtbot.addWidget(self.widget)
         self.widget.resize(1300, 800)
         self.widget.show()
@@ -434,29 +448,34 @@ def _prefs(screen: SettingsScreen) -> AppSettings:
 
 
 def test_settings_without_a_notemate_greys_out_its_rows(screen: SettingsScreen) -> None:
-    assert screen.notemate_choose.text() == "Choose..."
+    assert screen.notemate_add.text() == "Add..."
+    assert screen.notemate_add.isEnabled()
+    assert not screen.notemate_strip.isVisible()
     assert not screen.notemate_remove.isVisible()
     assert not screen.corner_picker.isEnabled()
     assert not screen.controls[store.NOTEMATE_SIZE.key].isEnabled()
 
 
-def test_choosing_in_settings_shows_a_preview(
+def test_adding_in_settings_shows_a_playing_tile(
     screen: SettingsScreen, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     (tmp_path / "elsewhere").mkdir()
     picture = _gif(tmp_path / "elsewhere")
     monkeypatch.setattr(screen, "_ask_notemate_file", lambda _start: str(picture))
-    QTest.mouseClick(screen.notemate_choose, LEFT)
+    QTest.mouseClick(screen.notemate_add, LEFT)
     prefs = _prefs(screen)
     file = prefs.get(store.NOTEMATE_FILE)
     assert file and (tmp_path / NOTEMATE_DIR / file).is_file()
     assert prefs.get(store.NOTEMATE_SHOWN)
-    assert screen.notemate_preview.player is not None
-    assert screen.notemate_choose.text() == "Change..."
-    assert screen.notemate_remove.isVisible()
+    strip = screen.notemate_strip
+    assert strip.isVisible() and len(strip.tiles) == 1
+    assert strip.tiles[0].preview.player is not None
+    assert strip.tiles[0].label.text() == "Main"
+    assert screen.notemate_remove.isVisible() and screen.notemate_remove.isEnabled()
+    assert not screen.notemate_use_main.isEnabled()  # it is the main one
     assert screen.corner_picker.isEnabled()
     assert screen.corner_picker.corner is Corner.BOTTOM_RIGHT
-    assert QApplication.focusWidget() is screen.notemate_choose
+    assert QApplication.focusWidget() is strip
 
 
 def test_a_bad_file_in_settings_says_why_in_the_danger_colour(
@@ -465,24 +484,25 @@ def test_a_bad_file_in_settings_says_why_in_the_danger_colour(
     bad = tmp_path / "clip.mp4"
     bad.write_bytes(b"\0\0\0\x18ftypisom" + b"\0" * 64)
     monkeypatch.setattr(screen, "_ask_notemate_file", lambda _start: str(bad))
-    QTest.mouseClick(screen.notemate_choose, LEFT)
+    QTest.mouseClick(screen.notemate_add, LEFT)
     label = screen.notemate_picture_row.description_label
     assert label.text() == f'"clip.mp4" can\'t be shown. {VIDEO_MESSAGE}'
     assert label.property("warning") is True
     assert _prefs(screen).get(store.NOTEMATE_FILE) == ""
-    assert screen.notemate_preview.player is None
+    assert screen.notemate_strip.tiles == []
+    assert QApplication.focusWidget() is screen.notemate_add
 
 
 def test_remove_in_settings_deletes_the_copy(
     screen: SettingsScreen, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     monkeypatch.setattr(screen, "_ask_notemate_file", lambda _start: str(_gif(tmp_path)))
-    QTest.mouseClick(screen.notemate_choose, LEFT)
+    QTest.mouseClick(screen.notemate_add, LEFT)
     file = _prefs(screen).get(store.NOTEMATE_FILE)
     QTest.mouseClick(screen.notemate_remove, LEFT)
     assert _prefs(screen).get(store.NOTEMATE_FILE) == ""
     assert not (tmp_path / NOTEMATE_DIR / file).exists()
-    assert QApplication.focusWidget() is screen.notemate_choose  # not on the hidden button
+    assert QApplication.focusWidget() is screen.notemate_add  # not on the hidden button
     assert not screen.corner_picker.isEnabled()
 
 
@@ -490,7 +510,7 @@ def test_placement_corners_by_click_and_arrow_keys_and_reset(
     screen: SettingsScreen, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     monkeypatch.setattr(screen, "_ask_notemate_file", lambda _start: str(_gif(tmp_path)))
-    QTest.mouseClick(screen.notemate_choose, LEFT)
+    QTest.mouseClick(screen.notemate_add, LEFT)
     prefs = _prefs(screen)
     picker = screen.corner_picker
     assert set(picker.buttons) == set(Corner)  # four corners, no centre
@@ -514,7 +534,7 @@ def test_size_and_opacity_fields_set_the_settings(
     screen: SettingsScreen, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     monkeypatch.setattr(screen, "_ask_notemate_file", lambda _start: str(_gif(tmp_path)))
-    QTest.mouseClick(screen.notemate_choose, LEFT)
+    QTest.mouseClick(screen.notemate_add, LEFT)
     prefs = _prefs(screen)
     size = screen.controls[store.NOTEMATE_SIZE.key]
     size.setFocus()

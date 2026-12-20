@@ -1,16 +1,18 @@
-"""The app's copy of the notemate's picture (task 8.20), in ``notemate/`` in the library.
+"""The app's copies of the notemate's pictures (tasks 8.20, 8.21), in ``notemate/`` in
+the library.
 
-Choosing a picture copies it there, so the original may move or be deleted; choosing
-another replaces the copy, and removing the notemate deletes it. The folder holds one file
-at most: ``prune`` deletes any other (a Reset to defaults, say, leaves the copy behind
-until then). A still is scaled down to ``MAX_SIDE``; an animated GIF or WebP is kept as it
-is (``ui.library.cover_gallery.store_picture``).
+Choosing a picture copies it there, so the original may move or be deleted. The folder
+keeps every file a set of pictures uses: ``prune`` deletes the rest (one removed from a
+set, the notemate removed, or a Reset to defaults). A still is scaled down to
+``MAX_SIDE``; an animated GIF or WebP is kept as it is
+(``ui.library.cover_gallery.store_picture``).
 """
 
 from __future__ import annotations
 
 import contextlib
 import hashlib
+from collections.abc import Iterable
 from pathlib import Path
 from typing import Final
 
@@ -58,8 +60,9 @@ class NotemateFiles:
         return sorted(f for f in self._dir.iterdir() if f.is_file())
 
     def choose(self, source: Path) -> str:
-        """Copy ``source`` in, in place of the copy there, and return its file name.
-        Raises ``NotemateFileError`` if it cannot be a notemate; the old copy stays then."""
+        """Copy ``source`` in and return its file name (the same picture twice: the same
+        name). Raises ``NotemateFileError`` if it cannot be a notemate; nothing is left
+        then. The other copies stay until ``prune``."""
         try:
             data = read_picture(source)
             digest = hashlib.sha256(data).hexdigest()
@@ -77,16 +80,17 @@ class NotemateFiles:
             if reason == COVER_UNREADABLE:
                 reason = UNREADABLE_MESSAGE
             raise NotemateFileError(problem_text(source.name, reason)) from error
-        self.prune(name)
         return name
 
     def remove(self) -> None:
-        """Delete the copy (the notemate is removed)."""
-        self.prune(None)
+        """Delete every copy (the notemate is removed)."""
+        self.prune(())
 
-    def prune(self, keep: str | None) -> None:
-        """Delete every file in the folder but ``keep``. A locked file waits for next time."""
+    def prune(self, keep: Iterable[str]) -> None:
+        """Delete every file in the folder but those in ``keep``. A locked file waits for
+        next time."""
+        kept = set(keep)
         for file in self.files():
-            if file.name != keep:
+            if file.name not in kept:
                 with contextlib.suppress(OSError):
                     file.unlink()

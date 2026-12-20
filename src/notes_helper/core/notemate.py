@@ -131,6 +131,22 @@ def resized_point(point: Point, old: Size, new: Size, fraction: Fraction) -> Poi
     return (x, y)
 
 
+def fit_in_box(picture: Size, box: Size, fraction: Fraction) -> tuple[int, int, int, int]:
+    """Where a picture of another shape goes inside the notemate's ``box`` (task 8.21):
+    as big as fits with its own shape kept, against the box's anchored sides
+    (``anchored_sides``, as a resize keeps them), so the notemate never jumps.
+    Returns x, y, width, height inside the box."""
+    width, height = picture
+    if width <= 0 or height <= 0 or box[0] <= 0 or box[1] <= 0:
+        return (0, 0, max(0, box[0]), max(0, box[1]))
+    scale = min(box[0] / width, box[1] / height)
+    shown = (max(1, min(box[0], round(width * scale))), max(1, min(box[1], round(height * scale))))
+    right, bottom = anchored_sides(fraction)
+    x = box[0] - shown[0] if right else 0
+    y = box[1] - shown[1] if bottom else 0
+    return (x, y, *shown)
+
+
 def handle_size(picture: Size, anchor: Point, pointer: Point) -> int:
     """The longer side that makes the notemate reach from its fixed corner ``anchor`` to
     the ``pointer`` dragging its handle, with the picture's shape kept: the bigger of
