@@ -12,8 +12,12 @@ Notebooks screen or in Settings, and it stays put when the student switches note
 - Click-through: it ignores the mouse, so clicks reach the notes under it.
 - It plays only while on screen and the app is in front, and shows its first frame when
   Play animated pictures or Interface motion is off.
-- Which picture plays (the main idle, now and then a variant: task 8.21) is its
-  ``NotemateSource``'s to say; every picture is drawn inside the same box.
+- Which picture plays (the main idle, now and then a variant: task 8.21; a reaction:
+  task 8.22) is its ``NotemateSource``'s to say; every picture is drawn inside the same box.
+- Reactions (task 8.22): an ``InputWatcher`` on the app only looks at the input, after
+  which the editor still gets every event untouched; a key typed into the note in edit
+  mode reaches the source once the event loop comes round again, so a key is never
+  delayed. Save and a finished study round come as signals (``main_window``).
 """
 
 from __future__ import annotations
@@ -22,17 +26,19 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Final
 
-from PySide6.QtCore import QEvent, QObject, QPoint, QRect, QSize, Qt, Slot
+from PySide6.QtCore import QEvent, QObject, QPoint, QRect, QSize, Qt, QTimer, Slot
 from PySide6.QtGui import (
     QColor,
     QEnterEvent,
+    QInputMethodEvent,
+    QKeyEvent,
     QMouseEvent,
     QPainter,
     QPaintEvent,
     QPen,
     QWheelEvent,
 )
-from PySide6.QtWidgets import QWidget
+from PySide6.QtWidgets import QApplication, QWidget
 
 from notes_helper.core import notemate as place
 from notes_helper.core.notemate_idle import Chance
@@ -47,6 +53,29 @@ from notes_helper.ui.settings.store import AppSettings
 from notes_helper.ui.theme import current_tokens
 
 HANDLE: Final = 14  # the corner handle's size, in pixels
+# Input that wakes the notemate (task 8.22).
+INPUT_EVENTS: Final = frozenset(
+    {
+        QEvent.Type.KeyPress,
+        QEvent.Type.InputMethod,
+        QEvent.Type.MouseButtonPress,
+        QEvent.Type.MouseMove,
+        QEvent.Type.HoverMove,
+        QEvent.Type.Wheel,
+        QEvent.Type.TouchBegin,
+        QEvent.Type.TabletPress,
+    }
+)
+# Keys that type into the note though they have no printable text.
+TYPING_KEYS: Final = frozenset(
+    {
+        Qt.Key.Key_Backspace,
+        Qt.Key.Key_Delete,
+        Qt.Key.Key_Return,
+        Qt.Key.Key_Enter,
+        Qt.Key.Key_Tab,
+    }
+)
 BROKEN_TEXT: Final = "The notemate's picture can't be read any more. Choose it again."
 
 
@@ -54,6 +83,58 @@ def may_play() -> bool:
     """Interface motion Off shows the first frame only (Play animated pictures is the
     ``PlaybackGate``'s own switch)."""
     return motion.level() is not Motion.OFF
+
+
+def is_typing(event: QEvent) -> bool:
+    """A key that types (text, or Backspace, Delete, Enter, Tab), or text from an input
+    method such as Pinyin: committed, or still being composed."""
+    if isinstance(event, QKeyEvent) and event.type() == QEvent.Type.KeyPress:
+        text = event.text()
+        return (bool(text) and text.isprintable()) or Qt.Key(event.key()) in TYPING_KEYS
+    if isinstance(event, QInputMethodEvent):
+        return bool(event.commitString() or event.preeditString())
+    return False
+
+
+class InputWatcher(QObject):
+    """Watches the app's input for the notemate's reactions (task 8.22), and never
+    handles, changes or holds up an event: ``eventFilter`` only notes it and returns
+    False. Typing into ``screen`` while ``editing`` reaches ``source.typed`` once the
+    event loop comes round again, after the editor has handled the key."""
+
+    def __init__(
+        self, screen: QWidget, source: NotemateSource, editing: Callable[[], bool]
+    ) -> None:
+        super().__init__(source)  # it goes with the notemate
+        self._screen = screen
+        self._source = source
+        self._editing = editing
+        self._pending = False
+        app = QApplication.instance()
+        if app is not None:
+            app.installEventFilter(self)
+
+    def eventFilter(self, watched: QObject, event: QEvent) -> bool:
+        kind = event.type()
+        if kind not in INPUT_EVENTS:
+            return False
+        self._source.input()
+        if (
+            kind in (QEvent.Type.KeyPress, QEvent.Type.InputMethod)
+            and not self._pending
+            and isinstance(watched, QWidget)
+            and self._screen.isAncestorOf(watched)
+            and is_typing(event)
+            and self._editing()
+        ):
+            self._pending = True
+            QTimer.singleShot(0, self._typed)
+        return False
+
+    @Slot()
+    def _typed(self) -> None:
+        self._pending = False
+        self._source.typed()
 
 
 @dataclass
@@ -67,7 +148,8 @@ class _Drag:
 
 class Notemate(QWidget):
     """The notemate of ``screen``, kept in ``prefs`` with its pictures in ``files``.
-    ``clock`` and ``chance`` go to its source (tests)."""
+    ``editing`` says whether the screen is in edit mode, where typing is a reaction
+    (task 8.22). ``clock`` and ``chance`` go to its source (tests)."""
 
     def __init__(
         self,
@@ -77,6 +159,7 @@ class Notemate(QWidget):
         *,
         clock: Callable[[], float] | None = None,
         chance: Chance | None = None,
+        editing: Callable[[], bool] = lambda: False,
     ) -> None:
         super().__init__(screen)
         self.setObjectName("notemate")
@@ -93,13 +176,14 @@ class Notemate(QWidget):
         self._drag: _Drag | None = None
         self._committing = False
         self.hide()
-        files.prune(prefs.notemate_pictures())  # one left by a Reset, say
+        files.prune(prefs.notemate_files_in_use())  # one left by a Reset, say
         if clock is None:
             self._source = NotemateSource(prefs, files, self, chance=chance)
         else:
             self._source = NotemateSource(prefs, files, self, clock=clock, chance=chance)
         self._source.changed.connect(self.update)
         self._gate = PlaybackGate(self, self._source, may_play)
+        self._watcher = InputWatcher(screen, self._source, editing)
         screen.installEventFilter(self)
         prefs.changed.connect(self._on_setting)
         self._check()
@@ -145,10 +229,10 @@ class Notemate(QWidget):
 
     @Slot(str)
     def _on_setting(self, key: str) -> None:
-        if key in (store.NOTEMATE_FILE.key, store.NOTEMATE_IDLE_VARIANTS.key):
+        if key in store.NOTEMATE_PICTURE_KEYS or key == store.NOTEMATE_REACTIONS.key:
             self._source.reload()  # first: the old pictures' files are let go
             self._check()
-            self._files.prune(self._prefs.notemate_pictures())
+            self._files.prune(self._prefs.notemate_files_in_use())
         if key.startswith(store.NOTEMATE_PREFIX) and not self._committing:
             self.apply()
         elif key == store.INTERFACE_MOTION.key:

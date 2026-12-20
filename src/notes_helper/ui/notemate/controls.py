@@ -1,7 +1,8 @@
-"""The notemate's controls on the Settings screen (tasks 8.20, 8.21,
+"""The notemate's controls on the Settings screen (tasks 8.20, 8.21, 8.22,
 ``docs/design/Settings — Notemate.svg``): a preview that plays a picture; the strip of
 Idle pictures, main first, then its variants (one Tab stop: the arrow keys pick a
-picture, Delete removes it); and the Placement picker, a small screen with a button in
+picture, Delete removes it), and one like it for each reaction (task 8.22); and the
+Placement picker, a small screen with a button in
 each corner (no centre: there it would cover the text). The arrow keys move between the
 corners and pick one.
 """
@@ -202,6 +203,7 @@ class CornerPicker(QWidget):
 
 
 MAIN_NAME: Final = "Main"
+SHOWN_TILES: Final = 6  # a bigger set (a pack's): 5 pictures, then "+N more" (task 8.22)
 
 
 def picture_name(index: int) -> str:
@@ -228,34 +230,71 @@ class _Tile(QWidget):
         self.preview.set_path(None)
 
 
+class _MoreTile(QWidget):
+    """The last place of a set too big to show (task 8.22): "+N" in a tile's box and
+    "more" under it. Only to show; it cannot be picked."""
+
+    def __init__(self, parent: QWidget | None = None) -> None:
+        super().__init__(parent)
+        self.box = QLabel()
+        self.box.setObjectName("notemateMore")
+        self.box.setFixedSize(PREVIEW_SIZE)
+        self.box.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self.label = QLabel("more")
+        self.label.setObjectName("notemateTileName")
+        self.label.setAlignment(Qt.AlignmentFlag.AlignHCenter)
+        column = QVBoxLayout(self)
+        column.setContentsMargins(0, 0, 0, 0)
+        column.setSpacing(4)
+        column.addWidget(self.box)
+        column.addWidget(self.label)
+
+    def set_count(self, count: int) -> None:
+        self.box.setText(f"+{count}")
+        self.setAccessibleName(f"{count} more pictures")
+
+
 class NotemateStrip(QWidget):
     """A set's pictures as a row of playing tiles, main first (task 8.21). One Tab stop:
     Left and Right (Home and End) pick a picture, Delete asks to remove it, and a click
     picks the one under it. ``picked(index)`` fires when the picked picture changes;
-    ``remove_asked`` on Delete."""
+    ``remove_asked`` on Delete. A set bigger than ``SHOWN_TILES`` (Idle, from a pack:
+    task 8.22) shows its first five and "+N more" for the rest, which cannot be picked."""
 
     picked = Signal(int)
     remove_asked = Signal()
 
-    def __init__(self, parent: QWidget | None = None) -> None:
+    def __init__(self, parent: QWidget | None = None, *, name: str = "Idle pictures") -> None:
         super().__init__(parent)
         self.setObjectName("notemateStrip")
         self.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
-        self.setAccessibleName("Idle pictures")
+        self.setAccessibleName(name)
         self._row = QHBoxLayout(self)
         self._row.setContentsMargins(0, 0, 0, 0)
         self._row.setSpacing(16)
         self.tiles: list[_Tile] = []
         self._current = -1
+        self._total = 0  # the set's size, shown or not
+        self.more = _MoreTile(self)
+        self.more.hide()
 
     @property
     def current(self) -> int:
         """The picked picture's index; -1 with none."""
         return self._current
 
+    @property
+    def hidden_count(self) -> int:
+        """How many of the set "+N more" stands for (0: all are shown)."""
+        return self._total - len(self.tiles)
+
     def set_paths(self, paths: Sequence[Path]) -> list[bool]:
-        """Show these pictures, in order (a tile already there keeps playing). Whether
-        each can be read."""
+        """Show these pictures, in order (a tile already there keeps playing); past
+        ``SHOWN_TILES``, the first five and "+N more". Whether each shown one can be
+        read."""
+        self._total = len(paths)
+        if len(paths) > SHOWN_TILES:
+            paths = paths[: SHOWN_TILES - 1]
         old = {tile.path: tile for tile in self.tiles}
         tiles = [old.pop(path) if path in old else _Tile(path, self) for path in paths]
         for tile in old.values():
@@ -271,6 +310,13 @@ class NotemateStrip(QWidget):
             tile.label.style().unpolish(tile.label)
             tile.label.style().polish(tile.label)
             tile.show()
+        self._row.removeWidget(self.more)
+        if self._total > len(tiles):
+            self.more.set_count(self._total - len(tiles))
+            self._row.addWidget(self.more)
+            self.more.show()
+        else:
+            self.more.hide()
         self.tiles = tiles
         self.set_current(min(max(self._current, 0), len(tiles) - 1), emit=False)
         return [tile.ok for tile in tiles]
@@ -285,7 +331,7 @@ class NotemateStrip(QWidget):
         self._current = index
         self._paint_rings()
         name = picture_name(index) if index >= 0 else "No pictures"
-        self.setAccessibleDescription(f"{name}, {index + 1} of {len(self.tiles)}")
+        self.setAccessibleDescription(f"{name}, {index + 1} of {self._total}")
         if changed and emit:
             self.picked.emit(index)
 

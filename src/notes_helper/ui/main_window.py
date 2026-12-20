@@ -212,8 +212,12 @@ class MainWindow(QMainWindow):
         page.copy_open_requested.connect(self.open_notebook)  # leaves the guide (7.10)
         self._reader = page
         # Task 8.20: over the notebook screen only, so it hides with it.
-        mate = Notemate(page, self._prefs, NotemateFiles(notebooks.library_dir))
+        mate = Notemate(
+            page, self._prefs, NotemateFiles(notebooks.library_dir), editing=page.is_editing
+        )
         self._notemate = mate
+        page.saved.connect(mate.source.cheer)  # its reactions (task 8.22)
+        page.study_round_finished.connect(mate.source.cheer)
         shortcuts.bind(
             page,
             "notemate",

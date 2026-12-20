@@ -886,6 +886,14 @@ QLabel#notemateTileName, QLabel#notemateHint {
     color: $text_muted;
     font-size: 12px;
 }
+QLabel#notemateMore {
+    background-color: $surface_sunken;
+    border: 1px solid $border;
+    border-radius: 10px;
+    color: $text_muted;
+    font-size: 18px;
+    font-weight: 600;
+}
 QLabel#notemateTileName[main="true"] {
     color: $accent;
     font-weight: 600;

@@ -611,6 +611,8 @@ class ReaderScreen(QWidget):
     copy_open_requested = Signal(int)  # the copy of Getting started to open (task 7.10)
     note_deleted = Signal(int)  # note id
     notebook_renamed = Signal(int)  # notebook id
+    saved = Signal()  # Save stored the edits and left edit mode (the notemate: 8.22)
+    study_round_finished = Signal()  # the last covered blank was answered (8.22)
 
     def __init__(
         self,
@@ -643,6 +645,7 @@ class ReaderScreen(QWidget):
         self._kept: KeptHistories[KeptEdit] = KeptHistories()
         self._undo_notice = ""  # the edit status, if it says an undo went back past a Save
         self._new_note_id: int | None = None  # the open note, if it was never saved
+        self._round_open = False  # study mode: a blank is still covered (task 8.22)
         self._pdf_pages = PdfPages(self)  # the open note's PDF, drawn on a worker (5.8)
         self._pdf_mode = self._state.pdf_mode()
         self._hidden_anchor: tuple[int, int] | None = None  # the note's place, in PDF only
@@ -2378,6 +2381,7 @@ class ReaderScreen(QWidget):
         editor.cancelled()
         self._end_edit_mode()
         self.reload_note()
+        self.saved.emit()
         return True
 
     @Slot()
@@ -2959,6 +2963,7 @@ class ReaderScreen(QWidget):
             return False
         view = self.note_view
         session.reveal_all([*view.study_keys(), *view.equation_study_keys()])
+        self._round_open = False  # given up, not finished: no Happy (task 8.22)
         view.repaint_study()
         self._focus_note()
         return True
@@ -2974,6 +2979,7 @@ class ReaderScreen(QWidget):
         for widget in (self.reset_study_button, self.reveal_all_button, self.study_count):
             widget.setVisible(on and reading)
         session = self.note_view.study
+        self._follow_round(session)
         if session is not None:
             keys = self.note_view.study_keys()
             text = study_count_text(session.correct(keys), len(keys))
@@ -2982,6 +2988,17 @@ class ReaderScreen(QWidget):
             self.study_count.ensurePolished()
             width = self.study_count.fontMetrics().horizontalAdvance(text)
             self.study_count.setMinimumWidth(width + 6)
+
+    def _follow_round(self, session: StudySession | None) -> None:
+        """A study round is finished when its last covered blank is answered or
+        revealed by itself (Reveal all gives up instead): ``study_round_finished``."""
+        covered = session is not None and any(
+            session.state(key).covered
+            for key in (*self.note_view.study_keys(), *self.note_view.equation_study_keys())
+        )
+        if session is not None and self._round_open and not covered:
+            self.study_round_finished.emit()
+        self._round_open = covered
 
     # Version history (task 6.1)
 

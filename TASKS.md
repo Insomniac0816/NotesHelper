@@ -36,7 +36,7 @@ Git history.
 - [x] 8.17 Layering test for db.
 - [x] 8.20 Notemate (animated picture overlay).
 - [x] 8.21 Notemate states and idle variants.
-- [ ] 8.22 Notemate reactions.
+- [x] 8.22 Notemate reactions.
 - [ ] 8.23 Notemate per notebook.
 - [ ] 8.18 v1.3 Settings, guide and changelog.
 - [ ] 8.19 Release 1.3.0.

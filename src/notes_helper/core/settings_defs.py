@@ -16,6 +16,7 @@ from typing import Any, Final
 from notes_helper.core import notemate
 from notes_helper.core.customise import DEFAULT_OPACITY as DEFAULT_TINT
 from notes_helper.core.customise import MAX_OPACITY, MIN_OPACITY, Slot, is_colour
+from notes_helper.core.notemate_idle import State
 from notes_helper.core.theme_styles import AccentName, StyleName, is_style_name
 from notes_helper.core.versions import MOST_CHOICES, RECENT_DAY_CHOICES, RECENT_DAYS
 
@@ -407,6 +408,12 @@ NOTEMATE_FILE: Final = Setting("notemate/file", "", _text)
 # main picture (so an 8.20 notemate carries over, and an older app still shows it); the
 # Idle variants follow it here, joined by ``SET_SEPARATOR``.
 NOTEMATE_IDLE_VARIANTS: Final = Setting("notemate/idle_variants", "", _text)
+# Task 8.22: the reactions' sets (each whole, main first, joined the same way), and the
+# switch that turns the reactions off as a whole (their pictures are kept).
+NOTEMATE_TYPING: Final = Setting("notemate/typing", "", _text)
+NOTEMATE_HAPPY: Final = Setting("notemate/happy", "", _text)
+NOTEMATE_SLEEPING: Final = Setting("notemate/sleeping", "", _text)
+NOTEMATE_REACTIONS: Final = Setting("notemate/reactions", True, _bool)
 NOTEMATE_SHOWN: Final = Setting("notemate/shown", True, _bool)
 NOTEMATE_SIZE: Final = Setting(
     "notemate/size", notemate.DEFAULT_SIZE, IntIn(notemate.MIN_SIZE, notemate.MAX_SIZE)
@@ -420,6 +427,10 @@ NOTEMATE_Y: Final = Setting("notemate/y", notemate.DEFAULT_FRACTION[1], FloatIn(
 NOTEMATE_SETTINGS: Final[tuple[Setting[Any], ...]] = (
     NOTEMATE_FILE,
     NOTEMATE_IDLE_VARIANTS,
+    NOTEMATE_TYPING,
+    NOTEMATE_HAPPY,
+    NOTEMATE_SLEEPING,
+    NOTEMATE_REACTIONS,
     NOTEMATE_SHOWN,
     NOTEMATE_SIZE,
     NOTEMATE_OPACITY,
@@ -428,6 +439,16 @@ NOTEMATE_SETTINGS: Final[tuple[Setting[Any], ...]] = (
     NOTEMATE_Y,
 )
 NOTEMATE_PREFIX: Final = "notemate/"
+NOTEMATE_REACTION_SETS: Final[dict[State, Setting[str]]] = {
+    State.TYPING: NOTEMATE_TYPING,
+    State.HAPPY: NOTEMATE_HAPPY,
+    State.SLEEPING: NOTEMATE_SLEEPING,
+}
+# The keys whose change changes a set of pictures.
+NOTEMATE_PICTURE_KEYS: Final = frozenset(
+    {NOTEMATE_FILE.key, NOTEMATE_IDLE_VARIANTS.key}
+    | {setting.key for setting in NOTEMATE_REACTION_SETS.values()}
+)
 
 # Which removal reasons of the import (``importer.items.RemovedReason``) each cleanup
 # toggle covers. A toggle that is off keeps those items in the note.

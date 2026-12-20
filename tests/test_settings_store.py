@@ -136,6 +136,10 @@ def test_reset_restores_every_setting(tmp_path: Path) -> None:
         # Task 8.20: the notemate
         store.NOTEMATE_FILE: "abc.gif",
         store.NOTEMATE_IDLE_VARIANTS: "blink.gif|look.gif",  # task 8.21
+        store.NOTEMATE_TYPING: "tap.gif",  # task 8.22
+        store.NOTEMATE_HAPPY: "jump.gif|cheer.gif",
+        store.NOTEMATE_SLEEPING: "zzz.gif",
+        store.NOTEMATE_REACTIONS: False,
         store.NOTEMATE_SHOWN: False,
         store.NOTEMATE_SIZE: 300,
         store.NOTEMATE_OPACITY: 50,

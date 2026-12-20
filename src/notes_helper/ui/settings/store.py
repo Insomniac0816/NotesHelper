@@ -12,7 +12,7 @@ scroll position, the last export folder) is kept by ``ReaderState`` and is not r
 
 from __future__ import annotations
 
-from collections.abc import Iterable
+from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
 from enum import StrEnum
 from pathlib import Path
@@ -21,7 +21,7 @@ from typing import Final
 from PySide6.QtCore import QObject, QSettings, Signal
 
 from notes_helper.core.customise import Customisation, Tint
-from notes_helper.core.notemate_idle import MAX_PICTURES, State
+from notes_helper.core.notemate_idle import State, max_pictures
 from notes_helper.core.settings_defs import (
     ACCENT,
     ALL_SETTINGS,
@@ -63,12 +63,18 @@ from notes_helper.core.settings_defs import (
     NOTE_FONT,
     NOTEMATE_CLICK_THROUGH,
     NOTEMATE_FILE,
+    NOTEMATE_HAPPY,
     NOTEMATE_IDLE_VARIANTS,
     NOTEMATE_OPACITY,
+    NOTEMATE_PICTURE_KEYS,
     NOTEMATE_PREFIX,
+    NOTEMATE_REACTION_SETS,
+    NOTEMATE_REACTIONS,
     NOTEMATE_SETTINGS,
     NOTEMATE_SHOWN,
     NOTEMATE_SIZE,
+    NOTEMATE_SLEEPING,
+    NOTEMATE_TYPING,
     NOTEMATE_X,
     NOTEMATE_Y,
     OPEN_AT,
@@ -345,28 +351,43 @@ class AppSettings(QObject):
         self.set(HOME_SET, join_set(names))
 
     def notemate_pictures(self, state: State = State.IDLE) -> tuple[str, ...]:
-        """The pictures of the notemate's ``state`` (task 8.21), main first; () for none.
-        The Idle main is the 8.20 ``notemate/file``, so an older notemate carries over."""
-        main = self.get(NOTEMATE_FILE)
-        if not main:
-            return ()
-        assert state is State.IDLE  # the other states come with task 8.22
-        stored = join_set((main, self.get(NOTEMATE_IDLE_VARIANTS)))
-        return split_set(stored)[:MAX_PICTURES]
+        """The pictures of the notemate's ``state`` (tasks 8.21, 8.22), main first; ()
+        for none. The Idle main is the 8.20 ``notemate/file``, so an older notemate
+        carries over."""
+        if state is State.IDLE:
+            main = self.get(NOTEMATE_FILE)
+            if not main:
+                return ()
+            stored = join_set((main, self.get(NOTEMATE_IDLE_VARIANTS)))
+        else:
+            stored = self.get(NOTEMATE_REACTION_SETS[state])
+        return split_set(stored)[: max_pictures(state)]
 
     def set_notemate_pictures(self, names: Iterable[str], state: State = State.IDLE) -> None:
-        """Keep ``names`` (main first) as the pictures of ``state``. Both keys are written
-        before either change fires, so no listener sees half a set (and prunes a file
-        still in it)."""
-        assert state is State.IDLE
-        kept = split_set(join_set(names))[:MAX_PICTURES]
-        values = (
-            (NOTEMATE_IDLE_VARIANTS, join_set(kept[1:])),
-            (NOTEMATE_FILE, kept[0] if kept else ""),
-        )
+        """Keep ``names`` (main first) as the pictures of ``state``."""
+        self.set_notemate_sets({state: names})
+
+    def set_notemate_sets(self, sets: Mapping[State, Iterable[str]]) -> None:
+        """Keep each state's pictures (main first), as ``set_notemate_pictures`` does. Every
+        key is written before any change fires, so no listener sees half a set, or one
+        set without the next (and prunes a file a pack has just copied in)."""
+        values: list[tuple[Setting[str], str]] = []
+        for state, names in sets.items():
+            kept = split_set(join_set(names))[: max_pictures(state)]
+            if state is State.IDLE:
+                values += [
+                    (NOTEMATE_IDLE_VARIANTS, join_set(kept[1:])),
+                    (NOTEMATE_FILE, kept[0] if kept else ""),
+                ]
+            else:
+                values.append((NOTEMATE_REACTION_SETS[state], join_set(kept)))
         changed = [setting.key for setting, value in values if self._store(setting, value)]
         for key in changed:
             self.changed.emit(key)
+
+    def notemate_files_in_use(self) -> frozenset[str]:
+        """Every picture any of the notemate's sets uses (the rest of its copies can go)."""
+        return frozenset(name for state in State for name in self.notemate_pictures(state))
 
     def notemate_place(self) -> tuple[float, float]:
         """Where the notemate sits: a fraction of the room it can move in (task 8.20)."""
@@ -437,12 +458,18 @@ __all__ = [
     "MIN_TEXT_SIZE",
     "NOTEMATE_CLICK_THROUGH",
     "NOTEMATE_FILE",
+    "NOTEMATE_HAPPY",
     "NOTEMATE_IDLE_VARIANTS",
     "NOTEMATE_OPACITY",
+    "NOTEMATE_PICTURE_KEYS",
     "NOTEMATE_PREFIX",
+    "NOTEMATE_REACTIONS",
+    "NOTEMATE_REACTION_SETS",
     "NOTEMATE_SETTINGS",
     "NOTEMATE_SHOWN",
     "NOTEMATE_SIZE",
+    "NOTEMATE_SLEEPING",
+    "NOTEMATE_TYPING",
     "NOTEMATE_X",
     "NOTEMATE_Y",
     "NOTE_FONT",

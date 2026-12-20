@@ -262,6 +262,9 @@ _SHAPES: Final[dict[str, str]] = {
         '<rect x="13" y="13" width="5" height="3.5" rx="0.8" fill="C"/>'
     ),
     "reset": '<path d="M4.5 12a7.5 7.5 0 1 0 2.2-5.3"/><path d="M4.5 4.5v4h4"/>',
+    # Notemate reactions (task 8.22): a lightning bolt and a crescent moon.
+    "bolt": '<path d="M13.5 3 6 13.5h5.5L10 21l8-11h-5.5z"/>',
+    "moon": '<path d="M15 4.5a8 8 0 1 0 4.5 11.5A7 7 0 0 1 15 4.5z"/>',
     "archive": (
         '<rect x="3.5" y="4.5" width="17" height="4.5" rx="1"/>'
         '<path d="M5 9v9.5a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V9"/><path d="M10 13h4"/>'

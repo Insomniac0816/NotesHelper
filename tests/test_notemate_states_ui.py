@@ -15,7 +15,12 @@ from PySide6.QtWidgets import QApplication
 from pytestqt.qtbot import QtBot
 
 from animated_images import animated_gif
-from notes_helper.core.notemate_idle import MAX_PICTURES
+from notes_helper.core.notemate_idle import (
+    MAX_IDLE_PICTURES,
+    MAX_PICTURES,
+    MAX_REACTION_PICTURES,
+    State,
+)
 from notes_helper.core.settings_defs import Motion
 from notes_helper.db import connect
 from notes_helper.db.backup import FORMAT_VERSION, create_backup, read_manifest, stage_restore
@@ -52,13 +57,15 @@ def test_an_8_20_notemate_carries_over_as_the_idle_main(tmp_path: Path) -> None:
     assert prefs.get(store.NOTEMATE_FILE) == "abc.gif"  # an older app still shows it
 
 
-def test_the_set_keeps_its_order_once_each_and_at_most_six() -> None:
+def test_the_set_keeps_its_order_once_each_and_at_most_its_cap() -> None:
     prefs = AppSettings()
-    names = [f"{n}.gif" for n in range(8)]
+    names = [f"{n}.gif" for n in range(MAX_IDLE_PICTURES + 2)]
     prefs.set_notemate_pictures(["b.gif", "a.gif", "b.gif"])
     assert prefs.notemate_pictures() == ("b.gif", "a.gif")
-    prefs.set_notemate_pictures(names)
-    assert prefs.notemate_pictures() == tuple(names[:MAX_PICTURES])
+    prefs.set_notemate_pictures(names)  # task 8.22: a pack may bring 40 for Idle
+    assert prefs.notemate_pictures() == tuple(names[:MAX_IDLE_PICTURES])
+    prefs.set_notemate_pictures(names, State.TYPING)  # and 4 for a reaction
+    assert prefs.notemate_pictures(State.TYPING) == tuple(names[:MAX_REACTION_PICTURES])
     prefs.set_notemate_pictures([])
     assert prefs.notemate_pictures() == ()
     assert prefs.get(store.NOTEMATE_IDLE_VARIANTS) == ""

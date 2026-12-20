@@ -140,7 +140,8 @@ def test_a_video_gets_its_own_message(tmp_path: Path) -> None:
 class Setup:
     """A notebook open in the reader, behind a focusable "Home" button standing in for the
     side rail, with a notemate chosen (bottom right, 160 px, shown). ``variants`` are
-    its idle variants (task 8.21); ``clock`` and ``chance`` go to its source."""
+    its idle variants (task 8.21); ``clock`` and ``chance`` go to its source. Edit mode,
+    Save and a finished study round reach its reactions as in the app (task 8.22)."""
 
     def __init__(
         self,
@@ -165,7 +166,17 @@ class Setup:
         self.files = NotemateFiles(tmp_path)
         name = self.files.choose(picture or _gif(tmp_path))
         self.prefs.set_notemate_pictures([name, *(self.files.choose(v) for v in variants)])
-        self.mate = Notemate(self.reader, self.prefs, self.files, clock=clock, chance=chance)
+        self.mate = Notemate(
+            self.reader,
+            self.prefs,
+            self.files,
+            clock=clock,
+            chance=chance,
+            editing=self.reader.is_editing,
+        )
+        # As the main window wires it (task 8.22).
+        self.reader.saved.connect(self.mate.source.cheer)
+        self.reader.study_round_finished.connect(self.mate.source.cheer)
         qtbot.addWidget(self.widget)
         self.widget.resize(1300, 800)
         self.widget.show()

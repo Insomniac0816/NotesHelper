@@ -33,16 +33,34 @@ SHORT_TIMER: Final = (15.0, 45.0)  # seconds after the minimum, for a short loop
 CHANCE_START: Final = 0.2  # a long loop's chance at the first loop end past the minimum
 CHANCE_RAMP: Final = 60.0  # seconds past the minimum for the chance to grow by 1
 STILL_LOOP_MS: Final = 4000  # a still picture "loops" this often (a variant shows this long)
-MAX_PICTURES: Final = 6  # main and variants together, per state
+MAX_PICTURES: Final = 6  # Idle's main and variants that Add... takes, one by one
+# Task 8.22 (agreed 2026-12-21): a pack may fill Idle with many more, a mix of anything;
+# a reaction is a short moment, so it has a few, by Add... or a pack alike.
+MAX_IDLE_PICTURES: Final = 40
+MAX_REACTION_PICTURES: Final = 4
 MIN_DELAY_MS: Final = 20  # as ``ui.notemate.player``: what a frame's delay is played as
 DEFAULT_DELAY_MS: Final = 100
 
 
 class State(StrEnum):
-    """What the notemate is doing; each state has its own set of pictures (task 8.22
-    adds the others)."""
+    """What the notemate is doing; each state has its own set of pictures. The reactions
+    (task 8.22, ``core.notemate_react``) follow Idle, from the lowest priority to the
+    highest."""
 
     IDLE = "idle"
+    SLEEPING = "sleeping"
+    TYPING = "typing"
+    HAPPY = "happy"
+
+
+def max_pictures(state: State) -> int:
+    """The most pictures ``state``'s set holds (main first), from a pack."""
+    return MAX_IDLE_PICTURES if state is State.IDLE else MAX_REACTION_PICTURES
+
+
+def add_limit(state: State) -> int:
+    """The most pictures Add... puts in ``state``'s set, one by one (more come by a pack)."""
+    return MAX_PICTURES if state is State.IDLE else MAX_REACTION_PICTURES
 
 
 class Chance(Protocol):
