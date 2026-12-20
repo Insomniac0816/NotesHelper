@@ -126,7 +126,7 @@ from PySide6.QtWidgets import (
     QVBoxLayout,
     QWidget,
 )
-from shiboken6 import isValid
+from shiboken6 import delete, isValid
 
 from notes_helper.core import marks
 from notes_helper.core.hoist import branch_forest, fallback, find, path_to
@@ -3099,7 +3099,12 @@ def _fill(
     if len(old) == len(new) and all(a is b for a, b in zip(old, new, strict=True)):
         return False
     while layout.count():
-        layout.takeAt(0)
+        # Delete the item, not just take it: a taken item that lives on stays the widget's
+        # registered item, so ``updateGeometry`` clears its cache and not the live item's.
+        # The row then kept its old height while typing, and the next row drew over it.
+        item = layout.takeAt(0)
+        if item is not None:
+            delete(item)
     for widget in new:
         layout.addWidget(widget)
     if tail is not None:

@@ -601,11 +601,24 @@ class Slide:
                 overlay.progress = t
                 overlay.update()
 
+        # The pictures are of the page where it was: if the page scrolls meanwhile (the
+        # editor showing a new last row), they would show the new rows a second time, a
+        # ghost row that goes when the slide ends. Scrolling ends the slide at once.
+        area = host.parentWidget()
+        bar = area.verticalScrollBar() if isinstance(area, QAbstractScrollArea) else None
+
+        def scrolled() -> None:
+            finish(host, "slide")
+
         def done() -> None:
+            if bar is not None and isValid(bar):
+                bar.valueChanged.disconnect(scrolled)
             if isValid(overlay):
                 overlay.hide()
                 overlay.deleteLater()
 
+        if bar is not None:
+            bar.valueChanged.connect(scrolled)
         tween(host, self._duration, step, done, key="slide", name=self._name)
         return True
 

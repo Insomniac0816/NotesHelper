@@ -24,8 +24,10 @@ from pytestqt.qtbot import QtBot
 from notes_helper.app import apply_theme
 from notes_helper.core.history import DropBlock
 from notes_helper.core.model import Node, NodeType, TreeNode
+from notes_helper.core.settings_defs import Motion
 from notes_helper.core.tree import Tree
 from notes_helper.db import Repository, connect
+from notes_helper.ui import motion
 from notes_helper.ui.editor.inline_editor import InlineEditor
 from notes_helper.ui.editor.note_editor import NoteEditor
 from notes_helper.ui.reader.reader_screen import (
@@ -765,3 +767,71 @@ def test_a_recovered_draft_shows_its_first_change(qtbot: QtBot, setup: Setup) ->
     assert row is not None and not view.is_hidden(target.id) and row.changed
     top = view.verticalScrollBar().value()
     assert top < view.row_y(row) < top + view.viewport().height()
+
+
+def test_typing_after_a_merge_keeps_the_row_as_tall_as_its_text(setup: Setup, qtbot: QtBot) -> None:
+    """A redraw moved rows between layouts and left their old layout items alive, so a row
+    typed in afterwards kept its old height and the next row drew over it."""
+    ids, _ = _start(setup)
+    _key(_edit(setup, ids[CACHE], 0), Qt.Key.Key_Backspace)  # merge into the row above
+    for _ in range(3):
+        QTest.keyClicks(_editor(setup), "word word word word word word word ")
+    qtbot.wait(150)
+    row = setup.reader.note_view.row(ids[REGISTERS])
+    assert row is not None
+    card = row.parentWidget()
+    layout = card.layout() if card is not None else None
+    assert layout is not None
+    items = [layout.itemAt(i) for i in range(layout.count())]
+    item = next(it for it in items if it is not None and it.widget() is row)
+    assert item.heightForWidth(row.width()) == row.heightForWidth(row.width())
+    assert row.height() == row.heightForWidth(row.width())
+
+
+def test_equation_editor_after_an_indent_grows_its_row(setup: Setup, qtbot: QtBot) -> None:
+    """Indenting a row into a block redraws it; the equation editor opened after that
+    must still make its row (and block) as tall as the editor, not draw over the rows."""
+    ids, _ = _start(setup)
+    editor = setup.reader.editor
+    assert editor is not None and editor.indent([ids["Capacity"]])
+    qtbot.wait(100)
+    view = setup.reader.note_view
+    assert view.new_equation(ids["Capacity"])
+    box = view.equation_editor
+    assert box is not None
+    for _ in range(5):
+        QTest.keyClicks(box.focusWidget(), "x^2 + y^2")
+        _key(box.focusWidget(), Qt.Key.Key_Return, SHIFT)
+        qtbot.wait(60)
+    qtbot.wait(150)
+    row = view.row(ids["Capacity"])
+    assert row is not None
+    assert row.height() >= row.heightForWidth(row.width())  # it grew with the editor
+
+
+def test_enter_on_the_last_row_leaves_no_ghost_row_while_the_page_scrolls(
+    setup: Setup, qtbot: QtBot
+) -> None:
+    """The row slide paints pictures of the page; the page then scrolls to the new last row,
+    so the pictures showed it a second time, below the real one, until the slide ended."""
+    motion.set_override(Motion.FULL)
+    try:
+        book = setup.repo.create_notebook("Long")
+        note = _long_note(setup.repo, book.id, "Long", 6)
+        reader = setup.reader
+        reader.show_notebook(book.id, note)
+        assert reader.enter_edit_mode()
+        view = reader.note_view
+        qtbot.wait(200)
+        bar = view.verticalScrollBar()
+        bar.setValue(bar.maximum())
+        qtbot.wait(300)
+        assert view.edit(view.visible_rows()[-1].node_id, None)
+        _key(_editor(setup), Qt.Key.Key_Return)
+        qtbot.wait(60)
+        overlays = [
+            w for w in view.viewport().findChildren(QWidget, "motionSlide") if w.isVisible()
+        ]
+        assert overlays == []  # the scroll ended the slide
+    finally:
+        motion.set_override(None)
