@@ -29,11 +29,13 @@ from notes_helper.core.model import (
     NotebookSummary,
     NoteDraft,
     Style,
+    Tag,
     TreeNode,
     normalise_card_colour,
     normalise_cover,
     normalise_focus,
 )
+from notes_helper.core.tags import TAG_COLOUR_NAMES, find_tag, tag_name
 from notes_helper.core.tree import Tree, TreeCycleError
 from notes_helper.core.versions import NoteVersion, Retention, format_time, versions_to_keep
 
@@ -61,6 +63,10 @@ UNSET: Final = _Unset.UNSET
 
 class NotFoundError(LookupError):
     """No row with the given id."""
+
+
+class DuplicateTagError(ValueError):
+    """Another tag already has this name, ignoring case (task 8.15)."""
 
 
 def _node(row: tuple[Any, ...]) -> Node:
@@ -214,10 +220,108 @@ class Repository:
             "     COALESCE((SELECT MAX(updated_at) FROM notes WHERE notebook_id = b.id), ''))"
             " FROM notebooks AS b ORDER BY b.id"
         )
+        tags = self._tags_by_notebook()
         return [
-            NotebookSummary(Notebook(*row[:9]), notes=row[9], figures=row[10], last_changed=row[11])
+            NotebookSummary(
+                Notebook(*row[:9]),
+                notes=row[9],
+                figures=row[10],
+                last_changed=row[11],
+                tags=tuple(tags.get(row[0], ())),
+            )
             for row in rows
         ]
+
+    # Tags (task 8.15). None of these change a notebook's ``updated_at``.
+
+    def list_tags(self) -> list[Tag]:
+        """Every tag, by name ignoring case."""
+        rows = self._conn.execute("SELECT id, name, colour FROM tags")
+        return sorted((Tag(*row) for row in rows), key=lambda t: (t.name.casefold(), t.id))
+
+    def create_tag(self, name: str, colour: str) -> Tag:
+        """A new tag. Raises ``DuplicateTagError`` if the name is taken ignoring case, and
+        ``ValueError`` for a blank name or an unknown colour."""
+        clean = self._check_tag_name(name, None)
+        cur = self._conn.execute(
+            "INSERT INTO tags(name, colour) VALUES (?, ?)", (clean, _check_colour(colour))
+        )
+        return self._require_tag(_lastrowid(cur))
+
+    def rename_tag(self, tag_id: int, name: str) -> Tag:
+        clean = self._check_tag_name(name, tag_id)
+        self._require_tag(tag_id)
+        self._conn.execute("UPDATE tags SET name = ? WHERE id = ?", (clean, tag_id))
+        return self._require_tag(tag_id)
+
+    def recolour_tag(self, tag_id: int, colour: str) -> Tag:
+        self._require_tag(tag_id)
+        self._conn.execute(
+            "UPDATE tags SET colour = ? WHERE id = ?", (_check_colour(colour), tag_id)
+        )
+        return self._require_tag(tag_id)
+
+    def delete_tag(self, tag_id: int) -> None:
+        """Delete the tag and take it off every notebook. No notebook is deleted."""
+        self._delete("tags", tag_id)
+
+    def tag_notebook_count(self, tag_id: int) -> int:
+        row = self._conn.execute(
+            "SELECT COUNT(*) FROM notebook_tags WHERE tag_id = ?", (tag_id,)
+        ).fetchone()
+        return int(row[0])
+
+    def notebook_tags(self, notebook_id: int) -> list[Tag]:
+        """The notebook's tags, by name ignoring case."""
+        return self._tags_by_notebook(notebook_id).get(notebook_id, [])
+
+    def set_notebook_tag(self, notebook_id: int, tag_id: int, on: bool) -> None:
+        """Put the tag on the notebook, or take it off."""
+        self._require_notebook(notebook_id)
+        self._require_tag(tag_id)
+        if on:
+            self._conn.execute(
+                "INSERT OR IGNORE INTO notebook_tags(notebook_id, tag_id) VALUES (?, ?)",
+                (notebook_id, tag_id),
+            )
+        else:
+            self._conn.execute(
+                "DELETE FROM notebook_tags WHERE notebook_id = ? AND tag_id = ?",
+                (notebook_id, tag_id),
+            )
+
+    def _tags_by_notebook(self, notebook_id: int | None = None) -> dict[int, list[Tag]]:
+        sql = (
+            "SELECT nt.notebook_id, t.id, t.name, t.colour FROM notebook_tags AS nt"
+            " JOIN tags AS t ON t.id = nt.tag_id"
+        )
+        params: tuple[int, ...] = ()
+        if notebook_id is not None:
+            sql += " WHERE nt.notebook_id = ?"
+            params = (notebook_id,)
+        found: dict[int, list[Tag]] = defaultdict(list)
+        for row in self._conn.execute(sql, params):
+            found[row[0]].append(Tag(*row[1:]))
+        for tags in found.values():
+            tags.sort(key=lambda t: (t.name.casefold(), t.id))
+        return dict(found)
+
+    def _check_tag_name(self, name: str, tag_id: int | None) -> str:
+        clean = tag_name(name)
+        if not clean:
+            raise ValueError("a tag needs a name")
+        other = find_tag(self.list_tags(), clean)
+        if other is not None and other.id != tag_id:
+            raise DuplicateTagError(f"there is already a tag called {other.name!r}")
+        return clean
+
+    def _require_tag(self, tag_id: int) -> Tag:
+        row = self._conn.execute(
+            "SELECT id, name, colour FROM tags WHERE id = ?", (tag_id,)
+        ).fetchone()
+        if row is None:
+            raise NotFoundError(f"no tag {tag_id}")
+        return Tag(*row)
 
     # Cover gallery
 
@@ -821,6 +925,12 @@ class Repository:
         if node is None:
             raise NotFoundError(f"no node {node_id}")
         return node
+
+
+def _check_colour(colour: str) -> str:
+    if colour not in TAG_COLOUR_NAMES:
+        raise ValueError(f"unknown tag colour {colour!r}")
+    return colour
 
 
 def _lastrowid(cur: sqlite3.Cursor) -> int:

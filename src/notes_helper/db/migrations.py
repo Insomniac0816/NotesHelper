@@ -357,6 +357,22 @@ _M0013_NOTEBOOK_PINNED: Final = """
 ALTER TABLE notebooks ADD COLUMN pinned_at TEXT;
 """
 
+# Notebook tags (task 8.15): a tag has a name, unique ignoring case, and a colour name
+# (``notes_helper.core.tags``). Deleting a tag or a notebook drops its links only.
+_M0014_TAGS: Final = """
+CREATE TABLE tags (
+    id INTEGER PRIMARY KEY,
+    name TEXT NOT NULL UNIQUE COLLATE NOCASE CHECK (length(trim(name)) > 0),
+    colour TEXT NOT NULL
+);
+CREATE TABLE notebook_tags (
+    notebook_id INTEGER NOT NULL REFERENCES notebooks(id) ON DELETE CASCADE,
+    tag_id INTEGER NOT NULL REFERENCES tags(id) ON DELETE CASCADE,
+    PRIMARY KEY (notebook_id, tag_id)
+) WITHOUT ROWID;
+CREATE INDEX notebook_tags_tag ON notebook_tags(tag_id);
+"""
+
 MIGRATIONS: Final[tuple[str, ...]] = (
     _M0001_INITIAL,
     _M0002_IMAGE_PATH,
@@ -371,6 +387,7 @@ MIGRATIONS: Final[tuple[str, ...]] = (
     _M0011_CARD_COLOUR,
     _M0012_EQUATIONS,
     _M0013_NOTEBOOK_PINNED,
+    _M0014_TAGS,
 )
 
 

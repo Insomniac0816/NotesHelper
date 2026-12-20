@@ -132,3 +132,20 @@ def test_upgrade_leaves_notebooks_unbookmarked(tmp_path: Path) -> None:
     assert migrate(conn) == len(MIGRATIONS) - 12
     assert conn.execute("SELECT pinned_at FROM notebooks").fetchall() == [(None,)]
     conn.close()
+
+
+def test_upgrade_adds_empty_tag_tables(tmp_path: Path) -> None:
+    """Task 8.15: notebooks made before have no tags; a tag link goes with its notebook."""
+    conn = sqlite3.connect(tmp_path / "library.db", isolation_level=None)
+    conn.execute("PRAGMA foreign_keys = ON")
+    migrate(conn, MIGRATIONS[:13])
+    conn.execute("INSERT INTO notebooks(name) VALUES ('Old')")
+    assert migrate(conn) == len(MIGRATIONS) - 13
+    assert conn.execute("SELECT COUNT(*) FROM tags").fetchone() == (0,)
+    conn.execute("INSERT INTO tags(name, colour) VALUES ('Sem 2', 'tag_blue')")
+    with pytest.raises(sqlite3.IntegrityError):
+        conn.execute("INSERT INTO tags(name, colour) VALUES ('SEM 2', 'tag_red')")
+    conn.execute("INSERT INTO notebook_tags VALUES (1, 1)")
+    conn.execute("DELETE FROM notebooks")
+    assert conn.execute("SELECT COUNT(*) FROM notebook_tags").fetchone() == (0,)
+    conn.close()

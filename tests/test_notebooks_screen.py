@@ -102,11 +102,11 @@ def test_cards_show_name_date_notes_and_figures(qtbot: QtBot, library: Library) 
     card = library.screen.card(full.id)
     assert card is not None
     assert card.name_label.full_text() == "Computer"
-    assert card.notes_pill.text() == "1 note"
-    assert card.figures_pill.text() == "2 figures" and not card.figures_pill.isHidden()
+    assert "1 note" in card.accessibleName()
+    assert card.tag_pills == [] and card.more_tags_pill.isHidden()  # task 8.15: no counts
     blank = library.screen.card(empty.id)
     assert blank is not None
-    assert blank.notes_pill.text() == "0 notes" and blank.figures_pill.isHidden()
+    assert "0 notes" in blank.accessibleName()
     assert len(blank.date_label.text()) == len("2026-12-12")
     assert not blank.cover.shows_picture()
 
@@ -240,7 +240,7 @@ def test_new_notebook_button_creates_and_opens(qtbot: QtBot, library: Library) -
     library.window.show_notebooks()
     card = library.screen.card(book.id)
     assert card is not None
-    assert card.notes_pill.text() == "0 notes" and card.figures_pill.isHidden()
+    assert "0 notes" in card.accessibleName()
 
 
 def test_ctrl_n_opens_new_notebook_and_cancel_adds_nothing(qtbot: QtBot, library: Library) -> None:
@@ -281,7 +281,14 @@ def test_menu_opens_from_button_and_keys(qtbot: QtBot, library: Library) -> None
     menu = card.menu
     assert menu is not None and menu.isVisible()
     labels = [b.text() for b in menu.buttons.values()]
-    assert labels == ["Rename", "Change cover", "Colour", "Duplicate", "Delete notebook"]
+    assert labels == [
+        "Rename",
+        "Change cover",
+        "Colour",
+        "Edit tags…",
+        "Duplicate",
+        "Delete notebook",
+    ]
     QTest.keyClick(menu, Qt.Key.Key_Down)
     with qtbot.waitSignal(card.action_chosen, timeout=WAIT_MS) as chosen:
         QTest.keyClick(menu, Qt.Key.Key_Return)

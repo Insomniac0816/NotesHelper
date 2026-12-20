@@ -144,6 +144,16 @@ class Notebook:
 
 
 @dataclass(frozen=True)
+class Tag:
+    """A student's own label for notebooks (task 8.15). ``colour`` names one of
+    ``notes_helper.core.tags.TAG_COLOURS``."""
+
+    id: int
+    name: str  # unique ignoring case
+    colour: str
+
+
+@dataclass(frozen=True)
 class NotebookSummary:
     """What a notebook card shows: the notebook, how many notes and figures it holds,
     and when it or any of its notes last changed."""
@@ -152,6 +162,7 @@ class NotebookSummary:
     notes: int
     figures: int  # image nodes in all its notes
     last_changed: str  # ISO 8601, UTC
+    tags: tuple[Tag, ...] = ()  # task 8.15, by name ignoring case
 
 
 @dataclass(frozen=True)

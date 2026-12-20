@@ -1223,6 +1223,11 @@ QFrame#screenHeader, QLabel[role="onWallpaper"], QLabel[role="screenTitle"] {
     border-radius: 20px;
     padding: 4px 16px;
 }
+QLabel#libraryNoMatch, QPushButton#chipsClearFilters {
+    background-color: $glass_surface;
+    border-radius: 15px;
+    padding: 5px 14px;
+}
 QLineEdit#titleEdit {
     background-color: $glass_surface;
     border-top-left-radius: 16px;

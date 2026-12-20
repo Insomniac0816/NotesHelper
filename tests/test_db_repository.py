@@ -7,6 +7,7 @@ import pytest
 
 from notes_helper.core.model import NodeType, Style, TreeNode
 from notes_helper.db import NotFoundError, Repository, TreeCycleError, connect
+from notes_helper.db.repository import DuplicateTagError
 
 
 @pytest.fixture
@@ -450,3 +451,66 @@ def test_card_colour_is_set_cleared_and_checked(repo: Repository) -> None:
     with pytest.raises(ValueError, match="card colour"):
         repo.update_notebook(book.id, card_colour="blue")
     assert repo.update_notebook(book.id, card_colour=None).card_colour is None
+
+
+# Task 8.15: tags
+
+
+def test_tags_are_created_listed_renamed_recoloured_and_deleted(repo: Repository) -> None:
+    b = repo.create_tag("  exam   soon ", "tag_red")
+    a = repo.create_tag("Sem 2", "tag_blue")
+    assert b.name == "exam soon"
+    assert repo.list_tags() == [b, a]
+    assert repo.rename_tag(b.id, "Exam soon").name == "Exam soon"  # own name, new case
+    assert repo.recolour_tag(b.id, "tag_green").colour == "tag_green"
+    repo.delete_tag(a.id)
+    assert [t.name for t in repo.list_tags()] == ["Exam soon"]
+    with pytest.raises(NotFoundError):
+        repo.delete_tag(a.id)
+
+
+def test_tag_names_are_unique_ignoring_case(repo: Repository) -> None:
+    first = repo.create_tag("Ölfeld", "tag_red")
+    other = repo.create_tag("Labs", "tag_red")
+    with pytest.raises(DuplicateTagError):
+        repo.create_tag("ölfeld", "tag_blue")
+    with pytest.raises(DuplicateTagError):
+        repo.rename_tag(other.id, "ÖLFELD")
+    with pytest.raises(ValueError, match="name"):
+        repo.create_tag("   ", "tag_blue")
+    with pytest.raises(ValueError, match="colour"):
+        repo.recolour_tag(first.id, "pink")
+
+
+def test_tags_go_on_and_off_without_touching_last_changed(repo: Repository) -> None:
+    book = repo.create_notebook("Computer")
+    other = repo.create_notebook("Physics")
+    sem, exam = repo.create_tag("Sem 2", "tag_blue"), repo.create_tag("Exam", "tag_red")
+    before = repo.notebook_summaries()
+    time.sleep(1.1)
+    repo.set_notebook_tag(book.id, sem.id, True)
+    repo.set_notebook_tag(book.id, sem.id, True)  # twice is fine
+    repo.set_notebook_tag(book.id, exam.id, True)
+    repo.recolour_tag(sem.id, "tag_teal")
+    sem = repo.rename_tag(sem.id, "Sem 3")
+    summaries = {s.notebook.id: s for s in repo.notebook_summaries()}
+    assert summaries[book.id].tags == (exam, sem)
+    assert summaries[other.id].tags == ()
+    assert [s.last_changed for s in before] == [s.last_changed for s in summaries.values()]
+    assert repo.tag_notebook_count(sem.id) == 1
+    repo.set_notebook_tag(book.id, exam.id, False)
+    assert repo.notebook_tags(book.id) == [sem]
+
+
+def test_deleting_a_tag_or_notebook_drops_only_the_links(repo: Repository) -> None:
+    book = repo.create_notebook("Computer")
+    tag = repo.create_tag("Sem 2", "tag_blue")
+    repo.set_notebook_tag(book.id, tag.id, True)
+    repo.delete_tag(tag.id)
+    assert repo.get_notebook(book.id) is not None
+    assert repo.notebook_tags(book.id) == []
+    tag = repo.create_tag("Sem 2", "tag_blue")
+    repo.set_notebook_tag(book.id, tag.id, True)
+    repo.delete_notebook(book.id)
+    assert repo.list_tags() == [tag]
+    assert repo.tag_notebook_count(tag.id) == 0

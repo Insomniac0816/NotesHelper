@@ -1,0 +1,109 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1440" height="1800" viewBox="0 0 1440 1800" font-family="Segoe UI, Helvetica, Arial, sans-serif">
+  <title>Task 8.15 wireframe: notebook tags on cards, the funnel's Sort and Filter menu, filter chips, and the Edit tags pop-up (Papermint Dark)</title>
+  <!-- Task 8.15.
+       Frame 1: Notebooks grid with a filter on. The funnel keeps its place; its menu has
+       "Sort by" (as now, radio items) then "Filter by tag" (a checkbox per tag, its colour dot)
+       and "Clear filters". Tooltip / accessible name: "Sort and filter notebooks".
+       While a filter is on, the selected tags show as chips under the search bar, each with a
+       ✕ (button, keyboard reachable), then a "Clear filters" link. Cards: tags replace the
+       "x notes" and "x figures" pills under the date: first two, then "+n" (its tooltip lists
+       the rest). No tags: nothing there. Several tags match ANY of them.
+       Frame 2: nothing matches: "No notebooks have these tags" plus a Clear filters button.
+       Frame 3: Edit tags pop-up from the card ⋮ menu ("Edit tags…" after Colour). A field
+       at the top: typing filters the list; Enter picks the match, or creates "name" if none
+       (shown as the last row "Create “…”"). Each row: checkbox (on this notebook), colour dot,
+       name, ⋯ button opening Rename / Colour (8 swatches) / Delete tag…. Delete asks first
+       ("Delete tag “X”? It is removed from 3 notebooks. No notebook is deleted.").
+       Space toggles, F2 renames, Del deletes, Esc / Done closes; focus returns to the card.
+       Tag colours: 8 theme tokens tag_grey … tag_purple, each a soft fill + readable text
+       (4.5:1) in Dark and Light. -->
+
+  <!-- ===================== Frame 1 ===================== -->
+  <rect width="1440" height="760" fill="#0f1714"/>
+  <rect width="96" height="760" fill="#17221e"/>
+  <text x="130" y="66" font-size="30" font-weight="600" fill="#e4efe9">Notebooks</text>
+  <!-- search + funnel -->
+  <rect x="130" y="92" width="420" height="40" rx="20" fill="#22302a"/>
+  <text x="156" y="118" font-size="15" fill="#a9bdb3">Search notebooks</text>
+  <rect x="562" y="92" width="40" height="40" rx="20" fill="#1c3a30" stroke="#8ce0c0"/>
+  <path d="M572 104h20l-8 10v8l-4 2v-10z" fill="none" stroke="#8ce0c0" stroke-width="2" stroke-linejoin="round"/>
+  <!-- chips -->
+  <rect x="130" y="146" width="104" height="30" rx="15" fill="#203a5a"/>
+  <text x="148" y="166" font-size="14" fill="#cfe2ff">Sem 2</text>
+  <text x="214" y="166" font-size="14" fill="#cfe2ff">✕</text>
+  <rect x="244" y="146" width="132" height="30" rx="15" fill="#4a2a2a"/>
+  <text x="262" y="166" font-size="14" fill="#ffd2cc">Exam soon</text>
+  <text x="356" y="166" font-size="14" fill="#ffd2cc">✕</text>
+  <text x="392" y="166" font-size="14" fill="#8ce0c0" text-decoration="underline">Clear filters</text>
+
+  <!-- card with tags -->
+  <rect x="130" y="196" width="336" height="452" rx="26" fill="#17221e"/>
+  <rect x="155" y="220" width="286" height="282" rx="20" fill="#0f1714"/>
+  <text x="155" y="540" font-size="20" fill="#e4efe9">Computer</text>
+  <text x="155" y="576" font-size="14" fill="#c4d3cb">2026-12-12</text>
+  <rect x="155" y="594" width="70" height="28" rx="14" fill="#203a5a"/>
+  <text x="190" y="613" font-size="13" fill="#cfe2ff" text-anchor="middle">Sem 2</text>
+  <rect x="233" y="594" width="96" height="28" rx="14" fill="#4a2a2a"/>
+  <text x="281" y="613" font-size="13" fill="#ffd2cc" text-anchor="middle">Exam soon</text>
+  <rect x="337" y="594" width="40" height="28" rx="14" fill="#22302a"/>
+  <text x="357" y="613" font-size="13" fill="#c4d3cb" text-anchor="middle">+2</text>
+  <!-- card with no tags -->
+  <rect x="490" y="196" width="336" height="452" rx="26" fill="#17221e"/>
+  <rect x="515" y="220" width="286" height="282" rx="20" fill="#0f1714"/>
+  <text x="515" y="540" font-size="20" fill="#e4efe9">Physics</text>
+  <text x="515" y="576" font-size="14" fill="#c4d3cb">2026-12-10</text>
+
+  <!-- funnel menu -->
+  <rect x="562" y="140" width="260" height="300" rx="12" fill="#22302a" stroke="#34463e"/>
+  <text x="580" y="166" font-size="12" fill="#a9bdb3">SORT BY</text>
+  <text x="580" y="192" font-size="14" fill="#e4efe9">● Last changed</text>
+  <text x="580" y="218" font-size="14" fill="#e4efe9">○ Name</text>
+  <text x="580" y="244" font-size="14" fill="#e4efe9">○ Date created</text>
+  <line x1="572" y1="258" x2="812" y2="258" stroke="#34463e"/>
+  <text x="580" y="280" font-size="12" fill="#a9bdb3">FILTER BY TAG</text>
+  <text x="580" y="306" font-size="14" fill="#e4efe9">☑ <tspan fill="#cfe2ff">●</tspan> Sem 2</text>
+  <text x="580" y="332" font-size="14" fill="#e4efe9">☑ <tspan fill="#ffd2cc">●</tspan> Exam soon</text>
+  <text x="580" y="358" font-size="14" fill="#e4efe9">☐ <tspan fill="#c9f0c9">●</tspan> Labs</text>
+  <line x1="572" y1="374" x2="812" y2="374" stroke="#34463e"/>
+  <text x="580" y="400" font-size="14" fill="#e4efe9">Clear filters</text>
+  <text x="580" y="428" font-size="12" fill="#a9bdb3">(no tags yet: "Add tags from a card’s ⋮ menu")</text>
+
+  <!-- ===================== Frame 2 ===================== -->
+  <rect y="780" width="1440" height="300" fill="#0f1714"/>
+  <rect y="780" width="96" height="300" fill="#17221e"/>
+  <rect x="130" y="800" width="420" height="40" rx="20" fill="#22302a"/>
+  <rect x="130" y="852" width="104" height="30" rx="15" fill="#203a5a"/>
+  <text x="148" y="872" font-size="14" fill="#cfe2ff">Sem 2   ✕</text>
+  <text x="720" y="960" font-size="20" fill="#e4efe9" text-anchor="middle">No notebooks have these tags</text>
+  <rect x="650" y="984" width="140" height="38" rx="19" fill="#8ce0c0"/>
+  <text x="720" y="1008" font-size="15" fill="#0f1714" text-anchor="middle">Clear filters</text>
+
+  <!-- ===================== Frame 3 ===================== -->
+  <rect y="1100" width="1440" height="700" fill="#0f1714"/>
+  <rect x="470" y="1150" width="500" height="560" rx="18" fill="#22302a" stroke="#34463e"/>
+  <text x="498" y="1194" font-size="20" font-weight="600" fill="#e4efe9">Tags for “Computer”</text>
+  <rect x="498" y="1214" width="444" height="40" rx="10" fill="#0f1714" stroke="#8ce0c0"/>
+  <text x="514" y="1240" font-size="15" fill="#e4efe9">Ex|</text>
+  <rect x="498" y="1270" width="444" height="40" rx="8" fill="#1c3a30"/>
+  <text x="514" y="1296" font-size="15" fill="#e4efe9">☑  <tspan fill="#ffd2cc">●</tspan>  Exam soon</text>
+  <text x="918" y="1296" font-size="18" fill="#a9bdb3">⋯</text>
+  <text x="514" y="1340" font-size="15" fill="#e4efe9">+  Create “Ex”</text>
+  <line x1="498" y1="1360" x2="942" y2="1360" stroke="#34463e"/>
+  <text x="498" y="1386" font-size="12" fill="#a9bdb3">ALL TAGS (empty field)</text>
+  <text x="514" y="1416" font-size="15" fill="#e4efe9">☑  <tspan fill="#cfe2ff">●</tspan>  Sem 2</text>
+  <text x="514" y="1448" font-size="15" fill="#e4efe9">☑  <tspan fill="#ffd2cc">●</tspan>  Exam soon</text>
+  <text x="514" y="1480" font-size="15" fill="#e4efe9">☐  <tspan fill="#c9f0c9">●</tspan>  Labs</text>
+  <!-- row ⋯ menu -->
+  <rect x="760" y="1400" width="190" height="150" rx="10" fill="#2c3c35" stroke="#34463e"/>
+  <text x="778" y="1428" font-size="14" fill="#e4efe9">Rename          F2</text>
+  <text x="778" y="1456" font-size="14" fill="#e4efe9">Colour  ▸</text>
+  <g transform="translate(778 1470)">
+    <circle cx="8" cy="8" r="7" fill="#c4cbc8"/><circle cx="28" cy="8" r="7" fill="#ffd2cc"/>
+    <circle cx="48" cy="8" r="7" fill="#ffdcb8"/><circle cx="68" cy="8" r="7" fill="#f6e6a8"/>
+    <circle cx="88" cy="8" r="7" fill="#c9f0c9"/><circle cx="108" cy="8" r="7" fill="#b8eee6"/>
+    <circle cx="128" cy="8" r="7" fill="#cfe2ff"/><circle cx="148" cy="8" r="7" fill="#e6d4ff"/>
+  </g>
+  <text x="778" y="1532" font-size="14" fill="#ffb4a8">Delete tag…    Del</text>
+  <rect x="850" y="1650" width="92" height="38" rx="19" fill="#8ce0c0"/>
+  <text x="896" y="1674" font-size="15" fill="#0f1714" text-anchor="middle">Done</text>
+</svg>

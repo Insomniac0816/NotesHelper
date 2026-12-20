@@ -2,9 +2,9 @@
 
 It holds the theme tokens per theme (Default's light and dark), every style's tokens with
 its True black surfaces and every accent (task 7.6), the text size, text colour and
-highlight names, the default shortcuts, the icon names, every setting's key, default
-and valid values, and Customise's panels, swatches and limits (task 7.9), for mockups
-and a later port that cannot read the Python code.
+highlight names, the notebook tag colours (task 8.15), the default shortcuts, the icon
+names, every setting's key, default and valid values, and Customise's panels, swatches and
+limits (task 7.9), for mockups and a later port that cannot read the Python code.
 
 Usage::
 
@@ -40,6 +40,7 @@ from notes_helper.core.settings_defs import (
     StyleKey,
     Text,
 )
+from notes_helper.core.tags import TAG_COLOURS
 from notes_helper.core.theme_styles import ACCENTS, IMPORTED_NAME, STYLES, StyleName
 from notes_helper.core.theme_tokens import THEMES
 from notes_helper.core.toolbar import COLOURS, HIGHLIGHT_COLOURS, SIZE_SCALE, SIZES
@@ -176,6 +177,7 @@ def build() -> dict[str, object]:
         ],
         "text_colours": [{"name": name, "label": label} for name, label in COLOURS],
         "highlights": [{"name": fmt.value, "label": label} for fmt, label in HIGHLIGHT_COLOURS],
+        "tag_colours": [dataclasses.asdict(colour) for colour in TAG_COLOURS],
         "shortcuts": _shortcuts(),
         "icons": sorted(icons.NAMES),
         "settings": _settings(),

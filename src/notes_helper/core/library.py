@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from collections.abc import Iterable
+from collections.abc import Collection, Iterable
 from datetime import datetime
 from enum import StrEnum
 from typing import Final
@@ -66,12 +66,21 @@ def matches(name: str, query: str) -> bool:
     return all(word in folded for word in query.casefold().split())
 
 
+def has_any_tag(summary: NotebookSummary, tag_ids: Collection[int]) -> bool:
+    """True if no tag filter is on, or the notebook has any of ``tag_ids`` (task 8.15)."""
+    return not tag_ids or any(tag.id in tag_ids for tag in summary.tags)
+
+
 def arrange(
-    summaries: Iterable[NotebookSummary], query: str, sort: NotebookSort
+    summaries: Iterable[NotebookSummary],
+    query: str,
+    sort: NotebookSort,
+    tag_ids: Collection[int] = (),
 ) -> list[NotebookSummary]:
-    """The notebooks matching ``query``: bookmarked ones first (task 8.14), then the rest,
-    each group in ``sort`` order. Ties put the newest first."""
-    found = [s for s in summaries if matches(s.notebook.name, query)]
+    """The notebooks matching ``query`` and having any of ``tag_ids`` (all if none,
+    task 8.15): bookmarked ones first (task 8.14), then the rest, each group in ``sort``
+    order. Ties put the newest first."""
+    found = [s for s in summaries if matches(s.notebook.name, query) and has_any_tag(s, tag_ids)]
     found.sort(key=lambda s: s.notebook.id, reverse=True)  # stable sorts keep this for ties
     if sort is NotebookSort.NAME:
         found.sort(key=lambda s: s.notebook.name.casefold())

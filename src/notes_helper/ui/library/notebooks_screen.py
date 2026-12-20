@@ -8,6 +8,12 @@ Task 5.3 (``docs/design/Help — Empty Notebooks.svg``): with no notebooks, a bo
 line what the app does, points to the Getting started guide (the rail's "?" or F1), and has
 a New Notebook button. The guide itself is a hidden sandbox notebook: it is never listed or
 counted here. A search that finds nothing says so, with a Clear search button.
+
+Task 8.15 (``docs/design/Notebooks — Tags and filter.svg``): the funnel's menu sorts and
+filters by tag. Selected tags show as removable chips under the header while a filter is on;
+several match any of them. The filter is not stored, and a new notebook (made here or
+imported) clears it so the new notebook shows. "Edit tags…" in a card's menu opens
+``TagsPopup``.
 """
 
 from __future__ import annotations
@@ -42,7 +48,7 @@ from notes_helper.core.library import (
     count_label,
     notebook_name,
 )
-from notes_helper.core.model import NotebookSummary
+from notes_helper.core.model import NotebookSummary, Tag
 from notes_helper.db.files import COVERS_DIR, delete_notebook, duplicate_notebook
 from notes_helper.db.repository import Repository
 from notes_helper.ui.colour_menu import AskColour, ColourMenu, ask_colour
@@ -61,9 +67,12 @@ from notes_helper.ui.library.notebook_card import (
     LIFT_PX,
     RENAME,
     SHADOW_PX,
+    TAGS,
     LiftShadows,
     NotebookCard,
+    tag_pill_style,
 )
+from notes_helper.ui.library.tags_popup import TagsPopup, colour_dot
 from notes_helper.ui.overlay import ConfirmPopup, NamePopup, popup_open, show_popup
 from notes_helper.ui.shortcuts import bind, set_tip, tip_keys
 from notes_helper.ui.theme import current_tokens
@@ -76,6 +85,9 @@ INTRO_TEXT: Final = (
     "Everything stays on this computer."
 )
 CLEAR_SEARCH_TEXT: Final = "Clear search"
+CLEAR_FILTERS_TEXT: Final = "Clear filters"
+SORT_FILTER_TEXT: Final = "Sort and filter notebooks"
+NO_TAGS_HINT: Final = "Add tags from a card\u2019s \u22ee menu"
 
 
 def intro_help_text(keys: str) -> str:
@@ -103,7 +115,11 @@ class PressButton(QToolButton):
         super().keyPressEvent(event)
 
 
-def no_match_text(query: str) -> str:
+def no_match_text(query: str, filtering: bool = False) -> str:
+    if filtering and query.strip():
+        return f"No notebooks with these tags match “{query.strip()}”."
+    if filtering:
+        return "No notebooks have these tags."
     return f"No notebooks match “{query.strip()}”."
 
 
@@ -141,6 +157,10 @@ class NotebooksScreen(QWidget):
         self._summaries: list[NotebookSummary] = []
         self._cards: dict[int, NotebookCard] = {}
         self._sort = self._stored_sort()
+        self._tag_filter: set[int] = set()  # task 8.15: not stored, off after a restart
+        self._tags: list[Tag] = []
+        self._known_ids: set[int] | None = None  # to notice a new notebook (clears filter)
+        self.tags_popup: TagsPopup | None = None  # while open
         self._guide_id: Callable[[], int | None] = lambda: None
         self.ask_colour: AskColour = ask_colour  # Custom… of a card's Colour (task 7.9)
         self.colour_menu: ColourMenu | None = None  # while open
@@ -161,8 +181,8 @@ class NotebooksScreen(QWidget):
         set_icon(self.sort_button, "filter", "text")
         self.sort_button.setIconSize(QSize(22, 22))
         self.sort_button.setFixedSize(48, 48)
-        self.sort_button.setToolTip("Sort notebooks")
-        self.sort_button.setAccessibleName("Sort notebooks")
+        self.sort_button.setToolTip(SORT_FILTER_TEXT)
+        self.sort_button.setAccessibleName(SORT_FILTER_TEXT)
         self.sort_button.setPopupMode(QToolButton.ToolButtonPopupMode.InstantPopup)
         self.sort_menu = QMenu(self.sort_button)
         self.sort_menu.addSection("Sort by")
@@ -175,6 +195,13 @@ class NotebooksScreen(QWidget):
             action.triggered.connect(lambda _=False, s=sort: self.set_sort(s))
             group.addAction(action)
             self._sort_actions[sort] = action
+        self.sort_menu.addSection("Filter by tag")
+        self._filter_anchor = self.sort_menu.addSeparator()
+        self.clear_filters_action = self.sort_menu.addAction(CLEAR_FILTERS_TEXT)
+        self.clear_filters_action.triggered.connect(self.clear_filters)
+        self.filter_actions: dict[int, QAction] = {}
+        self._no_tags_action: QAction | None = None
+        self.sort_menu.aboutToShow.connect(self._fill_filter_menu)
         self.sort_button.setMenu(self.sort_menu)
         self.appearance_button = PressButton()
         self.appearance_button.setProperty("role", "iconRound")
@@ -204,17 +231,37 @@ class NotebooksScreen(QWidget):
         self.error_label.setWordWrap(True)
         self.error_label.hide()
         self.empty_label = QLabel()
+        self.empty_label.setObjectName("libraryNoMatch")  # backed over a wallpaper (8.15)
         self.empty_label.setProperty("role", "muted")
         self.clear_search_button = QPushButton(CLEAR_SEARCH_TEXT)
         self.clear_search_button.setObjectName("clearSearch")
         self.clear_search_button.clicked.connect(self.clear_search)
+        self.clear_filters_button = QPushButton(CLEAR_FILTERS_TEXT)
+        self.clear_filters_button.setObjectName("clearFilters")
+        self.clear_filters_button.setProperty("role", "primary")
+        self.clear_filters_button.clicked.connect(self.clear_filters)
         self.no_match_row = QWidget()
         no_match = QHBoxLayout(self.no_match_row)
         no_match.setContentsMargins(0, 0, 0, 16)
         no_match.setSpacing(12)
         no_match.addWidget(self.empty_label)
+        no_match.addWidget(self.clear_filters_button)
         no_match.addWidget(self.clear_search_button)
         no_match.addStretch()
+        # Task 8.15: the selected tags, each removable, while a filter is on.
+        self.chips_row = QWidget()
+        self.chips_row.setObjectName("filterChips")
+        self._chips_layout = QHBoxLayout(self.chips_row)
+        self._chips_layout.setContentsMargins(0, 0, 0, 16)
+        self._chips_layout.setSpacing(8)
+        self.chips: list[QPushButton] = []
+        self.chips_clear_button = QPushButton(CLEAR_FILTERS_TEXT)
+        self.chips_clear_button.setObjectName("chipsClearFilters")
+        self.chips_clear_button.setFlat(True)
+        self.chips_clear_button.clicked.connect(self.clear_filters)
+        self._chips_layout.addWidget(self.chips_clear_button)
+        self._chips_layout.addStretch()
+        self.chips_row.hide()
         self.no_match_row.hide()
         self._grid_host = QWidget()
         self._grid_host.setObjectName("notebookGrid")
@@ -247,6 +294,7 @@ class NotebooksScreen(QWidget):
         layout.addLayout(header)
         layout.addSpacing(32)
         layout.addWidget(self.error_label)
+        layout.addWidget(self.chips_row)
         layout.addWidget(self.no_match_row)
         layout.addWidget(self.scroll_area, 1)
 
@@ -329,6 +377,75 @@ class NotebooksScreen(QWidget):
     def card(self, notebook_id: int) -> NotebookCard | None:
         return self._cards.get(notebook_id)
 
+    @property
+    def tag_filter(self) -> frozenset[int]:
+        return frozenset(self._tag_filter)
+
+    def set_tag_filter(self, tag_ids: set[int] | frozenset[int]) -> None:
+        self._tag_filter = set(tag_ids)
+        self._flow.slide_next()
+        self._show()
+
+    def toggle_tag_filter(self, tag_id: int, on: bool) -> None:
+        self.set_tag_filter(self._tag_filter | {tag_id} if on else self._tag_filter - {tag_id})
+        self._focus_nearest()
+
+    @Slot()
+    def clear_filters(self) -> None:
+        """Turn the tag filter off. The focus goes to the first card, else the funnel."""
+        self.set_tag_filter(set())
+        cards = self.cards()
+        target: QWidget = cards[0] if cards else self.sort_button
+        target.setFocus(Qt.FocusReason.OtherFocusReason)
+
+    def remove_filter_tag(self, tag_id: int) -> None:
+        """A chip's ✕: the focus moves to the next chip, else the one before, else the
+        first card, else the funnel."""
+        order = [t.id for t in self._filter_tags()]
+        index = order.index(tag_id) if tag_id in order else 0
+        self.set_tag_filter(self._tag_filter - {tag_id})
+        if self.chips:
+            self.chips[min(index, len(self.chips) - 1)].setFocus(Qt.FocusReason.OtherFocusReason)
+        else:
+            self._focus_nearest()
+
+    def _focus_nearest(self) -> None:
+        """Leave the focus where it is if that is shown here, else the first card, else the
+        funnel."""
+        focused = QApplication.focusWidget()
+        if focused is not None and focused.isVisible() and self.isAncestorOf(focused):
+            return
+        cards = self.cards()
+        target: QWidget = cards[0] if cards else self.sort_button
+        target.setFocus(Qt.FocusReason.OtherFocusReason)
+
+    def _filter_tags(self) -> list[Tag]:
+        return [t for t in self._tags if t.id in self._tag_filter]
+
+    @Slot()
+    def _fill_filter_menu(self) -> None:
+        """One checkbox per tag between "Filter by tag" and Clear filters."""
+        for action in self.filter_actions.values():
+            self.sort_menu.removeAction(action)
+            action.deleteLater()
+        self.filter_actions = {}
+        if self._no_tags_action is not None:
+            self.sort_menu.removeAction(self._no_tags_action)
+            self._no_tags_action = None
+        for tag in self._tags:
+            action = QAction(colour_dot(tag.colour), tag.name, self.sort_menu)
+            action.setCheckable(True)
+            action.setChecked(tag.id in self._tag_filter)
+            action.toggled.connect(lambda on, t=tag.id: self.toggle_tag_filter(t, on))
+            self.sort_menu.insertAction(self._filter_anchor, action)
+            self.filter_actions[tag.id] = action
+        if not self._tags:
+            hint = QAction(NO_TAGS_HINT, self.sort_menu)
+            hint.setEnabled(False)
+            self.sort_menu.insertAction(self._filter_anchor, hint)
+            self._no_tags_action = hint
+        self.clear_filters_action.setEnabled(bool(self._tag_filter))
+
     def set_sort(self, sort: NotebookSort) -> None:
         self._sort = sort
         self._sort_actions[sort].setChecked(True)
@@ -357,12 +474,20 @@ class NotebooksScreen(QWidget):
         """Read the notebooks again from the database and redraw the grid."""
         hidden = self._guide_id()
         self._summaries = [s for s in self._repo.notebook_summaries() if s.notebook.id != hidden]
+        self._tags = self._repo.list_tags()
+        ids = {s.notebook.id for s in self._summaries}
+        tag_ids = {t.id for t in self._tags}
+        self._tag_filter &= tag_ids  # a deleted tag no longer filters
+        if self._known_ids is not None and ids - self._known_ids:
+            self._tag_filter = set()  # a new notebook: show it (task 8.15)
+        self._known_ids = ids
         self._show()
 
     @Slot()
     def _show(self) -> None:
         query = self.search.text()
-        shown = arrange(self._summaries, query, self._sort)
+        shown = arrange(self._summaries, query, self._sort, self._tag_filter)
+        self._show_chips()
         self.count_pill.setText(count_label(len(self._summaries), "notebook"))
         while self._flow.count():
             self._flow.takeAt(0)
@@ -388,11 +513,38 @@ class NotebooksScreen(QWidget):
             previous = card.menu_button
         self._flow.place_now()
         no_match = bool(self._summaries) and not shown
-        self.empty_label.setText(no_match_text(query) if no_match else "")
+        filtering = bool(self._tag_filter)
+        self.empty_label.setText(no_match_text(query, filtering) if no_match else "")
+        self.clear_filters_button.setVisible(filtering)
+        self.clear_search_button.setVisible(bool(query.strip()))
         self.no_match_row.setVisible(no_match)
         self.intro_help.setText(intro_help_text(tip_keys("help")))  # the keys in use now
         self.intro_box.setVisible(not self._summaries and not query.strip())
         self._refresh_playback()
+
+    def _show_chips(self) -> None:
+        had_focus = any(chip.hasFocus() for chip in self.chips)
+        for chip in self.chips:
+            self._chips_layout.removeWidget(chip)
+            chip.hide()
+            chip.deleteLater()
+        self.chips = []
+        for index, tag in enumerate(self._filter_tags()):
+            chip = QPushButton(f"{tag.name}  ✕")
+            chip.setProperty("role", "tagChip")
+            chip.setStyleSheet(tag_pill_style(tag))
+            chip.setAccessibleName(f"Remove filter {tag.name}")
+            chip.setToolTip(f"Stop filtering by “{tag.name}”")
+            chip.setCursor(Qt.CursorShape.PointingHandCursor)
+            chip.clicked.connect(lambda _=False, t=tag.id: self.remove_filter_tag(t))
+            self._chips_layout.insertWidget(index, chip)
+            chip.show()  # now, so it can take the focus at once
+            self.chips.append(chip)
+        self.chips_row.setVisible(bool(self.chips))
+        if had_focus and not self.chips:
+            self.sort_button.setFocus(Qt.FocusReason.OtherFocusReason)
+        if self.chips:
+            QWidget.setTabOrder(self.sort_button, self.chips[0])
 
     @Slot()
     def _refresh_playback(self) -> None:
@@ -408,10 +560,28 @@ class NotebooksScreen(QWidget):
         self.error_label.setVisible(bool(message))
 
     def _changed(self, focus_id: int | None = None) -> None:
+        """Reload, then focus the card of ``focus_id``; if the filter now hides it, the
+        card that took its place, else the one before, else the funnel (task 8.15)."""
         self._set_error("")
+        before = [c.notebook_id for c in self.cards()]
         self.reload()
         self.library_changed.emit()
-        card = self._cards.get(focus_id) if focus_id is not None else None
+        if focus_id is None:
+            return
+        card = self._cards.get(focus_id)
+        if card is None and focus_id in before:
+            shown = self.cards()
+            index = before.index(focus_id)
+            following = [i for i in before[index + 1 :] if i in self._cards]
+            preceding = [i for i in before[:index] if i in self._cards]
+            if following:
+                card = self._cards[following[0]]
+            elif preceding:
+                card = self._cards[preceding[-1]]
+            elif not shown:
+                target = self.clear_filters_button if self._tag_filter else self.sort_button
+                target.setFocus(Qt.FocusReason.OtherFocusReason)
+                return
         if card is not None:
             card.setFocus(Qt.FocusReason.OtherFocusReason)
             self.scroll_area.ensureWidgetVisible(card)
@@ -448,6 +618,8 @@ class NotebooksScreen(QWidget):
             self.change_cover(notebook_id)
         elif action == COLOUR:
             self.choose_colour(notebook_id)
+        elif action == TAGS:
+            self.edit_tags(notebook_id)
         elif action == BOOKMARK:
             self.toggle_bookmark(notebook_id)
         elif action == DUPLICATE:
@@ -534,6 +706,33 @@ class NotebooksScreen(QWidget):
             return
         self._repo.update_notebook(notebook_id, card_colour=colour)
         self._changed(notebook_id)
+
+    def edit_tags(self, notebook_id: int) -> TagsPopup | None:
+        """Edit tags… (task 8.15). The grid follows each change once the pop-up closes;
+        the focus goes back to the card, or the nearest one shown if the filter hides it."""
+        summary = self._summary(notebook_id)
+        if summary is None:
+            return None
+        popup = TagsPopup(self._repo, notebook_id, summary.notebook.name)
+        self.tags_popup = popup
+
+        def done() -> None:
+            self.tags_popup = None
+            self._changed(notebook_id)
+
+        popup.accepted.connect(done)
+        popup.rejected.connect(done)
+        overlay = show_popup(self, popup)
+        overlay.closed.connect(lambda: self._refocus_card(notebook_id))
+        return popup
+
+    def _refocus_card(self, notebook_id: int) -> None:
+        """After a pop-up's fade-out restored the old focus: the card, if still shown."""
+        card = self._cards.get(notebook_id)
+        if card is not None and card.isVisible():
+            card.setFocus(Qt.FocusReason.PopupFocusReason)
+        else:
+            self._focus_nearest()
 
     def toggle_bookmark(self, notebook_id: int) -> None:
         """Bookmark the notebook, or remove its bookmark (task 8.14); the focus follows its

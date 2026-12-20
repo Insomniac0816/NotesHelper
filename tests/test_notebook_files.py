@@ -246,6 +246,16 @@ def test_duplicate_keeps_the_card_colour(repo: Repository, tmp_path: Path) -> No
     assert repo.get_notebook(book.id) == book  # the original keeps its own
 
 
+def test_duplicate_keeps_the_tags(repo: Repository, tmp_path: Path) -> None:
+    """Task 8.15: tags are notebook data, copied with the notebook."""
+    book = repo.create_notebook("Computer")
+    tag = repo.create_tag("Sem 2", "tag_blue")
+    repo.set_notebook_tag(book.id, tag.id, True)
+    copy = duplicate_notebook(repo, book.id, tmp_path)
+    assert repo.notebook_tags(copy.id) == [tag]
+    assert repo.notebook_tags(book.id) == [tag]
+
+
 def test_copies_are_numbered_when_the_name_is_taken(repo: Repository, tmp_path: Path) -> None:
     """Task 7.10: "(copy)", then "(copy 2)", "(copy 3)"; a free number is used again."""
     book = repo.create_notebook("Computer")

@@ -14,7 +14,16 @@ from notes_helper.core.library import (
     matches,
     notebook_name,
 )
-from notes_helper.core.model import Notebook, NotebookSummary
+from notes_helper.core.model import Notebook, NotebookSummary, Tag
+from notes_helper.core.tags import (
+    TAG_COLOURS,
+    TagColour,
+    card_tags,
+    find_tag,
+    next_colour,
+    tag_colour,
+    tag_name,
+)
 
 
 @pytest.mark.parametrize(
@@ -113,3 +122,83 @@ def test_arrange_search_keeps_bookmarked_matches_first() -> None:
         _pinned(_summary(3, "Physics", "2026-01-01T00:00:00Z", "2026-01-01T00:00:00Z")),
     ]
     assert [s.notebook.id for s in arrange(same, "maths", NotebookSort.NAME)] == [2, 1]
+
+
+# Task 8.15: tag filter
+
+_SEM = Tag(1, "Sem 2", "tag_blue")
+_EXAM = Tag(2, "Exam soon", "tag_red")
+_LAB = Tag(3, "Labs", "tag_green")
+
+
+def _tagged(summary: NotebookSummary, *tags: Tag) -> NotebookSummary:
+    return replace(summary, tags=tags)
+
+
+TAGGED = [
+    _tagged(SUMMARIES[0], _SEM),
+    _tagged(SUMMARIES[1], _EXAM, _LAB),
+    SUMMARIES[2],
+]
+
+
+@pytest.mark.parametrize("sort", list(NotebookSort))
+def test_tag_filter_matches_any_selected_tag_in_every_sort(sort: NotebookSort) -> None:
+    plain = [s.notebook.id for s in arrange(TAGGED, "", sort)]
+    got = [s.notebook.id for s in arrange(TAGGED, "", sort, {_SEM.id, _LAB.id})]
+    assert got == [i for i in plain if i in {1, 2}]
+    assert [s.notebook.id for s in arrange(TAGGED, "", sort, {_EXAM.id})] == [2]
+    assert [s.notebook.id for s in arrange(TAGGED, "", sort, ())] == plain
+
+
+def test_tag_filter_combines_with_search() -> None:
+    assert [s.notebook.id for s in arrange(TAGGED, "alp", NotebookSort.NAME, {1, 2})] == [2]
+    assert arrange(TAGGED, "gamma", NotebookSort.NAME, {1, 2}) == []
+
+
+@pytest.mark.parametrize("sort", list(NotebookSort))
+def test_tag_filter_keeps_bookmarked_first(sort: NotebookSort) -> None:
+    summaries = [TAGGED[0], _pinned(TAGGED[1]), _pinned(TAGGED[2])]
+    got = [s.notebook.id for s in arrange(summaries, "", sort, {_SEM.id, _EXAM.id})]
+    assert got == [2, 1]
+
+
+def test_tag_filter_with_unknown_tag_matches_nothing() -> None:
+    assert arrange(TAGGED, "", NotebookSort.NAME, {99}) == []
+
+
+def test_card_tags_shows_two_then_a_count() -> None:
+    assert card_tags([]) == ([], 0)
+    assert card_tags([_SEM, _EXAM]) == ([_SEM, _EXAM], 0)
+    assert card_tags([_SEM, _EXAM, _LAB, Tag(4, "x", "tag_grey")]) == ([_SEM, _EXAM], 2)
+
+
+def test_tag_names_and_colours() -> None:
+    assert tag_name("  Exam   soon ") == "Exam soon"
+    assert tag_name("   ") == ""
+    assert len(tag_name("x" * 100)) == 40
+    assert find_tag([_SEM, _EXAM], "exam SOON") == _EXAM
+    assert find_tag([_SEM], "Labs") is None
+    assert next_colour([]) == "tag_red"
+    assert next_colour([_EXAM]) == "tag_orange"
+    assert tag_colour("nope").name == "tag_blue"
+
+
+def _luminance(hex_colour: str) -> float:
+    def channel(value: int) -> float:
+        c = value / 255
+        return c / 12.92 if c <= 0.03928 else ((c + 0.055) / 1.055) ** 2.4
+
+    r, g, b = (int(hex_colour[i : i + 2], 16) for i in (1, 3, 5))
+    return 0.2126 * channel(r) + 0.7152 * channel(g) + 0.0722 * channel(b)
+
+
+def _contrast(a: str, b: str) -> float:
+    high, low = sorted((_luminance(a), _luminance(b)), reverse=True)
+    return (high + 0.05) / (low + 0.05)
+
+
+@pytest.mark.parametrize("colour", TAG_COLOURS, ids=lambda c: c.name)
+def test_tag_colours_read_in_dark_and_light(colour: TagColour) -> None:
+    assert _contrast(colour.dark_fill, colour.dark_text) >= 4.5
+    assert _contrast(colour.light_fill, colour.light_text) >= 4.5

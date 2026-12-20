@@ -1,4 +1,4 @@
-"""A notebook card on the Notebooks screen: cover, name, three-dot menu, date and pills.
+"""A notebook card on the Notebooks screen: cover, name, three-dot menu, date and tags.
 
 The cover is the initials tile from the mockup, a plain colour, or a gallery picture that
 fills the cover area cropped to fit (an animated one plays, see ``ui.animation``). A card
@@ -8,6 +8,9 @@ right-click, the Menu key or Shift+F10.
 A card with a colour of its own (task 7.9, Colour in its menu) is tinted with it over the
 style, as strongly as its text stays readable (``core.customise.card_tint``); hovered, it
 keeps the tint and shows an outline.
+
+Task 8.15: under the date, the notebook's tags as coloured pills, the first two and then
+"+n" (its tooltip lists the rest). A notebook with no tags shows nothing there.
 """
 
 from __future__ import annotations
@@ -41,14 +44,15 @@ from PySide6.QtWidgets import (
 
 from notes_helper.core.customise import card_tint
 from notes_helper.core.library import count_label, initials, local_date
-from notes_helper.core.model import CENTRE, NotebookSummary
+from notes_helper.core.model import CENTRE, NotebookSummary, Tag
+from notes_helper.core.tags import card_tags, tag_colour
 from notes_helper.core.theme_styles import GLASS_ALPHA, mix
 from notes_helper.ui import motion
 from notes_helper.ui.animation import CoverArt, Focus, PlaybackGate, paint_rounded
 from notes_helper.ui.library.cover_gallery import is_animated
 from notes_helper.ui.more_menu import MenuAction, MoreMenu
 from notes_helper.ui.theme import current_tokens
-from notes_helper.ui.themed import set_icon
+from notes_helper.ui.themed import set_icon, theme_signal
 
 CARD_SIZE: Final = QSize(334, 452)  # the full size; the grid narrows a card to fit four
 CARD_MIN_WIDTH: Final = 280  # the narrowest the grid makes a card (see NotebooksScreen)
@@ -62,6 +66,7 @@ SHADOW_PX: Final = 10  # how far its shadow spreads below it
 RENAME: Final = "rename"
 CHANGE_COVER: Final = "cover"
 COLOUR: Final = "colour"  # task 7.9: the card's own colour
+TAGS: Final = "tags"  # task 8.15: Edit tags…
 BOOKMARK: Final = "bookmark"  # task 8.14: bookmark the notebook, or remove its bookmark
 DUPLICATE: Final = "duplicate"
 DELETE: Final = "delete"
@@ -69,6 +74,7 @@ CARD_ACTIONS: Final = (
     MenuAction(RENAME, "rename", "Rename"),
     MenuAction(CHANGE_COVER, "image", "Change cover"),
     MenuAction(COLOUR, "droplet", "Colour"),
+    MenuAction(TAGS, "tag", "Edit tags…"),
     MenuAction(DUPLICATE, "duplicate", "Duplicate"),
     MenuAction(DELETE, "delete", "Delete notebook", danger=True),
 )
@@ -203,10 +209,33 @@ class ElidedLabel(QLabel):
         self.setToolTip(self._full if shown != self._full else "")
 
 
+def tag_pill_style(tag: Tag) -> str:
+    """The pill's colours for this tag in the current theme (Dark or Light)."""
+    colour = tag_colour(tag.colour)
+    dark = QColor(current_tokens().surface).lightnessF() < 0.5
+    fill, text = (
+        (colour.dark_fill, colour.dark_text) if dark else (colour.light_fill, colour.light_text)
+    )
+    return f"background-color: {fill}; color: {text};"
+
+
+class TagPill(QLabel):
+    """A tag's name in its colour, elided if very long."""
+
+    def __init__(self, tag: Tag, parent: QWidget | None = None) -> None:
+        super().__init__(parent)
+        self.setProperty("role", "pill")
+        self.tag = tag
+        metrics = QFontMetrics(self.font())
+        self.setText(metrics.elidedText(tag.name, Qt.TextElideMode.ElideRight, 120))
+        self.setToolTip(tag.name if self.text() != tag.name else "")
+        self.setStyleSheet(tag_pill_style(tag))
+
+
 class CardMenu(MoreMenu):
-    """The card's three-dot menu: Rename, Change cover, Colour, Duplicate, then Delete
-    notebook in red. ``chosen(action)`` fires with one of RENAME, CHANGE_COVER, COLOUR,
-    DUPLICATE, DELETE."""
+    """The card's three-dot menu: Rename, Change cover, Colour, Edit tags…, Duplicate,
+    then Delete notebook in red. ``chosen(action)`` fires with one of RENAME, CHANGE_COVER,
+    COLOUR, TAGS, DUPLICATE, DELETE."""
 
     def __init__(self, parent: QWidget | None = None) -> None:
         super().__init__(CARD_ACTIONS, parent)
@@ -262,20 +291,19 @@ class NotebookCard(QFrame):
         )
         self.date_label = QLabel()
         self.date_label.setProperty("role", "muted")
-        self.notes_pill = QLabel()
-        self.notes_pill.setProperty("role", "pill")
-        self.figures_pill = QLabel()
-        self.figures_pill.setProperty("role", "pill")
+        self.more_tags_pill = QLabel()  # "+n"
+        self.more_tags_pill.setProperty("role", "pill")
+        self.tag_pills: list[TagPill] = []
 
         name_row = QHBoxLayout()
         name_row.setSpacing(8)
         name_row.addWidget(self.name_label, 1)
         name_row.addWidget(self.menu_button)
         pills = QHBoxLayout()
-        pills.setSpacing(10)
-        pills.addWidget(self.notes_pill)
-        pills.addWidget(self.figures_pill)
+        pills.setSpacing(8)
+        pills.addWidget(self.more_tags_pill)
         pills.addStretch()
+        self._pills = pills
         layout = QVBoxLayout(self)
         layout.setContentsMargins(24, 24, 24, 24)
         layout.setSpacing(0)
@@ -288,6 +316,7 @@ class NotebookCard(QFrame):
         layout.addLayout(pills)
         layout.addStretch()
         self.set_summary(summary)
+        theme_signal().changed.connect(self.refresh_theme)
 
     @property
     def notebook_id(self) -> int:
@@ -345,9 +374,7 @@ class NotebookCard(QFrame):
         notebook = summary.notebook
         self.name_label.set_full_text(notebook.name)
         self.date_label.setText(local_date(summary.last_changed))
-        self.notes_pill.setText(count_label(summary.notes, "note"))
-        self.figures_pill.setText(count_label(summary.figures, "figure"))
-        self.figures_pill.setVisible(summary.figures > 0)
+        self._show_tags(summary.tags)
         self.cover.set_cover(
             notebook.name, notebook.cover_image, notebook.cover_colour, notebook.cover_focus
         )
@@ -361,9 +388,28 @@ class NotebookCard(QFrame):
             self.bookmark_button.setAccessibleName(f"Bookmark {notebook.name}")
         self.menu_button.setToolTip(f"More for {notebook.name}")
         self.menu_button.setAccessibleName(f"More for {notebook.name}")
+        tags = ", ".join(tag.name for tag in summary.tags)
         self.setAccessibleName(
-            f"{notebook.name}, {self.notes_pill.text()}, changed {self.date_label.text()}"
+            f"{notebook.name}, {count_label(summary.notes, 'note')},"
+            f" changed {self.date_label.text()}" + (f", tags {tags}" if tags else "")
         )
+
+    def _show_tags(self, tags: tuple[Tag, ...]) -> None:
+        for pill in self.tag_pills:
+            self._pills.removeWidget(pill)
+            pill.deleteLater()
+        shown, more = card_tags(tags)
+        self.tag_pills = [TagPill(tag, self) for tag in shown]
+        for index, pill in enumerate(self.tag_pills):
+            self._pills.insertWidget(index, pill)
+        self.more_tags_pill.setText(f"+{more}")
+        self.more_tags_pill.setToolTip(", ".join(t.name for t in tags[len(shown) :]))
+        self.more_tags_pill.setVisible(more > 0)
+
+    def refresh_theme(self) -> None:
+        """Redraw the tag pills in the colours of the theme now in use."""
+        for pill in self.tag_pills:
+            pill.setStyleSheet(tag_pill_style(pill.tag))
 
     @Slot()
     def open_menu(self, at: QPoint | None = None) -> None:
