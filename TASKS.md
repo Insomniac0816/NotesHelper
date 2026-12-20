@@ -33,7 +33,7 @@ Git history.
 - [x] 8.14 Pin notebook.
 - [x] 8.15 Notebook tags and filter.
 - [ ] 8.16 Link to PDF page.
-- [ ] 8.17 Layering test for db.
+- [x] 8.17 Layering test for db.
 - [ ] 8.18 v1.3 Settings, guide and changelog.
 - [ ] 8.19 Release 1.3.0.
 
