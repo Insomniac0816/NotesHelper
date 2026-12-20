@@ -7,11 +7,12 @@ from dataclasses import dataclass
 from pathlib import Path
 
 import pytest
-from PySide6.QtCore import QSettings, Qt, QTimer
+from PySide6.QtCore import QPoint, QSettings, Qt, QTimer
 from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QApplication, QMenu, QWidget
 from pytestqt.qtbot import QtBot
 
+from notes_helper.app import apply_theme
 from notes_helper.db import Repository, connect
 from notes_helper.ui import animation
 from notes_helper.ui.library.notebook_card import TAGS, NotebookCard
@@ -19,6 +20,7 @@ from notes_helper.ui.library.notebooks_screen import NotebooksScreen
 from notes_helper.ui.library.tags_popup import RenameTagPopup, TagsPopup
 from notes_helper.ui.main_window import MainWindow
 from notes_helper.ui.overlay import ConfirmPopup, NamePopup, PopupOverlay, popup_open
+from notes_helper.ui.theme import DARK
 
 WAIT_MS = 3_000
 
@@ -332,3 +334,23 @@ def test_no_match_text_is_backed_only_over_a_wallpaper() -> None:
         assert "QPushButton#chipsClearFilters" in rule.split("{")[0]
         red, green, blue = (int(tokens.surface[i : i + 2], 16) for i in (1, 3, 5))
         assert f"background-color: rgba({red}, {green}, {blue}," in rule.split("}")[0]
+
+
+def test_the_whole_tag_row_ticks_with_the_app_themed(
+    qtbot: QtBot, library: Library, qapp: QApplication
+) -> None:
+    """As in the app (Fusion and the theme's sheet): a click on the empty right part of a
+    row ticks it too, not only a click on its box or name."""
+    apply_theme(qapp, DARK)
+    try:
+        book = library.repo.create_notebook("Computer")
+        library.repo.create_tag("A", "tag_blue")
+        library.screen.reload()
+        popup = _open_tags(qtbot, library, book.id)
+        row = popup.rows[0]
+        right = QPoint(row.width() - 6, row.height() // 2)
+        QTest.mouseClick(row, Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier, right)
+        assert row.isChecked()
+        assert [t.name for t in library.repo.notebook_tags(book.id)] == ["A"]
+    finally:
+        qapp.setStyleSheet("")
