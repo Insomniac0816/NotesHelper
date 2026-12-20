@@ -92,6 +92,28 @@ the links is the learning, and a topic in chapter 1 often relates to one in chap
   `docs/data-format.md`.
 - Every drag needs a keyboard equivalent (place, move, connect).
 
+**Graph sketcher** (in the Workshop screen, after the Workshop screen; a graph can also be
+inserted into a note). Draw function graphs for notes, two ways in on one shared plotting core:
+- Desmos-ish: a list of expressions (`y = x^2`, `y = sin(x)`, `x^2 + y^2 = 4`, points) with a
+  live preview, pan and zoom, a colour per line (note colour names, so theme styles recolour
+  them), and sliders for named parameters (`a x^2 + b`). Errors show beside the line, not
+  as a pop-up.
+- LaTeX: type a small pgfplots/TikZ subset (`\begin{axis}`, `\addplot {x^2};`, domain, axis
+  labels, limits) that we parse ourselves. No TeX install is needed, and anything outside the
+  subset gets a clear "not supported" message rather than being dropped silently. Typing and
+  Desmos-ish lines convert to each other where the subset allows.
+- Expressions go through our own safe parser, never `eval`. Labels and axis numbers use the
+  maths font of 7.23 / 7.24 (`ziamath`, STIX).
+- Output is a picture in the note, one undo step to insert, with the expression kept so the
+  student can reopen and edit it. Decide first whether it is an image node with its source
+  stored beside it (no CLAUDE.md node-type change) or a new node type; the caption is
+  searchable, the file never indexed. Markdown export writes it as a picture; PDF export
+  draws it sharp.
+- Follows edit mode: Save keeps it, Cancel restores the snapshot; version history keeps the
+  source. Update `docs/data-format.md` if the schema changes.
+- Check whether a plotting library is needed or our own painter is enough (ask before adding
+  a dependency; no GPL). Keyboard equivalent for every pan and zoom.
+
 **Table optimisation** (after 6.9). A pass over tables as they are, with no new table
 features (merged cells, per-cell style and line breaks in cells stay out).
 - Responsiveness: measure typing, Tab between cells, inserting rows and columns, and
