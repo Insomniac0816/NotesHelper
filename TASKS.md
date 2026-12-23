@@ -16,19 +16,19 @@ Git history.
   the clean-machine test, the tag and the release. The next version starts a new section.
 
 
-## 8. Version 1.3 (high priority from LATER.md)
+## 8. Version 1.3 (from LATER.md)
 - [x] 8.1 Cleanup v2.
 - [x] 8.2 PDF pane crop tool.
 - [ ] 8.3 Quick type switch (Ctrl+Shift+1 to 4).
 - [ ] 8.4 OCR for scanned PDFs.
 - [ ] 8.5 PPTX and DOCX import.
 - [ ] 8.6 Live linked scrolling in Split.
-- [ ] 8.7 Fonts per language.
-- [ ] 8.8 Font per notebook.
-- [ ] 8.9 Cover initials for numbered names.
-- [ ] 8.10 Credit-line watermarks imported as lines.
-- [ ] 8.11 Links between notes and backlinks.
-- [ ] 8.12 Notes side by side or in tabs.
+- [ ] 8.7 Workshop screen.
+- [ ] 8.8 Flashcards with spaced repetition (FSRS).
+- [ ] 8.9 Postpone for flashcards.
+- [ ] 8.10 Graph sketcher.
+- [ ] 8.11 Concept map.
+- [ ] 8.12 Table optimisation.
 - [ ] 8.13 Callouts.
 - [x] 8.14 Pin notebook.
 - [x] 8.15 Notebook tags and filter.

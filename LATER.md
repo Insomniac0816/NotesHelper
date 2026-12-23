@@ -3,7 +3,32 @@ Features not yet in a version, grouped by priority (v1.3's are tasks 8.1-8.23 in
 Within a group, items are in suggested build order.
 
 ## High priority
-None: v1.3's are tasks 8.1-8.23 in `TASKS.md`.
+Planned for 1.3, moved here on 2026-12-23 to make room for the Workshop tasks, which took over
+their numbers (8.7-8.12). Each has a full task file in `tasks/later/`: when one comes back, give
+it a new task number, move its file back to `tasks/`, update its number and its "Depends on",
+and add it to `TASKS.md`.
+
+**Fonts per language** (`tasks/later/T8.7-fonts-per-language.md`). A list in Settings, under the
+note font, of writing systems (Chinese, Arabic, Cyrillic, ...) and the font each one uses, so
+mixed-language rows draw each character in its language's font.
+
+**Font per notebook** (`tasks/later/T8.8-font-per-notebook.md`, after fonts per language). An
+optional font for a whole notebook, set from its ⋮ menu. A migration adds a nullable column on
+`notebooks`.
+
+**Cover initials for numbered names** (`tasks/later/T8.9-cover-initials.md`). "Programming II"
+gives "PR", not the same "PI" as "Physics I".
+
+**Credit-line watermarks imported as lines** (`tasks/later/T8.10-credit-line-watermarks.md`). Find
+why a student's repeated credit line failed the repeat test, and flag it as a watermark. Needs
+their PDF as a fixture first.
+
+**Links between notes and backlinks** (`tasks/later/T8.11-note-links.md`). `[[…]]` links to
+another node, following its title, with a list of the places that reference a heading.
+
+**Notes side by side or in tabs** (`tasks/later/T8.12-notes-side-by-side.md`, after live linked
+scrolling, 8.6). Two notes open at once; side by side turns off the note/PDF split. Plain Ctrl+1
+to 5 are kept free for tabs.
 
 ## Medium priority
 
@@ -39,94 +64,6 @@ in this order:
 - Check pen input on real hardware early (Windows pen drivers vary; palm rejection on
   touchscreens needs a device).
 - About the size of task 5.8: split into tasks along the steps above.
-
-**Workshop screen.** A top-level screen that gathers the study tools (flashcard review and
-the concept map), separate from the Reader. The only way into flashcard review, so it comes
-first among the study tools below; built empty first ("no cards yet, no boards yet"), then
-flashcards fill "due today" and the concept map adds boards.
-- A Workshop button on the side rail, right below Notebooks (Help and Settings stay at the
-  bottom).
-- From Home it opens an overview of every notebook: for each, its cards due today and its
-  boards; "Review all due" runs one session across all notebooks, most overdue first;
-  clicking a notebook opens its Workshop. Getting started is left out, as on the Notebooks
-  grid.
-- From inside a notebook it opens that notebook's Workshop directly, with a breadcrumb
-  ("Workshop > Biology") back to the overview.
-- "Back to notes" returns to the note it came from, at the same place; Notebooks on the rail
-  goes Home; Settings closes back to the Workshop (task 5.11).
-- In edit mode it does not leave the edit: Save or Cancel first, as Next note (6.8) does.
-- Concept map boards' backing notes are hidden from the notebook's sidebar and reached only
-  from the Workshop; their nodes still show in search.
-- A shortcut is optional; not Ctrl/Cmd+W (that means close).
-
-**Flashcards with spaced repetition (FSRS)** (after the Workshop screen). Ctrl/Cmd+Shift+F flags
-a node as a card: the parent is the question, its children the answer. Grade each review Missed,
-Hard, Good or Easy; keep per-card stability, difficulty and lapses with the `fsrs` library (MIT;
-ask before adding). Cards and the review log go in SQLite (numbered migration) and point at the
-node id; plan what a card does when its node is deleted, undone or restored from version
-history. Drill a notebook, a note or one branch, and jump from a missed card to focus mode on
-it. Cards are reviewed in the Workshop screen (above), built first. Update
-`docs/data-format.md`. If sync comes back (see "Deferred: sync"), review history must merge
-between devices: decide then which of two reviews of one card wins.
-
-**Postpone for flashcards.** In a heavy week, defer the most stable cards first to shrink the
-backlog.
-
-**Concept map** (in the Workshop screen; also covers mind maps, so no separate mind map
-tool). A board in a notebook where the student lays out ideas and joins them up themselves: drawing
-the links is the learning, and a topic in chapter 1 often relates to one in chapter 7.
-- Nodes are imported from the notebook by the student: pick chapters, headings or any row
-  from any note of the notebook to place on the board. Nothing arrives linked: no lines are
-  made for them, and nothing is generated from note links. A placed node points at its
-  source (its text follows edits there); clicking it previews its branch or opens it in
-  focus mode.
-- New nodes can be made on the board too (for a mind map from scratch). Each board is backed
-  by its own note, so they are ordinary nodes: searchable, exported, undoable, with Save /
-  Cancel and version history.
-- Lines: label and arrow each optional. Without both it is a mind map; with them, a concept
-  map.
-- "Tidy as mind map" lays the board out around a chosen centre node; positions the student
-  drags afterwards are kept.
-- New data (numbered migration): boards, placed nodes with positions, lines. Plan what a placed
-  node shows when its source is deleted, undone or restored from version history. Update
-  `docs/data-format.md`.
-- Every drag needs a keyboard equivalent (place, move, connect).
-
-**Graph sketcher** (in the Workshop screen, after the Workshop screen; a graph can also be
-inserted into a note). Draw function graphs for notes, two ways in on one shared plotting core:
-- Desmos-ish: a list of expressions (`y = x^2`, `y = sin(x)`, `x^2 + y^2 = 4`, points) with a
-  live preview, pan and zoom, a colour per line (note colour names, so theme styles recolour
-  them), and sliders for named parameters (`a x^2 + b`). Errors show beside the line, not
-  as a pop-up.
-- LaTeX: type a small pgfplots/TikZ subset (`\begin{axis}`, `\addplot {x^2};`, domain, axis
-  labels, limits) that we parse ourselves. No TeX install is needed, and anything outside the
-  subset gets a clear "not supported" message rather than being dropped silently. Typing and
-  Desmos-ish lines convert to each other where the subset allows.
-- Expressions go through our own safe parser, never `eval`. Labels and axis numbers use the
-  maths font of 7.23 / 7.24 (`ziamath`, STIX).
-- Output is a picture in the note, one undo step to insert, with the expression kept so the
-  student can reopen and edit it. Decide first whether it is an image node with its source
-  stored beside it (no CLAUDE.md node-type change) or a new node type; the caption is
-  searchable, the file never indexed. Markdown export writes it as a picture; PDF export
-  draws it sharp.
-- Follows edit mode: Save keeps it, Cancel restores the snapshot; version history keeps the
-  source. Update `docs/data-format.md` if the schema changes.
-- Check whether a plotting library is needed or our own painter is enough (ask before adding
-  a dependency; no GPL). Keyboard equivalent for every pan and zoom.
-
-**Table optimisation** (after 6.9). A pass over tables as they are, with no new table
-features (merged cells, per-cell style and line breaks in cells stay out).
-- Responsiveness: measure typing, Tab between cells, inserting rows and columns, and
-  scrolling past a large table (say 50 rows by 8 columns) before and after. Cells are painted
-  from text layouts (`ui/reader/table_row.py`): lay out again only the cell that changed, not
-  the whole table on every key.
-- Narrow widths: equal-width columns get too thin in Split or a small window. Decide when
-  planning between a minimum column width with sideways scrolling and wider columns for
-  longer text.
-- UI/UX: check the cell editor, row menu and header row in every theme style, Light and Dark,
-  with and without a wallpaper (the cell editor's right-click menu was drawn black until
-  6d19943), and that the focus stays in a cell after every table action.
-- Tests: a large-table test for the timing, kept fast enough for the normal test run.
 
 **Optimisation** (last in Medium priority: do it after everything above). A final pass over
 what is already built, with no new features.
