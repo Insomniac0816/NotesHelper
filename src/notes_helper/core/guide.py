@@ -114,6 +114,13 @@ EDITING_GUIDE: Final[tuple[GuideGroup, ...]] = (
                 ("paste_rows",),
             ),
             GuideRow("Open the row's menu (focus mode, pills)", ("row_menu",)),
+            GuideRow(
+                "Open every tool of the edit bar as a list; in a narrow window, ⋯ lists the "
+                "ones that do not fit",
+                ("more_tools",),
+                icon="more_tools",
+                button="More tools",
+            ),
         ),
     ),
     GuideGroup(
@@ -212,7 +219,7 @@ EDITING_GUIDE: Final[tuple[GuideGroup, ...]] = (
             GuideRow("Insert a block", ("insert_block",)),
             GuideRow("Insert a line", ("insert_line",)),
             GuideRow("Insert a picture", ("insert_image",)),
-            GuideRow("Insert a table", ("insert_table",), button="+ Insert > Table"),
+            GuideRow("Insert a table", ("insert_table",), button="Insert (+) > Table"),
         ),
     ),
     GuideGroup(
@@ -623,8 +630,8 @@ def guide_notes(keys: Callable[[str], str], caps: Callable[[str], str]) -> list[
             (
                 _block(
                     f"Press {k('edit')}, or the pencil, to edit the note. Click any text to "
-                    "type in it. The editing guide (the ? at the end of the edit bar, or "
-                    f"{k('help')}) lists all of this while you work.",
+                    f"type in it. The editing guide ({k('help')}, or Help > "
+                    "Editing guide) lists all of this while you work.",
                 ),
                 *editing_nodes(keys, caps),
             ),
@@ -703,7 +710,7 @@ def guide_notes(keys: Callable[[str], str], caps: Callable[[str], str]) -> list[
                 ),
                 _heading(
                     "Tables",
-                    _line(f"+ Insert > Table, or {k('insert_table')}, adds a table."),
+                    _line(f"Insert (+) > Table, or {k('insert_table')}, adds a table."),
                     _line(
                         "Tab moves to the next cell. Right-click a cell to add or remove "
                         "rows and columns."

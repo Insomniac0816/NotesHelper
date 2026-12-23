@@ -1,42 +1,39 @@
-"""The edit toolbar (task 4.2), as in ``docs/design/General Notes — Edit mode.png``.
+"""The edit toolbar (tasks 4.2 and 8.30), as in ``docs/design/Reader — One-row edit bar.svg``.
 
-Left to right: the selected count, Undo and Redo, the block type dropdown, the Format
-dropdown (task 6.4, not in the mockup: Bold, Italic, Code, Formula; task 7.20 added
-Subscript and Superscript; task 7.22 added Symbol..., task 7.24 Equation...), the size dropdown, the
-text colour popover
-(five colours and Default), the Highlight popover (task 6.16: five highlight colours and No
-highlight), Indent, Outdent and Move under... (task 4.4, not in the
-mockup: it opens the parent picker), the Insert popover
-(Heading, Block, Image) and the Delete popover (Remove Line, Drop Block), then "?" (task
-5.3: the editing guide), on one row. The header's ✓ saves (task 8.29). Only when that row
-does not fit (the note beside its PDF in Split, task 5.8) do the controls wrap onto a second
-row, a group at a time, with "?" still at the right end. A status
-message (a recovered draft, a picture that could not be read) shows in a full-width banner
-under that row, with a close button to dismiss it; the banner is hidden while there is no
-message, so the toolbar stays one row tall. A one-time tip (task 5.3) shows the same way,
-in its own banner.
+One row at every width, in one order: Undo and Redo; the block type, Format (task 6.4: Bold,
+Italic, Code, Formula; 7.20 Subscript and Superscript; 7.22 Symbol...; 7.24 Equation...;
+8.13 Callout) and Size; Text color and Highlight (6.16); Indent, Outdent and Move under...
+(4.4); Insert ("+") and Delete. When the bar is too narrow, Size, Text color and Move under...
+leave it first, then Highlight, then groups from the right (``tool_row.ToolRow``). "⋯" shows
+as soon as any tool is hidden, and lists what is not in the bar; its key lists every tool, at
+any width. Size, Text color and Highlight are always in the Format menu too, and Move
+under... in the row's right-click menu.
+
+A status message (a recovered draft, a picture that could not be read) shows in a full-width
+banner under that row, with a close button to dismiss it; the banner is hidden while there is
+no message, so the toolbar stays one row tall. A one-time tip (task 5.3) shows the same way,
+in its own banner. The header's ✓ saves (task 8.29).
 
 The toolbar only says what was chosen, through its signals; the reader applies it to the
-selection. Every control but Undo, Redo and "?" is disabled while nothing is
-selected. Its buttons, popover items and swatches never take the focus, so the text being
-edited keeps it; closing a popover or a dropdown menu emits ``focus_return`` so the reader can
-hand the focus back to the note (task 5.9).
+selection. Every control but Undo and Redo is disabled while nothing is selected. Its
+buttons, popover items and swatches never take the focus, so the text being edited keeps it;
+closing a popover or a menu emits ``focus_return`` so the reader can hand the focus back to
+the note (task 5.9).
 """
 
 from __future__ import annotations
 
 from collections.abc import Callable
+from dataclasses import dataclass
 from typing import Final
 
-from PySide6.QtCore import QPoint, QRect, QSize, Qt, Signal, SignalInstance
+from PySide6.QtCore import QPoint, QSize, Qt, Signal, SignalInstance
 from PySide6.QtGui import QAction, QColor, QHideEvent, QPainter, QPaintEvent, QPen
 from PySide6.QtWidgets import (
     QAbstractButton,
     QFrame,
     QHBoxLayout,
     QLabel,
-    QLayout,
-    QLayoutItem,
     QMenu,
     QPushButton,
     QToolButton,
@@ -50,12 +47,17 @@ from notes_helper.core.model import NodeType, Style
 from notes_helper.core.scripts import LABELS, Script
 from notes_helper.ui import motion
 from notes_helper.ui.callouts import CalloutMenu
+from notes_helper.ui.editor.tool_row import ToolRow
 from notes_helper.ui.help.tips import TipBanner
 from notes_helper.ui.shortcuts import insert_name, set_tip, tip_keys
 from notes_helper.ui.theme import current_tokens
 from notes_helper.ui.themed import set_icon
 
 SWATCH: Final = 30
+TYPE_PADDING: Final = 25  # the block type's text: 12 px at each side, and a little air
+MORE_TIP: Final = "More tools"
+BLOCK_TYPE_LABEL: Final = "Block type"
+COLOUR_LABEL: Final = "Text color"
 SYMBOL_LABEL: Final = "Symbol\u2026"
 # Each format's icon in the Format menu, and its shortcut (``ui.shortcuts``).
 FORMAT_SHORTCUTS: Final = {
@@ -74,6 +76,7 @@ FORMAT_ICONS: Final = {
 
 HIGHLIGHT_TIP: Final = "Highlight"
 NO_HIGHLIGHT: Final = "No highlight"
+DEFAULT_COLOUR: Final = "Default color"
 
 
 class NoColourSwatch(QToolButton):
@@ -105,10 +108,6 @@ class NoColourSwatch(QToolButton):
         painter.end()
 
 
-def selected_text(count: int) -> str:
-    return f"{count:,} selected"
-
-
 def _icon_button(name: str, tip: str, *, colour: str | None = None) -> QToolButton:
     """``colour`` is the icon's theme token ("text" by default)."""
     button = QToolButton()
@@ -122,136 +121,12 @@ def _icon_button(name: str, tip: str, *, colour: str | None = None) -> QToolButt
     return button
 
 
-def _divider() -> QFrame:
-    line = QFrame()
-    line.setObjectName("toolbarDivider")
-    line.setFixedSize(1, 22)
-    return line
-
-
-class WrapRow(QLayout):
-    """The toolbar's controls: groups left to right on one row, wrapping a group at a time
-    onto more rows when the bar is narrower than the row; the last item ("?") sits at the
-    right end of the last row. Each row's items are centred on it."""
-
-    def __init__(self, spacing: int = 8, gap: int = 16) -> None:
-        super().__init__()
-        self._items: list[QLayoutItem] = []
-        self._space = spacing
-        self._gap = gap  # at least this between the last group and the trailing one
-        self.setContentsMargins(0, 0, 0, 0)
-
-    def addItem(self, item: QLayoutItem) -> None:
-        self._items.append(item)
-
-    def count(self) -> int:
-        return len(self._items)
-
-    def itemAt(self, index: int) -> QLayoutItem | None:
-        return self._items[index] if 0 <= index < len(self._items) else None
-
-    def takeAt(self, index: int) -> QLayoutItem | None:
-        return self._items.pop(index) if 0 <= index < len(self._items) else None
-
-    def expandingDirections(self) -> Qt.Orientation:
-        return Qt.Orientation(0)
-
-    def hasHeightForWidth(self) -> bool:
-        return True
-
-    def heightForWidth(self, width: int) -> int:
-        return self._place(QRect(0, 0, width, 0), move=False)
-
-    def _shown(self) -> list[QLayoutItem]:
-        return [item for item in self._items if not item.isEmpty()]
-
-    def setGeometry(self, rect: QRect) -> None:
-        super().setGeometry(rect)
-        self._place(rect, move=True)
-
-    def sizeHint(self) -> QSize:
-        """Everything on one row."""
-        hints = [item.sizeHint() for item in self._shown()]
-        if not hints:
-            return QSize(0, 0)
-        width = sum(h.width() for h in hints) + self._space * max(len(hints) - 2, 0) + self._gap
-        return QSize(width, max(h.height() for h in hints))
-
-    def minimumSize(self) -> QSize:
-        """The widest group: one group to a row."""
-        hints = [item.sizeHint() for item in self._shown()]
-        if not hints:
-            return QSize(0, 0)
-        return QSize(max(h.width() for h in hints), max(h.height() for h in hints))
-
-    def rows(self, width: int) -> int:
-        """How many rows the controls take at ``width`` (for tests)."""
-        return len(self._rows(QRect(0, 0, width, 0)))
-
-    def _rows(self, rect: QRect) -> list[list[QLayoutItem]]:
-        items = self._shown()
-        if not items:
-            return []
-        *leading, trailing = items
-        right = rect.x() + rect.width()
-        rows: list[list[QLayoutItem]] = [[]]
-        x = rect.x()
-        for item in leading:
-            width = item.sizeHint().width()
-            if rows[-1] and x + width > right:
-                rows.append([])
-                x = rect.x()
-            rows[-1].append(item)
-            x += width + self._space
-        end = x - self._space
-        if rows[-1] and end + self._gap + trailing.sizeHint().width() > right:
-            rows.append([])
-        rows[-1].append(trailing)
-        return rows
-
-    def _place(self, rect: QRect, *, move: bool) -> int:
-        rows = self._rows(rect)
-        right = rect.x() + rect.width()
-        trailing = rows[-1][-1] if rows else None
-        y = rect.y()
-        for index, row in enumerate(rows):
-            height = max(item.sizeHint().height() for item in row)
-            if move:
-                x = rect.x()
-                for item in row:
-                    hint = item.sizeHint()
-                    if item is trailing:
-                        x = max(right - hint.width(), x)
-                    top = y + (height - hint.height()) // 2
-                    item.setGeometry(QRect(QPoint(x, top), hint))
-                    x += hint.width() + self._space
-            y += height + (self._space if index < len(rows) - 1 else 0)
-        return y - rect.y()
-
-
-def _steady_width(widget: QLabel | QToolButton, texts: list[str]) -> None:
-    """Keep ``widget`` as wide as the widest of ``texts``, so changing its text (the
-    selection count, the block type) never moves the toolbar's wrap point."""
-    widget.ensurePolished()
-    current = widget.text()
-    widest = 0
-    for text in texts:
-        widget.setText(text)
-        widest = max(widest, widget.sizeHint().width())
-    widget.setText(current)
-    widget.setMinimumWidth(widest)
-
-
-def _cluster(*widgets: QWidget) -> QWidget:
-    """Controls that stay together on one row of the toolbar."""
-    box = QWidget()
-    box.setObjectName("toolbarGroup")
-    row = QHBoxLayout(box)
-    row.setContentsMargins(0, 0, 0, 0)
-    row.setSpacing(8)
-    for widget in widgets:
-        row.addWidget(widget, 0, Qt.AlignmentFlag.AlignVCenter)
-    return box
+def _steady_width(button: QToolButton, texts: list[str]) -> None:
+    """Keep ``button`` wide enough for the longest of ``texts`` (the block types), so
+    changing its text never moves the tools after it."""
+    button.ensurePolished()
+    longest = max(button.fontMetrics().horizontalAdvance(text) for text in texts)
+    button.setFixedWidth(longest + TYPE_PADDING)
 
 
 class Popover(QFrame):
@@ -347,6 +222,20 @@ class StatusBanner(QFrame):
         self.setText("")
 
 
+@dataclass(frozen=True)
+class _Tool:
+    """A tool as the "⋯" list shows it: the button it stands for, and what choosing it does:
+    ``act``, or opening ``menu``."""
+
+    button: QToolButton
+    icon: str
+    label: str
+    act: Callable[[], None] | None = None
+    menu: QMenu | None = None
+    key: str | None = None  # its name in the shortcut table
+    colour: str = "text"
+
+
 class EditToolbar(QFrame):
     undo_clicked = Signal()
     redo_clicked = Signal()
@@ -366,38 +255,31 @@ class EditToolbar(QFrame):
     outdent_clicked = Signal()
     move_under_clicked = Signal()
     insert_chosen = Signal(object)  # NodeType
-    graph_clicked = Signal()  # + Insert > Graph...: the graph sketcher (task 8.10)
+    graph_clicked = Signal()  # Insert > Graph...: the graph sketcher (task 8.10)
     remove_line_clicked = Signal()
     drop_block_clicked = Signal()
-    help_clicked = Signal()
     focus_return = Signal()  # a popover or dropdown menu closed: the note takes the focus
 
     def __init__(
         self,
         undo_tip: str,
         redo_tip: str,
-        move_under_tip: str = "Move under...",
+        move_under_tip: str = choices.MOVE_UNDER_LABEL,
         parent: QWidget | None = None,
     ) -> None:
         super().__init__(parent)
         self.setObjectName("editBar")
         tokens = current_tokens()
         outer = QVBoxLayout(self)
-        outer.setContentsMargins(14, 8, 10, 8)
+        outer.setContentsMargins(12, 8, 10, 8)  # Split at 1536 px has 5 px to spare
         outer.setSpacing(6)
-        layout = WrapRow()  # the controls, on one row while they fit
-        self.controls = layout
-        outer.addLayout(layout)
-
-        self.count_label = QLabel(selected_text(0))
-        self.count_label.setObjectName("selectedCount")
         self.undo_button = _icon_button("undo", undo_tip)
         self.undo_button.clicked.connect(self.undo_clicked)
         self.redo_button = _icon_button("redo", redo_tip)
         self.redo_button.clicked.connect(self.redo_clicked)
 
-        self.type_button = self._dropdown("Normal Block", "Block type")
-        type_menu = QMenu(self.type_button)
+        self.type_button = self._dropdown("Normal Block", BLOCK_TYPE_LABEL)
+        type_menu = QMenu(BLOCK_TYPE_LABEL, self.type_button)
         for node_type, label in choices.BLOCK_TYPES:
             type_menu.addAction(label, self._emitter(self.type_chosen, node_type))
         type_menu.addSeparator()
@@ -406,10 +288,10 @@ class EditToolbar(QFrame):
         self.type_button.setMenu(type_menu)
         type_menu.aboutToHide.connect(self.focus_return)
 
-        # One dropdown, not four buttons: the toolbar still fits one row beside the
-        # sidebar. Its keys (Ctrl/Cmd+B, I, Shift+C, Shift+E) are the one-press way.
+        # One dropdown, not four buttons: the toolbar has little room. Its keys
+        # (Ctrl/Cmd+B, I, Shift+C, Shift+E) are the one-press way.
         self.format_button = self._dropdown("Format", "Bold, italic, code or formula")
-        self.format_menu = QMenu(self.format_button)
+        self.format_menu = QMenu("Format", self.format_button)
         self.format_actions: dict[Format, QAction] = {}
         for fmt, label in choices.FORMATS:
             action = self.format_menu.addAction(label, self._emitter(self.format_chosen, fmt))
@@ -434,6 +316,10 @@ class EditToolbar(QFrame):
         self.equation_action.setObjectName("format_equation")
         set_icon(self.equation_action, "equation", "text")
         self.format_menu.addSeparator()
+        # Here at every width: the bar has no room for their buttons in Split (task 8.30).
+        self.format_menu.addMenu(self._size_menu(self.format_menu))
+        self.format_menu.addMenu(self._colour_menu(self.format_menu))
+        self.format_menu.addSeparator()
         self.highlight_action = self.format_menu.addAction(
             choices.HIGHLIGHT_LABEL, self.highlight_toggled.emit
         )
@@ -456,21 +342,19 @@ class EditToolbar(QFrame):
         self.format_menu.aboutToHide.connect(self.focus_return)
 
         self.size_button = self._dropdown("Size", "Text size")
-        size_menu = QMenu(self.size_button)
-        for size, label in choices.SIZES:
-            size_menu.addAction(label, self._emitter(self.size_chosen, size))
+        size_menu = self._size_menu(self.size_button)
         self.size_button.setMenu(size_menu)
         size_menu.aboutToHide.connect(self.focus_return)
 
-        self.colour_button = _icon_button("palette", "Text color")
-        self.colour_popover = Popover("Text color", self)
+        self.colour_button = _icon_button("palette", COLOUR_LABEL)
+        self.colour_popover = Popover(COLOUR_LABEL, self)
         swatches = QHBoxLayout()
         swatches.setSpacing(10)
         self.swatches: dict[str | None, QToolButton] = {}
         for colour, label in choices.COLOURS:
             value = getattr(tokens, f"note_{colour}")
             swatches.addWidget(self._swatch(colour, label, value, round_=True))
-        default = NoColourSwatch("Default color")
+        default = NoColourSwatch(DEFAULT_COLOUR)
         default.clicked.connect(self.colour_popover.close)
         default.clicked.connect(self._emitter(self.colour_chosen, None))
         self.swatches[None] = default
@@ -523,7 +407,9 @@ class EditToolbar(QFrame):
         self.move_under_button = _icon_button("move_under", move_under_tip)
         self.move_under_button.clicked.connect(self.move_under_clicked)
 
-        self.insert_button = self._dropdown("+ Insert", "Insert")
+        # A grey "+", like the other tools that open a list; the header's blue one adds a note.
+        self.insert_button = _icon_button("plus", "Insert")
+        self.insert_button.setObjectName("toolbarInsert")
         self.insert_popover = Popover("Insert", self)
         for node_type, label in choices.INSERT_TYPES:
             item = self.insert_popover.add_item(
@@ -552,35 +438,149 @@ class EditToolbar(QFrame):
         )
 
         self.status = StatusBanner(self)
-        self.help_button = _icon_button("help", "Editing guide")
-        self.help_button.setObjectName("editHelp")
-        self.help_button.setCheckable(True)  # checked while the guide is open
-        self.help_button.clicked.connect(self.help_clicked)
         self.tip_banner = TipBanner(self)
 
-        for group in (
-            (self.count_label, _divider(), self.undo_button, self.redo_button, _divider()),
-            (self.type_button, _divider()),
+        self.more_button = _icon_button("more_tools", MORE_TIP)
+        self.more_button.setObjectName("moreTools")
+        set_tip(self.more_button, "more_tools", f"{MORE_TIP} ({{keys}})")
+        self.more_button.clicked.connect(lambda: self.open_more())
+        self.more_menu = QMenu(self)
+        self.more_menu.setObjectName("moreToolsMenu")
+        self.more_menu.aboutToHide.connect(self.focus_return)
+        self._tools = self._tool_list()
+
+        _steady_width(
+            self.type_button, [BLOCK_TYPE_LABEL, *(label for _, label in choices.BLOCK_TYPES)]
+        )
+        self.row = ToolRow(
+            [[tool.button for tool in group] for group in self._tools],
             (
-                self.format_button,
-                self.size_button,
-                self.colour_button,
-                self.highlight_button,
-                self.indent_button,
-                self.outdent_button,
-                self.move_under_button,
-                _divider(),
+                (self.size_button, self.colour_button, self.move_under_button),
+                (self.highlight_button,),
             ),
-            (self.insert_button, self.delete_button),
-            (self.help_button,),  # at the right end
-        ):
-            layout.addWidget(_cluster(*group))
-        _steady_width(self.count_label, [selected_text(n) for n in (0, 88, 8_888)])
-        type_labels = [label for _, label in choices.BLOCK_TYPES]
-        _steady_width(self.type_button, ["Block type", *type_labels])
+            self.more_button,
+        )
+        outer.addWidget(self.row)
         outer.addWidget(self.status)
         outer.addWidget(self.tip_banner)
         self.set_selection([])
+
+    # The "⋯" list (task 8.30)
+
+    def _tool_list(self) -> tuple[tuple[_Tool, ...], ...]:
+        """The tools in the bar's order, a group at a time, as "⋯" lists them."""
+        lists = self.more_menu
+        insert_menu = QMenu("Insert", lists)
+        for node_type, label in choices.INSERT_TYPES:
+            action = insert_menu.addAction(label, self._emitter(self.insert_chosen, node_type))
+            action.setObjectName(f"more_insert_{node_type.value}")
+        graph = insert_menu.addAction(choices.GRAPH_LABEL, self.graph_clicked.emit)
+        graph.setObjectName("more_insert_graph")
+        insert_menu.aboutToShow.connect(lambda: self._show_insert_keys(insert_menu))
+        delete_menu = QMenu("Delete", lists)
+        delete_menu.addAction("Remove Line", self.remove_line_clicked.emit)
+        delete_menu.addAction("Drop Block", self.drop_block_clicked.emit)
+        return (
+            (
+                _Tool(self.undo_button, "undo", "Undo", self.undo_clicked.emit, key="undo"),
+                _Tool(self.redo_button, "redo", "Redo", self.redo_clicked.emit, key="redo"),
+            ),
+            (
+                _Tool(self.type_button, "outline", BLOCK_TYPE_LABEL, menu=self.type_button.menu()),
+                _Tool(self.format_button, "bold", "Format", menu=self.format_menu),
+                _Tool(self.size_button, "text_size", "Size", menu=self._size_menu(lists)),
+            ),
+            (
+                _Tool(self.colour_button, "palette", COLOUR_LABEL, menu=self._colour_menu(lists)),
+                _Tool(
+                    self.highlight_button,
+                    "highlight",
+                    HIGHLIGHT_TIP,
+                    menu=self._highlight_menu(lists),
+                    key="highlight",
+                ),
+            ),
+            (
+                _Tool(self.indent_button, "indent", "Indent", self.indent_clicked.emit),
+                _Tool(self.outdent_button, "outdent", "Outdent", self.outdent_clicked.emit),
+                _Tool(
+                    self.move_under_button,
+                    "move_under",
+                    choices.MOVE_UNDER_LABEL,
+                    self.move_under_clicked.emit,
+                    key="move_under",
+                ),
+            ),
+            (
+                _Tool(self.insert_button, "plus", "Insert", menu=insert_menu),
+                _Tool(self.delete_button, "delete", "Delete", menu=delete_menu, colour="danger"),
+            ),
+        )
+
+    def _size_menu(self, parent: QWidget) -> QMenu:
+        menu = QMenu("Size", parent)
+        set_icon(menu.menuAction(), "text_size", "text")
+        for size, label in choices.SIZES:
+            menu.addAction(label, self._emitter(self.size_chosen, size))
+        return menu
+
+    def _colour_menu(self, parent: QWidget) -> QMenu:
+        menu = QMenu(COLOUR_LABEL, parent)
+        set_icon(menu.menuAction(), "palette", "text")
+        for colour, label in choices.COLOURS:
+            action = menu.addAction(label, self._emitter(self.colour_chosen, colour))
+            set_icon(action, "dot", f"note_{colour}")
+        none = menu.addAction(DEFAULT_COLOUR, self._emitter(self.colour_chosen, None))
+        set_icon(none, "no_colour", "text_muted")
+        return menu
+
+    def _highlight_menu(self, parent: QWidget) -> QMenu:
+        menu = QMenu(HIGHLIGHT_TIP, parent)
+        for colour, label in choices.HIGHLIGHT_COLOURS:
+            action = menu.addAction(label, self._emitter(self.highlight_chosen, colour))
+            set_icon(action, "dot", colour.value)
+        none = menu.addAction(NO_HIGHLIGHT, self._emitter(self.highlight_chosen, None))
+        set_icon(none, "no_colour", "text_muted")
+        menu.addSeparator()
+        self.more_hide_action = menu.addAction(choices.HIDE_LABEL, self.hidden_toggled.emit)
+        menu.aboutToShow.connect(self.show_hidden_state)
+        return menu
+
+    def _show_insert_keys(self, menu: QMenu) -> None:
+        for (node_type, label), action in zip(choices.INSERT_TYPES, menu.actions(), strict=False):
+            action.setText(f"{label}\t{tip_keys(insert_name(node_type))}")
+
+    def open_more(self, *, every: bool = False) -> None:
+        """Open "⋯": the tools that are not in the bar now or, for its key, ``every`` tool,
+        with the first one chosen, so the arrow keys and Enter reach them all."""
+        hidden = self.row.hidden_tools()
+        menu = self.more_menu
+        menu.clear()
+        for group in self._tools:
+            listed = [tool for tool in group if every or tool.button in hidden]
+            if listed and not menu.isEmpty():
+                menu.addSeparator()
+            for tool in listed:
+                self._list_tool(menu, tool)
+        corner = self.row.mapToGlobal(QPoint(self.row.width(), self.row.height() + 6))
+        menu.popup(corner - QPoint(menu.sizeHint().width(), 0))
+        if every:
+            first = next((a for a in menu.actions() if a.isEnabled() and a.text()), None)
+            if first is not None:
+                menu.setActiveAction(first)
+
+    @staticmethod
+    def _list_tool(menu: QMenu, tool: _Tool) -> None:
+        text = f"{tool.label}\t{tip_keys(tool.key)}" if tool.key else tool.label
+        if tool.menu is not None:
+            action = menu.addMenu(tool.menu)
+            action.setText(text)
+        else:
+            assert tool.act is not None
+            action = menu.addAction(text, tool.act)
+        action.setObjectName(f"more_{tool.icon}")
+        set_icon(action, tool.icon, tool.colour)
+        action.setEnabled(tool.button.isEnabled())
 
     def _show_highlight_popover(self) -> None:
         self.show_hidden_state()
@@ -592,12 +592,13 @@ class EditToolbar(QFrame):
         state = self.hidden_state()
         text = choices.SHOW_LABEL if state else choices.HIDE_LABEL
         icon = "eye" if state else "eye_off"
-        for item in (self.hide_button, self.hide_action):
+        for item in (self.hide_button, self.hide_action, self.more_hide_action):
             item.setEnabled(state is not None)
             set_icon(item, icon, "text")
         self.hide_button.setToolTip(text)
         self.hide_button.setAccessibleName(text)
         self.hide_action.setText(text)
+        self.more_hide_action.setText(text)
 
     def _show_format_keys(self) -> None:
         """Each format's keys beside it in the menu, as recorded now."""
@@ -662,9 +663,8 @@ class EditToolbar(QFrame):
         ]
 
     def set_selection(self, nodes: list[tuple[NodeType, Style]]) -> None:
-        """Show the selection: its count, and the type of what is selected when all of
-        it has one. Controls that act on it are disabled while it is empty."""
-        self.count_label.setText(selected_text(len(nodes)))
+        """Show the type of what is selected when all of it has one. Controls that act on
+        the selection are disabled while it is empty."""
         for control in self.selection_controls:
             control.setEnabled(bool(nodes))
         plain = (NodeType.IMAGE, NodeType.TABLE, NodeType.EQUATION)
@@ -679,7 +679,7 @@ class EditToolbar(QFrame):
         self.highlight_button.setEnabled(bool(text_types) or equations)
         labels = dict(choices.BLOCK_TYPES)
         only = next(iter(text_types)) if len(text_types) == 1 else None
-        self.type_button.setText(labels.get(only, "Block type") if only else "Block type")
+        self.type_button.setText(labels.get(only, BLOCK_TYPE_LABEL) if only else BLOCK_TYPE_LABEL)
         if not nodes:
             self.colour_popover.close()
             self.highlight_popover.close()

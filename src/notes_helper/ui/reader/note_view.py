@@ -166,6 +166,7 @@ from notes_helper.core.toolbar import (
     EQUATION_LABEL,
     GRAPH_LABEL,
     HIDE_LABEL,
+    MOVE_UNDER_LABEL,
     SAVE_GRAPH_LABEL,
     SHOW_LABEL,
     TYPE_EQUATION_LABEL,
@@ -196,6 +197,7 @@ from notes_helper.ui.reader.node_row import (
 )
 from notes_helper.ui.reader.note_nav import NoteNav
 from notes_helper.ui.reader.table_row import TableRow
+from notes_helper.ui.shortcuts import tip_keys
 from notes_helper.ui.text_formats import math_font_file
 from notes_helper.ui.theme import current_tokens
 from notes_helper.ui.themed import set_icon
@@ -495,6 +497,7 @@ class NoteView(QScrollArea):
     # Links to the PDF in edit mode (task 8.16), asked by a menu: the ids of the rows to
     # link or unlink, and the row the menu was opened on.
     link_requested = Signal(object, int)
+    move_under_requested = Signal(object)  # row ids: Move under... in a menu (task 8.30)
     unlink_requested = Signal(object, int)
 
     def __init__(self, parent: QWidget | None = None) -> None:
@@ -1129,6 +1132,7 @@ class NoteView(QScrollArea):
             self._graph_actions(menu, row)
         if self._editing:
             self._equation_actions(menu, row)
+            self._move_action(menu, row)
             self._link_actions(menu, row)
         if self._editing and not isinstance(row, (TableRow, ImageRow)):
             self._hide_action(menu, row)
@@ -1230,6 +1234,16 @@ class NoteView(QScrollArea):
         set_icon(action, "eye" if state else "eye_off", "text")
         action.triggered.connect(lambda: self.hide_requested.emit(ids))
 
+    def _move_action(self, menu: QMenu, row: NodeRow) -> None:
+        """Edit mode (task 8.30): Move under... for the row, or the selected rows if it is
+        one of them. Its button leaves the edit bar first when there is little room."""
+        ids = self.selected_ids if row.node_id in self._selection else (row.node_id,)
+        menu.addSeparator()
+        move = menu.addAction(f"{MOVE_UNDER_LABEL}\t{tip_keys('move_under')}")
+        move.setObjectName("moveUnder")
+        set_icon(move, "move_under", "text")
+        move.triggered.connect(lambda: self.move_under_requested.emit(ids))
+
     def _link_actions(self, menu: QMenu, row: NodeRow) -> None:
         """Edit mode, in a note with its PDF (task 8.16): link the row, or the selected rows
         if it is one of them, to a page of the PDF, change the page, or unlink."""
@@ -1249,11 +1263,12 @@ class NoteView(QScrollArea):
             unlink.triggered.connect(lambda: self.unlink_requested.emit(ids, node_id))
 
     def _text_menu(self, menu: QMenu) -> None:
-        """The text editor's own menu (cut, copy, paste) gets the links to the PDF, as a row
-        just typed opens this menu, and the eye toggle."""
+        """The text editor's own menu (cut, copy, paste) gets Move under... and the links to
+        the PDF, as a row just typed opens this menu, and the eye toggle."""
         row = self._editor_row
         if row is None or not self._editing:
             return
+        self._move_action(menu, row)
         self._link_actions(menu, row)
         if not isinstance(row, (TableRow, ImageRow)):
             self._hide_action(menu, row)
@@ -1380,11 +1395,12 @@ class NoteView(QScrollArea):
             editor.set_cursor_at((point - QPointF(editor.pos())).toPoint())
 
     def _cell_menu(self, menu: QMenu) -> None:
-        """The cell editor's own menu (cut, copy, paste) gets the table's actions, and the
-        links to the PDF for the table as a whole."""
+        """The cell editor's own menu (cut, copy, paste) gets the table's actions, and Move
+        under... and the links to the PDF for the table as a whole."""
         row = self._editor_row
         if isinstance(row, TableRow) and self._editing:
             self._table_actions(menu, row)
+            self._move_action(menu, row)
             self._link_actions(menu, row)
 
     def set_editing(

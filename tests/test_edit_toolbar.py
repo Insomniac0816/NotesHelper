@@ -23,7 +23,7 @@ from notes_helper.core.toolbar import IMAGES_DIR, NOTES_DIR
 from notes_helper.core.tree import Tree
 from notes_helper.db import Repository, connect
 from notes_helper.ui.editor.note_editor import NoteEditor
-from notes_helper.ui.editor.toolbar import EditToolbar, selected_text
+from notes_helper.ui.editor.toolbar import EditToolbar
 from notes_helper.ui.overlay import ConfirmPopup, PopupOverlay
 from notes_helper.ui.reader.node_row import NodeRow, note_colour
 from notes_helper.ui.settings.store import CONFIRM_DELETE
@@ -78,12 +78,9 @@ def _images(setup: Setup, note_id: int) -> set[str]:
 def test_controls_are_disabled_until_something_is_selected(setup: Setup) -> None:
     ids, _ = _start(setup)
     bar = setup.reader.toolbar
-    assert bar.count_label.text() == selected_text(0)
     assert not any(c.isEnabled() for c in bar.selection_controls)
-    assert bar.help_button.isEnabled()
 
     _select(setup, ids[CACHE])
-    assert bar.count_label.text() == selected_text(1)
     assert all(c.isEnabled() for c in bar.selection_controls)
     assert bar.type_button.text() == "Line"
 
@@ -310,14 +307,8 @@ def test_a_long_message_leaves_the_controls_on_one_unsquashed_row(qtbot: QtBot) 
     bar.resize(bar.minimumSizeHint().width(), 200)
     bar.show()
     qtbot.waitExposed(bar)
-    controls = [
-        bar.count_label,
-        bar.undo_button,
-        bar.type_button,
-        bar.size_button,
-        bar.insert_button,
-        bar.delete_button,
-    ]
+    controls = [tool for tool in (*bar.row.tools(), bar.more_button) if tool.isVisible()]
+    assert controls == [bar.undo_button, bar.redo_button, bar.more_button]  # as narrow as it gets
     centres = {c.geometry().center().y() for c in controls}
     assert max(centres) - min(centres) <= 1  # one row
     for control in controls:  # no label cut short

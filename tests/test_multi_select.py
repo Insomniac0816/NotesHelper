@@ -20,7 +20,6 @@ from notes_helper.app import apply_theme
 from notes_helper.core.model import NodeType
 from notes_helper.db import Repository, connect
 from notes_helper.ui.editor.note_editor import NoteEditor
-from notes_helper.ui.editor.toolbar import selected_text
 from notes_helper.ui.reader.node_row import NodeRow, Outline
 from notes_helper.ui.reader.state import SELECT_BLOCKS_SETTING
 from notes_helper.ui.settings.store import CONFIRM_DELETE
@@ -85,7 +84,8 @@ def test_click_ctrl_click_and_escape(setup: Setup) -> None:
 
     _click(setup, ids[REFERS], CTRL)
     assert setup.reader.selected_ids() == (ids[REFERS], ids[CACHE])  # reading order
-    assert bar.count_label.text() == selected_text(2)
+    assert setup.reader.selection_count.isVisible()
+    assert setup.reader.selection_count.text() == "2 selected"
     assert view.editing_row is None  # Ctrl+click does not edit text
     row = view.row(ids[REFERS])
     assert row is not None and row.selected and row.hasFocus()
@@ -95,7 +95,7 @@ def test_click_ctrl_click_and_escape(setup: Setup) -> None:
 
     QTest.keyClick(row, Qt.Key.Key_Escape)
     assert setup.reader.selected_ids() == ()
-    assert bar.count_label.text() == selected_text(0)
+    assert not setup.reader.selection_count.isVisible()
     assert not any(c.isEnabled() for c in bar.selection_controls)
 
     _click(setup, ids[CAPACITY])
@@ -184,7 +184,7 @@ def test_type_change_skips_unselected_children(setup: Setup) -> None:
     setup.reader.toolbar.type_chosen.emit(NodeType.HEADING)
     assert editor.tree[ids[LOCATION]].type is NodeType.HEADING
     assert editor.tree[ids[REFERS]].type is NodeType.LINE
-    assert setup.reader.toolbar.count_label.text() == selected_text(2)
+    assert setup.reader.selection_count.text() == "2 selected"
 
 
 def test_selection_is_not_shown_outside_edit_mode(setup: Setup) -> None:

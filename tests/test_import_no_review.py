@@ -218,7 +218,7 @@ def test_the_editing_tip_goes_above_the_message(qtbot: QtBot, app: App) -> None:
     tip, banner = reader.toolbar.tip_banner, reader.left_out_banner
     assert tip.isVisible() and tip.tip is EDIT_TIP and banner.isVisible()
     qtbot.waitUntil(lambda: top(app, tip) + tip.height() <= top(app, banner))
-    assert top(app, reader.toolbar.help_button) < top(app, tip)
+    assert top(app, reader.toolbar.undo_button) < top(app, tip)
     assert top(app, banner) + banner.height() <= top(app, reader.note_view)
     assert_focus_on_note(app)
     click(banner.dismiss_button)

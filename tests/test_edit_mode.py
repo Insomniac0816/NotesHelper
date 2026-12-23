@@ -31,7 +31,6 @@ from notes_helper.ui import motion
 from notes_helper.ui.editor.inline_editor import InlineEditor
 from notes_helper.ui.editor.note_editor import NoteEditor
 from notes_helper.ui.reader.reader_screen import (
-    EDITING_TEXT,
     ReaderScreen,
 )
 from notes_helper.ui.reader.state import DRAG_HANDLES_SETTING
@@ -110,11 +109,10 @@ def test_pencil_enters_edit_mode_with_label_outlines_and_handles(setup: Setup) -
     _open(setup, ids)
     reader = setup.reader
     assert reader.edit_button.isEnabled() and not reader.is_editing()
-    assert not reader.edit_bar.isVisible() and not reader.editing_pill.isVisible()
+    assert not reader.edit_bar.isVisible()
 
     reader.edit_button.click()
     assert reader.is_editing()
-    assert reader.editing_pill.isVisible() and reader.editing_pill.text() == EDITING_TEXT
     assert reader.edit_bar.isVisible()
     # The note's title becomes a field in the sidebar; the header keeps the notebook name.
     field = reader.sidebar.rename_field()

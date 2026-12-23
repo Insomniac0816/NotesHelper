@@ -43,7 +43,7 @@ Git history.
 - [ ] 8.27 Reader header: fewer buttons, fits narrow windows.
 - [ ] 8.28 Small UI fixes.
 - [x] 8.29 Save on leaving, no Cancel.
-- [ ] 8.30 Edit bar: one row in every view.
+- [x] 8.30 Edit bar: one row in every view.
 - [x] 8.31 Citrus and Grimoire styles.
 - [ ] 8.32 Import only from inside a notebook.
 - [x] 8.33 Faster style switch with an ink blot.

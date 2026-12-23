@@ -1,4 +1,4 @@
-"""The graph sketcher over a note (task 8.10): "New graph" from + Insert or the row menu,
+"""The graph sketcher over a note (task 8.10): "New graph" from Insert or the row menu,
 "Edit graph" for a graph in the note. ``finished_graph(graph)`` fires with Insert or
 Update; the note then changes in one undo step. Cancel, ✕ and Escape change nothing.
 """

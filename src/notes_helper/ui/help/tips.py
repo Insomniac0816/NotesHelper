@@ -38,7 +38,7 @@ REVIEW_TIP: Final = Tip(
 )
 EDIT_TIP: Final = Tip(
     "editing_guide",
-    "Tip: the ? at the end of this bar, or {help}, opens the editing guide. "
+    "Tip: {help}, or Help > Editing guide at the bottom left, opens the editing guide. "
     "It stays open beside the note while you type.",
     "when you edit a note",
 )

@@ -19,7 +19,6 @@ import itertools
 import math
 import os
 import stat
-import sys
 import threading
 from pathlib import Path
 
@@ -698,37 +697,6 @@ def test_the_settings_text_keeps_the_mode(repo_free_settings: QSettings) -> None
 @pytest.fixture
 def repo_free_settings(tmp_path: Path) -> QSettings:
     return QSettings(str(tmp_path / "s.ini"), QSettings.Format.IniFormat)
-
-
-def test_the_edit_toolbar_wraps_in_split_with_help_at_the_right(
-    qtbot: QtBot, pdf: tuple[Setup, dict[str, int]]
-) -> None:
-    setup, ids = pdf
-    reader = setup.reader
-    assert reader.enter_edit_mode()
-    bar = reader.edit_bar
-    qtbot.wait(50)
-    width = bar.contentsRect().width() - 24  # the bar's own margins
-    # Notes only: one row, as before. macOS's system font is wider and the bar needs two
-    # there (seen on CI, 1096 px wide): to look at on a real Mac.
-    assert bar.controls.rows(width) == (2 if sys.platform == "darwin" else 1)
-    reader.set_pdf_mode(PdfMode.SPLIT)
-    qtbot.wait(50)
-    width = bar.contentsRect().width() - 24
-    assert bar.controls.rows(width) > 1
-    assert bar.width() <= reader.note_panel.width()  # nothing cut off
-    last = bar.help_button
-    right = last.mapTo(bar, QPoint(last.width(), 0)).x()
-    assert bar.width() - right < 60  # it stays at the right end
-    assert last.isVisible()
-    # Selecting changes the count and the block type, never where the bar wraps.
-    rows = bar.controls.rows(width)
-    hint = bar.controls.sizeHint()
-    for name in ("Capacity", "Registers are local memory"):
-        row = reader.note_view.row(ids[name])
-        assert row is not None
-        reader.note_view.focus_row(row)
-        assert bar.controls.rows(width) == rows and bar.controls.sizeHint() == hint
 
 
 def test_the_pdf_is_let_go_of_so_the_open_note_can_be_deleted(

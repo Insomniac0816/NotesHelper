@@ -750,20 +750,12 @@ QToolButton[role="iconSmall"] {
 QToolButton[role="iconSmall"]:hover, QToolButton[role="iconSmall"]:focus {
     background-color: $surface_raised;
 }
-QLabel#editingPill {
-    background-color: $accent_soft;
-    color: $accent;
-    border-radius: 15px;
-    padding: 5px 14px;
-    font-size: 14px;
-    font-weight: 500;
-}
 QFrame#editBar {
     background-color: $toolbar_bg;
     border: 1px solid $toolbar_border;
     border-radius: 24px;
 }
-QFrame#editBar QWidget#toolbarGroup, QFrame#editBar QLabel {
+QFrame#editBar QWidget#toolRow, QFrame#editBar QLabel {
     background-color: transparent;
 }
 QFrame#editBar QPushButton {
@@ -784,9 +776,11 @@ QLabel#editStatus {
 QLabel#selectedCount {
     background-color: $accent_soft;
     color: $accent;
-    border-radius: 15px;
-    padding: 5px 14px;
+    border: 1px solid $toolbar_border;
+    border-radius: 16px;
+    padding: 6px 16px;
     font-size: 14px;
+    font-weight: 500;
 }
 QFrame#toolbarDivider {
     background-color: $border;
@@ -799,7 +793,11 @@ QToolButton#toolbarDropdown {
     padding: 7px 12px;
     font-size: 14px;
 }
-QToolButton#toolbarDropdown:hover {
+QToolButton#toolbarInsert {
+    background-color: $surface_raised;
+    border-radius: 16px;
+}
+QToolButton#toolbarDropdown:hover, QToolButton#toolbarInsert:hover {
     background-color: $border;
 }
 QToolButton#toolbarDropdown:disabled, QToolButton[role="iconSmall"]:disabled {
@@ -1444,9 +1442,6 @@ QFrame#tipBanner QLabel, QFrame#leftOutBanner QLabel, QFrame#saveBanner QLabel {
     background-color: transparent;
     color: $text;
     font-size: 13px;
-}
-QToolButton#editHelp:checked {
-    background-color: $accent_soft;
 }
 QFrame#editingGuide, QFrame#historyPanel {
     background-color: $surface_sunken;

@@ -39,9 +39,9 @@ A note's title and its nodes are independent: only the sidebar renames a note, a
 chapter on the page follows the title.
 
 Edit (task 4.1) puts the open note in edit mode (``docs/design/General Notes — Edit
-mode.png``): "Editing in place" shows in the header, the note's title in the sidebar
-becomes a field, a bar above the page holds the tools, and clicking any text edits it in
-place. Done (the header's checkmark, Ctrl/Cmd+S or Ctrl/Cmd+E) saves the changes and leaves
+mode.png``): the note's title in the sidebar becomes a field, a bar above the page holds the
+tools on one row (task 8.30, ``Reader — One-row edit bar.svg``), and clicking any text edits
+it in place. Done (the header's checkmark, Ctrl/Cmd+S or Ctrl/Cmd+E) saves the changes and leaves
 edit mode. Leaving the note any other way (another note, the side rail, closing the window)
 saves them too (task 8.29), and a small "Saved" shows in the header. There is no Cancel: undo
 takes back a small change, version history a big one. A note that cannot be saved stays open
@@ -58,11 +58,11 @@ deleting asks before Remove line and Drop block; deleting a note always asks.
 Help (task 5.3): Ctrl/Cmd+E starts editing (and saves, as the pencil does); every icon
 button's tooltip names its keys. A search that finds nothing says "No matches".
 The editing guide is a side panel at the right of the note, under the edit bar, opened by
-the "?" at the end of the edit bar or F1 in edit mode (the window's Help key); it never
+F1 in edit mode (the window's Help key) or Help > Editing guide on the rail; it never
 takes the focus, so typing goes on, and it stays open or closed as the student last left it
 (a setting). Its link asks for the Getting started notebook's editing chapter
 (``guide_chapter_requested``).
-The first time in edit mode a one-time tip points to the "?".
+The first time in edit mode a one-time tip points to it.
 
 The original PDF (task 5.8, ``docs/design/Reader — Split.svg`` and ``Reader — PDF
 only.svg``): three buttons in the header, after Collapse all and Expand all, choose Notes
@@ -248,6 +248,7 @@ from notes_helper.ui.reader.pdf_pane import (
     PdfPane,
 )
 from notes_helper.ui.reader.pdf_place import PdfMode, PdfPlace, clamp_share, next_mode
+from notes_helper.ui.reader.selection_count import SelectionCount
 from notes_helper.ui.reader.sidebar import ChapterSidebar, SidebarNote
 from notes_helper.ui.reader.sidebar_outline import SidebarOutline
 from notes_helper.ui.reader.state import ReaderState
@@ -284,7 +285,6 @@ NOT_SAVED_TEXT: Final = "This note could not be saved ({error}). "
 DRAFT_KEPT_TEXT: Final = "A draft of your changes is kept."
 NO_DRAFT_TEXT: Final = "Your changes are only in this window: closing it loses them."
 TRY_AGAIN_TEXT: Final = " Press \u2713 to try again."
-EDITING_TEXT: Final = "Editing in place"
 RENAME_NOTEBOOK_TIP: Final = "Double-click to rename the notebook"
 RENAME_BLOCKED_TIP: Final = "Press \u2713 first to rename the notebook"
 READING_TIP: Final = "Reading time for this note"
@@ -348,6 +348,7 @@ NOTE_CHANGING_KEYS: Final = frozenset(
         "cut_rows",
         "paste_rows",
         "move_under",
+        "more_tools",
         "insert_table",
         "move_up",
         "move_down",
@@ -786,10 +787,6 @@ class ReaderScreen(QWidget):
         self.close_guide_button.setObjectName("closeGuideButton")
         self.close_guide_button.clicked.connect(self.guide_close_requested)
         self.close_guide_button.hide()
-        self.editing_pill = QLabel(EDITING_TEXT)
-        self.editing_pill.setObjectName("editingPill")
-        self.editing_pill.setFixedHeight(32)
-        self.editing_pill.hide()
         self.saved_label = QLabel(SAVED_TEXT)
         self.saved_label.setObjectName("savedLabel")
         self.saved_label.setProperty("role", "muted")
@@ -823,7 +820,6 @@ class ReaderScreen(QWidget):
         header.addWidget(self.view_modes, 0, Qt.AlignmentFlag.AlignVCenter)
         header.addStretch()
         header.addWidget(self.saved_label, 0, Qt.AlignmentFlag.AlignVCenter)
-        header.addWidget(self.editing_pill, 0, Qt.AlignmentFlag.AlignVCenter)
         header.addWidget(self.add_button)
         header.addWidget(self.history_button)
         header.addWidget(self.edit_button)
@@ -880,6 +876,8 @@ class ReaderScreen(QWidget):
         self.note_view.can_link_pages = self.can_link_pages
         self.note_view.link_requested.connect(self._later(self.link_page))
         self.note_view.unlink_requested.connect(self._later(self.unlink_page))
+        self.note_view.move_under_requested.connect(self._later(self.move_under))
+        self.selection_count = SelectionCount(self.note_view)
         self.note_view.study_changed.connect(self._show_study)
         self.note_view.tree_shown.connect(self._show_outline)
         self.note_view.verticalScrollBar().valueChanged.connect(self._in_view_timer.start)
@@ -918,8 +916,8 @@ class ReaderScreen(QWidget):
         banner_row.setContentsMargins(PAGE_BAR_MARGIN, 0, 18, 0)
         banner_row.addWidget(self.practice_banner)
         inner.addLayout(banner_row)
-        # An import saved with no review says here what it left out: under the edit bar,
-        # whose one-time tip so stays next to the "?" it points to.
+        # An import saved with no review says here what it left out: under the edit bar and
+        # its one-time tip.
         self.left_out_banner = LeftOutBanner()
         left_out_row = QHBoxLayout()
         left_out_row.setContentsMargins(PAGE_BAR_MARGIN, 0, 18, 0)
@@ -1006,6 +1004,7 @@ class ReaderScreen(QWidget):
                 ("paste_rows", self.paste_rows),
                 ("row_menu", self.note_view.open_row_menu),
                 ("move_under", self._move_under_key),
+                ("more_tools", self.open_more_tools),
                 ("insert_table", self.insert_table),
                 ("equation", self.insert_equation),
                 ("move_up", self.move_up),
@@ -1143,8 +1142,6 @@ class ReaderScreen(QWidget):
         bar.undo_clicked.connect(self.undo)
         bar.redo_clicked.connect(self.redo)
         bar.focus_return.connect(self._return_focus_to_note)
-        bar.help_clicked.connect(self.toggle_editing_guide)
-        set_tip(bar.help_button, "help", "Editing guide ({keys})")
         bar.type_chosen.connect(lambda t: self._on_selection(lambda e, ids: e.set_type(ids, t)))
         bar.pill_toggled.connect(self.toggle_pill)
         bar.callout_chosen.connect(lambda p: self.set_callout(self.selected_ids(), p))
@@ -1153,7 +1150,7 @@ class ReaderScreen(QWidget):
         bar.colour_chosen.connect(lambda v: self._on_selection(lambda e, ids: e.set_colour(ids, v)))
         bar.indent_clicked.connect(lambda: self._on_selection(lambda e, ids: e.indent(ids)))
         bar.outdent_clicked.connect(lambda: self._on_selection(lambda e, ids: e.outdent(ids)))
-        bar.move_under_clicked.connect(self.move_under)
+        bar.move_under_clicked.connect(lambda: self.move_under())
         bar.remove_line_clicked.connect(self.remove_lines)
         bar.drop_block_clicked.connect(self.drop_blocks)
         bar.insert_chosen.connect(self.insert_node)
@@ -2012,7 +2009,6 @@ class ReaderScreen(QWidget):
         open_ = self._prefs.get(store.EDITING_GUIDE_OPEN)
         shown = open_ and (self._editor is not None or self._guide_while_reading)
         self.editing_guide.setVisible(shown)
-        self.toolbar.help_button.setChecked(open_)
 
     def enter_edit_mode(self, *, draft: tuple[Tree, str] | None = None) -> bool:
         """Edit the open note. With ``draft`` (autosaved earlier), carry on with it and
@@ -2074,7 +2070,6 @@ class ReaderScreen(QWidget):
         self.edit_bar.setVisible(editing)
         self._guide_while_reading = False
         self._show_editing_guide()  # the guide is for editing: it goes with the edit bar
-        self.editing_pill.setVisible(editing)
         self.title_label.set_renamable(not editing)
         self.sidebar.set_renaming(self._note.id if editing and self._note is not None else None)
         self.edit_button.setProperty("active", editing)
@@ -2125,6 +2120,7 @@ class ReaderScreen(QWidget):
         editor = self._editor
         nodes = [] if editor is None else [editor.tree[i] for i in self.selected_ids()]
         self.toolbar.set_selection([(n.type, n.style) for n in nodes])
+        self.selection_count.show_count(len(nodes))
 
     def _on_selection(self, action: Callable[[NoteEditor, tuple[int, ...]], bool]) -> bool:
         editor, ids = self._editor, self.selected_ids()
@@ -2151,6 +2147,12 @@ class ReaderScreen(QWidget):
             view.current_row.setFocus(Qt.FocusReason.PopupFocusReason)  # selection as it is
         else:
             view.setFocus(Qt.FocusReason.PopupFocusReason)
+
+    @Slot()
+    def open_more_tools(self) -> None:
+        """The key of "⋯" (task 8.30): every tool of the edit bar as a list."""
+        if self._editor is not None and self.edit_bar.isVisible():
+            self.toolbar.open_more(every=True)
 
     @Slot()
     def remove_lines(self) -> ConfirmPopup | bool:
@@ -2194,11 +2196,13 @@ class ReaderScreen(QWidget):
         popup.accepted.connect(confirmed)
         return popup
 
-    def move_under(self) -> MovePickerPopup | None:
-        """Move under...: pick a parent for the selection in a searchable list. Picking
+    def move_under(self, rows: Collection[int] | None = None) -> MovePickerPopup | None:
+        """Move under...: pick a parent for the selection (or for ``rows``, right-clicked
+        without being selected) in a searchable list. Picking
         one moves the selection to the end of its children, as one undo step. None if
         nothing is selected or the selection has nowhere to go."""
-        editor, ids = self._editor, self.selected_ids()
+        editor = self._editor
+        ids = self.selected_ids() if rows is None else tuple(rows)
         if editor is None or not ids or popup_open(self):
             return None
         targets = toolbar_choices.move_targets(editor.tree, ids)
@@ -3636,7 +3640,7 @@ class ReaderScreen(QWidget):
         return lambda *asked: QTimer.singleShot(0, self, lambda: act(*asked))
 
     def new_graph(self, after_id: int | None = None) -> GraphPopup | None:
-        """Graph... (+ Insert or a row's menu): the graph sketcher, for a new graph after
+        """Graph... (Insert or a row's menu): the graph sketcher, for a new graph after
         row ``after_id``, else after the row in use."""
         editor = self._editor
         if editor is None or popup_open(self):

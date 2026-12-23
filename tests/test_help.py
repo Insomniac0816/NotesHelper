@@ -429,7 +429,7 @@ def test_tooltips_name_the_keys_of_the_table(app: App) -> None:
     assert rail is not None
     expected = {
         rail.help_button: f"Help ({tip_keys('help')})",
-        reader.toolbar.help_button: f"Editing guide ({tip_keys('help')})",
+        reader.toolbar.more_button: f"More tools ({tip_keys('more_tools')})",
         reader.edit_button: f"Done ({tip_keys('edit')})",
         reader.undo_button: f"Undo ({tip_keys('undo')})",
         reader.previous_button: f"Previous match ({tip_keys('previous_match')})",
@@ -480,7 +480,7 @@ def test_f1_opens_the_help_menu_outside_edit_mode(qtbot: QtBot, app: App) -> Non
 # The editing guide
 
 
-def test_the_editing_guide_opens_from_the_toolbar_and_f1(qtbot: QtBot, app: App) -> None:
+def test_the_editing_guide_opens_from_the_help_menu_and_f1(qtbot: QtBot, app: App) -> None:
     _open_guide_in_edit_mode(app)
     reader = app.reader
     assert not reader.is_editing_guide_open()
@@ -488,9 +488,9 @@ def test_the_editing_guide_opens_from_the_toolbar_and_f1(qtbot: QtBot, app: App)
     box = reader.note_view.editor
     assert box is not None and box.hasFocus()
 
-    QTest.mouseClick(reader.toolbar.help_button, Qt.MouseButton.LeftButton)
-    assert reader.is_editing_guide_open() and reader.toolbar.help_button.isChecked()
-    assert box.hasFocus()  # the button and the panel never take the focus
+    next(a for a in app.window.help_menu.actions() if a.text() == "Editing guide").trigger()
+    assert reader.is_editing_guide_open()
+    assert box.hasFocus()  # the panel never takes the focus
     QTest.keyClick(box, Qt.Key.Key_F1)
     assert not reader.is_editing_guide_open() and not app.window.help_menu.isVisible()
     QTest.keyClick(box, Qt.Key.Key_F1)

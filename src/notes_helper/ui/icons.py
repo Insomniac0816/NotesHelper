@@ -36,6 +36,14 @@ _SHAPES: Final[dict[str, str]] = {
         '<circle cx="12" cy="5.5" r="1.1" fill="C"/><circle cx="12" cy="12" r="1.1" fill="C"/>'
         '<circle cx="12" cy="18.5" r="1.1" fill="C"/>'
     ),
+    # Three dots in a row: the edit bar's tools that do not fit in it (task 8.30).
+    "more_tools": (
+        '<circle cx="5.5" cy="12" r="1.1" fill="C"/><circle cx="12" cy="12" r="1.1" fill="C"/>'
+        '<circle cx="18.5" cy="12" r="1.1" fill="C"/>'
+    ),
+    # A colour in a menu, and "no colour" (task 8.30).
+    "dot": '<circle cx="12" cy="12" r="7" fill="C"/>',
+    "no_colour": '<rect x="4.5" y="4.5" width="15" height="15" rx="3"/><path d="m5.5 18.5 13-13"/>',
     "rename": '<path d="M15.5 4.5l4 4L9 19H5v-4z"/><path d="m13.5 6.5 4 4"/>',
     "image": (
         '<rect x="3.5" y="4.5" width="17" height="15" rx="2"/><circle cx="9" cy="9.5" r="1.6"/>'

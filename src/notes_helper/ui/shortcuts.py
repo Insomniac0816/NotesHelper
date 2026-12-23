@@ -38,6 +38,8 @@ the current row.
 Task 6.5 added Copy rows, Cut rows and Paste (Ctrl+C, Ctrl+X, Ctrl+V on selected rows;
 Paste took over Paste a picture) and Row menu (Ctrl+Shift+F10, for while typing).
 
+Task 8.30 added More tools (Ctrl+Shift+K), every tool of the edit bar as a list.
+
 Task 6.15 put in the keys v1.1 tasks had bound on their own: Focus mode and Step out
 (Alt+Right, Alt+Left, 6.2; Option+Cmd+arrows on macOS, where Option+arrows move
 by word), Outline (Ctrl+Shift+O, 6.3), Highlight (Ctrl+Shift+H, 6.16) and
@@ -430,6 +432,13 @@ SHORTCUTS: Final[tuple[Shortcut, ...]] = (
         "Row menu",
         "While typing in a row: open its menu (the Menu key opens the text menu there).",
         ("Ctrl+Shift+F10",),
+    ),
+    Shortcut(
+        "more_tools",
+        Group.EDITING,
+        "More tools",
+        "Open every tool of the edit bar as a list, to use with the arrow keys and Enter.",
+        ("Ctrl+Shift+K",),
     ),
     Shortcut(
         "paste_lines",

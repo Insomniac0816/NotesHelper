@@ -279,6 +279,7 @@ MOTIONS: Final[dict[str, IconMotion]] = {
     "expand_all": IconMotion(lambda t: _scale(1, 1 + 0.18 * _wave(t))),
     "locate": IconMotion(_pop),
     "more": IconMotion(lambda t: _move(0, -1.6 * _wave(t))),
+    "more_tools": IconMotion(lambda t: _move(0, -1.6 * _wave(t))),
     "note_previous": IconMotion(lambda t: _move(-2.2 * _wave(t), 0)),
     "note_next": IconMotion(lambda t: _move(2.2 * _wave(t), 0)),
     "chevron_left": IconMotion(lambda t: _move(-2.2 * _wave(t), 0)),
