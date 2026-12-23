@@ -282,7 +282,7 @@ class NodeRow(QWidget):
         self._kind = kind
         self._host = host
         self._indent = indent
-        self._show_page = show_page and item.node.source_page is not None
+        self._show_page = show_page  # if it has one: a link can come and go (task 8.16)
         self._collapsed = False
         self._hidden_count = 0
         self._turn: float | None = None  # the chevron's angle while it turns (task 7.8)

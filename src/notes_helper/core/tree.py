@@ -547,6 +547,19 @@ def set_graph(tree: Tree, node_id: int, graph: str) -> Tree:
     return draft.done()
 
 
+def set_source_page(tree: Tree, node_id: int, page: int | None) -> Tree:
+    """Link the node to ``page`` of the note's PDF (task 8.16), or to none (None). Its
+    children keep the pages they have. Raises ``TreeError`` for a page below 1."""
+    node = tree[node_id]
+    if page is not None and page < 1:
+        raise TreeError(f"there is no page {page}")
+    if page == node.source_page:
+        return tree
+    draft = _Draft(tree)
+    draft.nodes[node_id] = replace(node, source_page=page)
+    return draft.done()
+
+
 def set_content(tree: Tree, node_id: int, content: str, marks: Marks | None = None) -> Tree:
     """Change the node's text (for an image, its caption) and its formatting: ``marks``
     as given, or None to move the formatting it had along with the edit. A picture's

@@ -32,7 +32,7 @@ Git history.
 - [ ] 8.13 Callouts.
 - [x] 8.14 Pin notebook.
 - [x] 8.15 Notebook tags and filter.
-- [ ] 8.16 Link to PDF page.
+- [x] 8.16 Link to PDF page.
 - [x] 8.17 Layering test for db.
 - [x] 8.20 Notemate (animated picture overlay).
 - [x] 8.21 Notemate states and idle variants.

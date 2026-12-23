@@ -206,6 +206,18 @@ class SetGraph(Command):
 
 
 @dataclass(frozen=True)
+class SetSourcePage(Command):
+    """The page of the original PDF a node is linked to (task 8.16); None unlinks it."""
+
+    node_id: int
+    page: int | None
+    label: str = "Link to PDF page"
+
+    def apply(self, tree: Tree) -> Tree:
+        return ops.set_source_page(tree, self.node_id, self.page)
+
+
+@dataclass(frozen=True)
 class MakeEquation(Command):
     """A picture or a text row turned into an equation holding ``source`` (task 7.24)."""
 

@@ -26,7 +26,7 @@ class Section:
     node_id: int
     type: NodeType  # CHAPTER or HEADING
     text: str  # the node's text, or "Untitled ..." when it has none
-    page: int | None  # source_page: None for a section the student wrote
+    page: int | None  # source_page: None for a section not linked to a page
     children: tuple[Section, ...] = ()
 
     def walk(self) -> Iterator[Section]:

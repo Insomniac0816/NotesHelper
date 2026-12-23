@@ -44,7 +44,7 @@ from typing import Final
 from PySide6.QtCore import QBuffer, QIODevice, QObject, QTimer, Signal, Slot
 from PySide6.QtGui import QImage
 
-from notes_helper.core import clipboard, crop, toolbar
+from notes_helper.core import clipboard, crop, page_link, toolbar
 from notes_helper.core.editing import heading_mark
 from notes_helper.core.equation import typed_equation
 from notes_helper.core.history import (
@@ -765,6 +765,13 @@ class NoteEditor(QObject):
     def set_pill(self, ids: Collection[int], pill: bool | None) -> bool:
         """Lines as pills (True), plain text (False) or automatic (None): one undo step."""
         return self.push_all("Change pill", toolbar.set_pill(self.tree, ids, pill))
+
+    def set_page(self, ids: Collection[int], page: int | None) -> bool:
+        """The rows ``ids`` (not their children) linked to ``page`` of the original PDF, or
+        unlinked (None), as one undo step (task 8.16). The row that had the focus keeps it,
+        typing included. False if they all have that page already."""
+        commands, label = page_link.set_page(self.tree, ids, page)
+        return self._shift(label, commands, ids)
 
     def indent(self, ids: Collection[int]) -> bool:
         return self.push_all("Indent", toolbar.indent(self.tree, ids), focus=self._focus(ids))

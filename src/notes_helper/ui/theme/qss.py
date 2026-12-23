@@ -496,6 +496,15 @@ QLineEdit#graphSearch {
 QLineEdit#graphSearch:focus {
     border: 2px solid $accent;
 }
+QLineEdit#pageLinkField {
+    background-color: $window_bg;
+    border-radius: 10px;
+    padding: 6px 10px;
+}
+QLineEdit#pageLinkField:focus {
+    border: 2px solid $accent;
+    padding: 5px 9px;
+}
 QLabel#graphName {
     font-size: 17px;
     font-weight: 600;

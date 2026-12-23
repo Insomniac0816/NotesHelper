@@ -62,7 +62,7 @@ class EditSummary:
     """How an edited tree differs from the saved one, by node id."""
 
     added: frozenset[int]  # new nodes
-    edited: frozenset[int]  # text, formatting, type, style or picture changed, or moved
+    edited: frozenset[int]  # text, formatting, type, style, picture or page changed, or moved
     removed: frozenset[int]  # saved nodes that are gone
 
     @property
@@ -158,6 +158,7 @@ def edit_summary(saved: Tree, edited: Tree) -> EditSummary:
                 != (node.content, node.marks, node.type, node.style, node.parent_id)
                 or old.image_path != node.image_path
                 or old.graph != node.graph
+                or old.source_page != node.source_page
             ):
                 changed.add(node_id)
     shuffled = {n.parent_id for n in changes.values() if n is not None and n.id in saved}

@@ -85,6 +85,11 @@ the picture's caption. Enter in the editor hands the source to the editor host
 to the row. Anything that redraws the page, or the focus moving to another row, closes it
 with no change. Putting the cursor in an equation's text (``edit``) focuses its row.
 
+Links to the PDF (task 8.16): in edit mode, while ``can_link_pages`` says the note has a PDF
+to link to, a row's menu (and the text menu while typing in it) offers "Link to PDF
+page...", or "Change page..." and "Unlink", for the row or the selection it is in
+(``link_requested``, ``unlink_requested``).
+
 Study mode (task 6.17, ``set_study``): each hidden highlight is a blank, drawn covered,
 right, wrong or revealed as the ``StudySession`` says (``core.study.display``). One
 ``BlankEditor`` sits over the covered blank being answered, and the block grows as it is
@@ -137,6 +142,7 @@ from notes_helper.core.outline import (
     hidden_ids,
     prune_collapsed,
 )
+from notes_helper.core.page_link import UNLINK_LABEL, link_choices
 from notes_helper.core.pill import shows_as_pill
 from notes_helper.core.search import Match
 from notes_helper.core.selection import Selection
@@ -465,6 +471,10 @@ class NoteView(QScrollArea):
     graph_requested = Signal(int)
     new_graph_requested = Signal(int)
     graph_save_requested = Signal(int)
+    # Links to the PDF in edit mode (task 8.16), asked by a menu: the ids of the rows to
+    # link or unlink, and the row the menu was opened on.
+    link_requested = Signal(object, int)
+    unlink_requested = Signal(object, int)
 
     def __init__(self, parent: QWidget | None = None) -> None:
         super().__init__(parent)
@@ -522,6 +532,7 @@ class NoteView(QScrollArea):
         self._cell_editor: CellEditor | None = None  # for a table cell (task 6.9)
         self._editor_row: NodeRow | None = None
         self.editor_host: NoteHost | None = None
+        self.can_link_pages: Callable[[], bool] = lambda: False  # task 8.16
         self._equation_editor: EquationEditor | None = None  # task 7.24, once opened
         self._equation_row: NodeRow | None = None  # the row it is open under
         self._changed: frozenset[int] = frozenset()
@@ -1059,6 +1070,7 @@ class NoteView(QScrollArea):
             self._graph_actions(menu, row)
         if self._editing:
             self._equation_actions(menu, row)
+            self._link_actions(menu, row)
         if self._editing and not isinstance(row, (TableRow, ImageRow)):
             self._hide_action(menu, row)
         return menu
@@ -1151,10 +1163,32 @@ class NoteView(QScrollArea):
         set_icon(action, "eye" if state else "eye_off", "text")
         action.triggered.connect(lambda: self.hide_requested.emit(ids))
 
+    def _link_actions(self, menu: QMenu, row: NodeRow) -> None:
+        """Edit mode, in a note with its PDF (task 8.16): link the row, or the selected rows
+        if it is one of them, to a page of the PDF, change the page, or unlink."""
+        if not self.can_link_pages():
+            return
+        node_id = row.node_id
+        ids = self.selected_ids if node_id in self._selection else (node_id,)
+        choices = link_choices([self._by_id[i].item.node.source_page for i in ids])
+        menu.addSeparator()
+        link = menu.addAction(choices.label)
+        link.setObjectName("linkPage")
+        set_icon(link, "view_pdf", "text")
+        link.triggered.connect(lambda: self.link_requested.emit(ids, node_id))
+        if choices.unlink:
+            unlink = menu.addAction(UNLINK_LABEL)
+            unlink.setObjectName("unlinkPage")
+            unlink.triggered.connect(lambda: self.unlink_requested.emit(ids, node_id))
+
     def _text_menu(self, menu: QMenu) -> None:
-        """The text editor's own menu (cut, copy, paste) gets the eye toggle."""
+        """The text editor's own menu (cut, copy, paste) gets the links to the PDF, as a row
+        just typed opens this menu, and the eye toggle."""
         row = self._editor_row
-        if row is not None and self._editing and not isinstance(row, (TableRow, ImageRow)):
+        if row is None or not self._editing:
+            return
+        self._link_actions(menu, row)
+        if not isinstance(row, (TableRow, ImageRow)):
             self._hide_action(menu, row)
 
     def _table_actions(self, menu: QMenu, row: TableRow) -> None:
@@ -1279,10 +1313,12 @@ class NoteView(QScrollArea):
             editor.set_cursor_at((point - QPointF(editor.pos())).toPoint())
 
     def _cell_menu(self, menu: QMenu) -> None:
-        """The cell editor's own menu (cut, copy, paste) gets the table's actions."""
+        """The cell editor's own menu (cut, copy, paste) gets the table's actions, and the
+        links to the PDF for the table as a whole."""
         row = self._editor_row
         if isinstance(row, TableRow) and self._editing:
             self._table_actions(menu, row)
+            self._link_actions(menu, row)
 
     def set_editing(
         self, editing: bool, *, handles: bool = True, forest: list[TreeNode] | None = None

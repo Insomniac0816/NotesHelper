@@ -195,7 +195,9 @@ class Node:
     # equation's LaTeX source.
     content: str
     style: Style
-    source_page: int | None  # counting from 1; None for nodes the student added
+    # The page of the original PDF, counting from 1. None: not linked to a page, which is
+    # how a node the student wrote starts (they can link it themselves, task 8.16).
+    source_page: int | None
     image_path: str | None  # image nodes only: the picture file, never searchable
     # Bold, italic, code and formula spans in ``content`` (``core.marks``); always ()
     # for an image, whose caption stays plain text. An equation has only a highlight

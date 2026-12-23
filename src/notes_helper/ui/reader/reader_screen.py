@@ -76,7 +76,8 @@ collapse state and edit session. In PDF only, search, Collapse/Expand all and Ed
 for the note to show again (Ctrl/Cmd+S still saves). Clicking a note in the sidebar there
 shows its first ``source_page``. While the pane shows, a page tag shows its page in the
 pane rather than the pop-up. Tab moves between the note and the pane; keys pressed in the
-pane never change the note.
+pane never change the note. In edit mode a row's menu links it to a page of the PDF by hand
+(``link_page``, task 8.16), changes the page or unlinks it.
 
 Version history (task 6.1): the clock in the header opens the history panel beside the note
 (``HistoryPanel``): the note's versions newest first. Choosing one shows it read-only (Edit
@@ -102,7 +103,7 @@ the keyboard back to the note. It is the app's, kept in the view settings. It fo
 tree as it is edited, and draws the section at the top of the page in the accent colour.
 Clicking an entry, or Enter on it, scrolls the note there (out of focus mode if it hides
 it, opening collapsed nodes above it) and puts the focus on its row. In PDF only, an entry
-with a ``source_page`` turns the pane to that page instead; one the student wrote shows
+with a ``source_page`` turns the pane to that page instead; one with no page shows
 Split, to scroll the note. "Focus on section" (an entry's right-click menu, or
 Alt+Right in the outline) puts focus mode on it. Escape in the outline goes back to the note.
 
@@ -209,6 +210,7 @@ from notes_helper.ui import motion, shortcuts
 from notes_helper.ui.editor.inline_editor import InlineEditor
 from notes_helper.ui.editor.move_picker import MovePickerPopup
 from notes_helper.ui.editor.note_editor import KeptEdit, NoteEditor
+from notes_helper.ui.editor.page_link import PageLinkPopup
 from notes_helper.ui.editor.symbol_picker import SymbolPickerPopup
 from notes_helper.ui.editor.toolbar import FORMAT_SHORTCUTS, EditToolbar
 from notes_helper.ui.graph.painter import GraphLook, graph_png
@@ -857,6 +859,9 @@ class ReaderScreen(QWidget):
         self.note_view.graph_requested.connect(self._later(self.edit_graph))
         self.note_view.new_graph_requested.connect(self._later(self.new_graph))
         self.note_view.graph_save_requested.connect(self._later(self.save_graph_copy))
+        self.note_view.can_link_pages = self.can_link_pages
+        self.note_view.link_requested.connect(self._later(self.link_page))
+        self.note_view.unlink_requested.connect(self._later(self.unlink_page))
         self.note_view.study_changed.connect(self._show_study)
         self.note_view.tree_shown.connect(self._show_outline)
         self.note_view.verticalScrollBar().valueChanged.connect(self._in_view_timer.start)
@@ -2271,6 +2276,7 @@ class ReaderScreen(QWidget):
         self._show_history()
         self._show_hoist()  # the breadcrumb follows renamed or moved ancestors
         self._show_outline()  # a heading's text as it is typed
+        self._show_go_button()  # the selected row may have got or lost its page (8.16)
         if title_changed:
             self._show_sidebar()
 
@@ -3506,9 +3512,9 @@ class ReaderScreen(QWidget):
 
     # Graphs (task 8.10)
 
-    def _later(self, act: Callable[[int], object]) -> Callable[[int], None]:
+    def _later(self, act: Callable[..., object]) -> Callable[..., None]:
         """``act`` once the menu that asked for it has closed and given the focus back."""
-        return lambda node_id: QTimer.singleShot(0, self, lambda: act(node_id))
+        return lambda *asked: QTimer.singleShot(0, self, lambda: act(*asked))
 
     def new_graph(self, after_id: int | None = None) -> GraphPopup | None:
         """Graph... (+ Insert or a row's menu): the graph sketcher, for a new graph after
@@ -3586,6 +3592,64 @@ class ReaderScreen(QWidget):
         if done and current is not None:
             self._reveal_on_settle = current.node_id  # the page is only being shown again
         return done
+
+    # Links to a page of the PDF (task 8.16)
+
+    def can_link_pages(self) -> bool:
+        """Rows can be linked to a page: in edit mode, in a note whose PDF is there and
+        open (so its page count is known)."""
+        path = self.pdf_path()
+        if self._editor is None or path is None or self._pdf_pages.load is not Load.READY:
+            return False
+        return path.is_file()
+
+    def link_page(self, ids: Collection[int], node_id: int) -> PageLinkPopup | None:
+        """Link to PDF page... or Change page... in the menu of row ``node_id``: asks for the
+        page, then links the rows ``ids`` to it as one undo step. It starts at the row's own
+        page, else the one the PDF pane is at. The focus goes back to the row."""
+        editor = self._editor
+        if editor is None or popup_open(self) or not self.can_link_pages():
+            return None
+        rows = [i for i in ids if i in editor.tree]
+        if node_id not in rows:
+            return None
+        self._focus_menu_row(node_id)  # the pop-up gives the focus back to it
+        count = self._pdf_pages.page_count
+        pages = [editor.tree[i].source_page for i in rows]
+        page = editor.tree[node_id].source_page or min(self.pdf_pane.page, count)
+        popup = PageLinkPopup(page, count, rows=len(rows), change=None not in pages)
+
+        def apply() -> None:
+            if popup.page is not None and self._editor is editor:
+                editor.set_page(rows, popup.page)
+
+        show_popup(self, popup)
+        popup.accepted.connect(apply)  # after the overlay's own: the row has the focus again
+        return popup
+
+    def unlink_page(self, ids: Collection[int], node_id: int) -> bool:
+        """Unlink in the menu of row ``node_id``: the rows ``ids`` have no page any more, as
+        one undo step. The focus stays on the row."""
+        editor = self._editor
+        if editor is None or popup_open(self) or node_id not in editor.tree:
+            return False
+        self._focus_menu_row(node_id)
+        return editor.set_page(ids, None)
+
+    def _focus_menu_row(self, node_id: int) -> None:
+        """The row a menu was opened on takes the focus, keeping the selection if it is in
+        it: a right-click can land on a row other than the one in use. Typing in that row
+        goes on."""
+        view = self.note_view
+        row = view.row(node_id)
+        if row is None:
+            return
+        if view.editor is not None and view.editing_row is row:
+            view.editor.setFocus(Qt.FocusReason.OtherFocusReason)
+            return
+        if view.editing_row is not None:
+            view.close_editor()
+        view.focus_row(row)
 
     # Go to selected, and Open in PDF viewer
 
