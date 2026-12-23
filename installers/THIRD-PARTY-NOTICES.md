@@ -87,7 +87,7 @@ Redistributable, which Microsoft allows to be distributed with applications.
 
 Colour schemes
 --------------
-Some of the app's styles (Settings > Appearance > Style) use colours from these schemes,
+Some of the app's styles and accents (Settings > Appearance) use colours from these schemes,
 mapped to the app's colours by hand and adjusted where text needed more contrast. Each is
 used under the MIT License, below.
 
@@ -95,10 +95,7 @@ used under the MIT License, below.
   https://github.com/rose-pine/rose-pine-palette
 - Kanagawa (Wave and Lotus), for the Kanagawa style. Copyright (c) 2021 Tommaso Laurenzi.
   https://github.com/rebelot/kanagawa.nvim
-- Tokyo Night (Tokyo Night and Tokyo Night Light, the VS Code theme), for the Tokyo Night
-  style. Copyright (c) 2018-present Enkia.
-  https://github.com/tokyo-night/tokyo-night-vscode-theme
-- Catppuccin (Mocha and Latte), for the Catppuccin style and the named accents.
+- Catppuccin (Mocha and Latte), for the named accents.
   Copyright (c) 2021 Catppuccin. https://github.com/catppuccin/palette
 - Flexoki (Dark and Light), for the Terminal style. Copyright (c) 2023 Steph Ango.
   https://github.com/kepano/flexoki

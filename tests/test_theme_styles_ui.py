@@ -138,19 +138,19 @@ def test_system_switches_day_and_night_within_the_style(
     qtbot: QtBot, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     monkeypatch.setattr(themed, "system_is_light", lambda: False)
-    app = _seeded(qtbot, tmp_path, appearance__style="tokyo_night", appearance__theme="system")
+    app = _seeded(qtbot, tmp_path, appearance__style="grimoire", appearance__theme="system")
     screen = _open(app)
-    assert current_tokens() is STYLES[StyleName.TOKYO_NIGHT].dark
+    assert current_tokens() is STYLES[StyleName.GRIMOIRE].dark
     monkeypatch.setattr(themed, "system_is_light", lambda: True)
     app.window._on_system_scheme()
-    assert current_tokens() is STYLES[StyleName.TOKYO_NIGHT].light
+    assert current_tokens() is STYLES[StyleName.GRIMOIRE].light
     assert all(t.light for t in screen.style_picker.tiles.values())
 
 
 def test_true_black_blackens_the_dark_page_only_and_survives_a_restart(
     qtbot: QtBot, tmp_path: Path
 ) -> None:
-    app = _seeded(qtbot, tmp_path, appearance__style="catppuccin")
+    app = _seeded(qtbot, tmp_path, appearance__style="citrus")
     screen = _open(app)
     switch = screen.controls[store.TRUE_BLACK.key]
     assert isinstance(switch, ToggleSwitch) and not switch.isChecked()
@@ -160,7 +160,7 @@ def test_true_black_blackens_the_dark_page_only_and_survives_a_restart(
     assert current_tokens().surface == "#000000"
     image = app.window.grab().toImage()
     assert image.pixelColor(image.width() - 4, image.height() - 4).name() == (
-        STYLES[StyleName.CATPPUCCIN].true_black.window_bg
+        STYLES[StyleName.CITRUS].true_black.window_bg
     )
     app.prefs.sync()
     app.window.close()
@@ -169,10 +169,10 @@ def test_true_black_blackens_the_dark_page_only_and_survives_a_restart(
     again.window.apply_app_settings()
     assert again.prefs.get(store.TRUE_BLACK) is True
     assert current_tokens() == resolve(
-        StyleName.CATPPUCCIN, AccentName.OWN, light=False, true_black=True
+        StyleName.CITRUS, AccentName.OWN, light=False, true_black=True
     )
     again.prefs.set(store.THEME, Theme.LIGHT)  # nothing changes in Light
-    assert current_tokens() is STYLES[StyleName.CATPPUCCIN].light
+    assert current_tokens() is STYLES[StyleName.CITRUS].light
 
 
 def test_reset_returns_to_default_style_and_accent(qtbot: QtBot, tmp_path: Path) -> None:
@@ -205,6 +205,18 @@ def test_a_style_this_version_does_not_know_falls_back_to_default(tmp_path: Path
     assert themed.tokens_for("light", prefs.get(store.STYLE), prefs.get(store.ACCENT)) is LIGHT
 
 
+@pytest.mark.parametrize("gone", ["catppuccin", "tokyo_night"])
+def test_a_saved_style_that_was_replaced_opens_as_default(tmp_path: Path, gone: str) -> None:
+    """Task 8.31: Citrus took Catppuccin's place and Grimoire Tokyo Night's; who used one
+    gets Default, with the accent kept."""
+    settings = QSettings(str(tmp_path / "settings.ini"), QSettings.Format.IniFormat)
+    settings.setValue(store.STYLE.key, gone)
+    settings.setValue(store.ACCENT.key, "mauve")
+    prefs = AppSettings(settings)
+    assert prefs.get(store.STYLE) is StyleName.DEFAULT
+    assert prefs.get(store.ACCENT) is AccentName.MAUVE
+
+
 def test_about_credits_the_colour_schemes(app: App) -> None:
     screen = _open(app)
     screen.show_category("about")
@@ -217,7 +229,7 @@ def test_about_credits_the_colour_schemes(app: App) -> None:
     panel = screen.credits_row.details
     assert panel is not None
     text = " ".join(label.text() for label in panel.findChildren(QLabel))
-    for scheme in ("Rosé Pine", "Kanagawa", "Tokyo Night", "Catppuccin", "Flexoki"):
+    for scheme in ("Rosé Pine", "Kanagawa", "Catppuccin", "Flexoki"):
         assert scheme in text
     assert "MIT License" in text
 

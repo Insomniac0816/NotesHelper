@@ -12,8 +12,9 @@
                  Papermint's mint, ...); the rest are named accents from Catppuccin, each tuned
                  by hand for Light and Dark. Only accent, on_accent, accent_soft and the edit
                  bar's tints change. Name in a tooltip and under the row; arrow keys move.
-       Styles: Default and Papermint (ours), Sakura (Rosé Pine), Kanagawa, Tokyo Night,
-       Catppuccin, Terminal (Flexoki), High contrast (ours). High contrast is manual only: the app does not
+       Styles: Default, Papermint, Grimoire and Citrus (ours; 8.31 put the last two in the places
+       of Tokyo Night and Catppuccin), Sakura (Rosé Pine), Kanagawa,
+       Terminal (Flexoki), High contrast (ours). High contrast is manual only: the app does not
        follow the OS high-contrast setting on its own.
        A style or accent this version does not know (removed, or from a newer backup) falls
        back to Default and the style's own accent. Reset to defaults: Default style, own accent.
@@ -152,40 +153,38 @@
   <text x="1052" y="486" font-size="15" font-weight="600" fill="#e8eaed">Kanagawa</text>
   <text x="1052" y="506" font-size="12.5" fill="#bac1cb">Ink, faded paper and wave blues.</text>
   <text x="1052" y="522" font-size="11" fill="#7d8590">Based on Kanagawa</text>
-  <!-- Tokyo Night -->
+  <!-- Grimoire -->
   <rect x="400" y="536" width="488" height="68" rx="14" fill="#14181c" stroke="#39414d"/>
-    <rect x="408" y="542" width="132" height="56" rx="8" fill="#16161e" stroke="#00000033"/>
-    <rect x="408" y="542" width="36" height="56" rx="8" fill="#1a1b26"/>
-    <rect x="436" y="542" width="8" height="56" fill="#1a1b26"/>
-    <rect x="413" y="551" width="26" height="8" rx="4" fill="#292e42"/>
-    <circle cx="418" cy="555" r="2" fill="#7aa2f7"/>
-    <rect x="415" y="566" width="20" height="3" rx="1.5" fill="#9aa5ce"/>
-    <rect x="415" y="574" width="16" height="3" rx="1.5" fill="#9aa5ce"/>
-    <rect x="452" y="551" width="46" height="5" rx="2.5" fill="#7aa2f7"/>
-    <rect x="452" y="563" width="78" height="3.5" rx="1.75" fill="#c0caf5"/>
-    <rect x="450" y="571" width="70" height="9" rx="2" fill="#4b3d1f"/>
-    <rect x="452" y="574" width="62" height="3.5" rx="1.75" fill="#c0caf5"/>
-    <rect x="452" y="585" width="54" height="3.5" rx="1.75" fill="#9aa5ce"/>
-  <text x="556" y="562" font-size="15" font-weight="600" fill="#e8eaed">Tokyo Night</text>
-  <text x="556" y="582" font-size="12.5" fill="#bac1cb">Deep navy with bright city blues.</text>
-  <text x="556" y="598" font-size="11" fill="#7d8590">Based on Tokyo Night</text>
-  <!-- Catppuccin -->
+    <rect x="408" y="542" width="132" height="56" rx="8" fill="#210c12" stroke="#00000033"/>
+    <rect x="408" y="542" width="36" height="56" rx="8" fill="#33131b"/>
+    <rect x="436" y="542" width="8" height="56" fill="#33131b"/>
+    <rect x="413" y="551" width="26" height="8" rx="4" fill="#5a2f22"/>
+    <circle cx="418" cy="555" r="2" fill="#dcc36e"/>
+    <rect x="415" y="566" width="20" height="3" rx="1.5" fill="#c9b299"/>
+    <rect x="415" y="574" width="16" height="3" rx="1.5" fill="#c9b299"/>
+    <rect x="452" y="551" width="46" height="5" rx="2.5" fill="#dcc36e"/>
+    <rect x="452" y="563" width="78" height="3.5" rx="1.75" fill="#eee2c8"/>
+    <rect x="450" y="571" width="70" height="9" rx="2" fill="#5a4410"/>
+    <rect x="452" y="574" width="62" height="3.5" rx="1.75" fill="#eee2c8"/>
+    <rect x="452" y="585" width="54" height="3.5" rx="1.75" fill="#c9b299"/>
+  <text x="556" y="562" font-size="15" font-weight="600" fill="#e8eaed">Grimoire</text>
+  <text x="556" y="582" font-size="12.5" fill="#bac1cb">Parchment and gold. Try the Georgia font.</text>
+  <!-- Citrus -->
   <rect x="896" y="536" width="488" height="68" rx="14" fill="#14181c" stroke="#39414d"/>
-    <rect x="904" y="542" width="132" height="56" rx="8" fill="#11111b" stroke="#00000033"/>
-    <rect x="904" y="542" width="36" height="56" rx="8" fill="#1e1e2e"/>
-    <rect x="932" y="542" width="8" height="56" fill="#1e1e2e"/>
-    <rect x="909" y="551" width="26" height="8" rx="4" fill="#313244"/>
-    <circle cx="914" cy="555" r="2" fill="#cba6f7"/>
-    <rect x="911" y="566" width="20" height="3" rx="1.5" fill="#a6adc8"/>
-    <rect x="911" y="574" width="16" height="3" rx="1.5" fill="#a6adc8"/>
-    <rect x="948" y="551" width="46" height="5" rx="2.5" fill="#cba6f7"/>
-    <rect x="948" y="563" width="78" height="3.5" rx="1.75" fill="#cdd6f4"/>
-    <rect x="946" y="571" width="70" height="9" rx="2" fill="#5a4a2a"/>
-    <rect x="948" y="574" width="62" height="3.5" rx="1.75" fill="#cdd6f4"/>
-    <rect x="948" y="585" width="54" height="3.5" rx="1.75" fill="#a6adc8"/>
-  <text x="1052" y="562" font-size="15" font-weight="600" fill="#e8eaed">Catppuccin</text>
-  <text x="1052" y="582" font-size="12.5" fill="#bac1cb">Soft pastels on a deep blue-grey.</text>
-  <text x="1052" y="598" font-size="11" fill="#7d8590">Based on Catppuccin</text>
+    <rect x="904" y="542" width="132" height="56" rx="8" fill="#191512" stroke="#00000033"/>
+    <rect x="904" y="542" width="36" height="56" rx="8" fill="#231e1a"/>
+    <rect x="932" y="542" width="8" height="56" fill="#231e1a"/>
+    <rect x="909" y="551" width="26" height="8" rx="4" fill="#45301c"/>
+    <circle cx="914" cy="555" r="2" fill="#f5a04c"/>
+    <rect x="911" y="566" width="20" height="3" rx="1.5" fill="#b8aa9b"/>
+    <rect x="911" y="574" width="16" height="3" rx="1.5" fill="#b8aa9b"/>
+    <rect x="948" y="551" width="46" height="5" rx="2.5" fill="#f5a04c"/>
+    <rect x="948" y="563" width="78" height="3.5" rx="1.75" fill="#ebe3d8"/>
+    <rect x="946" y="571" width="70" height="9" rx="2" fill="#5a4310"/>
+    <rect x="948" y="574" width="62" height="3.5" rx="1.75" fill="#ebe3d8"/>
+    <rect x="948" y="585" width="54" height="3.5" rx="1.75" fill="#b8aa9b"/>
+  <text x="1052" y="562" font-size="15" font-weight="600" fill="#e8eaed">Citrus</text>
+  <text x="1052" y="582" font-size="12.5" fill="#bac1cb">Warm paper with a fresh orange accent.</text>
   <!-- Terminal -->
   <rect x="400" y="612" width="488" height="68" rx="14" fill="#14181c" stroke="#39414d"/>
     <rect x="408" y="618" width="132" height="56" rx="8" fill="#100f0f" stroke="#00000033"/>

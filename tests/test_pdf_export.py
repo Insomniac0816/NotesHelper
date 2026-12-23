@@ -246,7 +246,7 @@ def test_paper_is_the_light_version_of_the_style() -> None:
     light = paper_tokens(StyleName.DEFAULT, AccentName.OWN)
     assert light.name == paper_tokens(StyleName.DEFAULT, AccentName.OWN).name
     assert "light" in light.name.lower()
-    dark_text = paper_tokens(StyleName.CATPPUCCIN, AccentName.OWN)
+    dark_text = paper_tokens(StyleName.CITRUS, AccentName.OWN)
     assert "light" in dark_text.name.lower()
 
 

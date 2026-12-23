@@ -42,8 +42,8 @@ class StyleName(StrEnum):
     PAPERMINT = "papermint"
     SAKURA = "sakura"
     KANAGAWA = "kanagawa"
-    TOKYO_NIGHT = "tokyo_night"
-    CATPPUCCIN = "catppuccin"
+    GRIMOIRE = "grimoire"
+    CITRUS = "citrus"
     TERMINAL = "terminal"
     HIGH_CONTRAST = "high_contrast"
 
@@ -159,12 +159,8 @@ KANAGAWA: Final = Credit(
     "Kanagawa", "Wave and Lotus", "MIT", "Copyright (c) 2021 Tommaso Laurenzi",
     "https://github.com/rebelot/kanagawa.nvim",
 )  # fmt: skip
-TOKYO_NIGHT: Final = Credit(
-    "Tokyo Night", "Tokyo Night and Tokyo Night Light (the VS Code theme)", "MIT",
-    "Copyright (c) 2018-present Enkia", "https://github.com/tokyo-night/tokyo-night-vscode-theme",
-)  # fmt: skip
 CATPPUCCIN: Final = Credit(
-    "Catppuccin", "Mocha and Latte, and the named accents", "MIT",
+    "Catppuccin", "Mocha and Latte, for the named accents", "MIT",
     "Copyright (c) 2021 Catppuccin", "https://github.com/catppuccin/palette",
 )  # fmt: skip
 FLEXOKI: Final = Credit(
@@ -173,7 +169,7 @@ FLEXOKI: Final = Credit(
 )  # fmt: skip
 
 # Every scheme used, for Settings > About and the installer's notices.
-CREDITS: Final = (ROSE_PINE, KANAGAWA, TOKYO_NIGHT, CATPPUCCIN, FLEXOKI)
+CREDITS: Final = (ROSE_PINE, KANAGAWA, CATPPUCCIN, FLEXOKI)
 
 
 # Papermint (ours): paper and mint. Dark: deep green-grey with a mint accent; Light: mint
@@ -387,143 +383,145 @@ KANAGAWA_LIGHT: Final = ThemeTokens(
     scrim_opacity=0.35,
 )
 
-# Tokyo Night: the VS Code theme's Tokyo Night (dark) and Tokyo Night Light.
-TOKYO_NIGHT_DARK: Final = ThemeTokens(
-    name="tokyo_night-dark",
-    window_bg="#16161e",
-    surface="#1a1b26",  # editor background (Night)
-    surface_sunken="#16161e",
-    surface_raised="#24283b",  # editor background (Storm)
-    border="#414868",  # terminal black
-    toolbar_bg="#1f2335",
-    toolbar_border="#3b4a78",
-    text="#c0caf5",  # variables
-    text_muted="#9aa5ce",  # markdown text
-    accent="#7aa2f7",  # function names
-    on_accent="#16161e",
-    accent_soft="#283457",
-    danger="#f7768e",
-    match_bg="#4b3d1f",
-    match_current_bg="#e0af68",
-    on_match_current="#16161e",
-    changed_mark="#73daca",
-    note_white="#c0caf5",
-    note_blue="#7aa2f7",
-    note_green="#9ece6a",
-    note_yellow="#e0af68",
-    note_red="#f7768e",
-    highlight_yellow="#5a4a1f",
-    highlight_green="#2c5c2e",
-    highlight_blue="#1f4f7a",
-    highlight_pink="#5a2d4f",
-    highlight_orange="#633a22",
-    study_right="#2a5a3a",
-    study_wrong="#6a2a38",
+# Grimoire (ours, task 8.31): an old spellbook. Dark: burgundy leather and old gold; Light:
+# aged parchment with an oxblood accent, which stays darker than the danger red.
+GRIMOIRE_DARK: Final = ThemeTokens(
+    name="grimoire-dark",
+    window_bg="#210c12",
+    surface="#33131b",
+    surface_sunken="#260e14",
+    surface_raised="#481e28",
+    border="#6f3a43",
+    toolbar_bg="#402016",
+    toolbar_border="#80623a",
+    text="#eee2c8",
+    text_muted="#c9b299",
+    accent="#dcc36e",
+    on_accent="#1a0f11",
+    accent_soft="#5a2f22",
+    danger="#f27d72",
+    match_bg="#5a4410",
+    match_current_bg="#f0c550",
+    on_match_current="#1a0f11",
+    changed_mark="#8fb573",
+    note_white="#eee2c8",
+    note_blue="#8fb4d6",
+    note_green="#9dbb74",
+    note_yellow="#e3bd5c",
+    note_red="#f27d72",
+    highlight_yellow="#6a5600",
+    highlight_green="#2f6038",
+    highlight_blue="#214f78",
+    highlight_pink="#78285e",
+    highlight_orange="#8a3f08",
+    study_right="#2f5a35",
+    study_wrong="#7a2620",
     scrim="#000000",
     scrim_opacity=0.5,
 )
-TOKYO_NIGHT_LIGHT: Final = ThemeTokens(
-    name="tokyo_night-light",
-    window_bg="#d8d9e0",
-    surface="#e6e7ed",  # editor background
-    surface_sunken="#dfe0e7",
-    surface_raised="#cfd1da",
-    border="#b8bbc8",
-    toolbar_bg="#dbe2f2",
-    toolbar_border="#9aaedb",
-    text="#343b58",  # editor foreground
-    text_muted="#4f5468",  # between markdown text and comments
-    accent="#2959aa",  # function names
-    on_accent="#ffffff",
-    accent_soft="#c9d3ea",
-    danger="#8c4351",
-    match_bg="#f2e3b8",
-    match_current_bg="#e0af68",
-    on_match_current="#343b58",
-    changed_mark="#33635c",
-    note_white="#343b58",
-    note_blue="#2959aa",
-    note_green="#385f0d",
-    note_yellow="#7a5010",  # 8f5e15, deepened
-    note_red="#8c4351",
-    highlight_yellow="#f2dc8f",
-    highlight_green="#c4e0b0",
-    highlight_blue="#98bdf0",
-    highlight_pink="#eeaacb",
-    highlight_orange="#f5cfa8",
-    study_right="#b9e0c4",
-    study_wrong="#f0c0c4",
-    scrim="#16161e",
+GRIMOIRE_LIGHT: Final = ThemeTokens(
+    name="grimoire-light",
+    window_bg="#dcc7a0",
+    surface="#f1e4c9",
+    surface_sunken="#e8d8b8",
+    surface_raised="#d3bc92",
+    border="#b59a6c",
+    toolbar_bg="#ecd3b4",
+    toolbar_border="#b07a5a",
+    text="#33211a",
+    text_muted="#57422f",
+    accent="#7d1f24",
+    on_accent="#fbf3e0",
+    accent_soft="#e6c4ac",
+    danger="#a81c14",
+    match_bg="#f2d27a",
+    match_current_bg="#d99a1c",
+    on_match_current="#24150f",
+    changed_mark="#5f7a32",
+    note_white="#443026",
+    note_blue="#264f7d",
+    note_green="#40591a",
+    note_yellow="#6b4a00",
+    note_red="#a01c18",
+    highlight_yellow="#f7d850",
+    highlight_green="#b4cf8c",
+    highlight_blue="#a0c4dc",
+    highlight_pink="#eba0c0",
+    highlight_orange="#f7a858",
+    study_right="#b4cf8c",
+    study_wrong="#eba898",
+    scrim="#100f0f",
     scrim_opacity=0.35,
 )
 
-# Catppuccin: Mocha (dark) and Latte (light).
-CATPPUCCIN_DARK: Final = ThemeTokens(
-    name="catppuccin-dark",
-    window_bg="#11111b",  # crust
-    surface="#1e1e2e",  # base
-    surface_sunken="#181825",  # mantle
-    surface_raised="#313244",  # surface0
-    border="#45475a",  # surface1
-    toolbar_bg="#24243a",
-    toolbar_border="#585b70",  # surface2
-    text="#cdd6f4",  # text
-    text_muted="#a6adc8",  # subtext0
-    accent="#cba6f7",  # mauve
-    on_accent="#11111b",
-    accent_soft="#3a3150",
-    danger="#f38ba8",  # red
-    match_bg="#4f4530",
-    match_current_bg="#f9e2af",  # yellow
-    on_match_current="#11111b",
-    changed_mark="#94e2d5",  # teal
-    note_white="#cdd6f4",
-    note_blue="#89b4fa",
-    note_green="#a6e3a1",
-    note_yellow="#f9e2af",
-    note_red="#f38ba8",
-    highlight_yellow="#5a4f2a",
-    highlight_green="#2f5a36",
-    highlight_blue="#26466e",
-    highlight_pink="#70305f",
-    highlight_orange="#66402a",
-    study_right="#2f5a3a",
-    study_wrong="#6a2f3e",
+# Citrus (ours, task 8.31): nearly neutral warm pages with an orange accent. Light's orange
+# is a burnt one, as a bright orange does not read as text on a light page.
+CITRUS_DARK: Final = ThemeTokens(
+    name="citrus-dark",
+    window_bg="#191512",
+    surface="#231e1a",
+    surface_sunken="#191512",
+    surface_raised="#332b25",
+    border="#51453a",
+    toolbar_bg="#33241a",
+    toolbar_border="#80562f",
+    text="#ebe3d8",
+    text_muted="#b8aa9b",
+    accent="#f5a04c",
+    on_accent="#191512",
+    accent_soft="#45301c",
+    danger="#f08070",
+    match_bg="#5a4310",
+    match_current_bg="#f2c14e",
+    on_match_current="#191512",
+    changed_mark="#a9b665",
+    note_white="#ebe3d8",
+    note_blue="#8ab8d0",
+    note_green="#a9b665",
+    note_yellow="#e6bd5a",
+    note_red="#f08070",
+    highlight_yellow="#665200",
+    highlight_green="#35602f",
+    highlight_blue="#1f5070",
+    highlight_pink="#702c55",
+    highlight_orange="#803c08",
+    study_right="#35582f",
+    study_wrong="#702a22",
     scrim="#000000",
     scrim_opacity=0.5,
 )
-CATPPUCCIN_LIGHT: Final = ThemeTokens(
-    name="catppuccin-light",
-    window_bg="#dce0e8",  # crust
-    surface="#eff1f5",  # base
-    surface_sunken="#e6e9ef",  # mantle
-    surface_raised="#ccd0da",  # surface0
-    border="#bcc0cc",  # surface1
-    toolbar_bg="#e4e0f2",
-    toolbar_border="#b8a6e6",
-    text="#3c3f58",  # text, darkened to read on crust
-    text_muted="#4f5268",  # subtext1, darkened
-    accent="#8839ef",  # mauve
+CITRUS_LIGHT: Final = ThemeTokens(
+    name="citrus-light",
+    window_bg="#f5e7d6",
+    surface="#fdf8f1",
+    surface_sunken="#f8eee1",
+    surface_raised="#ecdbc6",
+    border="#d3bda2",
+    toolbar_bg="#fbe6cf",
+    toolbar_border="#e0a56c",
+    text="#3a2d24",
+    text_muted="#5f5045",
+    accent="#a84800",
     on_accent="#ffffff",
-    accent_soft="#efe7fb",
-    danger="#d20f39",  # red
-    match_bg="#f7e3b5",
-    match_current_bg="#df8e1d",  # yellow
-    on_match_current="#1e1e2e",
-    changed_mark="#179299",  # teal
-    note_white="#4c4f69",
-    note_blue="#1a56d6",  # blue, deepened
-    note_green="#286e1a",  # green, deepened
-    note_yellow="#8a5a00",  # yellow, deepened
-    note_red="#c00d34",  # red, deepened
-    highlight_yellow="#f9dc98",
-    highlight_green="#c5e8bd",
-    highlight_blue="#a8c8fa",
-    highlight_pink="#f5a8dc",
-    highlight_orange="#fbd2b5",
-    study_right="#c5e8bd",
-    study_wrong="#f5c2c7",
-    scrim="#11111b",
+    accent_soft="#fbe5cf",
+    danger="#a82a20",
+    match_bg="#f7dc8c",
+    match_current_bg="#e0982a",
+    on_match_current="#2a1a10",
+    changed_mark="#6f7d2a",
+    note_white="#4a3527",
+    note_blue="#2a5c80",
+    note_green="#4d6218",
+    note_yellow="#7a5600",
+    note_red="#a82a20",
+    highlight_yellow="#f8dc68",
+    highlight_green="#c5dc9c",
+    highlight_blue="#a9cfe4",
+    highlight_pink="#f0a0c0",
+    highlight_orange="#ffb870",
+    study_right="#c5dc9c",
+    study_wrong="#f3bcae",
+    scrim="#100f0f",
     scrim_opacity=0.35,
 )
 
@@ -693,14 +691,14 @@ STYLES: Final[dict[StyleName, Style]] = {
             TrueBlack("#0b0b10", "#0f0f15", "#1f1f28", "#2e2e3c"), KANAGAWA,
         ),
         Style(
-            StyleName.TOKYO_NIGHT, "Tokyo Night", "Deep navy with bright city blues.",
-            TOKYO_NIGHT_LIGHT, TOKYO_NIGHT_DARK, "Blue", "Blue",
-            TrueBlack("#0b0b11", "#0e0f17", "#1a1b26", "#33395a"), TOKYO_NIGHT,
+            StyleName.GRIMOIRE, "Grimoire", "Parchment and gold. Try the Georgia font.",
+            GRIMOIRE_LIGHT, GRIMOIRE_DARK, "Oxblood", "Old gold",
+            TrueBlack("#100809", "#1a0a0e", "#33131b", "#5c2f38"),
         ),
         Style(
-            StyleName.CATPPUCCIN, "Catppuccin", "Soft pastels on a deep blue-grey.",
-            CATPPUCCIN_LIGHT, CATPPUCCIN_DARK, "Mauve", "Mauve",
-            TrueBlack("#0a0a12", "#0e0e17", "#1e1e2e", "#3a3c4e"), CATPPUCCIN,
+            StyleName.CITRUS, "Citrus", "Warm paper with a fresh orange accent.",
+            CITRUS_LIGHT, CITRUS_DARK, "Burnt orange", "Orange",
+            TrueBlack("#0e0906", "#130d09", "#231e1a", "#45342a"),
         ),
         Style(
             StyleName.TERMINAL, "Terminal", "Warm inky tones with a cyan accent, low glare.",

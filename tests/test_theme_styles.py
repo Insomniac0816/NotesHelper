@@ -100,7 +100,13 @@ def test_every_style_has_a_description_and_adopted_schemes_are_credited() -> Non
     for credit in CREDITS:
         assert credit.licence == "MIT" and credit.copyright.startswith("Copyright (c)")
     ours = {s.name for s in STYLES.values() if s.credit is None}
-    assert ours == {StyleName.DEFAULT, StyleName.PAPERMINT, StyleName.HIGH_CONTRAST}
+    assert ours == {
+        StyleName.DEFAULT,
+        StyleName.PAPERMINT,
+        StyleName.GRIMOIRE,
+        StyleName.CITRUS,
+        StyleName.HIGH_CONTRAST,
+    }
 
 
 def test_every_scheme_is_credited_in_the_installer_notices() -> None:

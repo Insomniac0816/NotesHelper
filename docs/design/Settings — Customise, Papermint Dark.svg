@@ -65,8 +65,8 @@
     <rect x="932" y="386" width="470" height="56" rx="12" fill="#17221e" stroke="#8ce0c0" stroke-width="2"/><text x="956" y="419" fill="#8ce0c0" font-weight="600">Papermint  ✓</text>
     <rect x="436" y="452" width="470" height="56" rx="12" fill="#17221e" stroke="#2f4139"/><text x="460" y="485">Sakura</text>
     <rect x="932" y="452" width="470" height="56" rx="12" fill="#17221e" stroke="#2f4139"/><text x="956" y="485">Kanagawa</text>
-    <rect x="436" y="518" width="470" height="56" rx="12" fill="#17221e" stroke="#2f4139"/><text x="460" y="551">Tokyo Night</text>
-    <rect x="932" y="518" width="470" height="56" rx="12" fill="#17221e" stroke="#2f4139"/><text x="956" y="551">Catppuccin</text>
+    <rect x="436" y="518" width="470" height="56" rx="12" fill="#17221e" stroke="#2f4139"/><text x="460" y="551">Grimoire</text>
+    <rect x="932" y="518" width="470" height="56" rx="12" fill="#17221e" stroke="#2f4139"/><text x="956" y="551">Citrus</text>
     <rect x="436" y="584" width="470" height="56" rx="12" fill="#17221e" stroke="#2f4139"/><text x="460" y="617">Terminal</text>
     <rect x="932" y="584" width="470" height="56" rx="12" fill="#17221e" stroke="#2f4139"/><text x="956" y="617">High contrast</text>
   </g>
