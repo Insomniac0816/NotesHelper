@@ -9,13 +9,18 @@ An icon set with ``set_icon()`` remembers its name and colour token, so it follo
 theme by itself. ``tokens_for()`` turns the Theme setting into tokens; "system" follows the
 operating system's light or dark mode. Task 7.6 adds the style, its accent and True black,
 which pick the tokens within the light or dark version.
+
+A switch styles what is on screen first and the rest while the app is idle (task 8.33):
+see ``theme_container()``.
 """
 
 from __future__ import annotations
 
+from collections.abc import Iterator
+from functools import lru_cache
 from typing import Final
 
-from PySide6.QtCore import QObject, Qt, Signal
+from PySide6.QtCore import QChildEvent, QEvent, QObject, QPoint, QRect, Qt, QTimer, Signal, Slot
 from PySide6.QtGui import QAction, QColor, QGuiApplication, QIcon, QPalette
 from PySide6.QtWidgets import (
     QAbstractButton,
@@ -24,6 +29,7 @@ from PySide6.QtWidgets import (
     QToolTip,
     QWidget,
 )
+from shiboken6 import isValid
 
 from notes_helper.core.theme_styles import AccentName, StyleName, resolve
 from notes_helper.ui.icons import icon
@@ -94,6 +100,8 @@ QToolTip {
 }
 """
 THEMED_PROPERTY: Final = "themedSheet"  # set on a window whose sheet apply_theme gave it
+CONTAINER_PROPERTY: Final = "themeContainer"  # see theme_container()
+GLASS_PROPERTY: Final = "wallpaper"  # True on a screen with a wallpaper behind it
 # Set on the application once it has the Fusion style; ``style().name()`` cannot tell, as a
 # style sheet wraps the style.
 FUSION_PROPERTY: Final = "fusionStyle"
@@ -123,13 +131,16 @@ def apply_theme(app: QApplication, tokens: ThemeTokens = DARK) -> None:
         if app.styleSheet() != sheet:
             app.setStyleSheet(sheet)
         for window in windows:  # they inherit it now
-            if window.property(THEMED_PROPERTY):
-                window.setStyleSheet("")
-                window.setProperty(THEMED_PROPERTY, False)
+            for widget in (window, *theme_parts(window)):
+                if widget.property(GLASS_PROPERTY):
+                    _put_sheet(widget, _sheet_for(widget))
+                elif widget.property(THEMED_PROPERTY):
+                    widget.setStyleSheet("")
+                    widget.setProperty(THEMED_PROPERTY, False)
     else:
-        sheet = build_qss(tokens)
         for window in windows:
-            _put_sheet(window, sheet)
+            if window.parentWidget() is None:
+                _restyler().restyle(window)
     refresh_icons()
     if changed:
         theme_signal().changed.emit()
@@ -144,22 +155,219 @@ def style_window(window: QWidget) -> None:
     app = QApplication.instance()
     if not isinstance(app, QApplication) or not app.styleSheet():
         return
-    if app.styleSheet() != app_sheet(current_tokens()):
+    if window.parentWidget() is None and app.styleSheet() != app_sheet(current_tokens()):
         _put_sheet(window, build_qss(current_tokens()))
 
 
-def _put_sheet(window: QWidget, sheet: str) -> None:
-    """Put the theme's ``sheet`` on ``window``, a widget without a parent; its children,
-    menus and pop-ups with it as parent take it from there. A window with a style sheet of
-    its own is left as it is."""
-    if window.parentWidget() is not None:
+def _put_sheet(widget: QWidget, sheet: str) -> None:
+    """Put the theme's ``sheet`` on ``widget``, a window or a part of one (see
+    ``theme_container``); its children, menus and pop-ups with it as parent take it from
+    there. A widget with a style sheet of its own is left as it is."""
+    old = widget.styleSheet()
+    if old == sheet or (old and not widget.property(THEMED_PROPERTY)):
         return
-    themed = bool(window.property(THEMED_PROPERTY))
-    if window.styleSheet() and not themed:
+    widget.setProperty(THEMED_PROPERTY, True)
+    widget.setStyleSheet(sheet)
+
+
+# Styling what is on screen first (task 8.33). Qt styles a widget's whole tree again when
+# its sheet changes, and the window's is about 2,400 widgets, most of them in Settings
+# and out of view: over half a second with the app frozen. So the window's big containers
+# are marked with ``theme_container()``. They are see-through and look the same in every
+# theme (the window paints the colour behind them), so they never need the new sheet:
+# it goes on each part inside them instead, the parts on screen at once and the others
+# one by one while the app is idle, or as soon as they come into view.
+
+
+def theme_container(*widgets: QWidget) -> None:
+    """Mark widgets that only hold others. Each child that is not a container itself is
+    a part, styled on its own, one added later too. A container must sit in another, up
+    to the window, and draw nothing of its own; the window paints ``window_bg``."""
+    for widget in widgets:
+        widget.setProperty(CONTAINER_PROPERTY, True)
+        widget.setAutoFillBackground(False)
+        widget.installEventFilter(_restyler())
+
+
+def theme_parts(widget: QWidget) -> Iterator[QWidget]:
+    """The parts under the container ``widget``; none if it is not one."""
+    if not widget.property(CONTAINER_PROPERTY):
         return
-    if window.styleSheet() != sheet:
-        window.setStyleSheet(sheet)
-        window.setProperty(THEMED_PROPERTY, True)
+    for child in widget.children():
+        if isinstance(child, QWidget):
+            if child.property(CONTAINER_PROPERTY):
+                yield from theme_parts(child)
+            else:
+                yield child
+
+
+def is_theme_part(widget: QWidget) -> bool:
+    parent = widget.parentWidget()
+    return parent is not None and bool(parent.property(CONTAINER_PROPERTY))
+
+
+def set_glass(widget: QWidget, on: bool) -> None:
+    """Style ``widget``, a screen, for a wallpaper behind it, or as usual again."""
+    widget.setProperty(GLASS_PROPERTY, on)
+    if on:
+        _put_sheet(widget, _sheet_for(widget))
+    elif widget.property(THEMED_PROPERTY):
+        sheet = _sheet_for(widget)
+        if _sheet_above(widget) == sheet:
+            widget.setStyleSheet("")
+            widget.setProperty(THEMED_PROPERTY, False)
+        else:
+            _put_sheet(widget, sheet)
+
+
+def finish_restyle() -> None:
+    """Style the parts still waiting for the theme, now."""
+    _restyler().finish()
+
+
+@lru_cache(maxsize=4)
+def _sheet(tokens: ThemeTokens, glass: bool) -> str:
+    """The theme's sheet, built once for all the parts of a switch."""
+    return build_qss(tokens, glass=glass)
+
+
+def hold_restyle(on: bool) -> None:
+    """While ``on``, the parts out of view wait, so they do not hold up an animation."""
+    _restyler().hold(on)
+
+
+def _sheet_for(widget: QWidget) -> str:
+    return _sheet(current_tokens(), bool(widget.property(GLASS_PROPERTY)))
+
+
+def _sheet_above(widget: QWidget) -> str:
+    """The theme's sheet ``widget`` takes from its parents or else the application."""
+    above = widget.parentWidget()
+    while above is not None:
+        if above.property(THEMED_PROPERTY):
+            return above.styleSheet()
+        above = above.parentWidget()
+    app = QApplication.instance()
+    return app.styleSheet().removesuffix(TOOLTIP_RULE) if isinstance(app, QApplication) else ""
+
+
+def _is_styled(widget: QWidget) -> bool:
+    """Whether ``widget`` shows the current theme already."""
+    sheet = widget.styleSheet() if widget.property(THEMED_PROPERTY) else _sheet_above(widget)
+    return sheet == _sheet_for(widget)
+
+
+def _on_screen(widget: QWidget) -> bool:
+    """Whether any of ``widget`` is inside every parent, so not scrolled out of view."""
+    if not widget.isVisible():
+        return False
+    area = widget.rect()
+    here = widget
+    while not here.isWindow():
+        parent = here.parentWidget()
+        if parent is None:
+            break
+        area = area.translated(here.pos()).intersected(QRect(QPoint(0, 0), parent.size()))
+        if area.isEmpty():
+            return False
+        here = parent
+    return True
+
+
+class _Restyler(QObject):
+    """Gives the parts of a window the theme's sheet: see ``theme_container``."""
+
+    def __init__(self, parent: QObject) -> None:
+        super().__init__(parent)
+        self._waiting: list[QWidget] = []
+        self._held = False
+        self._timer = QTimer(self)
+        self._timer.setSingleShot(True)
+        self._timer.setInterval(0)  # when the event queue is empty
+        self._timer.timeout.connect(self._next)
+
+    def restyle(self, window: QWidget) -> None:
+        parts = list(theme_parts(window))
+        fresh = not any(part.property(THEMED_PROPERTY) for part in parts)
+        if not parts or (fresh and not window.isVisible()):  # not shown yet: all at once
+            _put_sheet(window, build_qss(current_tokens()))
+        for part in parts:
+            if _is_styled(part):
+                self._forget(part)
+            elif part not in self._waiting:
+                self._waiting.append(part)
+                part.installEventFilter(self)
+        if window.isVisible():
+            self._style_on_screen()
+        else:  # only its own parts: another window's may wait
+            for part in parts:
+                self._style(part)
+        if self._waiting:  # the rest of the open screen first, then the hidden ones
+            self._waiting.sort(key=lambda part: not (isValid(part) and part.isVisible()))
+            self._go_on()
+
+    def hold(self, on: bool) -> None:
+        self._held = on
+        self._go_on()
+
+    def _go_on(self) -> None:
+        if self._held:
+            self._timer.stop()
+        elif self._waiting:
+            self._timer.start()
+
+    def finish(self) -> None:
+        while self._waiting:
+            self._style(self._waiting[0])
+
+    def _forget(self, part: QWidget) -> None:
+        if part in self._waiting:
+            self._waiting.remove(part)
+            if isValid(part):
+                part.removeEventFilter(self)
+
+    def _style(self, part: QWidget) -> None:
+        self._forget(part)
+        if isValid(part) and not _is_styled(part):
+            _put_sheet(part, _sheet_for(part))
+
+    def _style_on_screen(self) -> None:
+        for part in list(self._waiting):
+            if not isValid(part) or _on_screen(part):
+                self._style(part)
+
+    @Slot()
+    def _next(self) -> None:
+        if self._waiting:
+            self._style(self._waiting[0])
+        self._go_on()
+
+    def eventFilter(self, watched: QObject, event: QEvent) -> bool:
+        kind = event.type()
+        if kind == QEvent.Type.ChildPolished:  # added to a container after a switch
+            child = event.child() if isinstance(event, QChildEvent) else None
+            if (
+                isinstance(child, QWidget)
+                and is_theme_part(child)
+                and _sheet_above(child)  # a theme was applied
+                and not _is_styled(child)
+            ):
+                self._style(child)
+        elif self._waiting and kind in (QEvent.Type.Show, QEvent.Type.Move, QEvent.Type.Resize):
+            self._style_on_screen()  # a screen opened, or the page scrolled
+        return False
+
+
+_the_restyler: _Restyler | None = None
+
+
+def _restyler() -> _Restyler:
+    global _the_restyler
+    if _the_restyler is None or not isValid(_the_restyler):
+        app = QApplication.instance()
+        assert app is not None
+        _the_restyler = _Restyler(app)
+    return _the_restyler
 
 
 def set_icon(target: QAbstractButton | QAction, name: str, token: str, size: int = 20) -> None:

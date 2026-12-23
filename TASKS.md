@@ -47,6 +47,7 @@ Git history.
 - [ ] 8.30 Edit bar: one row in every view.
 - [x] 8.31 Citrus and Grimoire styles.
 - [ ] 8.32 Import only from inside a notebook.
+- [x] 8.33 Faster style switch with an ink blot.
 - [ ] 8.18 v1.3 Settings, guide and changelog.
 - [ ] 8.19 Release 1.3.0.
 

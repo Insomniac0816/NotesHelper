@@ -7,7 +7,16 @@ from functools import partial
 from pathlib import Path
 
 from PySide6.QtCore import QPoint, Qt, QTimer, Signal, Slot
-from PySide6.QtGui import QCloseEvent, QDragEnterEvent, QDropEvent, QGuiApplication, QShowEvent
+from PySide6.QtGui import (
+    QCloseEvent,
+    QColor,
+    QDragEnterEvent,
+    QDropEvent,
+    QGuiApplication,
+    QPainter,
+    QPaintEvent,
+    QShowEvent,
+)
 from PySide6.QtWidgets import (
     QApplication,
     QHBoxLayout,
@@ -27,6 +36,7 @@ from notes_helper.ui.help.guide_notebook import editing_note_id, guide_id, reset
 from notes_helper.ui.help.menu import HelpMenu
 from notes_helper.ui.help.shortcuts_popup import ShortcutsPopup
 from notes_helper.ui.help.tips import REVIEW_TIP, offer_tip, tips_again_text
+from notes_helper.ui.ink import InkBlot
 from notes_helper.ui.library.import_screen import ImportScreen, files_from_mime
 from notes_helper.ui.library.import_worker import PendingImport, SaveFunction
 from notes_helper.ui.library.notebooks_screen import NotebooksScreen
@@ -50,8 +60,8 @@ from notes_helper.ui.settings.screen import (
 from notes_helper.ui.settings.store import AppSettings, Place, Theme
 from notes_helper.ui.settings.wallpaper import WallpaperGallery, WallpaperLayer
 from notes_helper.ui.side_rail import NOTEBOOKS, SETTINGS, WORKSHOP, SideRail
-from notes_helper.ui.theme import ThemeTokens
-from notes_helper.ui.themed import apply_theme, style_window
+from notes_helper.ui.theme import ThemeTokens, current_tokens
+from notes_helper.ui.themed import apply_theme, style_window, theme_container
 from notes_helper.ui.workshop.screen import WorkshopScreen
 
 # Settings that change which theme tokens are used (task 7.6 adds the last three).
@@ -193,6 +203,7 @@ class MainWindow(QMainWindow):
                 import_screen.open_requested.connect(self.open_notebook)
         elif notebooks_screen is None:
             self._stack.addWidget(QWidget())
+        theme_container(self, self._stack)
         style_window(self)  # the theme's sheet sits on the window, not the app (task 7.6)
 
     def _build_library(self, notebooks: NotebooksScreen) -> None:
@@ -281,6 +292,7 @@ class MainWindow(QMainWindow):
         for widget in (notebooks, page, workshop):
             self._stack.addWidget(widget)  # Settings is built when first opened
         central = QWidget()
+        theme_container(central)
         row = QHBoxLayout(central)
         row.setContentsMargins(0, 0, 0, 0)
         row.setSpacing(0)
@@ -396,6 +408,11 @@ class MainWindow(QMainWindow):
     def home_rotation(self) -> HomeRotation | None:
         return self._rotation
 
+    def paintEvent(self, event: QPaintEvent) -> None:
+        painter = QPainter(self)  # behind the theme containers, which are see-through
+        painter.fillRect(event.rect(), QColor(current_tokens().window_bg))
+        painter.end()
+
     # Settings
 
     def apply_app_settings(self) -> None:
@@ -423,6 +440,10 @@ class MainWindow(QMainWindow):
     @Slot(str)
     def _on_setting(self, key: str) -> None:
         if key in _THEME_KEYS:
+            page = self._settings_page
+            source = page.look_source if page is not None else None
+            if source is not None:
+                InkBlot.cover(self, source)  # the new look spreads from there (task 8.33)
             self._apply_theme_now()
         elif key in _CUSTOMISE_KEYS:
             self._theme_timer.start()

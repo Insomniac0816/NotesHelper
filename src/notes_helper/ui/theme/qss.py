@@ -18,6 +18,12 @@ QWidget {
 QMainWindow, QMainWindow > QWidget {
     background-color: $window_bg;
 }
+QWidget[themeContainer="true"] {
+    background-color: transparent;
+}
+QMainWindow[themeContainer="true"] {
+    background-color: $window_bg;
+}
 QToolTip {
     background-color: $surface_raised;
     color: $text;

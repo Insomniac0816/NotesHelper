@@ -28,7 +28,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Final
 
-from PySide6.QtCore import QEvent, QObject, QRectF, QSize, Qt
+from PySide6.QtCore import QEvent, QObject, QRectF, QSize, Qt, Slot
 from PySide6.QtGui import QColor, QPainter, QPaintEvent
 from PySide6.QtWidgets import QWidget
 
@@ -44,8 +44,8 @@ from notes_helper.ui.library.cover_gallery import (
     store_picture,
 )
 from notes_helper.ui.settings.store import Place, Wallpaper
-from notes_helper.ui.theme import ThemeTokens, build_qss, current_tokens
-from notes_helper.ui.themed import theme_signal
+from notes_helper.ui.theme import ThemeTokens, current_tokens
+from notes_helper.ui.themed import GLASS_PROPERTY, is_theme_part, set_glass, theme_signal
 
 MAX_SIDE: Final = 3840
 MAX_ANIMATED_BYTES: Final = 50 * 1024 * 1024
@@ -169,8 +169,8 @@ class WallpaperLayer(QObject):
         self._old: tuple[CoverArt, Wallpaper] | None = None  # fading out, over the new one
         self._old_opacity = 0.0
         widget.installEventFilter(self)
-        theme_signal().changed.connect(self._restyle)
-        widget.setProperty("wallpaper", False)
+        theme_signal().changed.connect(self._on_theme)
+        widget.setProperty(GLASS_PROPERTY, False)
 
     @property
     def art(self) -> CoverArt | None:
@@ -241,9 +241,12 @@ class WallpaperLayer(QObject):
         return True
 
     def _restyle(self) -> None:
-        glass = self._art is not None
-        self._widget.setStyleSheet(build_qss(current_tokens(), glass=True) if glass else "")
-        self._widget.setProperty("wallpaper", glass)
+        set_glass(self._widget, self._art is not None)
+
+    @Slot()
+    def _on_theme(self) -> None:
+        if self._art is not None and not is_theme_part(self._widget):
+            self._restyle()  # a part of the window gets its sheet from the switch itself
 
     def eventFilter(self, watched: QObject, event: QEvent) -> bool:
         if watched is self._widget and event.type() == QEvent.Type.Paint and self._art:

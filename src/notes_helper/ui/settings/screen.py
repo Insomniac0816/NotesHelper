@@ -55,9 +55,12 @@ from typing import Final
 
 from PySide6.QtCore import QEvent, QPoint, QSize, Qt, QUrl, Signal, Slot
 from PySide6.QtGui import (
+    QColor,
     QDesktopServices,
     QKeyEvent,
     QKeySequence,
+    QPainter,
+    QPaintEvent,
     QShowEvent,
     QTextDocumentFragment,
 )
@@ -158,7 +161,13 @@ from notes_helper.ui.settings.wallpaper import (
 )
 from notes_helper.ui.shortcuts import SHORTCUTS, Group, shown_forms
 from notes_helper.ui.theme import current_tokens
-from notes_helper.ui.themed import is_light, search_field_icons, set_icon, theme_signal
+from notes_helper.ui.themed import (
+    is_light,
+    search_field_icons,
+    set_icon,
+    theme_container,
+    theme_signal,
+)
 
 APP_NAME: Final = "Notes Helper"
 # Where leaving Settings goes (task 5.11), on the close button and the rail's Settings icon.
@@ -444,6 +453,7 @@ class SettingsScreen(QWidget):
         self.notemate_pack_popup: ConfirmPopup | None = None  # the last pack question
         self.notemate_pack_report: MessagePopup | None = None  # what the last pack added
         self._notemate_rows: list[SettingRow] = []  # greyed out with no notemate
+        self.look_source: QWidget | None = None  # the button being picked (task 8.33)
         self._refreshers: list[Callable[[], None]] = []
         self._combo_refreshers: dict[str, Callable[[], None]] = {}
         self._rows: list[SettingRow] = []
@@ -549,6 +559,7 @@ class SettingsScreen(QWidget):
         self.page_scroll.setFrameShape(QFrame.Shape.NoFrame)
         self.page_scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
         self.page_scroll.setWidget(content)
+        theme_container(self, self.page_scroll, self.page_scroll.viewport(), content)
         self.page_scroll.verticalScrollBar().valueChanged.connect(self._on_page_scrolled)
 
         self._columns = QHBoxLayout()  # the section list joins when every category is built
@@ -588,6 +599,7 @@ class SettingsScreen(QWidget):
         _key, group_name, _icon, name = CATEGORIES[index]
         block = QWidget()
         block.setObjectName("settingsCategory")
+        theme_container(block)
         layout = QVBoxLayout(block)
         layout.setContentsMargins(0, 0, 0, 0)
         layout.setSpacing(24)
@@ -790,12 +802,22 @@ class SettingsScreen(QWidget):
         self.controls[setting.key] = switch
         return switch
 
+    def _set_from[T](self, source: QWidget, setting: Setting[T], value: T) -> None:
+        """Set what the student picked with ``source``: a new look spreads from it."""
+        self.look_source = source
+        try:
+            self._prefs.set(setting, value)
+        finally:
+            self.look_source = None
+
     def _segmented[E: StrEnum](
         self, setting: Setting[E], options: Sequence[tuple[E, str]], name: str
     ) -> SegmentedControl:
         control = SegmentedControl([(v.value, label) for v, label in options], name)
         kind = type(setting.default)
-        control.changed.connect(lambda value: self._prefs.set(setting, kind(value)))
+        control.changed.connect(
+            lambda value: self._set_from(control.button(value), setting, kind(value))
+        )
         self._refreshers.append(lambda: control.set_value(self._prefs.get(setting).value))
         self.controls[setting.key] = control
         return control
@@ -898,8 +920,10 @@ class SettingsScreen(QWidget):
         """Task 7.6: Style, Accent and True black, under Theme."""
         self.style_picker = StylePicker()
         self.style_picker.picked.connect(
-            lambda value: self._prefs.set(
-                store.STYLE, store.STYLE.parse(value) or StyleName.DEFAULT
+            lambda value: self._set_from(
+                self.style_picker.tiles[value],
+                store.STYLE,
+                store.STYLE.parse(value) or StyleName.DEFAULT,
             )
         )
         self.style_picker.import_requested.connect(self.import_theme)
@@ -926,7 +950,9 @@ class SettingsScreen(QWidget):
         self._refreshers.append(self._show_customise)
         self.accent_picker = AccentPicker()
         self.accent_picker.picked.connect(
-            lambda value: self._prefs.set(store.ACCENT, AccentName(value))
+            lambda value: self._set_from(
+                self.accent_picker.swatches[AccentName(value)], store.ACCENT, AccentName(value)
+            )
         )
         self.accent_row = self._row(theme, "sparkle", "Accent", ACCENT_TEXT, self.accent_picker)
         self.accent_row.add_details(name_panel(self.accent_picker.name_label))
@@ -2597,6 +2623,11 @@ class SettingsScreen(QWidget):
         if self.matches:  # the highlight colours are the theme's
             self._unmark()
             self._mark()
+
+    def paintEvent(self, event: QPaintEvent) -> None:
+        painter = QPainter(self)  # a theme container: its sheet paints no background
+        painter.fillRect(event.rect(), QColor(current_tokens().window_bg))
+        painter.end()
 
     def showEvent(self, event: QShowEvent) -> None:
         self.finish_building()
