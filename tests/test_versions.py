@@ -140,7 +140,7 @@ def test_restore_adds_a_version_and_loses_none(repo: Repository) -> None:
     assert versions[0].id == restored.id and len(versions) == 3
 
     # The restore itself is undone by restoring the version before it.
-    repo.restore_version(versions[1].id)
+    repo.restore_version(versions[1].id, now=NOW)
     assert _contents(_tree(repo, note_id)) == ["Waves"]
     assert repo.get_note(note_id).title == "Changed"  # type: ignore[union-attr]
     assert len(repo.list_versions(note_id)) == 4
