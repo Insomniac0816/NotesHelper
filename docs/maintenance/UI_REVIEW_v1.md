@@ -36,7 +36,7 @@ P3 optional.
 |---|---|---|---|---|
 | 1 | P1 | Notes cannot be searched together, and Ctrl+F does nothing | Home says "No notebooks match" for a word the database finds 160 times. `Repository.search` is written and tested, but no screen calls it | 8.23 |
 | 2 | P1 | An import ends on a blank import form, not on the new note | `MainWindow._on_saved` shows the import screen, which has no "Open note" button | 8.24 |
-| 3 | P1 | Leaving a review throws restored items away without asking | Restored 5 items, pressed Back: all lost, no question (`ReviewScreen.go_back`) | 8.25 |
+| 3 | P1 | Leaving a review throws restored items away without asking | Restored 5 items, pressed Back: all lost, no question (`ReviewScreen.go_back`) | Dropped (was 8.25) |
 | 4 | P2 | The left-out list is too long to read | Fixture B gives 714 rows, about 90 screens of scrolling | 8.26 |
 | 5 | P2 | The reader header is overloaded | 12 buttons, 11 of them icons with no label. The brightest, "+", adds a note, even while rows are being edited | 8.27 |
 | 6 | P1 | Headers overlap in narrow windows | Reader below about 1130 px (1200 in edit mode), Home below about 1020 px. The app allows 960 | 8.27 (reader), 8.28 (Home) |
@@ -81,13 +81,11 @@ After Save note, the new note opens.
   came for. After several PDFs, the summary stays, with an "Open notebook" button.
 - **Cost:** small.
 
-### 8.25 Ask before leaving a changed review
+### 8.25 Ask before leaving a changed review (dropped)
 
-Back and Skip ask first, but only when the student has restored or removed something.
-
-- **Decide:** whether closing the window during a changed review asks too. **Yes**: it loses the
-  same work.
-- **Cost:** small. `test_back_throws_the_draft_away` checks today's behaviour, so it changes.
+Dropped by the user on 2026-12-23. Few students go through the left-out list in detail, and the
+crop tool (8.2) can bring back visible text and pictures from the original PDF. Instead, 8.18 adds a
+setting to skip the review, with a message on saving that says how many items were left out.
 
 ### 8.26 to 8.28
 
