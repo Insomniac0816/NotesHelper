@@ -38,7 +38,7 @@ Git history.
 - [x] 8.21 Notemate states and idle variants.
 - [x] 8.22 Notemate reactions.
 - [x] 8.23 Search all notes.
-- [ ] 8.24 Import ends on the new note.
+- [x] 8.24 Import ends on the new note.
 - [ ] 8.25 Ask before leaving a changed review.
 - [ ] 8.26 Group left-out items by reason.
 - [ ] 8.27 Reader header: fewer buttons, fits narrow windows.

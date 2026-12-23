@@ -98,8 +98,9 @@ class MainWindow(QMainWindow):
     notebook chosen. Without one it shows only the import screen, when given one.
 
     Each PDF read goes to a review screen; a batch of them (task 7.11) to one review after
-    another. PDFs dropped anywhere on the window go to the import screen, unless a review
-    or a pop-up is open.
+    another. Saving the review of one PDF opens its note; a batch ends on the import
+    screen's summary, with "Open notebook" (task 8.24). PDFs dropped anywhere on
+    the window go to the import screen, unless a review or a pop-up is open.
 
     Settings (task 5.2) live in ``prefs``; the window applies the app-wide ones as they
     change (theme, Play animated pictures, Interface motion, the two wallpapers) and the
@@ -189,6 +190,7 @@ class MainWindow(QMainWindow):
                 import_screen.set_back_visible(True)
                 import_screen.back_requested.connect(self._leave_import)
                 import_screen.imported.connect(self._on_imported)
+                import_screen.open_requested.connect(self.open_notebook)
         elif notebooks_screen is None:
             self._stack.addWidget(QWidget())
         style_window(self)  # the theme's sheet sits on the window, not the app (task 7.6)
@@ -843,12 +845,23 @@ class MainWindow(QMainWindow):
 
     @Slot(object)
     def _on_imported(self, outcome: ImportOutcome) -> None:
+        """A review was saved: open its note (task 8.24). In a batch the reader only has it
+        ready behind the next review or the summary, for the import screen's Back."""
         if self._notebooks is not None:
             self._notebooks.reload()
-        page = self._reader
-        if page is not None:
-            page.show_notebook(outcome.note.notebook_id, outcome.note.id)
+        page, screen, note = self._reader, self._import_screen, outcome.note
+        if page is None or screen is None:
+            return
+        # A deleted note's id can be used again: the new note takes over none of its places.
+        if page.note_id == note.id:
+            page.close_notebook()
+        page.state.forget_note(note.id)
+        if screen.is_reviewing_batch():
+            page.show_notebook(note.notebook_id, note.id)
             self._return_to = page
+        else:
+            screen.clear_status()  # the note says it: nothing old to read at the next import
+            self.open_notebook(note.notebook_id, note.id)
 
     # Help (task 5.3)
 

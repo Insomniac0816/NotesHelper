@@ -392,7 +392,7 @@ def test_import_opens_the_review_and_back_returns_with_nothing_saved(
     assert files_in(library.folder) == []
 
 
-def test_save_note_returns_to_the_import_screen_with_the_outcome(
+def test_with_no_reader_save_note_returns_to_the_import_screen(
     qtbot: QtBot, window: MainWindow, library: Library, pdf: Path
 ) -> None:
     review = _open_review(qtbot, window, pdf)

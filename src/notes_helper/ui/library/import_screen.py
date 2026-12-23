@@ -5,7 +5,8 @@ Reading ends in a draft for the review screen (``drafted``); nothing is saved he
 Several PDFs (task 7.11) make a batch: one notebook for all of them, read one after another
 in natural order of their names ("Lecture 2" before "Lecture 10"), each draft then reviewed
 in turn ("File 2 of 5"). A file that cannot be read does not stop the others; it is listed
-with its reason when the batch ends. Cancel while reading stops the batch and keeps nothing.
+with its reason when the batch ends, and "Open notebook" (task 8.24) opens the first note
+saved. Cancel while reading stops the batch and keeps nothing.
 
 With ``AppSettings`` (task 5.2) the import follows the cleanup toggles (an item type that is
 off stays in the note, still listed for review) and ``choose_default_notebook()`` picks the
@@ -18,7 +19,7 @@ from collections.abc import Iterable, Sequence
 from pathlib import Path
 from typing import Final
 
-from PySide6.QtCore import QMimeData, QSize, Signal, Slot
+from PySide6.QtCore import QMimeData, QSize, Qt, Signal, Slot
 from PySide6.QtWidgets import (
     QComboBox,
     QFileDialog,
@@ -180,12 +181,14 @@ class ImportScreen(QWidget):
 
     In a batch (several PDFs) every file is read first, then each draft goes to ``drafted``
     in turn: ``show_saved()`` or ``show_not_saved()`` hands on the next one, and after the
-    last the status sums the batch up. A new notebook is made by the first note saved, and
+    last the status sums the batch up, with "Open notebook" under it if a note was saved
+    (``open_requested``). A new notebook is made by the first note saved, and
     the rest go into it.
     """
 
     drafted = Signal(object)  # PendingImport, once the PDF is read
     imported = Signal(object)  # ImportOutcome, once the reviewed note is saved
+    open_requested = Signal(int, int)  # notebook id, note id: "Open notebook" after a batch
     back_requested = Signal()  # the Back button, shown only with set_back_visible()
 
     def __init__(
@@ -303,6 +306,13 @@ class ImportScreen(QWidget):
         self.status_label = QLabel()
         self.status_label.setObjectName("importStatus")
         self.status_label.setWordWrap(True)
+        self.open_button = QPushButton("Open notebook")
+        self.open_button.setToolTip("Open the first note imported")
+        self.open_button.clicked.connect(self._open_first_saved)
+        self.open_button.hide()
+        open_row = QHBoxLayout()
+        open_row.addWidget(self.open_button)
+        open_row.addStretch()
 
         card = QFrame()
         card.setProperty("role", "card")
@@ -317,6 +327,7 @@ class ImportScreen(QWidget):
         body.addLayout(action_row)
         body.addLayout(progress_layout)
         body.addWidget(self.status_label)
+        body.addLayout(open_row)
 
         self.back_button = QToolButton()
         self.back_button.setProperty("role", "iconRound")
@@ -391,6 +402,9 @@ class ImportScreen(QWidget):
         self.refresh_notebooks(select_id=outcome.note.notebook_id)
         self._set_status(outcome_text(outcome), error=False)
         self.imported.emit(outcome)
+
+    def clear_status(self) -> None:
+        self._set_status("", error=False)
 
     def show_not_saved(self) -> None:
         """The student left the review without saving. The file and notebook stay chosen.
@@ -605,6 +619,15 @@ class ImportScreen(QWidget):
             self.refresh_notebooks()
         self._set_status(text, error=not saved)
         self._update_controls()
+        if saved:
+            self.open_button.show()
+            self.open_button.setFocus(Qt.FocusReason.OtherFocusReason)
+
+    @Slot()
+    def _open_first_saved(self) -> None:
+        if self._saved:
+            note = self._saved[0].note
+            self.open_requested.emit(note.notebook_id, note.id)
 
     def _discard_drafts(self) -> None:
         drafts, self._drafts = self._drafts, []
@@ -645,6 +668,7 @@ class ImportScreen(QWidget):
             widget.setVisible(visible and self._batch)
 
     def _set_status(self, text: str, *, error: bool) -> None:
+        self.open_button.hide()  # it belongs to a batch's summary, shown after this
         self.status_label.setText(text)
         self.status_label.setProperty("role", "error" if error else "")
         self.status_label.style().unpolish(self.status_label)

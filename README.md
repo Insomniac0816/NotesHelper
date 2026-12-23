@@ -120,8 +120,9 @@ Getting started**. Try anything in it; it starts again clean each time you open 
 3. **Review it.** The review screen shows the new tree, the original page and the list of
    what the import left out (watermarks, headers, page numbers, the contents page). Click an
    item to see it on the page; **Restore** puts it back into the note. Choose **Save note**
-   (Ctrl+S) to add the note to the notebook, or **Back** to leave without saving.
-4. **Read and search.** Open the note from the sidebar. Fold sections with their arrows. Type
+   (Ctrl+S) to add the note to the notebook and open it, or **Back** to leave without saving.
+   After several PDFs, a summary says what was imported: **Open notebook** opens the first note.
+4. **Read and search.** The sidebar lists the notebook's notes. Fold sections with their arrows. Type
    in the search bar to highlight every match, then press Enter for the next match and
    Shift+Enter for the one before. A row's page tag shows its original page; Ctrl+\\ steps
    through Notes only, Split and PDF only.
