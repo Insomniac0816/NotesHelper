@@ -7,6 +7,7 @@ from datetime import datetime
 from enum import StrEnum
 from typing import Final
 
+from notes_helper.core.dates import day_text
 from notes_helper.core.model import NotebookSummary
 
 DEFAULT_NOTEBOOK_NAME: Final = "Untitled notebook"
@@ -52,12 +53,12 @@ def count_label(count: int, singular: str, plural: str | None = None) -> str:
 
 
 def local_date(iso_utc: str) -> str:
-    """An ISO 8601 UTC time from the database as the local date, ``YYYY-MM-DD``."""
+    """An ISO 8601 UTC time from the database as the local date, "23 Dec 2026"."""
     try:
         moment = datetime.fromisoformat(iso_utc)
     except ValueError:
         return iso_utc[:10]
-    return moment.astimezone().date().isoformat()
+    return day_text(moment)
 
 
 def matches(name: str, query: str) -> bool:

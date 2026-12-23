@@ -5,7 +5,8 @@ search box stand at the left; the rest keeps to the right edge, so the view butt
 Edit stay in place while reading, searching and editing. When the search box would get
 narrower than ``SEARCH_MIN``, things give way one at a time, in this order: the reading time
 goes, Reset and Reveal all go into ⋮ (and the study count is shortened), Focus mode goes into
-⋮, the name is shortened, Edit becomes an icon. Nothing ever overlaps.
+⋮, the name is shortened, Edit becomes an icon. Nothing ever overlaps. When the search box has
+its full width, what is left over goes to a name longer than ``NAME_MAX`` (task 8.28).
 
 ``HeaderSearch`` holds the match count and the Previous and Next buttons inside the box, only
 while there is a search, so starting one moves nothing. ``EditButton`` says Edit, Done or, for
@@ -39,6 +40,7 @@ LEFT: Final = 4  # before the name
 SEARCH_MIN: Final = 216
 SEARCH_MAX: Final = 460
 NAME_MIN: Final = 120
+NAME_MAX: Final = 420  # a longer name gets only what the search box leaves over
 FIELD_WIDTH: Final = 240  # the name's field is never narrower than this while there is room
 PLACEHOLDER: Final = "Find block or keyword (Enter / Shift+Enter)"
 SHORT_PLACEHOLDER: Final = "Find block or keyword"
@@ -305,7 +307,7 @@ class ReaderHeader(QWidget):
         return size.width()
 
     def _name(self) -> tuple[QWidget, int]:
-        """The name, or its field while renaming, and the width it would like."""
+        """The name, or its field while renaming, and the width that shows it whole."""
         width = self._width_of(self._title, False)
         if self._field in self._unwanted:
             return self._title, width
@@ -313,7 +315,8 @@ class ReaderHeader(QWidget):
 
     def place(self) -> None:
         wanted = [widget for widget in self._right if widget not in self._unwanted]
-        name, name_width = self._name()
+        name, whole = self._name()
+        name_width = min(whole, NAME_MAX)
         out: set[QWidget] = set()
         compact = False
         self._count.shorten(False)
@@ -340,6 +343,8 @@ class ReaderHeader(QWidget):
             name_width = max(min(name_width, NAME_MIN), name_width - (SEARCH_MIN - room()))
         if room() < SEARCH_MIN:
             compact = True
+        if room() > SEARCH_MAX:
+            name_width = min(whole, name_width + room() - SEARCH_MAX)
         self._crowded = frozenset(out)
 
         x = self._put(name, LEFT, name_width) + SPACE

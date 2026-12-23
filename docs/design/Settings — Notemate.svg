@@ -90,7 +90,7 @@
   <text x="440" y="258" font-size="17" fill="#e8eaed">Idle pictures</text>
   <text x="440" y="282" font-size="14" fill="#bac1cb">The main picture plays most of the time; now and then a variant (a blink, a stretch) plays once.</text>
   <text x="440" y="302" font-size="14" fill="#bac1cb">GIF, animated WebP, PNG or JPEG, or a notemate pack (.zip) that fills every state at once.</text>
-  <rect x="1276" y="238" width="100" height="32" rx="10" fill="#2a3038"/><text x="1326" y="259" font-size="14" fill="#e8eaed" text-anchor="middle">Add...</text>
+  <rect x="1276" y="238" width="100" height="32" rx="10" fill="#2a3038"/><text x="1326" y="259" font-size="14" fill="#e8eaed" text-anchor="middle">Add…</text>
   <rect x="440" y="318" width="76" height="76" rx="10" fill="#131618" stroke="#39414d"/>
   <g transform="translate(478 360) scale(0.85)"><ellipse cx="0" cy="12" rx="20" ry="14" fill="#fcc45a"/><circle cx="0" cy="-6" r="14" fill="#fcc45a"/><path d="M-13 -12l-3 -13 11 7zM13 -12l3 -13 -11 7z" fill="#fcc45a"/><circle cx="-5" cy="-7" r="2" fill="#1b1f24"/><circle cx="5" cy="-7" r="2" fill="#1b1f24"/></g>
   <rect x="444" y="322" width="34" height="16" rx="8" fill="#1f3043"/><text x="461" y="334" font-size="10.5" font-weight="600" fill="#a8c7fa" text-anchor="middle">Main</text>
@@ -110,7 +110,7 @@
   <rect x="1146" y="340" width="120" height="32" rx="10" fill="#2a3038"/><text x="1206" y="361" font-size="14" fill="#e8eaed" text-anchor="middle">Use as main</text>
   <rect x="1276" y="340" width="100" height="32" rx="10" fill="#2a3038"/><text x="1326" y="361" font-size="14" fill="#e8eaed" text-anchor="middle">Remove</text>
 
-  <!-- Section: Reactions (task 8.22). Each state's strip works like Idle's: Add..., then
+  <!-- Section: Reactions (task 8.22). Each state's strip works like Idle's: Add…, then
        Use as main and Remove for the selected tile (shown only while a tile in that strip
        is selected). Priority when two apply: Happy, then Typing, then Sleeping, then Idle. -->
   <text x="390" y="462" font-size="20" font-weight="600" fill="#e8eaed">Reactions</text>
@@ -124,7 +124,7 @@
   <g stroke="#bac1cb" stroke-width="1.6" fill="none"><rect x="403" y="579" width="20" height="13" rx="2"/><path d="M407 588h12"/></g>
   <text x="440" y="586" font-size="17" fill="#e8eaed">Typing</text>
   <text x="440" y="608" font-size="14" fill="#bac1cb">While you type in edit mode. Back to Idle 3 s after the last key, when its loop ends.</text>
-  <rect x="1276" y="572" width="100" height="32" rx="10" fill="#2a3038"/><text x="1326" y="593" font-size="14" fill="#e8eaed" text-anchor="middle">Add...</text>
+  <rect x="1276" y="572" width="100" height="32" rx="10" fill="#2a3038"/><text x="1326" y="593" font-size="14" fill="#e8eaed" text-anchor="middle">Add…</text>
   <rect x="440" y="620" width="76" height="76" rx="10" fill="#131618" stroke="#39414d"/>
   <g transform="translate(478 662) scale(0.85)"><ellipse cx="0" cy="12" rx="20" ry="14" fill="#fcc45a"/><circle cx="0" cy="-6" r="14" fill="#fcc45a"/><path d="M-13 -12l-3 -13 11 7zM13 -12l3 -13 -11 7z" fill="#fcc45a"/><circle cx="-5" cy="-7" r="2" fill="#1b1f24"/><circle cx="5" cy="-7" r="2" fill="#1b1f24"/><rect x="-18" y="18" width="36" height="9" rx="2" fill="#39414d"/><circle cx="-8" cy="17" r="3.5" fill="#fcc45a"/><circle cx="8" cy="17" r="3.5" fill="#fcc45a"/></g>
   <rect x="444" y="624" width="34" height="16" rx="8" fill="#1f3043"/><text x="461" y="636" font-size="10.5" font-weight="600" fill="#a8c7fa" text-anchor="middle">Main</text>
@@ -138,7 +138,7 @@
   <g stroke="#bac1cb" stroke-width="1.6" fill="none" stroke-linecap="round"><circle cx="413" cy="758" r="9"/><path d="M409 760q4 4 8 0"/></g>
   <text x="440" y="762" font-size="17" fill="#e8eaed">Happy</text>
   <text x="440" y="784" font-size="14" fill="#bac1cb">On Save and when a study round is finished. Plays one loop, then back to Idle.</text>
-  <rect x="1276" y="748" width="100" height="32" rx="10" fill="#2a3038"/><text x="1326" y="769" font-size="14" fill="#e8eaed" text-anchor="middle">Add...</text>
+  <rect x="1276" y="748" width="100" height="32" rx="10" fill="#2a3038"/><text x="1326" y="769" font-size="14" fill="#e8eaed" text-anchor="middle">Add…</text>
   <rect x="440" y="796" width="76" height="76" rx="10" fill="#131618" stroke="#39414d"/>
   <g transform="translate(478 838) scale(0.85)"><ellipse cx="0" cy="12" rx="20" ry="14" fill="#fcc45a"/><circle cx="0" cy="-6" r="14" fill="#fcc45a"/><path d="M-13 -12l-3 -13 11 7zM13 -12l3 -13 -11 7z" fill="#fcc45a"/><path d="M-8 -6q3 -4 6 0M2 -6q3 -4 6 0" stroke="#1b1f24" stroke-width="1.6" fill="none" stroke-linecap="round"/><path d="M-4 0q4 4 8 0" stroke="#1b1f24" stroke-width="1.4" fill="none" stroke-linecap="round"/><path d="M20 -22l2 -6 2 6 6 2 -6 2 -2 6 -2 -6 -6 -2z" fill="#a8c7fa"/></g>
   <rect x="444" y="800" width="34" height="16" rx="8" fill="#1f3043"/><text x="461" y="812" font-size="10.5" font-weight="600" fill="#a8c7fa" text-anchor="middle">Main</text>
@@ -153,7 +153,7 @@
   <text x="440" y="938" font-size="17" fill="#e8eaed">Sleeping</text>
   <text x="440" y="960" font-size="14" fill="#bac1cb">After 5 minutes with no keyboard or mouse input in a notebook. Wakes on the next input.</text>
   <text x="440" y="982" font-size="13" fill="#7d8590">No pictures: the notemate stays on Idle.</text>
-  <rect x="1276" y="924" width="100" height="32" rx="10" fill="#2a3038"/><text x="1326" y="945" font-size="14" fill="#e8eaed" text-anchor="middle">Add...</text>
+  <rect x="1276" y="924" width="100" height="32" rx="10" fill="#2a3038"/><text x="1326" y="945" font-size="14" fill="#e8eaed" text-anchor="middle">Add…</text>
 
   <g transform="translate(0 690)">
   <rect x="380" y="326" width="1020" height="72" rx="20" fill="#1e2328"/>
@@ -229,7 +229,7 @@
   <rect x="700" y="950" width="700" height="64" rx="16" fill="#1e2328"/>
   <text x="724" y="976" font-size="15" fill="#e8eaed">Idle pictures</text>
   <text x="724" y="999" font-size="13.5" fill="#f87171">"clip.mp4" can't be shown. Choose a GIF, WebP, PNG or JPEG. Videos aren't supported.</text>
-  <rect x="1290" y="966" width="92" height="30" rx="10" fill="#2a3038"/><text x="1336" y="986" font-size="13.5" fill="#e8eaed" text-anchor="middle">Add...</text>
+  <rect x="1290" y="966" width="92" height="30" rx="10" fill="#2a3038"/><text x="1336" y="986" font-size="13.5" fill="#e8eaed" text-anchor="middle">Add…</text>
 
   </g>
 
@@ -238,9 +238,9 @@
   <text x="700" y="1034" font-size="12.5" fill="#7fd1ae">No notemate: the preview is an empty box, Remove is hidden, and the other rows are greyed out.</text>
   <text x="700" y="1052" font-size="12.5" fill="#7fd1ae">Drag or wheel on it: Size follows, no corner lit. Animations Off: first frame only.</text>
   <text x="700" y="1070" font-size="12.5" fill="#7fd1ae">8.21: Use as main is greyed out on the main tile. Removing the main makes the next one main; removing the last removes the notemate.</text>
-  <text x="700" y="1088" font-size="12.5" fill="#7fd1ae">8.21: the strip is one Tab stop (a list); Add... is greyed out at 6. Any shape fits the same box.</text>
+  <text x="700" y="1088" font-size="12.5" fill="#7fd1ae">8.21: the strip is one Tab stop (a list); Add… is greyed out at 6. Any shape fits the same box.</text>
   </g>
-  <!-- Task 8.22 insets: adding a notemate pack (.zip) with Add... on any state's row -->
+  <!-- Task 8.22 insets: adding a notemate pack (.zip) with Add… on any state's row -->
   <text x="380" y="1820" font-size="12" font-weight="600" fill="#7d8590" letter-spacing="0.8">A NOTEMATE PACK (.ZIP): WHAT GOES WHERE</text>
   <rect x="380" y="1832" width="330" height="236" rx="16" fill="#1e2328"/>
   <g font-family="Cascadia Mono, Consolas, monospace" font-size="12.5" xml:space="preserve">
@@ -276,8 +276,8 @@
   <g font-size="12.5" fill="#7fd1ae">
     <text x="380" y="2180">8.22: the Reactions switch off greys out the three state rows (their pictures are kept). Each strip is one Tab stop, like Idle's.</text>
     <text x="380" y="2198">8.22 pack: folders idle/, typing/, happy/, sleeping/ (any case); pictures at the top count as Idle; main.* is the main, else the first by natural name order.</text>
-    <text x="380" y="2216">8.22 pack: read in memory only, each entry up to 30 MB (as Add...), at most 128 entries; paths are never written; other folders and files are skipped and named.</text>
+    <text x="380" y="2216">8.22 pack: read in memory only, each entry up to 30 MB (as Add…), at most 128 entries; paths are never written; other folders and files are skipped and named.</text>
     <text x="380" y="2234">8.22: the question appears only when a state in the pack already has pictures. Reset to defaults clears every state.</text>
-    <text x="380" y="2252">8.22 caps: Idle 6 by Add..., up to 40 from a pack (main, 4 variants, then a "+N more" tile, only to show); Typing, Happy, Sleeping 4 each.</text>
+    <text x="380" y="2252">8.22 caps: Idle 6 by Add…, up to 40 from a pack (main, 4 variants, then a "+N more" tile, only to show); Typing, Happy, Sleeping 4 each.</text>
   </g>
 </svg>

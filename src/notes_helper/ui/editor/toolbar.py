@@ -2,12 +2,12 @@
 
 One row at every width, in one order: Undo and Redo; the block type, Format (task 6.4: Bold,
 Italic, Code, Formula; 7.20 Subscript and Superscript; 7.22 Symbol...; 7.24 Equation...;
-8.13 Callout) and Size; Text color and Highlight (6.16); Indent, Outdent and Move under...
-(4.4); Insert ("+") and Delete. When the bar is too narrow, Size, Text color and Move under...
+8.13 Callout) and Size; Text colour and Highlight (6.16); Indent, Outdent and Move under…
+(4.4); Insert ("+") and Delete. When the bar is too narrow, Size, Text colour and Move under…
 leave it first, then Highlight, then groups from the right (``tool_row.ToolRow``). "⋯" shows
 as soon as any tool is hidden, and lists what is not in the bar; its key lists every tool, at
-any width. Size, Text color and Highlight are always in the Format menu too, and Move
-under... in the row's right-click menu.
+any width. Size, Text colour and Highlight are always in the Format menu too, and Move
+under… in the row's right-click menu.
 
 A status message (a recovered draft, a picture that could not be read) shows in a full-width
 banner under that row, with a close button to dismiss it; the banner is hidden while there is
@@ -57,7 +57,7 @@ SWATCH: Final = 30
 TYPE_PADDING: Final = 25  # the block type's text: 12 px at each side, and a little air
 MORE_TIP: Final = "More tools"
 BLOCK_TYPE_LABEL: Final = "Block type"
-COLOUR_LABEL: Final = "Text color"
+COLOUR_LABEL: Final = "Text colour"
 SYMBOL_LABEL: Final = "Symbol\u2026"
 # Each format's icon in the Format menu, and its shortcut (``ui.shortcuts``).
 FORMAT_SHORTCUTS: Final = {
@@ -76,12 +76,12 @@ FORMAT_ICONS: Final = {
 
 HIGHLIGHT_TIP: Final = "Highlight"
 NO_HIGHLIGHT: Final = "No highlight"
-DEFAULT_COLOUR: Final = "Default color"
+DEFAULT_COLOUR: Final = "Default colour"
 
 
 class NoColourSwatch(QToolButton):
     """The "no colour" swatch: a hollow rounded square crossed by a diagonal slash, so it
-    reads as "none" and not as one more colour. Default in Text color, No highlight in
+    reads as "none" and not as one more colour. Default in Text colour, No highlight in
     Highlight."""
 
     def __init__(self, label: str) -> None:
@@ -131,7 +131,7 @@ def _steady_width(button: QToolButton, texts: list[str]) -> None:
 
 class Popover(QFrame):
     """A small titled pop-up under a toolbar button, with a close button: Insert,
-    Delete and Text color in the mockups. Choosing anything closes it. ``closed`` is
+    Delete and Text colour in the mockups. Choosing anything closes it. ``closed`` is
     emitted whenever it hides, chosen or not."""
 
     closed = Signal()

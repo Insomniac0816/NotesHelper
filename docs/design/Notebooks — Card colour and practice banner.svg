@@ -34,7 +34,7 @@
   <text x="155" y="452" font-size="20" fill="#e4efe9">Computer</text>
   <rect x="410" y="430" width="32" height="32" rx="8" fill="#22302a"/>
   <circle cx="426" cy="439" r="1.8" fill="#e4efe9"/><circle cx="426" cy="446" r="1.8" fill="#e4efe9"/><circle cx="426" cy="453" r="1.8" fill="#e4efe9"/>
-  <text x="155" y="488" font-size="14" fill="#c4d3cb">2026-12-12</text>
+  <text x="155" y="488" font-size="14" fill="#c4d3cb">12 Dec 2026</text>
   <rect x="155" y="506" width="68" height="32" rx="16" fill="#284159"/><text x="189" y="527" font-size="13.5" fill="#e4efe9" text-anchor="middle">1 note</text>
   <rect x="233" y="506" width="96" height="32" rx="16" fill="#284159"/><text x="281" y="527" font-size="13.5" fill="#e4efe9" text-anchor="middle">92 figures</text>
   <text x="130" y="590" font-size="12" fill="#71877c">Card tinted Blue</text>
@@ -47,7 +47,7 @@
   <text x="515" y="452" font-size="20" fill="#e4efe9">computer organisation</text>
   <rect x="770" y="430" width="32" height="32" rx="8" fill="#1c3a30"/>
   <circle cx="786" cy="439" r="1.8" fill="#e4efe9"/><circle cx="786" cy="446" r="1.8" fill="#e4efe9"/><circle cx="786" cy="453" r="1.8" fill="#e4efe9"/>
-  <text x="515" y="488" font-size="14" fill="#a9bdb3">2026-12-12</text>
+  <text x="515" y="488" font-size="14" fill="#a9bdb3">12 Dec 2026</text>
   <rect x="515" y="506" width="78" height="32" rx="16" fill="#22302a"/><text x="554" y="527" font-size="13.5" fill="#a9bdb3" text-anchor="middle">2 notes</text>
   <rect x="603" y="506" width="104" height="32" rx="16" fill="#22302a"/><text x="655" y="527" font-size="13.5" fill="#a9bdb3" text-anchor="middle">108 figures</text>
 

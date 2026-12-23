@@ -73,7 +73,7 @@ from notes_helper.core.toolbar import size_scale
 from notes_helper.ui import motion
 from notes_helper.ui.callouts import CALLOUT_ICONS, ICON_SIZE, paint_box
 from notes_helper.ui.icons import icon
-from notes_helper.ui.shortcuts import keys, tip_keys
+from notes_helper.ui.shortcuts import tip_keys
 from notes_helper.ui.text_formats import code_family, format_ranges, study_ranges, to_qt
 from notes_helper.ui.theme import ThemeTokens, current_tokens
 
@@ -88,8 +88,6 @@ COMPACT_LEADING: Final = 0.12  # the Compact line spacing
 MATCH_BAR_WIDTH: Final = 3.0  # the accent bar left of the row holding the current match
 HANDLE_SPACE: Final = 16  # edit mode: room left of the chevron for the drag handle
 EDIT_PAD_X: Final = 10  # edit mode: between the dashed outline and the text
-MOVE_UP_KEYS: Final = keys("move_up")  # Cmd on macOS: the drag handle's keyboard twin
-MOVE_DOWN_KEYS: Final = keys("move_down")
 PICTURE_MISSING_TEXT: Final = "Picture missing"
 EDIT_PAD_Y: Final = 5  # edit mode: extra room above and below the text
 CHANGED_BAR_WIDTH: Final = 3.0  # edit mode: the bar marking a node changed since Save

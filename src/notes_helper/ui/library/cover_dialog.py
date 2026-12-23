@@ -4,7 +4,7 @@ It opens on the shared overlay (``ui.overlay``). Uploading or removing gallery p
 happens at once; only the notebook's cover waits for Save. Cancel, Escape or a click on the
 dimmed area keeps the old cover.
 
-``PicturePopup`` is the pop-up itself, for any gallery: the wallpaper's Choose... pop-up
+``PicturePopup`` is the pop-up itself, for any gallery: the wallpaper's Choose… pop-up
 (task 5.2) is one too, with its own gallery, texts and preview shape.
 """
 

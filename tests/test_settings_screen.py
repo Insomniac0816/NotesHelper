@@ -578,7 +578,7 @@ def test_text_stays_readable_over_any_wallpaper(tokens: ThemeTokens, picture: st
         assert _contrast(tokens.text_muted, mixed) >= 4.5
     glass = build_qss(tokens, glass=True)
     assert "QWidget {\n    background-color: transparent;" in glass
-    assert "QFrame#screenHeader" in glass
+    assert 'QLabel[role="screenTitle"]' in glass
 
 
 def test_animated_wallpaper_plays_and_pauses_when_minimised(qtbot: QtBot, app: App) -> None:

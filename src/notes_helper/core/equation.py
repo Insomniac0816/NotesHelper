@@ -52,7 +52,7 @@ _ERRORS: Final[dict[str, str]] = {
     "DoubleSubscriptsError": "Two subscripts in a row: use braces, as in x_{ab}.",
     "DoubleSuperscriptsError": "Two superscripts in a row: use braces, as in x^{ab}.",
     "NoAvailableTokensError": "Something is missing at the end, such as a { } argument.",
-    "MissingEndError": "Each \\begin{...} needs a matching \\end{...}.",
+    "MissingEndError": "Each \\begin{…} needs a matching \\end{…}.",
     "InvalidAlignmentError": "The column alignment is not valid.",
     "InvalidWidthError": "A width is not valid.",
     "LimitsMustFollowMathOperatorError": "\\limits must follow an operator such as \\sum.",

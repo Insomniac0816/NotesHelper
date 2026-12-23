@@ -127,7 +127,11 @@ def test_constants() -> None:
         (65, 4, "~2 min read"),  # 30 s + 40 s
         (3250, 0, "~25 min read"),
         (3120, 12, "~26 min read"),  # 24 min + 2 min
-        (130 * 1000, 0, "~1,000 min read"),
+        (130 * 59, 0, "~59 min read"),
+        (130 * 60, 0, "~1 h read"),
+        (130 * 61, 0, "~1 h 1 min read"),
+        (130 * 507, 0, "~8 h 27 min read"),
+        (130 * 60_000, 0, "~1,000 h read"),
     ],
 )
 def test_label_rounds_up_to_whole_minutes(words: int, figures: int, label: str) -> None:

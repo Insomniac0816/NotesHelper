@@ -211,7 +211,7 @@
     <circle cx="390" cy="440" r="1.800" fill="#e8eaed"/>
     <circle cx="390" cy="446" r="1.800" fill="#e8eaed"/>
     <circle cx="390" cy="452" r="1.800" fill="#e8eaed"/>
-    <text x="120.0" y="488.0" font-size="14" font-weight="400" fill="#bac1cb" text-anchor="start" xml:space="preserve">2026-12-15</text>
+    <text x="120.0" y="488.0" font-size="14" font-weight="400" fill="#bac1cb" text-anchor="start" xml:space="preserve">15 Dec 2026</text>
     <rect x="120.0" y="506.0" width="70.0" height="28.0" rx="14" fill="#203a5a"/>
     <text x="155.0" y="525.0" font-size="13" font-weight="400" fill="#cfe2ff" text-anchor="middle" xml:space="preserve">Sem 2</text>
     <text x="96.0" y="612.0" font-size="18" font-weight="600" fill="#e8eaed" text-anchor="start" xml:space="preserve">In your notes</text>

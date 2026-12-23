@@ -30,11 +30,11 @@ button.svg``). It, and Esc, ask the window to go back to where Settings was open
 
 Notemate (task 8.20, ``docs/design/Settings — Notemate.svg``): the picture over the
 notebook screen. Task 8.21: Idle pictures is a set, the main picture first, then its
-variants. Add... copies a picture into the library (``NotemateFiles``); Remove and "Use as
+variants. Add… copies a picture into the library (``NotemateFiles``); Remove and "Use as
 main" act on the one picked in the strip, and a copy no set uses is deleted. A file that
 cannot be one gets its reason under its row, in the danger colour. Task 8.22: Reactions,
 a switch and a set like Idle's for each of Typing, Happy and Sleeping (greyed out while
-the switch is off); Add... on any row also takes a notemate pack (.zip,
+the switch is off); Add… on any row also takes a notemate pack (.zip,
 ``core.notemate_pack``), which asks before replacing or adding to a set with pictures and
 then names every picture it skipped.
 """
@@ -43,6 +43,7 @@ from __future__ import annotations
 
 import html
 import platform
+import re
 import sys
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
@@ -80,6 +81,7 @@ from PySide6.QtWidgets import (
 )
 
 from notes_helper.core import notemate
+from notes_helper.core.dates import moment_text
 from notes_helper.core.notemate_idle import (
     MAX_IDLE_PICTURES,
     MAX_PICTURES,
@@ -116,6 +118,7 @@ from notes_helper.db.backup import BackupError, Schedule, backup_file_name, read
 from notes_helper.db.repository import Repository
 from notes_helper.db.themes import ThemeStore, export_to, theme_choices
 from notes_helper.ui import shortcuts
+from notes_helper.ui.dropdown import Dropdown
 from notes_helper.ui.help.guide_notebook import guide_id
 from notes_helper.ui.help.menu import SHOW_TIPS_TEXT
 from notes_helper.ui.help.tips import ALL_TIPS_ON_TEXT, tips_again_text
@@ -182,14 +185,14 @@ ROTATION_TEXT: Final = (
 )
 SPEED_TEXT: Final = "Time before the next picture."
 STYLE_TEXT: Final = (
-    "Colors for the whole app. Notes keep their text and highlight colors by name, "
+    "Colours for the whole app. Notes keep their text and highlight colours by name, "
     "so they follow the style."
 )
 ACCENT_TEXT: Final = "Buttons, selection and titles. The first is the style's own."
 # Task 7.19: importing, exporting, renaming and removing styles.
 IMPORT_THEME_TITLE: Final = "Import a theme"
 IMPORTED_TITLE: Final = "Imported {name}"
-IMPORTED_TEXT: Final = "{name} is now your style. Its colors read well as they are."
+IMPORTED_TEXT: Final = "{name} is now your style. Its colours read well as they are."
 CANT_IMPORT_TITLE: Final = "Can't import this theme"
 EXPORT_STYLE_TITLE: Final = "Export style"
 EXPORT_FILTER: Final = "Notes Helper style (*.json)"
@@ -197,7 +200,7 @@ EXPORTED_TEXT: Final = "Exported {name} to {path}"
 RENAME_STYLE_TITLE: Final = "Rename style"
 REMOVE_STYLE_TITLE: Final = "Remove {name}?"
 REMOVE_STYLE_MESSAGE: Final = (
-    "The style is removed from this app. Notes keep their colors by name, so nothing in "
+    "The style is removed from this app. Notes keep their colours by name, so nothing in "
     "them changes. If it is the style in use, the app goes back to Default."
 )
 MOTION_TEXT: Final = (
@@ -205,7 +208,7 @@ MOTION_TEXT: Final = (
     " you jump to, with no sliding. Follow system uses your computer's animation setting."
 )
 TRUE_BLACK_TEXT: Final = "A black page for OLED screens, in the dark version of every style."
-CREDITS_TEXT: Final = "Styles based on open-source color schemes, used under their licenses."
+CREDITS_TEXT: Final = "Styles based on open-source colour schemes, used under their licenses."
 CREDITS_BUTTON_TEXT: Final = "Credits"
 RESET_TITLE: Final = "Reset every setting?"
 RESET_MESSAGE: Final = (
@@ -259,7 +262,7 @@ SHORTCUTS_INTRO: Final = (
 )
 FIXED_KEYS_TIP: Final = "Fixed: these keys can't be changed"
 
-SEARCH_PLACEHOLDER: Final = "Find a setting (Enter / Shift+Enter to cycle)..."
+SEARCH_PLACEHOLDER: Final = "Find a setting (Enter / Shift+Enter to cycle)…"
 CHANGELOG_BUTTON_TEXT: Final = "What's new"
 # Task 7.14: reporting problems, in the browser only on a click
 ISSUES_URL: Final = "https://github.com/Insomniac0816/NotesHelper/issues"
@@ -367,7 +370,7 @@ DEFAULT_FONT_TEXT: Final = "Default"
 
 @dataclass
 class NotemateSetRow:
-    """One state's row of the notemate (tasks 8.21, 8.22): its Add... button, its strip
+    """One state's row of the notemate (tasks 8.21, 8.22): its Add… button, its strip
     of pictures, and Use as main and Remove for the picked one."""
 
     state: State
@@ -833,7 +836,7 @@ class SettingsScreen(QWidget):
     ) -> QComboBox:
         """A drop-down for ``setting``. Picking an option sets it, or calls ``pick`` with
         the option's value, which then decides."""
-        combo = QComboBox()
+        combo = Dropdown()
         combo.setObjectName("settingCombo")
         combo.setAccessibleName(name)
         combo.setMinimumWidth(170)
@@ -946,8 +949,7 @@ class SettingsScreen(QWidget):
             theme, "brush", "Customise", "Your own colours.", self.customise_button
         )
         self._extra_search[self.customise_row] = (
-            "colour color panel side rail sidebar page pdf pane home background toolbar text "
-            "opacity"
+            "colour panel side rail sidebar page pdf pane home background toolbar text opacity"
         )
         self._refreshers.append(self._show_customise)
         self.accent_picker = AccentPicker()
@@ -1192,7 +1194,7 @@ class SettingsScreen(QWidget):
         for place in Place:
             section = self._section(layout, PLACE_NAMES[place])
             preview = WallpaperPreview()
-            choose = QPushButton("Choose...")
+            choose = QPushButton("Choose…")
             choose.setObjectName("chooseWallpaper")
             choose.setAccessibleName(f"Choose the {PLACE_NAMES[place].lower()} wallpaper")
             choose.clicked.connect(lambda _=False, p=place: self.choose_wallpaper(p))
@@ -1244,7 +1246,7 @@ class SettingsScreen(QWidget):
                 "Homepage wallpaper rotation",
             ),
         )
-        button = QPushButton("Choose...")
+        button = QPushButton("Choose…")
         button.setObjectName("chooseWallpaperSet")
         button.setAccessibleName("Choose the pictures to rotate")
         button.clicked.connect(self.choose_home_set)
@@ -1308,10 +1310,10 @@ class SettingsScreen(QWidget):
         wallpaper = self._prefs.wallpaper(place)
         path = self._wallpapers.path(wallpaper.file) if wallpaper.file else None
         self.previews[place].set_wallpaper(path, wallpaper)
-        self.choose_buttons[place].setText("Change..." if wallpaper.file else "Choose...")
+        self.choose_buttons[place].setText("Change…" if wallpaper.file else "Choose…")
 
     def choose_wallpaper(self, place: Place) -> ChooseWallpaperPopup | None:
-        """Open the Choose... pop-up; Save sets the place's wallpaper."""
+        """Open the Choose… pop-up; Save sets the place's wallpaper."""
         if popup_open(self):
             return None
         window = self.window().size() if self.window() is not self else QSize(1280, 800)
@@ -1401,11 +1403,11 @@ class SettingsScreen(QWidget):
         self._refreshers.append(self._show_notemate)
 
     def _notemate_set_row(self, section: SettingsSection, state: State) -> NotemateSetRow:
-        """A state's row: its Add... button, and below, its strip of pictures with Use as
+        """A state's row: its Add… button, and below, its strip of pictures with Use as
         main and Remove (tasks 8.21, 8.22)."""
         label = NOTEMATE_STATE_TITLES[state]
         lower = label.casefold().replace(" pictures", "")
-        add = QPushButton("Add...")
+        add = QPushButton("Add…")
         add.setObjectName("addNotemate")
         add.setAccessibleName(f"Add a {lower} picture or a pack")
         add.clicked.connect(lambda: self.add_notemate_picture(state))
@@ -1481,7 +1483,7 @@ class SettingsScreen(QWidget):
         built.remove.setEnabled(current >= 0)
 
     def _focus_notemate_set(self, state: State = State.IDLE) -> None:
-        """The strip after an action on a picture; Add... once the set is empty."""
+        """The strip after an action on a picture; Add… once the set is empty."""
         built = self.notemate_sets[state]
         if built.strip.tiles:
             built.strip.setFocus(Qt.FocusReason.OtherFocusReason)
@@ -1538,7 +1540,7 @@ class SettingsScreen(QWidget):
     # The notemate pack (task 8.22)
 
     def add_notemate_pack(self, path: Path, state: State = State.IDLE) -> bool:
-        """Open the pack at ``path`` (Add... on ``state``'s row). If a state in it has
+        """Open the pack at ``path`` (Add… on ``state``'s row). If a state in it has
         pictures already, ask first: Replace them, Add to them, or Cancel. False if it
         cannot be read (its reason shows under the row) or the question is open."""
         try:
@@ -1569,7 +1571,7 @@ class SettingsScreen(QWidget):
         popup.accepted.connect(lambda: answer.append(True))
 
         def closed() -> None:
-            """Once the question is gone and the focus back on Add...: the pack's pictures
+            """Once the question is gone and the focus back on Add…: the pack's pictures
             go in (the strip then takes the focus), or the pack is let go."""
             if answer:
                 self._fill_from_pack(pack, state, replace=not popup.chose_other)
@@ -1581,7 +1583,7 @@ class SettingsScreen(QWidget):
 
     def _fill_from_pack(self, pack: NotematePack, state: State, *, replace: bool) -> None:
         """Copy the pack's pictures into each state's set (after the ones there, unless
-        ``replace``), checked as Add... checks one, up to each state's ``max_pictures``
+        ``replace``), checked as Add… checks one, up to each state's ``max_pictures``
         (40 for Idle, 4 for a reaction). Then say what
         was added and name everything skipped."""
         skipped: list[Skipped] = list(pack.plan.skipped)
@@ -1972,7 +1974,7 @@ class SettingsScreen(QWidget):
         title = "Review before saving"
         self._row(review, "eye", title, REVIEW_TEXT, self._toggle(store.REVIEW_IMPORTS, title))
         destination = self._section(layout, "Destination")
-        self.notebook_combo = QComboBox()
+        self.notebook_combo = Dropdown()
         self.notebook_combo.setObjectName("settingCombo")
         self.notebook_combo.setAccessibleName("Default notebook for imports")
         self.notebook_combo.setMinimumWidth(200)
@@ -2060,7 +2062,7 @@ class SettingsScreen(QWidget):
                 self._pick_export_mode,
             ),
         )
-        self.export_choose_button = QPushButton("Choose...")
+        self.export_choose_button = QPushButton("Choose…")
         self.export_choose_button.setAccessibleName(CHOOSE_EXPORT_TITLE)
         self.export_choose_button.clicked.connect(self.choose_export_folder)
         self.export_folder_row = self._row(
@@ -2137,13 +2139,13 @@ class SettingsScreen(QWidget):
 
     def _build_backup(self, layout: QVBoxLayout) -> None:
         backup = self._section(layout, "Backup")
-        self.backup_now_button = QPushButton("Back up...")
+        self.backup_now_button = QPushButton("Back up…")
         self.backup_now_button.setObjectName("backupNow")
         self.backup_now_button.clicked.connect(self.back_up_now)
         self.backup_now_row = self._row(
             backup, "archive", "Back up now", BACKUP_NOW_TEXT, self.backup_now_button
         )
-        self.restore_button = QPushButton("Restore...")
+        self.restore_button = QPushButton("Restore…")
         self.restore_button.setObjectName("restoreBackup")
         self.restore_button.clicked.connect(self.choose_restore)
         self.restore_row = self._row(
@@ -2156,7 +2158,7 @@ class SettingsScreen(QWidget):
         self.schedule_control.changed.connect(self._pick_schedule)
         self.controls[store.BACKUP_SCHEDULE.key] = self.schedule_control
         self._row(automatic, "clock", "Back up", SCHEDULE_TEXT, self.schedule_control)
-        self.backup_choose_button = QPushButton("Choose...")
+        self.backup_choose_button = QPushButton("Choose…")
         self.backup_choose_button.setAccessibleName(CHOOSE_BACKUP_FOLDER_TITLE)
         self.backup_choose_button.clicked.connect(self.choose_backup_folder)
         self.backup_folder_row = self._row(
@@ -2205,7 +2207,7 @@ class SettingsScreen(QWidget):
             self._set_description(self.last_backup_row, BACKING_UP_TEXT)
             return
         last = parse_time(prefs.get(store.LAST_BACKUP))
-        when = last.strftime("%a %d %b %Y, %H:%M") if last is not None else NEVER_TEXT
+        when = moment_text(last) if last is not None else NEVER_TEXT
         error = prefs.get(store.BACKUP_ERROR)
         self._set_description(
             self.last_backup_row, f"{when}\n{error}" if error else when, warning=bool(error)
@@ -2282,7 +2284,7 @@ class SettingsScreen(QWidget):
             self._set_description(self.restore_row, str(error), warning=True)
             return None
         made = parse_time(manifest.created_at.replace("Z", "+00:00"))
-        date = made.astimezone().strftime("on %d %b %Y at %H:%M") if made else "earlier"
+        date = f"on {moment_text(made)}" if made else "earlier"
         popup = ConfirmPopup(RESTORE_TITLE, RESTORE_MESSAGE.format(date=date), "Replace")
         popup.setObjectName("restorePopup")
         popup.accepted.connect(lambda: manager.check_restore(path))
@@ -2375,10 +2377,10 @@ class SettingsScreen(QWidget):
         self.credits_button.setCheckable(True)
         self.credits_button.setCursor(Qt.CursorShape.PointingHandCursor)
         self.credits_button.setLayoutDirection(Qt.LayoutDirection.RightToLeft)
-        self.credits_button.setToolTip("The color schemes behind the styles")
+        self.credits_button.setToolTip("The colour schemes behind the styles")
         set_icon(self.credits_button, "chevron_right", "text_muted", 14)
         self.credits_row = self._row(
-            about, "palette", "Color schemes", CREDITS_TEXT, self.credits_button
+            about, "palette", "Colour schemes", CREDITS_TEXT, self.credits_button
         )
         panel = QWidget()
         panel.setObjectName("creditsPanel")
@@ -2483,10 +2485,10 @@ class SettingsScreen(QWidget):
         return f"{section} {name}"
 
     def is_match(self, row: SettingRow, query: str) -> bool:
-        needle = query.casefold()
-        if needle in self.search_text(row).casefold():
+        needle = _needle(query)
+        if needle.search(self.search_text(row).casefold()):
             return True
-        return any(w.startswith(needle) for w in _word_starts(self.heading_text(row)))
+        return any(needle.match(w) for w in _word_starts(self.heading_text(row)))
 
     @Slot(str)
     def _on_search_changed(self, _text: str) -> None:
@@ -2543,10 +2545,10 @@ class SettingsScreen(QWidget):
         self._show_in_view(key, index)
 
     def _match_in_changelog(self) -> bool:
-        needle = self.query.casefold()
+        query = self.query
         row = self.version_row
         shown = f"{row.title} {_plain(row.description_label.text())}".casefold()
-        return bool(needle) and needle not in shown
+        return bool(query) and not _needle(query).search(shown)
 
     def _show_count(self) -> None:
         searching = bool(self.query)
@@ -2664,18 +2666,24 @@ def _word_starts(text: str) -> list[str]:
     ]
 
 
+def _needle(query: str) -> re.Pattern[str]:
+    """What finds ``query`` in lower-case text. "color" and "colour" find each other (task
+    8.28): the app writes "colour", and many students type "color"."""
+    return re.compile(re.sub("colou?r", "colou?r", re.escape(query.casefold())))
+
+
 def _marked_html(text: str, query: str, background: str, colour: str) -> str | None:
     """``text`` as rich text with each match of ``query`` (any case) highlighted, or None
     when it holds no match."""
     if not query or not text:
         return None
-    lower, needle = text.casefold(), query.casefold()
-    if len(lower) != len(text) or needle not in lower:
+    lower, needle = text.casefold(), _needle(query)
+    if len(lower) != len(text) or not needle.search(lower):
         return None  # casefold changed the length: no safe places to mark
     parts: list[str] = []
     at = 0
-    while (found := lower.find(needle, at)) >= 0:
-        end = found + len(needle)
+    for match in needle.finditer(lower):
+        found, end = match.span()
         parts.append(html.escape(text[at:found]))
         parts.append(
             f'<span style="background-color:{background}; color:{colour};">'

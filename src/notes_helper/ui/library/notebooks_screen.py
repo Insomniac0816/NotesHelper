@@ -97,6 +97,8 @@ INTRO_TEXT: Final = (
     "Make a notebook for each subject, then add your lectures to it. "
     "Everything stays on this computer."
 )
+SEARCH_MIN: Final = 160
+SEARCH_MAX: Final = 300
 CLEAR_FILTERS_TEXT: Final = "Clear filters"
 SORT_FILTER_TEXT: Final = "Sort and filter notebooks"
 NO_TAGS_HINT: Final = "Add tags from a card\u2019s \u22ee menu"
@@ -198,9 +200,10 @@ class NotebooksScreen(QWidget):
         self.count_pill.setProperty("role", "pill")
         self.search = SearchField()
         self.search.setObjectName("notebookSearch")
-        self.search.setPlaceholderText(SEARCH_BOTH_TEXT if self._search_notes else SEARCH_TEXT)
+        self._name_search()
         self.search.setClearButtonEnabled(True)
-        self.search.setFixedWidth(300)
+        self.search.setMinimumWidth(SEARCH_MIN)
+        self.search.setMaximumWidth(SEARCH_MAX)
         search_field_icons(self.search, SEARCH_TEXT)
         self.search.textChanged.connect(self._on_search)
         self.search.next_requested.connect(self.focus_found)
@@ -254,7 +257,7 @@ class NotebooksScreen(QWidget):
         header.addWidget(title)
         header.addWidget(self.count_pill)
         header.addStretch()
-        header.addWidget(self.search)
+        header.addWidget(self.search, 1)  # narrower in a narrow window (task 8.28)
         header.addWidget(self.sort_button)
         header.addWidget(self.appearance_button)
         header.addWidget(self.new_button)
@@ -514,11 +517,17 @@ class NotebooksScreen(QWidget):
     def search_notes(self) -> bool:
         return self._search_notes
 
+    def _name_search(self) -> None:
+        """What the search bar says it searches, to the eye and to a screen reader."""
+        text = SEARCH_BOTH_TEXT if self._search_notes else SEARCH_TEXT
+        self.search.setPlaceholderText(text)
+        self.search.setAccessibleName(text)
+
     def set_search_notes(self, on: bool) -> None:
         """Turn "Search in notes" on or off, and remember it."""
         self._search_notes = on
         self.search_notes_action.setChecked(on)
-        self.search.setPlaceholderText(SEARCH_BOTH_TEXT if on else SEARCH_TEXT)
+        self._name_search()
         if self._settings is not None:
             self._settings.setValue(SEARCH_NOTES_SETTING, on)
         self.search_now()

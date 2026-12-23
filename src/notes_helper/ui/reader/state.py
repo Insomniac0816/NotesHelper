@@ -207,9 +207,6 @@ class ReaderState:
     def set_scroll(self, note_id: int, node_id: int, offset: int) -> None:
         self._set(scroll_key(note_id), f"{node_id}:{max(offset, 0)}")
 
-    def clear_scroll(self, note_id: int) -> None:
-        self._remove(scroll_key(note_id))
-
     def hoist(self, note_id: int) -> int | None:
         """The node the note was left hoisted on (task 6.2), or None."""
         value = self._get(hoist_key(note_id))

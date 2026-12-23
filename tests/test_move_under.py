@@ -91,7 +91,7 @@ def test_button_sits_after_outdent_and_needs_a_selection(setup: Setup) -> None:
     controls = bar.selection_controls
     assert controls.index(bar.move_under_button) == controls.index(bar.outdent_button) + 1
     assert native_keys(MOVE_UNDER_KEYS[0]) in bar.move_under_button.toolTip()
-    assert bar.move_under_button.accessibleName() == "Move under..."
+    assert bar.move_under_button.accessibleName() == "Move under…"
     assert not bar.move_under_button.isEnabled()
     assert setup.reader.move_under() is None  # nothing selected: no picker
 

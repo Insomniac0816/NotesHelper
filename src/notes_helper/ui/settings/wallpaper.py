@@ -16,7 +16,7 @@ homepage (the Notebooks screen) and the notebook space (the reader and edit mode
   at the fill size, paused while the window is minimised or in the background, or on its
   first frame with Play animated pictures off (``PlaybackGate``).
 - ``WallpaperPreview`` is the thumbnail on the Settings screen; ``ChooseWallpaperPopup``
-  is the Choose... pop-up, the Change cover pop-up with the wallpaper gallery.
+  is the Choose… pop-up, the Change cover pop-up with the wallpaper gallery.
   ``ChooseWallpaperSetPopup`` is the same pop-up with a tick on each picture, for the
   set the Home wallpaper rotates through (task 7.5).
 """
@@ -54,7 +54,7 @@ VIDEO_MESSAGE: Final = (
 )
 PLACE_NAMES: Final = {Place.HOME: "Homepage", Place.NOTEBOOK: "Notebook space"}
 THUMBNAIL_SIZE: Final = QSize(176, 110)  # the Settings screen's preview
-PREVIEW_WIDTH: Final = 300  # the Choose... pop-up's preview, in the window's shape
+PREVIEW_WIDTH: Final = 300  # the Choose… pop-up's preview, in the window's shape
 
 WALLPAPER_TEXTS: Final = PopupTexts(
     title="Choose wallpaper",
@@ -338,7 +338,7 @@ def window_shape(window: QSize, width: int = PREVIEW_WIDTH) -> QSize:
 
 
 class ChooseWallpaperPopup(PicturePopup):
-    """The Choose... pop-up for one place. ``picked`` and ``focus_point`` are the
+    """The Choose… pop-up for one place. ``picked`` and ``focus_point`` are the
     result once accepted (None: no wallpaper)."""
 
     def __init__(

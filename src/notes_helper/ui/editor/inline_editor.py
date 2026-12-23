@@ -308,11 +308,6 @@ class InlineEditor(QTextEdit):
         self._host.marks_changed(node_id, marks, dict(FORMATS)[fmt])
         return True
 
-    @property
-    def script_typing(self) -> Script | None:
-        """The kind of script typed characters come out as, or None."""
-        return self._script
-
     def toggle_script(self, kind: Script) -> Converted | None:
         """The Subscript or Superscript key or menu item: the selected characters as
         ``kind`` scripts, or back (``core.scripts.convert``), as one undo step, the

@@ -45,7 +45,7 @@ PDF_TEXT: Final = (
     "light version of your style. The whole note is exported, folded rows too."
 )
 EXPORT_TEXT: Final = "Export"
-BUSY_TEXT: Final = "Exporting..."
+BUSY_TEXT: Final = "Exporting…"
 JOB_SWITCH_INTERVAL: Final = 0.001  # s, while a PDF is written: see ``ExportJob.run``
 EDITING_TEXT: Final = "Your unsaved changes are not included: this exports the note as last saved."
 NO_NAME_TEXT: Final = "Type a file name."
@@ -217,7 +217,7 @@ class ExportPopup(Popup):
         folder_label.setProperty("role", "muted")
         self.folder_label = PathLabel()
         self.folder_label.setObjectName("exportFolder")
-        self.choose_button = QPushButton("Choose...")
+        self.choose_button = QPushButton("Choose…")
         self.choose_button.setAccessibleName("Choose a folder")
         self.choose_button.clicked.connect(self.choose_folder)
         folder_row = QHBoxLayout()
@@ -394,12 +394,6 @@ class ExportPopup(Popup):
     def _done(self, result: ExportResult) -> None:
         self.accept()
         self.exported.emit(result)
-
-    def wait_for_export(self, timeout_ms: int = 60_000) -> None:
-        """Tests: block until a PDF being written is done (its result still arrives as a
-        queued signal)."""
-        if self._job is not None:
-            self._job.wait(timeout_ms)
 
     # Popup
 

@@ -55,8 +55,8 @@ def test_count_label() -> None:
 
 def test_local_date_converts_from_utc() -> None:
     utc = "2026-12-12T23:30:00Z"
-    expected = datetime.fromisoformat(utc).astimezone().date().isoformat()
-    assert local_date(utc) == expected
+    expected = datetime.fromisoformat(utc).astimezone()
+    assert local_date(utc) == f"{expected.day} Dec 2026"
     assert local_date("2026-12-12 garbled") == "2026-12-12"
 
 

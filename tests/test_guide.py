@@ -86,7 +86,7 @@ def test_every_row_says_how_but_leaving() -> None:
 
 def test_row_how_joins_keys_mouse_and_button() -> None:
     move_under = next(r for g in EDITING_GUIDE for r in g.rows if r.shortcuts == ("move_under",))
-    assert row_how(move_under, _keys, _caps) == "<move_under>, or the Move under... button"
+    assert row_how(move_under, _keys, _caps) == "<move_under>, or the Move under… button"
     shift_click = next(r for g in EDITING_GUIDE for r in g.rows if r.mouse == "Shift+Click")
     assert row_how(shift_click, _keys, _caps) == "[Shift+Click]"
 

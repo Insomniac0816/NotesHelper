@@ -6,7 +6,7 @@ Every toolbar edit takes the selected node ids as a collection, so multi-select 
 or that sit inside another selected node's subtree where that would act twice (indent,
 outdent, delete), are skipped.
 
-"Move under..." (task 4.4) offers ``move_targets``: every node the selection could move
+"Move under…" (task 4.4) offers ``move_targets``: every node the selection could move
 under without going under itself, searchable with ``filter_targets``.
 
 Dragging (task 4.5) drops the selection before, after or inside a node (``drop``); a
@@ -123,7 +123,7 @@ NO_CALLOUT_LABEL: Final = "No callout"
 INSIDE_CALLOUT_TEXT: Final = "This row is already inside a callout."
 HOLDS_CALLOUT_TEXT: Final = "This row already has a callout under it."
 GRAPH_LABEL: Final = "Graph…"  # Insert and row menu (task 8.10)
-MOVE_UNDER_LABEL: Final = "Move under..."  # edit bar and row menu (tasks 4.4, 8.30)
+MOVE_UNDER_LABEL: Final = "Move under…"  # edit bar and row menu (tasks 4.4, 8.30)
 EDIT_GRAPH_LABEL: Final = "Edit graph…"
 EDIT_CAPTION_LABEL: Final = "Edit caption"
 SAVE_GRAPH_LABEL: Final = "Save to Saved graphs"
@@ -338,7 +338,7 @@ def drop_blocks(tree: Tree, ids: Collection[int]) -> list[Command]:
 
 @dataclass(frozen=True)
 class MoveTarget:
-    """A parent the selection can move under, as the "Move under..." picker lists it."""
+    """A parent the selection can move under, as the "Move under…" picker lists it."""
 
     node_id: int
     depth: int  # 0 for a top-level node

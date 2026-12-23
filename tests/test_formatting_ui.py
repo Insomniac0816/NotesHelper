@@ -210,8 +210,8 @@ def test_the_format_menu_acts_like_the_keys(qtbot: QtBot, window: Window) -> Non
         f"Superscript\t{tip_text('Ctrl+Shift+=')}",
         f"Symbol\u2026\t{tip_text('Ctrl+Shift+G')}",  # task 7.22
         f"Equation\u2026\t{tip_text('Ctrl+Shift+Q')}",  # task 7.24
-        "Size",  # 8.30: Size and Text color are here at every width
-        "Text color",
+        "Size",  # 8.30: Size and Text colour are here at every width
+        "Text colour",
         f"Highlight\t{tip_text('Ctrl+Shift+H')}",
         "Hide in study mode",  # task 6.17: off here, with no highlight at the cursor
         "Callout",  # task 8.13

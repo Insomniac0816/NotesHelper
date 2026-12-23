@@ -45,6 +45,7 @@ from notes_helper.ui.themed import set_icon, theme_signal
 
 IN_VIEW_TEXT: Final = "In view"
 NAV_WIDTH: Final = 280
+FOLD_SIZE: Final = 24  # a category's chevron: easy to hit (task 8.28)
 
 
 @dataclass(frozen=True)
@@ -116,7 +117,7 @@ class CategoryEntry(QWidget):
         self.fold_button.setFocusPolicy(Qt.FocusPolicy.NoFocus)  # Left / Right on the button
         self.fold_button.setCursor(Qt.CursorShape.PointingHandCursor)
         self.fold_button.setIconSize(QSize(14, 14))
-        self.fold_button.setFixedSize(22, 22)
+        self.fold_button.setFixedSize(FOLD_SIZE, FOLD_SIZE)
         self.button = CategoryButton(category.key, category.icon, category.name)
         self.count_label = QLabel()
         self.count_label.setObjectName("navCount")
@@ -174,7 +175,7 @@ class SettingsNav(QFrame):
             holder = QWidget()  # indents the list under the category's icon
             holder.setObjectName("settingsSectionHolder")
             indent = QHBoxLayout(holder)
-            indent.setContentsMargins(22, 0, 0, 4)
+            indent.setContentsMargins(FOLD_SIZE, 0, 0, 4)
             indent.addWidget(sections)
             self.entries[category.key] = entry
             self.lists[category.key] = sections

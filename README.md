@@ -23,7 +23,7 @@ Everything stays on your computer: no accounts, no internet, no telemetry.
 - **Keeps the original PDF** with the note, so you can show it beside the note (Split), across
   the window (PDF only), or in your own PDF viewer.
 - **Reader** with a sidebar of notes, folding sections and search in the note.
-- **Editor**: type in place, indent and outdent, Move under..., drag to reorder, text size and
+- **Editor**: type in place, indent and outdent, Move under…, drag to reorder, text size and
   colour, pictures, undo and redo, autosave, then Save or Cancel.
 - **Formatting and tables** (new in 1.1): bold, italic, code and formulas inside a line,
   highlights in five colours, tables, quick insert keys, and copy, cut and paste of rows.
@@ -114,7 +114,7 @@ Getting started**. Try anything in it; it starts again clean each time you open 
 1. **Make a notebook.** A notebook is a subject, such as Physics. On the Notebooks screen,
    choose **+ New Notebook** (Ctrl+N; ⌘N on a Mac) and give it a name.
 2. **Import a PDF.** Drop a lecture PDF anywhere on the window, or open the notebook and choose
-   **+ > Import PDF...**. Pick the notebook and choose **Import**. Drop or pick several PDFs to
+   **+ > Import PDF…**. Pick the notebook and choose **Import**. Drop or pick several PDFs to
    import them at once: each becomes its own note. A big PDF takes a moment;
    you can cancel at any time. From version 1.3, a scanned PDF
    (pictures of pages, with no text you can select) imports too. It takes longer, as its text is
@@ -132,19 +132,19 @@ Getting started**. Try anything in it; it starts again clean each time you open 
    through Notes only, Split and PDF only.
 5. **Edit.** The import is a best guess, so expect to fix a few rows. Press the pencil (Ctrl+E)
    and click any text to type. Select rows (click, Shift+click, Ctrl+click) and use the edit
-   bar: Indent, Outdent, Move under..., text size and colour, Delete. Drag a row by its handle
+   bar: Indent, Outdent, Move under…, text size and colour, Delete. Drag a row by its handle
    to move it. Ctrl+Z undoes; the editing guide (F1 while editing) lists every action.
    Autosave keeps a draft as you type, so closing the app loses nothing.
 6. **Save or Cancel.** **Save** (Ctrl+S) keeps your changes and leaves edit mode. **Cancel**
    puts the note back as it was at the last Save.
 7. **Export.** In the sidebar, open the **⋮** menu beside the note's name and choose
-   **Export...**. Choose Markdown or PDF, pick a name and folder and choose **Export**.
+   **Export…**. Choose Markdown or PDF, pick a name and folder and choose **Export**.
    Markdown gives a `.md` file and an images folder beside it, with no colours or text sizes.
    PDF gives one file that looks like the note on light paper. Keep working in the app: the
    export is a copy.
 8. **Back up.** Open **Settings** (the gear on the left, or Ctrl+,) **> Storage**. **Back
-   up...** saves your whole library (notebooks, PDFs, pictures and settings) as one `.zip`
-   file. Under **Automatic backups**, choose Daily or Weekly and a folder. **Restore...**
+   up…** saves your whole library (notebooks, PDFs, pictures and settings) as one `.zip`
+   file. Under **Automatic backups**, choose Daily or Weekly and a folder. **Restore…**
    replaces your library with a backup and restarts the app.
 
 On a Mac, use ⌘ wherever this README says Ctrl.
@@ -159,7 +159,7 @@ On a Mac, use ⌘ wherever this README says Ctrl.
 | Ctrl+S | ⌘S | Save changes and leave edit mode |
 | Ctrl+Z | ⌘Z | Undo |
 | Ctrl+Shift+Z or Ctrl+Y | ⇧⌘Z | Redo |
-| Ctrl+Shift+M | ⇧⌘M | Move under... (choose a new parent for the selected rows) |
+| Ctrl+Shift+M | ⇧⌘M | Move under… (choose a new parent for the selected rows) |
 | Ctrl+Shift+↑ / ↓ | ⇧⌘↑ / ↓ | Move the selected rows up or down |
 | Ctrl+\\ | ⌘\\ | Notes only, Split or PDF only |
 | Alt+→ / Alt+← | ⌥⌘→ / ⌥⌘← | Focus on the selected part / step back out |

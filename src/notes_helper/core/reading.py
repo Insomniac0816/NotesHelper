@@ -55,9 +55,12 @@ class ReadingStats:
 
     @property
     def label(self) -> str:
-        """ "~25 min read", or "<1 min read". The "~" says it is an estimate."""
-        minutes = self.minutes
-        return "<1 min read" if minutes == 0 else f"~{minutes:,} min read"
+        """ "~25 min read", "~8 h 27 min read" from an hour up, or "<1 min read". The "~"
+        says it is an estimate."""
+        hours, minutes = divmod(self.minutes, 60)
+        if hours == 0:
+            return "<1 min read" if minutes == 0 else f"~{minutes} min read"
+        return f"~{hours:,} h {minutes} min read" if minutes else f"~{hours:,} h read"
 
     @property
     def detail(self) -> str:

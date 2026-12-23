@@ -128,6 +128,9 @@ class NotematePreview(QWidget):
         painter.end()
 
 
+CORNER_SIZE: Final = 24  # a corner button: easy to hit (task 8.28)
+
+
 class CornerPicker(QWidget):
     """Four corner buttons in a small screen, and the name of the one in use ("Custom"
     when the notemate was dragged elsewhere). ``picked(Corner)`` fires on a pick."""
@@ -142,7 +145,7 @@ class CornerPicker(QWidget):
         self.label.setProperty("role", "muted")
         self.screen_box = QWidget()
         self.screen_box.setObjectName("cornerScreen")
-        self.screen_box.setFixedSize(118, 64)
+        self.screen_box.setFixedSize(122, 80)
         grid = QGridLayout(self.screen_box)
         grid.setContentsMargins(6, 6, 6, 6)
         grid.setHorizontalSpacing(62)
@@ -152,7 +155,7 @@ class CornerPicker(QWidget):
             button = QToolButton()
             button.setObjectName("cornerButton")
             button.setCheckable(True)
-            button.setFixedSize(22, 16)
+            button.setFixedSize(CORNER_SIZE, CORNER_SIZE)
             button.setAccessibleName(CORNER_NAMES[corner])
             button.setToolTip(CORNER_NAMES[corner])
             button.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
@@ -380,4 +383,4 @@ class NotemateStrip(QWidget):
         event.accept()
 
     def mouseReleaseEvent(self, event: QMouseEvent) -> None:
-        event.accept()  # not the setting row's: it would give its Add... button the focus
+        event.accept()  # not the setting row's: it would give its Add… button the focus

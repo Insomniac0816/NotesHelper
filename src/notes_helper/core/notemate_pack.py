@@ -9,7 +9,7 @@ main one. Idle holds up to 40 pictures from a pack, each reaction up to 4
 (``core.notemate_idle.max_pictures``).
 
 Safety: the archive is only read, entry by entry, into memory and with a size limit
-(``MAX_ENTRY_BYTES``, the same as Add... takes); a pack with more than ``MAX_ENTRIES``
+(``MAX_ENTRY_BYTES``, the same as Add… takes); a pack with more than ``MAX_ENTRIES``
 entries, or larger than ``MAX_PACK_BYTES`` in all, is not read at all. No path from the
 archive is ever written: the app stores each picture under a name of its own. A folder or
 a file the pack does not know is skipped and named (``Skipped``), never dropped silently;

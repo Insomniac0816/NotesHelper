@@ -459,7 +459,7 @@ def _prefs(screen: SettingsScreen) -> AppSettings:
 
 
 def test_settings_without_a_notemate_greys_out_its_rows(screen: SettingsScreen) -> None:
-    assert screen.notemate_add.text() == "Add..."
+    assert screen.notemate_add.text() == "Add…"
     assert screen.notemate_add.isEnabled()
     assert not screen.notemate_strip.isVisible()
     assert not screen.notemate_remove.isVisible()

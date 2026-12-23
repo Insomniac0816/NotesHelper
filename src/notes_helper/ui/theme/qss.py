@@ -139,7 +139,7 @@ QLineEdit {
     background-color: $surface_sunken;
     color: $text;
     border: 1px solid $border;
-    border-radius: 18px;
+    border-radius: 10px;
     padding: 6px 12px;
     selection-background-color: $accent_soft;
 }
@@ -981,7 +981,7 @@ QFrame#chapterSidebar, QFrame#readerPanel {
 }
 QFrame#chapterSidebar #sidebarList, QFrame#readerPanel QStackedWidget,
 QFrame#readerPanel #noteView, QFrame#readerPanel #noteContent,
-QFrame#readerPanel #readerEmpty {
+QFrame#readerPanel #readerEmptyState, QFrame#readerPanel #readerEmptyState > QLabel {
     background-color: transparent;
 }
 QFrame#dropIndicator {
@@ -1260,13 +1260,13 @@ QFrame#settingRow[match="current"] {
     border-left: 3px solid $accent;
 }
 QFrame#settingRow QLabel, QFrame#settingRow #wallpaperControl, QFrame#settingRow #keyCaps,
-QFrame#settingRow QWidget#sliderHolder, QFrame#settingRow QWidget#settingTexts,
+QFrame#settingRow QWidget#settingTexts,
 QFrame#settingRow QWidget#percentField, QFrame#settingRow QWidget#shortcutRecorder,
 QFrame#settingRow QWidget#changelogPanel, QFrame#settingRow QWidget#versionValue,
 QFrame#settingRow QFrame#stylePicker, QFrame#settingRow QWidget#accentPicker,
 QFrame#settingRow QFrame#accentGap, QFrame#settingRow QWidget#accentNamePanel,
 QFrame#settingRow QWidget#creditsPanel, QSlider#wallpaperSlider, QSlider#tintSlider,
-QFrame#settingRow QWidget#notemateControl, QFrame#settingRow QWidget#cornerPicker,
+QFrame#settingRow QWidget#cornerPicker,
 QFrame#settingRow QWidget#notemateStrip, QFrame#settingRow QWidget#notemateSet {
     background-color: transparent;
 }
@@ -1665,7 +1665,7 @@ QMenu, QComboBox QAbstractItemView, QFrame#cardMenuPopup, QFrame#colourMenu,
 QFrame#popover, QFrame[role="popup"] {
     background-color: $surface;
 }
-QFrame#screenHeader, QLabel[role="onWallpaper"], QLabel[role="screenTitle"] {
+QLabel[role="screenTitle"] {
     background-color: $glass_surface;
     border-radius: 20px;
     padding: 4px 16px;

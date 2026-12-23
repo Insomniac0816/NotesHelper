@@ -141,10 +141,10 @@ EDITING_GUIDE: Final[tuple[GuideGroup, ...]] = (
             GuideRow("Move the rows up", ("move_up",)),
             GuideRow("Move the rows down", ("move_down",)),
             GuideRow(
-                "Move under...: choose a new parent",
+                "Move under…: choose a new parent",
                 ("move_under",),
                 icon="move_under",
-                button="Move under...",
+                button="Move under…",
             ),
             GuideRow(
                 "Drag a row by its handle: a line shows where it will land",
@@ -658,14 +658,13 @@ def guide_notes(keys: Callable[[str], str], caps: Callable[[str], str]) -> list[
             "Move under",
             (
                 _block(
-                    "Move under... puts the selected rows under another row, which becomes "
+                    "Move under… puts the selected rows under another row, which becomes "
                     "their parent. Rows always move with everything under them."
                 ),
                 _heading(
                     "How",
                     _line(
-                        "Select the rows, then press the Move under... button "
-                        f"or {k('move_under')}."
+                        f"Select the rows, then press the Move under… button or {k('move_under')}."
                     ),
                     _line("Type to find the new parent in the list, then choose it."),
                     _line("A row cannot move under itself or under its own rows."),
@@ -777,7 +776,7 @@ def guide_notes(keys: Callable[[str], str], caps: Callable[[str], str]) -> list[
                     ),
                     _line(
                         "Enter inserts it, Shift+Enter adds a line, Esc cancels. Typing "
-                        "$$...$$ alone on a row makes one too."
+                        "$$…$$ alone on a row makes one too."
                     ),
                     _line(
                         "Search finds an equation by its LaTeX, and σ finds \\sigma. In study "  # noqa: RUF001
@@ -903,7 +902,7 @@ def guide_notes(keys: Callable[[str], str], caps: Callable[[str], str]) -> list[
             (
                 _heading(
                     "Export as Markdown or PDF",
-                    _line("Use the ⋮ menu beside a note's name > Export..., then pick a format."),
+                    _line("Use the ⋮ menu beside a note's name > Export…, then pick a format."),
                     _line("Markdown: a .md file, and its pictures in an images folder beside it."),
                     _line(
                         "Markdown has no colours or sizes, so keep working in the app: "
@@ -918,14 +917,14 @@ def guide_notes(keys: Callable[[str], str], caps: Callable[[str], str]) -> list[
                 _heading(
                     "Backup",
                     _line(
-                        "Settings > Storage > Back up... saves all your notebooks, PDFs, "
+                        "Settings > Storage > Back up… saves all your notebooks, PDFs, "
                         "pictures and settings in one .zip file."
                     ),
                     _line(
                         "Automatic backups: choose Daily or Weekly and a folder. The newest "
                         "backups are kept there and older ones deleted."
                     ),
-                    _line("Restore... replaces your library with a backup and restarts the app."),
+                    _line("Restore… replaces your library with a backup and restarts the app."),
                 ),
             ),
         ),
@@ -954,7 +953,7 @@ def guide_notes(keys: Callable[[str], str], caps: Callable[[str], str]) -> list[
                         "Settings > Wallpaper > Rotation: Cycle shows a different picture each "
                         "time the Notebooks screen opens, Slideshow changes it while you look."
                     ),
-                    _line("Choose... picks the pictures to rotate: two or more."),
+                    _line("Choose… picks the pictures to rotate: two or more."),
                 ),
                 _heading(
                     "Motion",
@@ -974,7 +973,7 @@ def guide_notes(keys: Callable[[str], str], caps: Callable[[str], str]) -> list[
             "Themes",
             (
                 _block(
-                    "Settings > Appearance > Style has eight styles. Import theme..., after "
+                    "Settings > Appearance > Style has eight styles. Import theme…, after "
                     "them, adds a colour scheme you like from elsewhere as a style of your own."
                 ),
                 _heading(
@@ -1004,7 +1003,7 @@ def guide_notes(keys: Callable[[str], str], caps: Callable[[str], str]) -> list[
                         "(DTCG or JSON)."
                     ),
                     _line(
-                        "A friend's style: they use Export... on its ⋮ menu and send you the "
+                        "A friend's style: they use Export… on its ⋮ menu and send you the "
                         ".json file."
                     ),
                 ),

@@ -61,9 +61,6 @@ from notes_helper.ui.text_formats import math_font_file
 from notes_helper.ui.theme import current_tokens
 from notes_helper.ui.themed import set_icon, theme_signal
 
-ROW: Final = 48
-TALL_ROW: Final = 70  # with a slider or an error under it
-TEXT_LEFT: Final = 48
 MATHS_SIZE: Final = 19
 TYPED_SIZE: Final = 18
 PLACEHOLDER: Final = "y = x^2"

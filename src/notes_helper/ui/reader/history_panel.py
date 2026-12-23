@@ -12,7 +12,6 @@ In edit mode the list cannot be used and Restore is disabled: press ✓ first.
 
 from __future__ import annotations
 
-from datetime import datetime
 from typing import Final
 
 from PySide6.QtCore import Qt, Signal, Slot
@@ -29,6 +28,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from notes_helper.core.dates import moment_text
 from notes_helper.core.versions import NoteVersion
 from notes_helper.ui.themed import set_icon
 
@@ -42,14 +42,8 @@ EMPTY_TEXT: Final = "No versions yet. Editing the note adds one each time."
 PANEL_WIDTH: Final = 320
 
 
-def local_text(moment: datetime) -> str:
-    """A date and time in local time: "15 Dec 2026, 14:03"."""
-    local = moment.astimezone()
-    return f"{local.day} {local:%b %Y, %H:%M}"
-
-
 def when_text(version: NoteVersion) -> str:
-    return local_text(version.created)
+    return moment_text(version.created)
 
 
 def restored_text(version: NoteVersion) -> str | None:
@@ -58,7 +52,7 @@ def restored_text(version: NoteVersion) -> str | None:
     source = version.restored_from
     if source is None:
         return None
-    when = local_text(source)
+    when = moment_text(source)
     name = version.restored_from_name
     return f"Restored from “{name}” ({when})" if name else f"Restored from {when}"
 

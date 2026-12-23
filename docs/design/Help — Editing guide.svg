@@ -45,7 +45,7 @@
     <text x="1116" y="532" font-weight="700" fill="#a8c7fa">STRUCTURE</text>
     <text x="1116" y="551" fill="#e8eaed">Indent / Outdent</text><text x="1392" y="551" text-anchor="end" fill="#bac1cb">⇥ ⇤ buttons</text>
     <text x="1116" y="568" fill="#e8eaed">Move up / down</text><text x="1392" y="568" text-anchor="end" fill="#bac1cb">[Ctrl]+[Shift]+[↑]</text>
-    <text x="1116" y="586" fill="#e8eaed">Move under...</text><text x="1392" y="586" text-anchor="end" fill="#bac1cb">↳ [Ctrl]+[Shift]+[M]</text>
+    <text x="1116" y="586" fill="#e8eaed">Move under…</text><text x="1392" y="586" text-anchor="end" fill="#bac1cb">↳ [Ctrl]+[Shift]+[M]</text>
     <text x="1116" y="604" fill="#e8eaed">Drag by the handle; drop on a row: under it</text><text x="1392" y="604" text-anchor="end" fill="#bac1cb">⠿ drag</text>
     <text x="1116" y="621" fill="#e8eaed">Remove line: keeps children</text><text x="1392" y="621" text-anchor="end" fill="#bac1cb">🗑 menu</text>
     <text x="1116" y="639" fill="#e8eaed">Drop block: deletes them too</text><text x="1392" y="639" text-anchor="end" fill="#bac1cb">🗑 menu</text>

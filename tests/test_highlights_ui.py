@@ -196,7 +196,7 @@ def test_the_default_swatch_looks_like_no_colour_and_clears_it(
     bar = window.reader.toolbar
     default = bar.swatches[None]
     assert isinstance(default, NoColourSwatch)
-    assert default.toolTip() == "Default color"
+    assert default.toolTip() == "Default colour"
     QTest.mouseClick(bar.colour_button, LEFT)
     qtbot.waitUntil(bar.colour_popover.isVisible)
     # Hollow and crossed by a slash: the middle is the slash's colour, a point off the

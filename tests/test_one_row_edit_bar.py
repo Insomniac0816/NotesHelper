@@ -4,7 +4,7 @@ Checks: one row at every width, in Notes only and Split, sidebar open and closed
 overlaps or is cut off; Undo, Redo, Block type and Format never change place, and the others
 only when a tool before them leaves; "⋯" shows whenever a tool is hidden, and lists it; Insert
 and Delete show in Split at 1536 px; at 960 px every tool can be reached by mouse and by
-keyboard, through "⋯", with the focus back on the note; Size, Text color and Move under have
+keyboard, through "⋯", with the focus back on the note; Size, Text colour and Move under have
 their other ways in; the count of selected rows.
 """
 
@@ -195,7 +195,7 @@ def test_split_at_1536_px_keeps_insert_and_delete_and_lists_the_rest(app: App) -
     QTest.mouseClick(bar.more_button, LEFT)
     app.qtbot.waitUntil(bar.more_menu.isVisible)
     listed = [a.text().split("\t")[0] for a in bar.more_menu.actions() if a.text()]
-    assert listed == ["Size", "Text color", "Highlight", "Move under..."]
+    assert listed == ["Size", "Text colour", "Highlight", "Move under…"]
     QTest.keyClick(bar.more_menu, Qt.Key.Key_Escape)
     app.assert_focus_on_note()
     app.layout(1536, PdfMode.NOTES)
@@ -224,15 +224,15 @@ PATHS = [
     ("Block type", "Heading"),
     ("Format", "Bold"),
     ("Format", "Size", "Huge"),
-    ("Format", "Text color", "Red"),
+    ("Format", "Text colour", "Red"),
     ("Highlight", "Green"),
     ("Indent",),
     ("Outdent",),
     ("Insert", "Block"),
     ("Delete", "Remove Line"),
     ("Size", "Large"),
-    ("Text color", "Blue"),
-    ("Move under...",),
+    ("Text colour", "Blue"),
+    ("Move under…",),
 ]
 
 
@@ -248,7 +248,7 @@ def _prepare(app: App, path: tuple[str, ...]) -> int:
 
 def _assert_done(app: App, path: tuple[str, ...], node_id: int, before: int) -> None:
     tree = app.editor.tree
-    if path == ("Move under...",):
+    if path == ("Move under…",):
         app.qtbot.waitUntil(lambda: bool(app.window.findChildren(PopupOverlay)))
         overlay = app.window.findChildren(PopupOverlay)[0]
         focused = app.window.focusWidget()
@@ -347,11 +347,11 @@ def test_the_key_lists_every_tool_and_the_button_only_the_hidden_ones(app: App) 
         "Block type",
         "Format",
         "Size",
-        "Text color",
+        "Text colour",
         "Highlight",
         "Indent",
         "Outdent",
-        "Move under...",
+        "Move under…",
         "Insert",
         "Delete",
     ]

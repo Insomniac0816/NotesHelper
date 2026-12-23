@@ -42,7 +42,7 @@ from notes_helper.core.symbols import BY_CHAR, Group, Symbol, in_group, search
 from notes_helper.ui.themed import set_icon
 
 TITLE: Final = "Symbols"
-SEARCH_PLACEHOLDER: Final = "Search: sigma, integral, arrow..."
+SEARCH_PLACEHOLDER: Final = "Search: sigma, integral, arrow…"
 RECENT_LABEL: Final = "Recent"
 NO_RECENT_TEXT: Final = "Symbols you pick show here."
 NO_MATCH_TEXT: Final = "No symbol matches the search."
@@ -272,10 +272,6 @@ class SymbolPickerPopup(QFrame):
         pop-up stays open."""
         self.chosen.emit(char)
         self._recent = [char, *(c for c in self._recent if c != char)]
-        self._fill_recent()
-
-    def set_recent(self, recent: Sequence[str]) -> None:
-        self._recent = [c for c in recent if c in BY_CHAR]
         self._fill_recent()
 
     def enter_pressed(self, source: QListWidget | None = None) -> None:

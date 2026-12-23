@@ -1,4 +1,4 @@
-"""The "Move under..." picker (task 4.4): pick the parent the selection moves under.
+"""The "Move under…" picker (task 4.4): pick the parent the selection moves under.
 
 A pop-up over the window (``show_popup``) with a search field above the list of parents
 the selection can move under (``core.toolbar.move_targets``), indented as in the note.
@@ -31,8 +31,8 @@ from notes_helper.core.model import NodeType
 from notes_helper.core.toolbar import MoveTarget, filter_targets
 from notes_helper.ui.overlay import Popup
 
-TITLE: Final = "Move under..."
-SEARCH_PLACEHOLDER: Final = "Search for a parent..."
+TITLE: Final = "Move under…"
+SEARCH_PLACEHOLDER: Final = "Search for a parent…"
 NO_MATCH_TEXT: Final = "No parent matches the search."
 INDENT: Final = "\u2003\u2003"  # two em spaces per level
 _LIST_KEYS: Final = (Qt.Key.Key_Up, Qt.Key.Key_Down, Qt.Key.Key_PageUp, Qt.Key.Key_PageDown)

@@ -5,11 +5,11 @@ The header (task 8.27, ``ReaderHeader``, ``docs/design/Reader — Header.svg``) 
 notebook's name, the open note's reading time, the search bar, Study, Focus mode, the view
 buttons, ⋮ and Edit (task 4.1). ⋮ lists Collapse all, Expand all and Version history, and
 what a narrow window has no room for. "+" at the top of the sidebar adds a note (a menu: New
-note, task 4.6, or Import PDF...). The side rail goes back to the notebooks. Double-click the
+note, task 4.6, or Import PDF…). The side rail goes back to the notebooks. Double-click the
 name (or press Enter or F2 on it) to rename the notebook in place; not while a note is being
 edited.
 
-Each note in the sidebar has a ⋮ menu: Rename, Export... (task 5.1, as Markdown, or as a PDF
+Each note in the sidebar has a ⋮ menu: Rename, Export… (task 5.1, as Markdown, or as a PDF
 by task 7.13: the note as last saved, to a folder the reader remembers) and Delete note
 (after asking). Rename, or F2, opens the note in edit mode if it is not there already and
 puts the cursor in its title, which is a field in the sidebar while the note is edited (one
@@ -287,7 +287,7 @@ from notes_helper.ui.text_formats import load_maths_fonts, math_font_file
 from notes_helper.ui.themed import search_field_icons, set_icon, theme_signal
 
 NEW_NOTE_TEXT: Final = "New note"
-IMPORT_PDF_TEXT: Final = "Import PDF..."
+IMPORT_PDF_TEXT: Final = "Import PDF…"
 COPY_GUIDE_ERROR: Final = "The notebook could not be copied"
 EDIT_TEXT: Final = "Edit this note"
 STOP_EDIT_TEXT: Final = "Done"
@@ -301,16 +301,20 @@ RENAME_BLOCKED_TIP: Final = "Press \u2713 first to rename the notebook"
 READING_TIP: Final = "Reading time for this note"
 HISTORY_TIP: Final = "Version history"
 MORE_TIP: Final = "More: collapse, expand, version history"
+# The search box's hint leaves the keys out where it is narrow, so they are here too.
+SEARCH_TIP: Final = (
+    f"Find in this note\n{tip_keys('next_match')}: next match, "
+    f"{tip_keys('previous_match')}: previous match"
+)
 HOIST_TEXT: Final = "Focus mode"
 HOIST_TIP: Final = "Focus mode: show only the selected row and what is under it"
 HOIST_PICK_TEXT: Final = "Click a row first: focus mode shows only that row and what is under it."
-# The default keys of focus mode (6.2), the outline (6.3) and Highlight (6.16), in the
-# shortcut table since task 6.15 (recordable there). Alt+Up/Down and Ctrl+Shift+Up/Down
+# The default keys of focus mode (6.2) and the outline (6.3), in the shortcut table since
+# task 6.15 (recordable there). Alt+Up/Down and Ctrl+Shift+Up/Down
 # move rows; Alt+Left/Right were free.
 HOIST_KEYS: Final = shortcut("hoist").keys
 STEP_OUT_KEYS: Final = shortcut("step_out").keys
 OUTLINE_KEYS: Final = shortcut("outline").keys
-HIGHLIGHT_KEYS: Final = shortcut("highlight").keys
 # Study mode (task 6.17)
 STUDY_TEXT: Final = "Study"
 STUDY_TIP: Final = "Study: cover hidden highlights and fill them in"
@@ -318,16 +322,11 @@ NO_BLANKS_TIP: Final = "Study: hide highlights in edit mode (the eye in Highligh
 RESET_STUDY_TEXT: Final = "Reset"
 REVEAL_ALL_TEXT: Final = "Reveal all"
 IN_VIEW_DELAY_MS: Final = 60  # the section in view follows the scrolling after this pause
-TITLE_MAX_WIDTH: Final = 420
 TITLE_MIN_WIDTH: Final = 80
+TITLE_PAD: Final = 8  # left and right of the notebook's name
 PAGE_BAR_MARGIN: Final = 18  # the edit bar lines up with the page's left edge
-# Ctrl is Cmd on macOS. Every key is in the one table, ``ui.shortcuts``.
-COLLAPSE_ALL_KEYS: Final = keys("collapse_all")
-EXPAND_ALL_KEYS: Final = keys("expand_all")
-SAVE_KEYS: Final = keys("save")
-UNDO_KEYS: Final = keys("undo")
 UNDO_TIP: Final = "Undo ({keys})"
-REDO_KEYS: Final = keys("redo")
+# Ctrl is Cmd on macOS. Every key is in the one table, ``ui.shortcuts``.
 MOVE_UNDER_KEYS: Final = keys("move_under")
 REMOVE_LINE_TITLE: Final = "Remove this line?"
 DROP_BLOCK_TITLE: Final = "Drop this block?"
@@ -495,13 +494,17 @@ class TitleField(QLineEdit):
 
 class ElidedTitle(QLabel):
     """A title that shortens with "…" when the header is narrow, instead of widening the
-    window. The full title is in its tooltip and accessible name."""
+    window. The full title is in its tooltip and accessible name. ``TITLE_PAD`` at both sides
+    of the text is what ``sizeHint`` asks for and ``_elide`` keeps free."""
 
     def __init__(self, parent: QWidget | None = None) -> None:
         super().__init__(parent)
         self._full = ""
         self._hint = ""
         self.setTextFormat(Qt.TextFormat.PlainText)
+        # Said here, as Qt otherwise adds an indent of its own to a label with a border,
+        # which nothing counted: the last letter was cut (task 8.28).
+        self.setIndent(TITLE_PAD)
         self.setSizePolicy(QSizePolicy.Policy.Preferred, QSizePolicy.Policy.Fixed)
 
     @property
@@ -517,9 +520,14 @@ class ElidedTitle(QLabel):
     def sizeHint(self) -> QSize:
         hint = super().sizeHint()
         margins = self.contentsMargins()
-        width = self.fontMetrics().horizontalAdvance(self._full) + margins.left()
-        width += margins.right() + 4
-        return QSize(min(width, TITLE_MAX_WIDTH), hint.height())
+        width = self._text_width() + 2 * TITLE_PAD + margins.left() + margins.right()
+        return QSize(width, hint.height())
+
+    def _text_width(self) -> int:
+        """The full title's width. ``sizeHint`` and ``_elide`` must both measure it this way:
+        at a scale such as 125% it is rounded, and ``elidedText`` compares the exact width,
+        so a title given all it asked for was shortened (task 8.28)."""
+        return self.fontMetrics().horizontalAdvance(self._full)
 
     def minimumSizeHint(self) -> QSize:
         return QSize(TITLE_MIN_WIDTH, super().minimumSizeHint().height())
@@ -529,8 +537,10 @@ class ElidedTitle(QLabel):
         self._elide()
 
     def _elide(self) -> None:
-        room = max(self.contentsRect().width() - 4, 10)
-        shown = self.fontMetrics().elidedText(self._full, Qt.TextElideMode.ElideRight, room)
+        room = max(self.contentsRect().width() - 2 * TITLE_PAD, 10)
+        shown = self._full
+        if self._text_width() > room:
+            shown = self.fontMetrics().elidedText(self._full, Qt.TextElideMode.ElideRight, room)
         if shown != self.text():
             self.setText(shown)
         lines = [self._full if shown != self._full else "", self._hint]
@@ -604,17 +614,6 @@ LOOK_KEYS: Final = frozenset(
 
 
 VIEW_MODE_RADIUS: Final = 20.0  # the pill behind the view shown, as the buttons' corners
-
-
-def _small_button(name: str, tip: str) -> QToolButton:
-    button = QToolButton()
-    button.setProperty("role", "iconSmall")
-    set_icon(button, name, "text")
-    button.setIconSize(QSize(18, 18))
-    button.setFixedSize(36, 36)
-    button.setToolTip(tip)
-    button.setAccessibleName(tip.split(" (")[0])
-    return button
 
 
 def _round_button(name: str, tip: str, *, colour: str = "text") -> QToolButton:
@@ -701,7 +700,6 @@ class ReaderScreen(QWidget):
         self.name_edit.setObjectName("titleEdit")
         self.name_edit.setAccessibleName("Notebook name")
         self.name_edit.setMinimumWidth(TITLE_MIN_WIDTH)
-        self.name_edit.setMaximumWidth(TITLE_MAX_WIDTH)
         self.name_edit.committed.connect(self.rename_notebook)
         self.name_edit.finished.connect(self._end_notebook_rename)
         self.name_edit.hide()
@@ -709,6 +707,7 @@ class ReaderScreen(QWidget):
         self.search = HeaderSearch()
         self.search.setObjectName("readerSearch")
         self.search.setAccessibleName("Find in this note")
+        self.search.setToolTip(SEARCH_TIP)
         self.search.setClearButtonEnabled(True)
         search_field_icons(self.search, "Find in this note")
         self.search.textChanged.connect(self._on_search_changed)
@@ -1107,11 +1106,11 @@ class ReaderScreen(QWidget):
 
     def _build_edit_bar(self) -> EditToolbar:
         """The edit toolbar (task 4.2): shown in edit mode, acting on the selection."""
-        bar = EditToolbar("Undo", "Redo", "Move under...")
+        bar = EditToolbar("Undo", "Redo", "Move under…")
         # The keys in these follow the keys the student records in Settings.
         set_tip(bar.undo_button, "undo", UNDO_TIP)
         set_tip(bar.redo_button, "redo", "Redo ({keys})")
-        set_tip(bar.move_under_button, "move_under", "Move under... ({keys})")
+        set_tip(bar.move_under_button, "move_under", "Move under… ({keys})")
         bar.format_chosen.connect(self.toggle_format)
         bar.script_chosen.connect(self.toggle_script)
         # After the Format menu has closed and given the focus back to the row.
@@ -2198,7 +2197,7 @@ class ReaderScreen(QWidget):
         return popup
 
     def move_under(self, rows: Collection[int] | None = None) -> MovePickerPopup | None:
-        """Move under...: pick a parent for the selection (or for ``rows``, right-clicked
+        """Move under…: pick a parent for the selection (or for ``rows``, right-clicked
         without being selected) in a searchable list. Picking
         one moves the selection to the end of its children, as one undo step. None if
         nothing is selected or the selection has nowhere to go."""

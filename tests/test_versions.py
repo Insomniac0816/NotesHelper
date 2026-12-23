@@ -10,12 +10,13 @@ import pytest
 from PySide6.QtCore import QSettings
 from pytestqt.qtbot import QtBot
 
+from notes_helper.core.dates import moment_text
 from notes_helper.core.model import NodeType
 from notes_helper.core.tree import Tree, drop_block, set_content
 from notes_helper.core.versions import NoteVersion, Retention, format_time, versions_to_keep
 from notes_helper.db import NotFoundError, Repository, connect
 from notes_helper.db.files import duplicate_notebook, note_dir, remove_leftovers
-from notes_helper.ui.reader.history_panel import item_text, local_text, restored_text
+from notes_helper.ui.reader.history_panel import item_text, restored_text
 from notes_helper.ui.settings.screen import SettingsScreen, history_text
 from notes_helper.ui.settings.store import AppSettings
 
@@ -253,9 +254,9 @@ def test_restore_labels_in_the_list() -> None:
     source = NOW - timedelta(days=3)
     named = NoteVersion(5, 1, format_time(NOW), None, "Note", format_time(source), "Exam")
     unnamed = NoteVersion(6, 1, format_time(NOW), "Mine", "Note", format_time(source))
-    when = local_text(source)
-    assert item_text(named) == f"{local_text(NOW)}\nRestored from “Exam” ({when})"
-    assert item_text(unnamed) == f"Mine\n{local_text(NOW)}\nRestored from {when}"
+    when = moment_text(source)
+    assert item_text(named) == f"{moment_text(NOW)}\nRestored from “Exam” ({when})"
+    assert item_text(unnamed) == f"Mine\n{moment_text(NOW)}\nRestored from {when}"
     assert restored_text(_version(7, NOW)) is None
 
 

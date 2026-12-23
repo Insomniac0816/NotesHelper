@@ -513,7 +513,7 @@ SHORTCUTS: Final[tuple[Shortcut, ...]] = (
     Shortcut(
         "move_under",
         Group.EDITING,
-        "Move under...",
+        "Move under…",
         "Choose a new parent for the selected blocks.",
         ("Ctrl+Shift+M",),
     ),

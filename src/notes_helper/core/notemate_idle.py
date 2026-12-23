@@ -33,9 +33,9 @@ SHORT_TIMER: Final = (15.0, 45.0)  # seconds after the minimum, for a short loop
 CHANCE_START: Final = 0.2  # a long loop's chance at the first loop end past the minimum
 CHANCE_RAMP: Final = 60.0  # seconds past the minimum for the chance to grow by 1
 STILL_LOOP_MS: Final = 4000  # a still picture "loops" this often (a variant shows this long)
-MAX_PICTURES: Final = 6  # Idle's main and variants that Add... takes, one by one
+MAX_PICTURES: Final = 6  # Idle's main and variants that Add… takes, one by one
 # Task 8.22 (agreed 2026-12-21): a pack may fill Idle with many more, a mix of anything;
-# a reaction is a short moment, so it has a few, by Add... or a pack alike.
+# a reaction is a short moment, so it has a few, by Add… or a pack alike.
 MAX_IDLE_PICTURES: Final = 40
 MAX_REACTION_PICTURES: Final = 4
 MIN_DELAY_MS: Final = 20  # as ``ui.notemate.player``: what a frame's delay is played as
@@ -59,7 +59,7 @@ def max_pictures(state: State) -> int:
 
 
 def add_limit(state: State) -> int:
-    """The most pictures Add... puts in ``state``'s set, one by one (more come by a pack)."""
+    """The most pictures Add… puts in ``state``'s set, one by one (more come by a pack)."""
     return MAX_PICTURES if state is State.IDLE else MAX_REACTION_PICTURES
 
 

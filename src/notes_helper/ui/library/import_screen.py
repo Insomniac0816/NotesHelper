@@ -25,7 +25,6 @@ from typing import Final
 
 from PySide6.QtCore import QMimeData, QSize, Qt, Signal, Slot
 from PySide6.QtWidgets import (
-    QComboBox,
     QFileDialog,
     QFrame,
     QHBoxLayout,
@@ -40,6 +39,7 @@ from PySide6.QtWidgets import (
 
 from notes_helper.db import Repository
 from notes_helper.importer.pipeline import ImportDraft, ImportOutcome, read_pdf, save_draft
+from notes_helper.ui.dropdown import Dropdown
 from notes_helper.ui.help.guide_notebook import guide_id
 from notes_helper.ui.help.tips import read_notice
 from notes_helper.ui.library.import_worker import (
@@ -298,7 +298,8 @@ class ImportScreen(QWidget):
         zone.addWidget(self.file_label)
 
         notebook_label = QLabel("Notebook")
-        self.notebook_combo = QComboBox()
+        self.notebook_combo = Dropdown()
+        self.notebook_combo.setAccessibleName("Notebook")
         self.notebook_combo.setMinimumWidth(240)
         self.notebook_combo.setPlaceholderText(CHOOSE_NOTEBOOK_TEXT)
         self.notebook_combo.currentIndexChanged.connect(self._update_controls)

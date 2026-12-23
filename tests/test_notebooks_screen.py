@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from collections.abc import Iterator
 from dataclasses import dataclass
+from datetime import UTC, datetime
 from pathlib import Path
 
 import pytest
@@ -14,6 +15,7 @@ from PySide6.QtWidgets import QApplication, QWidget
 from pytestqt.qtbot import QtBot
 
 from animated_images import animated_gif
+from notes_helper.core.dates import day_text
 from notes_helper.core.library import NotebookSort
 from notes_helper.core.model import NodeType
 from notes_helper.db import Repository, connect
@@ -107,7 +109,7 @@ def test_cards_show_name_date_notes_and_figures(qtbot: QtBot, library: Library) 
     blank = library.screen.card(empty.id)
     assert blank is not None
     assert "0 notes" in blank.accessibleName()
-    assert len(blank.date_label.text()) == len("2026-12-12")
+    assert blank.date_label.text() == day_text(datetime.now(UTC))
     assert not blank.cover.shows_picture()
 
 

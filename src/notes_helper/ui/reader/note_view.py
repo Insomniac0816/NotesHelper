@@ -497,7 +497,7 @@ class NoteView(QScrollArea):
     # Links to the PDF in edit mode (task 8.16), asked by a menu: the ids of the rows to
     # link or unlink, and the row the menu was opened on.
     link_requested = Signal(object, int)
-    move_under_requested = Signal(object)  # row ids: Move under... in a menu (task 8.30)
+    move_under_requested = Signal(object)  # row ids: Move under… in a menu (task 8.30)
     unlink_requested = Signal(object, int)
 
     def __init__(self, parent: QWidget | None = None) -> None:
@@ -1024,11 +1024,6 @@ class NoteView(QScrollArea):
         """The node shown as the whole note, or None."""
         return self._hoist
 
-    @property
-    def hoist_path(self) -> list[int]:
-        """The hoisted node's ancestors from the top, then itself; [] when not hoisted."""
-        return list(self._hoist_path)
-
     def set_hoist(self, node_id: int | None) -> bool:
         """Show only ``node_id`` and its subtree (None: the whole note). The node opens if
         it was collapsed. False if it is not in the note or already hoisted."""
@@ -1235,7 +1230,7 @@ class NoteView(QScrollArea):
         action.triggered.connect(lambda: self.hide_requested.emit(ids))
 
     def _move_action(self, menu: QMenu, row: NodeRow) -> None:
-        """Edit mode (task 8.30): Move under... for the row, or the selected rows if it is
+        """Edit mode (task 8.30): Move under… for the row, or the selected rows if it is
         one of them. Its button leaves the edit bar first when there is little room."""
         ids = self.selected_ids if row.node_id in self._selection else (row.node_id,)
         menu.addSeparator()
@@ -1263,7 +1258,7 @@ class NoteView(QScrollArea):
             unlink.triggered.connect(lambda: self.unlink_requested.emit(ids, node_id))
 
     def _text_menu(self, menu: QMenu) -> None:
-        """The text editor's own menu (cut, copy, paste) gets Move under... and the links to
+        """The text editor's own menu (cut, copy, paste) gets Move under… and the links to
         the PDF, as a row just typed opens this menu, and the eye toggle."""
         row = self._editor_row
         if row is None or not self._editing:

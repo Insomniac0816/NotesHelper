@@ -39,7 +39,7 @@
     <text x="740" y="494" fill="#e8eaed">Paste lines</text>
     <text x="740" y="530" fill="#e8eaed">Paste a picture</text>
     <text x="740" y="566" fill="#e8eaed">Move up / Move down</text>
-    <text x="740" y="602" fill="#e8eaed">Move under...</text>
+    <text x="740" y="602" fill="#e8eaed">Move under…</text>
     <text x="740" y="638" fill="#e8eaed">…</text>
   </g>
   <text x="310" y="780" font-size="14" fill="#7fd1ae">Built from the one shortcut table (ui/shortcuts.py), so it always shows the keys in use, recorded ones included.</text>

@@ -853,11 +853,6 @@ def _mixed(chosen: Style, accent: AccentName, light: bool, true_black: bool) -> 
     )
 
 
-def accent_tokens(tokens: ThemeTokens) -> AccentTokens:
-    """The accent tokens of ``tokens``."""
-    return AccentTokens(*(getattr(tokens, token) for token in ACCENT_TOKENS))
-
-
 def luminance(colour: str) -> float:
     """The relative luminance of ``#rrggbb`` (WCAG 2)."""
     channels = (int(colour[i : i + 2], 16) / 255 for i in (1, 3, 5))

@@ -38,6 +38,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from notes_helper.core.dates import day_text
 from notes_helper.core.graph import Graph, description
 from notes_helper.core.model import SavedGraph
 from notes_helper.core.versions import parse_time
@@ -60,8 +61,7 @@ NO_NOTE_TIP: Final = "Open the Workshop from a note to insert a graph"
 
 
 def changed_text(stamp: str, *, open_now: bool = False, now: datetime | None = None) -> str:
-    """When a graph was last changed: "Today, 14:10", "Yesterday", "18 December", and with
-    the year if it was another one."""
+    """When a graph was last changed: "Today, 14:10", "Yesterday" or "18 Dec 2026"."""
     moment = parse_time(stamp).astimezone()
     today = (now or datetime.now(UTC)).astimezone().date()
     days = (today - moment.date()).days
@@ -70,9 +70,7 @@ def changed_text(stamp: str, *, open_now: bool = False, now: datetime | None = N
     elif days == 1:
         text = "Yesterday"
     else:
-        text = f"{moment.day} {moment:%B}"
-        if moment.year != today.year:
-            text += f" {moment.year}"
+        text = day_text(moment)
     if open_now:
         first = text[0].lower() + text[1:]
         return f"Open now  ·  {first}"

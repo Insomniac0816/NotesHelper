@@ -35,7 +35,6 @@ FINE_STEP_PT: Final = 1.0  # with Ctrl/Cmd
 START_SHARE: Final = 0.4  # the keyboard's first box: this share of the page's sides
 MIN_KEY_SIDE_PT: Final = 8.0  # Shift+Left or Shift+Up stop at this size
 
-CROP_TEXT: Final = "Crop"
 CROP_TIP: Final = "Crop: box part of a page to insert it as a picture or as text"
 IMAGE_ACTION_TEXT: Final = "Insert as cropped image"
 TEXT_ACTION_TEXT: Final = "Extract text in box"
@@ -44,7 +43,7 @@ PICTURE_TEXT_TIP: Final = (
     "The box has no text you can select, so its text is read from the picture. It can be "
     "wrong in places: check it against the page."
 )
-READING_TEXT: Final = "Reading the text in the box..."
+READING_TEXT: Final = "Reading the text in the box…"
 NOTHING_READ_TEXT: Final = (
     "No text was found in the box. Draw it closer round the text, or insert it as a picture."
 )
