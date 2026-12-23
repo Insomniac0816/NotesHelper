@@ -327,6 +327,11 @@ PDF_UNREADABLE_MESSAGE: Final = (
 )
 COPY_FAILED_MESSAGE: Final = "The PDF could not be copied for the PDF viewer."
 MIN_NOTE_WIDTH: Final = 360
+# The gap between the sidebar and the note, and between the note and the PDF pane in Split.
+PANE_GAP: Final = 16
+# The divider's style sheet (QSplitter#readerSplit::handle in qss.py) has a 5 px margin
+# each side, which Qt adds to the handle width: the handle itself is the rest of the gap.
+DIVIDER_SIDE_MARGIN: Final = 5
 # Keys that change the note: they do nothing while the PDF pane has the focus.
 NOTE_CHANGING_KEYS: Final = frozenset(
     {
@@ -926,7 +931,7 @@ class ReaderScreen(QWidget):
         self.splitter = QSplitter(Qt.Orientation.Horizontal)
         self.splitter.setObjectName("readerSplit")
         self.splitter.setChildrenCollapsible(False)  # the mode buttons hide a side instead
-        self.splitter.setHandleWidth(16)
+        self.splitter.setHandleWidth(PANE_GAP - 2 * DIVIDER_SIDE_MARGIN)
         self.splitter.addWidget(panel)
         self.splitter.addWidget(self.pdf_pane)
         self.splitter.setStretchFactor(0, 1)
@@ -935,7 +940,7 @@ class ReaderScreen(QWidget):
         self.note_view.current_changed.connect(self._show_go_button)
         self.note_view.selection_changed.connect(self._show_go_button)
         body = QHBoxLayout()
-        body.setSpacing(16)
+        body.setSpacing(PANE_GAP)
         body.addWidget(self.sidebar)
         body.addWidget(self.splitter, 1)
 

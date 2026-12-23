@@ -27,9 +27,10 @@ import pytest
 from PySide6.QtCore import QPoint, QPointF, QSettings, Qt, QUrl
 from PySide6.QtGui import QWheelEvent
 from PySide6.QtTest import QTest
-from PySide6.QtWidgets import QApplication
+from PySide6.QtWidgets import QApplication, QWidget
 from pytestqt.qtbot import QtBot
 
+from notes_helper.app import apply_theme
 from notes_helper.core.model import NodeType
 from notes_helper.core.settings_defs import Motion
 from notes_helper.db.files import note_dir
@@ -67,12 +68,14 @@ from notes_helper.ui.reader.pdf_place import (
     zoom_out,
 )
 from notes_helper.ui.reader.reader_screen import (
+    PANE_GAP,
     PDF_UNREADABLE_MESSAGE,
     ReaderScreen,
     first_source_page,
 )
 from notes_helper.ui.reader.state import ReaderState
 from notes_helper.ui.shortcuts import SHORTCUTS, Group
+from notes_helper.ui.theme import DARK, LIGHT, ThemeTokens
 from pdf_builder import PageSpec, build_pdf
 from screen_fit import needs_window
 from test_reader_screen import WAIT_MS, Setup, _lecture, _open, _reader
@@ -1029,3 +1032,24 @@ def test_a_page_late_in_the_strip_stays_when_the_strip_gets_shorter(
     assert pane.page == page and pane.page_box.text() == str(page)
     _near(pane, page, 0.3)
     assert set(places) == {page}  # zoom and fit tell it too: never another page
+
+
+@pytest.mark.parametrize("tokens", [DARK, LIGHT], ids=["dark", "light"])
+def test_split_puts_the_same_gap_before_the_pdf_as_after_the_sidebar(
+    qtbot: QtBot, qapp: QApplication, pdf: tuple[Setup, dict[str, int]], tokens: ThemeTokens
+) -> None:
+    setup, _ids = pdf
+    reader = setup.reader
+    apply_theme(qapp, tokens)
+    reader.set_pdf_mode(PdfMode.SPLIT)
+
+    def left(widget: QWidget) -> int:
+        return widget.mapTo(reader, QPoint(0, 0)).x()
+
+    for width in (1100, 1300, 1500):  # 1078 is the narrowest the reader goes
+        reader.resize(width, 800)
+        qtbot.wait(50)
+        assert reader.width() == width
+        after_sidebar = left(reader.note_panel) - (left(reader.sidebar) + reader.sidebar.width())
+        before_pdf = left(reader.pdf_pane) - (left(reader.note_panel) + reader.note_panel.width())
+        assert after_sidebar == before_pdf == PANE_GAP, width

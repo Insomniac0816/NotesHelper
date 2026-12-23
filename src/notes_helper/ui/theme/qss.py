@@ -1204,7 +1204,7 @@ QToolButton[role="viewMode"]:checked {
 QSplitter#readerSplit::handle {
     background-color: transparent;
     border-radius: 3px;
-    margin: 40px 5px;
+    margin: 40px 5px; /* DIVIDER_SIDE_MARGIN in reader_screen.py */
 }
 QSplitter#readerSplit::handle:hover, QSplitter#readerSplit::handle:pressed {
     background-color: $border;
