@@ -264,6 +264,101 @@ QPushButton[role="primaryLarge"] {
 QPushButton[role="primaryLarge"]:focus {
     border: 2px solid $text;
 }
+QPushButton[role="primaryLarge"]:disabled {
+    background-color: $surface_raised;
+    color: $text_muted;
+}
+QPushButton[role="plainLarge"] {
+    background-color: $surface_raised;
+    color: $text;
+    border: 2px solid transparent;
+    border-radius: 24px;
+    padding: 0 22px;
+    min-height: 44px;
+    font-size: 15px;
+    font-weight: 600;
+}
+QPushButton[role="plainLarge"]:hover {
+    background-color: $accent_soft;
+}
+QPushButton[role="plainLarge"]:focus {
+    border-color: $accent;
+}
+QPushButton#workshopCrumb {
+    background-color: transparent;
+    color: $accent;
+    border: 2px solid transparent;
+    border-radius: 10px;
+    padding: 0 4px 0 0;
+    font-size: 30px;
+}
+QPushButton#workshopCrumb:hover {
+    background-color: $surface_raised;
+}
+QPushButton#workshopCrumb:focus {
+    border-color: $accent;
+}
+QLabel#workshopSeparator {
+    color: $text_muted;
+    font-size: 28px;
+}
+QFrame#workshopTools {
+    background-color: $surface_raised;
+    border-radius: 24px;
+}
+QToolButton[role="workshopTool"] {
+    background-color: transparent; /* a sliding pill shows the tool in use */
+    border: 2px solid transparent;
+    border-radius: 20px;
+    padding: 0 20px;
+    font-size: 15px;
+    font-weight: 600;
+}
+QToolButton[role="workshopTool"]:hover {
+    background-color: $accent_soft;
+}
+QToolButton[role="workshopTool"]:checked {
+    background-color: transparent;
+    color: $accent;
+}
+QToolButton[role="workshopTool"]:focus {
+    border-color: $accent;
+}
+QPushButton#workshopRow {
+    background-color: $surface;
+    border: 2px solid transparent;
+    border-radius: 20px;
+    padding: 0;
+}
+QPushButton#workshopRow:hover {
+    background-color: $surface_raised;
+}
+QPushButton#workshopRow:focus {
+    border-color: $accent;
+}
+QPushButton#workshopRow QLabel, QFrame#workshopEmpty QLabel,
+QFrame#workshopNone QLabel[role="muted"] {
+    background-color: transparent;
+    font-size: 15px;
+}
+QPushButton#workshopRow QLabel[role="cardTitle"] {
+    font-size: 19px;
+}
+QPushButton#workshopRow QLabel#workshopTile {
+    background-color: $accent_soft;
+    color: $accent;
+    border-radius: 12px;
+    font-size: 17px;
+    font-weight: 600;
+}
+QFrame#workshopEmpty QLabel#workshopEmptyTitle {
+    font-size: 17px;
+    font-weight: 600;
+}
+QFrame#workshopEmpty QLabel#workshopEmptyIcon {
+    background-color: $surface_raised;
+    border-radius: 36px;
+}
 QFrame[role="notebookCard"] {
     background-color: $surface;
     border: 2px solid transparent;

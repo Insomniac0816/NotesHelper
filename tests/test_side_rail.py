@@ -5,7 +5,7 @@ from PySide6.QtTest import QTest
 from pytestqt.qtbot import QtBot
 
 from notes_helper.ui.shortcuts import tip_keys
-from notes_helper.ui.side_rail import NOTEBOOKS, RAIL_WIDTH, SETTINGS, SideRail
+from notes_helper.ui.side_rail import NOTEBOOKS, RAIL_WIDTH, SETTINGS, WORKSHOP, SideRail
 
 
 def test_rail_is_a_narrow_strip_of_icons(qtbot: QtBot) -> None:
@@ -18,6 +18,7 @@ def test_rail_is_a_narrow_strip_of_icons(qtbot: QtBot) -> None:
     settings_tip = f"Settings ({tip_keys('settings')})"
     for key, name, tip in (
         (NOTEBOOKS, "Notebooks", "Notebooks"),
+        (WORKSHOP, "Workshop", "Workshop"),
         (SETTINGS, "Settings", settings_tip),
     ):
         button = rail.button(key)

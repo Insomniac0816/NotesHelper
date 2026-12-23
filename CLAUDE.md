@@ -26,7 +26,7 @@ Installers: `installers\windows\build.ps1` on Windows, `installers/macos/build.s
 - `src/notes_helper/core/` node model and tree operations, no Qt imports
 - `src/notes_helper/importer/` PDF pipeline, no Qt imports
 - `src/notes_helper/db/` storage and migrations
-- `src/notes_helper/ui/` `library/`, `reader/`, `editor/`, `settings/`, `theme/`
+- `src/notes_helper/ui/` `library/`, `reader/`, `editor/`, `workshop/`, `settings/`, `theme/`
 - `fixtures/` sample PDFs with expected output
 - `docs/design/` UI mockups (the source of truth for visuals)
 

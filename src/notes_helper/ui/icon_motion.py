@@ -232,6 +232,7 @@ MOTIONS: Final[dict[str, IconMotion]] = {
     # Side rail
     "home": IconMotion(lambda t: _move(0, -2.6 * _wave(t))),  # a small hop
     "settings": IconMotion(lambda t: _rotate(45 * t)),  # one tooth on: ends as it began
+    "workshop": IconMotion(lambda t: _rotate(-18 * _wave(t), 6, 18)),  # one knock
     "help": IconMotion(lambda t: _rotate(14 * _wobble(t))),
     # Notebooks screen
     "filter": IconMotion(lambda t: _rotate(12 * _wobble(t), 12, 5)),  # the funnel tips

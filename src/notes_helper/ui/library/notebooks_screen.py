@@ -470,6 +470,13 @@ class NotebooksScreen(QWidget):
 
     # Showing
 
+    def listed(self) -> list[NotebookSummary]:
+        """Every notebook the grid holds, read now, in its order: Getting started left
+        out, whatever the search and the tag filter hide (the Workshop, task 8.7)."""
+        hidden = self._guide_id()
+        summaries = [s for s in self._repo.notebook_summaries() if s.notebook.id != hidden]
+        return arrange(summaries, "", self._sort)
+
     def reload(self) -> None:
         """Read the notebooks again from the database and redraw the grid."""
         hidden = self._guide_id()

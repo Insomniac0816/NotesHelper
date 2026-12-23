@@ -1,5 +1,5 @@
-"""The left rail: the app logo, Notebooks at the top, Help (task 5.3) and Settings at the
-bottom.
+"""The left rail: the app logo, Notebooks and Workshop (task 8.7) at the top, Help (task
+5.3) and Settings at the bottom.
 
 A narrow strip of icons, to leave room for reading. The names show as tooltips and
 accessible names. (The mockups draw a wider rail with a label under each icon; the
@@ -11,7 +11,7 @@ from __future__ import annotations
 from typing import Final
 
 from PySide6.QtCore import QSize, Qt, Signal, Slot
-from PySide6.QtWidgets import QButtonGroup, QFrame, QLabel, QToolButton, QVBoxLayout, QWidget
+from PySide6.QtWidgets import QFrame, QLabel, QToolButton, QVBoxLayout, QWidget
 
 from notes_helper.ui.icon_motion import animate_icons
 from notes_helper.ui.icons import icon, logo
@@ -22,6 +22,7 @@ from notes_helper.ui.themed import theme_signal
 RAIL_WIDTH: Final = 60
 LOGO_SIZE: Final = 38
 NOTEBOOKS: Final = "notebooks"
+WORKSHOP: Final = "workshop"
 SETTINGS: Final = "settings"
 HELP: Final = "help"
 
@@ -54,7 +55,7 @@ class _RailButton(QToolButton):
 
 
 class SideRail(QFrame):
-    """``selected(key)`` fires when the student picks Notebooks or Settings (Settings
+    """``selected(key)`` fires when the student picks Notebooks, Workshop or Settings (Settings
     again while it is shown, to leave it); ``help_requested`` when they press Help, which
     opens a menu rather than a screen."""
 
@@ -71,13 +72,13 @@ class SideRail(QFrame):
         self.logo_label.setAccessibleName("Notes Helper")
         self._buttons = {
             NOTEBOOKS: _RailButton(NOTEBOOKS, "home", "Notebooks"),
+            WORKSHOP: _RailButton(WORKSHOP, "workshop", "Workshop"),
             SETTINGS: _RailButton(SETTINGS, "settings", "Settings"),
         }
-        group = QButtonGroup(self)
-        group.setExclusive(True)
+        # No exclusive button group: Tab would reach only the lit icon, and the arrow keys
+        # would open the screens on the way (task 8.7).
         for button in self._buttons.values():
-            group.addButton(button)
-            button.clicked.connect(lambda _=False, key=button.key: self.selected.emit(key))
+            button.clicked.connect(lambda _=False, key=button.key: self._on_click(key))
         self.set_settings_tip("Settings")
         self.help_button = _RailButton(HELP, "help", "Help")
         self.help_button.setCheckable(False)
@@ -90,6 +91,8 @@ class SideRail(QFrame):
         layout.addWidget(self.logo_label)
         layout.addSpacing(26)
         layout.addWidget(self._buttons[NOTEBOOKS], 0, Qt.AlignmentFlag.AlignHCenter)
+        layout.addSpacing(12)
+        layout.addWidget(self._buttons[WORKSHOP], 0, Qt.AlignmentFlag.AlignHCenter)
         layout.addStretch()
         layout.addWidget(self.help_button, 0, Qt.AlignmentFlag.AlignHCenter)
         layout.addSpacing(12)
@@ -101,7 +104,12 @@ class SideRail(QFrame):
 
     def set_current(self, key: str) -> None:
         """Highlight ``key`` without emitting ``selected``."""
-        self._buttons[key].setChecked(True)
+        for name, button in self._buttons.items():
+            button.setChecked(name == key)
+
+    def _on_click(self, key: str) -> None:
+        self.set_current(key)
+        self.selected.emit(key)
 
     def current(self) -> str:
         """The key highlighted now."""

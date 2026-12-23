@@ -273,6 +273,23 @@ _SHAPES: Final[dict[str, str]] = {
         '<path d="M4.5 12a7.5 7.5 0 1 0 2.2-5.3"/><path d="M4.5 4.5v4h4"/>'
         '<path d="M12 8v4l2.5 2.5"/>'
     ),
+    # The Workshop (task 8.7): a hammer, a stack of cards, linked ideas, a curve on axes.
+    "workshop": (
+        '<path transform="rotate(45 12 12)"'
+        ' d="M6.5 4h8.5c2.6 0 4.4 1.3 5 4-1.7-1.2-3-1.5-5-1.5v3H6.5z"/>'
+        '<path transform="rotate(45 12 12)" d="M9.3 9.5V20a1.7 1.7 0 0 0 3.4 0V9.5"/>'
+    ),
+    "cards": (
+        '<rect x="4" y="8" width="13" height="11" rx="2"/>'
+        '<path d="M8 5h10a2 2 0 0 1 2 2v8"/><path d="M7.5 12h6M7.5 15h4"/>'
+    ),
+    "concept_map": (
+        '<rect x="3.5" y="9.5" width="6" height="5" rx="1.5"/>'
+        '<rect x="15" y="4" width="5.5" height="5" rx="1.5"/>'
+        '<rect x="15" y="15" width="5.5" height="5" rx="1.5"/>'
+        '<path d="M9.5 11 15 7M9.5 13l5.5 4"/>'
+    ),
+    "graph": '<path d="M4.5 4v15.5H20"/><path d="M7 16c2.5 0 3-9 6-9s3 5.5 6.5 5.5"/>',
     "clock": '<circle cx="12" cy="12" r="8"/><path d="M12 7.5V12l3 2"/>',
     "open_external": (
         '<path d="M14 4.5h5.5V10"/><path d="M19.5 4.5 11 13"/>'

@@ -48,9 +48,10 @@ from notes_helper.ui.settings.screen import (
 )
 from notes_helper.ui.settings.store import AppSettings, Place, Theme
 from notes_helper.ui.settings.wallpaper import WallpaperGallery, WallpaperLayer
-from notes_helper.ui.side_rail import NOTEBOOKS, SETTINGS, SideRail
+from notes_helper.ui.side_rail import NOTEBOOKS, SETTINGS, WORKSHOP, SideRail
 from notes_helper.ui.theme import ThemeTokens
 from notes_helper.ui.themed import apply_theme, style_window
+from notes_helper.ui.workshop.screen import WorkshopScreen
 
 # Settings that change which theme tokens are used (task 7.6 adds the last three).
 _THEME_KEYS = frozenset({store.THEME.key, store.STYLE.key, store.ACCENT.key, store.TRUE_BLACK.key})
@@ -63,6 +64,7 @@ RESTORED_MESSAGE = "Your library is now as it was in the backup."
 NOT_RESTORED_TITLE = "Backup not restored"
 SETTINGS_TIP = "Settings"
 BACK_TO_SETTINGS = "Back to Settings"
+BACK_TO_WORKSHOP = "Back to the Workshop"
 
 
 @dataclass(frozen=True)
@@ -70,7 +72,8 @@ class ReturnPlace:
     """Where leaving Settings, or closing Getting started, goes (task 5.11): the screen
     it was opened from, the rail icon that screen had, for the reader the notebook and
     note it showed and the widget that had the focus in it (task 7.18), and for Settings,
-    where Settings itself goes back to."""
+    where Settings itself goes back to. For the Workshop (task 8.7): the notebook it showed
+    (None for every notebook) and where its "Back to notes" goes."""
 
     page: QWidget
     rail_key: str
@@ -78,6 +81,7 @@ class ReturnPlace:
     note_id: int | None = None
     settings: ReturnPlace | None = None
     focus: QWidget | None = None
+    notes: ReturnPlace | None = None
 
 
 SETTINGS_PREPARE_DELAY_MS = 1500
@@ -113,6 +117,11 @@ class MainWindow(QMainWindow):
     (``ui.help.guide_notebook``), and nothing is ever imported into it. The review screen
     shows its one-time tip the first time.
 
+    Workshop (task 8.7) opens from the rail: every notebook, or from inside one that
+    notebook (``open_workshop``). The reader stays as it is behind it, an open edit
+    included, so "Back to notes" just shows it again. Any other way on (Notebooks,
+    Settings, Help) ends that edit as it does from the reader itself.
+
     Backups (task 5.4) run in ``backups``, a ``BackupManager``. When a restore check
     passes, the window emits ``restart_requested`` and closes: the app swaps the backup
     in at its next start (``app.run``), and shows the result with ``show_restore_result``.
@@ -145,6 +154,8 @@ class MainWindow(QMainWindow):
         self._stack.setObjectName("central")
         self._rail: SideRail | None = None
         self._reader: ReaderScreen | None = None
+        self._workshop: WorkshopScreen | None = None
+        self._workshop_notes: ReturnPlace | None = None  # where "Back to notes" goes
         self._notemate: Notemate | None = None  # task 8.20
         self._settings_page: SettingsScreen | None = None
         self._prepare_timer: QTimer | None = None
@@ -245,7 +256,11 @@ class MainWindow(QMainWindow):
         notebooks.open_requested.connect(self.open_notebook)
         notebooks.library_changed.connect(self._on_library_changed)
         notebooks.appearance_requested.connect(self.open_appearance)
-        for widget in (notebooks, page):
+        workshop = WorkshopScreen(notebooks.listed, self._prefs)
+        workshop.back_requested.connect(self.leave_workshop)
+        workshop.notebooks_requested.connect(self.show_notebooks)
+        self._workshop = workshop
+        for widget in (notebooks, page, workshop):
             self._stack.addWidget(widget)  # Settings is built when first opened
         central = QWidget()
         row = QHBoxLayout(central)
@@ -270,6 +285,10 @@ class MainWindow(QMainWindow):
     @property
     def reader(self) -> ReaderScreen | None:
         return self._reader
+
+    @property
+    def workshop(self) -> WorkshopScreen | None:
+        return self._workshop
 
     @property
     def side_rail(self) -> SideRail | None:
@@ -490,6 +509,8 @@ class MainWindow(QMainWindow):
         page = self._reader
         if page is not None and back is page and page.notebook_id is not None:
             self.open_notebook(page.notebook_id, page.note_id)
+        elif self._workshop is not None and back is self._workshop:
+            self._show_workshop(self._workshop.notebook_id, self._workshop_notes)
         else:
             self.show_notebooks()
 
@@ -497,6 +518,9 @@ class MainWindow(QMainWindow):
     def _on_rail(self, key: str) -> None:
         if key == SETTINGS:
             self.toggle_settings()
+            return
+        if key == WORKSHOP:
+            self.open_workshop()
             return
         self._leave_reader()
         self.show_notebooks()
@@ -508,6 +532,8 @@ class MainWindow(QMainWindow):
             # untouched (task 4.6) is deleted before the notebooks count their notes.
             page.leave_edit_mode()
             page.save_view_state()
+        elif page is not None:
+            page.leave_edit_mode()  # an edit left open behind the Workshop (task 8.7)
 
     @Slot()
     def _on_page_changed(self) -> None:
@@ -522,8 +548,15 @@ class MainWindow(QMainWindow):
         rail = self._rail
         if rail is not None:
             rail.set_settings_tip(SETTINGS_TIP)
-            if rail.current() == SETTINGS:
-                rail.set_current(NOTEBOOKS)
+            rail.set_current(self._rail_key())
+
+    def _rail_key(self) -> str:
+        """The rail icon of the screen shown now."""
+        if self.settings_shown():
+            return SETTINGS
+        if self._workshop is not None and self.current_page() is self._workshop:
+            return WORKSHOP
+        return NOTEBOOKS
 
     def _here(self) -> ReturnPlace | None:
         """The screen shown now, as a place to come back to. Leaves the reader first, as
@@ -532,9 +565,7 @@ class MainWindow(QMainWindow):
         current = self.current_page()
         if rail is None or current is None:
             return None
-        # A click on the rail's Settings icon has highlighted it already; only Settings
-        # itself has that key, so any other screen had Notebooks.
-        rail_key = rail.current() if rail.current() != SETTINGS else NOTEBOOKS
+        rail_key = self._rail_key()  # a click on the rail has highlighted another already
         self._leave_reader()
         page = self._reader
         if page is not None and current is page:
@@ -551,6 +582,18 @@ class MainWindow(QMainWindow):
             if focus is not None and not home.isAncestorOf(focus):
                 focus = None
             return ReturnPlace(home, rail_key, focus=focus)
+        workshop = self._workshop
+        if workshop is not None and current is workshop:
+            focus = QApplication.focusWidget()
+            if focus is not None and not workshop.isAncestorOf(focus):
+                focus = None
+            return ReturnPlace(
+                workshop,
+                rail_key,
+                workshop.notebook_id,
+                focus=focus,
+                notes=self._workshop_notes,
+            )
         return ReturnPlace(current, rail_key)
 
     def _go_back(self, back: ReturnPlace | None) -> None:
@@ -567,7 +610,7 @@ class MainWindow(QMainWindow):
                 self._sync_guide_close()
                 focus = back.focus
                 if focus is None or not isValid(focus) or not focus.isVisible():
-                    focus = page.note_view
+                    focus = page.add_button if page.is_empty() else page.note_view
                 focus.setFocus(Qt.FocusReason.OtherFocusReason)
                 return
             if back.notebook_id is not None and page.show_notebook(back.notebook_id, back.note_id):
@@ -589,6 +632,9 @@ class MainWindow(QMainWindow):
         elif back is not None and back.page is self._settings_page:
             self._show_settings(back.settings)
             return
+        elif back is not None and back.page is self._workshop:
+            self._show_workshop(back.notebook_id, back.notes, back.focus)
+            return
         self.show_notebooks()
         focus = back.focus if back is not None and back.page is self._notebooks else None
         if focus is not None and isValid(focus) and focus.isVisible():
@@ -601,7 +647,63 @@ class MainWindow(QMainWindow):
             return BACK_TO_IMPORT
         if back.page is self._settings_page:
             return BACK_TO_SETTINGS
+        if back.page is self._workshop:
+            return BACK_TO_WORKSHOP
         return BACK_TO_NOTEBOOKS
+
+    # The Workshop (task 8.7)
+
+    @Slot()
+    def open_workshop(self) -> None:
+        """The rail's Workshop icon. From a notebook: its own Workshop, with "Back to
+        notes" to the note as it is now, still in edit mode if it was. From Getting
+        started, which the Workshop leaves out, and from anywhere else: every notebook.
+        In the Workshop already: back to every notebook."""
+        workshop, page = self._workshop, self._reader
+        if workshop is None or page is None:
+            return
+        if self.current_page() is workshop:
+            workshop.show_all()
+            return
+        if self.current_page() is not page or page.notebook_id is None:
+            self._leave_reader()
+            self._show_workshop(None, None)
+            return
+        focus = QApplication.focusWidget()
+        if focus is None or not page.isAncestorOf(focus):
+            focus = page.focusWidget()  # the rail has the focus: what had it before
+        page.step_aside()
+        notes = ReturnPlace(page, NOTEBOOKS, page.notebook_id, page.note_id, focus=focus)
+        self._show_workshop(page.notebook_id, notes)
+
+    def _show_workshop(
+        self, notebook_id: int | None, notes: ReturnPlace | None, focus: QWidget | None = None
+    ) -> None:
+        """Show the Workshop for ``notebook_id`` (None: every notebook), "Back to notes"
+        going to ``notes``: not shown once that notebook is gone."""
+        workshop, home = self._workshop, self._notebooks
+        if workshop is None or home is None:
+            return
+        if notes is not None and (
+            notes.notebook_id is None or home.repo.get_notebook(notes.notebook_id) is None
+        ):
+            notes = None
+        self._workshop_notes = notes
+        workshop.open(notebook_id, back=notes is not None)
+        self._stack.setCurrentWidget(workshop)
+        if self._rail is not None:
+            self._rail.set_current(WORKSHOP)
+        if focus is not None and isValid(focus) and focus.isVisible():
+            focus.setFocus(Qt.FocusReason.OtherFocusReason)
+        else:
+            workshop.focus_start()
+
+    @Slot()
+    def leave_workshop(self) -> None:
+        """ "Back to notes": the note as it was left, in edit mode if it was, with the same
+        scroll position, sidebar and focus."""
+        if self.current_page() is self._workshop:
+            self._go_back(self._workshop_notes)
 
     # Settings and back (task 5.11)
 

@@ -37,6 +37,14 @@ class Theme(StrEnum):
     SYSTEM = "system"
 
 
+class WorkshopTool(StrEnum):
+    """The Workshop's tools (task 8.7), in the order its switch shows them."""
+
+    FLASHCARDS = "flashcards"
+    CONCEPT_MAPS = "concept_maps"
+    GRAPH_SKETCHER = "graph_sketcher"
+
+
 class Motion(StrEnum):
     """Interface motion (task 7.8): how much the interface animates. Reduced keeps fades
     and the row glow, with no sliding or smooth scrolling."""
@@ -316,6 +324,8 @@ SYMBOL_NAMES: Final = Setting("editor/symbol_names", True, _bool)
 # Not chosen by the student, so Reset to defaults leaves it: the symbol picker's Recent
 # row, most recent first (task 7.22).
 RECENT_SYMBOLS: Final = Setting("editor/recent_symbols", "", _text)
+# Not chosen in Settings either, so Reset leaves it: the Workshop tool last used (task 8.7).
+WORKSHOP_TOOL: Final = Setting("workshop/tool", WorkshopTool.FLASHCARDS, EnumOf(WorkshopTool))
 # Import
 REMOVE_WATERMARKS: Final = Setting("import/remove_watermarks", True, _bool)
 REMOVE_HEADERS: Final = Setting("import/remove_headers_footers", True, _bool)

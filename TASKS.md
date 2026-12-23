@@ -23,7 +23,7 @@ Git history.
 - [ ] 8.4 OCR for scanned PDFs.
 - [ ] 8.5 PPTX and DOCX import.
 - [ ] 8.6 Live linked scrolling in Split.
-- [ ] 8.7 Workshop screen.
+- [x] 8.7 Workshop screen.
 - [ ] 8.8 Flashcards with spaced repetition (FSRS).
 - [ ] 8.9 Postpone for flashcards.
 - [ ] 8.10 Graph sketcher.

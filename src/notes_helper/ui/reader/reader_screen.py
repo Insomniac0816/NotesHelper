@@ -1460,22 +1460,30 @@ class ReaderScreen(QWidget):
         if self.is_new_note():  # never saved: it is written, not read
             self.enter_edit_mode()
 
+    def step_aside(self) -> None:
+        """The Workshop opens over the reader (task 8.7): the note stays open as it is, an
+        edit included, for ``resume``. The draft is written now, in case of a crash."""
+        if self._editor is not None:
+            self.sidebar.commit_rename()
+            self._editor.autosave_now()
+        self.save_view_state()
+
     def resume(self, notebook_id: int, note_id: int | None) -> bool:
         """Leaving Settings (task 7.18): True if the reader can show the note as it was
         left, with nothing drawn again. False if it must open it again: it shows another
-        notebook or note (Getting started), the note was being edited (its draft carries
-        on in edit mode), or it is gone.
+        notebook or note (Getting started), the note was being edited and that edit has
+        ended (its draft carries on in edit mode), or it is gone.
 
         After a setting that lays the page out differently (``LOOK_KEYS``) it still
-        resumes: the rows already follow it, and the saved place is scrolled to again."""
+        resumes: the rows already follow it, and the saved place is scrolled to again.
+
+        Back from the Workshop (task 8.7) an edit may still be open (``step_aside``): it
+        just carries on."""
         note = self._note
-        if (
-            note is None
-            or note.id != note_id
-            or self._notebook_id != notebook_id
-            or self._editor is not None
-        ):
+        if note is None or note.id != note_id or self._notebook_id != notebook_id:
             return False
+        if self._editor is not None:
+            return True
         if self._repo.get_note(note.id) is None or self._repo.load_draft(note.id) is not None:
             return False
         if self._look_changed:

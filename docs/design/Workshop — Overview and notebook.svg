@@ -1,0 +1,725 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="2680" height="4440" viewBox="0 0 2680 4440" font-family="Segoe UI, Helvetica, Arial, sans-serif">
+  <title>Task 8.7 mockup: the Workshop with its tool switch, from Home and from a notebook (Default Dark)</title>
+  <!-- Task 8.7. Default style, Dark tokens; every other style uses the same tokens.
+       Rail: Workshop sits right below Notebooks and is highlighted on every Workshop page.
+       Tool switch: Flashcards | Concept maps | Graph sketcher, the same sliding pill as the
+       reader's Notes / Split / PDF only switch, with labels. One Tab stop per button; the tool
+       last used is shown again. Switching tool keeps the notebook, and changing notebook keeps the tool.
+       Flashcards and Concept maps, from Home: every notebook except Getting started, in the Notebooks screen's order. A row
+       opens that notebook's Workshop on the same tool.
+       Later (frame 4) a board on a row opens directly, without its notebook first.
+       From a notebook: only that notebook. "Workshop" in the breadcrumb is a button back to all
+       notebooks. "Back to notes" is there only when the Workshop was opened from a note.
+       "Review all due" is disabled until 8.8; New board comes with 8.11.
+       Graph sketcher: one plane for the whole app, not split by notebook, as in Desmos: it opens
+       straight on the expression list and the plane, from Home or from a notebook. 8.7 builds only
+       the placeholder (frame 5). Left for 8.10 to decide: switching between Desmos-style lines and
+       LaTeX, and where graphs are stored. Frame 6 is a sketch of the layout, not a specification.
+       Edit mode: Workshop opens at once, with no question. The edit stays open behind it, Autosave
+       on or off, and "Back to notes" returns to it: same row, cursor, undo and unsaved changes. -->
+  <rect width="2680" height="4440" fill="#050607"/>
+  <!-- Frame 1 -->
+  <text x="40" y="50" font-size="20" font-weight="600" fill="#e8eaed" text-anchor="start">1  From Home: Flashcards (task 8.7)</text>
+  <svg x="40" y="70" width="1280" height="800" viewBox="0 0 1280 800">
+    <rect x="0" y="0" width="1280" height="800" rx="0" fill="#131618"/>
+    <rect x="0" y="0" width="60" height="800" rx="0" fill="#1e2328"/>
+    <rect x="11" y="18" width="38" height="38" rx="10" fill="#f6e6c3"/>
+    <path d="M18 33l12-5 12 5-12 5zM18 38l12 5 12-5M18 42l12 5 12-5" fill="none" stroke="#1b2633" stroke-width="2" stroke-linejoin="round"/>
+    <g transform="translate(18 90) scale(1)" fill="none" stroke="#bac1cb" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M4 10.5 12 4l8 6.5V19a1 1 0 0 1-1 1h-4.5v-6h-5v6H5a1 1 0 0 1-1-1z"/>
+    </g>
+    <rect x="10" y="134" width="40" height="40" rx="20" fill="#1f3043"/>
+    <g transform="translate(18 142) scale(1)" fill="none" stroke="#a8c7fa" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+    <g transform="rotate(45 12 12)">
+    <path d="M6.5 4h8.5c2.6 0 4.4 1.3 5 4-1.700-1.200-3-1.500-5-1.500V9.500H6.5z"/>
+    <path d="M9.300 9.500V20a1.700 1.700 0 0 0 3.400 0V9.500"/>
+    </g>
+    </g>
+    <g transform="translate(18 692) scale(1)" fill="none" stroke="#bac1cb" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+    <circle cx="12" cy="12" r="8.5"/>
+    <path d="M9.6 9.6a2.5 2.5 0 1 1 3.3 2.4c-.6.2-.9.7-.9 1.3v.6"/>
+    <path d="M12 16.6v.01"/>
+    </g>
+    <g transform="translate(18 744) scale(1)" fill="none" stroke="#bac1cb" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+    <polygon points="21.45,11.07 21.45,12.93 18.89,14.09 18.35,15.39 19.34,18.03 18.03,19.34 15.39,18.35 14.09,18.89 12.93,21.45 11.07,21.45 9.91,18.89 8.61,18.35 5.97,19.34 4.66,18.03 5.65,15.39 5.11,14.09 2.55,12.93 2.55,11.07 5.11,9.91 5.65,8.61 4.66,5.97 5.97,4.66 8.61,5.65 9.91,5.11 11.07,2.55 12.93,2.55 14.09,5.11 15.39,5.65 18.03,4.66 19.34,5.97 18.35,8.61 18.89,9.91"/>
+    <circle cx="12" cy="12" r="3"/>
+    </g>
+    <text x="96" y="63" font-size="30" font-weight="600" fill="#e8eaed" text-anchor="start">Workshop</text>
+    <g opacity=".6">
+    <rect x="1075" y="28" width="165" height="48" rx="24" fill="#2a3038"/>
+    <text x="1157.5" y="57" font-size="15" font-weight="600" fill="#bac1cb" text-anchor="middle">Review all due</text>
+    </g>
+    <rect x="96" y="100" width="564" height="48" rx="24" fill="#2a3038"/>
+    <rect x="100" y="104" width="170" height="40" rx="20" fill="#1f3043"/>
+    <g transform="translate(132.5 114) scale(0.833333)" fill="none" stroke="#a8c7fa" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+    <rect x="4" y="8" width="13" height="11" rx="2"/>
+    <path d="M8 5h10a2 2 0 0 1 2 2v8"/>
+    <path d="M7.5 12h6M7.5 15h4"/>
+    </g>
+    <text x="160.5" y="129" font-size="15" font-weight="600" fill="#a8c7fa" text-anchor="start">Flashcards</text>
+    <g transform="translate(304.8 114) scale(0.833333)" fill="none" stroke="#e8eaed" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+    <rect x="3.5" y="9.5" width="6" height="5" rx="1.5"/>
+    <rect x="15" y="4" width="5.5" height="5" rx="1.5"/>
+    <rect x="15" y="15" width="5.5" height="5" rx="1.5"/>
+    <path d="M9.5 11 15 7M9.5 13l5.5 4"/>
+    </g>
+    <text x="332.8" y="129" font-size="15" font-weight="600" fill="#e8eaed" text-anchor="start">Concept maps</text>
+    <g transform="translate(490.1 114) scale(0.833333)" fill="none" stroke="#e8eaed" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M4.500 4v15.500H20"/>
+    <path d="M7 16c2.500 0 3-9 6-9s3 5.500 6.500 5.500"/>
+    </g>
+    <text x="518.1" y="129" font-size="15" font-weight="600" fill="#e8eaed" text-anchor="start">Graph sketcher</text>
+    <rect x="97" y="172" width="1142" height="78" rx="20" fill="#1e2328" stroke="#a8c7fa" stroke-width="2"/>
+    <rect x="114" y="187" width="48" height="48" rx="12" fill="#1f3043"/>
+    <text x="138" y="217" font-size="17" font-weight="600" fill="#a8c7fa" text-anchor="middle">BI</text>
+    <text x="176" y="218" font-size="19" font-weight="600" fill="#e8eaed" text-anchor="start">Biology</text>
+    <g transform="translate(1196 199) scale(1)" fill="none" stroke="#bac1cb" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+    <path d="m9.5 6 6 6-6 6"/>
+    </g>
+    <text x="1176" y="217" font-size="15" font-weight="400" fill="#bac1cb" text-anchor="end">No cards yet</text>
+    <rect x="97" y="264" width="1142" height="78" rx="20" fill="#1e2328"/>
+    <rect x="114" y="279" width="48" height="48" rx="12" fill="#1f3043"/>
+    <text x="138" y="309" font-size="17" font-weight="600" fill="#a8c7fa" text-anchor="middle">CO</text>
+    <text x="176" y="310" font-size="19" font-weight="600" fill="#e8eaed" text-anchor="start">Computer Organisation</text>
+    <g transform="translate(1196 291) scale(1)" fill="none" stroke="#bac1cb" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+    <path d="m9.5 6 6 6-6 6"/>
+    </g>
+    <text x="1176" y="309" font-size="15" font-weight="400" fill="#bac1cb" text-anchor="end">No cards yet</text>
+    <rect x="97" y="356" width="1142" height="78" rx="20" fill="#1e2328"/>
+    <rect x="114" y="371" width="48" height="48" rx="12" fill="#1f3043"/>
+    <text x="138" y="401" font-size="17" font-weight="600" fill="#a8c7fa" text-anchor="middle">LA</text>
+    <text x="176" y="402" font-size="19" font-weight="600" fill="#e8eaed" text-anchor="start">Linear Algebra</text>
+    <g transform="translate(1196 383) scale(1)" fill="none" stroke="#bac1cb" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+    <path d="m9.5 6 6 6-6 6"/>
+    </g>
+    <text x="1176" y="401" font-size="15" font-weight="400" fill="#bac1cb" text-anchor="end">No cards yet</text>
+    <rect x="97" y="448" width="1142" height="78" rx="20" fill="#1e2328"/>
+    <rect x="114" y="463" width="48" height="48" rx="12" fill="#1f3043"/>
+    <text x="138" y="493" font-size="17" font-weight="600" fill="#a8c7fa" text-anchor="middle">OC</text>
+    <text x="176" y="494" font-size="19" font-weight="600" fill="#e8eaed" text-anchor="start">Organic Chemistry</text>
+    <g transform="translate(1196 475) scale(1)" fill="none" stroke="#bac1cb" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+    <path d="m9.5 6 6 6-6 6"/>
+    </g>
+    <text x="1176" y="493" font-size="15" font-weight="400" fill="#bac1cb" text-anchor="end">No cards yet</text>
+  </svg>
+  <!-- Frame 2 -->
+  <text x="1360" y="50" font-size="20" font-weight="600" fill="#e8eaed" text-anchor="start">2  Flashcards once 8.8 is done (later, not built in 8.7)</text>
+  <svg x="1360" y="70" width="1280" height="800" viewBox="0 0 1280 800">
+    <rect x="0" y="0" width="1280" height="800" rx="0" fill="#131618"/>
+    <rect x="0" y="0" width="60" height="800" rx="0" fill="#1e2328"/>
+    <rect x="11" y="18" width="38" height="38" rx="10" fill="#f6e6c3"/>
+    <path d="M18 33l12-5 12 5-12 5zM18 38l12 5 12-5M18 42l12 5 12-5" fill="none" stroke="#1b2633" stroke-width="2" stroke-linejoin="round"/>
+    <g transform="translate(18 90) scale(1)" fill="none" stroke="#bac1cb" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M4 10.5 12 4l8 6.5V19a1 1 0 0 1-1 1h-4.5v-6h-5v6H5a1 1 0 0 1-1-1z"/>
+    </g>
+    <rect x="10" y="134" width="40" height="40" rx="20" fill="#1f3043"/>
+    <g transform="translate(18 142) scale(1)" fill="none" stroke="#a8c7fa" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+    <g transform="rotate(45 12 12)">
+    <path d="M6.5 4h8.5c2.6 0 4.4 1.3 5 4-1.700-1.200-3-1.500-5-1.500V9.500H6.5z"/>
+    <path d="M9.300 9.500V20a1.700 1.700 0 0 0 3.400 0V9.500"/>
+    </g>
+    </g>
+    <g transform="translate(18 692) scale(1)" fill="none" stroke="#bac1cb" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+    <circle cx="12" cy="12" r="8.5"/>
+    <path d="M9.6 9.6a2.5 2.5 0 1 1 3.3 2.4c-.6.2-.9.7-.9 1.3v.6"/>
+    <path d="M12 16.6v.01"/>
+    </g>
+    <g transform="translate(18 744) scale(1)" fill="none" stroke="#bac1cb" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+    <polygon points="21.45,11.07 21.45,12.93 18.89,14.09 18.35,15.39 19.34,18.03 18.03,19.34 15.39,18.35 14.09,18.89 12.93,21.45 11.07,21.45 9.91,18.89 8.61,18.35 5.97,19.34 4.66,18.03 5.65,15.39 5.11,14.09 2.55,12.93 2.55,11.07 5.11,9.91 5.65,8.61 4.66,5.97 5.97,4.66 8.61,5.65 9.91,5.11 11.07,2.55 12.93,2.55 14.09,5.11 15.39,5.65 18.03,4.66 19.34,5.97 18.35,8.61 18.89,9.91"/>
+    <circle cx="12" cy="12" r="3"/>
+    </g>
+    <text x="96" y="63" font-size="30" font-weight="600" fill="#e8eaed" text-anchor="start">Workshop</text>
+    <rect x="1075" y="28" width="165" height="48" rx="24" fill="#a8c7fa"/>
+    <text x="1157.5" y="57" font-size="15" font-weight="600" fill="#102642" text-anchor="middle">Review all due</text>
+    <rect x="96" y="100" width="564" height="48" rx="24" fill="#2a3038"/>
+    <rect x="100" y="104" width="170" height="40" rx="20" fill="#1f3043"/>
+    <g transform="translate(132.5 114) scale(0.833333)" fill="none" stroke="#a8c7fa" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+    <rect x="4" y="8" width="13" height="11" rx="2"/>
+    <path d="M8 5h10a2 2 0 0 1 2 2v8"/>
+    <path d="M7.5 12h6M7.5 15h4"/>
+    </g>
+    <text x="160.5" y="129" font-size="15" font-weight="600" fill="#a8c7fa" text-anchor="start">Flashcards</text>
+    <g transform="translate(304.8 114) scale(0.833333)" fill="none" stroke="#e8eaed" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+    <rect x="3.5" y="9.5" width="6" height="5" rx="1.5"/>
+    <rect x="15" y="4" width="5.5" height="5" rx="1.5"/>
+    <rect x="15" y="15" width="5.5" height="5" rx="1.5"/>
+    <path d="M9.5 11 15 7M9.5 13l5.5 4"/>
+    </g>
+    <text x="332.8" y="129" font-size="15" font-weight="600" fill="#e8eaed" text-anchor="start">Concept maps</text>
+    <g transform="translate(490.1 114) scale(0.833333)" fill="none" stroke="#e8eaed" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M4.500 4v15.500H20"/>
+    <path d="M7 16c2.500 0 3-9 6-9s3 5.500 6.500 5.500"/>
+    </g>
+    <text x="518.1" y="129" font-size="15" font-weight="600" fill="#e8eaed" text-anchor="start">Graph sketcher</text>
+    <rect x="97" y="172" width="1142" height="78" rx="20" fill="#1e2328" stroke="#a8c7fa" stroke-width="2"/>
+    <rect x="114" y="187" width="48" height="48" rx="12" fill="#1f3043"/>
+    <text x="138" y="217" font-size="17" font-weight="600" fill="#a8c7fa" text-anchor="middle">BI</text>
+    <text x="176" y="218" font-size="19" font-weight="600" fill="#e8eaed" text-anchor="start">Biology</text>
+    <g transform="translate(1196 199) scale(1)" fill="none" stroke="#bac1cb" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+    <path d="m9.5 6 6 6-6 6"/>
+    </g>
+    <rect x="1106" y="196" width="70" height="30" rx="15" fill="#1f3043"/>
+    <text x="1141.0" y="216" font-size="14" font-weight="600" fill="#a8c7fa" text-anchor="middle">12 due</text>
+    <rect x="97" y="264" width="1142" height="78" rx="20" fill="#1e2328"/>
+    <rect x="114" y="279" width="48" height="48" rx="12" fill="#1f3043"/>
+    <text x="138" y="309" font-size="17" font-weight="600" fill="#a8c7fa" text-anchor="middle">CO</text>
+    <text x="176" y="310" font-size="19" font-weight="600" fill="#e8eaed" text-anchor="start">Computer Organisation</text>
+    <g transform="translate(1196 291) scale(1)" fill="none" stroke="#bac1cb" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+    <path d="m9.5 6 6 6-6 6"/>
+    </g>
+    <rect x="1114" y="288" width="62" height="30" rx="15" fill="#1f3043"/>
+    <text x="1145.0" y="308" font-size="14" font-weight="600" fill="#a8c7fa" text-anchor="middle">5 due</text>
+    <rect x="97" y="356" width="1142" height="78" rx="20" fill="#1e2328"/>
+    <rect x="114" y="371" width="48" height="48" rx="12" fill="#1f3043"/>
+    <text x="138" y="401" font-size="17" font-weight="600" fill="#a8c7fa" text-anchor="middle">LA</text>
+    <text x="176" y="402" font-size="19" font-weight="600" fill="#e8eaed" text-anchor="start">Linear Algebra</text>
+    <g transform="translate(1196 383) scale(1)" fill="none" stroke="#bac1cb" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+    <path d="m9.5 6 6 6-6 6"/>
+    </g>
+    <text x="1176" y="401" font-size="15" font-weight="400" fill="#bac1cb" text-anchor="end">None today</text>
+    <rect x="97" y="448" width="1142" height="78" rx="20" fill="#1e2328"/>
+    <rect x="114" y="463" width="48" height="48" rx="12" fill="#1f3043"/>
+    <text x="138" y="493" font-size="17" font-weight="600" fill="#a8c7fa" text-anchor="middle">OC</text>
+    <text x="176" y="494" font-size="19" font-weight="600" fill="#e8eaed" text-anchor="start">Organic Chemistry</text>
+    <g transform="translate(1196 475) scale(1)" fill="none" stroke="#bac1cb" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+    <path d="m9.5 6 6 6-6 6"/>
+    </g>
+    <text x="1176" y="493" font-size="15" font-weight="400" fill="#bac1cb" text-anchor="end">No cards yet</text>
+  </svg>
+  <!-- Frame 3 -->
+  <text x="40" y="930" font-size="20" font-weight="600" fill="#e8eaed" text-anchor="start">3  Concept maps (task 8.7)</text>
+  <svg x="40" y="950" width="1280" height="800" viewBox="0 0 1280 800">
+    <rect x="0" y="0" width="1280" height="800" rx="0" fill="#131618"/>
+    <rect x="0" y="0" width="60" height="800" rx="0" fill="#1e2328"/>
+    <rect x="11" y="18" width="38" height="38" rx="10" fill="#f6e6c3"/>
+    <path d="M18 33l12-5 12 5-12 5zM18 38l12 5 12-5M18 42l12 5 12-5" fill="none" stroke="#1b2633" stroke-width="2" stroke-linejoin="round"/>
+    <g transform="translate(18 90) scale(1)" fill="none" stroke="#bac1cb" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M4 10.5 12 4l8 6.5V19a1 1 0 0 1-1 1h-4.5v-6h-5v6H5a1 1 0 0 1-1-1z"/>
+    </g>
+    <rect x="10" y="134" width="40" height="40" rx="20" fill="#1f3043"/>
+    <g transform="translate(18 142) scale(1)" fill="none" stroke="#a8c7fa" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+    <g transform="rotate(45 12 12)">
+    <path d="M6.5 4h8.5c2.6 0 4.4 1.3 5 4-1.700-1.200-3-1.500-5-1.500V9.500H6.5z"/>
+    <path d="M9.300 9.500V20a1.700 1.700 0 0 0 3.400 0V9.500"/>
+    </g>
+    </g>
+    <g transform="translate(18 692) scale(1)" fill="none" stroke="#bac1cb" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+    <circle cx="12" cy="12" r="8.5"/>
+    <path d="M9.6 9.6a2.5 2.5 0 1 1 3.3 2.4c-.6.2-.9.7-.9 1.3v.6"/>
+    <path d="M12 16.6v.01"/>
+    </g>
+    <g transform="translate(18 744) scale(1)" fill="none" stroke="#bac1cb" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+    <polygon points="21.45,11.07 21.45,12.93 18.89,14.09 18.35,15.39 19.34,18.03 18.03,19.34 15.39,18.35 14.09,18.89 12.93,21.45 11.07,21.45 9.91,18.89 8.61,18.35 5.97,19.34 4.66,18.03 5.65,15.39 5.11,14.09 2.55,12.93 2.55,11.07 5.11,9.91 5.65,8.61 4.66,5.97 5.97,4.66 8.61,5.65 9.91,5.11 11.07,2.55 12.93,2.55 14.09,5.11 15.39,5.65 18.03,4.66 19.34,5.97 18.35,8.61 18.89,9.91"/>
+    <circle cx="12" cy="12" r="3"/>
+    </g>
+    <text x="96" y="63" font-size="30" font-weight="600" fill="#e8eaed" text-anchor="start">Workshop</text>
+    <rect x="96" y="100" width="564" height="48" rx="24" fill="#2a3038"/>
+    <g transform="translate(132.5 114) scale(0.833333)" fill="none" stroke="#e8eaed" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+    <rect x="4" y="8" width="13" height="11" rx="2"/>
+    <path d="M8 5h10a2 2 0 0 1 2 2v8"/>
+    <path d="M7.5 12h6M7.5 15h4"/>
+    </g>
+    <text x="160.5" y="129" font-size="15" font-weight="600" fill="#e8eaed" text-anchor="start">Flashcards</text>
+    <rect x="272" y="104" width="186" height="40" rx="20" fill="#1f3043"/>
+    <g transform="translate(304.8 114) scale(0.833333)" fill="none" stroke="#a8c7fa" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+    <rect x="3.5" y="9.5" width="6" height="5" rx="1.5"/>
+    <rect x="15" y="4" width="5.5" height="5" rx="1.5"/>
+    <rect x="15" y="15" width="5.5" height="5" rx="1.5"/>
+    <path d="M9.5 11 15 7M9.5 13l5.5 4"/>
+    </g>
+    <text x="332.8" y="129" font-size="15" font-weight="600" fill="#a8c7fa" text-anchor="start">Concept maps</text>
+    <g transform="translate(490.1 114) scale(0.833333)" fill="none" stroke="#e8eaed" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M4.500 4v15.500H20"/>
+    <path d="M7 16c2.500 0 3-9 6-9s3 5.500 6.500 5.500"/>
+    </g>
+    <text x="518.1" y="129" font-size="15" font-weight="600" fill="#e8eaed" text-anchor="start">Graph sketcher</text>
+    <rect x="97" y="172" width="1142" height="78" rx="20" fill="#1e2328" stroke="#a8c7fa" stroke-width="2"/>
+    <rect x="114" y="187" width="48" height="48" rx="12" fill="#1f3043"/>
+    <text x="138" y="217" font-size="17" font-weight="600" fill="#a8c7fa" text-anchor="middle">BI</text>
+    <text x="176" y="218" font-size="19" font-weight="600" fill="#e8eaed" text-anchor="start">Biology</text>
+    <g transform="translate(1196 199) scale(1)" fill="none" stroke="#bac1cb" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+    <path d="m9.5 6 6 6-6 6"/>
+    </g>
+    <text x="1176" y="217" font-size="15" font-weight="400" fill="#bac1cb" text-anchor="end">No boards yet</text>
+    <rect x="97" y="264" width="1142" height="78" rx="20" fill="#1e2328"/>
+    <rect x="114" y="279" width="48" height="48" rx="12" fill="#1f3043"/>
+    <text x="138" y="309" font-size="17" font-weight="600" fill="#a8c7fa" text-anchor="middle">CO</text>
+    <text x="176" y="310" font-size="19" font-weight="600" fill="#e8eaed" text-anchor="start">Computer Organisation</text>
+    <g transform="translate(1196 291) scale(1)" fill="none" stroke="#bac1cb" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+    <path d="m9.5 6 6 6-6 6"/>
+    </g>
+    <text x="1176" y="309" font-size="15" font-weight="400" fill="#bac1cb" text-anchor="end">No boards yet</text>
+    <rect x="97" y="356" width="1142" height="78" rx="20" fill="#1e2328"/>
+    <rect x="114" y="371" width="48" height="48" rx="12" fill="#1f3043"/>
+    <text x="138" y="401" font-size="17" font-weight="600" fill="#a8c7fa" text-anchor="middle">LA</text>
+    <text x="176" y="402" font-size="19" font-weight="600" fill="#e8eaed" text-anchor="start">Linear Algebra</text>
+    <g transform="translate(1196 383) scale(1)" fill="none" stroke="#bac1cb" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+    <path d="m9.5 6 6 6-6 6"/>
+    </g>
+    <text x="1176" y="401" font-size="15" font-weight="400" fill="#bac1cb" text-anchor="end">No boards yet</text>
+    <rect x="97" y="448" width="1142" height="78" rx="20" fill="#1e2328"/>
+    <rect x="114" y="463" width="48" height="48" rx="12" fill="#1f3043"/>
+    <text x="138" y="493" font-size="17" font-weight="600" fill="#a8c7fa" text-anchor="middle">OC</text>
+    <text x="176" y="494" font-size="19" font-weight="600" fill="#e8eaed" text-anchor="start">Organic Chemistry</text>
+    <g transform="translate(1196 475) scale(1)" fill="none" stroke="#bac1cb" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+    <path d="m9.5 6 6 6-6 6"/>
+    </g>
+    <text x="1176" y="493" font-size="15" font-weight="400" fill="#bac1cb" text-anchor="end">No boards yet</text>
+  </svg>
+  <!-- Frame 4 -->
+  <text x="1360" y="930" font-size="20" font-weight="600" fill="#e8eaed" text-anchor="start">4  Concept maps once 8.11 is done (later, not built in 8.7)</text>
+  <svg x="1360" y="950" width="1280" height="800" viewBox="0 0 1280 800">
+    <rect x="0" y="0" width="1280" height="800" rx="0" fill="#131618"/>
+    <rect x="0" y="0" width="60" height="800" rx="0" fill="#1e2328"/>
+    <rect x="11" y="18" width="38" height="38" rx="10" fill="#f6e6c3"/>
+    <path d="M18 33l12-5 12 5-12 5zM18 38l12 5 12-5M18 42l12 5 12-5" fill="none" stroke="#1b2633" stroke-width="2" stroke-linejoin="round"/>
+    <g transform="translate(18 90) scale(1)" fill="none" stroke="#bac1cb" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M4 10.5 12 4l8 6.5V19a1 1 0 0 1-1 1h-4.5v-6h-5v6H5a1 1 0 0 1-1-1z"/>
+    </g>
+    <rect x="10" y="134" width="40" height="40" rx="20" fill="#1f3043"/>
+    <g transform="translate(18 142) scale(1)" fill="none" stroke="#a8c7fa" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+    <g transform="rotate(45 12 12)">
+    <path d="M6.5 4h8.5c2.6 0 4.4 1.3 5 4-1.700-1.200-3-1.500-5-1.500V9.500H6.5z"/>
+    <path d="M9.300 9.500V20a1.700 1.700 0 0 0 3.400 0V9.500"/>
+    </g>
+    </g>
+    <g transform="translate(18 692) scale(1)" fill="none" stroke="#bac1cb" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+    <circle cx="12" cy="12" r="8.5"/>
+    <path d="M9.6 9.6a2.5 2.5 0 1 1 3.3 2.4c-.6.2-.9.7-.9 1.3v.6"/>
+    <path d="M12 16.6v.01"/>
+    </g>
+    <g transform="translate(18 744) scale(1)" fill="none" stroke="#bac1cb" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+    <polygon points="21.45,11.07 21.45,12.93 18.89,14.09 18.35,15.39 19.34,18.03 18.03,19.34 15.39,18.35 14.09,18.89 12.93,21.45 11.07,21.45 9.91,18.89 8.61,18.35 5.97,19.34 4.66,18.03 5.65,15.39 5.11,14.09 2.55,12.93 2.55,11.07 5.11,9.91 5.65,8.61 4.66,5.97 5.97,4.66 8.61,5.65 9.91,5.11 11.07,2.55 12.93,2.55 14.09,5.11 15.39,5.65 18.03,4.66 19.34,5.97 18.35,8.61 18.89,9.91"/>
+    <circle cx="12" cy="12" r="3"/>
+    </g>
+    <text x="96" y="63" font-size="30" font-weight="600" fill="#e8eaed" text-anchor="start">Workshop</text>
+    <rect x="1115" y="28" width="125" height="48" rx="24" fill="#a8c7fa"/>
+    <text x="1177.5" y="57" font-size="15" font-weight="600" fill="#102642" text-anchor="middle">New board</text>
+    <rect x="96" y="100" width="564" height="48" rx="24" fill="#2a3038"/>
+    <g transform="translate(132.5 114) scale(0.833333)" fill="none" stroke="#e8eaed" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+    <rect x="4" y="8" width="13" height="11" rx="2"/>
+    <path d="M8 5h10a2 2 0 0 1 2 2v8"/>
+    <path d="M7.5 12h6M7.5 15h4"/>
+    </g>
+    <text x="160.5" y="129" font-size="15" font-weight="600" fill="#e8eaed" text-anchor="start">Flashcards</text>
+    <rect x="272" y="104" width="186" height="40" rx="20" fill="#1f3043"/>
+    <g transform="translate(304.8 114) scale(0.833333)" fill="none" stroke="#a8c7fa" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+    <rect x="3.5" y="9.5" width="6" height="5" rx="1.5"/>
+    <rect x="15" y="4" width="5.5" height="5" rx="1.5"/>
+    <rect x="15" y="15" width="5.5" height="5" rx="1.5"/>
+    <path d="M9.5 11 15 7M9.5 13l5.5 4"/>
+    </g>
+    <text x="332.8" y="129" font-size="15" font-weight="600" fill="#a8c7fa" text-anchor="start">Concept maps</text>
+    <g transform="translate(490.1 114) scale(0.833333)" fill="none" stroke="#e8eaed" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M4.500 4v15.500H20"/>
+    <path d="M7 16c2.500 0 3-9 6-9s3 5.500 6.500 5.500"/>
+    </g>
+    <text x="518.1" y="129" font-size="15" font-weight="600" fill="#e8eaed" text-anchor="start">Graph sketcher</text>
+    <rect x="97" y="172" width="1142" height="78" rx="20" fill="#1e2328" stroke="#a8c7fa" stroke-width="2"/>
+    <rect x="114" y="187" width="48" height="48" rx="12" fill="#1f3043"/>
+    <text x="138" y="217" font-size="17" font-weight="600" fill="#a8c7fa" text-anchor="middle">BI</text>
+    <text x="176" y="218" font-size="19" font-weight="600" fill="#e8eaed" text-anchor="start">Biology</text>
+    <g transform="translate(1196 199) scale(1)" fill="none" stroke="#bac1cb" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+    <path d="m9.5 6 6 6-6 6"/>
+    </g>
+    <rect x="480" y="192" width="157" height="38" rx="12" fill="#2a3038"/>
+    <text x="558.5" y="216" font-size="14.5" font-weight="600" fill="#e8eaed" text-anchor="middle">Cell respiration</text>
+    <rect x="647" y="192" width="165" height="38" rx="12" fill="#2a3038"/>
+    <text x="729.5" y="216" font-size="14.5" font-weight="600" fill="#e8eaed" text-anchor="middle">Genetics overview</text>
+    <rect x="822" y="192" width="118" height="38" rx="12" fill="#2a3038"/>
+    <text x="881.0" y="216" font-size="14.5" font-weight="600" fill="#e8eaed" text-anchor="middle">Exam topics</text>
+    <rect x="97" y="264" width="1142" height="78" rx="20" fill="#1e2328"/>
+    <rect x="114" y="279" width="48" height="48" rx="12" fill="#1f3043"/>
+    <text x="138" y="309" font-size="17" font-weight="600" fill="#a8c7fa" text-anchor="middle">CO</text>
+    <text x="176" y="310" font-size="19" font-weight="600" fill="#e8eaed" text-anchor="start">Computer Organisation</text>
+    <g transform="translate(1196 291) scale(1)" fill="none" stroke="#bac1cb" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+    <path d="m9.5 6 6 6-6 6"/>
+    </g>
+    <rect x="480" y="284" width="157" height="38" rx="12" fill="#2a3038"/>
+    <text x="558.5" y="308" font-size="14.5" font-weight="600" fill="#e8eaed" text-anchor="middle">Memory hierarchy</text>
+    <rect x="97" y="356" width="1142" height="78" rx="20" fill="#1e2328"/>
+    <rect x="114" y="371" width="48" height="48" rx="12" fill="#1f3043"/>
+    <text x="138" y="401" font-size="17" font-weight="600" fill="#a8c7fa" text-anchor="middle">LA</text>
+    <text x="176" y="402" font-size="19" font-weight="600" fill="#e8eaed" text-anchor="start">Linear Algebra</text>
+    <g transform="translate(1196 383) scale(1)" fill="none" stroke="#bac1cb" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+    <path d="m9.5 6 6 6-6 6"/>
+    </g>
+    <text x="1176" y="401" font-size="15" font-weight="400" fill="#bac1cb" text-anchor="end">No boards yet</text>
+    <rect x="97" y="448" width="1142" height="78" rx="20" fill="#1e2328"/>
+    <rect x="114" y="463" width="48" height="48" rx="12" fill="#1f3043"/>
+    <text x="138" y="493" font-size="17" font-weight="600" fill="#a8c7fa" text-anchor="middle">OC</text>
+    <text x="176" y="494" font-size="19" font-weight="600" fill="#e8eaed" text-anchor="start">Organic Chemistry</text>
+    <g transform="translate(1196 475) scale(1)" fill="none" stroke="#bac1cb" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+    <path d="m9.5 6 6 6-6 6"/>
+    </g>
+    <text x="1176" y="493" font-size="15" font-weight="400" fill="#bac1cb" text-anchor="end">No boards yet</text>
+  </svg>
+  <!-- Frame 5 -->
+  <text x="40" y="1810" font-size="20" font-weight="600" fill="#e8eaed" text-anchor="start">5  Graph sketcher: a placeholder until 8.10 (task 8.7)</text>
+  <svg x="40" y="1830" width="1280" height="800" viewBox="0 0 1280 800">
+    <rect x="0" y="0" width="1280" height="800" rx="0" fill="#131618"/>
+    <rect x="0" y="0" width="60" height="800" rx="0" fill="#1e2328"/>
+    <rect x="11" y="18" width="38" height="38" rx="10" fill="#f6e6c3"/>
+    <path d="M18 33l12-5 12 5-12 5zM18 38l12 5 12-5M18 42l12 5 12-5" fill="none" stroke="#1b2633" stroke-width="2" stroke-linejoin="round"/>
+    <g transform="translate(18 90) scale(1)" fill="none" stroke="#bac1cb" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M4 10.5 12 4l8 6.5V19a1 1 0 0 1-1 1h-4.5v-6h-5v6H5a1 1 0 0 1-1-1z"/>
+    </g>
+    <rect x="10" y="134" width="40" height="40" rx="20" fill="#1f3043"/>
+    <g transform="translate(18 142) scale(1)" fill="none" stroke="#a8c7fa" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+    <g transform="rotate(45 12 12)">
+    <path d="M6.5 4h8.5c2.6 0 4.4 1.3 5 4-1.700-1.200-3-1.500-5-1.500V9.500H6.5z"/>
+    <path d="M9.300 9.500V20a1.700 1.700 0 0 0 3.400 0V9.500"/>
+    </g>
+    </g>
+    <g transform="translate(18 692) scale(1)" fill="none" stroke="#bac1cb" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+    <circle cx="12" cy="12" r="8.5"/>
+    <path d="M9.6 9.6a2.5 2.5 0 1 1 3.3 2.4c-.6.2-.9.7-.9 1.3v.6"/>
+    <path d="M12 16.6v.01"/>
+    </g>
+    <g transform="translate(18 744) scale(1)" fill="none" stroke="#bac1cb" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+    <polygon points="21.45,11.07 21.45,12.93 18.89,14.09 18.35,15.39 19.34,18.03 18.03,19.34 15.39,18.35 14.09,18.89 12.93,21.45 11.07,21.45 9.91,18.89 8.61,18.35 5.97,19.34 4.66,18.03 5.65,15.39 5.11,14.09 2.55,12.93 2.55,11.07 5.11,9.91 5.65,8.61 4.66,5.97 5.97,4.66 8.61,5.65 9.91,5.11 11.07,2.55 12.93,2.55 14.09,5.11 15.39,5.65 18.03,4.66 19.34,5.97 18.35,8.61 18.89,9.91"/>
+    <circle cx="12" cy="12" r="3"/>
+    </g>
+    <text x="96" y="63" font-size="30" font-weight="600" fill="#e8eaed" text-anchor="start">Workshop</text>
+    <rect x="96" y="100" width="564" height="48" rx="24" fill="#2a3038"/>
+    <g transform="translate(132.5 114) scale(0.833333)" fill="none" stroke="#e8eaed" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+    <rect x="4" y="8" width="13" height="11" rx="2"/>
+    <path d="M8 5h10a2 2 0 0 1 2 2v8"/>
+    <path d="M7.5 12h6M7.5 15h4"/>
+    </g>
+    <text x="160.5" y="129" font-size="15" font-weight="600" fill="#e8eaed" text-anchor="start">Flashcards</text>
+    <g transform="translate(304.8 114) scale(0.833333)" fill="none" stroke="#e8eaed" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+    <rect x="3.5" y="9.5" width="6" height="5" rx="1.5"/>
+    <rect x="15" y="4" width="5.5" height="5" rx="1.5"/>
+    <rect x="15" y="15" width="5.5" height="5" rx="1.5"/>
+    <path d="M9.5 11 15 7M9.5 13l5.5 4"/>
+    </g>
+    <text x="332.8" y="129" font-size="15" font-weight="600" fill="#e8eaed" text-anchor="start">Concept maps</text>
+    <rect x="460" y="104" width="196" height="40" rx="20" fill="#1f3043"/>
+    <g transform="translate(490.1 114) scale(0.833333)" fill="none" stroke="#a8c7fa" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M4.500 4v15.500H20"/>
+    <path d="M7 16c2.500 0 3-9 6-9s3 5.500 6.500 5.500"/>
+    </g>
+    <text x="518.1" y="129" font-size="15" font-weight="600" fill="#a8c7fa" text-anchor="start">Graph sketcher</text>
+    <rect x="96" y="172" width="1144" height="380" rx="24" fill="#1e2328"/>
+    <circle cx="668" cy="320" r="36" fill="#2a3038"/>
+    <g transform="translate(652 304) scale(1.33333)" fill="none" stroke="#bac1cb" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M4.500 4v15.500H20"/>
+    <path d="M7 16c2.500 0 3-9 6-9s3 5.500 6.500 5.500"/>
+    </g>
+    <text x="668" y="390" font-size="17" font-weight="600" fill="#e8eaed" text-anchor="middle">No graph sketcher yet</text>
+    <text x="668" y="418" font-size="15" font-weight="400" fill="#bac1cb" text-anchor="middle">The plane for drawing graphs will open here.</text>
+  </svg>
+  <!-- Frame 6 -->
+  <text x="1360" y="1810" font-size="20" font-weight="600" fill="#e8eaed" text-anchor="start">6  Graph sketcher once 8.10 is done (later, not built in 8.7)</text>
+  <svg x="1360" y="1830" width="1280" height="800" viewBox="0 0 1280 800">
+    <rect x="0" y="0" width="1280" height="800" rx="0" fill="#131618"/>
+    <rect x="0" y="0" width="60" height="800" rx="0" fill="#1e2328"/>
+    <rect x="11" y="18" width="38" height="38" rx="10" fill="#f6e6c3"/>
+    <path d="M18 33l12-5 12 5-12 5zM18 38l12 5 12-5M18 42l12 5 12-5" fill="none" stroke="#1b2633" stroke-width="2" stroke-linejoin="round"/>
+    <g transform="translate(18 90) scale(1)" fill="none" stroke="#bac1cb" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M4 10.5 12 4l8 6.5V19a1 1 0 0 1-1 1h-4.5v-6h-5v6H5a1 1 0 0 1-1-1z"/>
+    </g>
+    <rect x="10" y="134" width="40" height="40" rx="20" fill="#1f3043"/>
+    <g transform="translate(18 142) scale(1)" fill="none" stroke="#a8c7fa" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+    <g transform="rotate(45 12 12)">
+    <path d="M6.5 4h8.5c2.6 0 4.4 1.3 5 4-1.700-1.200-3-1.500-5-1.500V9.500H6.5z"/>
+    <path d="M9.300 9.500V20a1.700 1.700 0 0 0 3.400 0V9.500"/>
+    </g>
+    </g>
+    <g transform="translate(18 692) scale(1)" fill="none" stroke="#bac1cb" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+    <circle cx="12" cy="12" r="8.5"/>
+    <path d="M9.6 9.6a2.5 2.5 0 1 1 3.3 2.4c-.6.2-.9.7-.9 1.3v.6"/>
+    <path d="M12 16.6v.01"/>
+    </g>
+    <g transform="translate(18 744) scale(1)" fill="none" stroke="#bac1cb" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+    <polygon points="21.45,11.07 21.45,12.93 18.89,14.09 18.35,15.39 19.34,18.03 18.03,19.34 15.39,18.35 14.09,18.89 12.93,21.45 11.07,21.45 9.91,18.89 8.61,18.35 5.97,19.34 4.66,18.03 5.65,15.39 5.11,14.09 2.55,12.93 2.55,11.07 5.11,9.91 5.65,8.61 4.66,5.97 5.97,4.66 8.61,5.65 9.91,5.11 11.07,2.55 12.93,2.55 14.09,5.11 15.39,5.65 18.03,4.66 19.34,5.97 18.35,8.61 18.89,9.91"/>
+    <circle cx="12" cy="12" r="3"/>
+    </g>
+    <text x="96" y="63" font-size="30" font-weight="600" fill="#e8eaed" text-anchor="start">Workshop</text>
+    <rect x="96" y="100" width="564" height="48" rx="24" fill="#2a3038"/>
+    <g transform="translate(132.5 114) scale(0.833333)" fill="none" stroke="#e8eaed" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+    <rect x="4" y="8" width="13" height="11" rx="2"/>
+    <path d="M8 5h10a2 2 0 0 1 2 2v8"/>
+    <path d="M7.5 12h6M7.5 15h4"/>
+    </g>
+    <text x="160.5" y="129" font-size="15" font-weight="600" fill="#e8eaed" text-anchor="start">Flashcards</text>
+    <g transform="translate(304.8 114) scale(0.833333)" fill="none" stroke="#e8eaed" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+    <rect x="3.5" y="9.5" width="6" height="5" rx="1.5"/>
+    <rect x="15" y="4" width="5.5" height="5" rx="1.5"/>
+    <rect x="15" y="15" width="5.5" height="5" rx="1.5"/>
+    <path d="M9.5 11 15 7M9.5 13l5.5 4"/>
+    </g>
+    <text x="332.8" y="129" font-size="15" font-weight="600" fill="#e8eaed" text-anchor="start">Concept maps</text>
+    <rect x="460" y="104" width="196" height="40" rx="20" fill="#1f3043"/>
+    <g transform="translate(490.1 114) scale(0.833333)" fill="none" stroke="#a8c7fa" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M4.500 4v15.500H20"/>
+    <path d="M7 16c2.500 0 3-9 6-9s3 5.500 6.500 5.500"/>
+    </g>
+    <text x="518.1" y="129" font-size="15" font-weight="600" fill="#a8c7fa" text-anchor="start">Graph sketcher</text>
+    <rect x="96" y="172" width="320" height="604" rx="24" fill="#1e2328"/>
+    <rect x="112" y="188" width="288" height="52" rx="14" fill="#2a3038" stroke="#a8c7fa" stroke-width="2"/>
+    <circle cx="136" cy="214" r="8" fill="#7aa7f7"/>
+    <text x="158" y="220" font-size="17" font-weight="400" fill="#e8eaed" text-anchor="start">y = x² − 2</text>
+    <rect x="112" y="252" width="288" height="52" rx="14" fill="#2a3038"/>
+    <circle cx="136" cy="278" r="8" fill="#6ee0b0"/>
+    <text x="158" y="284" font-size="17" font-weight="400" fill="#e8eaed" text-anchor="start">y = a sin(x)</text>
+    <rect x="112" y="316" width="288" height="76" rx="14" fill="#2a3038"/>
+    <text x="130" y="346" font-size="17" font-weight="400" fill="#e8eaed" text-anchor="start">a = 2</text>
+    <path d="M132 370H380" stroke="#39414d" stroke-width="4" stroke-linecap="round"/>
+    <path d="M132 370H306" stroke="#a8c7fa" stroke-width="4" stroke-linecap="round"/>
+    <circle cx="306" cy="370" r="8" fill="#a8c7fa"/>
+    <g transform="translate(126 414) scale(0.833333)" fill="none" stroke="#a8c7fa" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M12 5v14M5 12h14"/>
+    </g>
+    <text x="158" y="430" font-size="15" font-weight="600" fill="#a8c7fa" text-anchor="start">Add expression</text>
+    <clipPath id="plane">
+    <rect x="432" y="172" width="808" height="604" rx="24"/>
+    </clipPath>
+    <rect x="432" y="172" width="808" height="604" rx="24" fill="#131618" stroke="#39414d" stroke-width="1"/>
+    <g clip-path="url(#plane)" fill="none">
+    <path d="M436 172v604M486 172v604M536 172v604M586 172v604M636 172v604M686 172v604M736 172v604M786 172v604M886 172v604M936 172v604M986 172v604M1036 172v604M1086 172v604M1136 172v604M1186 172v604M1236 172v604M432 174h808M432 224h808M432 274h808M432 324h808M432 374h808M432 424h808M432 524h808M432 574h808M432 624h808M432 674h808M432 724h808M432 774h808" stroke="#2a3038"/>
+    <path d="M432 474h808M836 172v604" stroke="#bac1cb" stroke-width="1.500"/>
+    <path d="M688.5 138.9L691.0 153.5L693.5 167.9L696.0 182.0L698.5 195.9L701.0 209.5L703.5 222.9L706.0 236.0L708.5 248.9L711.0 261.5L713.5 273.9L716.0 286.0L718.5 297.9L721.0 309.5L723.5 320.9L726.0 332.0L728.5 342.9L731.0 353.5L733.5 363.9L736.0 374.0L738.5 383.9L741.0 393.5L743.5 402.9L746.0 412.0L748.5 420.9L751.0 429.5L753.5 437.9L756.0 446.0L758.5 453.9L761.0 461.5L763.5 468.9L766.0 476.0L768.5 482.9L771.0 489.5L773.5 495.9L776.0 502.0L778.5 507.9L781.0 513.5L783.5 518.9L786.0 524.0L788.5 528.9L791.0 533.5L793.5 537.9L796.0 542.0L798.5 545.9L801.0 549.5L803.5 552.9L806.0 556.0L808.5 558.9L811.0 561.5L813.5 563.9L816.0 566.0L818.5 567.9L821.0 569.5L823.5 570.9L826.0 572.0L828.5 572.9L831.0 573.5L833.5 573.9L836.0 574.0L838.5 573.9L841.0 573.5L843.5 572.9L846.0 572.0L848.5 570.9L851.0 569.5L853.5 567.9L856.0 566.0L858.5 563.9L861.0 561.5L863.5 558.9L866.0 556.0L868.5 552.9L871.0 549.5L873.5 545.9L876.0 542.0L878.5 537.9L881.0 533.5L883.5 528.9L886.0 524.0L888.5 518.9L891.0 513.5L893.5 507.9L896.0 502.0L898.5 495.9L901.0 489.5L903.5 482.9L906.0 476.0L908.5 468.9L911.0 461.5L913.5 453.9L916.0 446.0L918.5 437.9L921.0 429.5L923.5 420.9L926.0 412.0L928.5 402.9L931.0 393.5L933.5 383.9L936.0 374.0L938.5 363.9L941.0 353.5L943.5 342.9L946.0 332.0L948.5 320.9L951.0 309.5L953.5 297.9L956.0 286.0L958.5 273.9L961.0 261.5L963.5 248.9L966.0 236.0L968.5 222.9L971.0 209.5L973.5 195.9L976.0 182.0L978.5 167.9L981.0 153.5L983.5 138.9" stroke="#7aa7f7" stroke-width="3" stroke-linejoin="round"/>
+    <path d="M426.0 568.1L428.5 569.7L431.0 571.0L433.5 572.1L436.0 572.9L438.5 573.5L441.0 573.9L443.5 574.0L446.0 573.9L448.5 573.5L451.0 572.8L453.5 571.9L456.0 570.8L458.5 569.4L461.0 567.8L463.5 566.0L466.0 563.9L468.5 561.6L471.0 559.0L473.5 556.3L476.0 553.4L478.5 550.2L481.0 546.9L483.5 543.4L486.0 539.7L488.5 535.8L491.0 531.8L493.5 527.7L496.0 523.4L498.5 519.0L501.0 514.5L503.5 509.9L506.0 505.2L508.5 500.4L511.0 495.5L513.5 490.6L516.0 485.7L518.5 480.7L521.0 475.7L523.5 470.7L526.0 465.7L528.5 460.7L531.0 455.8L533.5 450.9L536.0 446.1L538.5 441.3L541.0 436.6L543.5 432.0L546.0 427.5L548.5 423.2L551.0 418.9L553.5 414.8L556.0 410.9L558.5 407.1L561.0 403.4L563.5 400.0L566.0 396.7L568.5 393.6L571.0 390.8L573.5 388.1L576.0 385.7L578.5 383.4L581.0 381.4L583.5 379.6L586.0 378.1L588.5 376.8L591.0 375.8L593.5 374.9L596.0 374.4L598.5 374.1L601.0 374.0L603.5 374.2L606.0 374.6L608.5 375.3L611.0 376.2L613.5 377.4L616.0 378.8L618.5 380.5L621.0 382.4L623.5 384.5L626.0 386.8L628.5 389.4L631.0 392.2L633.5 395.1L636.0 398.3L638.5 401.7L641.0 405.2L643.5 408.9L646.0 412.8L648.5 416.8L651.0 421.0L653.5 425.3L656.0 429.7L658.5 434.3L661.0 438.9L663.5 443.6L666.0 448.4L668.5 453.3L671.0 458.2L673.5 463.2L676.0 468.2L678.5 473.2L681.0 478.2L683.5 483.1L686.0 488.1L688.5 493.0L691.0 497.9L693.5 502.7L696.0 507.5L698.5 512.2L701.0 516.7L703.5 521.2L706.0 525.6L708.5 529.8L711.0 533.8L713.5 537.8L716.0 541.5L718.5 545.1L721.0 548.6L723.5 551.8L726.0 554.8L728.5 557.7L731.0 560.3L733.5 562.7L736.0 564.9L738.5 566.9L741.0 568.6L743.5 570.1L746.0 571.4L748.5 572.4L751.0 573.2L753.5 573.7L756.0 574.0L758.5 574.0L761.0 573.7L763.5 573.3L766.0 572.5L768.5 571.6L771.0 570.4L773.5 568.9L776.0 567.2L778.5 565.3L781.0 563.1L783.5 560.7L786.0 558.1L788.5 555.3L791.0 552.3L793.5 549.1L796.0 545.7L798.5 542.2L801.0 538.4L803.5 534.5L806.0 530.5L808.5 526.3L811.0 521.9L813.5 517.5L816.0 512.9L818.5 508.3L821.0 503.6L823.5 498.7L826.0 493.9L828.5 488.9L831.0 484.0L833.5 479.0L836.0 474.0L838.5 469.0L841.0 464.0L843.5 459.1L846.0 454.1L848.5 449.3L851.0 444.4L853.5 439.7L856.0 435.1L858.5 430.5L861.0 426.1L863.5 421.7L866.0 417.5L868.5 413.5L871.0 409.6L873.5 405.8L876.0 402.3L878.5 398.9L881.0 395.7L883.5 392.7L886.0 389.9L888.5 387.3L891.0 384.9L893.5 382.7L896.0 380.8L898.5 379.1L901.0 377.6L903.5 376.4L906.0 375.5L908.5 374.7L911.0 374.3L913.5 374.0L916.0 374.0L918.5 374.3L921.0 374.8L923.5 375.6L926.0 376.6L928.5 377.9L931.0 379.4L933.5 381.1L936.0 383.1L938.5 385.3L941.0 387.7L943.5 390.3L946.0 393.2L948.5 396.2L951.0 399.4L953.5 402.9L956.0 406.5L958.5 410.2L961.0 414.2L963.5 418.2L966.0 422.4L968.5 426.8L971.0 431.3L973.5 435.8L976.0 440.5L978.5 445.3L981.0 450.1L983.5 455.0L986.0 459.9L988.5 464.9L991.0 469.8L993.5 474.8L996.0 479.8L998.5 484.8L1001.0 489.8L1003.5 494.7L1006.0 499.6L1008.5 504.4L1011.0 509.1L1013.5 513.7L1016.0 518.3L1018.5 522.7L1021.0 527.0L1023.5 531.2L1026.0 535.2L1028.5 539.1L1031.0 542.8L1033.5 546.3L1036.0 549.7L1038.5 552.9L1041.0 555.8L1043.5 558.6L1046.0 561.2L1048.5 563.5L1051.0 565.6L1053.5 567.5L1056.0 569.2L1058.5 570.6L1061.0 571.8L1063.5 572.7L1066.0 573.4L1068.5 573.8L1071.0 574.0L1073.5 573.9L1076.0 573.6L1078.5 573.1L1081.0 572.2L1083.5 571.2L1086.0 569.9L1088.5 568.4L1091.0 566.6L1093.5 564.6L1096.0 562.3L1098.5 559.9L1101.0 557.2L1103.5 554.4L1106.0 551.3L1108.5 548.0L1111.0 544.6L1113.5 540.9L1116.0 537.1L1118.5 533.2L1121.0 529.1L1123.5 524.8L1126.0 520.5L1128.5 516.0L1131.0 511.4L1133.5 506.7L1136.0 501.9L1138.5 497.1L1141.0 492.2L1143.5 487.3L1146.0 482.3L1148.5 477.3L1151.0 472.3L1153.5 467.3L1156.0 462.3L1158.5 457.4L1161.0 452.5L1163.5 447.6L1166.0 442.8L1168.5 438.1L1171.0 433.5L1173.5 429.0L1176.0 424.6L1178.5 420.3L1181.0 416.2L1183.5 412.2L1186.0 408.3L1188.5 404.6L1191.0 401.1L1193.5 397.8L1196.0 394.6L1198.5 391.7L1201.0 389.0L1203.5 386.4L1206.0 384.1L1208.5 382.0L1211.0 380.2L1213.5 378.6L1216.0 377.2L1218.5 376.1L1221.0 375.2L1223.5 374.5L1226.0 374.1L1228.5 374.0L1231.0 374.1L1233.5 374.5L1236.0 375.1L1238.5 375.9L1241.0 377.0L1243.5 378.3L1246.0 379.9" stroke="#6ee0b0" stroke-width="3" stroke-linejoin="round"/>
+    </g>
+    <text x="536" y="493" font-size="13" font-weight="400" fill="#bac1cb" text-anchor="middle">−6</text>
+    <text x="636" y="493" font-size="13" font-weight="400" fill="#bac1cb" text-anchor="middle">−4</text>
+    <text x="736" y="493" font-size="13" font-weight="400" fill="#bac1cb" text-anchor="middle">−2</text>
+    <text x="936" y="493" font-size="13" font-weight="400" fill="#bac1cb" text-anchor="middle">2</text>
+    <text x="1036" y="493" font-size="13" font-weight="400" fill="#bac1cb" text-anchor="middle">4</text>
+    <text x="1136" y="493" font-size="13" font-weight="400" fill="#bac1cb" text-anchor="middle">6</text>
+    <text x="827" y="679" font-size="13" font-weight="400" fill="#bac1cb" text-anchor="end">−4</text>
+    <text x="827" y="579" font-size="13" font-weight="400" fill="#bac1cb" text-anchor="end">−2</text>
+    <text x="827" y="379" font-size="13" font-weight="400" fill="#bac1cb" text-anchor="end">2</text>
+    <text x="827" y="279" font-size="13" font-weight="400" fill="#bac1cb" text-anchor="end">4</text>
+    <rect x="1184" y="188" width="40" height="40" rx="20" fill="#2a3038"/>
+    <g transform="translate(1194 198) scale(0.833333)" fill="none" stroke="#e8eaed" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M12 6v12M6 12h12"/>
+    </g>
+    <rect x="1184" y="236" width="40" height="40" rx="20" fill="#2a3038"/>
+    <g transform="translate(1194 246) scale(0.833333)" fill="none" stroke="#e8eaed" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M6 12h12"/>
+    </g>
+    <rect x="1184" y="284" width="40" height="40" rx="20" fill="#2a3038"/>
+    <g transform="translate(1194 294) scale(0.833333)" fill="none" stroke="#e8eaed" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M4 10.5 12 4l8 6.5V19a1 1 0 0 1-1 1h-4.5v-6h-5v6H5a1 1 0 0 1-1-1z"/>
+    </g>
+  </svg>
+  <!-- Frame 7 -->
+  <text x="40" y="2690" font-size="20" font-weight="600" fill="#e8eaed" text-anchor="start">7  From a Biology note: the same switch, Biology only (task 8.7)</text>
+  <svg x="40" y="2710" width="1280" height="800" viewBox="0 0 1280 800">
+    <rect x="0" y="0" width="1280" height="800" rx="0" fill="#131618"/>
+    <rect x="0" y="0" width="60" height="800" rx="0" fill="#1e2328"/>
+    <rect x="11" y="18" width="38" height="38" rx="10" fill="#f6e6c3"/>
+    <path d="M18 33l12-5 12 5-12 5zM18 38l12 5 12-5M18 42l12 5 12-5" fill="none" stroke="#1b2633" stroke-width="2" stroke-linejoin="round"/>
+    <g transform="translate(18 90) scale(1)" fill="none" stroke="#bac1cb" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M4 10.5 12 4l8 6.5V19a1 1 0 0 1-1 1h-4.5v-6h-5v6H5a1 1 0 0 1-1-1z"/>
+    </g>
+    <rect x="10" y="134" width="40" height="40" rx="20" fill="#1f3043"/>
+    <g transform="translate(18 142) scale(1)" fill="none" stroke="#a8c7fa" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+    <g transform="rotate(45 12 12)">
+    <path d="M6.5 4h8.5c2.6 0 4.4 1.3 5 4-1.700-1.200-3-1.500-5-1.500V9.500H6.5z"/>
+    <path d="M9.300 9.500V20a1.700 1.700 0 0 0 3.400 0V9.500"/>
+    </g>
+    </g>
+    <g transform="translate(18 692) scale(1)" fill="none" stroke="#bac1cb" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+    <circle cx="12" cy="12" r="8.5"/>
+    <path d="M9.6 9.6a2.5 2.5 0 1 1 3.3 2.4c-.6.2-.9.7-.9 1.3v.6"/>
+    <path d="M12 16.6v.01"/>
+    </g>
+    <g transform="translate(18 744) scale(1)" fill="none" stroke="#bac1cb" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+    <polygon points="21.45,11.07 21.45,12.93 18.89,14.09 18.35,15.39 19.34,18.03 18.03,19.34 15.39,18.35 14.09,18.89 12.93,21.45 11.07,21.45 9.91,18.89 8.61,18.35 5.97,19.34 4.66,18.03 5.65,15.39 5.11,14.09 2.55,12.93 2.55,11.07 5.11,9.91 5.65,8.61 4.66,5.97 5.97,4.66 8.61,5.65 9.91,5.11 11.07,2.55 12.93,2.55 14.09,5.11 15.39,5.65 18.03,4.66 19.34,5.97 18.35,8.61 18.89,9.91"/>
+    <circle cx="12" cy="12" r="3"/>
+    </g>
+    <text x="96" y="63" font-size="30" font-weight="400" fill="#a8c7fa" text-anchor="start">Workshop</text>
+    <text x="244" y="62" font-size="28" font-weight="400" fill="#bac1cb" text-anchor="start">›</text>
+    <text x="268" y="63" font-size="30" font-weight="600" fill="#e8eaed" text-anchor="start">Biology</text>
+    <rect x="1059" y="28" width="181" height="48" rx="24" fill="#2a3038"/>
+    <g transform="translate(1079 41) scale(0.916667)" fill="none" stroke="#e8eaed" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M19 12H5"/>
+    <path d="m11 6-6 6 6 6"/>
+    </g>
+    <text x="1109" y="57" font-size="15" font-weight="600" fill="#e8eaed" text-anchor="start">Back to notes</text>
+    <rect x="96" y="100" width="564" height="48" rx="24" fill="#2a3038"/>
+    <rect x="100" y="104" width="170" height="40" rx="20" fill="#1f3043"/>
+    <g transform="translate(132.5 114) scale(0.833333)" fill="none" stroke="#a8c7fa" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+    <rect x="4" y="8" width="13" height="11" rx="2"/>
+    <path d="M8 5h10a2 2 0 0 1 2 2v8"/>
+    <path d="M7.5 12h6M7.5 15h4"/>
+    </g>
+    <text x="160.5" y="129" font-size="15" font-weight="600" fill="#a8c7fa" text-anchor="start">Flashcards</text>
+    <g transform="translate(304.8 114) scale(0.833333)" fill="none" stroke="#e8eaed" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+    <rect x="3.5" y="9.5" width="6" height="5" rx="1.5"/>
+    <rect x="15" y="4" width="5.5" height="5" rx="1.5"/>
+    <rect x="15" y="15" width="5.5" height="5" rx="1.5"/>
+    <path d="M9.5 11 15 7M9.5 13l5.5 4"/>
+    </g>
+    <text x="332.8" y="129" font-size="15" font-weight="600" fill="#e8eaed" text-anchor="start">Concept maps</text>
+    <g transform="translate(490.1 114) scale(0.833333)" fill="none" stroke="#e8eaed" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M4.500 4v15.500H20"/>
+    <path d="M7 16c2.500 0 3-9 6-9s3 5.500 6.500 5.500"/>
+    </g>
+    <text x="518.1" y="129" font-size="15" font-weight="600" fill="#e8eaed" text-anchor="start">Graph sketcher</text>
+    <rect x="96" y="172" width="1144" height="380" rx="24" fill="#1e2328"/>
+    <circle cx="668" cy="320" r="36" fill="#2a3038"/>
+    <g transform="translate(652 304) scale(1.33333)" fill="none" stroke="#bac1cb" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+    <rect x="4" y="8" width="13" height="11" rx="2"/>
+    <path d="M8 5h10a2 2 0 0 1 2 2v8"/>
+    <path d="M7.5 12h6M7.5 15h4"/>
+    </g>
+    <text x="668" y="390" font-size="17" font-weight="600" fill="#e8eaed" text-anchor="middle">No cards yet</text>
+    <text x="668" y="418" font-size="15" font-weight="400" fill="#bac1cb" text-anchor="middle">Cards made from this notebook are reviewed here.</text>
+  </svg>
+  <!-- Frame 8 -->
+  <text x="1360" y="2690" font-size="20" font-weight="600" fill="#e8eaed" text-anchor="start">8  Biology’s concept maps once 8.11 is done (later, not built in 8.7)</text>
+  <svg x="1360" y="2710" width="1280" height="800" viewBox="0 0 1280 800">
+    <rect x="0" y="0" width="1280" height="800" rx="0" fill="#131618"/>
+    <rect x="0" y="0" width="60" height="800" rx="0" fill="#1e2328"/>
+    <rect x="11" y="18" width="38" height="38" rx="10" fill="#f6e6c3"/>
+    <path d="M18 33l12-5 12 5-12 5zM18 38l12 5 12-5M18 42l12 5 12-5" fill="none" stroke="#1b2633" stroke-width="2" stroke-linejoin="round"/>
+    <g transform="translate(18 90) scale(1)" fill="none" stroke="#bac1cb" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M4 10.5 12 4l8 6.5V19a1 1 0 0 1-1 1h-4.5v-6h-5v6H5a1 1 0 0 1-1-1z"/>
+    </g>
+    <rect x="10" y="134" width="40" height="40" rx="20" fill="#1f3043"/>
+    <g transform="translate(18 142) scale(1)" fill="none" stroke="#a8c7fa" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+    <g transform="rotate(45 12 12)">
+    <path d="M6.5 4h8.5c2.6 0 4.4 1.3 5 4-1.700-1.200-3-1.500-5-1.500V9.500H6.5z"/>
+    <path d="M9.300 9.500V20a1.700 1.700 0 0 0 3.400 0V9.500"/>
+    </g>
+    </g>
+    <g transform="translate(18 692) scale(1)" fill="none" stroke="#bac1cb" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+    <circle cx="12" cy="12" r="8.5"/>
+    <path d="M9.6 9.6a2.5 2.5 0 1 1 3.3 2.4c-.6.2-.9.7-.9 1.3v.6"/>
+    <path d="M12 16.6v.01"/>
+    </g>
+    <g transform="translate(18 744) scale(1)" fill="none" stroke="#bac1cb" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+    <polygon points="21.45,11.07 21.45,12.93 18.89,14.09 18.35,15.39 19.34,18.03 18.03,19.34 15.39,18.35 14.09,18.89 12.93,21.45 11.07,21.45 9.91,18.89 8.61,18.35 5.97,19.34 4.66,18.03 5.65,15.39 5.11,14.09 2.55,12.93 2.55,11.07 5.11,9.91 5.65,8.61 4.66,5.97 5.97,4.66 8.61,5.65 9.91,5.11 11.07,2.55 12.93,2.55 14.09,5.11 15.39,5.65 18.03,4.66 19.34,5.97 18.35,8.61 18.89,9.91"/>
+    <circle cx="12" cy="12" r="3"/>
+    </g>
+    <text x="96" y="63" font-size="30" font-weight="400" fill="#a8c7fa" text-anchor="start">Workshop</text>
+    <text x="244" y="62" font-size="28" font-weight="400" fill="#bac1cb" text-anchor="start">›</text>
+    <text x="268" y="63" font-size="30" font-weight="600" fill="#e8eaed" text-anchor="start">Biology</text>
+    <rect x="1115" y="28" width="125" height="48" rx="24" fill="#a8c7fa"/>
+    <text x="1177.5" y="57" font-size="15" font-weight="600" fill="#102642" text-anchor="middle">New board</text>
+    <rect x="918" y="28" width="181" height="48" rx="24" fill="#2a3038"/>
+    <g transform="translate(938 41) scale(0.916667)" fill="none" stroke="#e8eaed" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M19 12H5"/>
+    <path d="m11 6-6 6 6 6"/>
+    </g>
+    <text x="968" y="57" font-size="15" font-weight="600" fill="#e8eaed" text-anchor="start">Back to notes</text>
+    <rect x="96" y="100" width="564" height="48" rx="24" fill="#2a3038"/>
+    <g transform="translate(132.5 114) scale(0.833333)" fill="none" stroke="#e8eaed" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+    <rect x="4" y="8" width="13" height="11" rx="2"/>
+    <path d="M8 5h10a2 2 0 0 1 2 2v8"/>
+    <path d="M7.5 12h6M7.5 15h4"/>
+    </g>
+    <text x="160.5" y="129" font-size="15" font-weight="600" fill="#e8eaed" text-anchor="start">Flashcards</text>
+    <rect x="272" y="104" width="186" height="40" rx="20" fill="#1f3043"/>
+    <g transform="translate(304.8 114) scale(0.833333)" fill="none" stroke="#a8c7fa" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+    <rect x="3.5" y="9.5" width="6" height="5" rx="1.5"/>
+    <rect x="15" y="4" width="5.5" height="5" rx="1.5"/>
+    <rect x="15" y="15" width="5.5" height="5" rx="1.5"/>
+    <path d="M9.5 11 15 7M9.5 13l5.5 4"/>
+    </g>
+    <text x="332.8" y="129" font-size="15" font-weight="600" fill="#a8c7fa" text-anchor="start">Concept maps</text>
+    <g transform="translate(490.1 114) scale(0.833333)" fill="none" stroke="#e8eaed" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M4.500 4v15.500H20"/>
+    <path d="M7 16c2.500 0 3-9 6-9s3 5.500 6.500 5.500"/>
+    </g>
+    <text x="518.1" y="129" font-size="15" font-weight="600" fill="#e8eaed" text-anchor="start">Graph sketcher</text>
+    <rect x="97" y="172" width="1142" height="62" rx="18" fill="#1e2328" stroke="#a8c7fa" stroke-width="2"/>
+    <g transform="translate(120 191) scale(1)" fill="none" stroke="#a8c7fa" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+    <rect x="3.5" y="9.5" width="6" height="5" rx="1.5"/>
+    <rect x="15" y="4" width="5.5" height="5" rx="1.5"/>
+    <rect x="15" y="15" width="5.5" height="5" rx="1.5"/>
+    <path d="M9.5 11 15 7M9.5 13l5.5 4"/>
+    </g>
+    <text x="160" y="210" font-size="17" font-weight="600" fill="#e8eaed" text-anchor="start">Cell respiration</text>
+    <text x="1176" y="209" font-size="14" font-weight="400" fill="#bac1cb" text-anchor="end">14 ideas</text>
+    <g transform="translate(1196 191) scale(1)" fill="none" stroke="#bac1cb" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+    <path d="m9.5 6 6 6-6 6"/>
+    </g>
+    <rect x="97" y="248" width="1142" height="62" rx="18" fill="#1e2328"/>
+    <g transform="translate(120 267) scale(1)" fill="none" stroke="#a8c7fa" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+    <rect x="3.5" y="9.5" width="6" height="5" rx="1.5"/>
+    <rect x="15" y="4" width="5.5" height="5" rx="1.5"/>
+    <rect x="15" y="15" width="5.5" height="5" rx="1.5"/>
+    <path d="M9.5 11 15 7M9.5 13l5.5 4"/>
+    </g>
+    <text x="160" y="286" font-size="17" font-weight="600" fill="#e8eaed" text-anchor="start">Genetics overview</text>
+    <text x="1176" y="285" font-size="14" font-weight="400" fill="#bac1cb" text-anchor="end">22 ideas</text>
+    <g transform="translate(1196 267) scale(1)" fill="none" stroke="#bac1cb" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+    <path d="m9.5 6 6 6-6 6"/>
+    </g>
+    <rect x="97" y="324" width="1142" height="62" rx="18" fill="#1e2328"/>
+    <g transform="translate(120 343) scale(1)" fill="none" stroke="#a8c7fa" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+    <rect x="3.5" y="9.5" width="6" height="5" rx="1.5"/>
+    <rect x="15" y="4" width="5.5" height="5" rx="1.5"/>
+    <rect x="15" y="15" width="5.5" height="5" rx="1.5"/>
+    <path d="M9.5 11 15 7M9.5 13l5.5 4"/>
+    </g>
+    <text x="160" y="362" font-size="17" font-weight="600" fill="#e8eaed" text-anchor="start">Exam topics</text>
+    <text x="1176" y="361" font-size="14" font-weight="400" fill="#bac1cb" text-anchor="end">9 ideas</text>
+    <g transform="translate(1196 343) scale(1)" fill="none" stroke="#bac1cb" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+    <path d="m9.5 6 6 6-6 6"/>
+    </g>
+  </svg>
+  <!-- Frame 9 -->
+  <text x="40" y="3570" font-size="20" font-weight="600" fill="#e8eaed" text-anchor="start">9  No notebooks (task 8.7)</text>
+  <svg x="40" y="3590" width="1280" height="800" viewBox="0 0 1280 800">
+    <rect x="0" y="0" width="1280" height="800" rx="0" fill="#131618"/>
+    <rect x="0" y="0" width="60" height="800" rx="0" fill="#1e2328"/>
+    <rect x="11" y="18" width="38" height="38" rx="10" fill="#f6e6c3"/>
+    <path d="M18 33l12-5 12 5-12 5zM18 38l12 5 12-5M18 42l12 5 12-5" fill="none" stroke="#1b2633" stroke-width="2" stroke-linejoin="round"/>
+    <g transform="translate(18 90) scale(1)" fill="none" stroke="#bac1cb" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M4 10.5 12 4l8 6.5V19a1 1 0 0 1-1 1h-4.5v-6h-5v6H5a1 1 0 0 1-1-1z"/>
+    </g>
+    <rect x="10" y="134" width="40" height="40" rx="20" fill="#1f3043"/>
+    <g transform="translate(18 142) scale(1)" fill="none" stroke="#a8c7fa" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+    <g transform="rotate(45 12 12)">
+    <path d="M6.5 4h8.5c2.6 0 4.4 1.3 5 4-1.700-1.200-3-1.500-5-1.500V9.500H6.5z"/>
+    <path d="M9.300 9.500V20a1.700 1.700 0 0 0 3.400 0V9.500"/>
+    </g>
+    </g>
+    <g transform="translate(18 692) scale(1)" fill="none" stroke="#bac1cb" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+    <circle cx="12" cy="12" r="8.5"/>
+    <path d="M9.6 9.6a2.5 2.5 0 1 1 3.3 2.4c-.6.2-.9.7-.9 1.3v.6"/>
+    <path d="M12 16.6v.01"/>
+    </g>
+    <g transform="translate(18 744) scale(1)" fill="none" stroke="#bac1cb" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+    <polygon points="21.45,11.07 21.45,12.93 18.89,14.09 18.35,15.39 19.34,18.03 18.03,19.34 15.39,18.35 14.09,18.89 12.93,21.45 11.07,21.45 9.91,18.89 8.61,18.35 5.97,19.34 4.66,18.03 5.65,15.39 5.11,14.09 2.55,12.93 2.55,11.07 5.11,9.91 5.65,8.61 4.66,5.97 5.97,4.66 8.61,5.65 9.91,5.11 11.07,2.55 12.93,2.55 14.09,5.11 15.39,5.65 18.03,4.66 19.34,5.97 18.35,8.61 18.89,9.91"/>
+    <circle cx="12" cy="12" r="3"/>
+    </g>
+    <text x="96" y="63" font-size="30" font-weight="600" fill="#e8eaed" text-anchor="start">Workshop</text>
+    <g opacity=".6">
+    <rect x="1075" y="28" width="165" height="48" rx="24" fill="#2a3038"/>
+    <text x="1157.5" y="57" font-size="15" font-weight="600" fill="#bac1cb" text-anchor="middle">Review all due</text>
+    </g>
+    <rect x="96" y="100" width="564" height="48" rx="24" fill="#2a3038"/>
+    <rect x="100" y="104" width="170" height="40" rx="20" fill="#1f3043"/>
+    <g transform="translate(132.5 114) scale(0.833333)" fill="none" stroke="#a8c7fa" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+    <rect x="4" y="8" width="13" height="11" rx="2"/>
+    <path d="M8 5h10a2 2 0 0 1 2 2v8"/>
+    <path d="M7.5 12h6M7.5 15h4"/>
+    </g>
+    <text x="160.5" y="129" font-size="15" font-weight="600" fill="#a8c7fa" text-anchor="start">Flashcards</text>
+    <g transform="translate(304.8 114) scale(0.833333)" fill="none" stroke="#e8eaed" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+    <rect x="3.5" y="9.5" width="6" height="5" rx="1.5"/>
+    <rect x="15" y="4" width="5.5" height="5" rx="1.5"/>
+    <rect x="15" y="15" width="5.5" height="5" rx="1.5"/>
+    <path d="M9.5 11 15 7M9.5 13l5.5 4"/>
+    </g>
+    <text x="332.8" y="129" font-size="15" font-weight="600" fill="#e8eaed" text-anchor="start">Concept maps</text>
+    <g transform="translate(490.1 114) scale(0.833333)" fill="none" stroke="#e8eaed" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M4.500 4v15.500H20"/>
+    <path d="M7 16c2.500 0 3-9 6-9s3 5.500 6.500 5.500"/>
+    </g>
+    <text x="518.1" y="129" font-size="15" font-weight="600" fill="#e8eaed" text-anchor="start">Graph sketcher</text>
+    <rect x="96" y="172" width="900" height="166" rx="24" fill="#1e2328"/>
+    <text x="128" y="216" font-size="20" font-weight="600" fill="#e8eaed" text-anchor="start">No notebooks yet</text>
+    <text x="128" y="248" font-size="15" font-weight="400" fill="#bac1cb" text-anchor="start">Make a notebook first. Its cards and boards then show here.</text>
+    <rect x="128" y="272" width="152" height="38" rx="10" fill="#a8c7fa"/>
+    <text x="204" y="296" font-size="15" font-weight="600" fill="#102642" text-anchor="middle">Go to Notebooks</text>
+  </svg>
+</svg>
