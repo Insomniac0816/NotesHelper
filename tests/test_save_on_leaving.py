@@ -19,12 +19,10 @@ from pytestqt.qtbot import QtBot
 
 from notes_helper.app import apply_theme
 from notes_helper.core.model import NodeType
-from notes_helper.core.settings_defs import Motion
 from notes_helper.core.tree import Tree
 from notes_helper.core.versions import BEFORE_EDIT_NAME
 from notes_helper.db import Repository, connect
 from notes_helper.db.backup import apply_pending_restore, create_backup, stage_restore
-from notes_helper.ui import motion
 from notes_helper.ui.library.import_screen import ImportScreen
 from notes_helper.ui.library.notebooks_screen import NotebooksScreen
 from notes_helper.ui.main_window import CLOSE_UNSAVED_TITLE, MainWindow
@@ -253,7 +251,7 @@ def test_leaving_an_unchanged_note_saves_nothing(app: App, how: str) -> None:
     click(app.reader.edit_button)
     app.leave(how)
     assert app.version_names() == [] and app.repo.load_draft(app.note) is None
-    assert not app.reader.saved_label.isVisible()
+    assert not app.reader.says_saved()
 
 
 def test_an_edit_undone_before_leaving_saves_nothing(app: App) -> None:
@@ -332,31 +330,38 @@ def test_the_original_outlives_the_smallest_cap(app: App) -> None:
 
 
 def test_saved_shows_for_a_moment_and_leaves_the_focus_alone(qtbot: QtBot, app: App) -> None:
-    label = app.reader.saved_label
+    button = app.reader.edit_button
+    width = button.width()
     app.edit()
     app.leave("done")
-    assert label.isVisible() and label.text() == "Saved"
+    assert app.reader.says_saved() and button.text() == "Saved"
+    assert button.isEnabled() and button.accessibleName() == "Edit this note"
     assert in_note(app)
     focus = focused()
-    qtbot.waitUntil(lambda: not label.isVisible(), timeout=5_000)
-    assert focused() is focus
+    qtbot.waitUntil(lambda: not app.reader.says_saved(), timeout=5_000)
+    assert focused() is focus and button.text() == "Edit" and button.width() == width
+
+
+def test_saved_still_starts_an_edit(app: App) -> None:
+    app.edit()
+    app.leave("done")
+    assert app.reader.says_saved()
+    click(app.reader.edit_button)
+    assert app.reader.is_editing() and app.reader.edit_button.text() == "Done"
+    assert in_note(app)
+
+
+def test_saved_never_covers_done_on_a_new_note(app: App) -> None:
+    app.edit()
+    app.leave("new note")  # saves the note, and the new one opens in edit mode at once
+    assert app.stored() == "Cells 1X"
+    assert app.reader.is_editing() and app.reader.edit_button.text() == "Done"
 
 
 def test_saved_shows_in_the_next_notes_header(app: App) -> None:
     app.edit()
     app.leave("another note")
-    assert app.reader.note_id == app.other and app.reader.saved_label.isVisible()
-
-
-def test_saved_goes_without_fading_when_motion_is_off(app: App) -> None:
-    app.edit()
-    app.leave("done")
-    motion.set_override(Motion.OFF)
-    try:
-        app.reader._hide_saved()
-        assert not app.reader.saved_label.isVisible()
-    finally:
-        motion.set_override(None)
+    assert app.reader.note_id == app.other and app.reader.says_saved()
 
 
 def test_the_check_is_called_done(app: App) -> None:
@@ -383,7 +388,7 @@ def test_a_failed_save_stays_in_the_note_and_says_so(app: App, how: str) -> None
     assert reader.is_editing() and in_note(app)
     message = reader.save_banner.label.text()
     assert reader.save_banner.isVisible() and ERROR in message and "try again" in message
-    assert not reader.saved_label.isVisible()
+    assert not reader.says_saved()
     assert app.stored() == "Cells 1" and app.version_names() == []  # nothing half stored
     assert app.repo.load_draft(app.note) is not None
 
@@ -399,11 +404,11 @@ def test_a_failed_save_stays_in_the_note_and_says_so(app: App, how: str) -> None
 def test_a_failed_save_right_after_a_good_one_takes_saved_away(app: App) -> None:
     app.edit()
     app.leave("done")
-    assert app.reader.saved_label.isVisible()
+    assert app.reader.says_saved()
     app.edit("Y")
     app.fail_saves()
     app.leave("done")
-    assert app.reader.save_banner.isVisible() and not app.reader.saved_label.isVisible()
+    assert app.reader.save_banner.isVisible() and not app.reader.says_saved()
 
 
 def test_the_message_stays_until_it_is_closed(qtbot: QtBot, app: App) -> None:

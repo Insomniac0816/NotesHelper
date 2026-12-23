@@ -134,3 +134,8 @@ def count_text(count: int, current: int | None) -> str:
     if current is None:
         return "1 match" if count == 1 else f"{count:,} matches"
     return f"{current + 1:,} of {count:,}"
+
+
+def short_count_text(count: int, current: int | None) -> str:
+    """``count_text`` for a narrow search box: "3/12", or only the number of matches."""
+    return f"{count:,}" if count == 0 or current is None else f"{current + 1:,}/{count:,}"

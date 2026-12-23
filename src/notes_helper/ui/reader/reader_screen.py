@@ -1,10 +1,13 @@
 """The reader (task 3.2): one notebook, with its notes in the sidebar and the open note
 on the page (``docs/design/General Notes.png``).
 
-The header holds the notebook's name, the open note's reading time, the search bar,
-Collapse All and Expand All, + (a menu: New note, task 4.6, or Import PDF...) and Edit
-(task 4.1). The side rail goes back to the notebooks. Double-click the name (or press
-Enter or F2 on it) to rename the notebook in place; not while a note is being edited.
+The header (task 8.27, ``ReaderHeader``, ``docs/design/Reader — Header.svg``) holds the
+notebook's name, the open note's reading time, the search bar, Study, Focus mode, the view
+buttons, ⋮ and Edit (task 4.1). ⋮ lists Collapse all, Expand all and Version history, and
+what a narrow window has no room for. "+" at the top of the sidebar adds a note (a menu: New
+note, task 4.6, or Import PDF...). The side rail goes back to the notebooks. Double-click the
+name (or press Enter or F2 on it) to rename the notebook in place; not while a note is being
+edited.
 
 Each note in the sidebar has a ⋮ menu: Rename, Export... (task 5.1, as Markdown, or as a PDF
 by task 7.13: the note as last saved, to a folder the reader remembers) and Delete note
@@ -13,10 +16,11 @@ puts the cursor in its title, which is a field in the sidebar while the note is 
 undo step). F2 opens a collapsed sidebar for it; nothing else does.
 
 Search (task 3.3) finds text in the open note as it is typed: every match is highlighted,
-the count shows beside the bar, and the first match from the top of the page in view
-becomes the current one. Enter or the down button goes to the next match, Shift+Enter or
-the up button to the previous, both wrapping around; going to a match opens the collapsed
-nodes above it, and closes again what only the match before needed. Escape or a blank
+the count shows in the bar, with a button to the next and the previous match, and the first
+match from the top of the page in view becomes the current one. Enter or the down button goes
+to the next match, Shift+Enter or the up button to the previous, both wrapping around; going
+to a match opens the collapsed nodes above it, and closes again what only the match before
+needed. Escape or a blank
 search clears the highlights and leaves open what shows the last match. The search stays when
 another note opens or the note is read again (after Save), and finds in what is shown.
 Ctrl/Cmd+F puts the cursor in the bar (task 8.23). A row found in the search of all notes
@@ -43,7 +47,7 @@ mode.png``): the note's title in the sidebar becomes a field, a bar above the pa
 tools on one row (task 8.30, ``Reader — One-row edit bar.svg``), and clicking any text edits
 it in place. Done (the header's checkmark, Ctrl/Cmd+S or Ctrl/Cmd+E) saves the changes and leaves
 edit mode. Leaving the note any other way (another note, the side rail, closing the window)
-saves them too (task 8.29), and a small "Saved" shows in the header. There is no Cancel: undo
+saves them too (task 8.29), and the Edit button says "Saved" for a moment. There is no Cancel: undo
 takes back a small change, version history a big one. A note that cannot be saved stays open
 in edit mode and says so. A draft is kept as the student works, for a crash: the note then
 opens in edit mode on it next time, saying what changed and showing the first change. While
@@ -55,7 +59,7 @@ width, line spacing, page tags, drag handles, select whole blocks and Escape on 
 page; Open notes at and Remember collapsed sections for the next note opened. Confirm before
 deleting asks before Remove line and Drop block; deleting a note always asks.
 
-Help (task 5.3): Ctrl/Cmd+E starts editing (and saves, as the pencil does); every icon
+Help (task 5.3): Ctrl/Cmd+E starts editing (and saves, as the Edit button does); every icon
 button's tooltip names its keys. A search that finds nothing says "No matches".
 The editing guide is a side panel at the right of the note, under the edit bar, opened by
 F1 in edit mode (the window's Help key) or Help > Editing guide on the rail; it never
@@ -65,7 +69,7 @@ takes the focus, so typing goes on, and it stays open or closed as the student l
 The first time in edit mode a one-time tip points to it.
 
 The original PDF (task 5.8, ``docs/design/Reader — Split.svg`` and ``Reader — PDF
-only.svg``): three buttons in the header, after Collapse all and Expand all, choose Notes
+only.svg``): three buttons in the header choose Notes
 only, Split (the note on the left, the PDF pane on the right, a divider between) or PDF
 only (the pane across the reader, the sidebar kept); Ctrl/Cmd+\\ steps through them. The
 mode is the app's, kept in the view settings with the divider; a note with no PDF shows
@@ -80,7 +84,7 @@ pane rather than the pop-up. Tab moves between the note and the pane; keys press
 pane never change the note. In edit mode a row's menu links it to a page of the PDF by hand
 (``link_page``, task 8.16), changes the page or unlinks it.
 
-Version history (task 6.1): the clock in the header opens the history panel beside the note
+Version history (task 6.1): ⋮ in the header opens the history panel beside the note
 (``HistoryPanel``): the note's versions newest first. Choosing one shows it read-only (Edit
 waits; nothing of the note's place or collapse state is kept for it); "Current note",
 closing the panel, another note or Edit go back. Restore copies the version back as a new
@@ -91,7 +95,7 @@ focus mode button in the header, a row's context menu ("Focus on section") or Al
 shows only the focused row's branch, reading or editing
 (``NoteView.set_hoist``). The breadcrumb bar above the page leads back out: the note's
 title shows the whole note, an ancestor hoists there; Alt+Left or Escape (once nothing
-else uses it) steps out one level. Search stays in the branch and the count says how many
+else uses it) steps out one level. Search stays in the branch and the bar says how many
 matches are outside. The hoist is view state, kept per note with the scroll position;
 deleting the hoisted node leaves the reader on its parent.
 
@@ -136,6 +140,7 @@ from PySide6.QtCore import (
     Slot,
 )
 from PySide6.QtGui import (
+    QAction,
     QCloseEvent,
     QDesktopServices,
     QFocusEvent,
@@ -197,11 +202,13 @@ from notes_helper.core.search import (
     match_before,
     normalise_query,
     reading_order,
+    short_count_text,
     step,
 )
 from notes_helper.core.sections import limit_depth, section_at, sections
 from notes_helper.core.study import BlankKey, StudySession
 from notes_helper.core.study import count_text as study_count_text
+from notes_helper.core.study import short_count_text as short_study_count_text
 from notes_helper.core.symbols import read_recent, with_recent
 from notes_helper.core.tree import Tree, TreeError
 from notes_helper.db.export import ExportResult, write_markdown
@@ -229,6 +236,14 @@ from notes_helper.ui.page_view import PageImages
 from notes_helper.ui.reader.breadcrumb import HoistBar
 from notes_helper.ui.reader.drop_zone import PdfDropZone
 from notes_helper.ui.reader.export_popup import ExportPopup, exported_message
+from notes_helper.ui.reader.header import (
+    CountLabel,
+    EditButton,
+    EditState,
+    HeaderMenu,
+    HeaderSearch,
+    ReaderHeader,
+)
 from notes_helper.ui.reader.history_panel import HistoryPanel
 from notes_helper.ui.reader.node_row import COMPACT_LEADING, LEADING, TagMode
 from notes_helper.ui.reader.note_view import NoteView
@@ -258,7 +273,6 @@ from notes_helper.ui.reader.view_sync import (
     page_near_row,
     shown_node,
 )
-from notes_helper.ui.search_field import SearchField
 from notes_helper.ui.settings import store
 from notes_helper.ui.settings.store import (
     AppSettings,
@@ -274,13 +288,10 @@ from notes_helper.ui.themed import search_field_icons, set_icon, theme_signal
 
 NEW_NOTE_TEXT: Final = "New note"
 IMPORT_PDF_TEXT: Final = "Import PDF..."
-ADD_TIP: Final = "Add a note: write one or import a PDF"
 COPY_GUIDE_ERROR: Final = "The notebook could not be copied"
-SEARCH_PLACEHOLDER: Final = "Find block or keyword (Enter / Shift+Enter to cycle)..."
 EDIT_TEXT: Final = "Edit this note"
 STOP_EDIT_TEXT: Final = "Done"
-SAVED_TEXT: Final = "Saved"
-SAVED_MS: Final = 1500  # how long "Saved" shows before it fades
+SAVED_MS: Final = 1500  # how long the Edit button says "Saved"
 NOT_SAVED_TEXT: Final = "This note could not be saved ({error}). "
 DRAFT_KEPT_TEXT: Final = "A draft of your changes is kept."
 NO_DRAFT_TEXT: Final = "Your changes are only in this window: closing it loses them."
@@ -289,6 +300,8 @@ RENAME_NOTEBOOK_TIP: Final = "Double-click to rename the notebook"
 RENAME_BLOCKED_TIP: Final = "Press \u2713 first to rename the notebook"
 READING_TIP: Final = "Reading time for this note"
 HISTORY_TIP: Final = "Version history"
+MORE_TIP: Final = "More: collapse, expand, version history"
+HOIST_TEXT: Final = "Focus mode"
 HOIST_TIP: Final = "Focus mode: show only the selected row and what is under it"
 HOIST_PICK_TEXT: Final = "Click a row first: focus mode shows only that row and what is under it."
 # The default keys of focus mode (6.2), the outline (6.3) and Highlight (6.16), in the
@@ -693,34 +706,23 @@ class ReaderScreen(QWidget):
         self.name_edit.finished.connect(self._end_notebook_rename)
         self.name_edit.hide()
         self.reading_pill = ReadingPill()
-        self.search = SearchField()
+        self.search = HeaderSearch()
         self.search.setObjectName("readerSearch")
         self.search.setAccessibleName("Find in this note")
-        self.search.setPlaceholderText(SEARCH_PLACEHOLDER)
         self.search.setClearButtonEnabled(True)
-        self.search.setMinimumWidth(140)
-        self.search.setMaximumWidth(460)
         search_field_icons(self.search, "Find in this note")
         self.search.textChanged.connect(self._on_search_changed)
         self.search.next_requested.connect(self.next_match)
         self.search.previous_requested.connect(self.previous_match)
-        self.match_count = QLabel()
-        self.match_count.setObjectName("matchCount")
-        self.match_count.setProperty("role", "muted")
-        self.match_count.setAccessibleName("Matches")
-        self.match_count.hide()
-        self.previous_button = _round_button("match_previous", "Previous match")
+        self.match_count = self.search.match_count
+        self.previous_button = self.search.previous_button
+        self.previous_button.setAccessibleName("Previous match")
         set_tip(self.previous_button, "previous_match", "Previous match ({keys})")
         self.previous_button.clicked.connect(self.previous_match)
-        self.next_button = _round_button("match_next", "Next match")
+        self.next_button = self.search.next_button
+        self.next_button.setAccessibleName("Next match")
         set_tip(self.next_button, "next_match", "Next match ({keys})")
         self.next_button.clicked.connect(self.next_match)
-        self.collapse_all_button = _round_button("collapse_all", "Collapse all")
-        set_tip(self.collapse_all_button, "collapse_all", "Collapse all ({keys})")
-        self.collapse_all_button.clicked.connect(self.collapse_all)
-        self.expand_all_button = _round_button("expand_all", "Expand all")
-        set_tip(self.expand_all_button, "expand_all", "Expand all ({keys})")
-        self.expand_all_button.clicked.connect(self.expand_all)
         self.hoist_button = _round_button("hoist", HOIST_TIP)
         self.hoist_button.setObjectName("hoistButton")
         set_tip(self.hoist_button, "hoist", f"{HOIST_TIP} ({{keys}})")
@@ -741,9 +743,8 @@ class ReaderScreen(QWidget):
         self.reveal_all_button.setFocusPolicy(Qt.FocusPolicy.NoFocus)
         self.reveal_all_button.setToolTip("Show every answer")
         self.reveal_all_button.clicked.connect(self.reveal_all_blanks)
-        self.study_count = QLabel()
+        self.study_count = CountLabel()
         self.study_count.setObjectName("studyCount")
-        self.study_count.setProperty("role", "muted")
         self.study_count.setAccessibleName("Correct answers")
         self.view_modes = QFrame()
         self.view_modes.setObjectName("viewModes")
@@ -766,79 +767,65 @@ class ReaderScreen(QWidget):
         self.mode_pill = motion.SlidingPill(
             self.view_modes, list(self.mode_buttons.values()), VIEW_MODE_RADIUS
         )
-        self.add_button = _round_button("plus", ADD_TIP, colour="on_accent")
-        self.add_button.setProperty("role", "iconRoundPrimary")
-        self.add_menu = QMenu(self.add_button)
-        self.add_menu.setObjectName("addMenu")
-        self.new_note_action = self.add_menu.addAction(NEW_NOTE_TEXT, self.new_note)
-        self.import_action = self.add_menu.addAction(IMPORT_PDF_TEXT, self._on_add)
-        self.add_button.setMenu(self.add_menu)
-        self.add_button.setPopupMode(QToolButton.ToolButtonPopupMode.InstantPopup)
-        self.history_button = _round_button("history", HISTORY_TIP)
-        self.history_button.setObjectName("historyButton")
-        self.history_button.setCheckable(True)
-        self.history_button.clicked.connect(self.set_history_open)
-        self.edit_button = _round_button("edit", EDIT_TEXT)
+        self.more_button = _round_button("more", MORE_TIP)
+        self.more_button.setObjectName("headerMore")
+        self.more_button.clicked.connect(self.open_header_menu)
+        self.more_menu = HeaderMenu(self.more_button, self)
+        self.more_menu.aboutToHide.connect(self._later(self._after_header_menu))
+        self.reset_study_action = self._menu_action("eye_off", self.reset_study)
+        self.reveal_all_action = self._menu_action("eye", self.reveal_all_blanks)
+        self.hoist_action = self._menu_action("hoist", self._hoist_from_menu)
+        self.collapse_all_action = self._menu_action("collapse_all", self.collapse_all)
+        self.expand_all_action = self._menu_action("expand_all", self.expand_all)
+        self.history_action = self._menu_action("history", self._toggle_history)
+        self.history_action.setCheckable(True)
+        self.edit_button = EditButton()
+        self.edit_button.setAccessibleName(EDIT_TEXT)
         set_tip(self.edit_button, "edit", f"{EDIT_TEXT} ({{keys}})")
-        self.edit_button.setProperty("active", False)
         self.edit_button.clicked.connect(self._on_edit_button)
         # Getting started only: back to where Help opened it from (the window sets the tip).
         self.close_guide_button = _round_button("close", "Close Getting started")
         self.close_guide_button.setObjectName("closeGuideButton")
         self.close_guide_button.clicked.connect(self.guide_close_requested)
-        self.close_guide_button.hide()
-        self.saved_label = QLabel(SAVED_TEXT)
-        self.saved_label.setObjectName("savedLabel")
-        self.saved_label.setProperty("role", "muted")
-        self.saved_label.hide()
         self._saved_timer = QTimer(self)
         self._saved_timer.setSingleShot(True)
         self._saved_timer.setInterval(SAVED_MS)
         self._saved_timer.timeout.connect(self._hide_saved)
 
-        header = QHBoxLayout()
-        header.setSpacing(8)
-        header.addSpacing(4)
-        header.addWidget(self.title_label)
-        header.addWidget(self.name_edit)
-        header.addWidget(self.reading_pill, 0, Qt.AlignmentFlag.AlignVCenter)
-        header.addSpacing(8)
-        header.addWidget(self.search, 1)
-        header.addWidget(self.match_count)
-        header.addWidget(self.previous_button)
-        header.addWidget(self.next_button)
-        header.addSpacing(4)
-        header.addWidget(self.collapse_all_button)
-        header.addWidget(self.expand_all_button)
-        header.addWidget(self.hoist_button)
-        header.addSpacing(4)
-        header.addWidget(self.study_button)
-        header.addWidget(self.reset_study_button)
-        header.addWidget(self.reveal_all_button)
-        header.addWidget(self.study_count)
-        header.addSpacing(4)
-        header.addWidget(self.view_modes, 0, Qt.AlignmentFlag.AlignVCenter)
-        header.addStretch()
-        header.addWidget(self.saved_label, 0, Qt.AlignmentFlag.AlignVCenter)
-        header.addWidget(self.add_button)
-        header.addWidget(self.history_button)
-        header.addWidget(self.edit_button)
-        header.addWidget(self.close_guide_button)
-        animate_icons(  # task 7.8: the icons play on hover
-            self.previous_button,
-            self.next_button,
-            self.collapse_all_button,
-            self.expand_all_button,
-            self.hoist_button,
-            *self.mode_buttons.values(),
-            self.add_button,
-            self.history_button,
-            self.edit_button,
-            self.close_guide_button,
+        self.header = ReaderHeader(
+            title=self.title_label,
+            field=self.name_edit,
+            reading=self.reading_pill,
+            search=self.search,
+            study_count=self.study_count,
+            study_tools=(self.reset_study_button, self.reveal_all_button),
+            study=self.study_button,
+            focus=self.hoist_button,
+            views=self.view_modes,
+            more=self.more_button,
+            edit=self.edit_button,
+            close=self.close_guide_button,
         )
 
         # Body
         self.sidebar = ChapterSidebar()
+        self.add_button = self.sidebar.add_button
+        self.add_menu = QMenu(self.add_button)
+        self.add_menu.setObjectName("addMenu")
+        self.new_note_action = self.add_menu.addAction(NEW_NOTE_TEXT, self.new_note)
+        self.import_action = self.add_menu.addAction(IMPORT_PDF_TEXT, self._on_add)
+        self.add_menu.aboutToHide.connect(self._later(self._after_add_menu))
+        self.add_button.setMenu(self.add_menu)
+        animate_icons(  # task 7.8: the icons play on hover
+            self.previous_button,
+            self.next_button,
+            self.hoist_button,
+            *self.mode_buttons.values(),
+            self.more_button,
+            self.edit_button,
+            self.close_guide_button,
+            self.add_button,
+        )
         self.sidebar.set_open(self._state.sidebar_open())
         self.sidebar.open_changed.connect(self._state.set_sidebar_open)
         self.sidebar.note_requested.connect(self._on_sidebar_note)
@@ -988,7 +975,7 @@ class ReaderScreen(QWidget):
         layout = QVBoxLayout(self)
         layout.setContentsMargins(28, 14, 28, 24)
         layout.setSpacing(22)
-        layout.addLayout(header)
+        layout.addWidget(self.header)
         layout.addLayout(body, 1)
 
         self._shortcuts: list[QShortcut] = [
@@ -1276,7 +1263,7 @@ class ReaderScreen(QWidget):
         button = self.close_guide_button
         if tip is not None:
             button.setToolTip(tip)
-        button.setVisible(tip is not None)
+        self.header.want(button, tip is not None)
 
     def apply_sidebar_start(self) -> None:
         """Open or collapse the sidebar as the Chapter sidebar setting says, when a
@@ -1387,7 +1374,7 @@ class ReaderScreen(QWidget):
         self.note_view.preset_hoist(None)
         self.hoist_bar.set_path("", [])
         self.history_panel.hide()  # no note: no history
-        self.history_button.setChecked(False)
+        self.history_action.setChecked(False)
         self.note_view.set_note(
             [], set(), text_size=self._prefs.get(store.TEXT_SIZE), show_pages=False
         )
@@ -1406,12 +1393,14 @@ class ReaderScreen(QWidget):
         self.reading_pill.setEnabled(has_note)
         for widget in (
             self.search,
-            self.collapse_all_button,
-            self.expand_all_button,
-            self.history_button,
             self.hoist_button,
+            self.hoist_action,
+            self.collapse_all_action,
+            self.expand_all_action,
+            self.history_action,
         ):
             widget.setEnabled(shown)
+        self.more_button.setEnabled(has_note)
         self.edit_button.setEnabled(shown and self._viewing is None)  # a version is read-only
         self._show_study()
         self._show_count()
@@ -1679,11 +1668,12 @@ class ReaderScreen(QWidget):
     def _show_count(self) -> None:
         searching = bool(self.query) and self._note is not None
         count = len(self.note_view.matches) if searching else 0
-        self.match_count.setVisible(searching)
-        text = count_text(count, self.note_view.current_match) if searching else ""
-        if searching and self._outside:
-            text += f" · {self._outside} more outside this section"
-        self.match_count.setText(text)
+        current = self.note_view.current_match
+        full = count_text(count, current) if searching else ""
+        short = short_count_text(count, current) if searching else ""
+        self.search.set_searching(searching, full, short)
+        self.match_count.setToolTip(full)
+        self.hoist_bar.set_outside(self._outside if searching else 0)
         for button in (self.previous_button, self.next_button):
             button.setEnabled(count > 0)
 
@@ -1741,8 +1731,22 @@ class ReaderScreen(QWidget):
 
     @Slot()
     def collapse_all(self) -> None:
-        if self._note is not None:
-            self.note_view.collapse_all()
+        """Fold everything. The keyboard stays on its row, or goes to the nearest one above
+        it that still shows."""
+        if self._note is None:
+            return
+        view = self.note_view
+        focused = QApplication.focusWidget()
+        node_id = view.focused_node()
+        inside = focused is not None and view.isAncestorOf(focused)
+        view.collapse_all()
+        if not inside or node_id is None or not view.is_hidden(node_id):
+            return
+        for node in reversed(path_to(view.shown_forest, node_id)):
+            row = view.row(node.id)
+            if row is not None and not view.is_hidden(node.id):
+                view.focus_row(row)
+                return
 
     @Slot()
     def expand_all(self) -> None:
@@ -1983,7 +1987,7 @@ class ReaderScreen(QWidget):
             self.save_edits()
 
     def _edit_key(self) -> None:
-        """Ctrl/Cmd+E: what the pencil does, while it can be pressed."""
+        """Ctrl/Cmd+E: what the Edit button does, while it can be pressed."""
         if self.edit_button.isEnabled() and self.isVisible():
             self._on_edit_button()
 
@@ -2072,14 +2076,11 @@ class ReaderScreen(QWidget):
         self._show_editing_guide()  # the guide is for editing: it goes with the edit bar
         self.title_label.set_renamable(not editing)
         self.sidebar.set_renaming(self._note.id if editing and self._note is not None else None)
-        self.edit_button.setProperty("active", editing)
-        # A pen to start editing; a checkmark while editing, as it saves (task 5.9).
-        set_icon(self.edit_button, "check" if editing else "edit", "text")
+        self._saved_timer.stop()  # "Saved" is about the edit before
+        self._show_edit_state()
         text = STOP_EDIT_TEXT if editing else EDIT_TEXT
         set_tip(self.edit_button, "edit", f"{text} ({{keys}})")
         self.edit_button.setAccessibleName(text)
-        self.edit_button.style().unpolish(self.edit_button)
-        self.edit_button.style().polish(self.edit_button)
         self.history_panel.set_editing(editing)
         self._show_study()
         self._show_history()
@@ -2423,8 +2424,8 @@ class ReaderScreen(QWidget):
         if self._notebook_id is None or self._editor is not None or popup_open(self):
             return False
         self.name_edit.set_title(self._notebook_name)
-        self.title_label.hide()
-        self.name_edit.show()
+        self.header.want(self.title_label, False)
+        self.header.want(self.name_edit, True)
         self.name_edit.setFocus(Qt.FocusReason.OtherFocusReason)
         self.name_edit.selectAll()
         return True
@@ -2451,8 +2452,8 @@ class ReaderScreen(QWidget):
         if not self.name_edit.isVisible():
             return
         refocus = self.name_edit.hasFocus()
-        self.name_edit.hide()
-        self.title_label.show()
+        self.header.want(self.name_edit, False)
+        self.header.want(self.title_label, True)
         if refocus:
             self.title_label.setFocus(Qt.FocusReason.OtherFocusReason)
 
@@ -2572,23 +2573,34 @@ class ReaderScreen(QWidget):
             self.save_problem = NOT_SAVED_TEXT.format(error=error) + NO_DRAFT_TEXT
         else:
             self.save_problem = NOT_SAVED_TEXT.format(error=error) + DRAFT_KEPT_TEXT
-        self._saved_timer.stop()
-        self.saved_label.hide()  # the save before this one
+        self._hide_saved()  # the save before this one
         self.save_banner.show_text(self.save_problem + TRY_AGAIN_TEXT)
         if not self.note_shown():  # PDF only: the message and the edit are beside the PDF
             self.set_pdf_mode(PdfMode.SPLIT)
         if self.isVisible() and not popup_open(self):
             self.focus_note()
 
+    def says_saved(self) -> bool:
+        """The Edit button says "Saved" now."""
+        return self.edit_button.state is EditState.SAVED
+
     def _show_saved(self) -> None:
-        """A small "Saved" in the header, for a moment. It never takes the focus."""
-        motion.finish(self.saved_label, "fade")
-        self.saved_label.show()
+        """The Edit button says "Saved" for a moment, and works as Edit all the time. It never
+        takes the focus. Not over Done: a new note opens in edit mode at once."""
         self._saved_timer.start()
+        self._show_edit_state()
 
     @Slot()
     def _hide_saved(self) -> None:
-        motion.fade_out(self.saved_label)
+        self._saved_timer.stop()
+        self._show_edit_state()
+
+    def _show_edit_state(self) -> None:
+        if self._editor is not None:
+            state = EditState.EDITING
+        else:
+            state = EditState.SAVED if self._saved_timer.isActive() else EditState.READING
+        self.edit_button.show_state(state)
 
     def _end_edit_mode(self) -> None:
         editor = self._editor
@@ -2857,11 +2869,7 @@ class ReaderScreen(QWidget):
             return self.focus_on_section(chosen)
         node_id = view.focused_node()
         if node_id is None:
-            QToolTip.showText(
-                self.hoist_button.mapToGlobal(self.hoist_button.rect().bottomLeft()),
-                HOIST_PICK_TEXT,
-                self.hoist_button,
-            )
+            self._say_pick_a_row()
             return False
         if not self.hoist(node_id):
             return False
@@ -2869,6 +2877,12 @@ class ReaderScreen(QWidget):
         if row is not None:
             view.focus_row(row)  # the keyboard carries on in the branch, no click needed
         return True
+
+    def _say_pick_a_row(self) -> None:
+        crowded = self.header.crowded_out(self.hoist_button)
+        button = self.more_button if crowded else self.hoist_button
+        at = button.mapToGlobal(button.rect().bottomLeft())
+        QToolTip.showText(at, HOIST_PICK_TEXT, button)
 
     @Slot()
     def step_out(self) -> bool:
@@ -2892,6 +2906,70 @@ class ReaderScreen(QWidget):
         self._state.set_hoist(self._note.id, self.note_view.hoist)
         self._show_hoist()
         self.refresh_search()
+
+    # ⋮ in the header (task 8.27)
+
+    def _menu_action(self, icon: str, slot: Callable[[], object]) -> QAction:
+        action = QAction(self)
+        set_icon(action, icon, "text")
+        action.triggered.connect(lambda _checked=False: slot())
+        return action
+
+    @Slot()
+    def open_header_menu(self) -> None:
+        """⋮: what the header has no room for now, then what is always there."""
+        crowded = self.header.crowded_out
+        study = crowded(self.reset_study_button)
+        groups = (
+            [
+                (self.reset_study_action, RESET_STUDY_TEXT, None),
+                (self.reveal_all_action, REVEAL_ALL_TEXT, None),
+            ]
+            if study
+            else [],
+            [(self.hoist_action, HOIST_TEXT, "hoist")] if crowded(self.hoist_button) else [],
+            [
+                (self.collapse_all_action, "Collapse all", "collapse_all"),
+                (self.expand_all_action, "Expand all", "expand_all"),
+            ],
+            [(self.history_action, HISTORY_TIP, None)],
+        )
+        # Version history is ticked while its panel is open.
+        look = ("check", "accent") if self.is_history_open() else ("history", "text")
+        set_icon(self.history_action, *look)
+        menu = self.more_menu
+        menu.clear()
+        for group in groups:
+            if group and not menu.isEmpty():
+                menu.addSeparator()
+            for action, text, key in group:
+                action.setText(f"{text}\t{tip_keys(key)}" if key else text)
+                menu.addAction(action)
+        menu.open()
+
+    def _after_header_menu(self) -> None:
+        """⋮ closed, and what was chosen is done: the keyboard goes to the note, unless it
+        is there already, or somewhere the choice put it."""
+        if self._note is None or popup_open(self) or not self.isVisible():
+            return
+        focused = self.window().focusWidget()
+        if focused is None or not focused.isVisible() or self.header.isAncestorOf(focused):
+            self.focus_note()
+
+    def _after_add_menu(self) -> None:
+        """The menu of "+" closed with nothing chosen: the keyboard goes back to the note."""
+        if self._note is not None and self.isVisible() and self.add_button.hasFocus():
+            self.focus_note()
+
+    def _hoist_from_menu(self) -> None:
+        if self.note_view.focused_node() is None and not self._outline_has_focus():
+            self.focus_note()  # before the hint, which a change of focus would close
+            self._say_pick_a_row()
+            return
+        self.hoist_selected()
+
+    def _toggle_history(self) -> None:
+        self.set_history_open(not self.is_history_open())
 
     def _show_hoist(self) -> None:
         root = self.note_view.hoist
@@ -3130,22 +3208,20 @@ class ReaderScreen(QWidget):
     def _show_study(self) -> None:
         on = self.studying
         reading = self._editor is None and self._note is not None
-        self.study_button.setVisible(reading)
+        self.header.want(self.study_button, reading)
         self.study_button.setEnabled(on or self._can_study())
         self.study_button.setChecked(on)
         self.study_button.setToolTip(STUDY_TIP if on or self._can_study() else NO_BLANKS_TIP)
         for widget in (self.reset_study_button, self.reveal_all_button, self.study_count):
-            widget.setVisible(on and reading)
+            self.header.want(widget, on and reading)
         session = self.note_view.study
         self._follow_round(session)
         if session is not None:
             keys = self.note_view.study_keys()
-            text = study_count_text(session.correct(keys), len(keys))
-            self.study_count.setText(text)
-            # The header never squeezes it (the style sheet's font, once polished).
-            self.study_count.ensurePolished()
-            width = self.study_count.fontMetrics().horizontalAdvance(text)
-            self.study_count.setMinimumWidth(width + 6)
+            correct = session.correct(keys)
+            self.study_count.set_texts(
+                study_count_text(correct, len(keys)), short_study_count_text(correct, len(keys))
+            )
 
     def _follow_round(self, session: StudySession | None) -> None:
         """A study round is finished when its last covered blank is answered or
@@ -3174,7 +3250,7 @@ class ReaderScreen(QWidget):
         if not open_:
             self.view_current()
         self.history_panel.setVisible(open_)
-        self.history_button.setChecked(open_)
+        self.history_action.setChecked(open_)
         if open_:
             self._show_versions()
 
@@ -3433,7 +3509,7 @@ class ReaderScreen(QWidget):
         has_pdf = self.pdf_path() is not None
         usable = self.pdf_usable()
         problem = self.pdf_problem()
-        self.view_modes.setVisible(has_pdf)
+        self.header.want(self.view_modes, has_pdf)
         mode = self.effective_pdf_mode()
         for button_mode, _icon, text in MODE_BUTTONS:
             button = self.mode_buttons[button_mode]

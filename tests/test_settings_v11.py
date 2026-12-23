@@ -351,7 +351,7 @@ def test_search_in_focus_mode_looks_in_the_part_or_the_whole_note(app: App) -> N
     assert reader.hoist(ids["Capacity"])
     reader.search.setText("Registers")  # under Location, outside the focused part
     assert reader.note_view.hoist == ids["Capacity"] and not reader.note_view.matches
-    assert "outside" in reader.match_count.text()
+    assert "outside" in reader.hoist_bar.outside_label.text()
     reader.search.clear()
     app.prefs.set(store.HOIST_SEARCH, store.HoistSearch.WHOLE)
     reader.search.setText("Bytes")  # inside the part: stays focused

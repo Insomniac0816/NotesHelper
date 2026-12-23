@@ -89,9 +89,9 @@ def test_the_panel_lists_versions_newest_first(setup: Setup) -> None:
     _save_renamed(setup, "First")
     _save_renamed(setup, "Second")
     reader = setup.reader
-    assert reader.history_button.isEnabled()
-    reader.history_button.click()
-    assert reader.is_history_open() and reader.history_button.isChecked()
+    assert reader.history_action.isEnabled()
+    reader.history_action.trigger()
+    assert reader.is_history_open() and reader.history_action.isChecked()
     panel = reader.history_panel
     texts = [panel.list.item(row).text() for row in range(panel.list.count())]
     newest, older, original = _versions(setup, ids["note"])

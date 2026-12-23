@@ -502,7 +502,7 @@ def guide_notes(keys: Callable[[str], str], caps: Callable[[str], str]) -> list[
                 _block("Not every note needs a PDF."),
                 _heading(
                     "Start a fresh note",
-                    _line("Open a notebook and choose + > New note."),
+                    _line("Open a notebook and choose + at the top of the sidebar > New note."),
                     _line("Name it in the sidebar, then press Enter to start typing."),
                     _line("A new note you leave without typing anything is not kept."),
                 ),
@@ -593,8 +593,9 @@ def guide_notes(keys: Callable[[str], str], caps: Callable[[str], str]) -> list[
                 _heading(
                     "Focus mode",
                     _line(
-                        "Click a row, then the Focus mode button in the header or "
-                        f"{k('hoist')}: only that row and what is under it show."
+                        f"Click a row, then press {k('hoist')} or the Focus mode button in "
+                        "the header (in a narrow window, ⋮ there has it): only that row and "
+                        "what is under it show."
                     ),
                     _line(
                         "The bar above the note shows the path back: click a level to go "
@@ -629,8 +630,8 @@ def guide_notes(keys: Callable[[str], str], caps: Callable[[str], str]) -> list[
             EDITING_TITLE,
             (
                 _block(
-                    f"Press {k('edit')}, or the pencil, to edit the note. Click any text to "
-                    f"type in it. The editing guide ({k('help')}, or Help > "
+                    f"Press {k('edit')}, or Edit at the top right, to edit the note. Click any "
+                    f"text to type in it. The editing guide ({k('help')}, or Help > "
                     "Editing guide) lists all of this while you work.",
                 ),
                 *editing_nodes(keys, caps),
@@ -869,8 +870,8 @@ def guide_notes(keys: Callable[[str], str], caps: Callable[[str], str]) -> list[
                 _heading(
                     "Going back",
                     _line(
-                        "Press Version history in the header: versions are listed newest "
-                        "first. "
+                        "Choose ⋮ in the header > Version history: versions are listed "
+                        "newest first. "
                         "Give one a name to keep it for good."
                     ),
                     _line(

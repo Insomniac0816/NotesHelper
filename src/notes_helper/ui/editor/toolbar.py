@@ -407,7 +407,7 @@ class EditToolbar(QFrame):
         self.move_under_button = _icon_button("move_under", move_under_tip)
         self.move_under_button.clicked.connect(self.move_under_clicked)
 
-        # A grey "+", like the other tools that open a list; the header's blue one adds a note.
+        # A grey "+", like the other tools that open a list; the sidebar's blue one adds a note.
         self.insert_button = _icon_button("plus", "Insert")
         self.insert_button.setObjectName("toolbarInsert")
         self.insert_popover = Popover("Insert", self)

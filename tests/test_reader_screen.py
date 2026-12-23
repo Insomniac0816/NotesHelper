@@ -366,9 +366,9 @@ def test_collapse_all_and_expand_all(qtbot: QtBot, setup: Setup) -> None:
     ids = _lecture(setup.repo, book.id)
     _open(setup)
     reader, view = setup.reader, setup.reader.note_view
-    QTest.mouseClick(reader.collapse_all_button, Qt.MouseButton.LeftButton)
+    reader.collapse_all_action.trigger()  # in ⋮: clicked for real in test_reader_header
     assert [row.node_id for row in view.visible_rows()] == [ids["Chapter 4 Memory"]]
-    QTest.mouseClick(reader.expand_all_button, Qt.MouseButton.LeftButton)
+    reader.expand_all_action.trigger()
     assert view.collapsed == set() and len(view.visible_rows()) == len(view.rows())
 
     view.setFocus()

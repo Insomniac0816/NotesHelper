@@ -1,7 +1,8 @@
 """The reader's sidebar: the notebook (a subject) at the top, then the title of each
 note in it (a chapter or lecture). Under the open note's title, its chapters and headings
 fold out as a tree while its outline is on (task 6.3, ``set_outline``). The open note is
-highlighted. It collapses to a narrow strip holding only its toggle button.
+highlighted. At the top right, "+" adds a note (task 8.27; the reader gives it its menu). The
+sidebar collapses to a narrow strip holding only its toggle button and, under it, "+".
 
 Notes can be put in any order (an earlier chapter is often uploaded after a later one):
 drag a note's title to where a line shows it will go, or press Alt+Up / Alt+Down on it.
@@ -38,6 +39,7 @@ from PySide6.QtGui import (
 from PySide6.QtWidgets import (
     QApplication,
     QFrame,
+    QGridLayout,
     QHBoxLayout,
     QLabel,
     QScrollArea,
@@ -56,6 +58,7 @@ SIDEBAR_WIDTH: Final = 264
 COLLAPSED_WIDTH: Final = 64
 HIDE_TEXT: Final = "Hide notes"
 SHOW_TEXT: Final = "Show notes"
+ADD_TIP: Final = "Add a note: write one or import a PDF"
 NOTE_MIME: Final = "application/x-notes-helper-note"
 REORDER_HINT: Final = "Drag, or press Alt+Up / Alt+Down, to change the order"
 AUTOSCROLL_MARGIN: Final = 28  # dragging this near the list's edge scrolls it
@@ -481,10 +484,21 @@ class ChapterSidebar(QFrame):
         self.toggle_button.setIconSize(QSize(20, 20))
         self.toggle_button.setFixedSize(36, 36)
         self.toggle_button.clicked.connect(lambda: self.set_open(not self._open, notify=True))
-        top = QHBoxLayout()
-        top.setContentsMargins(0, 0, 0, 0)
-        top.addWidget(self.title_label, 1)
-        top.addWidget(self.toggle_button, 0, Qt.AlignmentFlag.AlignTop)
+        self.add_button = QToolButton()
+        self.add_button.setProperty("role", "sidebarAdd")
+        set_icon(self.add_button, "plus", "on_accent")
+        self.add_button.setIconSize(QSize(20, 20))
+        self.add_button.setFixedSize(36, 36)
+        self.add_button.setPopupMode(QToolButton.ToolButtonPopupMode.InstantPopup)
+        self.add_button.setToolTip(ADD_TIP)
+        self.add_button.setAccessibleName(ADD_TIP)
+        self._top = QGridLayout()
+        self._top.setContentsMargins(0, 0, 0, 0)
+        self._top.setSpacing(8)
+        self._top.setColumnStretch(0, 1)
+        self._top.addWidget(self.title_label, 0, 0)
+        self._top.addWidget(self.add_button, 0, 1, Qt.AlignmentFlag.AlignTop)
+        self._top.addWidget(self.toggle_button, 0, 2, Qt.AlignmentFlag.AlignTop)
 
         self._list_host = _NoteList(self)
         self._list = QVBoxLayout(self._list_host)
@@ -500,7 +514,7 @@ class ChapterSidebar(QFrame):
         layout = QVBoxLayout(self)
         layout.setContentsMargins(14, 20, 14, 20)
         layout.setSpacing(16)
-        layout.addLayout(top)
+        layout.addLayout(self._top)
         layout.addWidget(self.list_scroll, 1)
         self._apply_open()
 
@@ -520,6 +534,10 @@ class ChapterSidebar(QFrame):
         self.title_label.setVisible(self._open)
         self.list_scroll.setVisible(self._open)
         self.setFixedWidth(SIDEBAR_WIDTH if self._open else COLLAPSED_WIDTH)
+        # "+" beside the toggle, or under it on the narrow strip.
+        self._top.removeWidget(self.add_button)
+        at = (0, 1) if self._open else (1, 2)
+        self._top.addWidget(self.add_button, *at, Qt.AlignmentFlag.AlignTop)
         text = HIDE_TEXT if self._open else SHOW_TEXT
         set_icon(
             self.toggle_button, "sidebar_close" if self._open else "sidebar_open", "text_muted"

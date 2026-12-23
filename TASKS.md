@@ -40,7 +40,7 @@ Git history.
 - [x] 8.23 Search all notes.
 - [x] 8.24 Import ends on the new note.
 - [ ] 8.26 Group left-out items by reason.
-- [ ] 8.27 Reader header: fewer buttons, fits narrow windows.
+- [x] 8.27 Reader header: fewer buttons, fits narrow windows.
 - [ ] 8.28 Small UI fixes.
 - [x] 8.29 Save on leaving, no Cancel.
 - [x] 8.30 Edit bar: one row in every view.

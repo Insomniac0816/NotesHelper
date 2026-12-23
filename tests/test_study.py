@@ -29,6 +29,7 @@ from notes_helper.core.study import (
     display,
     normalise_answer,
     note_blanks,
+    short_count_text,
     within_one_edit,
 )
 from notes_helper.core.tree import Tree
@@ -216,6 +217,7 @@ def test_the_session_checks_reveals_counts_and_resets() -> None:
     assert session.state(c).result is Result.REVEALED
     assert session.correct([a, b, c]) == 1
     assert count_text(session.correct([a, b, c]), 3) == "1 / 3 correct"
+    assert short_count_text(session.correct([a, b, c]), 3) == "1 / 3"
     session.reset()
     assert all(session.state(k) == COVERED for k in (a, b, c))
 

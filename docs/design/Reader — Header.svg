@@ -1,0 +1,1001 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1616" height="5062" viewBox="0 0 1616 5062" font-family="Segoe UI, Inter, sans-serif">
+<title>Task 8.27 mockup: the reader’s header with fewer buttons, at 1536 and 960 px (Dark)</title>
+<rect x="0" y="0" width="1616" height="5062" rx="0" fill="#0c0e10" />
+<text x="40" y="56" font-size="30" fill="#e8eaed" font-weight="600" text-anchor="start" >Task 8.27: the reader’s header, fewer buttons</text>
+<text x="40" y="86" font-size="15" fill="#bac1cb" font-weight="400" text-anchor="start" >Real sizes, measured in the app on Windows at 125%. Default style, Dark. Drawn on top of 8.30’s mockup, so the edit bar is the one-row bar.</text>
+<text x="40" y="136" font-size="22" fill="#e8eaed" font-weight="600" text-anchor="start" >1. Today and proposed</text>
+<text x="40" y="176" font-size="14" fill="#e8eaed" font-weight="500" text-anchor="start" >Today, 1536 px: 12 buttons</text>
+<rect x="39.5" y="183.5" width="1537" height="77" rx="12" fill="#131618" stroke="#39414d" stroke-width="1" />
+<text x="140" y="232" font-size="28" fill="#e8eaed" font-weight="600" text-anchor="start" >General Notes</text>
+<rect x="132" y="243" width="198" height="2" rx="0" fill="#e8eaed" />
+<rect x="338" y="206" width="106" height="32" rx="16" fill="#2a3038" />
+<clipPath id="c1"><rect x="338" y="206" width="106" height="32" rx="16"/></clipPath><g clip-path="url(#c1)">
+<text x="391" y="227" font-size="14" fill="#bac1cb" font-weight="400" text-anchor="middle" >~25 min read</text>
+</g>
+<rect x="460.5" y="198.5" width="421" height="47" rx="24" fill="none" stroke="#39414d" stroke-width="1" />
+<g transform="translate(470.0 214.0) scale(0.67)" fill="none" stroke="#e8eaed" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="6.5"/><path d="m20 20-4.4-4.4"/></g>
+<clipPath id="c2"><rect x="460" y="198" width="408" height="48" rx="0"/></clipPath><g clip-path="url(#c2)">
+<text x="498" y="227" font-size="14" fill="#7d8590" font-weight="400" text-anchor="start" >Find block or keyword (Enter / Shift+Enter)</text>
+</g>
+<circle cx="914" cy="222" r="24" fill="#1e2328"/>
+<path d="M909 225h10l-5 -7z" fill="#e8eaed"/>
+<circle cx="970" cy="222" r="24" fill="#1e2328"/>
+<path d="M965 219h10l-5 7z" fill="#e8eaed"/>
+<circle cx="1030" cy="222" r="24" fill="#2a3038"/>
+<g transform="translate(1020.0 212.0) scale(0.83)" fill="none" stroke="#e8eaed" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m7.5 4 4.5 4.5L16.5 4"/><path d="m7.5 20 4.5-4.5 4.5 4.5"/><path d="M5 12h14"/></g>
+<circle cx="1086" cy="222" r="24" fill="#2a3038"/>
+<g transform="translate(1076.0 212.0) scale(0.83)" fill="none" stroke="#e8eaed" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m7.5 8.5 4.5-4.5 4.5 4.5"/><path d="m7.5 15.5 4.5 4.5 4.5-4.5"/><path d="M5 12h14"/></g>
+<circle cx="1142" cy="222" r="24" fill="#2a3038"/>
+<g transform="translate(1132.0 212.0) scale(0.83)" fill="none" stroke="#e8eaed" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="4.5" y="4.5" width="15" height="15" rx="2"/><path d="M8.5 15.5l7-7"/><path d="M10 8.5h5.5V14"/></g>
+<rect x="1178" y="208" width="58" height="28" rx="10" fill="#2a3038" />
+<text x="1207.0" y="227" font-size="13.5" fill="#e8eaed" font-weight="400" text-anchor="middle" >Study</text>
+<rect x="1248" y="198" width="132" height="48" rx="24" fill="#2a3038" />
+<rect x="1252" y="202" width="40" height="40" rx="20" fill="#1f3043" />
+<clipPath id="c3"><rect x="1248" y="198" width="132" height="48" rx="24"/></clipPath><g clip-path="url(#c3)">
+<g transform="translate(1262.0 212.0) scale(0.83)" fill="none" stroke="#e8eaed" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="4.5" width="17" height="15" rx="2"/><path d="M7.5 9h9M7.5 12h9M7.5 15h5"/></g>
+<g transform="translate(1304.0 212.0) scale(0.83)" fill="none" stroke="#e8eaed" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="4.5" width="17" height="15" rx="2"/><path d="M12 4.5v15"/><path d="M6.5 9h3M6.5 12h3M6.5 15h2"/><rect x="14.5" y="8" width="3" height="8" rx=".5"/></g>
+<g transform="translate(1346.0 212.0) scale(0.83)" fill="none" stroke="#e8eaed" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6.5 3.5h7.5l4 4v13h-11.5z"/><path d="M14 3.5v4h4"/><path d="M9.5 12h5M9.5 15.5h5"/></g>
+</g>
+<circle cx="1412" cy="222" r="24" fill="#a8c7fa"/>
+<g transform="translate(1402.0 212.0) scale(0.83)" fill="none" stroke="#102642" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14"/></g>
+<circle cx="1468" cy="222" r="24" fill="#2a3038"/>
+<g transform="translate(1458.0 212.0) scale(0.83)" fill="none" stroke="#e8eaed" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 12a7.5 7.5 0 1 0 2.2-5.3"/><path d="M4.5 4.5V8H8"/><path d="M12 8v4.2l2.8 1.8"/></g>
+<circle cx="1524" cy="222" r="24" fill="#2a3038"/>
+<g transform="translate(1514.0 212.0) scale(0.83)" fill="none" stroke="#e8eaed" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M15.5 4.5l4 4L9 19H5v-4z"/><path d="m13.5 6.5 4 4"/></g>
+<circle cx="914" cy="276" r="10" fill="#1f3043" stroke="#3d5a80"/>
+<text x="914" y="280.5" font-size="12" fill="#a8c7fa" font-weight="600" text-anchor="middle" >1</text>
+<circle cx="970" cy="276" r="10" fill="#1f3043" stroke="#3d5a80"/>
+<text x="970" y="280.5" font-size="12" fill="#a8c7fa" font-weight="600" text-anchor="middle" >1</text>
+<circle cx="1030" cy="276" r="10" fill="#1f3043" stroke="#3d5a80"/>
+<text x="1030" y="280.5" font-size="12" fill="#a8c7fa" font-weight="600" text-anchor="middle" >2</text>
+<circle cx="1086" cy="276" r="10" fill="#1f3043" stroke="#3d5a80"/>
+<text x="1086" y="280.5" font-size="12" fill="#a8c7fa" font-weight="600" text-anchor="middle" >2</text>
+<circle cx="1142" cy="276" r="10" fill="#1f3043" stroke="#3d5a80"/>
+<text x="1142" y="280.5" font-size="12" fill="#a8c7fa" font-weight="600" text-anchor="middle" >5</text>
+<circle cx="1412" cy="276" r="10" fill="#1f3043" stroke="#3d5a80"/>
+<text x="1412" y="280.5" font-size="12" fill="#a8c7fa" font-weight="600" text-anchor="middle" >3</text>
+<circle cx="1468" cy="276" r="10" fill="#1f3043" stroke="#3d5a80"/>
+<text x="1468" y="280.5" font-size="12" fill="#a8c7fa" font-weight="600" text-anchor="middle" >2</text>
+<circle cx="1524" cy="276" r="10" fill="#1f3043" stroke="#3d5a80"/>
+<text x="1524" y="280.5" font-size="12" fill="#a8c7fa" font-weight="600" text-anchor="middle" >4</text>
+<text x="40" y="326" font-size="14" fill="#e8eaed" font-weight="500" text-anchor="start" >Proposed, 1536 px: 7 buttons</text>
+<text x="1576" y="326" font-size="14" fill="#bac1cb" font-weight="400" text-anchor="end" >The view buttons, ⋮ and Edit keep their places while reading, searching and editing</text>
+<rect x="39.5" y="333.5" width="1537" height="77" rx="12" fill="#131618" stroke="#39414d" stroke-width="1" />
+<text x="140" y="382" font-size="28" fill="#e8eaed" font-weight="600" text-anchor="start" >General Notes</text>
+<rect x="132" y="393" width="198" height="2" rx="0" fill="#e8eaed" />
+<rect x="330" y="356" width="106" height="32" rx="16" fill="#2a3038" />
+<text x="383.0" y="377" font-size="14" fill="#bac1cb" font-weight="400" text-anchor="middle" >~25 min read</text>
+<rect x="444.5" y="348.5" width="459" height="47" rx="24" fill="none" stroke="#39414d" stroke-width="1" />
+<g transform="translate(454.0 364.0) scale(0.67)" fill="none" stroke="#e8eaed" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="6.5"/><path d="m20 20-4.4-4.4"/></g>
+<clipPath id="c4"><rect x="444" y="348" width="446" height="48" rx="0"/></clipPath><g clip-path="url(#c4)">
+<text x="482" y="377" font-size="14" fill="#7d8590" font-weight="400" text-anchor="start" >Find block or keyword (Enter / Shift+Enter)</text>
+</g>
+<rect x="1134" y="358" width="58" height="28" rx="10" fill="#2a3038" />
+<text x="1163.0" y="377" font-size="13.5" fill="#e8eaed" font-weight="400" text-anchor="middle" >Study</text>
+<circle cx="1224" cy="372" r="24" fill="#2a3038"/>
+<g transform="translate(1214.0 362.0) scale(0.83)" fill="none" stroke="#e8eaed" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="4.5" y="4.5" width="15" height="15" rx="2"/><path d="M8.5 15.5l7-7"/><path d="M10 8.5h5.5V14"/></g>
+<rect x="1256" y="348" width="132" height="48" rx="24" fill="#2a3038" />
+<rect x="1260" y="352" width="40" height="40" rx="20" fill="#1f3043" />
+<g transform="translate(1270.0 362.0) scale(0.83)" fill="none" stroke="#e8eaed" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="4.5" width="17" height="15" rx="2"/><path d="M7.5 9h9M7.5 12h9M7.5 15h5"/></g>
+<g transform="translate(1312.0 362.0) scale(0.83)" fill="none" stroke="#e8eaed" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="4.5" width="17" height="15" rx="2"/><path d="M12 4.5v15"/><path d="M6.5 9h3M6.5 12h3M6.5 15h2"/><rect x="14.5" y="8" width="3" height="8" rx=".5"/></g>
+<g transform="translate(1354.0 362.0) scale(0.83)" fill="none" stroke="#e8eaed" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6.5 3.5h7.5l4 4v13h-11.5z"/><path d="M14 3.5v4h4"/><path d="M9.5 12h5M9.5 15.5h5"/></g>
+<circle cx="1420" cy="372" r="24" fill="#2a3038"/>
+<g transform="translate(1410.0 362.0) scale(0.83)" fill="none" stroke="#e8eaed" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="5.5" r="1.1" fill="#e8eaed"/><circle cx="12" cy="12" r="1.1" fill="#e8eaed"/><circle cx="12" cy="18.5" r="1.1" fill="#e8eaed"/></g>
+<rect x="1452" y="348" width="96" height="48" rx="24" fill="#2a3038" />
+<g transform="translate(1468.0 362.0) scale(0.83)" fill="none" stroke="#e8eaed" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M15.5 4.5l4 4L9 19H5v-4z"/><path d="m13.5 6.5 4 4"/></g>
+<text x="1493" y="377" font-size="14.5" fill="#e8eaed" font-weight="500" text-anchor="start" >Edit</text>
+<text x="40" y="448" font-size="14" fill="#e8eaed" font-weight="500" text-anchor="start" >Today, 960 px: controls overlap</text>
+<rect x="39.5" y="455.5" width="961" height="77" rx="12" fill="#131618" stroke="#39414d" stroke-width="1" />
+<text x="140" y="504" font-size="28" fill="#e8eaed" font-weight="600" text-anchor="start" >G…</text>
+<rect x="132" y="515" width="70" height="2" rx="0" fill="#e8eaed" />
+<rect x="210" y="478" width="70" height="32" rx="16" fill="#2a3038" />
+<clipPath id="c5"><rect x="210" y="478" width="70" height="32" rx="16"/></clipPath><g clip-path="url(#c5)">
+<text x="220" y="499" font-size="14" fill="#bac1cb" font-weight="400" text-anchor="start" >~25 min read</text>
+</g>
+<rect x="296.5" y="470.5" width="139" height="47" rx="24" fill="none" stroke="#39414d" stroke-width="1" />
+<g transform="translate(306.0 486.0) scale(0.67)" fill="none" stroke="#e8eaed" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="6.5"/><path d="m20 20-4.4-4.4"/></g>
+<clipPath id="c6"><rect x="296" y="470" width="126" height="48" rx="0"/></clipPath><g clip-path="url(#c6)">
+<text x="334" y="499" font-size="14" fill="#7d8590" font-weight="400" text-anchor="start" >Find block or keyword (Enter / Shift+Enter)</text>
+</g>
+<circle cx="398" cy="494" r="24" fill="#1e2328"/>
+<path d="M393 497h10l-5 -7z" fill="#e8eaed"/>
+<circle cx="454" cy="494" r="24" fill="#1e2328"/>
+<path d="M449 491h10l-5 7z" fill="#e8eaed"/>
+<circle cx="514" cy="494" r="24" fill="#2a3038"/>
+<g transform="translate(504.0 484.0) scale(0.83)" fill="none" stroke="#e8eaed" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m7.5 4 4.5 4.5L16.5 4"/><path d="m7.5 20 4.5-4.5 4.5 4.5"/><path d="M5 12h14"/></g>
+<circle cx="570" cy="494" r="24" fill="#2a3038"/>
+<g transform="translate(560.0 484.0) scale(0.83)" fill="none" stroke="#e8eaed" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m7.5 8.5 4.5-4.5 4.5 4.5"/><path d="m7.5 15.5 4.5 4.5 4.5-4.5"/><path d="M5 12h14"/></g>
+<circle cx="626" cy="494" r="24" fill="#2a3038"/>
+<g transform="translate(616.0 484.0) scale(0.83)" fill="none" stroke="#e8eaed" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="4.5" y="4.5" width="15" height="15" rx="2"/><path d="M8.5 15.5l7-7"/><path d="M10 8.5h5.5V14"/></g>
+<rect x="662" y="480" width="58" height="28" rx="10" fill="#2a3038" />
+<text x="691.0" y="499" font-size="13.5" fill="#e8eaed" font-weight="400" text-anchor="middle" >Study</text>
+<rect x="732" y="470" width="70" height="48" rx="24" fill="#2a3038" />
+<rect x="736" y="474" width="40" height="40" rx="20" fill="#1f3043" />
+<clipPath id="c7"><rect x="732" y="470" width="70" height="48" rx="24"/></clipPath><g clip-path="url(#c7)">
+<g transform="translate(746.0 484.0) scale(0.83)" fill="none" stroke="#e8eaed" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="4.5" width="17" height="15" rx="2"/><path d="M7.5 9h9M7.5 12h9M7.5 15h5"/></g>
+<g transform="translate(767.0 484.0) scale(0.83)" fill="none" stroke="#e8eaed" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="4.5" width="17" height="15" rx="2"/><path d="M12 4.5v15"/><path d="M6.5 9h3M6.5 12h3M6.5 15h2"/><rect x="14.5" y="8" width="3" height="8" rx=".5"/></g>
+<g transform="translate(788.0 484.0) scale(0.83)" fill="none" stroke="#e8eaed" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6.5 3.5h7.5l4 4v13h-11.5z"/><path d="M14 3.5v4h4"/><path d="M9.5 12h5M9.5 15.5h5"/></g>
+</g>
+<circle cx="834" cy="494" r="24" fill="#a8c7fa"/>
+<g transform="translate(824.0 484.0) scale(0.83)" fill="none" stroke="#102642" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14"/></g>
+<circle cx="890" cy="494" r="24" fill="#2a3038"/>
+<g transform="translate(880.0 484.0) scale(0.83)" fill="none" stroke="#e8eaed" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 12a7.5 7.5 0 1 0 2.2-5.3"/><path d="M4.5 4.5V8H8"/><path d="M12 8v4.2l2.8 1.8"/></g>
+<circle cx="946" cy="494" r="24" fill="#2a3038"/>
+<g transform="translate(936.0 484.0) scale(0.83)" fill="none" stroke="#e8eaed" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M15.5 4.5l4 4L9 19H5v-4z"/><path d="m13.5 6.5 4 4"/></g>
+<text x="40" y="570" font-size="14" fill="#e8eaed" font-weight="500" text-anchor="start" >Proposed, 960 px: nothing overlaps</text>
+<text x="1000" y="570" font-size="14" fill="#bac1cb" font-weight="400" text-anchor="end" ></text>
+<rect x="39.5" y="577.5" width="961" height="77" rx="12" fill="#131618" stroke="#39414d" stroke-width="1" />
+<text x="140" y="626" font-size="28" fill="#e8eaed" font-weight="600" text-anchor="start" >General Notes</text>
+<rect x="132" y="637" width="198" height="2" rx="0" fill="#e8eaed" />
+<rect x="338.5" y="592.5" width="267" height="47" rx="24" fill="none" stroke="#39414d" stroke-width="1" />
+<g transform="translate(348.0 608.0) scale(0.67)" fill="none" stroke="#e8eaed" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="6.5"/><path d="m20 20-4.4-4.4"/></g>
+<clipPath id="c8"><rect x="338" y="592" width="254" height="48" rx="0"/></clipPath><g clip-path="url(#c8)">
+<text x="376" y="621" font-size="14" fill="#7d8590" font-weight="400" text-anchor="start" >Find block or keyword</text>
+</g>
+<rect x="614" y="602" width="58" height="28" rx="10" fill="#2a3038" />
+<text x="643.0" y="621" font-size="13.5" fill="#e8eaed" font-weight="400" text-anchor="middle" >Study</text>
+<rect x="680" y="592" width="132" height="48" rx="24" fill="#2a3038" />
+<rect x="684" y="596" width="40" height="40" rx="20" fill="#1f3043" />
+<g transform="translate(694.0 606.0) scale(0.83)" fill="none" stroke="#e8eaed" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="4.5" width="17" height="15" rx="2"/><path d="M7.5 9h9M7.5 12h9M7.5 15h5"/></g>
+<g transform="translate(736.0 606.0) scale(0.83)" fill="none" stroke="#e8eaed" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="4.5" width="17" height="15" rx="2"/><path d="M12 4.5v15"/><path d="M6.5 9h3M6.5 12h3M6.5 15h2"/><rect x="14.5" y="8" width="3" height="8" rx=".5"/></g>
+<g transform="translate(778.0 606.0) scale(0.83)" fill="none" stroke="#e8eaed" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6.5 3.5h7.5l4 4v13h-11.5z"/><path d="M14 3.5v4h4"/><path d="M9.5 12h5M9.5 15.5h5"/></g>
+<circle cx="844" cy="616" r="24" fill="#2a3038"/>
+<g transform="translate(834.0 606.0) scale(0.83)" fill="none" stroke="#e8eaed" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="5.5" r="1.1" fill="#e8eaed"/><circle cx="12" cy="12" r="1.1" fill="#e8eaed"/><circle cx="12" cy="18.5" r="1.1" fill="#e8eaed"/></g>
+<rect x="876" y="592" width="96" height="48" rx="24" fill="#2a3038" />
+<g transform="translate(892.0 606.0) scale(0.83)" fill="none" stroke="#e8eaed" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M15.5 4.5l4 4L9 19H5v-4z"/><path d="m13.5 6.5 4 4"/></g>
+<text x="917" y="621" font-size="14.5" fill="#e8eaed" font-weight="500" text-anchor="start" >Edit</text>
+<circle cx="1050" cy="460" r="10" fill="#1f3043" stroke="#3d5a80"/>
+<text x="1050" y="464.5" font-size="12" fill="#a8c7fa" font-weight="600" text-anchor="middle" >1</text>
+<text x="1070" y="465" font-size="14" fill="#e8eaed" font-weight="400" text-anchor="start" >Previous and Next match sit inside the search box, with the count, and</text>
+<text x="1070" y="485" font-size="14" fill="#bac1cb" font-weight="400" text-anchor="start" >show only while there is a search.</text>
+<circle cx="1050" cy="510" r="10" fill="#1f3043" stroke="#3d5a80"/>
+<text x="1050" y="514.5" font-size="12" fill="#a8c7fa" font-weight="600" text-anchor="middle" >2</text>
+<text x="1070" y="515" font-size="14" fill="#e8eaed" font-weight="400" text-anchor="start" >Collapse all, Expand all and Version history move into ⋮.</text>
+<text x="1070" y="535" font-size="14" fill="#bac1cb" font-weight="400" text-anchor="start" >Changes 5.8 (view buttons after them) and 6.1 (a clock in the header).</text>
+<circle cx="1050" cy="560" r="10" fill="#1f3043" stroke="#3d5a80"/>
+<text x="1050" y="564.5" font-size="12" fill="#a8c7fa" font-weight="600" text-anchor="middle" >3</text>
+<text x="1070" y="565" font-size="14" fill="#e8eaed" font-weight="400" text-anchor="start" >“+” moves to the top of the sidebar. Changes 4.6.</text>
+<circle cx="1050" cy="590" r="10" fill="#1f3043" stroke="#3d5a80"/>
+<text x="1050" y="594.5" font-size="12" fill="#a8c7fa" font-weight="600" text-anchor="middle" >4</text>
+<text x="1070" y="595" font-size="14" fill="#e8eaed" font-weight="400" text-anchor="start" >The pencil gets its name, Edit. While editing it is a blue ✓ Done.</text>
+<circle cx="1050" cy="620" r="10" fill="#1f3043" stroke="#3d5a80"/>
+<text x="1050" y="624.5" font-size="12" fill="#a8c7fa" font-weight="600" text-anchor="middle" >5</text>
+<text x="1070" y="625" font-size="14" fill="#e8eaed" font-weight="400" text-anchor="start" >Focus mode stays, and goes into ⋮ only in narrow windows. Changes 6.2.</text>
+<text x="40" y="718" font-size="22" fill="#e8eaed" font-weight="600" text-anchor="start" >2. Reading</text>
+<text x="40" y="744" font-size="15" fill="#bac1cb" font-weight="400" text-anchor="start" >The name, reading time and search at the left; the rest keeps to the right edge. With the sidebar closed, “+” stays on its narrow strip, one click away.</text>
+<rect x="39" y="765" width="1538" height="442" rx="12" fill="none" stroke="#39414d" stroke-width="1" />
+<clipPath id="c9"><rect x="40" y="766" width="1536" height="440" rx="11"/></clipPath><g clip-path="url(#c9)">
+<rect x="40" y="766" width="1536" height="440" rx="0" fill="#131618" />
+<rect x="40" y="766" width="60" height="440" rx="0" fill="#1e2328" />
+<rect x="51" y="784" width="38" height="38" rx="10" fill="#f6e6c3" />
+<g transform="translate(59.0 792.0) scale(0.92)" fill="none" stroke="#5b4a22" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 5.5A1.5 1.5 0 0 1 6.5 4H19v13H6.5A1.5 1.5 0 0 0 5 18.5z"/><path d="M5 18.5A1.5 1.5 0 0 0 6.5 20H19v-3"/></g>
+<rect x="48" y="848" width="44" height="44" rx="22" fill="#1f3043" />
+<g transform="translate(59.0 859.0) scale(0.92)" fill="none" stroke="#a8c7fa" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 10.5 12 4l8 6.5V19a1 1 0 0 1-1 1h-4.5v-6h-5v6H5a1 1 0 0 1-1-1z"/></g>
+<g transform="translate(59.0 913.0) scale(0.92)" fill="none" stroke="#e8eaed" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path transform="rotate(45 12 12)" d="M6.5 4h8.5c2.6 0 4.4 1.3 5 4-1.7-1.2-3-1.5-5-1.5v3H6.5z"/><path transform="rotate(45 12 12)" d="M9.3 9.5V20a1.7 1.7 0 0 0 3.4 0V9.5"/></g>
+<g transform="translate(59.0 1095.0) scale(0.92)" fill="none" stroke="#e8eaed" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.5"/><path d="M9.6 9.6a2.5 2.5 0 1 1 3.3 2.4c-.6.2-.9.7-.9 1.3v.6"/><path d="M12 16.6v.01"/></g>
+<g transform="translate(59.0 1149.0) scale(0.92)" fill="none" stroke="#e8eaed" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polygon points="21.45,11.07 21.45,12.93 18.89,14.09 18.35,15.39 19.34,18.03 18.03,19.34 15.39,18.35 14.09,18.89 12.93,21.45 11.07,21.45 9.91,18.89 8.61,18.35 5.97,19.34 4.66,18.03 5.65,15.39 5.11,14.09 2.55,12.93 2.55,11.07 5.11,9.91 5.65,8.61 4.66,5.97 5.97,4.66 8.61,5.65 9.91,5.11 11.07,2.55 12.93,2.55 14.09,5.11 15.39,5.65 18.03,4.66 19.34,5.97 18.35,8.61 18.89,9.91"/><circle cx="12" cy="12" r="3"/></g>
+<text x="140" y="814" font-size="28" fill="#e8eaed" font-weight="600" text-anchor="start" >General Notes</text>
+<rect x="132" y="825" width="198" height="2" rx="0" fill="#e8eaed" />
+<rect x="330" y="788" width="106" height="32" rx="16" fill="#2a3038" />
+<text x="383.0" y="809" font-size="14" fill="#bac1cb" font-weight="400" text-anchor="middle" >~25 min read</text>
+<rect x="444.5" y="780.5" width="459" height="47" rx="24" fill="none" stroke="#39414d" stroke-width="1" />
+<g transform="translate(454.0 796.0) scale(0.67)" fill="none" stroke="#e8eaed" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="6.5"/><path d="m20 20-4.4-4.4"/></g>
+<clipPath id="c10"><rect x="444" y="780" width="446" height="48" rx="0"/></clipPath><g clip-path="url(#c10)">
+<text x="482" y="809" font-size="14" fill="#7d8590" font-weight="400" text-anchor="start" >Find block or keyword (Enter / Shift+Enter)</text>
+</g>
+<rect x="1134" y="790" width="58" height="28" rx="10" fill="#2a3038" />
+<text x="1163.0" y="809" font-size="13.5" fill="#e8eaed" font-weight="400" text-anchor="middle" >Study</text>
+<circle cx="1224" cy="804" r="24" fill="#2a3038"/>
+<g transform="translate(1214.0 794.0) scale(0.83)" fill="none" stroke="#e8eaed" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="4.5" y="4.5" width="15" height="15" rx="2"/><path d="M8.5 15.5l7-7"/><path d="M10 8.5h5.5V14"/></g>
+<rect x="1256" y="780" width="132" height="48" rx="24" fill="#2a3038" />
+<rect x="1260" y="784" width="40" height="40" rx="20" fill="#1f3043" />
+<g transform="translate(1270.0 794.0) scale(0.83)" fill="none" stroke="#e8eaed" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="4.5" width="17" height="15" rx="2"/><path d="M7.5 9h9M7.5 12h9M7.5 15h5"/></g>
+<g transform="translate(1312.0 794.0) scale(0.83)" fill="none" stroke="#e8eaed" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="4.5" width="17" height="15" rx="2"/><path d="M12 4.5v15"/><path d="M6.5 9h3M6.5 12h3M6.5 15h2"/><rect x="14.5" y="8" width="3" height="8" rx=".5"/></g>
+<g transform="translate(1354.0 794.0) scale(0.83)" fill="none" stroke="#e8eaed" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6.5 3.5h7.5l4 4v13h-11.5z"/><path d="M14 3.5v4h4"/><path d="M9.5 12h5M9.5 15.5h5"/></g>
+<circle cx="1420" cy="804" r="24" fill="#2a3038"/>
+<g transform="translate(1410.0 794.0) scale(0.83)" fill="none" stroke="#e8eaed" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="5.5" r="1.1" fill="#e8eaed"/><circle cx="12" cy="12" r="1.1" fill="#e8eaed"/><circle cx="12" cy="18.5" r="1.1" fill="#e8eaed"/></g>
+<rect x="1452" y="780" width="96" height="48" rx="24" fill="#2a3038" />
+<g transform="translate(1468.0 794.0) scale(0.83)" fill="none" stroke="#e8eaed" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M15.5 4.5l4 4L9 19H5v-4z"/><path d="m13.5 6.5 4 4"/></g>
+<text x="1493" y="809" font-size="14.5" fill="#e8eaed" font-weight="500" text-anchor="start" >Edit</text>
+<rect x="128" y="850" width="264" height="332" rx="24" fill="#1e2328" />
+<text x="146" y="897" font-size="12.5" fill="#bac1cb" font-weight="500" text-anchor="start" >GENERAL NOTES</text>
+<rect x="298" y="870" width="36" height="36" rx="8" fill="#a8c7fa" />
+<g transform="translate(307.0 879.0) scale(0.75)" fill="none" stroke="#102642" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14"/></g>
+<rect x="342" y="870" width="36" height="36" rx="8" fill="#2a3038" />
+<g transform="translate(351.0 879.0) scale(0.75)" fill="none" stroke="#e8eaed" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="4.5" width="17" height="15" rx="2.5"/><path d="M9 4.5v15"/><path d="m15.5 9.5-2.5 2.5 2.5 2.5"/></g>
+<rect x="142" y="922" width="236" height="42" rx="20" fill="#1f3043" />
+<text x="156" y="948" font-size="15" fill="#a8c7fa" font-weight="500" text-anchor="start" >Chapter 4 Memory</text>
+<g transform="translate(352.0 935.0) scale(0.67)" fill="none" stroke="#e8eaed" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="5.5" r="1.1" fill="#e8eaed"/><circle cx="12" cy="12" r="1.1" fill="#e8eaed"/><circle cx="12" cy="18.5" r="1.1" fill="#e8eaed"/></g>
+<text x="156" y="992" font-size="15" fill="#e8eaed" font-weight="400" text-anchor="start" >Chapter 5 Cache</text>
+<rect x="408" y="850" width="1140" height="332" rx="24" fill="#1e2328" />
+<clipPath id="c11"><rect x="408" y="850" width="1140" height="318" rx="0"/></clipPath><g clip-path="url(#c11)">
+<text x="444" y="941" font-size="30" fill="#e8eaed" font-weight="600" text-anchor="start" >Chapter 4</text>
+<text x="586" y="941" font-size="30" fill="#e8eaed" font-weight="600" text-anchor="start" >Memory</text>
+<text x="444" y="1020" font-size="21" fill="#e8eaed" font-weight="600" text-anchor="start" >1. Key Characteristics of Computer</text>
+<text x="774" y="1020" font-size="21" fill="#e8eaed" font-weight="600" text-anchor="start" >Memory</text>
+<rect x="444" y="1052" width="1064" height="300" rx="16" fill="#131618" />
+<text x="462" y="1087" font-size="16" fill="#a8c7fa" font-weight="600" text-anchor="start" >Location</text>
+<text x="462" y="1118" font-size="15" fill="#e8eaed" font-weight="400" text-anchor="start" >Refers to whether </text>
+<text x="584" y="1118" font-size="15" fill="#e8eaed" font-weight="400" text-anchor="start" >memory is internal or external</text>
+<text x="462" y="1150" font-size="15" fill="#e8eaed" font-weight="400" text-anchor="start" >Internal </text>
+<text x="517" y="1150" font-size="15" fill="#e8eaed" font-weight="400" text-anchor="start" >memory is often main memory</text>
+<text x="462" y="1182" font-size="15" fill="#e8eaed" font-weight="400" text-anchor="start" >Cache is another form of internal </text>
+<text x="688" y="1182" font-size="15" fill="#e8eaed" font-weight="400" text-anchor="start" >memory</text>
+</g>
+</g>
+<rect x="39" y="1245" width="962" height="442" rx="12" fill="none" stroke="#39414d" stroke-width="1" />
+<clipPath id="c12"><rect x="40" y="1246" width="960" height="440" rx="11"/></clipPath><g clip-path="url(#c12)">
+<rect x="40" y="1246" width="960" height="440" rx="0" fill="#131618" />
+<rect x="40" y="1246" width="60" height="440" rx="0" fill="#1e2328" />
+<rect x="51" y="1264" width="38" height="38" rx="10" fill="#f6e6c3" />
+<g transform="translate(59.0 1272.0) scale(0.92)" fill="none" stroke="#5b4a22" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 5.5A1.5 1.5 0 0 1 6.5 4H19v13H6.5A1.5 1.5 0 0 0 5 18.5z"/><path d="M5 18.5A1.5 1.5 0 0 0 6.5 20H19v-3"/></g>
+<rect x="48" y="1328" width="44" height="44" rx="22" fill="#1f3043" />
+<g transform="translate(59.0 1339.0) scale(0.92)" fill="none" stroke="#a8c7fa" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 10.5 12 4l8 6.5V19a1 1 0 0 1-1 1h-4.5v-6h-5v6H5a1 1 0 0 1-1-1z"/></g>
+<g transform="translate(59.0 1393.0) scale(0.92)" fill="none" stroke="#e8eaed" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path transform="rotate(45 12 12)" d="M6.5 4h8.5c2.6 0 4.4 1.3 5 4-1.7-1.2-3-1.5-5-1.5v3H6.5z"/><path transform="rotate(45 12 12)" d="M9.3 9.5V20a1.7 1.7 0 0 0 3.4 0V9.5"/></g>
+<g transform="translate(59.0 1575.0) scale(0.92)" fill="none" stroke="#e8eaed" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.5"/><path d="M9.6 9.6a2.5 2.5 0 1 1 3.3 2.4c-.6.2-.9.7-.9 1.3v.6"/><path d="M12 16.6v.01"/></g>
+<g transform="translate(59.0 1629.0) scale(0.92)" fill="none" stroke="#e8eaed" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polygon points="21.45,11.07 21.45,12.93 18.89,14.09 18.35,15.39 19.34,18.03 18.03,19.34 15.39,18.35 14.09,18.89 12.93,21.45 11.07,21.45 9.91,18.89 8.61,18.35 5.97,19.34 4.66,18.03 5.65,15.39 5.11,14.09 2.55,12.93 2.55,11.07 5.11,9.91 5.65,8.61 4.66,5.97 5.97,4.66 8.61,5.65 9.91,5.11 11.07,2.55 12.93,2.55 14.09,5.11 15.39,5.65 18.03,4.66 19.34,5.97 18.35,8.61 18.89,9.91"/><circle cx="12" cy="12" r="3"/></g>
+<text x="140" y="1294" font-size="28" fill="#e8eaed" font-weight="600" text-anchor="start" >General Notes</text>
+<rect x="132" y="1305" width="198" height="2" rx="0" fill="#e8eaed" />
+<rect x="338.5" y="1260.5" width="267" height="47" rx="24" fill="none" stroke="#39414d" stroke-width="1" />
+<g transform="translate(348.0 1276.0) scale(0.67)" fill="none" stroke="#e8eaed" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="6.5"/><path d="m20 20-4.4-4.4"/></g>
+<clipPath id="c13"><rect x="338" y="1260" width="254" height="48" rx="0"/></clipPath><g clip-path="url(#c13)">
+<text x="376" y="1289" font-size="14" fill="#7d8590" font-weight="400" text-anchor="start" >Find block or keyword</text>
+</g>
+<rect x="614" y="1270" width="58" height="28" rx="10" fill="#2a3038" />
+<text x="643.0" y="1289" font-size="13.5" fill="#e8eaed" font-weight="400" text-anchor="middle" >Study</text>
+<rect x="680" y="1260" width="132" height="48" rx="24" fill="#2a3038" />
+<rect x="684" y="1264" width="40" height="40" rx="20" fill="#1f3043" />
+<g transform="translate(694.0 1274.0) scale(0.83)" fill="none" stroke="#e8eaed" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="4.5" width="17" height="15" rx="2"/><path d="M7.5 9h9M7.5 12h9M7.5 15h5"/></g>
+<g transform="translate(736.0 1274.0) scale(0.83)" fill="none" stroke="#e8eaed" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="4.5" width="17" height="15" rx="2"/><path d="M12 4.5v15"/><path d="M6.5 9h3M6.5 12h3M6.5 15h2"/><rect x="14.5" y="8" width="3" height="8" rx=".5"/></g>
+<g transform="translate(778.0 1274.0) scale(0.83)" fill="none" stroke="#e8eaed" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6.5 3.5h7.5l4 4v13h-11.5z"/><path d="M14 3.5v4h4"/><path d="M9.5 12h5M9.5 15.5h5"/></g>
+<circle cx="844" cy="1284" r="24" fill="#1f3043"/>
+<g transform="translate(834.0 1274.0) scale(0.83)" fill="none" stroke="#a8c7fa" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="5.5" r="1.1" fill="#a8c7fa"/><circle cx="12" cy="12" r="1.1" fill="#a8c7fa"/><circle cx="12" cy="18.5" r="1.1" fill="#a8c7fa"/></g>
+<rect x="876" y="1260" width="96" height="48" rx="24" fill="#2a3038" />
+<g transform="translate(892.0 1274.0) scale(0.83)" fill="none" stroke="#e8eaed" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M15.5 4.5l4 4L9 19H5v-4z"/><path d="m13.5 6.5 4 4"/></g>
+<text x="917" y="1289" font-size="14.5" fill="#e8eaed" font-weight="500" text-anchor="start" >Edit</text>
+<rect x="128" y="1330" width="264" height="332" rx="24" fill="#1e2328" />
+<text x="146" y="1377" font-size="12.5" fill="#bac1cb" font-weight="500" text-anchor="start" >GENERAL NOTES</text>
+<rect x="298" y="1350" width="36" height="36" rx="8" fill="#a8c7fa" />
+<g transform="translate(307.0 1359.0) scale(0.75)" fill="none" stroke="#102642" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14"/></g>
+<rect x="342" y="1350" width="36" height="36" rx="8" fill="#2a3038" />
+<g transform="translate(351.0 1359.0) scale(0.75)" fill="none" stroke="#e8eaed" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="4.5" width="17" height="15" rx="2.5"/><path d="M9 4.5v15"/><path d="m15.5 9.5-2.5 2.5 2.5 2.5"/></g>
+<rect x="142" y="1402" width="236" height="42" rx="20" fill="#1f3043" />
+<text x="156" y="1428" font-size="15" fill="#a8c7fa" font-weight="500" text-anchor="start" >Chapter 4 Memory</text>
+<g transform="translate(352.0 1415.0) scale(0.67)" fill="none" stroke="#e8eaed" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="5.5" r="1.1" fill="#e8eaed"/><circle cx="12" cy="12" r="1.1" fill="#e8eaed"/><circle cx="12" cy="18.5" r="1.1" fill="#e8eaed"/></g>
+<text x="156" y="1472" font-size="15" fill="#e8eaed" font-weight="400" text-anchor="start" >Chapter 5 Cache</text>
+<rect x="408" y="1330" width="564" height="332" rx="24" fill="#1e2328" />
+<clipPath id="c14"><rect x="408" y="1330" width="564" height="318" rx="0"/></clipPath><g clip-path="url(#c14)">
+<text x="444" y="1421" font-size="30" fill="#e8eaed" font-weight="600" text-anchor="start" >Chapter 4</text>
+<text x="586" y="1421" font-size="30" fill="#e8eaed" font-weight="600" text-anchor="start" >Memory</text>
+<text x="444" y="1500" font-size="21" fill="#e8eaed" font-weight="600" text-anchor="start" >1. Key Characteristics of Computer</text>
+<text x="774" y="1500" font-size="21" fill="#e8eaed" font-weight="600" text-anchor="start" >Memory</text>
+<rect x="444" y="1532" width="488" height="300" rx="16" fill="#131618" />
+<text x="462" y="1567" font-size="16" fill="#a8c7fa" font-weight="600" text-anchor="start" >Location</text>
+<text x="462" y="1598" font-size="15" fill="#e8eaed" font-weight="400" text-anchor="start" >Refers to whether </text>
+<text x="584" y="1598" font-size="15" fill="#e8eaed" font-weight="400" text-anchor="start" >memory is internal or external</text>
+<text x="462" y="1630" font-size="15" fill="#e8eaed" font-weight="400" text-anchor="start" >Internal </text>
+<text x="517" y="1630" font-size="15" fill="#e8eaed" font-weight="400" text-anchor="start" >memory is often main memory</text>
+<text x="462" y="1662" font-size="15" fill="#e8eaed" font-weight="400" text-anchor="start" >Cache is another form of internal </text>
+<text x="688" y="1662" font-size="15" fill="#e8eaed" font-weight="400" text-anchor="start" >memory</text>
+</g>
+</g>
+<rect x="611" y="1320" width="260" height="162" rx="14" fill="#000" opacity=".35"/>
+<rect x="608.5" y="1314.5" width="259" height="161" rx="14" fill="#1e2328" stroke="#39414d" stroke-width="1" />
+<rect x="614" y="1320" width="248" height="33" rx="8" fill="#1f3043" />
+<g transform="translate(623.5 1328.0) scale(0.71)" fill="none" stroke="#e8eaed" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="4.5" y="4.5" width="15" height="15" rx="2"/><path d="M8.5 15.5l7-7"/><path d="M10 8.5h5.5V14"/></g>
+<text x="652" y="1341.5" font-size="14" fill="#e8eaed" font-weight="400" text-anchor="start" >Focus mode</text>
+<text x="852" y="1341.5" font-size="13" fill="#bac1cb" font-weight="400" text-anchor="end" >Alt+Right</text>
+<rect x="622" y="1357" width="232" height="1" rx="0" fill="#39414d" />
+<g transform="translate(623.5 1370.0) scale(0.71)" fill="none" stroke="#e8eaed" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m7.5 4 4.5 4.5L16.5 4"/><path d="m7.5 20 4.5-4.5 4.5 4.5"/><path d="M5 12h14"/></g>
+<text x="652" y="1383.5" font-size="14" fill="#e8eaed" font-weight="400" text-anchor="start" >Collapse all</text>
+<text x="852" y="1383.5" font-size="13" fill="#bac1cb" font-weight="400" text-anchor="end" >Ctrl+Shift+[</text>
+<g transform="translate(623.5 1403.0) scale(0.71)" fill="none" stroke="#e8eaed" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m7.5 8.5 4.5-4.5 4.5 4.5"/><path d="m7.5 15.5 4.5 4.5 4.5-4.5"/><path d="M5 12h14"/></g>
+<text x="652" y="1416.5" font-size="14" fill="#e8eaed" font-weight="400" text-anchor="start" >Expand all</text>
+<text x="852" y="1416.5" font-size="13" fill="#bac1cb" font-weight="400" text-anchor="end" >Ctrl+Shift+]</text>
+<rect x="622" y="1432" width="232" height="1" rx="0" fill="#39414d" />
+<g transform="translate(623.5 1445.0) scale(0.71)" fill="none" stroke="#e8eaed" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 12a7.5 7.5 0 1 0 2.2-5.3"/><path d="M4.5 4.5V8H8"/><path d="M12 8v4.2l2.8 1.8"/></g>
+<text x="652" y="1458.5" font-size="14" fill="#e8eaed" font-weight="400" text-anchor="start" >Version history</text>
+<text x="1040" y="1260" font-size="15" fill="#e8eaed" font-weight="600" text-anchor="start" >“+” in the sidebar, open and closed</text>
+<clipPath id="c15"><rect x="1040" y="1274" width="580" height="412" rx="0"/></clipPath><g clip-path="url(#c15)">
+<rect x="1040" y="1278" width="264" height="330" rx="24" fill="#1e2328" />
+<text x="1058" y="1325" font-size="12.5" fill="#bac1cb" font-weight="500" text-anchor="start" >GENERAL NOTES</text>
+<rect x="1210" y="1298" width="36" height="36" rx="8" fill="#a8c7fa" stroke="#e8eaed" stroke-width="2" />
+<g transform="translate(1219.0 1307.0) scale(0.75)" fill="none" stroke="#102642" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14"/></g>
+<rect x="1254" y="1298" width="36" height="36" rx="8" fill="#2a3038" />
+<g transform="translate(1263.0 1307.0) scale(0.75)" fill="none" stroke="#e8eaed" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="4.5" width="17" height="15" rx="2.5"/><path d="M9 4.5v15"/><path d="m15.5 9.5-2.5 2.5 2.5 2.5"/></g>
+<rect x="1054" y="1350" width="236" height="42" rx="20" fill="#1f3043" />
+<text x="1068" y="1376" font-size="15" fill="#a8c7fa" font-weight="500" text-anchor="start" >Chapter 4 Memory</text>
+<g transform="translate(1264.0 1363.0) scale(0.67)" fill="none" stroke="#e8eaed" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="5.5" r="1.1" fill="#e8eaed"/><circle cx="12" cy="12" r="1.1" fill="#e8eaed"/><circle cx="12" cy="18.5" r="1.1" fill="#e8eaed"/></g>
+<text x="1068" y="1420" font-size="15" fill="#e8eaed" font-weight="400" text-anchor="start" >Chapter 5 Cache</text>
+<rect x="1370" y="1278" width="64" height="330" rx="24" fill="#1e2328" />
+<rect x="1384" y="1298" width="36" height="36" rx="8" fill="#2a3038" />
+<g transform="translate(1393.0 1307.0) scale(0.75)" fill="none" stroke="#e8eaed" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="4.5" width="17" height="15" rx="2.5"/><path d="M9 4.5v15"/><path d="m13 9.5 2.5 2.5-2.5 2.5"/></g>
+<rect x="1384" y="1342" width="36" height="36" rx="8" fill="#a8c7fa" stroke="#e8eaed" stroke-width="2" />
+<g transform="translate(1393.0 1351.0) scale(0.75)" fill="none" stroke="#102642" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14"/></g>
+</g>
+<rect x="1213" y="1344" width="150" height="78" rx="14" fill="#000" opacity=".35"/>
+<rect x="1210.5" y="1338.5" width="149" height="77" rx="14" fill="#1e2328" stroke="#39414d" stroke-width="1" />
+<g transform="translate(1225.5 1352.0) scale(0.71)" fill="none" stroke="#e8eaed" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M15.5 4.5l4 4L9 19H5v-4z"/><path d="m13.5 6.5 4 4"/></g>
+<text x="1254" y="1365.5" font-size="14" fill="#e8eaed" font-weight="400" text-anchor="start" >New note</text>
+<g transform="translate(1225.5 1385.0) scale(0.71)" fill="none" stroke="#e8eaed" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6.5 3.5h7.5l4 4v13h-11.5z"/><path d="M14 3.5v4h4"/><path d="M9.5 12h5M9.5 15.5h5"/></g>
+<text x="1254" y="1398.5" font-size="14" fill="#e8eaed" font-weight="400" text-anchor="start" >Import PDF...</text>
+<rect x="1387" y="1388" width="170" height="78" rx="14" fill="#000" opacity=".35"/>
+<rect x="1384.5" y="1382.5" width="169" height="77" rx="14" fill="#1e2328" stroke="#39414d" stroke-width="1" />
+<g transform="translate(1399.5 1396.0) scale(0.71)" fill="none" stroke="#e8eaed" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M15.5 4.5l4 4L9 19H5v-4z"/><path d="m13.5 6.5 4 4"/></g>
+<text x="1428" y="1409.5" font-size="14" fill="#e8eaed" font-weight="400" text-anchor="start" >New note</text>
+<g transform="translate(1399.5 1429.0) scale(0.71)" fill="none" stroke="#e8eaed" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6.5 3.5h7.5l4 4v13h-11.5z"/><path d="M14 3.5v4h4"/><path d="M9.5 12h5M9.5 15.5h5"/></g>
+<text x="1428" y="1442.5" font-size="14" fill="#e8eaed" font-weight="400" text-anchor="start" >Import PDF...</text>
+<text x="1040" y="1634" font-size="14" fill="#bac1cb" font-weight="400" text-anchor="start" >The sidebar closed: “+” sits under the button that opens it.</text>
+<text x="1040" y="1656" font-size="14" fill="#bac1cb" font-weight="400" text-anchor="start" >Left: ⋮ open at 960 px. At 1536 px it has no Focus mode, as its button shows.</text>
+<text x="40" y="1750" font-size="22" fill="#e8eaed" font-weight="600" text-anchor="start" >3. Searching</text>
+<text x="40" y="1776" font-size="15" fill="#bac1cb" font-weight="400" text-anchor="start" >The count, ▲ and ▼ are inside the box, so starting a search moves nothing. Enter and Shift+Enter work as today. In a narrow box “1 of 8” becomes “1/8”.</text>
+<rect x="39" y="1797" width="1538" height="442" rx="12" fill="none" stroke="#39414d" stroke-width="1" />
+<clipPath id="c16"><rect x="40" y="1798" width="1536" height="440" rx="11"/></clipPath><g clip-path="url(#c16)">
+<rect x="40" y="1798" width="1536" height="440" rx="0" fill="#131618" />
+<rect x="40" y="1798" width="60" height="440" rx="0" fill="#1e2328" />
+<rect x="51" y="1816" width="38" height="38" rx="10" fill="#f6e6c3" />
+<g transform="translate(59.0 1824.0) scale(0.92)" fill="none" stroke="#5b4a22" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 5.5A1.5 1.5 0 0 1 6.5 4H19v13H6.5A1.5 1.5 0 0 0 5 18.5z"/><path d="M5 18.5A1.5 1.5 0 0 0 6.5 20H19v-3"/></g>
+<rect x="48" y="1880" width="44" height="44" rx="22" fill="#1f3043" />
+<g transform="translate(59.0 1891.0) scale(0.92)" fill="none" stroke="#a8c7fa" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 10.5 12 4l8 6.5V19a1 1 0 0 1-1 1h-4.5v-6h-5v6H5a1 1 0 0 1-1-1z"/></g>
+<g transform="translate(59.0 1945.0) scale(0.92)" fill="none" stroke="#e8eaed" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path transform="rotate(45 12 12)" d="M6.5 4h8.5c2.6 0 4.4 1.3 5 4-1.7-1.2-3-1.5-5-1.5v3H6.5z"/><path transform="rotate(45 12 12)" d="M9.3 9.5V20a1.7 1.7 0 0 0 3.4 0V9.5"/></g>
+<g transform="translate(59.0 2127.0) scale(0.92)" fill="none" stroke="#e8eaed" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.5"/><path d="M9.6 9.6a2.5 2.5 0 1 1 3.3 2.4c-.6.2-.9.7-.9 1.3v.6"/><path d="M12 16.6v.01"/></g>
+<g transform="translate(59.0 2181.0) scale(0.92)" fill="none" stroke="#e8eaed" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polygon points="21.45,11.07 21.45,12.93 18.89,14.09 18.35,15.39 19.34,18.03 18.03,19.34 15.39,18.35 14.09,18.89 12.93,21.45 11.07,21.45 9.91,18.89 8.61,18.35 5.97,19.34 4.66,18.03 5.65,15.39 5.11,14.09 2.55,12.93 2.55,11.07 5.11,9.91 5.65,8.61 4.66,5.97 5.97,4.66 8.61,5.65 9.91,5.11 11.07,2.55 12.93,2.55 14.09,5.11 15.39,5.65 18.03,4.66 19.34,5.97 18.35,8.61 18.89,9.91"/><circle cx="12" cy="12" r="3"/></g>
+<text x="140" y="1846" font-size="28" fill="#e8eaed" font-weight="600" text-anchor="start" >General Notes</text>
+<rect x="132" y="1857" width="198" height="2" rx="0" fill="#e8eaed" />
+<rect x="330" y="1820" width="106" height="32" rx="16" fill="#2a3038" />
+<text x="383.0" y="1841" font-size="14" fill="#bac1cb" font-weight="400" text-anchor="middle" >~25 min read</text>
+<rect x="444.5" y="1812.5" width="459" height="47" rx="24" fill="none" stroke="#a8c7fa" stroke-width="1" />
+<g transform="translate(454.0 1828.0) scale(0.67)" fill="none" stroke="#e8eaed" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="6.5"/><path d="m20 20-4.4-4.4"/></g>
+<text x="482" y="1841" font-size="15" fill="#e8eaed" font-weight="400" text-anchor="start" >memory</text>
+<circle cx="774" cy="1836" r="7" fill="#bac1cb"/>
+<path d="M771.5 1833.5l5 5m0-5l-5 5" stroke="#131618" stroke-width="1.5"/>
+<text x="836" y="1841" font-size="14" fill="#bac1cb" font-weight="400" text-anchor="end" >1 of 8</text>
+<circle cx="856" cy="1836" r="13" fill="#2a3038"/>
+<path d="M851 1839h10l-5 -7z" fill="#e8eaed"/>
+<circle cx="884" cy="1836" r="13" fill="#2a3038"/>
+<path d="M879 1833h10l-5 7z" fill="#e8eaed"/>
+<rect x="1134" y="1822" width="58" height="28" rx="10" fill="#2a3038" />
+<text x="1163.0" y="1841" font-size="13.5" fill="#e8eaed" font-weight="400" text-anchor="middle" >Study</text>
+<circle cx="1224" cy="1836" r="24" fill="#2a3038"/>
+<g transform="translate(1214.0 1826.0) scale(0.83)" fill="none" stroke="#e8eaed" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="4.5" y="4.5" width="15" height="15" rx="2"/><path d="M8.5 15.5l7-7"/><path d="M10 8.5h5.5V14"/></g>
+<rect x="1256" y="1812" width="132" height="48" rx="24" fill="#2a3038" />
+<rect x="1260" y="1816" width="40" height="40" rx="20" fill="#1f3043" />
+<g transform="translate(1270.0 1826.0) scale(0.83)" fill="none" stroke="#e8eaed" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="4.5" width="17" height="15" rx="2"/><path d="M7.5 9h9M7.5 12h9M7.5 15h5"/></g>
+<g transform="translate(1312.0 1826.0) scale(0.83)" fill="none" stroke="#e8eaed" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="4.5" width="17" height="15" rx="2"/><path d="M12 4.5v15"/><path d="M6.5 9h3M6.5 12h3M6.5 15h2"/><rect x="14.5" y="8" width="3" height="8" rx=".5"/></g>
+<g transform="translate(1354.0 1826.0) scale(0.83)" fill="none" stroke="#e8eaed" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6.5 3.5h7.5l4 4v13h-11.5z"/><path d="M14 3.5v4h4"/><path d="M9.5 12h5M9.5 15.5h5"/></g>
+<circle cx="1420" cy="1836" r="24" fill="#2a3038"/>
+<g transform="translate(1410.0 1826.0) scale(0.83)" fill="none" stroke="#e8eaed" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="5.5" r="1.1" fill="#e8eaed"/><circle cx="12" cy="12" r="1.1" fill="#e8eaed"/><circle cx="12" cy="18.5" r="1.1" fill="#e8eaed"/></g>
+<rect x="1452" y="1812" width="96" height="48" rx="24" fill="#2a3038" />
+<g transform="translate(1468.0 1826.0) scale(0.83)" fill="none" stroke="#e8eaed" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M15.5 4.5l4 4L9 19H5v-4z"/><path d="m13.5 6.5 4 4"/></g>
+<text x="1493" y="1841" font-size="14.5" fill="#e8eaed" font-weight="500" text-anchor="start" >Edit</text>
+<rect x="128" y="1882" width="264" height="332" rx="24" fill="#1e2328" />
+<text x="146" y="1929" font-size="12.5" fill="#bac1cb" font-weight="500" text-anchor="start" >GENERAL NOTES</text>
+<rect x="298" y="1902" width="36" height="36" rx="8" fill="#a8c7fa" />
+<g transform="translate(307.0 1911.0) scale(0.75)" fill="none" stroke="#102642" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14"/></g>
+<rect x="342" y="1902" width="36" height="36" rx="8" fill="#2a3038" />
+<g transform="translate(351.0 1911.0) scale(0.75)" fill="none" stroke="#e8eaed" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="4.5" width="17" height="15" rx="2.5"/><path d="M9 4.5v15"/><path d="m15.5 9.5-2.5 2.5 2.5 2.5"/></g>
+<rect x="142" y="1954" width="236" height="42" rx="20" fill="#1f3043" />
+<text x="156" y="1980" font-size="15" fill="#a8c7fa" font-weight="500" text-anchor="start" >Chapter 4 Memory</text>
+<g transform="translate(352.0 1967.0) scale(0.67)" fill="none" stroke="#e8eaed" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="5.5" r="1.1" fill="#e8eaed"/><circle cx="12" cy="12" r="1.1" fill="#e8eaed"/><circle cx="12" cy="18.5" r="1.1" fill="#e8eaed"/></g>
+<text x="156" y="2024" font-size="15" fill="#e8eaed" font-weight="400" text-anchor="start" >Chapter 5 Cache</text>
+<rect x="408" y="1882" width="1140" height="332" rx="24" fill="#1e2328" />
+<clipPath id="c17"><rect x="408" y="1882" width="1140" height="318" rx="0"/></clipPath><g clip-path="url(#c17)">
+<rect x="428" y="1930" width="1080" height="70" rx="8" fill="#1f3043" />
+<rect x="426" y="1934" width="3" height="62" rx="0" fill="#a8c7fa" />
+<rect x="586" y="1945.6" width="118" height="39.0" rx="0" fill="#f8c24e" />
+<text x="444" y="1973" font-size="30" fill="#e8eaed" font-weight="600" text-anchor="start" >Chapter 4</text>
+<text x="586" y="1973" font-size="30" fill="#1b1f24" font-weight="600" text-anchor="start" >Memory</text>
+<text x="444" y="2052" font-size="21" fill="#e8eaed" font-weight="600" text-anchor="start" >1. Key Characteristics of Computer</text>
+<rect x="774" y="2031.42" width="83" height="27.3" rx="0" fill="#4d3f17" />
+<text x="774" y="2052" font-size="21" fill="#e8eaed" font-weight="600" text-anchor="start" >Memory</text>
+<rect x="444" y="2084" width="1064" height="300" rx="16" fill="#131618" />
+<text x="462" y="2119" font-size="16" fill="#a8c7fa" font-weight="600" text-anchor="start" >Location</text>
+<rect x="584" y="2135.3" width="57" height="19.5" rx="0" fill="#4d3f17" />
+<text x="462" y="2150" font-size="15" fill="#e8eaed" font-weight="400" text-anchor="start" >Refers to whether </text>
+<text x="584" y="2150" font-size="15" fill="#e8eaed" font-weight="400" text-anchor="start" >memory is internal or external</text>
+<rect x="517" y="2167.3" width="57" height="19.5" rx="0" fill="#4d3f17" />
+<text x="462" y="2182" font-size="15" fill="#e8eaed" font-weight="400" text-anchor="start" >Internal </text>
+<text x="517" y="2182" font-size="15" fill="#e8eaed" font-weight="400" text-anchor="start" >memory is often main memory</text>
+<rect x="688" y="2199.3" width="57" height="19.5" rx="0" fill="#4d3f17" />
+<text x="462" y="2214" font-size="15" fill="#e8eaed" font-weight="400" text-anchor="start" >Cache is another form of internal </text>
+<text x="688" y="2214" font-size="15" fill="#e8eaed" font-weight="400" text-anchor="start" >memory</text>
+</g>
+</g>
+<rect x="39" y="2277" width="962" height="442" rx="12" fill="none" stroke="#39414d" stroke-width="1" />
+<clipPath id="c18"><rect x="40" y="2278" width="960" height="440" rx="11"/></clipPath><g clip-path="url(#c18)">
+<rect x="40" y="2278" width="960" height="440" rx="0" fill="#131618" />
+<rect x="40" y="2278" width="60" height="440" rx="0" fill="#1e2328" />
+<rect x="51" y="2296" width="38" height="38" rx="10" fill="#f6e6c3" />
+<g transform="translate(59.0 2304.0) scale(0.92)" fill="none" stroke="#5b4a22" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 5.5A1.5 1.5 0 0 1 6.5 4H19v13H6.5A1.5 1.5 0 0 0 5 18.5z"/><path d="M5 18.5A1.5 1.5 0 0 0 6.5 20H19v-3"/></g>
+<rect x="48" y="2360" width="44" height="44" rx="22" fill="#1f3043" />
+<g transform="translate(59.0 2371.0) scale(0.92)" fill="none" stroke="#a8c7fa" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 10.5 12 4l8 6.5V19a1 1 0 0 1-1 1h-4.5v-6h-5v6H5a1 1 0 0 1-1-1z"/></g>
+<g transform="translate(59.0 2425.0) scale(0.92)" fill="none" stroke="#e8eaed" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path transform="rotate(45 12 12)" d="M6.5 4h8.5c2.6 0 4.4 1.3 5 4-1.7-1.2-3-1.5-5-1.5v3H6.5z"/><path transform="rotate(45 12 12)" d="M9.3 9.5V20a1.7 1.7 0 0 0 3.4 0V9.5"/></g>
+<g transform="translate(59.0 2607.0) scale(0.92)" fill="none" stroke="#e8eaed" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.5"/><path d="M9.6 9.6a2.5 2.5 0 1 1 3.3 2.4c-.6.2-.9.7-.9 1.3v.6"/><path d="M12 16.6v.01"/></g>
+<g transform="translate(59.0 2661.0) scale(0.92)" fill="none" stroke="#e8eaed" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polygon points="21.45,11.07 21.45,12.93 18.89,14.09 18.35,15.39 19.34,18.03 18.03,19.34 15.39,18.35 14.09,18.89 12.93,21.45 11.07,21.45 9.91,18.89 8.61,18.35 5.97,19.34 4.66,18.03 5.65,15.39 5.11,14.09 2.55,12.93 2.55,11.07 5.11,9.91 5.65,8.61 4.66,5.97 5.97,4.66 8.61,5.65 9.91,5.11 11.07,2.55 12.93,2.55 14.09,5.11 15.39,5.65 18.03,4.66 19.34,5.97 18.35,8.61 18.89,9.91"/><circle cx="12" cy="12" r="3"/></g>
+<text x="140" y="2326" font-size="28" fill="#e8eaed" font-weight="600" text-anchor="start" >General Notes</text>
+<rect x="132" y="2337" width="198" height="2" rx="0" fill="#e8eaed" />
+<rect x="338.5" y="2292.5" width="267" height="47" rx="24" fill="none" stroke="#a8c7fa" stroke-width="1" />
+<g transform="translate(348.0 2308.0) scale(0.67)" fill="none" stroke="#e8eaed" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="6.5"/><path d="m20 20-4.4-4.4"/></g>
+<text x="376" y="2321" font-size="15" fill="#e8eaed" font-weight="400" text-anchor="start" >memory</text>
+<circle cx="494" cy="2316" r="7" fill="#bac1cb"/>
+<path d="M491.5 2313.5l5 5m0-5l-5 5" stroke="#131618" stroke-width="1.5"/>
+<text x="538" y="2321" font-size="14" fill="#bac1cb" font-weight="400" text-anchor="end" >1/8</text>
+<circle cx="558" cy="2316" r="13" fill="#2a3038"/>
+<path d="M553 2319h10l-5 -7z" fill="#e8eaed"/>
+<circle cx="586" cy="2316" r="13" fill="#2a3038"/>
+<path d="M581 2313h10l-5 7z" fill="#e8eaed"/>
+<rect x="614" y="2302" width="58" height="28" rx="10" fill="#2a3038" />
+<text x="643.0" y="2321" font-size="13.5" fill="#e8eaed" font-weight="400" text-anchor="middle" >Study</text>
+<rect x="680" y="2292" width="132" height="48" rx="24" fill="#2a3038" />
+<rect x="684" y="2296" width="40" height="40" rx="20" fill="#1f3043" />
+<g transform="translate(694.0 2306.0) scale(0.83)" fill="none" stroke="#e8eaed" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="4.5" width="17" height="15" rx="2"/><path d="M7.5 9h9M7.5 12h9M7.5 15h5"/></g>
+<g transform="translate(736.0 2306.0) scale(0.83)" fill="none" stroke="#e8eaed" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="4.5" width="17" height="15" rx="2"/><path d="M12 4.5v15"/><path d="M6.5 9h3M6.5 12h3M6.5 15h2"/><rect x="14.5" y="8" width="3" height="8" rx=".5"/></g>
+<g transform="translate(778.0 2306.0) scale(0.83)" fill="none" stroke="#e8eaed" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6.5 3.5h7.5l4 4v13h-11.5z"/><path d="M14 3.5v4h4"/><path d="M9.5 12h5M9.5 15.5h5"/></g>
+<circle cx="844" cy="2316" r="24" fill="#2a3038"/>
+<g transform="translate(834.0 2306.0) scale(0.83)" fill="none" stroke="#e8eaed" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="5.5" r="1.1" fill="#e8eaed"/><circle cx="12" cy="12" r="1.1" fill="#e8eaed"/><circle cx="12" cy="18.5" r="1.1" fill="#e8eaed"/></g>
+<rect x="876" y="2292" width="96" height="48" rx="24" fill="#2a3038" />
+<g transform="translate(892.0 2306.0) scale(0.83)" fill="none" stroke="#e8eaed" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M15.5 4.5l4 4L9 19H5v-4z"/><path d="m13.5 6.5 4 4"/></g>
+<text x="917" y="2321" font-size="14.5" fill="#e8eaed" font-weight="500" text-anchor="start" >Edit</text>
+<rect x="128" y="2362" width="264" height="332" rx="24" fill="#1e2328" />
+<text x="146" y="2409" font-size="12.5" fill="#bac1cb" font-weight="500" text-anchor="start" >GENERAL NOTES</text>
+<rect x="298" y="2382" width="36" height="36" rx="8" fill="#a8c7fa" />
+<g transform="translate(307.0 2391.0) scale(0.75)" fill="none" stroke="#102642" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14"/></g>
+<rect x="342" y="2382" width="36" height="36" rx="8" fill="#2a3038" />
+<g transform="translate(351.0 2391.0) scale(0.75)" fill="none" stroke="#e8eaed" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="4.5" width="17" height="15" rx="2.5"/><path d="M9 4.5v15"/><path d="m15.5 9.5-2.5 2.5 2.5 2.5"/></g>
+<rect x="142" y="2434" width="236" height="42" rx="20" fill="#1f3043" />
+<text x="156" y="2460" font-size="15" fill="#a8c7fa" font-weight="500" text-anchor="start" >Chapter 4 Memory</text>
+<g transform="translate(352.0 2447.0) scale(0.67)" fill="none" stroke="#e8eaed" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="5.5" r="1.1" fill="#e8eaed"/><circle cx="12" cy="12" r="1.1" fill="#e8eaed"/><circle cx="12" cy="18.5" r="1.1" fill="#e8eaed"/></g>
+<text x="156" y="2504" font-size="15" fill="#e8eaed" font-weight="400" text-anchor="start" >Chapter 5 Cache</text>
+<rect x="408" y="2362" width="564" height="332" rx="24" fill="#1e2328" />
+<clipPath id="c19"><rect x="408" y="2362" width="564" height="318" rx="0"/></clipPath><g clip-path="url(#c19)">
+<rect x="428" y="2410" width="504" height="70" rx="8" fill="#1f3043" />
+<rect x="426" y="2414" width="3" height="62" rx="0" fill="#a8c7fa" />
+<rect x="586" y="2425.6" width="118" height="39.0" rx="0" fill="#f8c24e" />
+<text x="444" y="2453" font-size="30" fill="#e8eaed" font-weight="600" text-anchor="start" >Chapter 4</text>
+<text x="586" y="2453" font-size="30" fill="#1b1f24" font-weight="600" text-anchor="start" >Memory</text>
+<text x="444" y="2532" font-size="21" fill="#e8eaed" font-weight="600" text-anchor="start" >1. Key Characteristics of Computer</text>
+<rect x="774" y="2511.42" width="83" height="27.3" rx="0" fill="#4d3f17" />
+<text x="774" y="2532" font-size="21" fill="#e8eaed" font-weight="600" text-anchor="start" >Memory</text>
+<rect x="444" y="2564" width="488" height="300" rx="16" fill="#131618" />
+<text x="462" y="2599" font-size="16" fill="#a8c7fa" font-weight="600" text-anchor="start" >Location</text>
+<rect x="584" y="2615.3" width="57" height="19.5" rx="0" fill="#4d3f17" />
+<text x="462" y="2630" font-size="15" fill="#e8eaed" font-weight="400" text-anchor="start" >Refers to whether </text>
+<text x="584" y="2630" font-size="15" fill="#e8eaed" font-weight="400" text-anchor="start" >memory is internal or external</text>
+<rect x="517" y="2647.3" width="57" height="19.5" rx="0" fill="#4d3f17" />
+<text x="462" y="2662" font-size="15" fill="#e8eaed" font-weight="400" text-anchor="start" >Internal </text>
+<text x="517" y="2662" font-size="15" fill="#e8eaed" font-weight="400" text-anchor="start" >memory is often main memory</text>
+<rect x="688" y="2679.3" width="57" height="19.5" rx="0" fill="#4d3f17" />
+<text x="462" y="2694" font-size="15" fill="#e8eaed" font-weight="400" text-anchor="start" >Cache is another form of internal </text>
+<text x="688" y="2694" font-size="15" fill="#e8eaed" font-weight="400" text-anchor="start" >memory</text>
+</g>
+</g>
+<text x="1040" y="2292" font-size="15" fill="#e8eaed" font-weight="600" text-anchor="start" >In focus mode</text>
+<text x="1040" y="2318" font-size="14" fill="#bac1cb" font-weight="400" text-anchor="start" >Today the count also says “5 more outside this section” in the header,</text>
+<text x="1040" y="2340" font-size="14" fill="#bac1cb" font-weight="400" text-anchor="start" >which would not fit in the box. It moves to the right end of the focus</text>
+<text x="1040" y="2362" font-size="14" fill="#bac1cb" font-weight="400" text-anchor="start" >mode bar above the note, where the way out already is:</text>
+<rect x="1040.5" y="2384.5" width="535" height="39" rx="14" fill="#131618" stroke="#39414d" stroke-width="1" />
+<text x="1056" y="2409" font-size="14" fill="#e8eaed" font-weight="400" text-anchor="start" >Chapter 4 Memory  ›  Location</text>
+<text x="1560" y="2409" font-size="13" fill="#bac1cb" font-weight="400" text-anchor="end" >5 more outside this section</text>
+<text x="40" y="2782" font-size="22" fill="#e8eaed" font-weight="600" text-anchor="start" >4. Edit mode</text>
+<text x="40" y="2808" font-size="15" fill="#bac1cb" font-weight="400" text-anchor="start" >✓ Done takes Edit’s place, the same size, and is the header’s only blue button. The blue “+” in the sidebar adds a note; the edit bar’s grey one inserts. Study is for reading, so it hides, as today.</text>
+<rect x="39" y="2829" width="1538" height="442" rx="12" fill="none" stroke="#39414d" stroke-width="1" />
+<clipPath id="c20"><rect x="40" y="2830" width="1536" height="440" rx="11"/></clipPath><g clip-path="url(#c20)">
+<rect x="40" y="2830" width="1536" height="440" rx="0" fill="#131618" />
+<rect x="40" y="2830" width="60" height="440" rx="0" fill="#1e2328" />
+<rect x="51" y="2848" width="38" height="38" rx="10" fill="#f6e6c3" />
+<g transform="translate(59.0 2856.0) scale(0.92)" fill="none" stroke="#5b4a22" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 5.5A1.5 1.5 0 0 1 6.5 4H19v13H6.5A1.5 1.5 0 0 0 5 18.5z"/><path d="M5 18.5A1.5 1.5 0 0 0 6.5 20H19v-3"/></g>
+<rect x="48" y="2912" width="44" height="44" rx="22" fill="#1f3043" />
+<g transform="translate(59.0 2923.0) scale(0.92)" fill="none" stroke="#a8c7fa" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 10.5 12 4l8 6.5V19a1 1 0 0 1-1 1h-4.5v-6h-5v6H5a1 1 0 0 1-1-1z"/></g>
+<g transform="translate(59.0 2977.0) scale(0.92)" fill="none" stroke="#e8eaed" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path transform="rotate(45 12 12)" d="M6.5 4h8.5c2.6 0 4.4 1.3 5 4-1.7-1.2-3-1.5-5-1.5v3H6.5z"/><path transform="rotate(45 12 12)" d="M9.3 9.5V20a1.7 1.7 0 0 0 3.4 0V9.5"/></g>
+<g transform="translate(59.0 3159.0) scale(0.92)" fill="none" stroke="#e8eaed" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.5"/><path d="M9.6 9.6a2.5 2.5 0 1 1 3.3 2.4c-.6.2-.9.7-.9 1.3v.6"/><path d="M12 16.6v.01"/></g>
+<g transform="translate(59.0 3213.0) scale(0.92)" fill="none" stroke="#e8eaed" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polygon points="21.45,11.07 21.45,12.93 18.89,14.09 18.35,15.39 19.34,18.03 18.03,19.34 15.39,18.35 14.09,18.89 12.93,21.45 11.07,21.45 9.91,18.89 8.61,18.35 5.97,19.34 4.66,18.03 5.65,15.39 5.11,14.09 2.55,12.93 2.55,11.07 5.11,9.91 5.65,8.61 4.66,5.97 5.97,4.66 8.61,5.65 9.91,5.11 11.07,2.55 12.93,2.55 14.09,5.11 15.39,5.65 18.03,4.66 19.34,5.97 18.35,8.61 18.89,9.91"/><circle cx="12" cy="12" r="3"/></g>
+<text x="140" y="2878" font-size="28" fill="#e8eaed" font-weight="600" text-anchor="start" >General Notes</text>
+<rect x="132" y="2889" width="198" height="2" rx="0" fill="#e8eaed" />
+<rect x="330" y="2852" width="106" height="32" rx="16" fill="#2a3038" />
+<text x="383.0" y="2873" font-size="14" fill="#bac1cb" font-weight="400" text-anchor="middle" >~25 min read</text>
+<rect x="444.5" y="2844.5" width="459" height="47" rx="24" fill="none" stroke="#39414d" stroke-width="1" />
+<g transform="translate(454.0 2860.0) scale(0.67)" fill="none" stroke="#e8eaed" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="6.5"/><path d="m20 20-4.4-4.4"/></g>
+<clipPath id="c21"><rect x="444" y="2844" width="446" height="48" rx="0"/></clipPath><g clip-path="url(#c21)">
+<text x="482" y="2873" font-size="14" fill="#7d8590" font-weight="400" text-anchor="start" >Find block or keyword (Enter / Shift+Enter)</text>
+</g>
+<circle cx="1224" cy="2868" r="24" fill="#2a3038"/>
+<g transform="translate(1214.0 2858.0) scale(0.83)" fill="none" stroke="#e8eaed" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="4.5" y="4.5" width="15" height="15" rx="2"/><path d="M8.5 15.5l7-7"/><path d="M10 8.5h5.5V14"/></g>
+<rect x="1256" y="2844" width="132" height="48" rx="24" fill="#2a3038" />
+<rect x="1260" y="2848" width="40" height="40" rx="20" fill="#1f3043" />
+<g transform="translate(1270.0 2858.0) scale(0.83)" fill="none" stroke="#e8eaed" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="4.5" width="17" height="15" rx="2"/><path d="M7.5 9h9M7.5 12h9M7.5 15h5"/></g>
+<g transform="translate(1312.0 2858.0) scale(0.83)" fill="none" stroke="#e8eaed" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="4.5" width="17" height="15" rx="2"/><path d="M12 4.5v15"/><path d="M6.5 9h3M6.5 12h3M6.5 15h2"/><rect x="14.5" y="8" width="3" height="8" rx=".5"/></g>
+<g transform="translate(1354.0 2858.0) scale(0.83)" fill="none" stroke="#e8eaed" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6.5 3.5h7.5l4 4v13h-11.5z"/><path d="M14 3.5v4h4"/><path d="M9.5 12h5M9.5 15.5h5"/></g>
+<circle cx="1420" cy="2868" r="24" fill="#2a3038"/>
+<g transform="translate(1410.0 2858.0) scale(0.83)" fill="none" stroke="#e8eaed" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="5.5" r="1.1" fill="#e8eaed"/><circle cx="12" cy="12" r="1.1" fill="#e8eaed"/><circle cx="12" cy="18.5" r="1.1" fill="#e8eaed"/></g>
+<rect x="1452" y="2844" width="96" height="48" rx="24" fill="#a8c7fa" />
+<g transform="translate(1468.0 2858.0) scale(0.83)" fill="none" stroke="#102642" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12.5 4.5 4.5L19 7.5"/></g>
+<text x="1493" y="2873" font-size="14.5" fill="#102642" font-weight="600" text-anchor="start" >Done</text>
+<rect x="128" y="2914" width="264" height="332" rx="24" fill="#1e2328" />
+<text x="146" y="2961" font-size="12.5" fill="#bac1cb" font-weight="500" text-anchor="start" >GENERAL NOTES</text>
+<rect x="298" y="2934" width="36" height="36" rx="8" fill="#a8c7fa" />
+<g transform="translate(307.0 2943.0) scale(0.75)" fill="none" stroke="#102642" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14"/></g>
+<rect x="342" y="2934" width="36" height="36" rx="8" fill="#2a3038" />
+<g transform="translate(351.0 2943.0) scale(0.75)" fill="none" stroke="#e8eaed" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="4.5" width="17" height="15" rx="2.5"/><path d="M9 4.5v15"/><path d="m15.5 9.5-2.5 2.5 2.5 2.5"/></g>
+<rect x="142" y="2986" width="236" height="42" rx="20" fill="#1f3043" />
+<text x="156" y="3012" font-size="15" fill="#a8c7fa" font-weight="500" text-anchor="start" >Chapter 4 Memory</text>
+<g transform="translate(352.0 2999.0) scale(0.67)" fill="none" stroke="#e8eaed" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="5.5" r="1.1" fill="#e8eaed"/><circle cx="12" cy="12" r="1.1" fill="#e8eaed"/><circle cx="12" cy="18.5" r="1.1" fill="#e8eaed"/></g>
+<text x="156" y="3056" font-size="15" fill="#e8eaed" font-weight="400" text-anchor="start" >Chapter 5 Cache</text>
+<rect x="408" y="2914" width="1140" height="332" rx="24" fill="#1e2328" />
+<rect x="426.5" y="2934.5" width="1097" height="53" rx="24" fill="#1b2633" stroke="#3d5a80" stroke-width="1" />
+<rect x="521" y="2950" width="1" height="22" rx="0" fill="#39414d" />
+<rect x="785" y="2950" width="1" height="22" rx="0" fill="#39414d" />
+<rect x="870" y="2950" width="1" height="22" rx="0" fill="#39414d" />
+<rect x="995" y="2950" width="1" height="22" rx="0" fill="#39414d" />
+<g transform="translate(450.0 2952.0) scale(0.75)" fill="none" stroke="#e8eaed" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 13.5 4.5 9 9 4.5"/><path d="M4.5 9h10a5 5 0 0 1 0 10H11"/></g>
+<g transform="translate(490.0 2952.0) scale(0.75)" fill="none" stroke="#e8eaed" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m15 13.5 4.5-4.5L15 4.5"/><path d="M19.5 9h-10a5 5 0 0 0 0 10H13"/></g>
+<rect x="526" y="2943" width="108" height="36" rx="16" fill="#2a3038" />
+<text x="580.0" y="2966" font-size="14" fill="#e8eaed" font-weight="400" text-anchor="middle" >Line</text>
+<rect x="638" y="2943" width="79" height="36" rx="16" fill="#2a3038" />
+<text x="677.5" y="2966" font-size="14" fill="#e8eaed" font-weight="400" text-anchor="middle" >Format</text>
+<rect x="721" y="2943" width="60" height="36" rx="16" fill="#2a3038" />
+<text x="751.0" y="2966" font-size="14" fill="#e8eaed" font-weight="400" text-anchor="middle" >Size</text>
+<g transform="translate(799.0 2952.0) scale(0.75)" fill="none" stroke="#e8eaed" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4a8 8 0 1 0 0 16c1.2 0 1.8-.8 1.8-1.7 0-1.3-1-1.6-1-2.6 0-.9.7-1.5 1.6-1.5H17a3 3 0 0 0 3-3C20 7.3 16.4 4 12 4z"/><circle cx="8" cy="11" r="1"/><circle cx="10.5" cy="7.8" r="1"/><circle cx="14.5" cy="8" r="1"/></g>
+<g transform="translate(839.0 2952.0) scale(0.75)" fill="none" stroke="#e8eaed" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m14.5 4.5 5 5-7 7-3-.5-1.5-1.5-.5-3z"/><path d="m8 14.5-3 3 2 1 2.5-2"/><path d="M4 21h16"/></g>
+<g transform="translate(884.0 2952.0) scale(0.75)" fill="none" stroke="#e8eaed" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h11"/><path d="m11 8 4 4-4 4"/><path d="M20 5v14"/></g>
+<g transform="translate(924.0 2952.0) scale(0.75)" fill="none" stroke="#e8eaed" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12H9"/><path d="m13 8-4 4 4 4"/><path d="M4 5v14"/></g>
+<g transform="translate(964.0 2952.0) scale(0.75)" fill="none" stroke="#e8eaed" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 4v7.5a3 3 0 0 0 3 3h10"/><path d="m15 10.5 4 4-4 4"/></g>
+<rect x="1000" y="2943" width="36" height="36" rx="16" fill="#2a3038" />
+<g transform="translate(1009.0 2952.0) scale(0.75)" fill="none" stroke="#e8eaed" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14"/></g>
+<g transform="translate(1049.0 2952.0) scale(0.75)" fill="none" stroke="#f87171" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 6.5h15"/><path d="M9.5 6.5V4.5h5v2"/><path d="M6.5 6.5l1 13h9l1-13"/><path d="M10.5 10.5v6M13.5 10.5v6"/></g>
+<clipPath id="c22"><rect x="408" y="2998" width="1140" height="242" rx="0"/></clipPath><g clip-path="url(#c22)">
+<rect x="460.5" y="3018.5" width="1048" height="66.0" rx="8" fill="none" stroke="#39414d" stroke-width="1" stroke-dasharray="3 3"/>
+<circle cx="432" cy="3045.0" r="1.4" fill="#bac1cb"/>
+<circle cx="432" cy="3051.0" r="1.4" fill="#bac1cb"/>
+<circle cx="432" cy="3057.0" r="1.4" fill="#bac1cb"/>
+<circle cx="437" cy="3045.0" r="1.4" fill="#bac1cb"/>
+<circle cx="437" cy="3051.0" r="1.4" fill="#bac1cb"/>
+<circle cx="437" cy="3057.0" r="1.4" fill="#bac1cb"/>
+<text x="470" y="3061.08" font-size="30" fill="#e8eaed" font-weight="600" text-anchor="start" >Chapter 4 Memory</text>
+<rect x="460.5" y="3100.5" width="1048" height="53.4" rx="8" fill="none" stroke="#39414d" stroke-width="1" stroke-dasharray="3 3"/>
+<circle cx="432" cy="3120.7" r="1.4" fill="#bac1cb"/>
+<circle cx="432" cy="3126.7" r="1.4" fill="#bac1cb"/>
+<circle cx="432" cy="3132.7" r="1.4" fill="#bac1cb"/>
+<circle cx="437" cy="3120.7" r="1.4" fill="#bac1cb"/>
+<circle cx="437" cy="3126.7" r="1.4" fill="#bac1cb"/>
+<circle cx="437" cy="3132.7" r="1.4" fill="#bac1cb"/>
+<text x="470" y="3133.76" font-size="21" fill="#e8eaed" font-weight="600" text-anchor="start" >1. Key Characteristics of Computer Memory</text>
+<rect x="444" y="3169.4" width="1070" height="232" rx="16" fill="#131618" />
+<rect x="478.5" y="3181.9" width="1015" height="37" rx="8" fill="none" stroke="#39414d" stroke-width="1" stroke-dasharray="3 3"/>
+<circle cx="450" cy="3194.4" r="1.4" fill="#bac1cb"/>
+<circle cx="450" cy="3200.4" r="1.4" fill="#bac1cb"/>
+<circle cx="450" cy="3206.4" r="1.4" fill="#bac1cb"/>
+<circle cx="455" cy="3194.4" r="1.4" fill="#bac1cb"/>
+<circle cx="455" cy="3200.4" r="1.4" fill="#bac1cb"/>
+<circle cx="455" cy="3206.4" r="1.4" fill="#bac1cb"/>
+<text x="488" y="3205.4" font-size="16" fill="#a8c7fa" font-weight="600" text-anchor="start" >Location</text>
+<rect x="478.5" y="3223.9" width="1015" height="37" rx="8" fill="none" stroke="#39414d" stroke-width="1" stroke-dasharray="3 3"/>
+<circle cx="450" cy="3236.4" r="1.4" fill="#bac1cb"/>
+<circle cx="450" cy="3242.4" r="1.4" fill="#bac1cb"/>
+<circle cx="450" cy="3248.4" r="1.4" fill="#bac1cb"/>
+<circle cx="455" cy="3236.4" r="1.4" fill="#bac1cb"/>
+<circle cx="455" cy="3242.4" r="1.4" fill="#bac1cb"/>
+<circle cx="455" cy="3248.4" r="1.4" fill="#bac1cb"/>
+<text x="488" y="3247.4" font-size="15" fill="#e8eaed" font-weight="400" text-anchor="start" >Refers to whether memory is internal or external</text>
+<rect x="478" y="3265.4" width="1016" height="38" rx="8" fill="#1f3043" stroke="#a8c7fa" stroke-width="1.5" />
+<circle cx="450" cy="3278.4" r="1.4" fill="#bac1cb"/>
+<circle cx="450" cy="3284.4" r="1.4" fill="#bac1cb"/>
+<circle cx="450" cy="3290.4" r="1.4" fill="#bac1cb"/>
+<circle cx="455" cy="3278.4" r="1.4" fill="#bac1cb"/>
+<circle cx="455" cy="3284.4" r="1.4" fill="#bac1cb"/>
+<circle cx="455" cy="3290.4" r="1.4" fill="#bac1cb"/>
+<text x="488" y="3289.4" font-size="15" fill="#e8eaed" font-weight="400" text-anchor="start" >Internal memory is often main memory</text>
+<rect x="478.5" y="3307.9" width="1015" height="37" rx="8" fill="none" stroke="#39414d" stroke-width="1" stroke-dasharray="3 3"/>
+<circle cx="450" cy="3320.4" r="1.4" fill="#bac1cb"/>
+<circle cx="450" cy="3326.4" r="1.4" fill="#bac1cb"/>
+<circle cx="450" cy="3332.4" r="1.4" fill="#bac1cb"/>
+<circle cx="455" cy="3320.4" r="1.4" fill="#bac1cb"/>
+<circle cx="455" cy="3326.4" r="1.4" fill="#bac1cb"/>
+<circle cx="455" cy="3332.4" r="1.4" fill="#bac1cb"/>
+<text x="488" y="3331.4" font-size="15" fill="#e8eaed" font-weight="400" text-anchor="start" >Cache is another form of internal memory</text>
+<rect x="478.5" y="3349.9" width="1015" height="37" rx="8" fill="none" stroke="#39414d" stroke-width="1" stroke-dasharray="3 3"/>
+<circle cx="450" cy="3362.4" r="1.4" fill="#bac1cb"/>
+<circle cx="450" cy="3368.4" r="1.4" fill="#bac1cb"/>
+<circle cx="450" cy="3374.4" r="1.4" fill="#bac1cb"/>
+<circle cx="455" cy="3362.4" r="1.4" fill="#bac1cb"/>
+<circle cx="455" cy="3368.4" r="1.4" fill="#bac1cb"/>
+<circle cx="455" cy="3374.4" r="1.4" fill="#bac1cb"/>
+<text x="488" y="3373.4" font-size="15" fill="#e8eaed" font-weight="400" text-anchor="start" >Registers are local memory</text>
+<rect x="444" y="3413.4" width="1070" height="106" rx="16" fill="#131618" />
+<rect x="478.5" y="3425.9" width="1015" height="37" rx="8" fill="none" stroke="#39414d" stroke-width="1" stroke-dasharray="3 3"/>
+<circle cx="450" cy="3438.4" r="1.4" fill="#bac1cb"/>
+<circle cx="450" cy="3444.4" r="1.4" fill="#bac1cb"/>
+<circle cx="450" cy="3450.4" r="1.4" fill="#bac1cb"/>
+<circle cx="455" cy="3438.4" r="1.4" fill="#bac1cb"/>
+<circle cx="455" cy="3444.4" r="1.4" fill="#bac1cb"/>
+<circle cx="455" cy="3450.4" r="1.4" fill="#bac1cb"/>
+<text x="488" y="3449.4" font-size="16" fill="#a8c7fa" font-weight="600" text-anchor="start" >Capacity</text>
+<rect x="478.5" y="3467.9" width="1015" height="37" rx="8" fill="none" stroke="#39414d" stroke-width="1" stroke-dasharray="3 3"/>
+<circle cx="450" cy="3480.4" r="1.4" fill="#bac1cb"/>
+<circle cx="450" cy="3486.4" r="1.4" fill="#bac1cb"/>
+<circle cx="450" cy="3492.4" r="1.4" fill="#bac1cb"/>
+<circle cx="455" cy="3480.4" r="1.4" fill="#bac1cb"/>
+<circle cx="455" cy="3486.4" r="1.4" fill="#bac1cb"/>
+<circle cx="455" cy="3492.4" r="1.4" fill="#bac1cb"/>
+<text x="488" y="3491.4" font-size="15" fill="#e8eaed" font-weight="400" text-anchor="start" >Expressed in bytes or words</text>
+</g>
+</g>
+<rect x="39" y="3309" width="962" height="442" rx="12" fill="none" stroke="#39414d" stroke-width="1" />
+<clipPath id="c23"><rect x="40" y="3310" width="960" height="440" rx="11"/></clipPath><g clip-path="url(#c23)">
+<rect x="40" y="3310" width="960" height="440" rx="0" fill="#131618" />
+<rect x="40" y="3310" width="60" height="440" rx="0" fill="#1e2328" />
+<rect x="51" y="3328" width="38" height="38" rx="10" fill="#f6e6c3" />
+<g transform="translate(59.0 3336.0) scale(0.92)" fill="none" stroke="#5b4a22" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 5.5A1.5 1.5 0 0 1 6.5 4H19v13H6.5A1.5 1.5 0 0 0 5 18.5z"/><path d="M5 18.5A1.5 1.5 0 0 0 6.5 20H19v-3"/></g>
+<rect x="48" y="3392" width="44" height="44" rx="22" fill="#1f3043" />
+<g transform="translate(59.0 3403.0) scale(0.92)" fill="none" stroke="#a8c7fa" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 10.5 12 4l8 6.5V19a1 1 0 0 1-1 1h-4.5v-6h-5v6H5a1 1 0 0 1-1-1z"/></g>
+<g transform="translate(59.0 3457.0) scale(0.92)" fill="none" stroke="#e8eaed" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path transform="rotate(45 12 12)" d="M6.5 4h8.5c2.6 0 4.4 1.3 5 4-1.7-1.2-3-1.5-5-1.5v3H6.5z"/><path transform="rotate(45 12 12)" d="M9.3 9.5V20a1.7 1.7 0 0 0 3.4 0V9.5"/></g>
+<g transform="translate(59.0 3639.0) scale(0.92)" fill="none" stroke="#e8eaed" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.5"/><path d="M9.6 9.6a2.5 2.5 0 1 1 3.3 2.4c-.6.2-.9.7-.9 1.3v.6"/><path d="M12 16.6v.01"/></g>
+<g transform="translate(59.0 3693.0) scale(0.92)" fill="none" stroke="#e8eaed" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polygon points="21.45,11.07 21.45,12.93 18.89,14.09 18.35,15.39 19.34,18.03 18.03,19.34 15.39,18.35 14.09,18.89 12.93,21.45 11.07,21.45 9.91,18.89 8.61,18.35 5.97,19.34 4.66,18.03 5.65,15.39 5.11,14.09 2.55,12.93 2.55,11.07 5.11,9.91 5.65,8.61 4.66,5.97 5.97,4.66 8.61,5.65 9.91,5.11 11.07,2.55 12.93,2.55 14.09,5.11 15.39,5.65 18.03,4.66 19.34,5.97 18.35,8.61 18.89,9.91"/><circle cx="12" cy="12" r="3"/></g>
+<text x="140" y="3358" font-size="28" fill="#e8eaed" font-weight="600" text-anchor="start" >General Notes</text>
+<rect x="132" y="3369" width="198" height="2" rx="0" fill="#e8eaed" />
+<rect x="338.5" y="3324.5" width="277" height="47" rx="24" fill="none" stroke="#39414d" stroke-width="1" />
+<g transform="translate(348.0 3340.0) scale(0.67)" fill="none" stroke="#e8eaed" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="6.5"/><path d="m20 20-4.4-4.4"/></g>
+<clipPath id="c24"><rect x="338" y="3324" width="264" height="48" rx="0"/></clipPath><g clip-path="url(#c24)">
+<text x="376" y="3353" font-size="14" fill="#7d8590" font-weight="400" text-anchor="start" >Find block or keyword</text>
+</g>
+<circle cx="648" cy="3348" r="24" fill="#2a3038"/>
+<g transform="translate(638.0 3338.0) scale(0.83)" fill="none" stroke="#e8eaed" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="4.5" y="4.5" width="15" height="15" rx="2"/><path d="M8.5 15.5l7-7"/><path d="M10 8.5h5.5V14"/></g>
+<rect x="680" y="3324" width="132" height="48" rx="24" fill="#2a3038" />
+<rect x="726" y="3328" width="40" height="40" rx="20" fill="#1f3043" />
+<g transform="translate(694.0 3338.0) scale(0.83)" fill="none" stroke="#e8eaed" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="4.5" width="17" height="15" rx="2"/><path d="M7.5 9h9M7.5 12h9M7.5 15h5"/></g>
+<g transform="translate(736.0 3338.0) scale(0.83)" fill="none" stroke="#e8eaed" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="4.5" width="17" height="15" rx="2"/><path d="M12 4.5v15"/><path d="M6.5 9h3M6.5 12h3M6.5 15h2"/><rect x="14.5" y="8" width="3" height="8" rx=".5"/></g>
+<g transform="translate(778.0 3338.0) scale(0.83)" fill="none" stroke="#e8eaed" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6.5 3.5h7.5l4 4v13h-11.5z"/><path d="M14 3.5v4h4"/><path d="M9.5 12h5M9.5 15.5h5"/></g>
+<circle cx="844" cy="3348" r="24" fill="#2a3038"/>
+<g transform="translate(834.0 3338.0) scale(0.83)" fill="none" stroke="#e8eaed" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="5.5" r="1.1" fill="#e8eaed"/><circle cx="12" cy="12" r="1.1" fill="#e8eaed"/><circle cx="12" cy="18.5" r="1.1" fill="#e8eaed"/></g>
+<rect x="876" y="3324" width="96" height="48" rx="24" fill="#a8c7fa" />
+<g transform="translate(892.0 3338.0) scale(0.83)" fill="none" stroke="#102642" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12.5 4.5 4.5L19 7.5"/></g>
+<text x="917" y="3353" font-size="14.5" fill="#102642" font-weight="600" text-anchor="start" >Done</text>
+<rect x="128" y="3394" width="264" height="332" rx="24" fill="#1e2328" />
+<text x="146" y="3441" font-size="12.5" fill="#bac1cb" font-weight="500" text-anchor="start" >GENERAL NOTES</text>
+<rect x="298" y="3414" width="36" height="36" rx="8" fill="#a8c7fa" />
+<g transform="translate(307.0 3423.0) scale(0.75)" fill="none" stroke="#102642" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14"/></g>
+<rect x="342" y="3414" width="36" height="36" rx="8" fill="#2a3038" />
+<g transform="translate(351.0 3423.0) scale(0.75)" fill="none" stroke="#e8eaed" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="4.5" width="17" height="15" rx="2.5"/><path d="M9 4.5v15"/><path d="m15.5 9.5-2.5 2.5 2.5 2.5"/></g>
+<rect x="142" y="3466" width="236" height="42" rx="20" fill="#1f3043" />
+<text x="156" y="3492" font-size="15" fill="#a8c7fa" font-weight="500" text-anchor="start" >Chapter 4 Memory</text>
+<g transform="translate(352.0 3479.0) scale(0.67)" fill="none" stroke="#e8eaed" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="5.5" r="1.1" fill="#e8eaed"/><circle cx="12" cy="12" r="1.1" fill="#e8eaed"/><circle cx="12" cy="18.5" r="1.1" fill="#e8eaed"/></g>
+<text x="156" y="3536" font-size="15" fill="#e8eaed" font-weight="400" text-anchor="start" >Chapter 5 Cache</text>
+<rect x="408" y="3394" width="274" height="332" rx="24" fill="#1e2328" />
+<rect x="426.5" y="3414.5" width="231" height="53" rx="24" fill="#1b2633" stroke="#3d5a80" stroke-width="1" />
+<g transform="translate(450.0 3432.0) scale(0.75)" fill="none" stroke="#e8eaed" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 13.5 4.5 9 9 4.5"/><path d="M4.5 9h10a5 5 0 0 1 0 10H11"/></g>
+<g transform="translate(490.0 3432.0) scale(0.75)" fill="none" stroke="#e8eaed" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m15 13.5 4.5-4.5L15 4.5"/><path d="M19.5 9h-10a5 5 0 0 0 0 10H13"/></g>
+<g transform="translate(619.0 3431.0) scale(0.83)" fill="none" stroke="#e8eaed" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="5.5" cy="12" r="1.3" fill="#e8eaed"/><circle cx="12" cy="12" r="1.3" fill="#e8eaed"/><circle cx="18.5" cy="12" r="1.3" fill="#e8eaed"/></g>
+<clipPath id="c25"><rect x="408" y="3478" width="274" height="242" rx="0"/></clipPath><g clip-path="url(#c25)">
+<rect x="460.5" y="3498.5" width="182" height="108.0" rx="8" fill="none" stroke="#39414d" stroke-width="1" stroke-dasharray="3 3"/>
+<circle cx="432" cy="3546.0" r="1.4" fill="#bac1cb"/>
+<circle cx="432" cy="3552.0" r="1.4" fill="#bac1cb"/>
+<circle cx="432" cy="3558.0" r="1.4" fill="#bac1cb"/>
+<circle cx="437" cy="3546.0" r="1.4" fill="#bac1cb"/>
+<circle cx="437" cy="3552.0" r="1.4" fill="#bac1cb"/>
+<circle cx="437" cy="3558.0" r="1.4" fill="#bac1cb"/>
+<text x="470" y="3541.08" font-size="30" fill="#e8eaed" font-weight="600" text-anchor="start" >Chapter 4</text>
+<text x="470" y="3583.08" font-size="30" fill="#e8eaed" font-weight="600" text-anchor="start" >Memory</text>
+<rect x="460.5" y="3622.5" width="182" height="112.20" rx="8" fill="none" stroke="#39414d" stroke-width="1" stroke-dasharray="3 3"/>
+<circle cx="432" cy="3672.1" r="1.4" fill="#bac1cb"/>
+<circle cx="432" cy="3678.1" r="1.4" fill="#bac1cb"/>
+<circle cx="432" cy="3684.1" r="1.4" fill="#bac1cb"/>
+<circle cx="437" cy="3672.1" r="1.4" fill="#bac1cb"/>
+<circle cx="437" cy="3678.1" r="1.4" fill="#bac1cb"/>
+<circle cx="437" cy="3684.1" r="1.4" fill="#bac1cb"/>
+<text x="470" y="3655.76" font-size="21" fill="#e8eaed" font-weight="600" text-anchor="start" >1. Key</text>
+<text x="470" y="3685.16" font-size="21" fill="#e8eaed" font-weight="600" text-anchor="start" >Characteristics of</text>
+<text x="470" y="3714.56" font-size="21" fill="#e8eaed" font-weight="600" text-anchor="start" >Computer Memory</text>
+<rect x="444" y="3750.2" width="204" height="214" rx="16" fill="#131618" />
+<rect x="478.5" y="3762.7" width="149" height="37" rx="8" fill="none" stroke="#39414d" stroke-width="1" stroke-dasharray="3 3"/>
+<circle cx="450" cy="3775.2" r="1.4" fill="#bac1cb"/>
+<circle cx="450" cy="3781.2" r="1.4" fill="#bac1cb"/>
+<circle cx="450" cy="3787.2" r="1.4" fill="#bac1cb"/>
+<circle cx="455" cy="3775.2" r="1.4" fill="#bac1cb"/>
+<circle cx="455" cy="3781.2" r="1.4" fill="#bac1cb"/>
+<circle cx="455" cy="3787.2" r="1.4" fill="#bac1cb"/>
+<text x="488" y="3786.2" font-size="16" fill="#a8c7fa" font-weight="600" text-anchor="start" >Location</text>
+<rect x="478" y="3804.2" width="150" height="82" rx="8" fill="#1f3043" stroke="#a8c7fa" stroke-width="1.5" />
+<circle cx="450" cy="3839.2" r="1.4" fill="#bac1cb"/>
+<circle cx="450" cy="3845.2" r="1.4" fill="#bac1cb"/>
+<circle cx="450" cy="3851.2" r="1.4" fill="#bac1cb"/>
+<circle cx="455" cy="3839.2" r="1.4" fill="#bac1cb"/>
+<circle cx="455" cy="3845.2" r="1.4" fill="#bac1cb"/>
+<circle cx="455" cy="3851.2" r="1.4" fill="#bac1cb"/>
+<text x="488" y="3828.2" font-size="15" fill="#e8eaed" font-weight="400" text-anchor="start" >Internal memory</text>
+<text x="488" y="3850.2" font-size="15" fill="#e8eaed" font-weight="400" text-anchor="start" >is often main</text>
+<text x="488" y="3872.2" font-size="15" fill="#e8eaed" font-weight="400" text-anchor="start" >memory</text>
+<rect x="478.5" y="3890.7" width="149" height="59" rx="8" fill="none" stroke="#39414d" stroke-width="1" stroke-dasharray="3 3"/>
+<circle cx="450" cy="3914.2" r="1.4" fill="#bac1cb"/>
+<circle cx="450" cy="3920.2" r="1.4" fill="#bac1cb"/>
+<circle cx="450" cy="3926.2" r="1.4" fill="#bac1cb"/>
+<circle cx="455" cy="3914.2" r="1.4" fill="#bac1cb"/>
+<circle cx="455" cy="3920.2" r="1.4" fill="#bac1cb"/>
+<circle cx="455" cy="3926.2" r="1.4" fill="#bac1cb"/>
+<text x="488" y="3914.2" font-size="15" fill="#e8eaed" font-weight="400" text-anchor="start" >Cache is another</text>
+<text x="488" y="3936.2" font-size="15" fill="#e8eaed" font-weight="400" text-anchor="start" >form of internal</text>
+</g>
+<rect x="698" y="3394" width="274" height="332" rx="24" fill="#1e2328" />
+<g transform="translate(728.00 3423.99) scale(0.00)" fill="none" stroke="#e8eaed" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H5"/><path d="m11 6-6 6 6 6"/></g>
+<path d="M731 3419l-5 5 5 5" fill="none" stroke="#e8eaed" stroke-width="1.7"/>
+<text x="752" y="3429" font-size="13" fill="#bac1cb" font-weight="400" text-anchor="start" >Page</text>
+<rect x="788" y="3411" width="50" height="26" rx="13" fill="#131618" stroke="#39414d" stroke-width="1" />
+<text x="813" y="3429" font-size="13" fill="#e8eaed" font-weight="400" text-anchor="middle" >3</text>
+<text x="846" y="3429" font-size="13" fill="#bac1cb" font-weight="400" text-anchor="start" >of 32</text>
+<path d="M898 3419l5 5-5 5" fill="none" stroke="#e8eaed" stroke-width="1.7"/>
+<g transform="translate(929.0 3415.0) scale(0.75)" fill="none" stroke="#e8eaed" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 5v14M20.5 5v14"/><path d="M7 12h10"/><path d="m9.5 9-3 3 3 3M14.5 9l3 3-3 3"/></g>
+<g transform="translate(719.0 3455.0) scale(0.75)" fill="none" stroke="#e8eaed" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="5.5" y="3.5" width="13" height="17" rx="1.5"/><path d="M9 10V8h2M15 10V8h-2M9 14v2h2M15 14v2h-2"/></g>
+<g transform="translate(757.0 3455.0) scale(0.75)" fill="none" stroke="#e8eaed" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="6.5"/><path d="m20 20-4.4-4.4"/><path d="M8.5 11h5"/></g>
+<g transform="translate(795.0 3455.0) scale(0.75)" fill="none" stroke="#e8eaed" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="6.5"/><path d="m20 20-4.4-4.4"/><path d="M8.5 11h5M11 8.5v5"/></g>
+<g transform="translate(833.0 3455.0) scale(0.75)" fill="none" stroke="#e8eaed" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M7 3v14h14"/><path d="M3 7h14v14"/></g>
+<g transform="translate(871.0 3455.0) scale(0.75)" fill="none" stroke="#e8eaed" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="6.5" y="2.5" width="11" height="8" rx="1"/><rect x="6.5" y="13.5" width="11" height="8" rx="1"/><path d="M20.5 9v6"/></g>
+<g transform="translate(909.0 3455.0) scale(0.75)" fill="none" stroke="#e8eaed" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="5.5" r="1.1" fill="#e8eaed"/><circle cx="12" cy="12" r="1.1" fill="#e8eaed"/><circle cx="12" cy="18.5" r="1.1" fill="#e8eaed"/></g>
+<rect x="712" y="3494" width="246" height="218" rx="12" fill="#131618" />
+<clipPath id="c26"><rect x="712" y="3494" width="246" height="218" rx="12"/></clipPath><g clip-path="url(#c26)">
+<rect x="730" y="3510" width="210" height="279.3" rx="0" fill="#fff" />
+<text x="746.8" y="3537.3" font-size="11.55" fill="#1b1f24" font-weight="600" text-anchor="start" >Computer Memory</text>
+<rect x="746.8" y="3552.0" width="168.0" height="4.62" rx="3" fill="#c9cfd8" />
+<rect x="746.8" y="3567.75" width="151.2" height="4.62" rx="3" fill="#c9cfd8" />
+<rect x="746.8" y="3583.5" width="115.50" height="4.62" rx="3" fill="#c9cfd8" />
+<rect x="746.8" y="3599.25" width="163.8" height="4.62" rx="3" fill="#c9cfd8" />
+<rect x="746.8" y="3615.0" width="126.0" height="4.62" rx="3" fill="#c9cfd8" />
+<rect x="746.8" y="3630.75" width="147.0" height="4.62" rx="3" fill="#c9cfd8" />
+<rect x="746.8" y="3646.5" width="84.0" height="4.62" rx="3" fill="#c9cfd8" />
+<rect x="746.8" y="3662.25" width="157.5" height="4.62" rx="3" fill="#c9cfd8" />
+<rect x="746.8" y="3678.0" width="130.2" height="4.62" rx="3" fill="#c9cfd8" />
+</g>
+</g>
+<text x="1040" y="3324" font-size="15" fill="#e8eaed" font-weight="600" text-anchor="start" >“Saved”</text>
+<text x="1040" y="3350" font-size="14" fill="#bac1cb" font-weight="400" text-anchor="start" >After Done, the button itself says “Saved” for a moment, then “Edit”.</text>
+<text x="1040" y="3372" font-size="14" fill="#bac1cb" font-weight="400" text-anchor="start" >It works as Edit all the time.</text>
+<rect x="1040" y="3394" width="96" height="48" rx="24" fill="#a8c7fa" />
+<g transform="translate(1056.0 3408.0) scale(0.83)" fill="none" stroke="#102642" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12.5 4.5 4.5L19 7.5"/></g>
+<text x="1081" y="3423" font-size="14.5" fill="#102642" font-weight="600" text-anchor="start" >Done</text>
+<path d="M1148 3418h18m-5-5l5 5-5 5" fill="none" stroke="#bac1cb" stroke-width="1.6"/>
+<rect x="1178" y="3394" width="96" height="48" rx="24" fill="#2a3038" />
+<g transform="translate(1194.0 3408.0) scale(0.83)" fill="none" stroke="#a8c7fa" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12.5 4.5 4.5L19 7.5"/></g>
+<text x="1219" y="3423" font-size="14.5" fill="#a8c7fa" font-weight="500" text-anchor="start" >Saved</text>
+<path d="M1286 3418h18m-5-5l5 5-5 5" fill="none" stroke="#bac1cb" stroke-width="1.6"/>
+<rect x="1316" y="3394" width="96" height="48" rx="24" fill="#2a3038" />
+<g transform="translate(1332.0 3408.0) scale(0.83)" fill="none" stroke="#e8eaed" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M15.5 4.5l4 4L9 19H5v-4z"/><path d="m13.5 6.5 4 4"/></g>
+<text x="1357" y="3423" font-size="14.5" fill="#e8eaed" font-weight="500" text-anchor="start" >Edit</text>
+<text x="1040" y="3482" font-size="14" fill="#e8eaed" font-weight="500" text-anchor="start" >Turned down: “Saved” beside the button</text>
+<text x="1040" y="3504" font-size="14" fill="#bac1cb" font-weight="400" text-anchor="start" >As the task file has it. Its place must always be kept free, which</text>
+<text x="1040" y="3526" font-size="14" fill="#bac1cb" font-weight="400" text-anchor="start" >takes 56 px from the search box at 960 px, or the buttons jump.</text>
+<text x="1060" y="3573" font-size="14" fill="#bac1cb" font-weight="400" text-anchor="start" >Saved</text>
+<circle cx="1132" cy="3568" r="24" fill="#2a3038"/>
+<g transform="translate(1122.0 3558.0) scale(0.83)" fill="none" stroke="#e8eaed" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="5.5" r="1.1" fill="#e8eaed"/><circle cx="12" cy="12" r="1.1" fill="#e8eaed"/><circle cx="12" cy="18.5" r="1.1" fill="#e8eaed"/></g>
+<rect x="1164" y="3544" width="96" height="48" rx="24" fill="#2a3038" />
+<g transform="translate(1180.0 3558.0) scale(0.83)" fill="none" stroke="#e8eaed" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M15.5 4.5l4 4L9 19H5v-4z"/><path d="m13.5 6.5 4 4"/></g>
+<text x="1205" y="3573" font-size="14.5" fill="#e8eaed" font-weight="500" text-anchor="start" >Edit</text>
+<text x="40" y="3814" font-size="22" fill="#e8eaed" font-weight="600" text-anchor="start" >5. How it gives way</text>
+<text x="40" y="3840" font-size="15" fill="#bac1cb" font-weight="400" text-anchor="start" >In this order, each step only when the search box would get narrower than 216 px: the reading time goes; Reset and Reveal all go into ⋮; Focus mode goes into ⋮;</text>
+<text x="40" y="3862" font-size="15" fill="#bac1cb" font-weight="400" text-anchor="start" >the name shortens; Edit becomes an icon. This rule was checked at every width from 960 to 1600: nothing overlaps, also with a long name and in Getting started.</text>
+<text x="40" y="3892" font-size="14" fill="#e8eaed" font-weight="500" text-anchor="start" >Reading, 1536 px</text>
+<text x="1576" y="3892" font-size="14" fill="#bac1cb" font-weight="400" text-anchor="end" >Everything shows</text>
+<rect x="39.5" y="3899.5" width="1537" height="77" rx="12" fill="#131618" stroke="#39414d" stroke-width="1" />
+<text x="140" y="3948" font-size="28" fill="#e8eaed" font-weight="600" text-anchor="start" >General Notes</text>
+<rect x="132" y="3959" width="198" height="2" rx="0" fill="#e8eaed" />
+<rect x="330" y="3922" width="106" height="32" rx="16" fill="#2a3038" />
+<text x="383.0" y="3943" font-size="14" fill="#bac1cb" font-weight="400" text-anchor="middle" >~25 min read</text>
+<rect x="444.5" y="3914.5" width="459" height="47" rx="24" fill="none" stroke="#39414d" stroke-width="1" />
+<g transform="translate(454.0 3930.0) scale(0.67)" fill="none" stroke="#e8eaed" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="6.5"/><path d="m20 20-4.4-4.4"/></g>
+<clipPath id="c27"><rect x="444" y="3914" width="446" height="48" rx="0"/></clipPath><g clip-path="url(#c27)">
+<text x="482" y="3943" font-size="14" fill="#7d8590" font-weight="400" text-anchor="start" >Find block or keyword (Enter / Shift+Enter)</text>
+</g>
+<rect x="1134" y="3924" width="58" height="28" rx="10" fill="#2a3038" />
+<text x="1163.0" y="3943" font-size="13.5" fill="#e8eaed" font-weight="400" text-anchor="middle" >Study</text>
+<circle cx="1224" cy="3938" r="24" fill="#2a3038"/>
+<g transform="translate(1214.0 3928.0) scale(0.83)" fill="none" stroke="#e8eaed" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="4.5" y="4.5" width="15" height="15" rx="2"/><path d="M8.5 15.5l7-7"/><path d="M10 8.5h5.5V14"/></g>
+<rect x="1256" y="3914" width="132" height="48" rx="24" fill="#2a3038" />
+<rect x="1260" y="3918" width="40" height="40" rx="20" fill="#1f3043" />
+<g transform="translate(1270.0 3928.0) scale(0.83)" fill="none" stroke="#e8eaed" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="4.5" width="17" height="15" rx="2"/><path d="M7.5 9h9M7.5 12h9M7.5 15h5"/></g>
+<g transform="translate(1312.0 3928.0) scale(0.83)" fill="none" stroke="#e8eaed" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="4.5" width="17" height="15" rx="2"/><path d="M12 4.5v15"/><path d="M6.5 9h3M6.5 12h3M6.5 15h2"/><rect x="14.5" y="8" width="3" height="8" rx=".5"/></g>
+<g transform="translate(1354.0 3928.0) scale(0.83)" fill="none" stroke="#e8eaed" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6.5 3.5h7.5l4 4v13h-11.5z"/><path d="M14 3.5v4h4"/><path d="M9.5 12h5M9.5 15.5h5"/></g>
+<circle cx="1420" cy="3938" r="24" fill="#2a3038"/>
+<g transform="translate(1410.0 3928.0) scale(0.83)" fill="none" stroke="#e8eaed" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="5.5" r="1.1" fill="#e8eaed"/><circle cx="12" cy="12" r="1.1" fill="#e8eaed"/><circle cx="12" cy="18.5" r="1.1" fill="#e8eaed"/></g>
+<rect x="1452" y="3914" width="96" height="48" rx="24" fill="#2a3038" />
+<g transform="translate(1468.0 3928.0) scale(0.83)" fill="none" stroke="#e8eaed" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M15.5 4.5l4 4L9 19H5v-4z"/><path d="m13.5 6.5 4 4"/></g>
+<text x="1493" y="3943" font-size="14.5" fill="#e8eaed" font-weight="500" text-anchor="start" >Edit</text>
+<text x="40" y="4006" font-size="14" fill="#e8eaed" font-weight="500" text-anchor="start" >Reading, 1120 px</text>
+<text x="1160" y="4006" font-size="14" fill="#bac1cb" font-weight="400" text-anchor="end" >The search box is narrower</text>
+<rect x="39.5" y="4013.5" width="1121" height="77" rx="12" fill="#131618" stroke="#39414d" stroke-width="1" />
+<text x="140" y="4062" font-size="28" fill="#e8eaed" font-weight="600" text-anchor="start" >General Notes</text>
+<rect x="132" y="4073" width="198" height="2" rx="0" fill="#e8eaed" />
+<rect x="330" y="4036" width="106" height="32" rx="16" fill="#2a3038" />
+<text x="383.0" y="4057" font-size="14" fill="#bac1cb" font-weight="400" text-anchor="middle" >~25 min read</text>
+<rect x="444.5" y="4028.5" width="257" height="47" rx="24" fill="none" stroke="#39414d" stroke-width="1" />
+<g transform="translate(454.0 4044.0) scale(0.67)" fill="none" stroke="#e8eaed" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="6.5"/><path d="m20 20-4.4-4.4"/></g>
+<clipPath id="c28"><rect x="444" y="4028" width="244" height="48" rx="0"/></clipPath><g clip-path="url(#c28)">
+<text x="482" y="4057" font-size="14" fill="#7d8590" font-weight="400" text-anchor="start" >Find block or keyword</text>
+</g>
+<rect x="718" y="4038" width="58" height="28" rx="10" fill="#2a3038" />
+<text x="747.0" y="4057" font-size="13.5" fill="#e8eaed" font-weight="400" text-anchor="middle" >Study</text>
+<circle cx="808" cy="4052" r="24" fill="#2a3038"/>
+<g transform="translate(798.0 4042.0) scale(0.83)" fill="none" stroke="#e8eaed" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="4.5" y="4.5" width="15" height="15" rx="2"/><path d="M8.5 15.5l7-7"/><path d="M10 8.5h5.5V14"/></g>
+<rect x="840" y="4028" width="132" height="48" rx="24" fill="#2a3038" />
+<rect x="844" y="4032" width="40" height="40" rx="20" fill="#1f3043" />
+<g transform="translate(854.0 4042.0) scale(0.83)" fill="none" stroke="#e8eaed" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="4.5" width="17" height="15" rx="2"/><path d="M7.5 9h9M7.5 12h9M7.5 15h5"/></g>
+<g transform="translate(896.0 4042.0) scale(0.83)" fill="none" stroke="#e8eaed" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="4.5" width="17" height="15" rx="2"/><path d="M12 4.5v15"/><path d="M6.5 9h3M6.5 12h3M6.5 15h2"/><rect x="14.5" y="8" width="3" height="8" rx=".5"/></g>
+<g transform="translate(938.0 4042.0) scale(0.83)" fill="none" stroke="#e8eaed" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6.5 3.5h7.5l4 4v13h-11.5z"/><path d="M14 3.5v4h4"/><path d="M9.5 12h5M9.5 15.5h5"/></g>
+<circle cx="1004" cy="4052" r="24" fill="#2a3038"/>
+<g transform="translate(994.0 4042.0) scale(0.83)" fill="none" stroke="#e8eaed" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="5.5" r="1.1" fill="#e8eaed"/><circle cx="12" cy="12" r="1.1" fill="#e8eaed"/><circle cx="12" cy="18.5" r="1.1" fill="#e8eaed"/></g>
+<rect x="1036" y="4028" width="96" height="48" rx="24" fill="#2a3038" />
+<g transform="translate(1052.0 4042.0) scale(0.83)" fill="none" stroke="#e8eaed" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M15.5 4.5l4 4L9 19H5v-4z"/><path d="m13.5 6.5 4 4"/></g>
+<text x="1077" y="4057" font-size="14.5" fill="#e8eaed" font-weight="500" text-anchor="start" >Edit</text>
+<text x="40" y="4120" font-size="14" fill="#e8eaed" font-weight="500" text-anchor="start" >Reading, 1000 px</text>
+<text x="1040" y="4120" font-size="14" fill="#bac1cb" font-weight="400" text-anchor="end" >The reading time is gone</text>
+<rect x="39.5" y="4127.5" width="1001" height="77" rx="12" fill="#131618" stroke="#39414d" stroke-width="1" />
+<text x="140" y="4176" font-size="28" fill="#e8eaed" font-weight="600" text-anchor="start" >General Notes</text>
+<rect x="132" y="4187" width="198" height="2" rx="0" fill="#e8eaed" />
+<rect x="338.5" y="4142.5" width="251" height="47" rx="24" fill="none" stroke="#39414d" stroke-width="1" />
+<g transform="translate(348.0 4158.0) scale(0.67)" fill="none" stroke="#e8eaed" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="6.5"/><path d="m20 20-4.4-4.4"/></g>
+<clipPath id="c29"><rect x="338" y="4142" width="238" height="48" rx="0"/></clipPath><g clip-path="url(#c29)">
+<text x="376" y="4171" font-size="14" fill="#7d8590" font-weight="400" text-anchor="start" >Find block or keyword</text>
+</g>
+<rect x="598" y="4152" width="58" height="28" rx="10" fill="#2a3038" />
+<text x="627.0" y="4171" font-size="13.5" fill="#e8eaed" font-weight="400" text-anchor="middle" >Study</text>
+<circle cx="688" cy="4166" r="24" fill="#2a3038"/>
+<g transform="translate(678.0 4156.0) scale(0.83)" fill="none" stroke="#e8eaed" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="4.5" y="4.5" width="15" height="15" rx="2"/><path d="M8.5 15.5l7-7"/><path d="M10 8.5h5.5V14"/></g>
+<rect x="720" y="4142" width="132" height="48" rx="24" fill="#2a3038" />
+<rect x="724" y="4146" width="40" height="40" rx="20" fill="#1f3043" />
+<g transform="translate(734.0 4156.0) scale(0.83)" fill="none" stroke="#e8eaed" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="4.5" width="17" height="15" rx="2"/><path d="M7.5 9h9M7.5 12h9M7.5 15h5"/></g>
+<g transform="translate(776.0 4156.0) scale(0.83)" fill="none" stroke="#e8eaed" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="4.5" width="17" height="15" rx="2"/><path d="M12 4.5v15"/><path d="M6.5 9h3M6.5 12h3M6.5 15h2"/><rect x="14.5" y="8" width="3" height="8" rx=".5"/></g>
+<g transform="translate(818.0 4156.0) scale(0.83)" fill="none" stroke="#e8eaed" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6.5 3.5h7.5l4 4v13h-11.5z"/><path d="M14 3.5v4h4"/><path d="M9.5 12h5M9.5 15.5h5"/></g>
+<circle cx="884" cy="4166" r="24" fill="#2a3038"/>
+<g transform="translate(874.0 4156.0) scale(0.83)" fill="none" stroke="#e8eaed" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="5.5" r="1.1" fill="#e8eaed"/><circle cx="12" cy="12" r="1.1" fill="#e8eaed"/><circle cx="12" cy="18.5" r="1.1" fill="#e8eaed"/></g>
+<rect x="916" y="4142" width="96" height="48" rx="24" fill="#2a3038" />
+<g transform="translate(932.0 4156.0) scale(0.83)" fill="none" stroke="#e8eaed" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M15.5 4.5l4 4L9 19H5v-4z"/><path d="m13.5 6.5 4 4"/></g>
+<text x="957" y="4171" font-size="14.5" fill="#e8eaed" font-weight="500" text-anchor="start" >Edit</text>
+<text x="40" y="4234" font-size="14" fill="#e8eaed" font-weight="500" text-anchor="start" >Studying, 1536 px</text>
+<text x="1576" y="4234" font-size="14" fill="#bac1cb" font-weight="400" text-anchor="end" >Reset, Reveal all and the count open to the left of Study, so nothing to the right moves</text>
+<rect x="39.5" y="4241.5" width="1537" height="77" rx="12" fill="#131618" stroke="#39414d" stroke-width="1" />
+<text x="140" y="4290" font-size="28" fill="#e8eaed" font-weight="600" text-anchor="start" >General Notes</text>
+<rect x="132" y="4301" width="198" height="2" rx="0" fill="#e8eaed" />
+<rect x="330" y="4264" width="106" height="32" rx="16" fill="#2a3038" />
+<text x="383.0" y="4285" font-size="14" fill="#bac1cb" font-weight="400" text-anchor="middle" >~25 min read</text>
+<rect x="444.5" y="4256.5" width="437" height="47" rx="24" fill="none" stroke="#39414d" stroke-width="1" />
+<g transform="translate(454.0 4272.0) scale(0.67)" fill="none" stroke="#e8eaed" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="6.5"/><path d="m20 20-4.4-4.4"/></g>
+<clipPath id="c30"><rect x="444" y="4256" width="424" height="48" rx="0"/></clipPath><g clip-path="url(#c30)">
+<text x="482" y="4285" font-size="14" fill="#7d8590" font-weight="400" text-anchor="start" >Find block or keyword (Enter / Shift+Enter)</text>
+</g>
+<text x="936.5" y="4285" font-size="13" fill="#bac1cb" font-weight="400" text-anchor="middle" >7 / 10 correct</text>
+<rect x="983" y="4266" width="57" height="28" rx="10" fill="#2a3038" />
+<text x="1011.5" y="4285" font-size="13.5" fill="#e8eaed" font-weight="400" text-anchor="middle" >Reset</text>
+<rect x="1048" y="4266" width="78" height="28" rx="10" fill="#2a3038" />
+<text x="1087.0" y="4285" font-size="13.5" fill="#e8eaed" font-weight="400" text-anchor="middle" >Reveal all</text>
+<rect x="1134" y="4266" width="58" height="28" rx="10" fill="#a8c7fa" />
+<text x="1163.0" y="4285" font-size="13.5" fill="#102642" font-weight="400" text-anchor="middle" >Study</text>
+<circle cx="1224" cy="4280" r="24" fill="#2a3038"/>
+<g transform="translate(1214.0 4270.0) scale(0.83)" fill="none" stroke="#e8eaed" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="4.5" y="4.5" width="15" height="15" rx="2"/><path d="M8.5 15.5l7-7"/><path d="M10 8.5h5.5V14"/></g>
+<rect x="1256" y="4256" width="132" height="48" rx="24" fill="#2a3038" />
+<rect x="1260" y="4260" width="40" height="40" rx="20" fill="#1f3043" />
+<g transform="translate(1270.0 4270.0) scale(0.83)" fill="none" stroke="#e8eaed" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="4.5" width="17" height="15" rx="2"/><path d="M7.5 9h9M7.5 12h9M7.5 15h5"/></g>
+<g transform="translate(1312.0 4270.0) scale(0.83)" fill="none" stroke="#e8eaed" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="4.5" width="17" height="15" rx="2"/><path d="M12 4.5v15"/><path d="M6.5 9h3M6.5 12h3M6.5 15h2"/><rect x="14.5" y="8" width="3" height="8" rx=".5"/></g>
+<g transform="translate(1354.0 4270.0) scale(0.83)" fill="none" stroke="#e8eaed" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6.5 3.5h7.5l4 4v13h-11.5z"/><path d="M14 3.5v4h4"/><path d="M9.5 12h5M9.5 15.5h5"/></g>
+<circle cx="1420" cy="4280" r="24" fill="#2a3038"/>
+<g transform="translate(1410.0 4270.0) scale(0.83)" fill="none" stroke="#e8eaed" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="5.5" r="1.1" fill="#e8eaed"/><circle cx="12" cy="12" r="1.1" fill="#e8eaed"/><circle cx="12" cy="18.5" r="1.1" fill="#e8eaed"/></g>
+<rect x="1452" y="4256" width="96" height="48" rx="24" fill="#2a3038" />
+<g transform="translate(1468.0 4270.0) scale(0.83)" fill="none" stroke="#e8eaed" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M15.5 4.5l4 4L9 19H5v-4z"/><path d="m13.5 6.5 4 4"/></g>
+<text x="1493" y="4285" font-size="14.5" fill="#e8eaed" font-weight="500" text-anchor="start" >Edit</text>
+<text x="40" y="4348" font-size="14" fill="#e8eaed" font-weight="500" text-anchor="start" >Studying, 960 px</text>
+<text x="1000" y="4348" font-size="14" fill="#bac1cb" font-weight="400" text-anchor="end" >Reset, Reveal all and Focus mode are in ⋮</text>
+<rect x="39.5" y="4355.5" width="961" height="77" rx="12" fill="#131618" stroke="#39414d" stroke-width="1" />
+<text x="140" y="4404" font-size="28" fill="#e8eaed" font-weight="600" text-anchor="start" >General Notes</text>
+<rect x="132" y="4415" width="198" height="2" rx="0" fill="#e8eaed" />
+<rect x="338.5" y="4370.5" width="217" height="47" rx="24" fill="none" stroke="#39414d" stroke-width="1" />
+<g transform="translate(348.0 4386.0) scale(0.67)" fill="none" stroke="#e8eaed" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="6.5"/><path d="m20 20-4.4-4.4"/></g>
+<clipPath id="c31"><rect x="338" y="4370" width="204" height="48" rx="0"/></clipPath><g clip-path="url(#c31)">
+<text x="376" y="4399" font-size="14" fill="#7d8590" font-weight="400" text-anchor="start" >Find block or keyword</text>
+</g>
+<text x="585.0" y="4399" font-size="13" fill="#bac1cb" font-weight="400" text-anchor="middle" >7 / 10</text>
+<rect x="614" y="4380" width="58" height="28" rx="10" fill="#a8c7fa" />
+<text x="643.0" y="4399" font-size="13.5" fill="#102642" font-weight="400" text-anchor="middle" >Study</text>
+<rect x="680" y="4370" width="132" height="48" rx="24" fill="#2a3038" />
+<rect x="684" y="4374" width="40" height="40" rx="20" fill="#1f3043" />
+<g transform="translate(694.0 4384.0) scale(0.83)" fill="none" stroke="#e8eaed" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="4.5" width="17" height="15" rx="2"/><path d="M7.5 9h9M7.5 12h9M7.5 15h5"/></g>
+<g transform="translate(736.0 4384.0) scale(0.83)" fill="none" stroke="#e8eaed" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="4.5" width="17" height="15" rx="2"/><path d="M12 4.5v15"/><path d="M6.5 9h3M6.5 12h3M6.5 15h2"/><rect x="14.5" y="8" width="3" height="8" rx=".5"/></g>
+<g transform="translate(778.0 4384.0) scale(0.83)" fill="none" stroke="#e8eaed" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6.5 3.5h7.5l4 4v13h-11.5z"/><path d="M14 3.5v4h4"/><path d="M9.5 12h5M9.5 15.5h5"/></g>
+<circle cx="844" cy="4394" r="24" fill="#1f3043"/>
+<g transform="translate(834.0 4384.0) scale(0.83)" fill="none" stroke="#a8c7fa" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="5.5" r="1.1" fill="#a8c7fa"/><circle cx="12" cy="12" r="1.1" fill="#a8c7fa"/><circle cx="12" cy="18.5" r="1.1" fill="#a8c7fa"/></g>
+<rect x="876" y="4370" width="96" height="48" rx="24" fill="#2a3038" />
+<g transform="translate(892.0 4384.0) scale(0.83)" fill="none" stroke="#e8eaed" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M15.5 4.5l4 4L9 19H5v-4z"/><path d="m13.5 6.5 4 4"/></g>
+<text x="917" y="4399" font-size="14.5" fill="#e8eaed" font-weight="500" text-anchor="start" >Edit</text>
+<text x="40" y="4462" font-size="14" fill="#e8eaed" font-weight="500" text-anchor="start" >PDF only, 960 px</text>
+<text x="1000" y="4462" font-size="14" fill="#bac1cb" font-weight="400" text-anchor="end" >What needs the note is greyed, as today, also in ⋮</text>
+<rect x="39.5" y="4469.5" width="961" height="77" rx="12" fill="#131618" stroke="#39414d" stroke-width="1" />
+<text x="140" y="4518" font-size="28" fill="#e8eaed" font-weight="600" text-anchor="start" >General Notes</text>
+<rect x="132" y="4529" width="198" height="2" rx="0" fill="#e8eaed" />
+<rect x="338.5" y="4484.5" width="267" height="47" rx="24" fill="none" stroke="#39414d" stroke-width="1" />
+<g transform="translate(348.0 4500.0) scale(0.67)" fill="none" stroke="#7d8590" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="6.5"/><path d="m20 20-4.4-4.4"/></g>
+<clipPath id="c32"><rect x="338" y="4484" width="254" height="48" rx="0"/></clipPath><g clip-path="url(#c32)">
+<text x="376" y="4513" font-size="14" fill="#4d5661" font-weight="400" text-anchor="start" >Find block or keyword</text>
+</g>
+<rect x="614" y="4494" width="58" height="28" rx="10" fill="#2a3038" />
+<text x="643.0" y="4513" font-size="13.5" fill="#7d8590" font-weight="400" text-anchor="middle" >Study</text>
+<rect x="680" y="4484" width="132" height="48" rx="24" fill="#2a3038" />
+<rect x="768" y="4488" width="40" height="40" rx="20" fill="#1f3043" />
+<g transform="translate(694.0 4498.0) scale(0.83)" fill="none" stroke="#e8eaed" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="4.5" width="17" height="15" rx="2"/><path d="M7.5 9h9M7.5 12h9M7.5 15h5"/></g>
+<g transform="translate(736.0 4498.0) scale(0.83)" fill="none" stroke="#e8eaed" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="4.5" width="17" height="15" rx="2"/><path d="M12 4.5v15"/><path d="M6.5 9h3M6.5 12h3M6.5 15h2"/><rect x="14.5" y="8" width="3" height="8" rx=".5"/></g>
+<g transform="translate(778.0 4498.0) scale(0.83)" fill="none" stroke="#e8eaed" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6.5 3.5h7.5l4 4v13h-11.5z"/><path d="M14 3.5v4h4"/><path d="M9.5 12h5M9.5 15.5h5"/></g>
+<circle cx="844" cy="4508" r="24" fill="#2a3038"/>
+<g transform="translate(834.0 4498.0) scale(0.83)" fill="none" stroke="#e8eaed" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="5.5" r="1.1" fill="#e8eaed"/><circle cx="12" cy="12" r="1.1" fill="#e8eaed"/><circle cx="12" cy="18.5" r="1.1" fill="#e8eaed"/></g>
+<rect x="876" y="4484" width="96" height="48" rx="24" fill="#1e2328" />
+<g transform="translate(892.0 4498.0) scale(0.83)" fill="none" stroke="#7d8590" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M15.5 4.5l4 4L9 19H5v-4z"/><path d="m13.5 6.5 4 4"/></g>
+<text x="917" y="4513" font-size="14.5" fill="#7d8590" font-weight="500" text-anchor="start" >Edit</text>
+<text x="40" y="4576" font-size="14" fill="#e8eaed" font-weight="500" text-anchor="start" >A long name, 960 px</text>
+<text x="1000" y="4576" font-size="14" fill="#bac1cb" font-weight="400" text-anchor="end" >The name shortens; its tooltip has all of it</text>
+<rect x="39.5" y="4583.5" width="961" height="77" rx="12" fill="#131618" stroke="#39414d" stroke-width="1" />
+<text x="140" y="4632" font-size="28" fill="#e8eaed" font-weight="600" text-anchor="start" >Computer Organ…</text>
+<rect x="132" y="4643" width="250" height="2" rx="0" fill="#e8eaed" />
+<rect x="390.5" y="4598.5" width="215" height="47" rx="24" fill="none" stroke="#39414d" stroke-width="1" />
+<g transform="translate(400.0 4614.0) scale(0.67)" fill="none" stroke="#e8eaed" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="6.5"/><path d="m20 20-4.4-4.4"/></g>
+<clipPath id="c33"><rect x="390" y="4598" width="202" height="48" rx="0"/></clipPath><g clip-path="url(#c33)">
+<text x="428" y="4627" font-size="14" fill="#7d8590" font-weight="400" text-anchor="start" >Find block or keyword</text>
+</g>
+<rect x="614" y="4608" width="58" height="28" rx="10" fill="#2a3038" />
+<text x="643.0" y="4627" font-size="13.5" fill="#e8eaed" font-weight="400" text-anchor="middle" >Study</text>
+<rect x="680" y="4598" width="132" height="48" rx="24" fill="#2a3038" />
+<rect x="684" y="4602" width="40" height="40" rx="20" fill="#1f3043" />
+<g transform="translate(694.0 4612.0) scale(0.83)" fill="none" stroke="#e8eaed" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="4.5" width="17" height="15" rx="2"/><path d="M7.5 9h9M7.5 12h9M7.5 15h5"/></g>
+<g transform="translate(736.0 4612.0) scale(0.83)" fill="none" stroke="#e8eaed" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="4.5" width="17" height="15" rx="2"/><path d="M12 4.5v15"/><path d="M6.5 9h3M6.5 12h3M6.5 15h2"/><rect x="14.5" y="8" width="3" height="8" rx=".5"/></g>
+<g transform="translate(778.0 4612.0) scale(0.83)" fill="none" stroke="#e8eaed" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6.5 3.5h7.5l4 4v13h-11.5z"/><path d="M14 3.5v4h4"/><path d="M9.5 12h5M9.5 15.5h5"/></g>
+<circle cx="844" cy="4622" r="24" fill="#2a3038"/>
+<g transform="translate(834.0 4612.0) scale(0.83)" fill="none" stroke="#e8eaed" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="5.5" r="1.1" fill="#e8eaed"/><circle cx="12" cy="12" r="1.1" fill="#e8eaed"/><circle cx="12" cy="18.5" r="1.1" fill="#e8eaed"/></g>
+<rect x="876" y="4598" width="96" height="48" rx="24" fill="#2a3038" />
+<g transform="translate(892.0 4612.0) scale(0.83)" fill="none" stroke="#e8eaed" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M15.5 4.5l4 4L9 19H5v-4z"/><path d="m13.5 6.5 4 4"/></g>
+<text x="917" y="4627" font-size="14.5" fill="#e8eaed" font-weight="500" text-anchor="start" >Edit</text>
+<text x="40" y="4690" font-size="14" fill="#e8eaed" font-weight="500" text-anchor="start" >Getting started, 960 px</text>
+<text x="1000" y="4690" font-size="14" fill="#bac1cb" font-weight="400" text-anchor="end" >No PDF, so no view buttons; ✕ goes back</text>
+<rect x="39.5" y="4697.5" width="961" height="77" rx="12" fill="#131618" stroke="#39414d" stroke-width="1" />
+<text x="140" y="4746" font-size="28" fill="#e8eaed" font-weight="600" text-anchor="start" >Getting started</text>
+<rect x="132" y="4757" width="206" height="2" rx="0" fill="#e8eaed" />
+<rect x="346.5" y="4712.5" width="287" height="47" rx="24" fill="none" stroke="#39414d" stroke-width="1" />
+<g transform="translate(356.0 4728.0) scale(0.67)" fill="none" stroke="#e8eaed" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="6.5"/><path d="m20 20-4.4-4.4"/></g>
+<clipPath id="c34"><rect x="346" y="4712" width="274" height="48" rx="0"/></clipPath><g clip-path="url(#c34)">
+<text x="384" y="4741" font-size="14" fill="#7d8590" font-weight="400" text-anchor="start" >Find block or keyword</text>
+</g>
+<rect x="642" y="4722" width="58" height="28" rx="10" fill="#2a3038" />
+<text x="671.0" y="4741" font-size="13.5" fill="#e8eaed" font-weight="400" text-anchor="middle" >Study</text>
+<circle cx="732" cy="4736" r="24" fill="#2a3038"/>
+<g transform="translate(722.0 4726.0) scale(0.83)" fill="none" stroke="#e8eaed" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="4.5" y="4.5" width="15" height="15" rx="2"/><path d="M8.5 15.5l7-7"/><path d="M10 8.5h5.5V14"/></g>
+<circle cx="788" cy="4736" r="24" fill="#2a3038"/>
+<g transform="translate(778.0 4726.0) scale(0.83)" fill="none" stroke="#e8eaed" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="5.5" r="1.1" fill="#e8eaed"/><circle cx="12" cy="12" r="1.1" fill="#e8eaed"/><circle cx="12" cy="18.5" r="1.1" fill="#e8eaed"/></g>
+<rect x="820" y="4712" width="96" height="48" rx="24" fill="#2a3038" />
+<g transform="translate(836.0 4726.0) scale(0.83)" fill="none" stroke="#e8eaed" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M15.5 4.5l4 4L9 19H5v-4z"/><path d="m13.5 6.5 4 4"/></g>
+<text x="861" y="4741" font-size="14.5" fill="#e8eaed" font-weight="500" text-anchor="start" >Edit</text>
+<circle cx="948" cy="4736" r="24" fill="#2a3038"/>
+<g transform="translate(938.0 4726.0) scale(0.83)" fill="none" stroke="#e8eaed" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/></g>
+<text x="1050" y="4348" font-size="14" fill="#e8eaed" font-weight="500" text-anchor="start" >⋮ while studying, at 960 px</text>
+<rect x="1053" y="4366" width="270" height="237" rx="14" fill="#000" opacity=".35"/>
+<rect x="1050.5" y="4360.5" width="269" height="236" rx="14" fill="#1e2328" stroke="#39414d" stroke-width="1" />
+<g transform="translate(1065.5 4374.0) scale(0.71)" fill="none" stroke="#e8eaed" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9.9 5.8A9 9 0 0 1 12 5.5c6 0 9.5 6.5 9.5 6.5a16 16 0 0 1-2.4 3.2"/><path d="M6.6 7.1C3.9 8.8 2.5 12 2.5 12S6 18.5 12 18.5a9 9 0 0 0 4.6-1.3"/><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2"/><path d="m3.5 3.5 17 17"/></g>
+<text x="1094" y="4387.5" font-size="14" fill="#e8eaed" font-weight="400" text-anchor="start" >Reset</text>
+<g transform="translate(1065.5 4407.0) scale(0.71)" fill="none" stroke="#e8eaed" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="3"/></g>
+<text x="1094" y="4420.5" font-size="14" fill="#e8eaed" font-weight="400" text-anchor="start" >Reveal all</text>
+<rect x="1064" y="4436" width="242" height="1" rx="0" fill="#39414d" />
+<g transform="translate(1065.5 4449.0) scale(0.71)" fill="none" stroke="#e8eaed" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="4.5" y="4.5" width="15" height="15" rx="2"/><path d="M8.5 15.5l7-7"/><path d="M10 8.5h5.5V14"/></g>
+<text x="1094" y="4462.5" font-size="14" fill="#e8eaed" font-weight="400" text-anchor="start" >Focus mode</text>
+<text x="1304" y="4462.5" font-size="13" fill="#bac1cb" font-weight="400" text-anchor="end" >Alt+Right</text>
+<rect x="1064" y="4478" width="242" height="1" rx="0" fill="#39414d" />
+<g transform="translate(1065.5 4491.0) scale(0.71)" fill="none" stroke="#e8eaed" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m7.5 4 4.5 4.5L16.5 4"/><path d="m7.5 20 4.5-4.5 4.5 4.5"/><path d="M5 12h14"/></g>
+<text x="1094" y="4504.5" font-size="14" fill="#e8eaed" font-weight="400" text-anchor="start" >Collapse all</text>
+<text x="1304" y="4504.5" font-size="13" fill="#bac1cb" font-weight="400" text-anchor="end" >Ctrl+Shift+[</text>
+<g transform="translate(1065.5 4524.0) scale(0.71)" fill="none" stroke="#e8eaed" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m7.5 8.5 4.5-4.5 4.5 4.5"/><path d="m7.5 15.5 4.5 4.5 4.5-4.5"/><path d="M5 12h14"/></g>
+<text x="1094" y="4537.5" font-size="14" fill="#e8eaed" font-weight="400" text-anchor="start" >Expand all</text>
+<text x="1304" y="4537.5" font-size="13" fill="#bac1cb" font-weight="400" text-anchor="end" >Ctrl+Shift+]</text>
+<rect x="1064" y="4553" width="242" height="1" rx="0" fill="#39414d" />
+<g transform="translate(1065.5 4566.0) scale(0.71)" fill="none" stroke="#e8eaed" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 12a7.5 7.5 0 1 0 2.2-5.3"/><path d="M4.5 4.5V8H8"/><path d="M12 8v4.2l2.8 1.8"/></g>
+<text x="1094" y="4579.5" font-size="14" fill="#e8eaed" font-weight="400" text-anchor="start" >Version history</text>
+<text x="1050" y="4627" font-size="14" fill="#bac1cb" font-weight="400" text-anchor="start" >⋮ starts with what left the header, then its own three.</text>
+<text x="1050" y="4649" font-size="14" fill="#bac1cb" font-weight="400" text-anchor="start" >Choosing anything, or Esc, puts the focus back on the note.</text>
+<text x="1050" y="4671" font-size="14" fill="#bac1cb" font-weight="400" text-anchor="start" >Every key works whether or not its button shows.</text>
+<text x="40" y="4838" font-size="22" fill="#e8eaed" font-weight="600" text-anchor="start" >6. Decided on 2026-12-24</text>
+<rect x="40" y="4858" width="1536" height="160" rx="14" fill="#1e2328" stroke="#39414d" stroke-width="1" />
+<text x="62" y="4892" font-size="15" fill="#e8eaed" font-weight="600" text-anchor="start" >1.  “Saved”</text>
+<text x="280" y="4892" font-size="15" fill="#bac1cb" font-weight="400" text-anchor="start" >In the button, not beside it.</text>
+<text x="62" y="4926" font-size="15" fill="#e8eaed" font-weight="600" text-anchor="start" >2.  ▲ ▼ and the count</text>
+<text x="280" y="4926" font-size="15" fill="#bac1cb" font-weight="400" text-anchor="start" >Inside the search box, only while there is a search.</text>
+<text x="62" y="4960" font-size="15" fill="#e8eaed" font-weight="600" text-anchor="start" >3.  Focus mode</text>
+<text x="280" y="4960" font-size="15" fill="#bac1cb" font-weight="400" text-anchor="start" >In the header when there is room, else in ⋮.</text>
+<text x="62" y="4994" font-size="15" fill="#e8eaed" font-weight="600" text-anchor="start" >4.  “+” in the sidebar</text>
+<text x="280" y="4994" font-size="15" fill="#bac1cb" font-weight="400" text-anchor="start" >The rounded square, 36 px, in the solid blue of today’s header button.</text>
+</svg>

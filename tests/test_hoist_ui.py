@@ -250,9 +250,12 @@ def test_search_stays_in_the_branch_and_says_what_is_outside(setup: Setup) -> No
     reader.hoist(ids[LOCATION])
     reader.search.setText("memory")
     assert all(m.node_id != ids[HEADING] for m in reader.note_view.matches)
-    assert "more outside this section" in reader.match_count.text()
-    reader.hoist(None)
+    outside = reader.hoist_bar.outside_label
+    assert outside.isVisible() and "outside" in outside.text()
+    assert "more outside this section" in outside.toolTip()
     assert "outside" not in reader.match_count.text()
+    reader.hoist(None)
+    assert not outside.isVisible()
 
 
 # Editing

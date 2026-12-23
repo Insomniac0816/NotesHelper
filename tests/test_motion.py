@@ -596,7 +596,8 @@ def test_toolbars_filter_and_appearance_have_animated_icons(
     for button in (
         reader.edit_button,
         reader.hoist_button,
-        reader.collapse_all_button,
+        reader.more_button,
+        reader.add_button,
         reader.toolbar.undo_button,
         reader.toolbar.delete_button,
         home.sort_button,

@@ -213,6 +213,11 @@ def count_text(correct: int, total: int) -> str:
     return f"{correct} / {total} correct"
 
 
+def short_count_text(correct: int, total: int) -> str:
+    """``count_text`` when the header is narrow: "7 / 10"."""
+    return f"{correct} / {total}"
+
+
 # What study mode draws
 
 

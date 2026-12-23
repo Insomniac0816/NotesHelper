@@ -13,6 +13,7 @@ from notes_helper.core.search import (
     match_before,
     normalise_query,
     reading_order,
+    short_count_text,
     step,
 )
 
@@ -132,3 +133,9 @@ def test_count_text() -> None:
     assert count_text(1, None) == "1 match"
     assert count_text(1200, None) == "1,200 matches"
     assert count_text(12, 2) == "3 of 12"
+
+
+def test_short_count_text() -> None:
+    assert short_count_text(0, None) == "0"
+    assert short_count_text(1200, None) == "1,200"
+    assert short_count_text(12, 2) == "3/12"

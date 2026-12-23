@@ -60,7 +60,7 @@ from notes_helper.ui.library.notebooks_screen import NotebooksScreen
 from notes_helper.ui.main_window import MainWindow
 from notes_helper.ui.overlay import PopupOverlay, popup_open
 from notes_helper.ui.reader.drop_zone import PdfDropZone
-from notes_helper.ui.reader.reader_screen import ReaderScreen
+from notes_helper.ui.reader.reader_screen import HOIST_TIP, ReaderScreen
 from notes_helper.ui.settings import store
 from notes_helper.ui.settings.controls import KeyCaps
 from notes_helper.ui.settings.store import AppSettings
@@ -434,7 +434,7 @@ def test_tooltips_name_the_keys_of_the_table(app: App) -> None:
         reader.undo_button: f"Undo ({tip_keys('undo')})",
         reader.previous_button: f"Previous match ({tip_keys('previous_match')})",
         reader.next_button: f"Next match ({tip_keys('next_match')})",
-        reader.collapse_all_button: f"Collapse all ({tip_keys('collapse_all')})",
+        reader.hoist_button: f"{HOIST_TIP} ({tip_keys('hoist')})",
     }
     for button, tip in expected.items():
         assert button.toolTip() == tip

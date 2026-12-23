@@ -739,8 +739,58 @@ QLabel#matchCount {
 QToolButton[role="iconRound"]:disabled {
     background-color: $surface;
 }
-QToolButton[role="iconRound"][active="true"] {
-    border: 2px solid $accent;
+QWidget#readerHeader, QWidget#searchTail {
+    background-color: transparent;
+}
+QLabel#searchCount, QLabel#studyCount {
+    background-color: transparent;
+    font-size: 14px;
+}
+QToolButton[role="searchStep"] {
+    background-color: $surface_raised;
+    border: none;
+    border-radius: 13px;
+}
+QToolButton[role="searchStep"]:hover, QToolButton[role="searchStep"]:focus {
+    background-color: $accent_soft;
+}
+QToolButton[role="searchStep"]:disabled {
+    background-color: transparent;
+}
+QToolButton[role="headerEdit"] {
+    background-color: $surface_raised;
+    color: $text;
+    border: none;
+    border-radius: 24px;
+    padding: 0 10px 0 14px;
+    font-size: 14px;
+    font-weight: 600;
+}
+QToolButton[role="headerEdit"][compact="true"] {
+    padding: 0;
+}
+QToolButton[role="headerEdit"]:hover, QToolButton[role="headerEdit"]:focus {
+    background-color: $accent_soft;
+}
+QToolButton[role="headerEdit"][saved="true"] {
+    color: $accent;
+}
+QToolButton[role="headerEdit"][active="true"] {
+    background-color: $accent;
+    color: $on_accent;
+}
+QToolButton[role="headerEdit"][active="true"]:hover,
+QToolButton[role="headerEdit"][active="true"]:focus {
+    border: 2px solid $text;
+    padding: 0 8px 0 12px;
+}
+QToolButton[role="headerEdit"][active="true"][compact="true"]:hover,
+QToolButton[role="headerEdit"][active="true"][compact="true"]:focus {
+    padding: 0;
+}
+QToolButton[role="headerEdit"]:disabled {
+    background-color: $surface;
+    color: $text_muted;
 }
 QToolButton[role="iconSmall"] {
     background-color: transparent;
@@ -914,15 +964,15 @@ QTextEdit#inlineEditor, QTextEdit#inlineEditor > QWidget#qt_scrollarea_viewport 
     background-color: transparent;
     border: none;
 }
-QToolButton[role="iconRoundPrimary"] {
+QToolButton[role="sidebarAdd"] {
     background-color: $accent;
     border: none;
-    border-radius: 24px;
+    border-radius: 8px;
 }
-QToolButton[role="iconRoundPrimary"]:hover, QToolButton[role="iconRoundPrimary"]:focus {
+QToolButton[role="sidebarAdd"]:hover, QToolButton[role="sidebarAdd"]:focus {
     border: 2px solid $text;
 }
-QToolButton[role="iconRoundPrimary"]::menu-indicator {
+QToolButton[role="sidebarAdd"]::menu-indicator {
     image: none;
     width: 0;
 }
@@ -1412,6 +1462,10 @@ QPushButton#hoistCrumb:hover, QPushButton#hoistCrumb:focus {
 QFrame#hoistBar QLabel {
     background-color: transparent;
     font-size: 14px;
+}
+QFrame#hoistBar QLabel#hoistOutside {
+    color: $text_muted;
+    font-size: 13px;
 }
 QLabel#hoistCurrent {
     font-weight: 600;

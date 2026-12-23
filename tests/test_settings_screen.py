@@ -815,7 +815,9 @@ def test_recording_new_keys_rebinds_the_shortcut_everywhere(app: App) -> None:
     bound = reader.findChild(QShortcut, "shortcut_collapse_all")
     assert isinstance(bound, QShortcut)
     assert bound.keys() == [QKeySequence("Ctrl+Alt+K")]  # the old keys no longer fold
-    assert shortcuts.tip_text("Ctrl+Alt+K") in reader.collapse_all_button.toolTip()
+    reader.open_header_menu()  # ⋮ names the keys
+    assert shortcuts.tip_text("Ctrl+Alt+K") in reader.collapse_all_action.text()
+    reader.more_menu.close()
 
 
 def test_a_recorded_save_is_what_typing_in_a_row_listens_for() -> None:
