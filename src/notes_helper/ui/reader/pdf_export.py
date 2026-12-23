@@ -7,8 +7,8 @@ page open a card; lines indent their children), and printed with ``QPdfWriter``.
 
 Kept: node types and indentation, text size and colour, bold, italic, code and formulas
 (6.4, 7.23), highlights (6.16), tables (6.9), pictures with their captions, the note font
-(6.11) and typed equations (7.24). Study mode's hidden highlights (6.17) are printed as
-plain highlights: a blank is never exported blank. Graphs (8.10) are drawn as lines.
+(6.11), typed equations (7.24) and callouts (8.13). Study mode's hidden highlights (6.17) are
+printed as plain highlights: a blank is never exported blank. Graphs (8.10) are drawn as lines.
 
 Colours are the Light version of the student's style, for paper (``paper_tokens``). The page
 size follows the system locale (Letter where inches are used, else A4), with 2 cm margins
@@ -69,6 +69,7 @@ from PySide6.QtGui import (
 )
 from PySide6.QtSvg import QSvgRenderer
 
+from notes_helper.core.callout import Callout, callout_of, tone
 from notes_helper.core.equation import render
 from notes_helper.core.graph import Graph
 from notes_helper.core.marks import Format, Marks, highlight_of, runs
@@ -78,8 +79,11 @@ from notes_helper.core.table import Table
 from notes_helper.core.theme_styles import AccentName, resolve
 from notes_helper.core.toolbar import size_scale
 from notes_helper.db.export import ExportResult, file_stem
+from notes_helper.ui.callouts import CALLOUT_ICONS, ICON_SIZE, paint_box
 from notes_helper.ui.graph.painter import GraphLook, note_size, paint_graph
+from notes_helper.ui.icons import svg
 from notes_helper.ui.reader.node_row import (
+    CALLOUT_SPACE,
     IMAGE_MAX_HEIGHT,
     INDENT_STEP,
     LEADING,
@@ -116,6 +120,8 @@ PAPER_PROPERTY: Final = int(QTextFormat.Property.UserProperty) + 133
 CARD_PROPERTY: Final = int(QTextFormat.Property.UserProperty) + 134  # on a card's frame
 GRAPH_PROPERTY: Final = int(QTextFormat.Property.UserProperty) + 135  # its source
 ROOM_PROPERTY: Final = int(QTextFormat.Property.UserProperty) + 136  # the width it has
+CALLOUT_PROPERTY: Final = int(QTextFormat.Property.UserProperty) + 137  # on a callout's frame
+CALLOUT_GAP: Final = 6.0  # above and below a callout inside a card
 PAGE_MARGIN: Final = 2 / 2.54 * SOURCE_DPI  # 2 cm, in px
 CARD_RADIUS: Final = 12.0
 LAYOUT_STEP: Final = 25  # blocks laid out per Qt call (``lay_out_in_steps``)
@@ -257,6 +263,8 @@ class _Builder:
     library_dir: Path
     document: QTextDocument = field(default_factory=QTextDocument)
     missing: list[str] = field(default_factory=list)
+    _in_callout: bool = False  # what is written now is inside a callout (task 8.13)
+    _inset: float = 0.0  # the width a callout inside a card takes for its own edges
     _fresh: bool = True  # the cursor's block is empty and unused: write into it
 
     def __post_init__(self) -> None:
@@ -281,23 +289,49 @@ class _Builder:
     def add(self, forest: Sequence[TreeNode]) -> None:
         for top in forest:
             self._node(top, None, None, 0)
-        if self._fresh:  # the empty block Qt keeps after a last card or table
-            last = QTextBlockFormat()
-            last.setLineHeight(0, QTextBlockFormat.LineHeightTypes.FixedHeight.value)
-            self.cursor.setBlockFormat(last)
-            tiny = QTextCharFormat()
-            tiny.setFontPointSize(1)
-            self.cursor.setBlockCharFormat(tiny)
+        self._shrink_last()
+
+    def _shrink_last(self) -> None:
+        """Take the height off the empty block Qt keeps after a last card or table."""
+        if not self._fresh:
+            return
+        last = QTextBlockFormat()
+        last.setLineHeight(0, QTextBlockFormat.LineHeightTypes.FixedHeight.value)
+        self.cursor.setBlockFormat(last)
+        tiny = QTextCharFormat()
+        tiny.setFontPointSize(1)
+        self.cursor.setBlockCharFormat(tiny)
+
+    def _callout(self, item: TreeNode, preset: Callout, card: QTextFrame | None, left: int) -> None:
+        """A callout with everything under it: a card of its own, or a box in ``card``."""
+        container = self.document.rootFrame() if card is None else card
+        line = item.node.type is NodeType.LINE
+        frame = self._open_card(preset, inside=card is not None, left=left)
+        self._in_callout = True
+        self._inset = left + 2 * (CARD_PADDING + CARD_BORDER) if card is not None else 0.0
+        self._row(item, RowKind.LINE if line else RowKind.BLOCK_TITLE, CALLOUT_SPACE)
+        # As the reader does: under a block's own title at its level, else a step in.
+        step = INDENT_STEP if line or card is not None else 0
+        for child in item.children:
+            self._node(child, item, frame, CALLOUT_SPACE + step)
+        self._shrink_last()
+        self._in_callout, self._inset = False, 0.0
+        self._close(container)
 
     def _node(
         self, item: TreeNode, parent: TreeNode | None, card: QTextFrame | None, indent: int
     ) -> None:
         kind = item.node.type
+        preset = None if self._in_callout else callout_of(item.node)
+        if preset is not None:
+            self._callout(item, preset, card, indent if card is not None else 0)
+            return
         if card is None and kind in (NodeType.BLOCK, NodeType.IMAGE):
             frame = self._open_card()
             self._row(item, RowKind.BLOCK_TITLE, 0)
             for child in item.children:
                 self._node(child, item, frame, 0)
+            self._shrink_last()
             self._close(self.document.rootFrame())
             return
         if card is not None:
@@ -322,14 +356,21 @@ class _Builder:
         for child in item.children:
             self._node(child, item, None, indent + step)
 
-    def _open_card(self) -> QTextFrame:
+    def _open_card(
+        self, preset: Callout | None = None, *, inside: bool = False, left: int = 0
+    ) -> QTextFrame:
+        """Start a card, or a callout's box: ``inside`` a card, from ``left``."""
         # No background or border here: Qt fills a frame's background as one box, across
-        # the gap between pages too. ``_paint_cards`` draws each page's part of the card.
+        # the gap between pages too. ``paint_boxes`` draws each page's part of the card.
         frame = QTextFrameFormat()
         frame.setProperty(CARD_PROPERTY, True)
+        if preset is not None:
+            frame.setProperty(CALLOUT_PROPERTY, preset.value)
+        frame.setLeftMargin(left)
         frame.setPadding(CARD_PADDING + CARD_BORDER)
-        frame.setTopMargin(CARD_GAP / 2)
-        frame.setBottomMargin(CARD_GAP / 2)
+        gap = CALLOUT_GAP if inside else CARD_GAP / 2
+        frame.setTopMargin(gap)
+        frame.setBottomMargin(gap)
         made = self.cursor.insertFrame(frame)
         self._fresh = True
         return made
@@ -386,7 +427,8 @@ class _Builder:
         look.setFontWeight(weight)
         colour = note_colour(tokens, node.style.colour)
         if colour is None:
-            if kind is RowKind.BLOCK_TITLE and node.type is not NodeType.IMAGE:
+            title = kind is RowKind.BLOCK_TITLE and node.type is not NodeType.IMAGE
+            if title and not self._in_callout:
                 colour = tokens.accent
             elif kind in (RowKind.CHIP, RowKind.IMAGE) or node.type is NodeType.IMAGE:
                 colour = tokens.text_muted
@@ -429,7 +471,7 @@ class _Builder:
         node = item.node
         _, _, top, bottom = ROW_LOOK[RowKind.IMAGE]
         base = self._base(item, RowKind.IMAGE)
-        room = self.look.content_width - indent - 2 * (CARD_PADDING + CARD_BORDER)
+        room = self.look.content_width - self._inset - indent - 2 * (CARD_PADDING + CARD_BORDER)
         if node.graph is not None:
             self._block(top, IMAGE_GAP if node.content else bottom, indent, spaced=False)
             graph = QTextCharFormat()
@@ -530,7 +572,7 @@ class _Builder:
 def _is_pill(item: TreeNode, parent: TreeNode | None) -> bool:
     """``NoteView._is_pill``: whether a line shows as a pill."""
     node = item.node
-    if node.type is not NodeType.LINE:
+    if node.type is not NodeType.LINE or callout_of(node) is not None:
         return False
     if node.style.pill is not None:
         return node.style.pill
@@ -551,7 +593,12 @@ def build_document(
 
 
 def _cards(document: QTextDocument) -> list[QTextFrame]:
-    return [f for f in document.rootFrame().childFrames() if f.format().property(CARD_PROPERTY)]
+    """The cards and callouts, each card before the callouts inside it."""
+    cards = [f for f in document.rootFrame().childFrames() if f.format().property(CARD_PROPERTY)]
+    inside = (
+        (c, [f for f in c.childFrames() if f.format().property(CARD_PROPERTY)]) for c in cards
+    )
+    return [frame for card, boxes in inside for frame in (card, *boxes)]
 
 
 def _line_spans(document: QTextDocument, frame: QTextFrame) -> list[tuple[float, float]]:
@@ -571,24 +618,63 @@ def _line_spans(document: QTextDocument, frame: QTextFrame) -> list[tuple[float,
     return spans
 
 
+@dataclass(frozen=True)
+class PageBox:
+    """One page's part of a card or a callout."""
+
+    page: int
+    rect: QRectF
+    preset: Callout | None = None  # a callout's (task 8.13)
+    icon_y: float | None = None  # the middle of its first line, on the page it starts on
+
+
 def card_boxes(document: QTextDocument, scale: float) -> list[tuple[int, QRectF]]:
-    """Each card's box on each page it is on, as ``(page, rect)`` in document coordinates:
+    """The boxes of ``page_boxes`` as ``(page, rect)``."""
+    return [(box.page, box.rect) for box in page_boxes(document, scale)]
+
+
+def page_boxes(document: QTextDocument, scale: float) -> list[PageBox]:
+    """Each card's and callout's box on each page it is on, in document coordinates:
     around the card's lines on that page, so a card split by a page break is two boxes
     and never runs into the margins. ``scale``: device pixels per px."""
     page_height = document.pageSize().height()
     pad = (CARD_PADDING + CARD_BORDER) * scale
-    boxes: list[tuple[int, QRectF]] = []
+    boxes: list[PageBox] = []
     for frame in _cards(document):
         outer = document.documentLayout().frameBoundingRect(frame)
+        name = frame.format().property(CALLOUT_PROPERTY)
+        preset = Callout(name) if name else None
         pages: dict[int, tuple[float, float]] = {}
-        for top, bottom in _line_spans(document, frame):
+        spans = _line_spans(document, frame)
+        middle = sum(spans[0]) / 2 if preset is not None and spans else None
+        for top, bottom in spans:
             page = int((top + bottom) / 2 // page_height)
             low, high = pages.get(page, (top, bottom))
             pages[page] = (min(low, top), max(high, bottom))
-        for page, (top, bottom) in sorted(pages.items()):
+        for index, (page, (top, bottom)) in enumerate(sorted(pages.items())):
             rect = QRectF(outer.left(), top - pad, outer.width(), bottom - top + 2 * pad)
-            boxes.append((page, rect))
+            boxes.append(PageBox(page, rect, preset, middle if index == 0 else None))
     return boxes
+
+
+def paint_boxes(
+    painter: QPainter, boxes: Sequence[PageBox], tokens: ThemeTokens, scale: float
+) -> None:
+    """One page's cards and callouts, behind its text."""
+    radius = CARD_RADIUS * scale
+    for box in boxes:
+        if box.preset is None:
+            painter.setPen(QPen(QColor(tokens.border), CARD_BORDER * scale))
+            painter.setBrush(QColor(tokens.surface_sunken))
+            painter.drawRoundedRect(box.rect, radius, radius)
+            continue
+        paint_box(painter, box.rect, box.preset, tokens, radius, scale)
+        if box.icon_y is not None:
+            shape = svg(CALLOUT_ICONS[box.preset], tone(tokens, box.preset))
+            size = ICON_SIZE * scale
+            left = box.rect.left() + CARD_PADDING * scale
+            place = QRectF(left, box.icon_y - size / 2, size, size)
+            QSvgRenderer(QByteArray(shape.encode("utf-8"))).render(painter, place)
 
 
 def lay_out_in_steps(document: QTextDocument) -> None:
@@ -613,7 +699,7 @@ def print_pages(document: QTextDocument, writer: QPdfWriter, tokens: ThemeTokens
     page = QRectF(0, 0, writer.width(), writer.height())
     document.setPageSize(page.size())
     lay_out_in_steps(document)
-    boxes = card_boxes(document, scale)
+    boxes = page_boxes(document, scale)
     margin = PAGE_MARGIN * scale
     font = document.defaultFont()
     painter = QPainter(writer)
@@ -625,12 +711,7 @@ def print_pages(document: QTextDocument, writer: QPdfWriter, tokens: ThemeTokens
             top = index * page.height()
             painter.save()
             painter.translate(0, -top)
-            painter.setPen(QPen(QColor(tokens.border), CARD_BORDER * scale))
-            painter.setBrush(QColor(tokens.surface_sunken))
-            radius = CARD_RADIUS * scale
-            for on, box in boxes:
-                if on == index:
-                    painter.drawRoundedRect(box, radius, radius)
+            paint_boxes(painter, [box for box in boxes if box.page == index], tokens, scale)
             context = QAbstractTextDocumentLayout.PaintContext()
             context.clip = page.translated(0, top)
             context.palette.setColor(QPalette.ColorRole.Text, QColor(tokens.text))

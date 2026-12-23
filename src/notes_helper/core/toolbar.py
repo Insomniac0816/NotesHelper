@@ -30,6 +30,7 @@ from pathlib import Path, PurePosixPath
 from typing import Final
 
 from notes_helper.core import marks
+from notes_helper.core.callout import CALLOUT_TYPES, Callout, callout_of
 from notes_helper.core.history import (
     ChangeType,
     Command,
@@ -117,6 +118,10 @@ _NO_FORMAT: Final = frozenset({NodeType.IMAGE, NodeType.TABLE, NodeType.EQUATION
 EQUATION_LABEL: Final = "Equation…"  # Format dropdown and row menu (task 7.24)
 EDIT_EQUATION_LABEL: Final = "Edit equation…"
 TYPE_EQUATION_LABEL: Final = "Type this equation…"
+CALLOUT_LABEL: Final = "Callout"  # Format dropdown and row menu (task 8.13)
+NO_CALLOUT_LABEL: Final = "No callout"
+INSIDE_CALLOUT_TEXT: Final = "This row is already inside a callout."
+HOLDS_CALLOUT_TEXT: Final = "This row already has a callout under it."
 GRAPH_LABEL: Final = "Graph…"  # + Insert and row menu (task 8.10)
 EDIT_GRAPH_LABEL: Final = "Edit graph…"
 EDIT_CAPTION_LABEL: Final = "Edit caption"
@@ -166,12 +171,75 @@ def set_colour(tree: Tree, ids: Collection[int], colour: str | None) -> list[Com
 
 def set_pill(tree: Tree, ids: Collection[int], pill: bool | None) -> list[Command]:
     """Draw each selected line as a pill (True), as plain text (False) or by the
-    automatic rule (None). Other nodes are left alone: only lines can be pills."""
-    return [
-        SetStyle(i, replace(tree[i].style, pill=pill), label="Change pill")
-        for i in in_order(tree, ids)
-        if tree[i].type is NodeType.LINE and tree[i].style.pill != pill
-    ]
+    automatic rule (None). Other nodes are left alone: only lines can be pills. A callout
+    made a pill is no longer a callout."""
+    commands: list[Command] = []
+    for i in in_order(tree, ids):
+        if tree[i].type is not NodeType.LINE:
+            continue
+        style = replace(tree[i].style, pill=pill)
+        if pill:
+            style = replace(style, callout=None)
+        if style != tree[i].style:
+            commands.append(SetStyle(i, style, label="Change pill"))
+    return commands
+
+
+@dataclass(frozen=True)
+class CalloutState:
+    """What the Callout menu shows for a selection."""
+
+    preset: Callout | None  # the one every row that can be a callout has, if they agree
+    can_set: bool  # a line or block is selected
+    can_clear: bool  # one of them is a callout
+
+
+def callout_state(tree: Tree, ids: Collection[int]) -> CalloutState:
+    found = [callout_of(tree[i]) for i in _callout_rows(tree, ids)]
+    preset = found[0] if len(set(found)) == 1 else None
+    return CalloutState(preset, bool(found), any(p is not None for p in found))
+
+
+def _callout_rows(tree: Tree, ids: Collection[int]) -> list[int]:
+    """The lines and blocks among ``ids``, without those under another one of them: one
+    box goes around both."""
+    return outermost(tree, [i for i in ids if i in tree and tree[i].type in CALLOUT_TYPES])
+
+
+def callout_refusal(tree: Tree, ids: Collection[int], preset: Callout | None) -> str | None:
+    """Why the selection cannot get ``preset``, or None if it can: a callout never goes
+    inside another. Changing the preset of a callout is fine whatever is under it."""
+    if preset is None:
+        return None
+    for i in _callout_rows(tree, ids):
+        parent = tree[i].parent_id
+        while parent is not None:
+            if callout_of(tree[parent]) is not None:
+                return INSIDE_CALLOUT_TEXT
+            parent = tree[parent].parent_id
+        if callout_of(tree[i]) is None and any(
+            callout_of(n) is not None for n in tree.subtree(i) if n.id not in ids
+        ):
+            return HOLDS_CALLOUT_TEXT
+    return None
+
+
+def set_callout(tree: Tree, ids: Collection[int], preset: Callout | None) -> list[Command]:
+    """Box each selected line or block, with what is under it, as ``preset``; None takes the
+    box off every selected row. Selected rows under another selected one share its box,
+    so any callout of their own goes. Nothing if it is refused (``callout_refusal``)."""
+    if callout_refusal(tree, ids, preset) is not None:
+        return []
+    tops = set(_callout_rows(tree, ids))
+    label = CALLOUT_LABEL if preset is not None else "Remove callout"
+    commands: list[Command] = []
+    for i in in_order(tree, ids):
+        if tree[i].type not in CALLOUT_TYPES:
+            continue
+        style = replace(tree[i].style, callout=preset if i in tops else None)
+        if style != tree[i].style:
+            commands.append(SetStyle(i, style, label=label))
+    return commands
 
 
 def set_format(tree: Tree, ids: Collection[int], fmt: Format) -> list[Command]:

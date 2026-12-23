@@ -37,7 +37,8 @@ Node: `id, note_id, parent_id, position, type, content, style, source_page, imag
 - `type`: chapter, heading, block, line, image
 - `source_page` is NULL for a node not linked to a page, which is how a node the student wrote
   starts, and `source_pdf` is NULL for a blank note
-- `style`: text size and colour
+- `style`: text size and colour, `pill`, and `callout` (a box around a line or block and all under it;
+  no callout inside a callout)
 - Image nodes: `content` is the caption (searchable), `image_path` the file (never indexed)
 - A graph is an image node with its source in `graph` (JSON, never indexed) and no
   `image_path`: the app draws it. Saved graphs and the Workshop's plane have their own tables.

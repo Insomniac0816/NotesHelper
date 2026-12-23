@@ -110,10 +110,11 @@ def test_highlight_in_the_format_menu_acts_like_the_key(qtbot: QtBot, window: Wi
     _choose_in_popup("format_highlight", seen)
     QTest.mouseClick(window.reader.toolbar.format_button, LEFT)
     qtbot.waitUntil(lambda: bool(window.editor.tree[node_id].marks))
-    assert seen[-2:] == [
+    assert seen[-3:] == [
         f"Highlight\t{tip_text('Ctrl+Shift+H')}",
-        "Hide in study mode",
-    ]  # then 6.17's eye
+        "Hide in study mode",  # 6.17's eye
+        "Callout",  # 8.13
+    ]
     assert window.editor.tree[node_id].marks == _word(CACHE, Y)
     window.assert_editing(node_id)
 

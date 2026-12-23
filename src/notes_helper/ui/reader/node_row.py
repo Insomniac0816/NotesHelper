@@ -35,6 +35,7 @@ heading runs around its subtopics too.
 from __future__ import annotations
 
 from collections.abc import Sequence
+from dataclasses import dataclass
 from enum import StrEnum
 from pathlib import Path
 from typing import Final, Protocol
@@ -63,12 +64,14 @@ from PySide6.QtGui import (
 from PySide6.QtSvg import QSvgRenderer
 from PySide6.QtWidgets import QApplication, QSizePolicy, QToolTip, QWidget
 
+from notes_helper.core.callout import Callout, callout_label, tone
 from notes_helper.core.equation import Drawn, render
 from notes_helper.core.marks import Format, Marks, highlight_of
 from notes_helper.core.model import Node, TreeNode
 from notes_helper.core.study import Display, Piece, blanks
 from notes_helper.core.toolbar import size_scale
 from notes_helper.ui import motion
+from notes_helper.ui.callouts import CALLOUT_ICONS, ICON_SIZE, paint_box
 from notes_helper.ui.icons import icon
 from notes_helper.ui.shortcuts import keys, tip_keys
 from notes_helper.ui.text_formats import code_family, format_ranges, study_ranges, to_qt
@@ -93,6 +96,12 @@ CHANGED_BAR_WIDTH: Final = 3.0  # edit mode: the bar marking a node changed sinc
 BAND_OVERRUN: Final = 12.0  # edit mode: how far a block band runs past a row edge it joins at
 PANEL_GAP: Final = 6  # between a row's content and a panel under it (the equation editor)
 EQUATION_PAD: Final = 6.0  # how far a highlight or study cover reaches around an equation
+CALLOUT_SPACE: Final = 30  # room at the left of a callout's rows for its bar and icon (8.13)
+CALLOUT_ICON_LEFT: Final = 10  # from the box's left edge to the icon
+CALLOUT_INSET: Final = 14  # inside a card: from the row's level to the box, near its text
+CALLOUT_GAP: Final = 4  # inside a card: above and below a callout's box
+CALLOUT_PAD: Final = 8  # inside a card: between the box's edge and its first and last rows
+CALLOUT_RADIUS: Final = 12.0
 CODE_PAD: Final = 4.0  # around LaTeX the app cannot draw, shown as code
 
 
@@ -148,6 +157,16 @@ class Outline(StrEnum):
     IDLE = "idle"  # dashed, in the border colour
     FOCUS = "focus"  # keyboard focus, not typing: dashed, muted and a little heavier
     TYPING = "typing"  # an inline editor covers the text: solid accent
+
+
+@dataclass(frozen=True)
+class CalloutBox:
+    """The callout a row is in (task 8.13). The box is a card of its own on the page; inside
+    a card the rows paint it, each its part, from ``left`` (row coordinates)."""
+
+    root_id: int  # the callout's own node: its row shows the icon
+    preset: Callout
+    left: int | None  # None: the card paints the box
 
 
 class SelectMode(StrEnum):
@@ -282,6 +301,8 @@ class NodeRow(QWidget):
         self._kind = kind
         self._host = host
         self._indent = indent
+        self._callout: CalloutBox | None = None
+        self._callout_ends = (False, False)  # the box's top and bottom edge are in this row
         self._show_page = show_page  # if it has one: a link can come and go (task 8.16)
         self._collapsed = False
         self._hidden_count = 0
@@ -589,6 +610,22 @@ class NodeRow(QWidget):
         self.update()
         return True
 
+    @property
+    def callout(self) -> CalloutBox | None:
+        return self._callout
+
+    def set_callout(self, box: CalloutBox | None, *, top: bool, bottom: bool) -> bool:
+        """The callout the row is in, and whether it is the first (``top``) and the last row
+        shown in it: a box the rows paint needs room there. False if nothing changed."""
+        ends = (top, bottom)
+        if box == self._callout and ends == self._callout_ends:
+            return False
+        self._callout, self._callout_ends = box, ends
+        self._update_accessible()
+        self.updateGeometry()
+        self.update()
+        return True
+
     def _node_changed(self, old: Node) -> None:
         """The node shown changed from ``old`` (already in ``item``): for subclasses that
         keep something read from it."""
@@ -732,6 +769,8 @@ class NodeRow(QWidget):
             parts.append(f"collapsed, {self._hidden_count} hidden")
         elif self.has_children:
             parts.append("expanded")
+        if self._shows_callout_icon and self._callout is not None:
+            parts.append(f"{callout_label(self._callout.preset)} callout")
         if self.page is not None:
             parts.append(f"page {self.page}")
         if self.holds_current_match:
@@ -758,8 +797,42 @@ class NodeRow(QWidget):
             right += EDIT_PAD_X
         return max(float(width - self._text_left() - right), 40.0)
 
+    @property
+    def _shows_callout_icon(self) -> bool:
+        return self._callout is not None and self._callout.root_id == self.node_id
+
+    def _callout_room(self) -> tuple[int, int]:
+        """The room above and below the row for the edges of a callout's box."""
+        if self._callout is None or self._callout.left is None:
+            return 0, 0
+        top, bottom = self._callout_ends
+        room = CALLOUT_GAP + CALLOUT_PAD
+        return room * int(top), room * int(bottom)
+
+    def callout_rect(self) -> QRectF:
+        """This row's part of the callout's box, if the rows paint it. Where the box goes on
+        in the next or previous row it runs past this row's edge, clipped there."""
+        box = self._callout
+        if box is None or box.left is None:
+            return QRectF()
+        first, last = self._callout_ends
+        top = float(CALLOUT_GAP) if first else -2 * CALLOUT_RADIUS
+        bottom = self.height() - CALLOUT_GAP if last else self.height() + 2 * CALLOUT_RADIUS
+        return QRectF(box.left, top, self.width() - box.left, bottom - top)
+
+    def callout_icon_rect(self) -> QRectF:
+        """The preset's icon, on the callout's first row; empty on the others."""
+        box = self._callout
+        if box is None or not self._shows_callout_icon:
+            return QRectF()
+        left = float((box.left or 0) + CALLOUT_ICON_LEFT)
+        middle = self._first_line_box().center().y()
+        return QRectF(left, middle - ICON_SIZE / 2, ICON_SIZE, ICON_SIZE)
+
     def _padding(self) -> tuple[int, int]:
         _, _, top, bottom = ROW_LOOK[self._kind]
+        above, below = self._callout_room()
+        top, bottom = top + above, bottom + below
         if self._editing:
             return top + EDIT_PAD_Y, bottom + EDIT_PAD_Y
         return top, bottom
@@ -767,7 +840,9 @@ class NodeRow(QWidget):
     def outline_rect(self) -> QRectF:
         """Edit mode: the dashed outline around the text."""
         left = self._text_left() - EDIT_PAD_X
-        return QRectF(left, 2.0, max(self.width() - left - 4.0, 10.0), self.height() - 4.0)
+        above, below = self._callout_room()
+        height = self.height() - 4.0 - above - below
+        return QRectF(left, 2.0 + above, max(self.width() - left - 4.0, 10.0), height)
 
     def handle_rect(self) -> QRectF:
         """Edit mode: the drag handle, left of the chevron."""
@@ -950,6 +1025,8 @@ class NodeRow(QWidget):
         painter = QPainter(self)
         try:
             painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+            if self._callout is not None:
+                self._paint_callout(painter, self._callout)
             if self.holds_current_match:
                 self._paint_match_tint(painter)
             if self._editing:
@@ -974,6 +1051,27 @@ class NodeRow(QWidget):
                 self._paint_tag(painter)
         finally:
             painter.end()
+
+    def _paint_callout(self, painter: QPainter, box: CalloutBox) -> None:
+        tokens = current_tokens()
+        if box.left is not None:
+            paint_box(painter, self.callout_rect(), box.preset, tokens, CALLOUT_RADIUS)
+        if self._shows_callout_icon:
+            look = icon(CALLOUT_ICONS[box.preset], tone(tokens, box.preset), ICON_SIZE)
+            painter.drawPixmap(
+                self.callout_icon_rect().topLeft(), look.pixmap(ICON_SIZE, ICON_SIZE)
+            )
+
+    def event(self, event: QEvent) -> bool:
+        if (
+            event.type() == QEvent.Type.ToolTip
+            and isinstance(event, QHelpEvent)
+            and self._callout is not None
+            and self.callout_icon_rect().contains(QPointF(event.pos()))
+        ):
+            QToolTip.showText(event.globalPos(), callout_label(self._callout.preset), self)
+            return True
+        return super().event(event)
 
     @property
     def outline(self) -> Outline:
@@ -1013,7 +1111,8 @@ class NodeRow(QWidget):
         """The shape a band follows in this row: the edit outline, or the focus ring."""
         if self._editing:
             return self.outline_rect()
-        return QRectF(self.rect()).adjusted(1, 1, -1, -1)
+        above, below = self._callout_room()
+        return QRectF(self.rect()).adjusted(1, 1 + above, -1, -1 - below)
 
     def band_rect(self) -> QRectF:
         """This row's part of its block's tint (edit mode) or frame (reading); without a
@@ -1055,7 +1154,8 @@ class NodeRow(QWidget):
 
     def match_tint_rect(self) -> QRectF:
         """The tinted area of the row holding the current match: from its indent on."""
-        return QRectF(self.rect()).adjusted(self._indent, 0, 0, 0)
+        above, below = self._callout_room()
+        return QRectF(self.rect()).adjusted(self._indent, above, 0, -below)
 
     def _paint_match_tint(self, painter: QPainter) -> None:
         tokens = current_tokens()
@@ -1072,7 +1172,7 @@ class NodeRow(QWidget):
         chosen = note_colour(tokens, self._item.node.style.colour)
         if chosen is not None:
             return QColor(chosen)
-        if self._kind is RowKind.BLOCK_TITLE:
+        if self._kind is RowKind.BLOCK_TITLE and self._callout is None:
             return QColor(tokens.accent)
         if self._kind in (RowKind.CHIP, RowKind.IMAGE):
             return QColor(tokens.text_muted)

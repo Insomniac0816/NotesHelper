@@ -45,6 +45,7 @@ from PySide6.QtCore import QBuffer, QIODevice, QObject, QTimer, Signal, Slot
 from PySide6.QtGui import QImage
 
 from notes_helper.core import clipboard, crop, page_link, toolbar
+from notes_helper.core.callout import Callout
 from notes_helper.core.editing import heading_mark
 from notes_helper.core.equation import typed_equation
 from notes_helper.core.history import (
@@ -739,6 +740,11 @@ class NoteEditor(QObject):
 
     def set_colour(self, ids: Collection[int], colour: str | None) -> bool:
         return self.push_all("Change colour", toolbar.set_colour(self.tree, ids, colour))
+
+    def set_callout(self, ids: Collection[int], preset: Callout | None) -> bool:
+        """Lines and blocks boxed as ``preset``, or no box (None): one undo step (8.13)."""
+        commands = toolbar.set_callout(self.tree, ids, preset)
+        return self.push_all(toolbar.CALLOUT_LABEL if preset else "Remove callout", commands)
 
     def set_format(self, ids: Collection[int], fmt: Format) -> bool:
         """Bold, italic, code or formula over the whole text of each selected row (none

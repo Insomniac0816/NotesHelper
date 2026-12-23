@@ -38,16 +38,25 @@ class Style:
 
     ``pill`` is for lines only: True draws the line as a pill, False as plain text, and
     None leaves it to the automatic rule (``core.pill.shows_as_pill``).
+
+    ``callout`` is for lines and blocks: the preset of the box around the node and
+    everything under it (``core.callout``), or None for no box.
     """
 
     size: str | None = None
     colour: str | None = None
     pill: bool | None = None
+    callout: str | None = None
 
     def to_json(self) -> str:
         data: dict[str, str | bool] = {
             k: v
-            for k, v in (("size", self.size), ("colour", self.colour), ("pill", self.pill))
+            for k, v in (
+                ("size", self.size),
+                ("colour", self.colour),
+                ("pill", self.pill),
+                ("callout", self.callout),
+            )
             if v is not None
         }
         return json.dumps(data, sort_keys=True)
@@ -57,15 +66,13 @@ class Style:
         data = json.loads(text) if text else {}
         if not isinstance(data, dict):
             raise ValueError(f"style must be a JSON object, got {text!r}")
-        size, colour = data.get("size"), data.get("colour")
-        if not (size is None or isinstance(size, str)) or not (
-            colour is None or isinstance(colour, str)
-        ):
+        size, colour, callout = (data.get(k) for k in ("size", "colour", "callout"))
+        if not all(value is None or isinstance(value, str) for value in (size, colour, callout)):
             raise ValueError(f"style values must be strings, got {text!r}")
         pill = data.get("pill")
         if not (pill is None or isinstance(pill, bool)):
             raise ValueError(f"style pill must be true or false, got {text!r}")
-        return cls(size=size, colour=colour, pill=pill)
+        return cls(size=size, colour=colour, pill=pill, callout=callout)
 
 
 CENTRE: Final = (0.5, 0.5)

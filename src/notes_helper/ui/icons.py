@@ -152,6 +152,13 @@ _SHAPES: Final[dict[str, str]] = {
     # An x with a small 2 raised or lowered (task 7.20).
     "superscript": ('<path d="m4 9 8 9m0-9-8 9"/><path d="M15 5.5a2 2 0 1 1 3.4 1.4L15 10.5h4"/>'),
     "subscript": ('<path d="m4 6 8 9m0-9-8 9"/><path d="M15 13.5a2 2 0 1 1 3.4 1.4L15 18.5h4"/>'),
+    # Callouts (task 8.13): a light bulb (Tip) and an exclamation mark in a circle
+    # (Important).
+    "bulb": (
+        '<path d="M9 16.5c0-1.6-3-3-3-6.5a6 6 0 0 1 12 0c0 3.5-3 4.9-3 6.5z"/>'
+        '<path d="M9.5 19h5M10.5 21.5h3"/>'
+    ),
+    "alert": '<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V13"/><path d="M12 16.3v.01"/>',
     # An omega, for the symbol picker (task 7.22).
     "symbol": '<path d="M4 19h5v-2a6 6 0 1 1 6 0v2h5"/>',
     "move_under": '<path d="M6 4v7.5a3 3 0 0 0 3 3h10"/><path d="m15 10.5 4 4-4 4"/>',

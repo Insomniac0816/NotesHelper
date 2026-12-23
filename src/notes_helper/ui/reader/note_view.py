@@ -6,7 +6,10 @@ How nodes are drawn (``docs/design/General Notes.png``):
 - a heading is a section title on the page;
 - a block is a card: its title in the accent colour, and everything under it inside the
   card, nested levels indented;
-- a picture is a card of its own, or sits inside the card of the block holding it.
+- a picture is a card of its own, or sits inside the card of the block holding it;
+- a callout (task 8.13) is a tinted box with its preset's bar and icon around the row and
+  everything under it: a card of its own on the page (a line too), and inside another card
+  painted by its rows. In a callout, no other callout shows.
 
 Collapse state and the scroll position are view state, kept per note in ``ReaderState``.
 Search matches (task 3.3) are painted by the rows; going to one opens the collapsed nodes
@@ -134,6 +137,7 @@ from PySide6.QtWidgets import (
 from shiboken6 import delete, isValid
 
 from notes_helper.core import marks
+from notes_helper.core.callout import CALLOUT_TYPES, Callout, callout_of
 from notes_helper.core.hoist import branch_forest, fallback, find, path_to
 from notes_helper.core.model import NodeType, TreeNode
 from notes_helper.core.outline import (
@@ -165,19 +169,24 @@ from notes_helper.core.toolbar import (
     SAVE_GRAPH_LABEL,
     SHOW_LABEL,
     TYPE_EQUATION_LABEL,
+    CalloutState,
     DropLevel,
     DropPlace,
 )
 from notes_helper.ui import motion
+from notes_helper.ui.callouts import CalloutMenu, paint_box
 from notes_helper.ui.editor.cell_editor import CellEditor, CellHost
 from notes_helper.ui.editor.equation_editor import EquationEditor
 from notes_helper.ui.editor.inline_editor import InlineEditor
 from notes_helper.ui.reader.blank_editor import BlankEditor
 from notes_helper.ui.reader.graph_row import GraphRow
 from notes_helper.ui.reader.node_row import (
+    CALLOUT_INSET,
+    CALLOUT_SPACE,
     GUTTER,
     INDENT_STEP,
     LEADING,
+    CalloutBox,
     EquationRow,
     ImageRow,
     NodeRow,
@@ -280,6 +289,7 @@ class _Slot:
     indent: int
     parent_id: int | None
     card: int | None
+    callout: CalloutBox | None = None
 
 
 @dataclass(frozen=True)
@@ -431,6 +441,7 @@ class Card(QWidget):
         super().__init__(parent)
         self.node_id = node_id
         self.widgets: list[QWidget] = []  # what ``rows`` holds, in order (task 7.18)
+        self.callout: Callout | None = None  # the card is this callout's box (task 8.13)
         self.rows = QVBoxLayout(self)
         self.rows.setContentsMargins(GUTTER, CARD_PAD_Y, CARD_PAD_RIGHT, CARD_PAD_Y)
         self.rows.setSpacing(0)
@@ -438,13 +449,21 @@ class Card(QWidget):
         policy.setHeightForWidth(True)
         self.setSizePolicy(policy)
 
+    def set_callout(self, preset: Callout | None) -> None:
+        if preset is not self.callout:
+            self.callout = preset
+            self.update()
+
     def paintEvent(self, event: QPaintEvent) -> None:
         painter = QPainter(self)
         try:
             painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+            area = QRectF(self.rect()).adjusted(GUTTER, 0, 0, 0)
+            if self.callout is not None:
+                paint_box(painter, area, self.callout, current_tokens(), CARD_RADIUS)
+                return
             painter.setPen(Qt.PenStyle.NoPen)
             painter.setBrush(QColor(current_tokens().surface_sunken))
-            area = QRectF(self.rect()).adjusted(GUTTER, 0, 0, 0)
             painter.drawRoundedRect(area, CARD_RADIUS, CARD_RADIUS)
         finally:
             painter.end()
@@ -463,6 +482,8 @@ class NoteView(QScrollArea):
     tree_shown = Signal()  # ``set_note`` showed a forest: opened, redrawn, edited (6.3)
     # Line ids and True (pill), False (plain text) or None (automatic): asked by a menu.
     pill_requested = Signal(object, object)
+    # The rows, and the ``core.callout.Callout`` to box them as or None (task 8.13).
+    callout_requested = Signal(object, object)
     study_changed = Signal()  # study mode: a blank was answered or revealed (task 6.17)
     # The eye toggle in a row menu (task 6.17): line ids, or None for the text being typed.
     hide_requested = Signal(object)
@@ -495,6 +516,7 @@ class NoteView(QScrollArea):
         self._by_id: dict[int, NodeRow] = {}
         self._parent_of: dict[int, int | None] = {}
         self._cards: dict[int, Card] = {}
+        self._callouts: dict[int, CalloutBox] = {}  # the callout each node shows in (8.13)
         self._counts: dict[int, int] = {}
         self._collapsed: set[int] = set()
         self._hidden: set[int] = set()
@@ -533,6 +555,10 @@ class NoteView(QScrollArea):
         self._editor_row: NodeRow | None = None
         self.editor_host: NoteHost | None = None
         self.can_link_pages: Callable[[], bool] = lambda: False  # task 8.16
+        # What the row menu's Callout entry shows for some rows: the reader's answer (8.13).
+        self.callout_state: Callable[[Collection[int]], CalloutState] = lambda ids: CalloutState(
+            None, False, False
+        )
         self._equation_editor: EquationEditor | None = None  # task 7.24, once opened
         self._equation_row: NodeRow | None = None  # the row it is open under
         self._changed: frozenset[int] = frozenset()
@@ -592,6 +618,7 @@ class NoteView(QScrollArea):
         self._drop_equation_editor()
         self._release_blank()
         self._rows, self._by_id, self._cards, self._parent_of = [], {}, {}, {}
+        self._callouts = {}
         self._set_current(None)
         self._framed = None
         self._set_selection(Selection())
@@ -667,11 +694,15 @@ class NoteView(QScrollArea):
                     card = self._cards[slot.card] = self._new_card(slot.card)
                     page.addWidget(card)
                     self._page_widgets.append(card)
+                if slot.card == node_id:
+                    card.set_callout(slot.callout.preset if slot.callout is not None else None)
                 card.rows.addWidget(row)
                 card.widgets.append(row)
             self._rows.append(row)
             self._by_id[node_id] = row
             self._parent_of[node_id] = slot.parent_id
+            if slot.callout is not None:
+                self._callouts[node_id] = slot.callout
         page.addStretch(1)
         page.addWidget(self.note_nav)
         self._show_nav()
@@ -684,6 +715,7 @@ class NoteView(QScrollArea):
                 card.hide()
         for row in self._rows:
             self._paint_row_study(row)
+        self._place_callouts()
         self._paint_matches()
         self._paint_selection()
         self._marked = set()
@@ -768,7 +800,7 @@ class NoteView(QScrollArea):
     def _is_pill(self, item: TreeNode, parent: TreeNode | None) -> bool:
         """``shows_as_pill`` for ``item``, a child of ``parent`` (None: a root)."""
         node = item.node
-        if node.type is not NodeType.LINE:
+        if node.type is not NodeType.LINE or callout_of(node) is not None:
             return False
         if node.style.pill is not None:
             return node.style.pill
@@ -780,7 +812,8 @@ class NoteView(QScrollArea):
 
     def _plan(self, forest: list[TreeNode]) -> list[_Slot]:
         """Where each node of ``forest`` goes, in reading order. Inside a card everything
-        is a row of that card; on the page, blocks and pictures open a card of their own."""
+        is a row of that card; on the page, blocks, pictures and callouts open a card of
+        their own."""
         slots: list[_Slot] = []
         for top in forest:
             self._plan_node(top, None, None, 0, slots)
@@ -793,23 +826,33 @@ class NoteView(QScrollArea):
         card: int | None,
         indent: int,
         slots: list[_Slot],
+        callout: CalloutBox | None = None,
     ) -> None:
         kind = item.node.type
         parent_id = parent.node.id if parent else None
-        if card is None and kind in (NodeType.BLOCK, NodeType.IMAGE):
+        preset = callout_of(item.node) if callout is None else None
+        if card is None and (kind in (NodeType.BLOCK, NodeType.IMAGE) or preset is not None):
             card = item.node.id
-            slots.append(_Slot(item, RowKind.BLOCK_TITLE, 0, parent_id, card))
+            line = kind is NodeType.LINE  # a callout: a line keeps its look
+            left = 0
+            if preset is not None:
+                callout, left = CalloutBox(card, preset, None), CALLOUT_SPACE
+            row_kind = RowKind.LINE if line else RowKind.BLOCK_TITLE
+            slots.append(_Slot(item, row_kind, left, parent_id, card, callout))
             for child in item.children:
-                self._plan_node(child, item, card, 0, slots)
+                self._plan_node(child, item, card, left + INDENT_STEP * int(line), slots, callout)
             return
         if card is not None:
+            if preset is not None:
+                callout = CalloutBox(item.node.id, preset, indent + CALLOUT_INSET)
+                indent += CALLOUT_INSET + CALLOUT_SPACE
             if kind is NodeType.LINE:
                 row_kind = RowKind.CHIP if self._is_pill(item, parent) else RowKind.LINE
             else:
                 row_kind = RowKind.BLOCK_TITLE
-            slots.append(_Slot(item, row_kind, indent, parent_id, card))
+            slots.append(_Slot(item, row_kind, indent, parent_id, card, callout))
             for child in item.children:
-                self._plan_node(child, item, card, indent + INDENT_STEP, slots)
+                self._plan_node(child, item, card, indent + INDENT_STEP, slots, callout)
             return
         if kind is NodeType.CHAPTER:
             row_kind = RowKind.CHAPTER
@@ -823,6 +866,20 @@ class NoteView(QScrollArea):
         step = INDENT_STEP if kind is NodeType.LINE else 0
         for child in item.children:
             self._plan_node(child, item, None, indent + step, slots)
+
+    def _place_callouts(self) -> set[QWidget | None]:
+        """Tell each row shown the callout it is in, and whether it is the first or last row
+        shown there (folding changes that). Returns the parents of the rows it changed."""
+        touched: set[QWidget | None] = set()
+        shown = [row for row in self._rows if row.node_id not in self._hidden]
+        boxes = [self._callouts.get(row.node_id) for row in shown]
+        for i, (row, box) in enumerate(zip(shown, boxes, strict=True)):
+            last = box is not None and (i + 1 == len(boxes) or boxes[i + 1] != box)
+            if row.set_callout(
+                box, top=box is not None and box.root_id == row.node_id, bottom=last
+            ):
+                touched.add(row.parentWidget())
+        return touched
 
     def _row_width(self, slot: _Slot) -> int:
         """The width a new row starts at (Qt's default is 640), so it is laid out once."""
@@ -1064,6 +1121,8 @@ class NoteView(QScrollArea):
                 auto = menu.addAction("Pill: automatic")
                 auto.setObjectName("autoPill")
                 auto.triggered.connect(lambda: self.pill_requested.emit(ids, None))
+        if self._editing and row.item.node.type in CALLOUT_TYPES:
+            self._callout_actions(menu, row)
         if self._editing and isinstance(row, TableRow):
             self._table_actions(menu, row)
         if self._editing and isinstance(row, GraphRow):
@@ -1074,6 +1133,14 @@ class NoteView(QScrollArea):
         if self._editing and not isinstance(row, (TableRow, ImageRow)):
             self._hide_action(menu, row)
         return menu
+
+    def _callout_actions(self, menu: QMenu, row: NodeRow) -> None:
+        """Edit mode (task 8.13): box the row, or the selected rows if it is one of them."""
+        ids = self.selected_ids if row.node_id in self._selection else (row.node_id,)
+        menu.addSeparator()
+        callouts = CalloutMenu(lambda preset: self.callout_requested.emit(ids, preset), menu)
+        callouts.show_state(self.callout_state(ids))
+        menu.addMenu(callouts)
 
     def _equation_actions(self, menu: QMenu, row: NodeRow) -> None:
         """Edit mode (task 7.24): a new equation after the row, the row's own equation, or
@@ -1415,6 +1482,7 @@ class NoteView(QScrollArea):
                 if moved or row.isHidden() == shown:
                     row.setVisible(shown)
                     touched.add(row.parentWidget())
+            touched |= self._place_callouts()
             for node_id, card in self._cards.items():
                 shown = node_id not in self._hidden
                 if card in new_cards or card.isHidden() == shown:
@@ -1510,6 +1578,7 @@ class NoteView(QScrollArea):
         rows: list[NodeRow] = []
         by_id: dict[int, NodeRow] = {}
         parent_of: dict[int, int | None] = {}
+        callouts: dict[int, CalloutBox] = {}
         cards: dict[int, Card] = {}
         on_page: list[QWidget] = []
         in_card: dict[int, list[QWidget]] = {}
@@ -1535,10 +1604,14 @@ class NoteView(QScrollArea):
                     cards[slot.card] = card
                     on_page.append(card)
                     in_card[slot.card] = []
+                if slot.card == node_id:
+                    card.set_callout(slot.callout.preset if slot.callout is not None else None)
                 in_card[slot.card].append(row)
             rows.append(row)
             by_id[node_id] = row
             parent_of[node_id] = slot.parent_id
+            if slot.callout is not None:
+                callouts[node_id] = slot.callout
         _fill(page, self._page_widgets, on_page, tail=self.note_nav)
         self._page_widgets = on_page
         for node_id, card in cards.items():
@@ -1547,6 +1620,7 @@ class NoteView(QScrollArea):
             card.widgets = in_card[node_id]
         self._new_ids = {i for i in by_id if i not in self._by_id}  # inserted nodes (7.8)
         self._rows, self._by_id, self._parent_of, self._cards = rows, by_id, parent_of, cards
+        self._callouts = callouts
         return created, touched
 
     def _before_redraw(self) -> _Kept:
@@ -2179,6 +2253,7 @@ class NoteView(QScrollArea):
                 card = self._cards.get(node_id)
                 if card is not None:
                     card.setVisible(node_id not in hidden)
+            self._place_callouts()
             self._settle()
             self._paint_changes()
             self._paint_selection()  # a block's band follows the rows shown
@@ -3011,8 +3086,14 @@ class NoteView(QScrollArea):
             if row is None:
                 continue
             left = row.mapTo(viewport, QPoint(0, 0)).x() + round(row.outline_rect().left())
-            if level.place is DropPlace.INSIDE and not self._is_card_title(row):
-                left += INDENT_STEP
+            box = row.callout
+            if level.place is DropPlace.INSIDE:
+                # A line's children are a step further in, also when it opens a card.
+                if not self._is_card_title(row) or row.kind is RowKind.LINE:
+                    left += INDENT_STEP
+            elif box is not None and box.root_id == row.node_id:
+                # Beside the callout: out of its box.
+                left -= CALLOUT_SPACE + (CALLOUT_INSET if box.left is not None else 0)
             if pairs:
                 left = min(left, pairs[-1][1] - INDENT_STEP // 2)
             pairs.append((level, left))

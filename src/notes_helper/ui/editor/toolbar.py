@@ -49,6 +49,7 @@ from notes_helper.core.marks import Format
 from notes_helper.core.model import NodeType, Style
 from notes_helper.core.scripts import LABELS, Script
 from notes_helper.ui import motion
+from notes_helper.ui.callouts import CalloutMenu
 from notes_helper.ui.help.tips import TipBanner
 from notes_helper.ui.shortcuts import insert_name, set_tip, tip_keys
 from notes_helper.ui.theme import current_tokens
@@ -357,6 +358,7 @@ class EditToolbar(QFrame):
     highlight_chosen = Signal(object)  # a core.marks.HIGHLIGHTS format, or None
     highlight_toggled = Signal()  # Highlight in the Format menu: the last colour, or off
     hidden_toggled = Signal()  # the eye toggle (task 6.17): hide or show in study mode
+    callout_chosen = Signal(object)  # a core.callout.Callout, or None: no callout (8.13)
     pill_toggled = Signal()  # "Toggle pill" in the block type menu
     size_chosen = Signal(object)  # str | None
     colour_chosen = Signal(object)  # str | None
@@ -442,6 +444,13 @@ class EditToolbar(QFrame):
         self.hidden_state: Callable[[], bool | None] = lambda: None
         self.hide_action = self.format_menu.addAction(choices.HIDE_LABEL, self.hidden_toggled.emit)
         self.hide_action.setObjectName("format_hidden")
+        self.format_menu.addSeparator()
+        # What the selection is now, asked as the menu opens, as for ``hidden_state``.
+        self.callout_state: Callable[[], choices.CalloutState] = lambda: choices.CalloutState(
+            None, False, False
+        )
+        self.callout_menu = CalloutMenu(self.callout_chosen.emit, self.format_menu)
+        self.format_menu.addMenu(self.callout_menu)
         self.format_menu.aboutToShow.connect(self._show_format_keys)
         self.format_button.setMenu(self.format_menu)
         self.format_menu.aboutToHide.connect(self.focus_return)
@@ -593,6 +602,7 @@ class EditToolbar(QFrame):
     def _show_format_keys(self) -> None:
         """Each format's keys beside it in the menu, as recorded now."""
         self.show_hidden_state()
+        self.callout_menu.show_state(self.callout_state())
         for fmt, label in choices.FORMATS:
             self.format_actions[fmt].setText(f"{label}\t{tip_keys(FORMAT_SHORTCUTS[fmt])}")
         for kind, action in self.script_actions.items():

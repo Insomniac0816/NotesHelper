@@ -175,6 +175,7 @@ from notes_helper.core.blank_note import (
     is_new_note,
     starting_tree,
 )
+from notes_helper.core.callout import Callout
 from notes_helper.core.editing import EditSummary
 from notes_helper.core.graph import Graph
 from notes_helper.core.guide import GUIDE_LINKS
@@ -870,6 +871,8 @@ class ReaderScreen(QWidget):
         self.note_view.hoist_changed.connect(self._on_hoist_changed)
         self.note_view.hoist_requested.connect(self.hoist)
         self.note_view.pill_requested.connect(self.set_pill)
+        self.note_view.callout_requested.connect(self.set_callout)
+        self.note_view.callout_state = self.callout_state
         self.note_view.hide_requested.connect(self.toggle_hidden)
         self.note_view.graph_requested.connect(self._later(self.edit_graph))
         self.note_view.new_graph_requested.connect(self._later(self.new_graph))
@@ -1144,6 +1147,8 @@ class ReaderScreen(QWidget):
         set_tip(bar.help_button, "help", "Editing guide ({keys})")
         bar.type_chosen.connect(lambda t: self._on_selection(lambda e, ids: e.set_type(ids, t)))
         bar.pill_toggled.connect(self.toggle_pill)
+        bar.callout_chosen.connect(lambda p: self.set_callout(self.selected_ids(), p))
+        bar.callout_state = lambda: self.callout_state(self.selected_ids())
         bar.size_chosen.connect(lambda v: self._on_selection(lambda e, ids: e.set_size(ids, v)))
         bar.colour_chosen.connect(lambda v: self._on_selection(lambda e, ids: e.set_colour(ids, v)))
         bar.indent_clicked.connect(lambda: self._on_selection(lambda e, ids: e.indent(ids)))
@@ -2800,6 +2805,27 @@ class ReaderScreen(QWidget):
     def _highlight_key(self) -> None:
         if self.isVisible() and not self.pdf_pane.has_focus_inside():
             self.toggle_highlight()
+
+    def callout_state(self, ids: Collection[int]) -> toolbar_choices.CalloutState:
+        """What the Callout menu shows for the rows ``ids`` (task 8.13)."""
+        editor = self._editor
+        if editor is None:
+            return toolbar_choices.CalloutState(None, False, False)
+        return toolbar_choices.callout_state(editor.tree, ids)
+
+    @Slot(object, object)
+    def set_callout(self, ids: tuple[int, ...], preset: Callout | None) -> bool:
+        """Box the lines and blocks ``ids`` as ``preset``, or take their box off (None), as
+        one undo step (edit mode only). A callout inside a callout is refused: the edit
+        bar says why."""
+        editor = self._editor
+        if editor is None or not ids:
+            return False
+        refusal = toolbar_choices.callout_refusal(editor.tree, ids, preset)
+        self.edit_status.setText(refusal or "")
+        if refusal is not None:
+            return False
+        return editor.set_callout(ids, preset)
 
     def toggle_pill(self) -> bool:
         """Turn the selected lines into pills, or back into plain text if the first of

@@ -21,6 +21,11 @@ How each node type is written:
 - ``equation`` (task 7.24): its LaTeX source between ``$$`` lines, as GitHub, Obsidian
   and Typora read display maths; a blank line in the source is left out (it would end
   the maths). Under a bullet, the bullet holds it. Its highlight is not written.
+- A callout (task 8.13): a quote that starts with ``[!TIP]`` (or the other presets' names)
+  and holds the node and everything under it. GitHub and Obsidian draw it as a box; GitHub
+  does not know ``[!DEFINITION]`` and shows a plain quote. A callout right under a block or
+  at the top level is written on its own, not in the list: GitHub draws no box inside one.
+  Deeper down it stays under its bullet, so the nesting is kept.
 - Anything under a bullet is a nested bullet, whatever its type: a block title or heading
   there is a bold bullet, a picture a bullet holding the picture.
 - A node with no text (a blank line, an untitled block) is skipped; its children are
@@ -51,6 +56,7 @@ import re
 from collections.abc import Mapping, Sequence
 from typing import Final
 
+from notes_helper.core.callout import callout_of
 from notes_helper.core.equation import markdown_lines
 from notes_helper.core.graph import Graph, description
 from notes_helper.core.marks import HIGHLIGHTS, Format, FormatSet, Marks, formats_per_char
@@ -249,8 +255,9 @@ def _link_target(target: str) -> str:
 
 
 class _Writer:
-    def __init__(self, images: Mapping[str, str]) -> None:
+    def __init__(self, images: Mapping[str, str], *, in_callout: bool = False) -> None:
         self._images = images
+        self._in_callout = in_callout  # a callout inside it is not one of its own
         self._out: list[str] = []
         self._in_list = False  # the last thing written was a bullet
 
@@ -292,11 +299,35 @@ class _Writer:
             return [link]
         return [link + "\\", *_wrapped(caption, "*")]
 
+    def _callout(self, item: TreeNode, depth: int | None) -> bool:
+        """Write ``item`` as a callout if it is one. ``depth``: its bullet's nesting, or
+        None outside any list."""
+        preset = None if self._in_callout else callout_of(item.node)
+        if preset is None:
+            return False
+        inside = _Writer(self._images, in_callout=True)
+        lines = formatted_lines(item.node.content, item.node.marks)
+        if lines:
+            block = item.node.type is NodeType.BLOCK
+            inside._paragraph(_bold(lines) if block else _plain(lines))
+        inside.bullets(item.children, 0)
+        body = inside.text().splitlines()
+        if not body:
+            return True  # nothing in it to show, as for any empty node
+        quote = [f"> {line}".rstrip() for line in (f"[!{preset.name}]", *body)]
+        if depth and self._in_list:  # under a bullet
+            self._out.extend(INDENT * depth + line for line in quote)
+        else:
+            self._paragraph(quote)
+        return True
+
     # Sections: outside any bullet
 
     def section(self, items: Sequence[TreeNode], level: int) -> None:
         """``items`` under a heading at ``level`` (0: the top of the note)."""
         for item in items:
+            if self._callout(item, None):
+                continue
             node = item.node
             lines = formatted_lines(node.content, node.marks)
             if node.type is NodeType.TABLE:
@@ -326,6 +357,8 @@ class _Writer:
 
     def bullets(self, items: Sequence[TreeNode], depth: int) -> None:
         for item in items:
+            if self._callout(item, depth):
+                continue
             node = item.node
             lines = formatted_lines(node.content, node.marks)
             if node.type is NodeType.TABLE:

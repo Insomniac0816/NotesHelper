@@ -1,0 +1,194 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1440" height="1590" viewBox="0 0 1440 1590" font-family="Segoe UI, Inter, sans-serif">
+  <title>Task 8.13 mockup: callouts, reading, in edit mode, and the Format menu (Dark, then Light)</title>
+  <rect x="0" y="0" width="1440" height="930" rx="0" fill="#131618"/>
+  <text x="40" y="36" font-size="14" fill="#bac1cb">Dark · reading. Five presets, each an icon and a colour. The name shows as the icon&#x27;s tooltip.</text>
+  <rect x="40" y="56" width="780" height="612" rx="20" fill="#1e2328"/>
+  <text x="76" y="100" font-size="22" fill="#e8eaed" font-weight="600">1. Key Characteristics of Computer Memory</text>
+  <rect x="76" y="122" width="720" height="48" rx="16" fill="#1c232c"/>
+  <path d="M80 127.42A16 16 0 0 0 76 138V154A16 16 0 0 0 80 164.58Z" fill="#7aa7f7"/>
+  <g transform="translate(91 135) scale(0.833)" fill="none" stroke="#7aa7f7" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.5"/><path d="M12 11v5.5"/><path d="M12 7.6v.01"/></g>
+  <text x="136" y="151" font-size="16" fill="#e8eaed">Internal memory is often equated with main memory.</text>
+  <rect x="76" y="180" width="720" height="104" rx="16" fill="#26292b"/>
+  <path d="M80 185.42A16 16 0 0 0 76 196V268A16 16 0 0 0 80 278.58Z" fill="#e8eaed"/>
+  <g transform="translate(91 193) scale(0.833)" fill="none" stroke="#e8eaed" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M5 5.5A1.5 1.5 0 0 1 6.5 4H19v13H6.5A1.5 1.5 0 0 0 5 18.5z"/><path d="M5 18.5A1.5 1.5 0 0 0 6.5 20H19v-3"/></g>
+  <g transform="translate(116 196) scale(0.583)" fill="none" stroke="#bac1cb" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9.5 6 6 6-6"/></g>
+  <text x="136" y="209" font-size="17" fill="#e8eaed" font-weight="600">Word: the natural unit of organisation of memory</text>
+  <text x="136" y="237" font-size="16" fill="#e8eaed">Its size is usually the number of bits in an integer</text>
+  <text x="158" y="265" font-size="16" fill="#e8eaed">Common lengths are 8, 16 and 32 bits</text>
+  <rect x="76" y="294" width="720" height="48" rx="16" fill="#1b2826"/>
+  <path d="M80 299.42A16 16 0 0 0 76 310V326A16 16 0 0 0 80 336.58Z" fill="#6ee0b0"/>
+  <g transform="translate(91 307) scale(0.833)" fill="none" stroke="#6ee0b0" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M9 16.5c0-1.6-3-3-3-6.5a6 6 0 0 1 12 0c0 3.500-3 4.900-3 6.500z"/><path d="M9.500 19h5M10.500 21.500h3"/></g>
+  <text x="136" y="323" font-size="16" fill="#e8eaed">Draw the memory hierarchy first, then label it.</text>
+  <rect x="76" y="352" width="720" height="48" rx="16" fill="#281e20"/>
+  <path d="M80 357.42A16 16 0 0 0 76 368V384A16 16 0 0 0 80 394.58Z" fill="#f87171"/>
+  <g transform="translate(91 365) scale(0.833)" fill="none" stroke="#f87171" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5v5.500"/><path d="M12 16.300v.01"/></g>
+  <text x="136" y="381" font-size="16" fill="#e8eaed">Capacity is given in bytes or words, not both.</text>
+  <rect x="76" y="410" width="720" height="76" rx="16" fill="#28261e"/>
+  <path d="M80 415.42A16 16 0 0 0 76 426V470A16 16 0 0 0 80 480.58Z" fill="#fcc45a"/>
+  <g transform="translate(91 423) scale(0.833)" fill="none" stroke="#fcc45a" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4.5 3.5 19h17z"/><path d="M12 10v4.5"/><path d="M12 17v.01"/></g>
+  <g transform="translate(116 426) scale(0.583)" fill="none" stroke="#bac1cb" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9.5 6 6 6-6"/></g>
+  <text x="136" y="439" font-size="17" fill="#e8eaed" font-weight="600">Unit of transfer is not always one word</text>
+  <text x="136" y="467" font-size="16" fill="#e8eaed">External memory moves whole blocks</text>
+  <rect x="76" y="496" width="720" height="154" rx="16" fill="#131618"/>
+  <g transform="translate(82 511) scale(0.583)" fill="none" stroke="#bac1cb" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9.5 6 6 6-6"/></g>
+  <text x="102" y="525" font-size="17" fill="#a8c7fa" font-weight="600">Capacity</text>
+  <text x="102" y="553" font-size="16" fill="#e8eaed">Internal memory capacity is expressed in bytes</text>
+  <rect x="98" y="568" width="684" height="48" rx="12" fill="#1b2826"/>
+  <path d="M102 571.06A12 12 0 0 0 98 580V604A12 12 0 0 0 102 612.94Z" fill="#6ee0b0"/>
+  <g transform="translate(113 581) scale(0.833)" fill="none" stroke="#6ee0b0" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M9 16.5c0-1.6-3-3-3-6.5a6 6 0 0 1 12 0c0 3.500-3 4.900-3 6.500z"/><path d="M9.500 19h5M10.500 21.500h3"/></g>
+  <text x="158" y="597" font-size="16" fill="#e8eaed">Inside a block, the box starts at the row&#x27;s own level</text>
+  <text x="102" y="634" font-size="16" fill="#e8eaed">External memory capacity is expressed in bytes too</text>
+  <text x="860" y="36" font-size="14" fill="#bac1cb">Dark · edit mode: Format &gt; Callout</text>
+  <rect x="860" y="56" width="540" height="612" rx="20" fill="#1e2328"/>
+  <rect x="880" y="76" width="500" height="50" rx="16" fill="#1b2633" stroke="#3d5a80" stroke-width="1"/>
+  <rect x="892" y="84" width="124" height="34" rx="10" fill="#2a3038"/>
+  <text x="906" y="106" font-size="14" fill="#e8eaed">Normal Block</text>
+  <g transform="translate(996 95) scale(0.583)" fill="none" stroke="#bac1cb" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9.5 6 6 6-6"/></g>
+  <rect x="1024" y="84" width="90" height="34" rx="10" fill="#1f3043" stroke="#a8c7fa" stroke-width="1"/>
+  <text x="1038" y="106" font-size="14" fill="#e8eaed">Format</text>
+  <g transform="translate(1092 95) scale(0.583)" fill="none" stroke="#e8eaed" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9.5 6 6 6-6"/></g>
+  <rect x="1122" y="84" width="34" height="34" rx="10" fill="#2a3038"/>
+  <g transform="translate(1129 91) scale(0.833)" fill="none" stroke="#e8eaed" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="m14.5 4.5 5 5-7 7-3-.5-1.5-1.5-.5-3z"/><path d="m8 14.5-3 3 2 1 2.5-2"/><path d="M4 21h16"/></g>
+  <rect x="1024" y="126" width="212" height="359" rx="14" fill="#1e2328" stroke="#39414d" stroke-width="1"/>
+  <g transform="translate(1038 140) scale(0.667)" fill="none" stroke="#e8eaed" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M7.5 5h5.5a3.5 3.5 0 0 1 0 7H7.5z"/><path d="M7.5 12h6.5a3.5 3.5 0 0 1 0 7H7.5z"/></g>
+  <text x="1064" y="153" font-size="13.5" fill="#e8eaed">Bold</text>
+  <text x="1222" y="153" font-size="12" fill="#bac1cb" text-anchor="end">Ctrl+B</text>
+  <g transform="translate(1038 169) scale(0.667)" fill="none" stroke="#e8eaed" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M10.5 5h7M6.5 19h7M14 5l-4 14"/></g>
+  <text x="1064" y="182" font-size="13.5" fill="#e8eaed">Italic</text>
+  <text x="1222" y="182" font-size="12" fill="#bac1cb" text-anchor="end">Ctrl+I</text>
+  <g transform="translate(1038 198) scale(0.667)" fill="none" stroke="#e8eaed" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="m8 7-5 5 5 5"/><path d="m16 7 5 5-5 5"/><path d="m13.5 5-3 14"/></g>
+  <text x="1064" y="211" font-size="13.5" fill="#e8eaed">Code</text>
+  <text x="1222" y="211" font-size="12" fill="#bac1cb" text-anchor="end">Ctrl+Shift+C</text>
+  <g transform="translate(1038 227) scale(0.667)" fill="none" stroke="#e8eaed" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M17.5 5.5h-11l6 6.5-6 6.5h11"/></g>
+  <text x="1064" y="240" font-size="13.5" fill="#e8eaed">Formula</text>
+  <text x="1222" y="240" font-size="12" fill="#bac1cb" text-anchor="end">Ctrl+Shift+E</text>
+  <rect x="1034" y="254" width="192" height="1" rx="0" fill="#39414d"/>
+  <g transform="translate(1038 265) scale(0.667)" fill="none" stroke="#e8eaed" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="m4 6 8 9m0-9-8 9"/><path d="M15 13.5a2 2 0 1 1 3.4 1.4L15 18.5h4"/></g>
+  <text x="1064" y="278" font-size="13.5" fill="#e8eaed">Subscript</text>
+  <text x="1222" y="278" font-size="12" fill="#bac1cb" text-anchor="end">Ctrl+=</text>
+  <g transform="translate(1038 294) scale(0.667)" fill="none" stroke="#e8eaed" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="m4 9 8 9m0-9-8 9"/><path d="M15 5.5a2 2 0 1 1 3.4 1.4L15 10.5h4"/></g>
+  <text x="1064" y="307" font-size="13.5" fill="#e8eaed">Superscript</text>
+  <text x="1222" y="307" font-size="12" fill="#bac1cb" text-anchor="end">Ctrl+Shift+=</text>
+  <g transform="translate(1038 323) scale(0.667)" fill="none" stroke="#e8eaed" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19h5v-2a6 6 0 1 1 6 0v2h5"/></g>
+  <text x="1064" y="336" font-size="13.5" fill="#e8eaed">Symbol…</text>
+  <text x="1222" y="336" font-size="12" fill="#bac1cb" text-anchor="end">Ctrl+Shift+G</text>
+  <g transform="translate(1038 352) scale(0.667)" fill="none" stroke="#e8eaed" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/><rect x="9" y="4" width="6" height="5" rx="1"/><rect x="9" y="15" width="6" height="5" rx="1"/></g>
+  <text x="1064" y="365" font-size="13.5" fill="#e8eaed">Equation…</text>
+  <text x="1222" y="365" font-size="12" fill="#bac1cb" text-anchor="end">Ctrl+Shift+Q</text>
+  <rect x="1034" y="379" width="192" height="1" rx="0" fill="#39414d"/>
+  <g transform="translate(1038 390) scale(0.667)" fill="none" stroke="#e8eaed" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="m14.5 4.5 5 5-7 7-3-.5-1.5-1.5-.5-3z"/><path d="m8 14.5-3 3 2 1 2.5-2"/><path d="M4 21h16"/></g>
+  <text x="1064" y="403" font-size="13.5" fill="#e8eaed">Highlight</text>
+  <text x="1222" y="403" font-size="12" fill="#bac1cb" text-anchor="end">Ctrl+Shift+H</text>
+  <g transform="translate(1038 419) scale(0.667)" fill="none" stroke="#e8eaed" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M9.9 5.8A9 9 0 0 1 12 5.5c6 0 9.5 6.5 9.5 6.5a16 16 0 0 1-2.4 3.2"/><path d="M6.6 7.1C3.9 8.8 2.5 12 2.5 12S6 18.5 12 18.5a9 9 0 0 0 4.6-1.3"/><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2"/><path d="m3.5 3.5 17 17"/></g>
+  <text x="1064" y="432" font-size="13.5" fill="#e8eaed">Hide in study mode</text>
+  <rect x="1034" y="446" width="192" height="1" rx="0" fill="#39414d"/>
+  <rect x="1030" y="451" width="200" height="28" rx="8" fill="#1f3043"/>
+  <g transform="translate(1038 457) scale(0.667)" fill="none" stroke="#e8eaed" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.5"/><path d="M12 11v5.5"/><path d="M12 7.6v.01"/></g>
+  <text x="1064" y="470" font-size="13.5" fill="#e8eaed">Callout</text>
+  <g transform="translate(1210 458) scale(0.583)" fill="none" stroke="#e8eaed" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="m9.5 6 6 6-6 6"/></g>
+  <rect x="1240" y="445" width="140" height="200" rx="14" fill="#1e2328" stroke="#39414d" stroke-width="1"/>
+  <g transform="translate(1254 458) scale(0.667)" fill="none" stroke="#7aa7f7" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.5"/><path d="M12 11v5.5"/><path d="M12 7.6v.01"/></g>
+  <text x="1280" y="471" font-size="13.5" fill="#e8eaed">Note</text>
+  <g transform="translate(1254 487) scale(0.667)" fill="none" stroke="#e8eaed" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M5 5.5A1.5 1.5 0 0 1 6.5 4H19v13H6.5A1.5 1.5 0 0 0 5 18.5z"/><path d="M5 18.5A1.5 1.5 0 0 0 6.5 20H19v-3"/></g>
+  <text x="1280" y="500" font-size="13.5" fill="#e8eaed">Definition</text>
+  <rect x="1246" y="510" width="128" height="28" rx="8" fill="#1f3043"/>
+  <g transform="translate(1254 516) scale(0.667)" fill="none" stroke="#6ee0b0" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M9 16.5c0-1.6-3-3-3-6.5a6 6 0 0 1 12 0c0 3.500-3 4.900-3 6.500z"/><path d="M9.500 19h5M10.500 21.500h3"/></g>
+  <text x="1280" y="529" font-size="13.5" fill="#e8eaed">Tip</text>
+  <g transform="translate(1352 516) scale(0.667)" fill="none" stroke="#a8c7fa" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12.5 4.5 4.5L19 7.5"/></g>
+  <g transform="translate(1254 545) scale(0.667)" fill="none" stroke="#f87171" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5v5.500"/><path d="M12 16.300v.01"/></g>
+  <text x="1280" y="558" font-size="13.5" fill="#e8eaed">Important</text>
+  <g transform="translate(1254 574) scale(0.667)" fill="none" stroke="#fcc45a" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4.5 3.5 19h17z"/><path d="M12 10v4.5"/><path d="M12 17v.01"/></g>
+  <text x="1280" y="587" font-size="13.5" fill="#e8eaed">Warning</text>
+  <rect x="1250" y="601" width="120" height="1" rx="0" fill="#39414d"/>
+  <text x="1280" y="625" font-size="13.5" fill="#e8eaed">No callout</text>
+  <text x="884" y="545" font-size="12.5" fill="#bac1cb">The tick</text>
+  <text x="884" y="563" font-size="12.5" fill="#bac1cb">shows the row&#x27;s</text>
+  <text x="884" y="581" font-size="12.5" fill="#bac1cb">preset now.</text>
+  <text x="884" y="618" font-size="12.5" fill="#bac1cb">Also in the row&#x27;s right-click menu.</text>
+  <text x="884" y="636" font-size="12.5" fill="#bac1cb">The focus goes back to the row.</text>
+  <text x="40" y="696" font-size="14" fill="#bac1cb">Dark · edit mode: the box keeps its icon; handles, outlines and typing work as before</text>
+  <rect x="40" y="714" width="780" height="196" rx="20" fill="#1e2328"/>
+  <rect x="76" y="734" width="720" height="128" rx="16" fill="#26292b"/>
+  <path d="M80 739.42A16 16 0 0 0 76 750V846A16 16 0 0 0 80 856.58Z" fill="#e8eaed"/>
+  <g transform="translate(91 747) scale(0.833)" fill="none" stroke="#e8eaed" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M5 5.5A1.5 1.5 0 0 1 6.5 4H19v13H6.5A1.5 1.5 0 0 0 5 18.5z"/><path d="M5 18.5A1.5 1.5 0 0 0 6.5 20H19v-3"/></g>
+  <rect x="150" y="743" width="632" height="31" rx="8" fill="none" stroke="#39414d" stroke-width="1" stroke-dasharray="3 3"/>
+  <g transform="translate(118 750) scale(0.667)" fill="none" stroke="#bac1cb" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="6.5" r="1" fill="#bac1cb"/><circle cx="15" cy="6.5" r="1" fill="#bac1cb"/><circle cx="9" cy="12" r="1" fill="#bac1cb"/><circle cx="15" cy="12" r="1" fill="#bac1cb"/><circle cx="9" cy="17.5" r="1" fill="#bac1cb"/><circle cx="15" cy="17.5" r="1" fill="#bac1cb"/></g>
+  <g transform="translate(134 751) scale(0.583)" fill="none" stroke="#bac1cb" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9.5 6 6 6-6"/></g>
+  <text x="160" y="764" font-size="17" fill="#e8eaed" font-weight="600">Word: the natural unit of organisation of memory</text>
+  <rect x="150" y="779" width="632" height="31" rx="8" fill="#1f3043" stroke="#a8c7fa" stroke-width="1.5"/>
+  <g transform="translate(118 786) scale(0.667)" fill="none" stroke="#bac1cb" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="6.5" r="1" fill="#bac1cb"/><circle cx="15" cy="6.5" r="1" fill="#bac1cb"/><circle cx="9" cy="12" r="1" fill="#bac1cb"/><circle cx="15" cy="12" r="1" fill="#bac1cb"/><circle cx="9" cy="17.5" r="1" fill="#bac1cb"/><circle cx="15" cy="17.5" r="1" fill="#bac1cb"/></g>
+  <text x="160" y="800" font-size="16" fill="#e8eaed">Its size is usually the number of bits in an integer</text>
+  <rect x="172" y="815" width="610" height="31" rx="8" fill="none" stroke="#39414d" stroke-width="1" stroke-dasharray="3 3"/>
+  <g transform="translate(140 822) scale(0.667)" fill="none" stroke="#bac1cb" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="6.5" r="1" fill="#bac1cb"/><circle cx="15" cy="6.5" r="1" fill="#bac1cb"/><circle cx="9" cy="12" r="1" fill="#bac1cb"/><circle cx="15" cy="12" r="1" fill="#bac1cb"/><circle cx="9" cy="17.5" r="1" fill="#bac1cb"/><circle cx="15" cy="17.5" r="1" fill="#bac1cb"/></g>
+  <text x="182" y="836" font-size="16" fill="#e8eaed">Common lengths are 8, 16 and 32 bits</text>
+  <text x="76" y="888" font-size="12.5" fill="#bac1cb">Enter in a callout&#x27;s first row starts an ordinary row below the box, not a second box.</text>
+  <text x="860" y="696" font-size="14" fill="#bac1cb">Dark · no callout inside a callout</text>
+  <rect x="860" y="714" width="540" height="196" rx="20" fill="#1e2328"/>
+  <rect x="880" y="730" width="500" height="40" rx="12" fill="#1b2633" stroke="#3d5a80" stroke-width="1"/>
+  <g transform="translate(892 741) scale(0.750)" fill="none" stroke="#a8c7fa" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.5"/><path d="M12 11v5.5"/><path d="M12 7.6v.01"/></g>
+  <text x="918" y="755" font-size="14" fill="#e8eaed">This row is already inside a callout.</text>
+  <rect x="884" y="784" width="492" height="76" rx="16" fill="#281e20"/>
+  <path d="M888 789.42A16 16 0 0 0 884 800V844A16 16 0 0 0 888 854.58Z" fill="#f87171"/>
+  <g transform="translate(899 797) scale(0.833)" fill="none" stroke="#f87171" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5v5.500"/><path d="M12 16.300v.01"/></g>
+  <g transform="translate(924 800) scale(0.583)" fill="none" stroke="#bac1cb" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9.5 6 6 6-6"/></g>
+  <text x="944" y="813" font-size="17" fill="#e8eaed" font-weight="600">Outer callout</text>
+  <text x="944" y="841" font-size="16" fill="#e8eaed">A Tip moved in: no box of its own here</text>
+  <text x="884" y="882" font-size="12.5" fill="#bac1cb">Moved out again, the Tip gets its box back.</text>
+  <rect x="0" y="930" width="1440" height="660" rx="0" fill="#f6f7f9"/>
+  <text x="40" y="966" font-size="14" fill="#5a6470">Light · the same five presets</text>
+  <rect x="40" y="986" width="780" height="450" rx="20" fill="#ffffff"/>
+  <text x="76" y="1030" font-size="22" fill="#1b1f24" font-weight="600">1. Key Characteristics of Computer Memory</text>
+  <rect x="76" y="1052" width="720" height="48" rx="16" fill="#dbe3f0"/>
+  <path d="M80 1057.42A16 16 0 0 0 76 1068V1084A16 16 0 0 0 80 1094.58Z" fill="#1f5fd1"/>
+  <g transform="translate(91 1065) scale(0.833)" fill="none" stroke="#1f5fd1" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.5"/><path d="M12 11v5.5"/><path d="M12 7.6v.01"/></g>
+  <text x="136" y="1081" font-size="16" fill="#1b1f24">Internal memory is often equated with main memory.</text>
+  <rect x="76" y="1110" width="720" height="104" rx="16" fill="#dee1e4"/>
+  <path d="M80 1115.42A16 16 0 0 0 76 1126V1198A16 16 0 0 0 80 1208.58Z" fill="#3c4450"/>
+  <g transform="translate(91 1123) scale(0.833)" fill="none" stroke="#3c4450" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M5 5.5A1.5 1.5 0 0 1 6.5 4H19v13H6.5A1.5 1.5 0 0 0 5 18.5z"/><path d="M5 18.5A1.5 1.5 0 0 0 6.5 20H19v-3"/></g>
+  <g transform="translate(116 1126) scale(0.583)" fill="none" stroke="#5a6470" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9.5 6 6 6-6"/></g>
+  <text x="136" y="1139" font-size="17" fill="#1b1f24" font-weight="600">Word: the natural unit of organisation of memory</text>
+  <text x="136" y="1167" font-size="16" fill="#1b1f24">Its size is usually the number of bits in an integer</text>
+  <text x="158" y="1195" font-size="16" fill="#1b1f24">Common lengths are 8, 16 and 32 bits</text>
+  <rect x="76" y="1224" width="720" height="48" rx="16" fill="#dbe5e4"/>
+  <path d="M80 1229.42A16 16 0 0 0 76 1240V1256A16 16 0 0 0 80 1266.58Z" fill="#1a7a50"/>
+  <g transform="translate(91 1237) scale(0.833)" fill="none" stroke="#1a7a50" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M9 16.5c0-1.6-3-3-3-6.5a6 6 0 0 1 12 0c0 3.500-3 4.900-3 6.500z"/><path d="M9.500 19h5M10.500 21.500h3"/></g>
+  <text x="136" y="1253" font-size="16" fill="#1b1f24">Draw the memory hierarchy first, then label it.</text>
+  <rect x="76" y="1282" width="720" height="48" rx="16" fill="#eadee1"/>
+  <path d="M80 1287.42A16 16 0 0 0 76 1298V1314A16 16 0 0 0 80 1324.58Z" fill="#c62828"/>
+  <g transform="translate(91 1295) scale(0.833)" fill="none" stroke="#c62828" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5v5.500"/><path d="M12 16.300v.01"/></g>
+  <text x="136" y="1311" font-size="16" fill="#1b1f24">Capacity is given in bytes or words, not both.</text>
+  <rect x="76" y="1340" width="720" height="76" rx="16" fill="#e5e3dd"/>
+  <path d="M80 1345.42A16 16 0 0 0 76 1356V1400A16 16 0 0 0 80 1410.58Z" fill="#865c00"/>
+  <g transform="translate(91 1353) scale(0.833)" fill="none" stroke="#865c00" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4.5 3.5 19h17z"/><path d="M12 10v4.5"/><path d="M12 17v.01"/></g>
+  <g transform="translate(116 1356) scale(0.583)" fill="none" stroke="#5a6470" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9.5 6 6 6-6"/></g>
+  <text x="136" y="1369" font-size="17" fill="#1b1f24" font-weight="600">Unit of transfer is not always one word</text>
+  <text x="136" y="1397" font-size="16" fill="#1b1f24">External memory moves whole blocks</text>
+  <text x="860" y="966" font-size="14" fill="#5a6470">Light · edit mode</text>
+  <rect x="860" y="986" width="540" height="140" rx="20" fill="#ffffff"/>
+  <rect x="884" y="1010" width="492" height="92" rx="16" fill="#e5e3dd"/>
+  <path d="M888 1015.42A16 16 0 0 0 884 1026V1086A16 16 0 0 0 888 1096.58Z" fill="#865c00"/>
+  <g transform="translate(899 1023) scale(0.833)" fill="none" stroke="#865c00" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4.5 3.5 19h17z"/><path d="M12 10v4.5"/><path d="M12 17v.01"/></g>
+  <rect x="958" y="1019" width="404" height="31" rx="8" fill="#dbe6f8" stroke="#2f5fb3" stroke-width="1.5"/>
+  <g transform="translate(926 1026) scale(0.667)" fill="none" stroke="#5a6470" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="6.5" r="1" fill="#5a6470"/><circle cx="15" cy="6.5" r="1" fill="#5a6470"/><circle cx="9" cy="12" r="1" fill="#5a6470"/><circle cx="15" cy="12" r="1" fill="#5a6470"/><circle cx="9" cy="17.5" r="1" fill="#5a6470"/><circle cx="15" cy="17.5" r="1" fill="#5a6470"/></g>
+  <g transform="translate(942 1027) scale(0.583)" fill="none" stroke="#5a6470" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9.5 6 6 6-6"/></g>
+  <text x="968" y="1040" font-size="17" fill="#1b1f24" font-weight="600">Unit of transfer is not always one word</text>
+  <rect x="958" y="1055" width="404" height="31" rx="8" fill="none" stroke="#c9cfd8" stroke-width="1" stroke-dasharray="3 3"/>
+  <g transform="translate(926 1062) scale(0.667)" fill="none" stroke="#5a6470" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="6.5" r="1" fill="#5a6470"/><circle cx="15" cy="6.5" r="1" fill="#5a6470"/><circle cx="9" cy="12" r="1" fill="#5a6470"/><circle cx="15" cy="12" r="1" fill="#5a6470"/><circle cx="9" cy="17.5" r="1" fill="#5a6470"/><circle cx="15" cy="17.5" r="1" fill="#5a6470"/></g>
+  <text x="968" y="1076" font-size="16" fill="#1b1f24">External memory moves whole blocks</text>
+  <text x="860" y="1154" font-size="14" fill="#5a6470">Light · inside an ordinary block</text>
+  <rect x="860" y="1172" width="540" height="202" rx="20" fill="#ffffff"/>
+  <rect x="884" y="1196" width="492" height="154" rx="16" fill="#eef0f3"/>
+  <g transform="translate(890 1211) scale(0.583)" fill="none" stroke="#5a6470" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9.5 6 6 6-6"/></g>
+  <text x="910" y="1225" font-size="17" fill="#2f5fb3" font-weight="600">Capacity</text>
+  <text x="910" y="1253" font-size="16" fill="#1b1f24">Internal memory capacity is expressed in bytes</text>
+  <rect x="906" y="1268" width="456" height="48" rx="12" fill="#dee1e4"/>
+  <path d="M910 1271.06A12 12 0 0 0 906 1280V1304A12 12 0 0 0 910 1312.94Z" fill="#3c4450"/>
+  <g transform="translate(921 1281) scale(0.833)" fill="none" stroke="#3c4450" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M5 5.5A1.5 1.5 0 0 1 6.5 4H19v13H6.5A1.5 1.5 0 0 0 5 18.5z"/><path d="M5 18.5A1.5 1.5 0 0 0 6.5 20H19v-3"/></g>
+  <text x="966" y="1297" font-size="16" fill="#1b1f24">Byte: 8 bits</text>
+  <text x="910" y="1334" font-size="16" fill="#1b1f24">External memory capacity is expressed in bytes too</text>
+  <text x="40" y="1474" font-size="14" fill="#5a6470">Measures</text>
+  <text x="40" y="1500" font-size="13.5" fill="#1b1f24">Box: the block card&#x27;s own shape (16 px corners, 12 px inside a block). Fill: the preset colour at 9% over the card colour. Left bar: 4 px. Icon: 20 px, in a 30 px column.</text>
+  <text x="40" y="1524" font-size="13.5" fill="#1b1f24">Colours are tokens every style already has: note_blue (Note), note_white (Definition), note_green (Tip), note_red (Important), note_yellow (Warning). Imported themes need nothing new.</text>
+  <text x="40" y="1548" font-size="13.5" fill="#1b1f24">Text keeps the note&#x27;s text colour, a block&#x27;s title too: measured, it stays above 7:1 in all eight styles, Light and Dark. A text colour the student chose still wins.</text>
+  <text x="40" y="1572" font-size="13.5" fill="#1b1f24">PDF export prints the Light box. A folded callout shows its first row in a one-row box.</text>
+</svg>
