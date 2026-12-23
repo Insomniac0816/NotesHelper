@@ -11,8 +11,11 @@ Each edge case on the list was checked against the code. Task 5.10 fixed the rea
 - **Special characters in titles**: `ui/reader/pdf_copy.safe_file_name` replaces
   `<>:"/\|?*` and control characters, removes a trailing dot or space, and handles
   reserved names like CON. Chinese and Malay text passes through unchanged.
-- **Scanned or no-text PDFs**: the importer shows "scanned PDF not supported yet", also
-  for a PDF made only of full-page pictures (`importer/extract.py`, `importer/items.py`).
+- **Scanned PDFs and pages**: a page with no visible text, or only a full-page picture, is read
+  by OCR (`importer/scan.py`, `importer/ocr.py`), and the new note says to check it. Text the
+  model is unsure of, far smaller than the rest, or leaning (printed on something in a photo)
+  is flagged, not dropped. A PDF with no text
+  even in its pictures gets a message (`importer/items.py`). Vertical text is not supported.
 - **Bad or missing values in settings.ini**: each key is read on its own
   (`ui/settings/store.py` `_bool`, `_int_in`), so a bad value falls back to that key's default.
 - **Getting started sandbox**: hidden from the Notebooks screen, the import list and the

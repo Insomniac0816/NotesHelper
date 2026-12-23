@@ -80,6 +80,8 @@ def extract(
     image_dir: Path | None,
     config: ExtractConfig | None = None,
     progress: ProgressCallback | None = None,
+    *,
+    scans: bool = False,
 ) -> ExtractResult:
     """Read every page of ``pdf_path``.
 
@@ -90,7 +92,8 @@ def extract(
     called after each page.
 
     Raises ``ScannedPdfError`` if no page has visible text, or if every page with text is
-    only a picture (see ``Page.scanned``). ``pypdfium2.PdfiumError`` means the file could
+    only a picture (see ``Page.scanned``), unless ``scans`` is True: the caller then reads
+    those pages with OCR (``scan``). ``pypdfium2.PdfiumError`` means the file could
     not be opened (damaged, or protected by a password). On any error, images saved by
     this call are deleted again.
     """
@@ -99,7 +102,7 @@ def extract(
     try:
         pages, removed = _extract_pages(pdf_path, image_dir, config, progress, writer)
         writer.finish()
-        if all(page.scanned or not _has_text(page) for page in pages):
+        if not scans and is_scan(pages):
             raise ScannedPdfError()
     except BaseException:
         # Nothing is imported, so leave no image files behind.
@@ -110,7 +113,12 @@ def extract(
     return ExtractResult(pages=tuple(pages), removed=tuple(removed))
 
 
-def _has_text(page: Page) -> bool:
+def is_scan(pages: Iterable[Page]) -> bool:
+    """True if no page has text of its own: each is only a picture, or empty."""
+    return all(page.scanned or not has_text(page) for page in pages)
+
+
+def has_text(page: Page) -> bool:
     """Lines, or a picture whose text is its caption (a display equation)."""
     return bool(page.lines) or any(image.caption for image in page.images)
 

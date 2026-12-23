@@ -42,14 +42,17 @@ from notes_helper.db.files import STAGING_DIR as STAGING_DIR  # re-exported
 from notes_helper.db.repository import Repository
 from notes_helper.importer.build import DraftNode
 from notes_helper.importer.clean import clean
-from notes_helper.importer.extract import extract
-from notes_helper.importer.items import SCANNED_MESSAGE, ScannedPdfError
+from notes_helper.importer.extract import extract, is_scan
+from notes_helper.importer.items import SCANNED_MESSAGE
+from notes_helper.importer.ocr import Reader, read_picture
 from notes_helper.importer.review import Review
+from notes_helper.importer.scan import read_scanned_pages
 
-Stage = Literal["reading", "cleaning", "building", "saving"]
+Stage = Literal["reading", "recognising", "cleaning", "building", "saving"]
 ImportProgress = Callable[[Stage, int, int], None]
 """``progress(stage, done, total)``: pages read so far, or nodes saved so far.
-``read_pdf()`` reports reading, cleaning and building; ``save_draft()`` reports saving."""
+``read_pdf()`` reports reading, recognising (only for pages that need OCR), cleaning and
+building; ``save_draft()`` reports saving."""
 
 SOURCE_PDF_NAME: Final = "source.pdf"
 IMAGES_DIR_NAME: Final = "images"
@@ -80,7 +83,10 @@ class ImportOutcome:
     notebook_name: str
     pages: int
     nodes: int
-    removed: int  # items left out (watermarks, page numbers, ...) and not restored
+    # Items left out (watermarks, page numbers, ...) and not restored. The pictures of pages
+    # read with OCR, and text hidden under them, are not counted: ``read`` covers those pages.
+    removed: int
+    read: int = 0  # pages whose text was read from their picture (task 8.4)
 
 
 @dataclass
@@ -116,10 +122,13 @@ def import_pdf(
     *,
     progress: ImportProgress | None = None,
     is_cancelled: Callable[[], bool] | None = None,
+    reader: Reader = read_picture,
 ) -> ImportOutcome:
     """Read and save ``pdf_path`` as a new note in one go, with nothing restored. See
     ``read_pdf()`` and ``save_draft()``; the draft is discarded either way."""
-    draft = read_pdf(pdf_path, library_dir, progress=progress, is_cancelled=is_cancelled)
+    draft = read_pdf(
+        pdf_path, library_dir, progress=progress, is_cancelled=is_cancelled, reader=reader
+    )
     try:
         return save_draft(
             draft, repo, notebook, library_dir, progress=progress, is_cancelled=is_cancelled
@@ -135,6 +144,7 @@ def read_pdf(
     progress: ImportProgress | None = None,
     is_cancelled: Callable[[], bool] | None = None,
     keep: Collection[str] = (),
+    reader: Reader = read_picture,
 ) -> ImportDraft:
     """Extract, clean and build ``pdf_path`` into a draft for review. Nothing is saved:
     only the draft's pictures are written, to a staging folder in ``library_dir``.
@@ -143,9 +153,13 @@ def read_pdf(
     items stay in the note, as if restored: still listed on the review screen, so they can
     be removed again (the import's cleanup settings, task 5.2).
 
-    ``is_cancelled`` is asked between pages and steps; once it returns True reading stops
-    and raises ``ImportCancelledError``. Raises ``PdfImportError`` with a friendly message
-    for a missing, scanned, protected, damaged or empty PDF. On any error no file is left.
+    Pages with no text of their own (scans) are read with OCR, by ``reader``.
+
+    ``is_cancelled`` is asked between pages and steps, and often while a page is read by
+    OCR; once it returns True reading stops and raises ``ImportCancelledError``. Raises
+    ``PdfImportError`` with a friendly message
+    for a missing, protected, damaged or empty PDF, or one with no text even in its
+    pictures. On any error no file is left.
     """
     report: ImportProgress = progress or (lambda stage, done, total: None)
     check = _checker(is_cancelled)
@@ -156,7 +170,7 @@ def read_pdf(
     staging_root.mkdir(parents=True, exist_ok=True)
     staging = Path(tempfile.mkdtemp(prefix="import-", dir=staging_root))
     try:
-        review, pages = _read(pdf_path, staging / IMAGES_DIR_NAME, report, check, keep)
+        review, pages = _read(pdf_path, staging / IMAGES_DIR_NAME, report, check, keep, reader)
     except BaseException:
         shutil.rmtree(staging, ignore_errors=True)
         _remove_if_empty(staging_root)
@@ -199,21 +213,29 @@ def _read(
     report: ImportProgress,
     check: Callable[[], None],
     keep: Collection[str] = (),
+    reader: Reader = read_picture,
 ) -> tuple[Review, int]:
     def on_page(done: int, total: int) -> None:
         report("reading", done, total)
         check()
 
     try:
-        extracted = extract(pdf_path, image_dir, progress=on_page)
-    except ScannedPdfError as error:
-        raise PdfImportError(SCANNED_MESSAGE) from error
+        extracted = extract(pdf_path, image_dir, progress=on_page, scans=True)
+        extracted = read_scanned_pages(
+            pdf_path,
+            extracted,
+            reader=reader,
+            progress=lambda done, total: report("recognising", done, total),
+            check=check,
+        )
     except pdfium.PdfiumError as error:
         if getattr(error, "err_code", None) == raw.FPDF_ERR_PASSWORD:
             raise PdfImportError(PASSWORD_MESSAGE) from error
         raise PdfImportError(DAMAGED_MESSAGE) from error
     except FileNotFoundError as error:
         raise PdfImportError(MISSING_MESSAGE) from error
+    if is_scan(extracted.pages):
+        raise PdfImportError(SCANNED_MESSAGE)
     pages = len(extracted.pages)
     report("cleaning", 0, 1)
     check()
@@ -302,7 +324,17 @@ def _save(
         notebook_name=book.name,
         pages=draft.pages,
         nodes=total,
-        removed=len(draft.review.left_out),
+        removed=_left_out_count(draft.review),
+        read=sum(page.read for page in draft.review.pages),
+    )
+
+
+def _left_out_count(review: Review) -> int:
+    """The items left out, for the student: see ``ImportOutcome.removed``."""
+    read = {page.number for page in review.pages if page.read}
+    return sum(
+        r.reason != "scanned_page" and not (r.reason == "hidden_text" and r.page in read)
+        for r in review.left_out
     )
 
 

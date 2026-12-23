@@ -305,10 +305,6 @@ def parse_expected(data: object, where: str = "expected") -> Expected:
         formulas=formulas,
     )
 
-    if expected.is_scanned and (nodes or removed):
-        raise FixtureError(
-            f"{where}: a scanned PDF has no text layer, so 'nodes' and 'removed' must be []"
-        )
     if expected.is_written and not expected.is_scanned and not nodes:
         raise FixtureError(f"{where}: nodes is empty; only scanned PDFs have no nodes")
 

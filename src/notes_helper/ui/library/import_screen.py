@@ -41,6 +41,7 @@ from PySide6.QtWidgets import (
 from notes_helper.db import Repository
 from notes_helper.importer.pipeline import ImportDraft, ImportOutcome, read_pdf, save_draft
 from notes_helper.ui.help.guide_notebook import guide_id
+from notes_helper.ui.help.tips import read_notice
 from notes_helper.ui.library.import_worker import (
     PendingImport,
     ReadFunction,
@@ -138,6 +139,9 @@ def batch_summary(
             lines[0] += f" Left out {items} such as page numbers, headers and watermarks."
             if not reviewed:
                 lines[0] += f" {CROP_BACK_TEXT}"
+        read = sum(outcome.read > 0 for outcome in saved)
+        if read:
+            lines[0] += f" {read_in_batch_text(read)}"
         if cancelled:
             lines[0] = f"Import cancelled. {lines[0]}"
     else:
@@ -153,7 +157,7 @@ def batch_summary(
 def progress_percent(stage: str, done: int, total: int) -> int:
     """Where the whole import is, from 0 to 100, given one stage's progress."""
     share = done / total if total > 0 else 0.0
-    if stage == "reading":
+    if stage in ("reading", "recognising"):  # a scan is gone through twice
         return round(_READ_END * share)
     if stage == "cleaning":
         return _CLEAN_AT
@@ -165,6 +169,8 @@ def progress_percent(stage: str, done: int, total: int) -> int:
 def progress_text(stage: str, done: int, total: int) -> str:
     if stage == "reading":
         return f"Reading page {done} of {total}"
+    if stage == "recognising":
+        return f"Reading the text in pictures: page {min(done + 1, total)} of {total}"
     if stage == "cleaning":
         return "Removing headers, footers and watermarks"
     if stage == "building":
@@ -178,7 +184,16 @@ def outcome_text(outcome: ImportOutcome) -> str:
     if outcome.removed:
         items = "1 item" if outcome.removed == 1 else f"{outcome.removed} items"
         text += f" Left out {items} such as page numbers, headers and watermarks."
+    if outcome.read:
+        text += f" {read_notice(outcome.read, outcome.pages)}"
     return text
+
+
+def read_in_batch_text(notes: int) -> str:
+    """How many of a batch's notes hold text read from pictures (OCR, task 8.4)."""
+    if notes == 1:
+        return "1 note was read from pictures, so check it against the original PDF."
+    return f"{notes} notes were read from pictures, so check them against the original PDFs."
 
 
 def _discard_draft(result: object) -> None:

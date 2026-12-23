@@ -1,0 +1,224 @@
+{
+  "categories": [
+    "scanned",
+    "page_numbers"
+  ],
+  "min_score": 0.9,
+  "nodes": [
+    {
+      "type": "chapter",
+      "content": "Week 3 River Systems",
+      "source_page": 1,
+      "children": [
+        {
+          "type": "heading",
+          "content": "How a river begins",
+          "source_page": 1,
+          "children": [
+            {
+              "type": "line",
+              "content": "Rain and melted snow collect in small streams",
+              "source_page": 1
+            },
+            {
+              "type": "line",
+              "content": "The highest point of a river is its source",
+              "source_page": 1
+            },
+            {
+              "type": "line",
+              "content": "Streams that join a river are its tributaries",
+              "source_page": 1
+            }
+          ]
+        },
+        {
+          "type": "block",
+          "content": "Three stages of a river",
+          "source_page": 1,
+          "children": [
+            {
+              "type": "line",
+              "content": "1. Upper course: steep and narrow",
+              "source_page": 1
+            },
+            {
+              "type": "line",
+              "content": "2. Middle course: wider and slower",
+              "source_page": 1
+            },
+            {
+              "type": "line",
+              "content": "3. Lower course: flat, close to the sea",
+              "source_page": 1
+            }
+          ]
+        },
+        {
+          "type": "heading",
+          "content": "Shaping the valley",
+          "source_page": 2,
+          "children": [
+            {
+              "type": "line",
+              "content": "Fast water carries stones along the river bed, and the stones slowly cut a deep valley with steep sides.",
+              "source_page": 2
+            }
+          ]
+        },
+        {
+          "type": "block",
+          "content": "Measuring the flow",
+          "source_page": 2,
+          "children": [
+            {
+              "type": "line",
+              "content": "Discharge = width x depth x speed",
+              "source_page": 2
+            },
+            {
+              "type": "line",
+              "content": "A flow of 25 cubic metres per second is common",
+              "source_page": 2
+            },
+            {
+              "type": "line",
+              "content": "Measure at the same place every month",
+              "source_page": 2
+            }
+          ]
+        },
+        {
+          "type": "heading",
+          "content": "第四章 湖泊与湿地",
+          "source_page": 3,
+          "children": [
+            {
+              "type": "block",
+              "content": "湖泊的形成",
+              "source_page": 3,
+              "children": [
+                {
+                  "type": "line",
+                  "content": "冰川融化后留下的洼地会积水成湖",
+                  "source_page": 3
+                },
+                {
+                  "type": "line",
+                  "content": "河流改道时，旧河道可能变成牛轭湖",
+                  "source_page": 3
+                },
+                {
+                  "type": "line",
+                  "content": "火山口积水也能形成湖泊",
+                  "source_page": 3
+                }
+              ]
+            },
+            {
+              "type": "block",
+              "content": "湿地的作用",
+              "source_page": 3,
+              "children": [
+                {
+                  "type": "line",
+                  "content": "1. 储存雨水，减轻洪水",
+                  "source_page": 3
+                },
+                {
+                  "type": "line",
+                  "content": "2. 过滤水中的泥沙",
+                  "source_page": 3
+                },
+                {
+                  "type": "line",
+                  "content": "3. 为候鸟提供食物",
+                  "source_page": 3
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "heading",
+          "content": "第五章 季風與氣候",
+          "source_page": 4,
+          "children": [
+            {
+              "type": "block",
+              "content": "季風的成因",
+              "source_page": 4,
+              "children": [
+                {
+                  "type": "line",
+                  "content": "陸地和海洋受熱的速度不同",
+                  "source_page": 4
+                },
+                {
+                  "type": "line",
+                  "content": "夏季的風從海洋吹向陸地，帶來雨水",
+                  "source_page": 4
+                },
+                {
+                  "type": "line",
+                  "content": "冬季的風從陸地吹向海洋，天氣乾燥",
+                  "source_page": 4
+                }
+              ]
+            },
+            {
+              "type": "block",
+              "content": "對農業的影響",
+              "source_page": 4,
+              "children": [
+                {
+                  "type": "line",
+                  "content": "1. 雨季來得太晚，稻米會減產",
+                  "source_page": 4
+                },
+                {
+                  "type": "line",
+                  "content": "2. 雨水過多，田地容易被淹沒",
+                  "source_page": 4
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "removed": [
+    {
+      "content": "Made-up lecture for tests",
+      "pages": [
+        1,
+        2,
+        3,
+        4
+      ],
+      "reason": "footer"
+    },
+    {
+      "content": "1",
+      "page": 1,
+      "reason": "page_number"
+    },
+    {
+      "content": "2",
+      "page": 2,
+      "reason": "page_number"
+    },
+    {
+      "content": "3",
+      "page": 3,
+      "reason": "page_number"
+    },
+    {
+      "content": "4",
+      "page": 4,
+      "reason": "page_number"
+    }
+  ],
+  "notes": "Made up for these tests: pages drawn as pictures, slightly askew, blurred and noisy. English, Simplified and Traditional Chinese."
+}

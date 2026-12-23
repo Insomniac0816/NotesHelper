@@ -8,7 +8,8 @@ Writes into the output folder:
   under the LGPL 3.0, which builds on the GPL 3.0; their wheels do not ship the texts);
 - ``Python-LICENSE.txt``: the licence of the Python interpreter running this script, the one
   PyInstaller bundles;
-- one folder per bundled distribution with the licence files from its metadata, and for Qt
+- one folder per bundled distribution with the licence files from its metadata (or, for
+  ``PACKAGE_NOTICES``, from the package itself), and for Qt
   the SPDX lists of the third-party code inside the Qt libraries.
 - for a distribution whose wheel has no licence file (``OWN_NOTICES``), the copy kept in
   ``installers/licenses/<name>/``.
@@ -42,8 +43,11 @@ BUNDLED = (
     "pyyaml",
     "ziamath",
     "ziafont",
+    "numpy",
     "pyinstaller",
 )
+# Distributions that keep their licence files in the package itself, not in the metadata.
+PACKAGE_NOTICES = {"onnxruntime": ("LICENSE", "ThirdPartyNotices.txt")}
 # Licences of bundled distributions whose wheel carries no licence file, kept in
 # ``licenses/<name>/`` and copied as they are (latex2mathml 3.81: MIT, task 7.24).
 OWN_NOTICES = ("latex2mathml",)
@@ -76,6 +80,13 @@ def copy_distribution_notices(name: str, folder: Path) -> list[Path]:
     if not copied:
         raise FileNotFoundError(f"no licence files in the metadata of {name} {dist.version}")
     return copied
+
+
+def copy_package_notices(name: str, files: tuple[str, ...], folder: Path) -> list[Path]:
+    """Copy the licence files ``name`` keeps in its own package folder into ``folder/name``."""
+    package = Path(str(distribution(name).locate_file(name)))
+    (folder / name).mkdir(parents=True, exist_ok=True)
+    return [Path(shutil.copyfile(package / file, folder / name / file)) for file in files]
 
 
 def python_license() -> Path:
@@ -123,6 +134,8 @@ def collect(folder: Path, distributions: tuple[str, ...] = BUNDLED) -> list[Path
             written += copy_distribution_notices(name, folder)
         except PackageNotFoundError as error:
             raise FileNotFoundError(f"{name} not installed: uv sync --group build") from error
+    for name, files in PACKAGE_NOTICES.items():
+        written += copy_package_notices(name, files, folder)
     return written
 
 

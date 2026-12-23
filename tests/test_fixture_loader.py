@@ -139,6 +139,12 @@ def test_categories_only_file_is_valid_but_not_written() -> None:
     assert expected.removed is None
 
 
+def test_scanned_pdf_with_a_tree_is_valid() -> None:
+    """Its text is read by OCR (task 8.4), so it can have a tree like any other PDF."""
+    expected = parse_expected({"categories": ["scanned"], "nodes": [LINE], "removed": []})
+    assert expected.is_scanned and expected.nodes
+
+
 def test_scanned_pdf_with_empty_output_is_valid() -> None:
     expected = parse_expected({"categories": ["scanned"], "nodes": [], "removed": []})
 
@@ -200,10 +206,6 @@ def test_image_node_may_have_no_content() -> None:
         ({"categories": ["images"], "pages": [2, 1]}, r"increasing order"),
         ({"categories": ["images"], "pages": [0]}, r"page number \(1 or more\)"),
         ({"categories": ["images"], "notes": 3}, r"notes: expected a string"),
-        (
-            {"categories": ["scanned"], "nodes": [LINE], "removed": []},
-            r"scanned PDF has no text layer",
-        ),
     ],
 )
 def test_top_level_errors(data: object, message: str) -> None:

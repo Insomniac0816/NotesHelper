@@ -320,20 +320,17 @@ def _fixture_pdfs() -> list[Path]:
 
 
 @pytest.mark.parametrize("fixture", _fixture_pdfs(), ids=lambda p: p.stem)
-def test_fixture_imports_with_every_node_and_image_or_says_scanned(
+def test_fixture_imports_with_every_node_and_image(
     fixture: Path, tmp_path: Path, repo: Repository, library: Path
 ) -> None:
     try:
         drafts = build_tree(clean(extract(fixture, tmp_path / "check")))
     except ScannedPdfError:
-        with pytest.raises(PdfImportError, match="Scanned PDF not supported yet"):
-            import_pdf(fixture, repo, "Fixtures", library)
-        assert is_empty(repo)
-        assert files_in(library) == []
-        return
+        pytest.skip("scanned: read by OCR, see test_ocr_fixtures.py")
     expected = sum(1 for top in drafts.nodes for _ in top.walk())
 
-    outcome = import_pdf(fixture, repo, "Fixtures", library)
+    # Pages that are only a picture stay pictures here: reading them is tested on its own.
+    outcome = import_pdf(fixture, repo, "Fixtures", library, reader=lambda picture, check=None: [])
 
     nodes = [t.node for top in repo.load_tree(outcome.note.id) for t in top.walk()]
     assert len(nodes) == outcome.nodes == expected

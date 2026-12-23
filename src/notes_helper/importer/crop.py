@@ -12,7 +12,7 @@ origin top-left), the space of the importer's boxes and of the reader's PDF pane
 - ``crop_png``: the box drawn as a sharp PNG, at ``CROP_SCALE`` pixels per point, the
   longer side capped at ``MAX_SIDE_PX``.
 
-Text read from a picture waits for OCR (task 8.4): a box over a picture alone has no lines.
+A box over a picture alone has no lines: ``scan.crop_text`` reads its text with OCR.
 """
 
 from __future__ import annotations
@@ -27,6 +27,7 @@ from notes_helper.importer.extract import (
     _bitmap_pixels,
     _collect_chars,
     _collect_objects,
+    _Pixels,
     _segment,
     _to_line,
     _View,
@@ -108,6 +109,13 @@ def crop_scale(box: Box, scale: float = CROP_SCALE, max_side: int = MAX_SIDE_PX)
 def crop_png(pdf_path: Path, number: int, box: Box) -> bytes | None:
     """``box`` on page ``number`` (counting from 1) drawn as a PNG, or None if the box is
     not on the page or the page cannot be drawn."""
+    drawn = crop_pixels(pdf_path, number, box)
+    return drawn[0].png() if drawn is not None else None
+
+
+def crop_pixels(pdf_path: Path, number: int, box: Box) -> tuple[_Pixels, Box] | None:
+    """``box`` on page ``number`` drawn at ``crop_scale``, and the part of it on the page;
+    None as for ``crop_png``."""
     with PDFIUM_LOCK:
         pdf = pdfium.PdfDocument(pdf_path)
         try:
@@ -134,4 +142,4 @@ def crop_png(pdf_path: Path, number: int, box: Box) -> bytes | None:
                 page.close()
         finally:
             pdf.close()
-    return pixels.png() if pixels is not None else None
+    return (pixels, clipped) if pixels is not None else None

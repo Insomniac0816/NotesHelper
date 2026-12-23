@@ -62,7 +62,7 @@ Download the installer for your computer from the
 | Mac with Apple silicon (M1 or later), macOS 14 Sonoma or later | `NotesHelper-1.2.0-macos-arm64.dmg` (experimental, untested on a Mac) |
 | Mac with an Intel processor, macOS 14 Sonoma or later | `NotesHelper-1.2.0-macos-x86_64.dmg` (experimental, untested on a Mac) |
 
-The app needs about 100 MB of disk space, plus room for your notes.
+The app needs about 100 MB of disk space (about 200 MB from version 1.3), plus room for your notes.
 
 ### Windows
 
@@ -116,8 +116,10 @@ Getting started**. Try anything in it; it starts again clean each time you open 
 2. **Import a PDF.** Drop a lecture PDF anywhere on the window, or open the notebook and choose
    **+ > Import PDF...**. Pick the notebook and choose **Import**. Drop or pick several PDFs to
    import them at once: each becomes its own note. A big PDF takes a moment;
-   you can cancel at any time. A scanned PDF (pictures of pages, with no text you can select)
-   can't be imported yet.
+   you can cancel at any time. From version 1.3, a scanned PDF
+   (pictures of pages, with no text you can select) imports too. It takes longer, as its text is
+   read from the pictures, on your computer, so check it against the original PDF. This works for
+   printed English, Simplified Chinese and Traditional Chinese, written left to right.
 3. **Check it.** The new note opens, and a message above it says how many items the import left
    out (watermarks, headers, page numbers, the contents page). If something is missing, press
    Ctrl+Shift+R and draw a box around it on the original PDF. After several PDFs, a summary says
@@ -176,8 +178,8 @@ Every shortcut is listed in **Help > Keyboard shortcuts**, and you can change th
 
 ## Not in version 1.2
 
-- **Scanned PDFs**: there is no text recognition (OCR), so a PDF without a text layer can't be
-  imported.
+- **Scanned PDFs**: version 1.2 has no text recognition (OCR). Version 1.3 has it, but not for
+  vertical text (as in some Japanese and Taiwanese books), and handwriting is unreliable.
 - **PowerPoint (PPTX) and Word (DOCX) files**: save them as PDF first, then import the PDF.
 - **Sync between computers**: move your library with Back up and Restore instead.
 - **A tested macOS version**: the macOS build is experimental until it has been tried on a

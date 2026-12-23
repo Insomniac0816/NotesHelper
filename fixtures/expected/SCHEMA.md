@@ -98,10 +98,12 @@ line, also write the block or heading it sits under.
 
 ## Scanned PDFs
 
-A scanned PDF has no text layer, so the expected output is empty. Write
-`"nodes": [], "removed": []` (or leave both out). Do not list pages or text.
+A scanned PDF has no text layer: its text is read from the pictures (OCR, task 8.4). Write the
+tree you want in `nodes`, like for any other PDF, and set a `min_score`, as some of it will be
+misread. `tests/test_ocr_fixtures.py` reads only the pages in `pages`, so list a few pages of a
+long PDF. With `"nodes": [], "removed": []` (or neither) the tree is not checked.
 
-The same applies when every page is a picture covering text that doesn't match it: use
+When every page is a picture covering text that doesn't match it, use
 `["scanned", "hidden_text"]`. If only some text is covered, list it in `removed` with
 `"reason": "hidden_text"` and write the rest of the page as usual.
 

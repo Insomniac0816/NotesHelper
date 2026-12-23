@@ -232,7 +232,7 @@ def test_config_thresholds_are_used(tmp_path: Path) -> None:
 def test_pdf_without_text_is_scanned(tmp_path: Path) -> None:
     pdf = build_pdf(tmp_path / "scan.pdf", [PageSpec().image(0, 0, 600, 800) for _ in range(2)])
     image_dir = tmp_path / "img"
-    with pytest.raises(ScannedPdfError, match="Scanned PDF not supported yet"):
+    with pytest.raises(ScannedPdfError, match="No text was found"):
         extract(pdf, image_dir)
     # Nothing is left behind for a PDF that is not imported.
     assert not image_dir.exists() or list(image_dir.iterdir()) == []

@@ -48,6 +48,7 @@ from typing import Final, Literal
 
 from notes_helper.core.marks import Format, Mark, Marks, normalise
 from notes_helper.core.model import NodeType
+from notes_helper.importer.cjk import is_cjk
 from notes_helper.importer.items import (
     Box,
     BuildConfig,
@@ -258,6 +259,11 @@ def _wraps(para: _Para, nxt: Line, body_size: float, config: BuildConfig) -> boo
     words = nxt.text.split()
     width = nxt.box[2] - nxt.box[0]
     per_char = width / max(len(nxt.text), 1)
+    if words and is_cjk(words[0][0]):
+        # Chinese breaks after any character, so a line that stops short of the next one's
+        # end is the last of its paragraph; one indented past it starts a new paragraph.
+        em = nxt.size
+        return prev.box[2] + 2 * em > nxt.box[2] and nxt.box[0] < prev.box[0] + 1.5 * em
     first_word = per_char * (len(words[0]) + 1) if words else 0.0
     return (prev.box[2] - prev.box[0]) + first_word > width
 
@@ -277,6 +283,8 @@ def _join(text: str, more: str) -> str:
     more = more.strip()
     if len(text) >= 2 and text.endswith("-") and text[-2].isalpha() and more[:1].islower():
         return text + more  # a word broken at a hyphen: "multi-" "store"
+    if (text and is_cjk(text[-1])) or (more and is_cjk(more[0])):
+        return text + more  # no spaces between Chinese words
     return f"{text} {more}"
 
 

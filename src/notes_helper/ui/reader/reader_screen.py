@@ -1207,12 +1207,12 @@ class ReaderScreen(QWidget):
         if key == store.DRAG_HANDLES.key and self._editor is not None:
             self.note_view.set_editing(True, handles=self._prefs.get(store.DRAG_HANDLES))
 
-    def show_left_out(self, count: int) -> None:
-        """Say above the open note, just imported with no review, how many items the
-        import left out (none: nothing to say). It goes when dismissed, or when another
-        note opens."""
-        if self._note is not None and count > 0:
-            self.left_out_banner.show_count(count)
+    def show_import_notice(self, left_out: int, read: int, pages: int) -> None:
+        """Say above the open note, just imported, how many items the import left out (0
+        after a review, which showed them) and that the text of ``read`` of its ``pages``
+        was read from pictures. It goes when dismissed, or when another note opens."""
+        if self._note is not None:
+            self.left_out_banner.show_import(left_out, read, pages)
 
     def set_practice_banner(self, shown: bool) -> None:
         """Show the practice-notebook banner (in Getting started), or hide it. The notice
@@ -1952,6 +1952,7 @@ class ReaderScreen(QWidget):
             self._end_edit_mode()
         self.save_view_state()
         self._close_pages()
+        self.pdf_pane.shutdown()
         self._pdf_pages.shutdown()
 
     def hideEvent(self, event: QHideEvent) -> None:
@@ -1959,10 +1960,12 @@ class ReaderScreen(QWidget):
         deleted from elsewhere; it opens again when the reader shows."""
         super().hideEvent(event)
         if not event.spontaneous():
+            self.pdf_pane.shutdown()
             self._pdf_pages.close()
 
     def closeEvent(self, event: QCloseEvent) -> None:
-        self._pdf_pages.shutdown()  # the worker thread must end before the reader goes
+        self.pdf_pane.shutdown()  # the worker threads must end before the reader goes
+        self._pdf_pages.shutdown()
         super().closeEvent(event)
 
     # Edit mode

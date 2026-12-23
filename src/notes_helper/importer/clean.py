@@ -174,12 +174,13 @@ def _page_count(items: Iterable[Item]) -> int:
     return len({item.page for item in items})
 
 
-def _band(line: Line, page: Page, config: CleanConfig) -> str | None:
+def margin_band(line: Line, page: Page, config: CleanConfig) -> str | None:
     """ "top" or "bottom" if the line lies wholly inside that margin band, else None."""
-    band = config.margin_band_share * page.height
-    if line.box[3] <= band:
+    above, below = page.inset
+    band = config.margin_band_share * (page.height - above - below)
+    if line.box[3] <= above + band:
         return "top"
-    if line.box[1] >= page.height - band:
+    if line.box[1] >= page.height - below - band:
         return "bottom"
     return None
 
@@ -198,7 +199,7 @@ def _find_page_numbers(
     runs: dict[tuple[str, str], list[tuple[Line, int]]] = defaultdict(list)
     for page, line in _lines(pages, taken):
         match = _PAGE_NUMBER.match(line.text.strip())
-        band = _band(line, page, config)
+        band = margin_band(line, page, config)
         if match and band:
             runs[(_key(line.text), band)].append((line, int(match[1])))
     for run in runs.values():
@@ -245,7 +246,7 @@ def _find_repeated_text(
     # Other text repeated in one place inside the top or bottom margin band.
     margin: dict[tuple[str, str], list[Line]] = defaultdict(list)
     for page, line in _lines(pages, taken):
-        band = _band(line, page, config)
+        band = margin_band(line, page, config)
         if band:
             margin[(_key(line.text), band)].append(line)
     found: list[tuple[str, str, Box, RemovedReason]] = []  # key, band, span, reason
@@ -265,7 +266,7 @@ def _find_repeated_text(
     # piece of its text, inside its span, at its height.
     slack = config.position_slack_pt
     for page, line in list(_lines(pages, taken)):
-        band = _band(line, page, config)
+        band = margin_band(line, page, config)
         key = _key(line.text)
         for found_key, found_band, span, reason in found:
             if (

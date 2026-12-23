@@ -58,6 +58,8 @@ REASON_LABELS: Final[dict[RemovedReason, str]] = {
     "page_number": "Page number",
     "repeated_image": "Repeated picture",
     "table_of_contents": "Table of contents",
+    "scanned_page": "Scanned page",
+    "uncertain_text": "Unclear text",
 }
 REASON_HELP: Final[dict[RemovedReason, str]] = {
     "hidden_text": "Text you cannot see on the page: invisible, or covered by a picture.",
@@ -69,6 +71,8 @@ REASON_HELP: Final[dict[RemovedReason, str]] = {
     "page_number": "The page's number in its margin.",
     "repeated_image": "The same picture in the same place on many pages, such as a logo.",
     "table_of_contents": "A contents, outline or agenda page. Search finds topics instead.",
+    "scanned_page": "The picture of a page whose text was read from it.",
+    "uncertain_text": "Text in a picture that is unclear, very small, or on something in a photo.",
 }
 RESTORE_LABEL: Final = "Restore"
 REMOVE_AGAIN_LABEL: Final = "Remove again"

@@ -113,14 +113,29 @@ def left_out_notice(count: int) -> str:
     )
 
 
+def read_notice(read: int, pages: int) -> str:
+    """That an import's text, on ``read`` of its ``pages``, was read from pictures (OCR)."""
+    if read >= pages:
+        return "Read from pictures, so check it against the original PDF."
+    if read == 1:
+        return "1 page was read from a picture, so check it against the original PDF."
+    return f"{read} pages were read from pictures, so check them against the original PDF."
+
+
 class LeftOutBanner(NoticeBar):
-    """What an import saved with no review left out, at the top of the new note."""
+    """What to know about a note just imported, at the top of it: that its text was read
+    from pictures, and what the import left out if there was no review."""
 
     def __init__(self, parent: QWidget | None = None) -> None:
         super().__init__("leftOutBanner", "Dismiss the message", parent)
 
-    def show_count(self, count: int) -> None:
-        self.show_text(left_out_notice(count))
+    def show_import(self, left_out: int, read: int, pages: int) -> None:
+        """Nothing to say (0 and 0): not shown."""
+        parts = [read_notice(read, pages)] if read else []
+        if left_out:
+            parts.append(left_out_notice(left_out))
+        if parts:
+            self.show_text(" ".join(parts))
 
 
 def offer_tip(banner: TipBanner, prefs: AppSettings | None, tip: Tip) -> bool:

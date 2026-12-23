@@ -57,6 +57,31 @@ under the LaTeX Project Public License 1.3, as its first lines say. ziamath also
 copy of STIX Two Math (`ziamath/fonts`), under the SIL Open Font License 1.1 described below.
 
 
+ONNX Runtime
+------------
+It runs the models that read the text in scanned pages, on this computer only. Version 1.23.2,
+unmodified. Copyright (c) Microsoft Corporation, MIT License; the text, and the notices of the
+software inside it, are in the `onnxruntime` folder. Notes Helper turns off the trace events that
+its Windows build can write.
+
+
+OCR models (PP-OCRv6)
+---------------------
+`PP-OCRv6_det_small.onnx` and `PP-OCRv6_rec_small.onnx` find and read text. Copyright (c)
+PaddlePaddle Authors (https://github.com/PaddlePaddle/PaddleOCR), unmodified, as packaged by
+RapidOCR (https://github.com/RapidAI/RapidOCR). Apache License 2.0; the text is `LICENSE.txt`,
+next to the models in the app's `notes_helper/importer/models` folder (inside `_internal` on
+Windows).
+
+
+NumPy
+-----
+Copyright (c) NumPy Developers. BSD 3-Clause; the texts are in the `numpy` folder. Its packages
+include OpenBLAS and LAPACK (BSD) and, in some builds, the GCC runtime library, which is under the
+GNU General Public License version 3 with the GCC Runtime Library Exception. That exception
+lets it be used in programs under any licence.
+
+
 STIX Two fonts
 --------------
 STIX Two Math and STIX Two Text Italic draw formulas. Copyright 2001-2021 The STIX Fonts Project

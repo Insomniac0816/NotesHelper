@@ -48,6 +48,7 @@ def test_bundle_checks_pass_from_source(qapp: QApplication) -> None:
         "logo asset",
         "maths fonts",
         "equations",
+        "ocr",
         "version",
     ]
     assert all(c.ok for c in checks), [c.line() for c in checks]
@@ -64,7 +65,7 @@ def test_check_bundle_writes_a_report(qapp: QApplication, tmp_path: Path) -> Non
     assert check_bundle(report) == 0
     lines = report.read_text(encoding="utf-8").splitlines()
     assert lines[0] == "Notes Helper bundle check (from source)"
-    assert len(lines) == 7 and all(line.startswith("PASS") for line in lines[1:])
+    assert len(lines) == 8 and all(line.startswith("PASS") for line in lines[1:])
 
 
 def test_main_runs_the_check_without_starting_the_app(
@@ -124,6 +125,14 @@ def test_required_qt_plugins_are_in_the_build_environment() -> None:
     # placed where PyInstaller's Qt hooks put plugins, inside the PySide6 folder
     for _, dest in found:
         assert dest.startswith("PySide6/") and dest.endswith(("imageformats", "iconengines"))
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="Windows only")
+def test_the_runtime_ocr_needs_is_bundled_beside_it() -> None:
+    """Task 8.4: without it OCR works on the build computer and fails on a clean Windows."""
+    [(source, dest)] = bundle.ocr_runtime_binaries()
+    assert Path(source).is_file() and Path(source).name.lower() == "msvcp140_1.dll"
+    assert dest == "onnxruntime/capi"
 
 
 @pytest.mark.parametrize(

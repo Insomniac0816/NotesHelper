@@ -31,7 +31,8 @@ from notes_helper.ui.reader.pdf_crop import (
     END_OF_NOTE_TEXT,
     END_TIP,
     KEY_STEP_PT,
-    NO_TEXT_TIP,
+    PICTURE_TEXT_ACTION_TEXT,
+    PICTURE_TEXT_TIP,
     START_SHARE,
     CropOverlay,
 )
@@ -186,9 +187,9 @@ def test_a_box_drawn_with_the_mouse_inserts_a_sharp_picture_as_one_undo_step(
     assert box == pytest.approx(PICTURE_BOX, abs=2)
     menu = _menu(qtbot, pane)
     image, text = pane.crop_actions()
-    # A box over a picture alone: only the image, and the text action says why.
-    assert image.isEnabled() and not text.isEnabled()
-    assert text.toolTip() == NO_TEXT_TIP and "no selectable text" in text.text()
+    # A box over a picture alone: the image, or the text read from it (task 8.4).
+    assert image.isEnabled() and text.isEnabled()
+    assert text.text() == PICTURE_TEXT_ACTION_TEXT and text.toolTip() == PICTURE_TEXT_TIP
     assert menu.activeAction() is image
     QTest.keyClick(menu, Qt.Key.Key_Return)
     qtbot.waitUntil(lambda: reader.is_editing())  # edit mode started for it

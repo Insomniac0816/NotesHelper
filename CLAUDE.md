@@ -7,6 +7,8 @@ tree of notes, and export it as Markdown.
 - Python 3.12, PySide6 (Qt Widgets, styled with QSS)
 - SQLite through the built-in `sqlite3` module (FTS5 for search)
 - PDF extraction: `pypdfium2`, with `pdfplumber` if line or table detail is needed
+- OCR for scanned pages: `onnxruntime` with two PP-OCRv6 models in `importer/models/`. Keep it at
+  1.23.2: later macOS builds hold a telemetry uploader. See `docs/ocr-comparison.md`
 - `uv` for dependencies, `pytest` (+ `pytest-qt`), `ruff`, `mypy`
 - Packaging: PyInstaller (one folder, never one file: Qt is LGPL), Inno Setup on Windows, a DMG
   on macOS. See `installers/README.md`
@@ -61,7 +63,10 @@ Node: `id, note_id, parent_id, position, type, content, style, source_page, imag
   screen. That screen is off by default ("Review before saving", Settings > Import): the new note
   then says how many items were left out, and the crop tool brings them back from the original PDF.
 - Keep the original PDF, and `source_page` on every node.
-- A PDF with no text layer gets a clear "scanned PDF not supported yet" message.
+- A page with no text layer is read by OCR (English, Simplified and Traditional Chinese, left to
+  right), and the new note says to check it. In a PDF that is all scans the page picture is flagged
+  as removed; in a mixed one it stays, under the slide's title. A PDF with no text even in its
+  pictures gets a clear message.
 - Text covered by an image drawn on top of it, or invisible text, is not what the student
   sees: do not import it; flag it as removed. Unless the picture shows that same text: a
   text's shadow drawn right before it (flag the shadow as decorative; it hides nothing), or

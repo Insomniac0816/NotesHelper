@@ -140,6 +140,14 @@ def test_progress_percent_moves_forward_through_the_stages() -> None:
     assert steps[0] == 0 and steps[-1] == 100
 
 
+def test_reading_pictures_has_its_own_progress() -> None:
+    steps = [progress_percent("recognising", done, 4) for done in range(5)]
+    assert steps == sorted(steps) and steps[0] == 0
+    assert steps[-1] <= progress_percent("cleaning", 0, 1)
+    assert progress_text("recognising", 0, 4) == "Reading the text in pictures: page 1 of 4"
+    assert progress_text("recognising", 4, 4) == "Reading the text in pictures: page 4 of 4"
+
+
 def test_progress_text() -> None:
     assert progress_text("reading", 3, 20) == "Reading page 3 of 20"
     assert progress_text("saving", 40, 120) == "Saving 40 of 120 items"
@@ -154,6 +162,10 @@ def test_outcome_text_names_the_note_and_what_was_left_out() -> None:
     )
     one = outcome_text(ImportOutcome(note, "Computer", pages=1, nodes=2, removed=0))
     assert one == "Imported “Memory” into Computer (1 page)."
+    scan = outcome_text(ImportOutcome(note, "Computer", pages=4, nodes=9, removed=0, read=4))
+    assert scan.endswith("Read from pictures, so check it against the original PDF.")
+    mixed = outcome_text(ImportOutcome(note, "Computer", pages=4, nodes=9, removed=0, read=1))
+    assert "1 page was read from a picture" in mixed
 
 
 def _mime(*paths: Path) -> QMimeData:

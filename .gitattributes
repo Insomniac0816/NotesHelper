@@ -16,3 +16,4 @@
 *.pdf binary
 *.sqlite3 binary
 *.db binary
+*.onnx binary

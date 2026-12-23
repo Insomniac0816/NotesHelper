@@ -444,7 +444,8 @@ def guide_notes(keys: Callable[[str], str], caps: Callable[[str], str]) -> list[
                     ),
                 ),
                 _block(
-                    "A scanned PDF (pictures of pages, with no text) cannot be imported yet.",
+                    "A scanned PDF (pictures of pages) has its text read from the pictures: "
+                    "check it against the original PDF.",
                 ),
             ),
         ),

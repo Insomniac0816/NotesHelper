@@ -10,6 +10,8 @@ authors = [
 ]
 requires-python = ">=3.12"
 dependencies = [
+    "numpy>=2.5.5",
+    "onnxruntime==1.23.2",
     "pypdfium2>=5.15.2",
     "pyside6>=6.12.1",
     "pyyaml>=6.0.5",
@@ -81,6 +83,6 @@ qt_api = "pyside6"
 addopts = "-ra"
 
 [[tool.mypy.overrides]]
-# pypdfium2 ships no type information; its objects are typed as Any where used.
-module = ["pypdfium2", "pypdfium2.*"]
+# pypdfium2 and ONNX Runtime ship no type information; their objects are typed as Any where used.
+module = ["pypdfium2", "pypdfium2.*", "onnxruntime"]
 ignore_missing_imports = true

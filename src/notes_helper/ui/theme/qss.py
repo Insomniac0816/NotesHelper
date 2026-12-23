@@ -1569,6 +1569,14 @@ QLabel#pdfCropWarning, QLabel#pdfCropWarning:disabled {
     font-weight: 600;
     padding: 6px 12px;
 }
+QLabel#pdfCropNote {
+    background-color: $surface;
+    color: $text;
+    border: 1px solid $border;
+    border-radius: 10px;
+    padding: 8px 14px;
+    font-size: 13px;
+}
 QWidget#pdfCropOverlay {
     background-color: transparent;
     qproperty-boxColour: $accent;

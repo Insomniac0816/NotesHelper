@@ -26,6 +26,9 @@ Box = tuple[float, float, float, float]
 # page_number: a number in the margin that follows the page index.
 # repeated_image: the same picture in the same place on many pages (a logo).
 # table_of_contents: a contents, outline or agenda page; one item stands for the whole table.
+# Found when reading a page that is only a picture (scan.py, task 8.4):
+# scanned_page: the picture of a page whose text was read from it.
+# uncertain_text: text the OCR is not sure of, or that is turned or vertical.
 RemovedReason = Literal[
     "hidden_text",
     "hidden_image",
@@ -36,9 +39,13 @@ RemovedReason = Literal[
     "page_number",
     "repeated_image",
     "table_of_contents",
+    "scanned_page",
+    "uncertain_text",
 ]
 
-SCANNED_MESSAGE: Final = "Scanned PDF not supported yet: this PDF has no text you can select."
+SCANNED_MESSAGE: Final = (
+    "No text was found in this PDF, not even in its pictures, so there is nothing to import."
+)
 
 
 class ScannedPdfError(Exception):
@@ -297,6 +304,10 @@ class Page:
     # covering most of the page with visible text only in the top or bottom margin band
     # beside it (text under the picture is already in ``removed`` as hidden_text).
     scanned: bool
+    read: bool = False  # True when its text was read from its picture (scan.py)
+    # Blank strips at the top and bottom that every page read from its picture has (a slide
+    # printed on a taller page): the margin bands of the cleaner start after them.
+    inset: tuple[float, float] = (0.0, 0.0)
 
     @property
     def lines(self) -> tuple[Line, ...]:

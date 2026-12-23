@@ -24,7 +24,7 @@ Aim for 5 to 10 PDFs that cover most of these. One PDF can cover several.
 | `page_numbers` | Page numbers, and text repeated at the top or bottom of each page | The same line in the margin on most pages, with only the number changing ("Page 3 of 12") | Remove them, even though the digits differ on each page |
 | `two_column`   | Text laid out in two columns side by side | Like a journal paper or some handouts | Read down the left column first, then the right, not across |
 | `images`       | Pictures inside the content | Diagrams, charts, photos, screenshots | Keep them as image nodes in the right place; tell them apart from a logo on every page |
-| `scanned`      | A scan or photo of paper, with no text layer | You can't select a word with the mouse | Show "scanned PDF not supported yet" instead of an empty note |
+| `scanned`      | A scan or photo of paper, with no text layer | You can't select a word with the mouse | Read its text from the pictures (OCR) |
 | `hidden_text`  | A picture of the page placed over text that doesn't match it | You can select text, but what you copy differs from what you see | Ignore the covered text (flag it as removed). If only the picture is left, treat the page as scanned |
 
 A PDF usually has several categories: slides with a page number and a logo on each slide are

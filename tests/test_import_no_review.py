@@ -25,7 +25,7 @@ from notes_helper.importer.pipeline import (
     read_pdf,
     save_draft,
 )
-from notes_helper.ui.help.tips import EDIT_TIP, left_out_notice
+from notes_helper.ui.help.tips import EDIT_TIP, left_out_notice, read_notice
 from notes_helper.ui.library.import_screen import (
     CANCELLED_MESSAGE,
     CROP_BACK_TEXT,
@@ -40,6 +40,7 @@ from notes_helper.ui.settings.store import AppSettings
 from notes_helper.ui.side_rail import NOTEBOOKS
 
 WAIT_MS = 30_000
+SCAN = Path(__file__).parent / "data" / "scan-en-zh.pdf"  # four pages, pictures only
 
 
 @dataclass
@@ -362,3 +363,34 @@ def test_the_switch_in_settings_brings_the_review_back(qtbot: QtBot, app: App) -
         click(review.save_button)
     assert app.window.current_page() is app.reader
     assert not app.reader.left_out_banner.isVisible()  # the review showed it
+
+
+# Scanned PDFs (task 8.4)
+
+
+def test_a_scanned_pdf_says_it_was_read_from_pictures(qtbot: QtBot, app: App) -> None:
+    import_one(qtbot, app, SCAN)
+    banner = app.reader.left_out_banner
+    assert app.window.current_page() is app.reader and banner.isVisible()
+    text = banner.label.text()
+    assert text.startswith("Read from pictures, so check it against the original PDF.")
+    assert text.endswith(left_out_notice(8))
+    assert_focus_on_note(app)
+
+
+def test_a_scan_still_says_so_after_a_review(qtbot: QtBot, app: App) -> None:
+    app.prefs.set(store.REVIEW_IMPORTS, True)
+    start(app, SCAN)
+    qtbot.waitUntil(lambda: app.window.review_screen is not None, timeout=WAIT_MS)
+    review = app.window.review_screen
+    assert review is not None
+    with qtbot.waitSignal(app.screen.imported, timeout=WAIT_MS):
+        click(review.save_button)
+    assert app.reader.left_out_banner.isVisible()
+    assert app.reader.left_out_banner.label.text() == read_notice(4, 4)
+
+
+def test_the_summary_says_which_were_read_from_pictures(qtbot: QtBot, app: App) -> None:
+    with qtbot.waitSignal(app.screen.batch_finished, timeout=WAIT_MS):
+        start(app, *lectures(app, 1), SCAN)
+    assert "1 note was read from pictures" in app.screen.status_label.text()

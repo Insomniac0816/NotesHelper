@@ -39,10 +39,16 @@ CROP_TEXT: Final = "Crop"
 CROP_TIP: Final = "Crop: box part of a page to insert it as a picture or as text"
 IMAGE_ACTION_TEXT: Final = "Insert as cropped image"
 TEXT_ACTION_TEXT: Final = "Extract text in box"
-NO_TEXT_TIP: Final = (
-    "The box has no selectable text (only a picture, or nothing). Reading text from a "
-    "picture needs OCR, which is not in the app yet."
+PICTURE_TEXT_ACTION_TEXT: Final = "Text from picture"
+PICTURE_TEXT_TIP: Final = (
+    "The box has no text you can select, so its text is read from the picture. It can be "
+    "wrong in places: check it against the page."
 )
+READING_TEXT: Final = "Reading the text in the box..."
+NOTHING_READ_TEXT: Final = (
+    "No text was found in the box. Draw it closer round the text, or insert it as a picture."
+)
+READ_FAILED_TEXT: Final = "The text in the box could not be read: {error}"
 END_OF_NOTE_TEXT: Final = "Goes at the end of the note"
 END_OF_BRANCH_TEXT: Final = "Goes at the end of the section shown"
 END_TIP: Final = (
@@ -54,6 +60,7 @@ END_TIP: Final = (
 class CropAction(StrEnum):
     IMAGE = "image"
     TEXT = "text"
+    PICTURE_TEXT = "picture_text"  # read by OCR; goes to the note as TEXT
 
 
 @dataclass(frozen=True)

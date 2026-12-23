@@ -907,8 +907,8 @@ class MainWindow(QMainWindow):
         else:
             screen.clear_status()  # the note says it: nothing old to read at the next import
             self.open_notebook(note.notebook_id, note.id)
-            if not screen.reviews_first:
-                page.show_left_out(outcome.removed)
+            left_out = 0 if screen.reviews_first else outcome.removed
+            page.show_import_notice(left_out, outcome.read, outcome.pages)
 
     @Slot()
     def _on_batch_finished(self) -> None:

@@ -9,7 +9,8 @@ The checks: pdfium loads and can make a PDF, Qt can read GIF, WebP and SVG pictu
 ``qgif``, ``qwebp`` and ``qsvg`` plugins that animated covers, wallpapers and icons need), the
 logo asset is there, the formula fonts and their licence are there (task 7.23), a typed
 equation draws (task 7.24: ziamath's own font and latex2mathml's symbol table are data files
-PyInstaller would not find by itself), and the version comes from the package metadata, not
+PyInstaller would not find by itself), OCR reads a word (task 8.4: ONNX Runtime loads, and the
+models are there), and the version comes from the package metadata, not
 the fallback.
 """
 
@@ -21,6 +22,8 @@ from dataclasses import dataclass
 from pathlib import Path
 
 OPTION = "--check-bundle"
+OCR_SAMPLE = "Notes Helper"
+CPP_RUNTIME = ("msvcp140.dll", "msvcp140_1.dll", "vcruntime140.dll", "vcruntime140_1.dll")
 REQUIRED_IMAGE_FORMATS = ("gif", "webp", "svg", "png", "jpeg")
 
 
@@ -95,6 +98,59 @@ def _equations() -> Check:
     return Check("equations", drawn.ok, drawn.problem or f"{len(drawn.svg)} characters of SVG")
 
 
+def _ocr() -> Check:
+    import ctypes
+
+    import numpy as np
+    import pypdfium2 as pdfium
+    import pypdfium2.raw as raw
+
+    from notes_helper.importer.ocr import read_picture
+
+    document = pdfium.PdfDocument.new()
+    try:
+        page = document.new_page(240, 80)
+        text = raw.FPDFPageObj_NewTextObj(document, b"Helvetica", 24.0)
+        letters = (ctypes.c_ushort * (len(OCR_SAMPLE) + 1))(*map(ord, OCR_SAMPLE), 0)
+        raw.FPDFText_SetText(text, letters)
+        raw.FPDFPageObj_Transform(text, 1, 0, 0, 1, 30, 32)
+        raw.FPDFPage_InsertObject(page, text)
+        page.gen_content()
+        bitmap = page.render(scale=3)
+        drawn = np.frombuffer(bytes(bitmap.buffer), np.uint8)
+        picture = drawn.reshape(bitmap.height, bitmap.stride)[:, : bitmap.width * 3]
+        read = " ".join(line.text for line in read_picture(picture.reshape(bitmap.height, -1, 3)))
+        bitmap.close()
+        page.close()
+    finally:
+        document.close()
+    outside = _runtime_outside_the_app()
+    if outside:
+        return Check("ocr", False, f"needs {outside}, which a clean Windows does not have")
+    return Check("ocr", read == OCR_SAMPLE, f"read {read!r}")
+
+
+def _runtime_outside_the_app() -> str:
+    """The C++ runtime file the packaged Windows app loaded from the computer instead of from
+    itself, or nothing. Such a file is missing on a computer without it."""
+    if sys.platform != "win32" or not getattr(sys, "frozen", False):
+        return ""
+    import ctypes
+
+    kernel = ctypes.WinDLL("kernel32", use_last_error=True)
+    kernel.GetModuleHandleW.restype = ctypes.c_void_p
+    kernel.GetModuleFileNameW.argtypes = [ctypes.c_void_p, ctypes.c_wchar_p, ctypes.c_uint32]
+    app = Path(sys.executable).resolve().parent
+    for name in CPP_RUNTIME:
+        handle = kernel.GetModuleHandleW(name)
+        path = ctypes.create_unicode_buffer(1024)
+        if not (handle and kernel.GetModuleFileNameW(handle, path, len(path))):
+            continue
+        if app not in Path(path.value).resolve().parents:
+            return path.value
+    return ""
+
+
 def _version() -> Check:
     from importlib.metadata import version
 
@@ -110,6 +166,7 @@ def run_checks() -> list[Check]:
         _guard("logo asset", _logo),
         _guard("maths fonts", _maths_fonts),
         _guard("equations", _equations),
+        _guard("ocr", _ocr),
         _guard("version", _version),
     ]
 

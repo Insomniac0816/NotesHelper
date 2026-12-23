@@ -24,7 +24,8 @@ ratio, so they stay sharp; until the sharp drawing arrives the last one is shown
 
 Crop (task 8.2, ``pdf_crop``): the toolbar's Crop button or Ctrl/Cmd+Shift+R starts crop
 mode, where a box drawn on a page (mouse or keys) offers Insert as cropped image and Extract
-text in box (only when the box has visible text). The pick goes out as ``crop_chosen``; the
+text in box, or Text from picture (task 8.4: OCR, on a worker thread) when the box has no
+visible text. The pick goes out as ``crop_chosen``; the
 reader inserts it. Esc, the button again, another note or the pane hiding leaves crop mode.
 
 In Continuous, every page's size is known when the PDF opens, so the strip is laid out at
@@ -87,14 +88,21 @@ from PySide6.QtWidgets import (
 )
 
 from notes_helper.importer.crop import crop_lines
+from notes_helper.importer.pipeline import ImportCancelledError
+from notes_helper.importer.scan import crop_text
 from notes_helper.ui import motion, shortcuts
 from notes_helper.ui.flow_layout import FlowLayout
 from notes_helper.ui.icon_motion import animate_icons
+from notes_helper.ui.library.import_worker import Errors, WorkerRunner
 from notes_helper.ui.reader.pdf_crop import (
     CROP_TIP,
     END_TIP,
     IMAGE_ACTION_TEXT,
-    NO_TEXT_TIP,
+    NOTHING_READ_TEXT,
+    PICTURE_TEXT_ACTION_TEXT,
+    PICTURE_TEXT_TIP,
+    READ_FAILED_TEXT,
+    READING_TEXT,
     TEXT_ACTION_TEXT,
     CropAction,
     CropChoice,
@@ -133,6 +141,7 @@ from notes_helper.ui.reader.pdf_place import (
 from notes_helper.ui.shortcuts import set_tip, tip_keys
 from notes_helper.ui.themed import set_icon
 
+CROP_ERRORS: Final = Errors(unexpected=READ_FAILED_TEXT)
 PAGE_MARGIN: Final = 16  # pixels round the page
 DRAW_DELAY_MS: Final = 80  # after a resize, so dragging the divider draws once
 WHEEL_STEP: Final = 120
@@ -635,6 +644,20 @@ class PdfPane(QFrame):
         )
         self.crop_overlay.confirmed.connect(self._on_crop_confirmed)
         self.crop_overlay.leave_requested.connect(lambda: self.set_crop_mode(False))
+        # Text from picture (task 8.4): read on a worker, with a note over the page saying
+        # so. It moves nothing, so the box stays under the pointer.
+        self.crop_note = QLabel(self)
+        self.crop_note.setObjectName("pdfCropNote")
+        self.crop_note.setWordWrap(True)
+        self.crop_note.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self.crop_note.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents)
+        self.crop_note.hide()
+        self._crop_reader = WorkerRunner(self, errors=CROP_ERRORS)
+        self._crop_reader.succeeded.connect(self._on_crop_read)
+        self._crop_reader.failed.connect(self._on_crop_read_failed)
+        self._crop_reader.finished.connect(self._read_next_crop)
+        self._crop_wanted: CropChoice | None = None  # the box to read, or being read
+        self._crop_reading: CropChoice | None = None
         self.area.zoom_wheel.connect(self._on_wheel)
         self.area.resized.connect(self._on_area_resized)
         self.area.verticalScrollBar().rangeChanged.connect(self._on_range_changed)
@@ -1175,6 +1198,7 @@ class PdfPane(QFrame):
         changed."""
         on = on and self.crop_button.isEnabled()
         changed = on != self._crop_on
+        self._stop_crop_reading()
         self.crop_button.setChecked(on)
         self._crop_on = on
         overlay = self.crop_overlay
@@ -1202,14 +1226,15 @@ class PdfPane(QFrame):
 
     @Slot()
     def _on_crop_confirmed(self) -> None:
-        """A box was drawn: offer what to do with it, under the box. Extract text is
-        offered only for a box with visible text in it; the box stays if the menu
-        closes with nothing picked."""
+        """A box was drawn: offer what to do with it, under the box: its picture, and its
+        text, or Text from picture for a box with no visible text in it. The box stays if
+        the menu closes with nothing picked."""
         overlay, path = self.crop_overlay, self._pages.path
         page, box = overlay.page, overlay.box
         rect = overlay.box_rect()
         if page is None or box is None or rect is None or path is None:
             return
+        self._stop_crop_reading()  # it was about the box before
         lines = tuple(crop_lines(path, page, box))
         if self.crop_menu is not None:
             self.crop_menu.deleteLater()
@@ -1218,11 +1243,9 @@ class PdfPane(QFrame):
         menu.setToolTipsVisible(True)
         image = menu.addAction(IMAGE_ACTION_TEXT)
         set_icon(image, "image", "text")
-        text = menu.addAction(TEXT_ACTION_TEXT)
+        text = menu.addAction(TEXT_ACTION_TEXT if lines else PICTURE_TEXT_ACTION_TEXT)
         if not lines:
-            text.setEnabled(False)
-            text.setText(f"{TEXT_ACTION_TEXT} (no selectable text)")
-            text.setToolTip(NO_TEXT_TIP)
+            text.setToolTip(PICTURE_TEXT_TIP)
         destination = self.crop_destination()
         if destination is not None:  # PDF only hides where it goes: say so, in red
             menu.addSeparator()
@@ -1237,7 +1260,12 @@ class PdfPane(QFrame):
             warning.setEnabled(False)  # not a choice: the keys pass over it
             menu.addAction(warning)
         image.triggered.connect(lambda: self._choose(CropChoice(CropAction.IMAGE, page, box)))
-        text.triggered.connect(lambda: self._choose(CropChoice(CropAction.TEXT, page, box, lines)))
+        if lines:
+            choice = CropChoice(CropAction.TEXT, page, box, lines)
+            text.triggered.connect(lambda: self._choose(choice))
+        else:
+            asked = CropChoice(CropAction.PICTURE_TEXT, page, box)
+            text.triggered.connect(lambda: self._read_crop(asked))
         menu.aboutToHide.connect(self._on_crop_menu_hidden)
         self.crop_menu = menu
         viewport = self.area.viewport()
@@ -1263,6 +1291,72 @@ class PdfPane(QFrame):
     def _refocus_crop(self) -> None:
         if self.crop_mode and self.isVisible():
             self.area.setFocus(Qt.FocusReason.PopupFocusReason)
+
+    # Text from picture (task 8.4)
+
+    def _read_crop(self, choice: CropChoice) -> None:
+        """Read the text in the picture in the box, off the UI thread. Crop mode stays on
+        with the box meanwhile; leaving it, or a new box, stops the reading."""
+        self._crop_wanted = choice
+        self._show_crop_note(READING_TEXT)
+        self._read_next_crop()
+
+    @Slot()
+    def _read_next_crop(self) -> None:
+        choice, path = self._crop_wanted, self._pages.path
+        if choice is None or path is None or self._crop_reader.busy:
+            return  # busy: called again when the reading before has stopped
+        self._crop_reading = choice
+
+        def read(_progress: object, is_cancelled: Callable[[], bool]) -> object:
+            def check() -> None:
+                if is_cancelled():
+                    raise ImportCancelledError()
+
+            return tuple(crop_text(path, choice.page, choice.box, check=check))
+
+        self._crop_reader.start(read)
+
+    @Slot(object)
+    def _on_crop_read(self, lines: object) -> None:
+        choice = self._crop_wanted
+        if choice is None or choice is not self._crop_reading or not isinstance(lines, tuple):
+            return  # stopped, or another box is waiting
+        self._crop_wanted = None
+        if lines:
+            self._choose(CropChoice(CropAction.TEXT, choice.page, choice.box, lines))
+        else:
+            self._show_crop_note(NOTHING_READ_TEXT)
+
+    @Slot(str)
+    def _on_crop_read_failed(self, message: str) -> None:
+        if self._crop_wanted is not None and self._crop_wanted is self._crop_reading:
+            self._crop_wanted = None
+            self._show_crop_note(message)
+
+    def _stop_crop_reading(self) -> None:
+        self._crop_wanted = None
+        self._crop_reader.cancel()
+        self.crop_note.hide()
+
+    def _show_crop_note(self, text: str) -> None:
+        self.crop_note.setText(text)
+        self.crop_note.setAccessibleName(text)
+        self._place_crop_note()
+        self.crop_note.show()
+        self.crop_note.raise_()
+
+    def _place_crop_note(self) -> None:
+        """In the middle at the top of the page area."""
+        area, note = self.area.geometry(), self.crop_note
+        width = min(note.fontMetrics().horizontalAdvance(note.text()) + 40, area.width() - 24)
+        height = note.heightForWidth(width)
+        note.setGeometry(area.center().x() - width // 2, area.top() + 10, width, height)
+
+    def shutdown(self) -> None:
+        """Stop reading a box and wait for its thread: before the pane goes away."""
+        self._stop_crop_reading()
+        self._crop_reader.shutdown()
 
     def _choose(self, choice: CropChoice) -> None:
         self.set_crop_mode(False)

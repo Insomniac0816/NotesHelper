@@ -15,9 +15,12 @@ Bundled, beyond what PyInstaller finds by following imports:
   when imported (the app then draws in its own copy from task 7.23), and latex2mathml's
   ``unimathsymbols.txt``, its table of symbols. ziafont's DejaVu Sans is left out: ziafont
   loads it only for plain text set without a font, which the app never draws.
+- OCR (task 8.4): the two models and their licence (``notes_helper/importer/models``), and ONNX
+  Runtime's and NumPy's libraries, which PyInstaller finds itself.
 - The ``notes-helper`` package metadata, so Settings > About shows the real version.
 
-Left out: optional pypdfium2 extras (Pillow, NumPy), the dev tools, and Qt parts the app does
+Left out: optional pypdfium2 extras (Pillow), packages ONNX Runtime needs only for its own
+tools (SymPy, protobuf and others), the dev tools, and Qt parts the app does
 not use (Qt Quick, QML, Qt PDF and the PDF picture plugin, the virtual keyboard, the software
 OpenGL fallback). The QML helper libraries and the virtual keyboard came in with Qt's hooks but
 need Qt Quick and QML, which are left out, so they could never load.
@@ -49,9 +52,18 @@ REQUIRED_QT_PLUGINS: dict[str, tuple[str, ...]] = {
 
 EXCLUDES = [
     "tkinter",
-    "PIL",  # pypdfium2 imports these lazily for features the app does not use
-    "numpy",
+    "PIL",  # pypdfium2 imports it lazily for features the app does not use
     "tabulate",
+    "sympy",  # these: only for ONNX Runtime's tools
+    "mpmath",
+    "coloredlogs",
+    "humanfriendly",
+    "google",
+    "flatbuffers",
+    "onnxruntime.tools",
+    "onnxruntime.transformers",
+    "onnxruntime.quantization",
+    "onnxruntime.datasets",
     "pdfplumber",  # dev only
     "pdfminer",
     "pytest",
@@ -164,13 +176,27 @@ def qt_plugin_binaries() -> list[tuple[str, str]]:
     return found
 
 
+def ocr_runtime_binaries() -> list[tuple[str, str]]:
+    """``msvcp140_1.dll`` beside ONNX Runtime, which needs it, on Windows. PyInstaller finds it
+    in the build computer's Windows and leaves it out, but a clean Windows does not have it.
+    The copy is the one PySide6 comes with."""
+    if sys.platform != "win32":
+        return []
+    import PySide6
+
+    source = Path(PySide6.__file__).resolve().parent / "msvcp140_1.dll"
+    if not source.is_file():
+        raise FileNotFoundError(f"C++ runtime missing from the build environment: {source}")
+    return [(str(source), "onnxruntime/capi")]
+
+
 def binaries() -> list[tuple[str, str]]:
     from PyInstaller.utils.hooks import collect_dynamic_libs
 
     pdfium = collect_dynamic_libs("pypdfium2_raw")  # keeps the pypdfium2_raw/ folder
     if not pdfium:
         raise FileNotFoundError("pdfium library not found in pypdfium2_raw")
-    return pdfium + qt_plugin_binaries()
+    return pdfium + qt_plugin_binaries() + ocr_runtime_binaries()
 
 
 def datas(include_licenses: bool) -> list[tuple[str, str]]:
@@ -183,6 +209,9 @@ def datas(include_licenses: bool) -> list[tuple[str, str]]:
     found.append(
         (str(SRC / "notes_helper" / "ui" / "assets" / "fonts"), "notes_helper/ui/assets/fonts")
     )
+    # The OCR models (task 8.4), with their licence beside them.
+    models = SRC / "notes_helper" / "importer" / "models"
+    found.append((str(models), "notes_helper/importer/models"))
     found += collect_data_files("pypdfium2", includes=["version.json"])
     found += collect_data_files("pypdfium2_raw", includes=["version.json"])
     found += collect_data_files("ziamath", includes=["fonts/*.ttf"])
