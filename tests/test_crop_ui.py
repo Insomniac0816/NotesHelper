@@ -21,6 +21,7 @@ from PySide6.QtWidgets import QApplication, QLabel, QMenu, QWidgetAction
 from pytestqt.qtbot import QtBot
 
 from notes_helper.core.crop import PICTURE_LABEL, TEXT_LABEL
+from notes_helper.core.graph import Graph, GraphLine
 from notes_helper.core.model import NodeType
 from notes_helper.core.theme_tokens import DARK
 from notes_helper.db.files import note_dir
@@ -400,6 +401,25 @@ def test_no_crop_for_a_blank_note_or_a_missing_pdf(
     qtbot.waitUntil(lambda: reader.pdf_pages.load is Load.FAILED, timeout=WAIT_MS)
     assert not reader.toggle_crop()
     assert not reader.pdf_pane.crop_mode
+
+
+def test_from_pdf_only_a_graph_from_the_workshop_brings_the_note_back(
+    qtbot: QtBot, crop: tuple[Setup, dict[str, int]]
+) -> None:
+    """Task 8.10: "Insert into note" follows the same rules as a crop."""
+    setup, ids = crop
+    reader = setup.reader
+    _click_row(qtbot, setup, ids[CURRENT])
+    assert reader.set_pdf_mode(PdfMode.PDF)
+    qtbot.waitUntil(lambda: not reader.note_panel.isVisible())
+    graph = Graph((GraphLine("y = x^2"),))
+    assert reader.insert_graph(graph)
+    assert reader.effective_pdf_mode() is PdfMode.SPLIT and reader.is_editing()
+    tree = _editor(setup).tree
+    siblings = [n.id for n in tree.children(tree[ids[CURRENT]].parent_id)]
+    new = siblings[siblings.index(ids[CURRENT]) + 1]
+    assert tree[new].graph == graph.to_json()
+    qtbot.waitUntil(lambda: _focused_row_id(setup) == new and _row_in_view(setup, new))
 
 
 def test_no_end_of_note_warning_when_a_row_is_picked_or_the_note_shows(

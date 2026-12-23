@@ -536,6 +536,10 @@ class NoteEditor(QObject):
         changed = diff(before, after)
         for node in after.walk():
             if node.id in changed:
+                was = before[node.id].graph if node.id in before else None
+                if node.graph is not None and node.graph != was:
+                    self._view.select_nodes([node.id])  # the graph, not its caption
+                    return
                 old = node_text(before[node.id]) if node.id in before else ""
                 new = node_text(node)
                 at = (
@@ -600,6 +604,26 @@ class NoteEditor(QObject):
         self._view.close_editor()
         self._view.select_nodes([new_id])
         return True
+
+    # Graphs (task 8.10)
+
+    def insert_graph(self, row_id: int | None, graph: str) -> bool:
+        """A new graph row holding ``graph`` (``toolbar.new_graph``), one undo step,
+        selected with the focus."""
+        new_id = self.session.new_id()
+        command = toolbar.new_graph(
+            self.session.tree, row_id, new_id, self._note_id, graph, self._view.hoist
+        )
+        return self._insert_cropped(command, [new_id])
+
+    def edit_graph(self, node_id: int, graph: str) -> bool:
+        """The graph of row ``node_id`` is now ``graph``, one undo step; its row has the
+        focus. False if nothing changed."""
+        self.session.history.end_typing()
+        done = self.push_all("Edit graph", toolbar.edit_graph(self.tree, node_id, graph))
+        self._view.close_editor()
+        self._view.select_nodes([node_id])
+        return done
 
     # The crop tool (task 8.2)
 

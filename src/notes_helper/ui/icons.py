@@ -289,6 +289,7 @@ _SHAPES: Final[dict[str, str]] = {
         '<rect x="15" y="15" width="5.5" height="5" rx="1.5"/>'
         '<path d="M9.5 11 15 7M9.5 13l5.5 4"/>'
     ),
+    "minus": '<path d="M5 12h14"/>',
     "graph": '<path d="M4.5 4v15.5H20"/><path d="M7 16c2.5 0 3-9 6-9s3 5.5 6.5 5.5"/>',
     "clock": '<circle cx="12" cy="12" r="8"/><path d="M12 7.5V12l3 2"/>',
     "open_external": (

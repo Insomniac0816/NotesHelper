@@ -193,6 +193,19 @@ class SetEquation(Command):
 
 
 @dataclass(frozen=True)
+class SetGraph(Command):
+    """A graph changed in the graph sketcher (task 8.10): one undo step, however many
+    changes were made in the sketcher."""
+
+    node_id: int
+    graph: str
+    label: str = "Edit graph"
+
+    def apply(self, tree: Tree) -> Tree:
+        return ops.set_graph(tree, self.node_id, self.graph)
+
+
+@dataclass(frozen=True)
 class MakeEquation(Command):
     """A picture or a text row turned into an equation holding ``source`` (task 7.24)."""
 

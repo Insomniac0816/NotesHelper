@@ -364,6 +364,7 @@ class EditToolbar(QFrame):
     outdent_clicked = Signal()
     move_under_clicked = Signal()
     insert_chosen = Signal(object)  # NodeType
+    graph_clicked = Signal()  # + Insert > Graph...: the graph sketcher (task 8.10)
     remove_line_clicked = Signal()
     drop_block_clicked = Signal()
     cancel_clicked = Signal()
@@ -526,6 +527,10 @@ class EditToolbar(QFrame):
             tip = f"Insert {article} {label.lower()}"
             if node_type in choices.INSERT_KEYS or node_type is NodeType.TABLE:
                 set_tip(item, insert_name(node_type), f"{tip} ({{keys}})")  # follows recorded keys
+        self.graph_item = self.insert_popover.add_item(
+            f"+ {choices.GRAPH_LABEL}", self.graph_clicked.emit
+        )
+        self.graph_item.setToolTip("Draw a graph and insert it")
         self.insert_popover.closed.connect(self.focus_return)
         self.insert_button.clicked.connect(
             lambda: self.insert_popover.show_under(self.insert_button)

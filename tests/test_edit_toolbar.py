@@ -214,6 +214,7 @@ def test_popovers_hold_the_mockup_items(setup: Setup) -> None:
         "+ Line",  # task 6.6
         "+ Image",
         "+ Table",  # task 6.9
+        "+ Graph…",  # task 8.10
     ]
     assert [b.text() for b in bar.delete_popover.buttons()] == ["Remove Line", "Drop Block"]
     assert list(bar.swatches) == ["white", "blue", "green", "yellow", "red", None]

@@ -18,6 +18,7 @@ from PySide6.QtWidgets import (
 )
 from shiboken6 import isValid
 
+from notes_helper.core.graph import Graph
 from notes_helper.db.backup import Manifest, RestoreResult
 from notes_helper.importer.pipeline import ImportOutcome, save_draft
 from notes_helper.ui import motion, shortcuts
@@ -256,8 +257,9 @@ class MainWindow(QMainWindow):
         notebooks.open_requested.connect(self.open_notebook)
         notebooks.library_changed.connect(self._on_library_changed)
         notebooks.appearance_requested.connect(self.open_appearance)
-        workshop = WorkshopScreen(notebooks.listed, self._prefs)
+        workshop = WorkshopScreen(notebooks.listed, self._prefs, notebooks.repo)
         workshop.back_requested.connect(self.leave_workshop)
+        workshop.graph_insert_requested.connect(self.insert_graph)
         workshop.notebooks_requested.connect(self.show_notebooks)
         self._workshop = workshop
         for widget in (notebooks, page, workshop):
@@ -705,6 +707,17 @@ class MainWindow(QMainWindow):
         if self.current_page() is self._workshop:
             self._go_back(self._workshop_notes)
 
+    @Slot(object)
+    def insert_graph(self, graph: object) -> None:
+        """ "Insert into note" (task 8.10): back to the note as it was left, with the graph
+        after the row the student left."""
+        page, notes = self._reader, self._workshop_notes
+        if page is None or notes is None or not isinstance(graph, Graph):
+            return
+        self.leave_workshop()
+        if self.current_page() is page and page.note_id == notes.note_id:
+            page.insert_graph(graph)
+
     # Settings and back (task 5.11)
 
     def settings_shown(self) -> bool:
@@ -1020,6 +1033,8 @@ class MainWindow(QMainWindow):
     def closeEvent(self, event: QCloseEvent) -> None:
         if self.backups is not None:
             self.backups.shutdown()  # a part-written backup or restore check is removed
+        if self._workshop is not None:
+            self._workshop.keep_now()
         if self._reader is not None:
             self._reader.shutdown()  # keep the scroll position, let go of the PDF
         if self._import_screen is not None:

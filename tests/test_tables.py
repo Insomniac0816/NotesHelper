@@ -286,7 +286,8 @@ def test_upgrade_to_tables_keeps_every_node_and_its_index() -> None:
     )
     before = conn.execute("SELECT * FROM nodes ORDER BY id").fetchall()
     assert migrate(conn) == len(MIGRATIONS) - 9  # tables (6.13), then later ones
-    assert conn.execute("SELECT * FROM nodes ORDER BY id").fetchall() == before
+    after = conn.execute("SELECT * FROM nodes ORDER BY id").fetchall()
+    assert after == [(*row, None) for row in before]  # task 8.10 added ``graph``
     hits = conn.execute("SELECT rowid FROM nodes_fts WHERE nodes_fts MATCH 'lines'").fetchall()
     assert hits == [(2,)]
     # The parent reference still cascades, and to the renamed table.

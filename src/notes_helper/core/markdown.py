@@ -13,6 +13,8 @@ How each node type is written:
   Its lines follow as bullets.
 - ``line``: a bullet; its children are nested bullets.
 - ``image``: the picture (``![caption](images/...)``) with its caption in italics below.
+  A graph (task 8.10) is one too, drawn for the export; without a caption its alt text
+  says what it draws.
 - ``table`` (task 6.9): a pipe table, ``|`` in a cell escaped. Markdown needs a header
   row, so a table without one gets an empty header. Under a bullet it is written after
   the list, not inside it: few viewers show a table nested in a list.
@@ -50,8 +52,9 @@ from collections.abc import Mapping, Sequence
 from typing import Final
 
 from notes_helper.core.equation import markdown_lines
+from notes_helper.core.graph import Graph, description
 from notes_helper.core.marks import HIGHLIGHTS, Format, FormatSet, Marks, formats_per_char
-from notes_helper.core.model import NodeType, TreeNode
+from notes_helper.core.model import Node, NodeType, TreeNode
 from notes_helper.core.table import Table
 
 MAX_HEADING_LEVEL: Final = 6
@@ -235,6 +238,12 @@ def pipe_table(table: Table) -> list[str]:
     return [line(head), "|" + "|".join(" --- " for _ in head) + "|", *(line(r) for r in body)]
 
 
+def picture_key(node: Node) -> str | None:
+    """What ``to_markdown``'s ``images`` holds a picture's link under: its stored path, or
+    for a graph (task 8.10), which has no file of its own, its node."""
+    return f"graph:{node.id}" if node.graph is not None else node.image_path
+
+
 def _link_target(target: str) -> str:
     return f"<{target}>" if re.search(r"[\s()<>]", target) else target
 
@@ -268,12 +277,16 @@ class _Writer:
     def _picture(self, item: TreeNode) -> list[str]:
         node = item.node
         caption = text_lines(node.content)
-        target = None if node.image_path is None else self._images.get(node.image_path)
+        key = picture_key(node)
+        target = None if key is None else self._images.get(key)
         if target is None:
             if not caption:
                 return [f"*{MISSING_PICTURE}*"]
             return _wrapped([f"{MISSING_PICTURE}: {caption[0]}", *caption[1:]], "*")
-        alt = escape(" ".join(caption), line_start=False)
+        said = " ".join(caption)
+        if not said and node.graph is not None:
+            said = description(Graph.from_json(node.graph))
+        alt = escape(said, line_start=False)
         link = f"![{alt}]({_link_target(target)})"
         if not caption:
             return [link]

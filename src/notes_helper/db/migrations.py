@@ -373,6 +373,29 @@ CREATE TABLE notebook_tags (
 CREATE INDEX notebook_tags_tag ON notebook_tags(tag_id);
 """
 
+# The graph sketcher (task 8.10). A graph in a note is an image node without a picture file:
+# ``graph`` holds its source (``core.graph``, JSON), never indexed for search. Saved graphs
+# belong to the whole app, not to a notebook; a note keeps its own copy. ``graph_plane`` is
+# the Workshop's plane as it was left (at most one row): its source, the saved graph it was
+# opened from, and the LaTeX being typed if it has something wrong in it.
+_M0015_GRAPHS: Final = f"""
+ALTER TABLE nodes ADD COLUMN graph TEXT
+    CHECK (graph IS NULL OR (type = 'image' AND json_valid(graph)));
+CREATE TABLE saved_graphs (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    name TEXT NOT NULL,
+    graph TEXT NOT NULL CHECK (json_valid(graph)),
+    created_at TEXT NOT NULL DEFAULT ({_NOW}),
+    updated_at TEXT NOT NULL DEFAULT ({_NOW})
+);
+CREATE TABLE graph_plane (
+    id INTEGER PRIMARY KEY CHECK (id = 1),
+    graph TEXT NOT NULL CHECK (json_valid(graph)),
+    saved_id INTEGER REFERENCES saved_graphs(id) ON DELETE SET NULL,
+    latex TEXT
+);
+"""
+
 MIGRATIONS: Final[tuple[str, ...]] = (
     _M0001_INITIAL,
     _M0002_IMAGE_PATH,
@@ -388,6 +411,7 @@ MIGRATIONS: Final[tuple[str, ...]] = (
     _M0012_EQUATIONS,
     _M0013_NOTEBOOK_PINNED,
     _M0014_TAGS,
+    _M0015_GRAPHS,
 )
 
 

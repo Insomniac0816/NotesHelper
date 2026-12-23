@@ -274,7 +274,7 @@ def test_the_switch_changes_tool_with_the_mouse_and_the_keyboard(window: MainWin
     assert _focus() is shop.tool_buttons[GRAPHS]
     QTest.keyClick(shop.tool_buttons[GRAPHS], Qt.Key.Key_Return)
     # One page for the whole app: no notebooks to choose from.
-    assert shop.tool is GRAPHS and shop.empty_page.isVisible()
+    assert shop.tool is GRAPHS and shop.graph_page is not None and shop.graph_page.isVisible()
     assert not shop.rows_area.isVisible() and _focus() is shop.tool_buttons[GRAPHS]
     shop.tool_buttons[FLASHCARDS].setFocus()
     QTest.keyClick(shop.tool_buttons[FLASHCARDS], Qt.Key.Key_Space)

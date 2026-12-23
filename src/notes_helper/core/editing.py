@@ -153,13 +153,11 @@ def edit_summary(saved: Tree, edited: Tree) -> EditSummary:
             added.add(node_id)
         else:
             old = saved[node_id]
-            if (old.content, old.marks, old.type, old.style, old.image_path, old.parent_id) != (
-                node.content,
-                node.marks,
-                node.type,
-                node.style,
-                node.image_path,
-                node.parent_id,
+            if (
+                (old.content, old.marks, old.type, old.style, old.parent_id)
+                != (node.content, node.marks, node.type, node.style, node.parent_id)
+                or old.image_path != node.image_path
+                or old.graph != node.graph
             ):
                 changed.add(node_id)
     shuffled = {n.parent_id for n in changes.values() if n is not None and n.id in saved}

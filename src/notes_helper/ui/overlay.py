@@ -7,7 +7,8 @@ moves and resizes with the app and looks the same on macOS and Windows.
 When it opens, the overlay takes one snapshot of the window, blurs it (``BLUR_RADIUS``) and
 paints the theme's ``scrim`` on top. Nothing behind can change while the pop-up is open, so
 the snapshot stays right; a resize takes a new one. A click on the dimmed area, or Escape,
-does the same as Cancel. Focus stays inside the pop-up. The overlay fades in and out over
+does the same as Cancel (a pop-up can keep what is unsaved from a stray click:
+``clicked_outside``). Focus stays inside the pop-up. The overlay fades in and out over
 ``FADE_MS``.
 
 Pop-ups can open on top of one another (a confirmation from inside a dialog): each new
@@ -120,6 +121,10 @@ class Popup(QFrame):
         if not self._finished:
             self._finished = True
             self.rejected.emit()
+
+    def clicked_outside(self) -> None:
+        """A click on the dimmed area: the same as Cancel, unless a pop-up overrides it."""
+        self.reject()
 
     def preferred_size(self, window: QSize) -> QSize:
         """The pop-up's size inside a window of size ``window``."""
@@ -252,7 +257,7 @@ class PopupOverlay(QWidget):
     def mousePressEvent(self, event: QMouseEvent) -> None:
         event.accept()
         if not self._popup.geometry().contains(event.position().toPoint()):
-            self._popup.reject()
+            self._popup.clicked_outside()
 
     def mouseReleaseEvent(self, event: QMouseEvent) -> None:
         event.accept()

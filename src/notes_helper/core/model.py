@@ -201,6 +201,29 @@ class Node:
     # for an image, whose caption stays plain text. An equation has only a highlight
     # (and its hidden mark), over the whole source.
     marks: Marks = ()
+    # Image nodes only (task 8.10): a graph's source (``core.graph``), drawn live instead
+    # of a picture file, so ``image_path`` is None; never searchable. None for a picture.
+    graph: str | None = None
+
+
+@dataclass(frozen=True)
+class SavedGraph:
+    """A graph kept under a name (task 8.10), for the whole app: notes hold copies."""
+
+    id: int
+    name: str
+    graph: str  # its source (``core.graph``)
+    created_at: str  # ISO 8601, UTC
+    updated_at: str
+
+
+@dataclass(frozen=True)
+class GraphPlane:
+    """The Workshop's graph sketcher as it was left (task 8.10)."""
+
+    graph: str
+    saved_id: int | None = None  # the saved graph it was opened from or saved as
+    latex: str | None = None  # the LaTeX being typed, while something in it is wrong
 
 
 @dataclass(frozen=True)

@@ -38,6 +38,8 @@ Node: `id, note_id, parent_id, position, type, content, style, source_page, imag
 - `source_page` is NULL for nodes the student wrote, and `source_pdf` is NULL for a blank note
 - `style`: text size and colour
 - Image nodes: `content` is the caption (searchable), `image_path` the file (never indexed)
+- A graph is an image node with its source in `graph` (JSON, never indexed) and no
+  `image_path`: the app draws it. Saved graphs and the Workshop's plane have their own tables.
 - **The node tree in SQLite is the source of truth. Markdown is an export format.**
   Markdown cannot hold colour, size or stable node ids, so never round-trip through it.
 

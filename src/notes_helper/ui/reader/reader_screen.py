@@ -173,6 +173,7 @@ from notes_helper.core.blank_note import (
     starting_tree,
 )
 from notes_helper.core.editing import EditSummary
+from notes_helper.core.graph import Graph
 from notes_helper.core.guide import GUIDE_LINKS
 from notes_helper.core.history import BEFORE_SAVE
 from notes_helper.core.hoist import branch_forest, find, in_branch, path_to
@@ -210,6 +211,9 @@ from notes_helper.ui.editor.move_picker import MovePickerPopup
 from notes_helper.ui.editor.note_editor import KeptEdit, NoteEditor
 from notes_helper.ui.editor.symbol_picker import SymbolPickerPopup
 from notes_helper.ui.editor.toolbar import FORMAT_SHORTCUTS, EditToolbar
+from notes_helper.ui.graph.painter import GraphLook, graph_png
+from notes_helper.ui.graph.popup import GraphPopup
+from notes_helper.ui.graph.saved import SaveGraphPopup, suggested_name
 from notes_helper.ui.help.editing_guide import EditingGuidePanel
 from notes_helper.ui.help.practice_banner import PracticeBanner
 from notes_helper.ui.help.tips import EDIT_TIP, offer_tip
@@ -850,6 +854,9 @@ class ReaderScreen(QWidget):
         self.note_view.hoist_requested.connect(self.hoist)
         self.note_view.pill_requested.connect(self.set_pill)
         self.note_view.hide_requested.connect(self.toggle_hidden)
+        self.note_view.graph_requested.connect(self._later(self.edit_graph))
+        self.note_view.new_graph_requested.connect(self._later(self.new_graph))
+        self.note_view.graph_save_requested.connect(self._later(self.save_graph_copy))
         self.note_view.study_changed.connect(self._show_study)
         self.note_view.tree_shown.connect(self._show_outline)
         self.note_view.verticalScrollBar().valueChanged.connect(self._in_view_timer.start)
@@ -1109,6 +1116,8 @@ class ReaderScreen(QWidget):
         bar.remove_line_clicked.connect(self.remove_lines)
         bar.drop_block_clicked.connect(self.drop_blocks)
         bar.insert_chosen.connect(self.insert_node)
+        # After the menu has closed and given the focus back to the row.
+        bar.graph_clicked.connect(lambda: QTimer.singleShot(0, self.new_graph))
         self.note_view.current_changed.connect(self._show_selection)
         self.note_view.selection_changed.connect(self._show_selection)
         bar.hide()
@@ -1764,7 +1773,14 @@ class ReaderScreen(QWidget):
         editing = self._editor is not None and self._note is not None and self._note.id == note.id
 
         def export(target: Path) -> ExportResult:
-            return write_markdown(self._repo.load_tree(note.id), self._library_dir, target)
+            # A graph is drawn on paper colours, as in a PDF: the file is read anywhere.
+            paper = GraphLook.of(
+                paper_tokens(self._prefs.get(store.STYLE), self._prefs.get(store.ACCENT))
+            )
+            forest = self._repo.load_tree(note.id)
+            return write_markdown(
+                forest, self._library_dir, target, lambda graph: graph_png(graph, paper)
+            )
 
         def export_pdf(target: Path) -> Callable[[], ExportResult]:
             # The tree and the look are read here, on the UI thread; the job runs on a worker.
@@ -3487,6 +3503,89 @@ class ReaderScreen(QWidget):
         if row is None or self.note_view.is_hidden(row.node_id):
             row = self.note_view.last_focused_row()
         return row.node_id if row is not None else None
+
+    # Graphs (task 8.10)
+
+    def _later(self, act: Callable[[int], object]) -> Callable[[int], None]:
+        """``act`` once the menu that asked for it has closed and given the focus back."""
+        return lambda node_id: QTimer.singleShot(0, self, lambda: act(node_id))
+
+    def new_graph(self, after_id: int | None = None) -> GraphPopup | None:
+        """Graph... (+ Insert or a row's menu): the graph sketcher, for a new graph after
+        row ``after_id``, else after the row in use."""
+        editor = self._editor
+        if editor is None or popup_open(self):
+            return None
+        row = after_id if after_id is not None else self._crop_row()
+        popup = GraphPopup(self._repo)
+
+        def insert(graph: object) -> None:
+            if self._editor is editor and isinstance(graph, Graph):
+                at = row if row is not None and row in editor.tree else None
+                editor.insert_graph(at, graph.to_json())
+
+        popup.finished_graph.connect(insert)
+        show_popup(self, popup)
+        return popup
+
+    def edit_graph(self, node_id: int) -> GraphPopup | None:
+        """Edit graph... (Enter, a double-click or the menu): the sketcher on the graph of
+        row ``node_id``. Update changes the note in one undo step."""
+        editor = self._editor
+        if editor is None or popup_open(self) or node_id not in editor.tree:
+            return None
+        source = editor.tree[node_id].graph
+        if source is None:
+            return None
+        popup = GraphPopup(self._repo, Graph.from_json(source))
+
+        def update(graph: object) -> None:
+            if self._editor is editor and isinstance(graph, Graph):
+                editor.edit_graph(node_id, graph.to_json())
+
+        popup.finished_graph.connect(update)
+        show_popup(self, popup)
+        return popup
+
+    def save_graph_copy(self, node_id: int) -> SaveGraphPopup | None:
+        """Save to Saved graphs (a graph's row menu): a copy under a name, apart from the
+        note's."""
+        editor = self._editor
+        if editor is None or popup_open(self) or node_id not in editor.tree:
+            return None
+        node = editor.tree[node_id]
+        if node.graph is None:
+            return None
+        source = node.graph
+        popup = SaveGraphPopup(node.content.strip() or suggested_name(Graph.from_json(source)))
+
+        def take() -> None:
+            saved = self._repo.add_saved_graph(popup.graph_name, source)
+            self.edit_status.setText(f"“{saved.name}” is in Saved graphs now.")
+
+        popup.accepted.connect(take)
+        show_popup(self, popup)
+        return popup
+
+    def insert_graph(self, graph: Graph) -> bool:
+        """ "Insert into note" in the Workshop: ``graph`` goes after the row the student
+        left, as one undo step, like a crop (``insert_crop``): from PDF only the note comes
+        back, and edit mode starts if it is off. The focus ends on the graph."""
+        if self._note is None:
+            return False
+        row = self._crop_row()  # before edit mode starts, which moves the focus
+        if self.effective_pdf_mode() is PdfMode.PDF:
+            self.set_pdf_mode(PdfMode.SPLIT)
+        if self._editor is None and not self.enter_edit_mode():
+            return False
+        editor = self._editor
+        if editor is None:
+            return False
+        done = editor.insert_graph(row if row in editor.tree else None, graph.to_json())
+        current = self.note_view.current_row
+        if done and current is not None:
+            self._reveal_on_settle = current.node_id  # the page is only being shown again
+        return done
 
     # Go to selected, and Open in PDF viewer
 

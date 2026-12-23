@@ -1,0 +1,135 @@
+"""A graph in a note (task 8.10): an image node with a ``graph`` instead of a picture file.
+It is drawn from its source, in the theme's colours and sharp at any size, with its caption
+under it like any picture's.
+
+In edit mode a click on the drawing selects the row; Enter or a double-click on it opens the
+graph sketcher (``RowHost.open_graph``). F2 or a click on the caption edits the caption.
+"""
+
+from __future__ import annotations
+
+from PySide6.QtCore import QPointF, QRectF, QSize, Qt
+from PySide6.QtGui import QKeyEvent, QMouseEvent, QPainter, QPixmap
+from PySide6.QtWidgets import QWidget
+
+from notes_helper.core.graph import Graph, description
+from notes_helper.core.model import Node, TreeNode
+from notes_helper.ui.graph.painter import GraphLook, note_size, paint_graph
+from notes_helper.ui.reader.node_row import IMAGE_GAP, LEADING, ImageRow, RowHost, TagMode
+from notes_helper.ui.theme import current_tokens
+
+
+class GraphRow(ImageRow):
+    def __init__(
+        self,
+        item: TreeNode,
+        host: RowHost,
+        *,
+        indent: int = 0,
+        text_size: int = 16,
+        font_family: str | None = None,
+        show_page: bool = True,
+        editing: bool = False,
+        handles: bool = True,
+        tags: TagMode = TagMode.HOVER,
+        leading: float = LEADING,
+        parent: QWidget | None = None,
+    ) -> None:
+        self._graph = Graph.from_json(item.node.graph or "")
+        self._drawn: QPixmap | None = None
+        self._drawn_key: tuple[object, ...] = ()
+        super().__init__(
+            item,
+            host,
+            None,
+            indent=indent,
+            text_size=text_size,
+            font_family=font_family,
+            show_page=show_page,
+            editing=editing,
+            handles=handles,
+            tags=tags,
+            leading=leading,
+            parent=parent,
+        )
+
+    @property
+    def graph(self) -> Graph:
+        return self._graph
+
+    @property
+    def image_found(self) -> bool:
+        return True
+
+    @property
+    def loaded(self) -> bool:
+        return self._drawn is not None
+
+    def _node_changed(self, old: Node) -> None:
+        super()._node_changed(old)
+        if self.item.node.graph != old.graph:
+            self._graph = Graph.from_json(self.item.node.graph or "")
+
+    def _update_accessible(self) -> None:
+        super()._update_accessible()
+        said = description(self._graph)
+        self.setAccessibleName(f"{self.text}. {said}" if self.text else said)
+
+    # Drawing
+
+    def picture_size(self, width: int) -> QSize:
+        return note_size(self._graph, self._text_width(width)).toSize()
+
+    def drawing_rect(self) -> QRectF:
+        """Where the graph is drawn (row coordinates)."""
+        top, _ = self._padding()
+        size = self.picture_size(self.width())
+        return QRectF(float(self._text_left()), float(top), size.width(), size.height())
+
+    def _paint_content(self, painter: QPainter) -> None:
+        rect = self.drawing_rect()
+        painter.drawPixmap(rect.topLeft(), self._picture(rect.size().toSize()))
+        if self._shows_caption():
+            self._paint_text(painter, rect.bottom() + IMAGE_GAP)
+
+    def _picture(self, size: QSize) -> QPixmap:
+        """The drawing, kept until the graph, the size or the theme changes."""
+        tokens, ratio = current_tokens(), self.devicePixelRatioF()
+        key = (self._graph, size, ratio, tokens)
+        if self._drawn is None or key != self._drawn_key:
+            picture = QPixmap(size * ratio)
+            picture.setDevicePixelRatio(ratio)
+            picture.fill(Qt.GlobalColor.transparent)
+            painter = QPainter(picture)
+            paint_graph(
+                painter,
+                QRectF(0, 0, size.width(), size.height()),
+                self._graph,
+                GraphLook.of(tokens),
+            )
+            painter.end()
+            self._drawn, self._drawn_key = picture, key
+        return self._drawn
+
+    # Opening it
+
+    def on_drawing(self, point: QPointF) -> bool:
+        """``point`` is not on the caption: a click there selects the row."""
+        return point.y() < self.drawing_rect().bottom() + IMAGE_GAP / 2
+
+    def mouseDoubleClickEvent(self, event: QMouseEvent) -> None:
+        left = event.button() == Qt.MouseButton.LeftButton
+        if self._editing and left and self.drawing_rect().contains(event.position()):
+            self._host.open_graph(self)
+            event.accept()
+            return
+        super().mouseDoubleClickEvent(event)
+
+    def keyPressEvent(self, event: QKeyEvent) -> None:
+        mods = event.modifiers() & ~Qt.KeyboardModifier.KeypadModifier
+        enter = event.key() in (Qt.Key.Key_Return, Qt.Key.Key_Enter)
+        if self._editing and enter and not mods:
+            self._host.open_graph(self)
+            event.accept()
+            return
+        super().keyPressEvent(event)

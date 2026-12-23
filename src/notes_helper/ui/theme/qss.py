@@ -359,6 +359,196 @@ QFrame#workshopEmpty QLabel#workshopEmptyIcon {
     background-color: $surface_raised;
     border-radius: 36px;
 }
+QFrame#graphPanel {
+    background-color: $surface;
+    border-radius: 24px;
+}
+QFrame#graphRow, QFrame#graphPanel QLabel, QFrame#graphPanel QWidget#graphClear,
+QScrollArea#graphLines,
+QScrollArea#graphLines > QWidget#qt_scrollarea_viewport {
+    background-color: transparent;
+}
+QToolButton#graphRound {
+    border-radius: 20px;
+}
+QToolButton#graphRound:focus {
+    border: 2px solid $accent;
+}
+QFrame#graphMode {
+    background-color: $surface_raised;
+    border-radius: 20px;
+}
+QPushButton#graphModeButton {
+    background-color: transparent; /* a sliding pill shows the side in use */
+    border: 2px solid transparent;
+    border-radius: 17px;
+    padding: 0;
+    font-size: 14px;
+    font-weight: 600;
+}
+QPushButton#graphModeButton:checked {
+    background-color: transparent;
+    color: $accent;
+}
+QPushButton#graphModeButton:focus {
+    border-color: $accent;
+}
+QLineEdit#graphLine {
+    background-color: transparent;
+    border: none;
+    border-radius: 0;
+    padding: 0;
+    selection-background-color: $accent;
+    selection-color: $on_accent;
+}
+QLineEdit#graphEnd {
+    background-color: transparent;
+    color: $text_muted;
+    border: 1px solid transparent;
+    border-radius: 6px;
+    padding: 0 2px;
+    font-size: 13px;
+}
+QLineEdit#graphEnd:hover, QLineEdit#graphEnd:focus {
+    color: $text;
+    background-color: $surface;
+}
+QLineEdit#graphEnd:focus {
+    border-color: $accent;
+}
+QLabel#graphError {
+    color: $danger;
+    font-size: 13px;
+    padding-bottom: 6px;
+}
+QPushButton#graphAdd {
+    background-color: transparent;
+    color: $accent;
+    border: 2px solid transparent;
+    border-radius: 14px;
+    padding: 6px 16px 6px 12px;
+    font-weight: 600;
+    text-align: left;
+}
+QPushButton#graphAdd:hover {
+    background-color: $surface_raised;
+}
+QPushButton#graphAdd:focus {
+    border-color: $accent;
+}
+QPushButton#graphAdd:disabled {
+    color: $text_muted;
+}
+QLabel#graphExamplesTitle {
+    color: $text_muted;
+    font-weight: 600;
+}
+QPlainTextEdit#graphCode {
+    background-color: $window_bg;
+    color: $text;
+    border: 2px solid $border;
+    border-radius: 14px;
+    padding: 10px 6px 10px 2px;
+    selection-background-color: $accent;
+    selection-color: $on_accent;
+}
+QPlainTextEdit#graphCode:focus {
+    border-color: $accent;
+}
+QLabel#graphProblem {
+    color: $danger;
+    font-size: 14px;
+    font-weight: 600;
+}
+QLabel#graphNote {
+    color: $text_muted;
+    font-size: 13px;
+}
+QLabel#graphKeysHint {
+    background-color: $surface_raised;
+    color: $text;
+    border-radius: 17px;
+    padding: 8px 18px;
+    font-size: 13px;
+}
+QPushButton#graphButton {
+    border: 2px solid transparent;
+    border-radius: 20px;
+    padding: 0 18px;
+    font-size: 15px;
+    font-weight: 600;
+}
+QPushButton#graphButton:focus {
+    border-color: $accent;
+}
+QPushButton#graphButton[role="primary"]:focus {
+    border-color: $text;
+}
+QFrame#graphUndo {
+    background-color: $surface_raised;
+    border-radius: 20px;
+}
+QLineEdit#graphSearch {
+    background-color: $window_bg;
+    border-radius: 22px;
+    font-size: 15px;
+}
+QLineEdit#graphSearch:focus {
+    border: 2px solid $accent;
+}
+QLabel#graphName {
+    font-size: 17px;
+    font-weight: 600;
+}
+QLabel#graphStatus {
+    color: $text_muted;
+    font-size: 13px;
+}
+QFrame#graphMenu {
+    background-color: $surface;
+    border: 1px solid $border;
+    border-radius: 12px;
+}
+QFrame#graphMenu QLabel, QFrame#graphMenu QCheckBox {
+    background-color: transparent;
+}
+QFrame#graphMenu QLabel#graphMenuLabel {
+    font-size: 14px;
+}
+QCheckBox#graphCheck {
+    border: 2px solid transparent;
+    border-radius: 8px;
+    padding: 4px 8px 4px 4px;
+    spacing: 10px;
+    font-size: 14px;
+}
+QCheckBox#graphCheck:focus {
+    border-color: $accent;
+}
+QCheckBox#graphCheck::indicator {
+    width: 18px;
+    height: 18px;
+    border: 1px solid $text_muted;
+    border-radius: 5px;
+    background-color: $window_bg;
+}
+QCheckBox#graphCheck::indicator:checked {
+    border-color: $accent;
+    background-color: $accent;
+}
+QFrame#graphMenu QLineEdit {
+    background-color: $window_bg;
+    border-radius: 10px;
+    padding: 6px 10px;
+}
+QFrame#graphMenu QLineEdit:focus {
+    border: 2px solid $accent;
+    padding: 5px 9px;
+}
+QFrame#graphMenu QLineEdit[wrong="true"] {
+    border: 2px solid $danger;
+    padding: 5px 9px;
+}
 QFrame[role="notebookCard"] {
     background-color: $surface;
     border: 2px solid transparent;
@@ -403,7 +593,8 @@ QFrame#cardMenuPopup, QFrame#colourMenu {
 QFrame#colourMenu QLabel, QAbstractButton#colourDot {
     background-color: transparent;
 }
-QFrame#cardMenuPopup QFrame[role="separator"], QFrame#colourMenu QFrame[role="separator"] {
+QFrame#cardMenuPopup QFrame[role="separator"], QFrame#colourMenu QFrame[role="separator"],
+QFrame#graphMenu QFrame[role="separator"] {
     background-color: $border;
     max-height: 1px;
     min-height: 1px;

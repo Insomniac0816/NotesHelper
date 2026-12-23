@@ -1,0 +1,1059 @@
+"""A graph of the graph sketcher (task 8.10): its lines, its view and what it draws. No Qt.
+
+A ``Graph`` is what is stored: the lines as typed, each with a note colour, a line style
+and whether it is hidden, the part of the plane shown (``View``), the axis labels and the
+grid. ``to_json`` / ``from_json`` write it to the ``graph`` column of an image node and to
+the saved graphs.
+
+A line is one of:
+
+- a curve: ``y = x^2``, ``x^2``, ``f(x) = x^2``, or ``x = y^2``
+- an equation: ``x^2 + y^2 = 4``
+- a point or points: ``(1, 2)``, ``(1, 2), (3, 4)``
+- a slider: ``a = 2``; or a value worked out from others: ``b = 2a``
+
+and may end with a part to draw: ``y = x {0 < x < 3}``. ``read_graph`` says what each line
+is and what is wrong with it; ``draw`` gives the paths and points to paint, in graph
+coordinates, following a curve to its edge (ln x at 0) and never joining it across a gap
+(tan x, 1/x).
+"""
+
+from __future__ import annotations
+
+import json
+import math
+import re
+from collections.abc import Callable, Iterator, Mapping, Sequence
+from dataclasses import dataclass, field, replace
+from enum import StrEnum
+from functools import lru_cache
+from itertools import pairwise
+from typing import Final
+
+from notes_helper.core.graph_expr import (
+    CONSTANTS,
+    Bin,
+    Expr,
+    ExprError,
+    Function,
+    Neg,
+    Num,
+    Var,
+    compiled,
+    constant,
+    name_latex,
+    names,
+    normalise,
+    number_text,
+    parse,
+    to_latex,
+)
+
+COLOURS: Final = ("blue", "green", "yellow", "red", "white")  # the note colours (Style)
+MAX_LINES: Final = 60
+MAX_LABEL: Final = 80
+SLIDER_LOW: Final = -5.0
+SLIDER_HIGH: Final = 5.0
+_NEAR: Final = 1e-6  # the least and the greatest width of a view
+_FAR: Final = 1e9
+
+
+class LineStyle(StrEnum):
+    SOLID = "solid"
+    DASHED = "dashed"
+    DOTTED = "dotted"
+
+
+@dataclass(frozen=True)
+class GraphLine:
+    text: str = ""
+    colour: str = COLOURS[0]
+    style: LineStyle = LineStyle.SOLID
+    hidden: bool = False
+    low: float = SLIDER_LOW  # a slider's ends
+    high: float = SLIDER_HIGH
+
+
+# The part of the plane shown
+
+
+@dataclass(frozen=True)
+class View:
+    x_min: float = -8.0
+    x_max: float = 8.0
+    y_min: float = -6.0
+    y_max: float = 6.0
+
+    @property
+    def width(self) -> float:
+        return self.x_max - self.x_min
+
+    @property
+    def height(self) -> float:
+        return self.y_max - self.y_min
+
+    @property
+    def shape(self) -> float:
+        """The height of a picture of this view, for a width of 1. A unit is as long up as
+        it is across, so a circle is round, unless that makes the picture far too flat or
+        too tall (x from 0 to 100, y from 0 to 1)."""
+        return self.height / self.width if self.equal else 0.75
+
+    @property
+    def equal(self) -> bool:
+        """Whether a unit is as long up as it is across."""
+        return 0.3 <= self.height / self.width <= 1.7
+
+    def usable(self) -> bool:
+        numbers = (self.x_min, self.x_max, self.y_min, self.y_max)
+        return (
+            all(math.isfinite(n) and abs(n) <= _FAR for n in numbers)
+            and self.width >= _NEAR
+            and self.height >= _NEAR
+        )
+
+    def moved(self, across: float, up: float) -> View:
+        """Moved by a share of the view: 0.1 across is a tenth of its width."""
+        dx, dy = across * self.width, up * self.height
+        new = View(self.x_min + dx, self.x_max + dx, self.y_min + dy, self.y_max + dy)
+        return new if new.usable() else self
+
+    def zoomed(self, factor: float, at: tuple[float, float] = (0.5, 0.5)) -> View:
+        """``factor`` 2 shows twice as much, around the place ``at`` (shares of the width
+        from the left and of the height from the bottom), which stays where it is."""
+        x = self.x_min + at[0] * self.width
+        y = self.y_min + at[1] * self.height
+        new = View(
+            x - (x - self.x_min) * factor,
+            x + (self.x_max - x) * factor,
+            y - (y - self.y_min) * factor,
+            y + (self.y_max - y) * factor,
+        )
+        return new if new.usable() else self
+
+    def fitted(self, width: float, height: float) -> View:
+        """All of this view in a space of ``width`` by ``height``: more of the plane shows
+        on two sides, so nothing is stretched."""
+        if width <= 0 or height <= 0:
+            return self
+        wanted, shape = height / width, self.shape
+        if wanted > shape:
+            extra = self.height * (wanted / shape - 1) / 2
+            return replace(self, y_min=self.y_min - extra, y_max=self.y_max + extra)
+        extra = self.width * (shape / wanted - 1) / 2
+        return replace(self, x_min=self.x_min - extra, x_max=self.x_max + extra)
+
+    def tidy(self) -> View:
+        """Its numbers rounded to a thousandth of what shows, to store and to read."""
+
+        def near(value: float, span: float) -> float:
+            digits = 3 - math.floor(math.log10(span))
+            return round(value, digits) + 0.0  # no -0
+
+        return View(
+            near(self.x_min, self.width),
+            near(self.x_max, self.width),
+            near(self.y_min, self.height),
+            near(self.y_max, self.height),
+        )
+
+
+@dataclass(frozen=True)
+class Graph:
+    lines: tuple[GraphLine, ...] = ()
+    view: View = View()
+    x_label: str = "x"
+    y_label: str = "y"
+    grid: bool = True
+
+    # Changing it
+
+    def with_line(self, index: int, line: GraphLine) -> Graph:
+        return replace(self, lines=(*self.lines[:index], line, *self.lines[index + 1 :]))
+
+    def with_text(self, index: int, text: str) -> Graph:
+        return self.with_line(index, replace(self.lines[index], text=text))
+
+    def without_line(self, index: int) -> Graph:
+        return replace(self, lines=(*self.lines[:index], *self.lines[index + 1 :]))
+
+    def with_new_line(self, index: int | None = None, text: str = "") -> Graph:
+        """A new line at ``index`` (None: the end), in the note colour used the least."""
+        at = len(self.lines) if index is None else index
+        line = GraphLine(text, self.next_colour())
+        return replace(self, lines=(*self.lines[:at], line, *self.lines[at:]))
+
+    def next_colour(self) -> str:
+        used = [
+            line.colour for line in self.lines if read_line(line.text).kind not in _WITHOUT_COLOUR
+        ]
+        return min(COLOURS, key=lambda c: (used.count(c), COLOURS.index(c)))
+
+    def is_blank(self) -> bool:
+        """Nothing typed and nothing set: as a new graph is."""
+        return replace(self, lines=(), view=View()) == Graph() and not any(
+            line.text.strip() for line in self.lines
+        )
+
+    # Storing it
+
+    def to_json(self) -> str:
+        view = self.view
+        data: dict[str, object] = {
+            "lines": [_line_data(line) for line in self.lines],
+            "view": [view.x_min, view.x_max, view.y_min, view.y_max],
+            "labels": [self.x_label, self.y_label],
+            "grid": self.grid,
+        }
+        return json.dumps(data, ensure_ascii=False, sort_keys=True)
+
+    @classmethod
+    def from_json(cls, text: str) -> Graph:
+        """The graph in ``text``. What cannot be used in it is left at its default: a graph
+        from a damaged row still opens."""
+        try:
+            data = json.loads(text)
+        except ValueError:
+            return cls()
+        if not isinstance(data, dict):
+            return cls()
+        lines = data.get("lines")
+        numbers = data.get("view")
+        labels = data.get("labels")
+        view = View()
+        if isinstance(numbers, list) and len(numbers) == 4 and all(map(_is_number, numbers)):
+            read = View(*(float(n) for n in numbers))
+            view = read if read.usable() else view
+        if not (isinstance(labels, list) and len(labels) == 2):
+            labels = ["x", "y"]
+        return cls(
+            tuple(
+                line
+                for line in map(_line_from, lines if isinstance(lines, list) else [])
+                if line is not None
+            )[:MAX_LINES],
+            view,
+            str(labels[0])[:MAX_LABEL],
+            str(labels[1])[:MAX_LABEL],
+            data.get("grid") is not False,
+        )
+
+
+def _is_number(value: object) -> bool:
+    return isinstance(value, int | float) and not isinstance(value, bool)
+
+
+def _line_data(line: GraphLine) -> dict[str, object]:
+    data: dict[str, object] = {"text": line.text, "colour": line.colour, "style": line.style.value}
+    if line.hidden:
+        data["hidden"] = True
+    if (line.low, line.high) != (SLIDER_LOW, SLIDER_HIGH):
+        data["range"] = [line.low, line.high]
+    return data
+
+
+def _line_from(data: object) -> GraphLine | None:
+    if not isinstance(data, dict) or not isinstance(data.get("text"), str):
+        return None
+    colour = data.get("colour")
+    style = data.get("style")
+    ends = data.get("range")
+    low, high = SLIDER_LOW, SLIDER_HIGH
+    if (
+        isinstance(ends, list)
+        and len(ends) == 2
+        and all(_is_number(end) and math.isfinite(end) for end in ends)
+        and ends[0] < ends[1]
+    ):
+        low, high = float(ends[0]), float(ends[1])
+    return GraphLine(
+        " ".join(data["text"].split("\n")),
+        colour if colour in COLOURS else COLOURS[0],
+        LineStyle(style) if style in set(LineStyle) else LineStyle.SOLID,
+        data.get("hidden") is True,
+        low,
+        high,
+    )
+
+
+# Reading a line
+
+
+class LineKind(StrEnum):
+    EMPTY = "empty"
+    CURVE = "curve"  # y = f(x)
+    SIDEWAYS = "sideways"  # x = f(y)
+    EQUATION = "equation"
+    POINTS = "points"
+    SLIDER = "slider"  # a = 2
+    VALUE = "value"  # b = 2a
+    ERROR = "error"
+
+
+_WITHOUT_COLOUR: Final = (LineKind.SLIDER, LineKind.VALUE, LineKind.EMPTY)
+
+
+@dataclass(frozen=True)
+class Limit:
+    """One ``{0 < x < 3}``: the values and the signs between them."""
+
+    parts: tuple[Expr, ...]
+    signs: tuple[str, ...]  # < <= > >=
+
+    def latex(self) -> str:
+        spelt = {"<": "<", ">": ">", "<=": r"\le", ">=": r"\ge"}
+        inside = to_latex(self.parts[0])
+        for sign, part in zip(self.signs, self.parts[1:], strict=True):
+            inside += f" {spelt[sign]} {to_latex(part)}"
+        return rf"\left\{{{inside}\right\}}"
+
+
+@dataclass(frozen=True)
+class Read:
+    """What a line says. For an error only ``error`` is set."""
+
+    kind: LineKind
+    tree: Expr | None = None  # f of a curve; left - right of an equation; a value
+    sides: tuple[Expr, Expr] | None = None  # an equation's
+    name: str = ""  # of a slider, a value, or a function: the f of f(x) = ...
+    points: tuple[tuple[Expr, Expr], ...] = ()
+    limits: tuple[Limit, ...] = ()
+    error: str = ""
+
+    def uses(self) -> frozenset[str]:
+        """The names the line needs a value for, other than x and y."""
+        trees: list[Expr] = [self.tree] if self.tree is not None else []
+        trees += [value for point in self.points for value in point]
+        trees += [part for limit in self.limits for part in limit.parts]
+        found: frozenset[str] = frozenset()
+        for tree in trees:
+            found |= names(tree)
+        return found - {"x", "y"}
+
+    def drawn(self) -> bool:
+        """Whether the line has something on the plane, and so a colour."""
+        return self.kind in _DRAWN
+
+    def latex(self) -> str:
+        """The line typeset, for the list."""
+        text = ""
+        match self.kind:
+            case LineKind.CURVE | LineKind.SIDEWAYS if self.tree is not None:
+                left = "y" if self.kind is LineKind.CURVE else "x"
+                left = rf"{self.name}\left(x\right)" if self.name else left
+                text = f"{left} = {to_latex(self.tree)}"
+            case LineKind.EQUATION if self.sides is not None:
+                text = f"{to_latex(self.sides[0])} = {to_latex(self.sides[1])}"
+            case LineKind.SLIDER | LineKind.VALUE if self.tree is not None:
+                text = f"{name_latex(self.name)} = {to_latex(self.tree)}"
+            case LineKind.POINTS:
+                text = r",\;".join(
+                    rf"\left({to_latex(x)}, {to_latex(y)}\right)" for x, y in self.points
+                )
+        return text + "".join(rf"\;{limit.latex()}" for limit in self.limits)
+
+
+_DRAWN: Final = (LineKind.CURVE, LineKind.SIDEWAYS, LineKind.EQUATION, LineKind.POINTS)
+_LIMIT: Final = re.compile(r"\{([^{}]*)\}")
+_SIGN: Final = re.compile(r"<=|>=|<|>")
+_FUNCTION_OF_X: Final = re.compile(r"\s*([A-Za-z])\s*\(\s*x\s*\)\s*$")
+
+
+def _error(message: str) -> Read:
+    return Read(LineKind.ERROR, error=message)
+
+
+@lru_cache(maxsize=512)
+def read_line(text: str) -> Read:
+    """What the line says by itself. Names without a value are ``read_graph``'s to find."""
+    try:
+        return _read_line(normalise(text))
+    except ExprError as error:
+        return _error(str(error))
+
+
+def _read_line(text: str) -> Read:
+    text = text.strip()
+    if not text:
+        return Read(LineKind.EMPTY)
+    limits: list[Limit] = []
+    if (start := text.find("{")) >= 0 and not text[:start].rstrip().endswith("_"):
+        rest = text[start:]
+        limits = [_read_limit(match[1]) for match in _LIMIT.finditer(rest)]
+        beside = _LIMIT.sub("", rest).strip()
+        if beside.startswith("{"):
+            raise ExprError("Add a closing } at the end")
+        if beside or not limits:
+            raise ExprError("Curly brackets go at the end, such as {0 < x < 3}")
+        text = text[:start].strip()
+        if not text:
+            raise ExprError("Something is missing before the curly brackets")
+    if "<" in text or ">" in text:
+        raise ExprError("Areas such as y < x are not drawn. Use = to draw the edge")
+    if text.count("=") > 1:
+        raise ExprError("Use only one = in a line")
+    ends = tuple(limits)
+    if "=" not in text:
+        points = _read_points(text)
+        if points is not None:
+            if ends:
+                raise ExprError("A point cannot have curly brackets after it")
+            return Read(LineKind.POINTS, points=points)
+        tree = parse(text)
+        if "y" in names(tree):
+            raise ExprError("Add = and a value, such as x + y = 4")
+        return Read(LineKind.CURVE, tree, limits=ends)
+    before, after = (side.strip() for side in text.split("="))
+    if not before or not after:
+        raise ExprError(f"Something is missing {'after' if before else 'before'} =")
+    match = _FUNCTION_OF_X.match(before)
+    if match and match[1] not in ("x", "y", "e"):
+        tree = parse(after)
+        if "y" in names(tree):
+            raise ExprError(f"{match[1]}(x) can only use x, not y")
+        return Read(LineKind.CURVE, tree, name=match[1], limits=ends)
+    left, right = parse(before), parse(after)
+    for one, other in ((left, right), (right, left)):
+        if one == Var("y") and "y" not in names(other):
+            return Read(LineKind.CURVE, other, limits=ends)
+    if left == Var("x") and "x" not in names(right):
+        return Read(LineKind.SIDEWAYS, right, limits=ends)
+    if isinstance(left, Var) and left.name not in ("x", "y"):
+        return _read_value(left.name, right, ends)
+    if not (names(left) | names(right)) & {"x", "y"}:
+        raise ExprError("There is no x or y in this line, so there is nothing to draw")
+    return Read(LineKind.EQUATION, Bin("-", left, right), (left, right), limits=ends)
+
+
+def _read_value(name: str, tree: Expr, limits: tuple[Limit, ...]) -> Read:
+    if name in CONSTANTS:
+        raise ExprError(f"{name} is a number already. Use another letter")
+    if names(tree) & {"x", "y"}:
+        raise ExprError(f"To draw this, write y = … or {name}(x) = …")
+    if limits:
+        raise ExprError(f"The value of {name} cannot have curly brackets after it")
+    plain = tree.arg if isinstance(tree, Neg) else tree
+    kind = LineKind.SLIDER if isinstance(plain, Num) else LineKind.VALUE
+    return Read(kind, tree, name=name)
+
+
+def _read_limit(text: str) -> Limit:
+    signs = tuple(_SIGN.findall(text))
+    if not signs or "=" in _SIGN.sub("", text):
+        raise ExprError("Write the part to draw as {0 < x < 3}")
+    if len(signs) > 2:
+        raise ExprError("Use at most two signs in curly brackets, such as {0 < x < 3}")
+    return Limit(tuple(parse(part) for part in _SIGN.split(text)), signs)
+
+
+def _read_points(text: str) -> tuple[tuple[Expr, Expr], ...] | None:
+    """``(1, 2), (3, 4)`` as points; None if the line is not points (``(x + 1)(x - 1)``)."""
+    if not text.startswith("("):
+        return None
+    points: list[tuple[Expr, Expr]] = []
+    rest = text
+    while rest:
+        parts, rest = _bracketed(rest)
+        if len(parts) < 2 and not points:
+            return None
+        if len(parts) != 2 or not all(part.strip() for part in parts):
+            raise ExprError("A point needs two numbers, such as (1, 2)")
+        x, y = parse(parts[0]), parse(parts[1])
+        if (names(x) | names(y)) & {"x", "y"}:
+            raise ExprError("A point needs numbers, not x or y")
+        points.append((x, y))
+        rest = rest.lstrip()
+        if rest.startswith(","):
+            rest = rest[1:].lstrip()
+            if not rest:
+                raise ExprError("Another point is missing after the last comma")
+        if rest and not rest.startswith("("):
+            raise ExprError("After a point only another point can follow")
+    return tuple(points)
+
+
+def _bracketed(text: str) -> tuple[list[str], str]:
+    """The parts between the commas of the first bracket of ``text``, and what follows."""
+    depth, start = 0, 1
+    parts: list[str] = []
+    for at, char in enumerate(text):
+        if char == "(":
+            depth += 1
+        elif char == ")":
+            depth -= 1
+            if depth == 0:
+                return [*parts, text[start:at]], text[at + 1 :]
+        elif char == "," and depth == 1:
+            parts.append(text[start:at])
+            start = at + 1
+    if parts:
+        raise ExprError(f"Add a closing bracket after {text[start:].strip() or ','}")
+    return [text], ""
+
+
+# Reading them together
+
+
+@dataclass(frozen=True)
+class GraphRead:
+    lines: tuple[Read, ...] = ()
+    values: Mapping[str, float] = field(default_factory=dict)  # of the sliders and values
+
+    def errors(self) -> dict[int, str]:
+        return {i: r.error for i, r in enumerate(self.lines) if r.kind is LineKind.ERROR}
+
+
+def read_graph(graph: Graph) -> GraphRead:
+    """What every line says, with an error for a name that has no value."""
+    reads = [read_line(line.text) for line in graph.lines]
+    given: dict[str, int] = {}
+    for index, read in enumerate(reads):
+        if read.kind in (LineKind.SLIDER, LineKind.VALUE):
+            if read.name in given:
+                reads[index] = _error(f"{read.name} already has a value in another line")
+            else:
+                given[read.name] = index
+    values: dict[str, float] = {}
+    waiting = dict(given)
+    while waiting:
+        ready = [n for n, i in waiting.items() if reads[i].uses() <= values.keys()]
+        if not ready:
+            break
+        for name in ready:
+            index = waiting.pop(name)
+            tree = reads[index].tree
+            value = constant(tree, values) if tree is not None else math.nan
+            if math.isfinite(value):
+                values[name] = value
+            else:
+                reads[index] = _error(f"{name} has no value here")
+    for index, read in enumerate(reads):
+        missing = sorted(read.uses() - values.keys())
+        if not missing or read.kind is LineKind.ERROR:
+            continue
+        name = missing[0]
+        if name in waiting:
+            around = read.name == name or read.name in waiting
+            reads[index] = _error(
+                f"{name} needs its own value to work out"
+                if around
+                else f"{name} has no value: see its line"
+            )
+        elif name in given:
+            reads[index] = _error(f"{name} has no value: see its line")
+        else:
+            reads[index] = _error(f"Give “{name}” a value first: add the line {name} = 1")
+    return GraphRead(tuple(reads), values)
+
+
+# Sliders
+
+
+def slider_text(name: str, value: float) -> str:
+    return f"{name} = {number_text(value)}"
+
+
+def slider_step(low: float, high: float) -> float:
+    """A round step that gives a slider about 100 places: 0.1 from -5 to 5."""
+    return _nice((high - low) / 150)
+
+
+def slider_value(value: float, low: float, high: float) -> float:
+    """``value`` on a step of the slider, inside its ends."""
+    step = slider_step(low, high)
+    return min(max(round(round(value / step) * step, 10), low), high) + 0.0
+
+
+def _nice(value: float) -> float:
+    """The first of 1, 2, 5, 10, 20, 50... that is at least ``value``."""
+    if value <= 0 or not math.isfinite(value):
+        return 1.0
+    power = 10.0 ** math.floor(math.log10(value))
+    for step in (1, 2, 5):
+        if step * power >= value * (1 - 1e-9):
+            return step * power
+    return 10 * power
+
+
+# Drawing
+
+type Point = tuple[float, float]
+type Path = tuple[Point, ...]
+
+
+@dataclass(frozen=True)
+class Drawn:
+    """One line on the plane."""
+
+    index: int
+    colour: str
+    style: LineStyle
+    paths: tuple[Path, ...] = ()
+    points: tuple[Point, ...] = ()
+
+
+@dataclass(frozen=True)
+class Ticks:
+    """Where the grid lines and the numbers of one axis are."""
+
+    grid: tuple[float, ...]
+    numbers: tuple[float, ...]
+
+
+GRID_SPACE: Final = 30.0  # pixels between grid lines, at least
+NUMBER_SPACE: Final = 60.0
+
+
+def ticks(low: float, high: float, pixels: float) -> Ticks:
+    """Round places for the grid and the numbers of an axis ``pixels`` long."""
+    unit = pixels / (high - low)
+    step = _nice(GRID_SPACE / unit)
+    apart = step if step * unit >= NUMBER_SPACE else 2 * step
+
+    def places(size: float) -> Iterator[float]:
+        first, last = math.ceil(low / size - 1e-9), math.floor(high / size + 1e-9)
+        for k in range(first, min(last, first + 400) + 1):
+            if k:
+                yield round(k * size, 12)
+
+    return Ticks(tuple(places(step)), tuple(places(apart)))
+
+
+SAMPLE: Final = 2.0  # pixels between the first samples of a curve
+CELL: Final = 6.0  # pixels, the squares an equation is looked for in
+STRAIGHT: Final = 0.25  # pixels a curve may be off the straight line between two samples
+HALVINGS: Final = 12
+BUDGET: Final = 12_000  # samples for one curve at the most
+
+
+class _Sampler:
+    """Follows ``value`` from ``start`` to ``end``, in pixels ``(along, up)``."""
+
+    def __init__(
+        self,
+        value: Callable[[float], float],
+        start: float,
+        end: float,
+        along: float,
+        low: float,
+        high: float,
+        up: float,
+    ) -> None:
+        self.value = value
+        self.start, self.end, self.along = start, end, along
+        self.scale = up / (high - low)
+        # Beyond a height above or below what shows, a curve is cut off.
+        self.low, self.high = low - (high - low), high + (high - low)
+        self.left = BUDGET
+        self.paths: list[Path] = []
+        self.path: list[Point] = []
+
+    def paths_of(self) -> list[Path]:
+        count = max(int(self.along / SAMPLE), 8)
+        # One step more on each side, for the round ends to be outside the picture.
+        step = (self.end - self.start) / count
+        before: Point | None = None
+        for k in range(-1, count + 2):
+            t = self.start + k * step
+            v = self.value(t)
+            if v != v:  # no value here
+                if before is not None:
+                    self._edge(before, t)
+                self._cut()
+                before = None
+                continue
+            if before is None and k > -1:
+                self._start_at_edge(t - step, (t, v))
+            elif before is not None:
+                self._join(before, (t, v), 0)
+            else:
+                self.path.append((t, v))
+            before = (t, v)
+        self._cut()
+        return self.paths
+
+    def _cut(self) -> None:
+        if len(self.path) > 1:
+            self.paths.extend(_clipped(self.path, self.low, self.high))
+        self.path = []
+
+    def _find_edge(self, has: float, none: float) -> Point | None:
+        """The last place with a value between ``has`` (one) and ``none`` (none)."""
+        found: Point | None = None
+        for _ in range(60):
+            middle = (has + none) / 2
+            if middle in (has, none):
+                break
+            v = self.value(middle)
+            if v == v:
+                has, found = middle, (middle, v)
+            else:
+                none = middle
+        return found
+
+    def _edge(self, before: Point, none: float) -> None:
+        edge = self._find_edge(before[0], none)
+        if edge is not None:
+            self._join(before, edge, -8)
+
+    def _start_at_edge(self, none: float, first: Point) -> None:
+        edge = self._find_edge(first[0], none)
+        if edge is None:
+            self.path.append(first)
+            return
+        self.path.append(edge)
+        self._join(edge, first, -8)
+
+    def _join(self, a: Point, b: Point, depth: int) -> None:
+        """Add the curve from ``a`` (there already) to ``b``: halved until it is straight,
+        or cut where it jumps."""
+        above = a[1] > self.high and b[1] > self.high
+        below = a[1] < self.low and b[1] < self.low
+        if above or below:
+            self.path.append(b)
+            return
+        middle = (a[0] + b[0]) / 2
+        if self.left <= 0 or middle in (a[0], b[0]):
+            self.path.append(b)
+            return
+        self.left -= 1
+        v = self.value(middle)
+        if v != v:
+            self._cut()
+            self.path.append(b)
+            return
+        off = abs(v - (a[1] + b[1]) / 2) * self.scale
+        rise = abs(b[1] - a[1]) * self.scale
+        # A steep part is halved a few times even if it looks straight: it may be a jump.
+        straight = rise < 4 * SAMPLE or (depth >= 1 and rise < 200)
+        if off <= STRAIGHT and straight:
+            self.path += [(middle, v), b]
+            return
+        if depth >= HALVINGS:
+            if rise > SAMPLE:  # a jump, or a line it runs up to: not joined
+                self._cut()
+            self.path.append(b)
+            return
+        self._join(a, (middle, v), depth + 1)
+        self._join((middle, v), b, depth + 1)
+
+
+def _clipped(path: Sequence[Point], low: float, high: float) -> Iterator[Path]:
+    """The parts of ``path`` between ``low`` and ``high``: a painter cannot take the huge
+    numbers a curve reaches beside a pole."""
+    part: list[Point] = []
+    for a, b in pairwise(path):
+        inside = _clip(a, b, low, high)
+        if inside is None:
+            if len(part) > 1:
+                yield tuple(part)
+            part = []
+            continue
+        start, end = inside
+        if not part:
+            part.append(start)
+        part.append(end)
+        if end != b:
+            yield tuple(part)
+            part = []
+    if len(part) > 1:
+        yield tuple(part)
+
+
+def _clip(a: Point, b: Point, low: float, high: float) -> tuple[Point, Point] | None:
+    if (a[1] < low and b[1] < low) or (a[1] > high and b[1] > high):
+        return None
+
+    def at(level: float) -> Point:
+        if not (math.isfinite(a[1]) and math.isfinite(b[1])):
+            return (a[0] if math.isfinite(a[1]) else b[0], level)
+        share = (level - a[1]) / (b[1] - a[1])
+        return (a[0] + share * (b[0] - a[0]), level)
+
+    def held(p: Point) -> Point:
+        if p[1] < low:
+            return at(low)
+        return at(high) if p[1] > high else p
+
+    return held(a), held(b)
+
+
+def _allowed(limits: Sequence[Limit], values: Mapping[str, float]) -> Function | None:
+    """1 where every limit holds, NaN elsewhere; None without limits."""
+    if not limits:
+        return None
+    checks: list[tuple[Function, str, Function]] = []
+    for limit in limits:
+        parts = [compiled(part, values) for part in limit.parts]
+        checks += zip(parts, limit.signs, parts[1:], strict=False)
+
+    def allowed(x: float, y: float) -> float:
+        for left, sign, right in checks:
+            a, b = left(x, y), right(x, y)
+            # At the end itself it is drawn too: < and <= look the same.
+            if not (a <= b if sign[0] == "<" else a >= b):
+                return math.nan
+        return 1.0
+
+    return allowed
+
+
+def _curve(
+    read: Read, values: Mapping[str, float], view: View, width: float, height: float
+) -> tuple[Path, ...]:
+    assert read.tree is not None
+    function = compiled(read.tree, values)
+    allowed = _allowed(read.limits, values)
+    across = read.kind is LineKind.CURVE
+
+    def value(t: float) -> float:
+        v = function(t, 0.0) if across else function(0.0, t)
+        if allowed is None or v != v:
+            return v
+        return v if (allowed(t, v) if across else allowed(v, t)) == 1.0 else math.nan
+
+    if across:
+        sampler = _Sampler(value, view.x_min, view.x_max, width, view.y_min, view.y_max, height)
+        return tuple(sampler.paths_of())
+    sampler = _Sampler(value, view.y_min, view.y_max, height, view.x_min, view.x_max, width)
+    return tuple(tuple((v, t) for t, v in path) for path in sampler.paths_of())
+
+
+def _equation(
+    read: Read, values: Mapping[str, float], view: View, width: float, height: float
+) -> tuple[Path, ...]:
+    """The places where left - right is 0, by marching squares."""
+    assert read.tree is not None
+    f = compiled(read.tree, values)
+    allowed = _allowed(read.limits, values)
+    across, up = max(int(width / CELL), 4), max(int(height / CELL), 4)
+    dx, dy = view.width / across, view.height / up
+    # A little off the round places, where an equation such as x y = 0 is exactly 0.
+    x0, y0 = view.x_min - dx * 0.5137, view.y_min - dy * 0.5171
+    xs = [x0 + i * dx for i in range(across + 2)]
+    ys = [y0 + j * dy for j in range(up + 2)]
+    grid = [[f(x, y) for x in xs] for y in ys]
+
+    def crossing(ax: float, ay: float, fa: float, bx: float, by: float, fb: float) -> Point | None:
+        worst = max(abs(fa), abs(fb))
+        fm = math.nan
+        for turn in range(8):
+            share = fa / (fa - fb) if turn % 2 == 0 and math.isfinite(fa - fb) else 0.5
+            share = min(max(share, 0.02), 0.98)
+            mx, my = ax + share * (bx - ax), ay + share * (by - ay)
+            fm = f(mx, my)
+            if fm != fm:
+                return None
+            if (fm < 0) == (fa < 0):
+                ax, ay, fa = mx, my, fm
+            else:
+                bx, by, fb = mx, my, fm
+        if abs(fa - fb) > worst:  # the sign changes across a pole, not at 0
+            return None
+        return (ax + bx) / 2, (ay + by) / 2
+
+    # Each crossing lies on a side of a square, known by its start and direction.
+    type Side = tuple[int, int, int]
+    places: dict[Side, Point | None] = {}
+
+    def place(side: Side) -> Point | None:
+        if side not in places:
+            i, j, up_side = side
+            ii, jj = (i, j + 1) if up_side else (i + 1, j)
+            places[side] = crossing(xs[i], ys[j], grid[j][i], xs[ii], ys[jj], grid[jj][ii])
+        return places[side]
+
+    links: dict[Side, list[Side]] = {}
+    for j in range(len(ys) - 1):
+        low_row, high_row = grid[j], grid[j + 1]
+        for i in range(len(xs) - 1):
+            a, b, c, d = low_row[i], low_row[i + 1], high_row[i + 1], high_row[i]
+            if a != a or b != b or c != c or d != d:
+                continue
+            sides: list[Side] = []
+            if (a < 0) != (b < 0):
+                sides.append((i, j, 0))
+            if (b < 0) != (c < 0):
+                sides.append((i + 1, j, 1))
+            if (d < 0) != (c < 0):
+                sides.append((i, j + 1, 0))
+            if (a < 0) != (d < 0):
+                sides.append((i, j, 1))
+            if len(sides) == 4:  # two lines cross the square: the middle says which way
+                middle = f(xs[i] + dx / 2, ys[j] + dy / 2)
+                if (middle < 0) == (a < 0):
+                    pairs = [(sides[0], sides[1]), (sides[2], sides[3])]
+                else:
+                    pairs = [(sides[0], sides[3]), (sides[1], sides[2])]
+            elif len(sides) == 2:
+                pairs = [(sides[0], sides[1])]
+            else:
+                continue
+            for one, other in pairs:
+                if place(one) is not None and place(other) is not None:
+                    links.setdefault(one, []).append(other)
+                    links.setdefault(other, []).append(one)
+    paths = [[places[side] for side in chain] for chain in _chains(links)]
+    unit = (width / view.width, height / view.height)
+    whole = [_followed(f, [p for p in path if p is not None], unit) for path in paths]
+    if allowed is None:
+        return tuple(whole)
+    return tuple(part for path in whole for part in _limited(path, allowed))
+
+
+def _followed(f: Function, path: Sequence[Point], unit: tuple[float, float]) -> Path:
+    """``path`` with more points where f = 0 leaves the straight line between two of them:
+    at a corner, or in a tight bend. ``unit``: pixels for 1 across and for 1 up."""
+
+    def between(a: Point, b: Point, depth: int) -> Iterator[Point]:
+        across, up = (b[0] - a[0]) * unit[0], (b[1] - a[1]) * unit[1]
+        length = math.hypot(across, up)
+        if depth == 0 or length < 1:
+            return
+        # Look for the curve straight out from the middle, on either side of the line.
+        middle = ((a[0] + b[0]) / 2, (a[1] + b[1]) / 2)
+        out = (-up / length / unit[0], across / length / unit[1])
+
+        def value(t: float) -> float:
+            return f(middle[0] + t * out[0], middle[1] + t * out[1])
+
+        here, near = value(0), value(STRAIGHT)
+        if here != here or (here < 0) != (near < 0):
+            return
+        if (here < 0) != (value(-STRAIGHT) < 0):
+            return
+        for side in (1.0, -1.0):
+            inner, outer = 0.0, side * length * 0.75
+            if (value(outer) < 0) == (here < 0):
+                continue
+            for _ in range(8):
+                t = (inner + outer) / 2
+                if (value(t) < 0) == (here < 0):
+                    inner = t
+                else:
+                    outer = t
+            point = (middle[0] + inner * out[0], middle[1] + inner * out[1])
+            yield from between(a, point, depth - 1)
+            yield point
+            yield from between(point, b, depth - 1)
+            return
+
+    if not path:
+        return ()
+    points = [path[0]]
+    for a, b in pairwise(path):
+        points.extend(between(a, b, 3))
+        points.append(b)
+    return tuple(points)
+
+
+def _chains[T](links: dict[T, list[T]]) -> Iterator[list[T]]:
+    """The links joined end to end into lines and loops."""
+    ends = [side for side, others in links.items() if len(others) == 1]
+    for start in (*ends, *links):
+        while links.get(start):
+            chain = [start]
+            here = start
+            while links[here]:
+                following = links[here].pop()
+                links[following].remove(here)
+                chain.append(following)
+                here = following
+            yield chain
+
+
+def _limited(path: Path, allowed: Function) -> Iterator[Path]:
+    """The parts of ``path`` where ``allowed`` is 1, each followed to its very end."""
+
+    def edge(inside: Point, outside: Point) -> Point:
+        for _ in range(24):
+            middle = ((inside[0] + outside[0]) / 2, (inside[1] + outside[1]) / 2)
+            if allowed(*middle) == 1.0:
+                inside = middle
+            else:
+                outside = middle
+        return inside
+
+    part: list[Point] = []
+    before: Point | None = None
+    before_in = False
+    for point in path:
+        inside = allowed(*point) == 1.0
+        if inside:
+            if before is not None and not before_in:
+                part = [edge(point, before)]
+            part.append(point)
+        elif before is not None and before_in:
+            part.append(edge(before, point))
+            yield tuple(part)
+            part = []
+        before, before_in = point, inside
+    if len(part) > 1:
+        yield tuple(part)
+
+
+@lru_cache(maxsize=128)
+def _paths(
+    read: Read, values: tuple[tuple[str, float], ...], view: View, width: float, height: float
+) -> tuple[Path, ...]:
+    known = dict(values)
+    draw = _equation if read.kind is LineKind.EQUATION else _curve
+    return draw(read, known, view, width, height)
+
+
+def draw(
+    graph: Graph, read: GraphRead, view: View, width: float, height: float
+) -> tuple[Drawn, ...]:
+    """What ``graph`` shows in ``view`` on a picture ``width`` by ``height`` pixels: every
+    line that says something and is not hidden, in order. Coordinates are the graph's."""
+    drawn: list[Drawn] = []
+    for index, (line, said) in enumerate(zip(graph.lines, read.lines, strict=True)):
+        if line.hidden or not said.drawn():
+            continue
+        if said.kind is LineKind.POINTS:
+            pairs = ((constant(x, read.values), constant(y, read.values)) for x, y in said.points)
+            points = tuple(p for p in pairs if math.isfinite(p[0]) and math.isfinite(p[1]))
+            drawn.append(Drawn(index, line.colour, line.style, points=points))
+            continue
+        needed = tuple(sorted((n, read.values[n]) for n in said.uses()))
+        paths = _paths(said, needed, view, width, height)
+        drawn.append(Drawn(index, line.colour, line.style, paths))
+    return tuple(drawn)
+
+
+def description(graph: Graph) -> str:
+    """The graph in words, for a screen reader: "Graph of y = x^2 and (1, 2)"."""
+    read = read_graph(graph)
+    shown = [
+        line.text.strip()
+        for line, said in zip(graph.lines, read.lines, strict=True)
+        if said.drawn() and not line.hidden
+    ]
+    if not shown:
+        return "Empty graph"
+    if len(shown) == 1:
+        return f"Graph of {shown[0]}"
+    return f"Graph of {', '.join(shown[:-1])} and {shown[-1]}"
+
+
+__all__ = [
+    "COLOURS",
+    "Drawn",
+    "Graph",
+    "GraphLine",
+    "GraphRead",
+    "Limit",
+    "LineKind",
+    "LineStyle",
+    "Read",
+    "Ticks",
+    "View",
+    "description",
+    "draw",
+    "read_graph",
+    "read_line",
+    "slider_step",
+    "slider_text",
+    "slider_value",
+    "ticks",
+]

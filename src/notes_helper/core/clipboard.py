@@ -27,6 +27,7 @@ from typing import Any, Final
 
 from notes_helper.core import marks as fmt
 from notes_helper.core.editing import pasted_lines
+from notes_helper.core.graph import Graph, description
 from notes_helper.core.marks import Marks
 from notes_helper.core.model import Node, NodeType, Style
 from notes_helper.core.table import Table
@@ -50,6 +51,7 @@ class CopiedNode:
     source_page: int | None
     image_path: str | None
     image: bytes | None = None  # the picture file, if it could be read
+    graph: str | None = None  # a graph's source (task 8.10)
 
 
 @dataclass(frozen=True)
@@ -89,6 +91,7 @@ def copy_rows(
                     source_page=node.source_page,
                     image_path=node.image_path,
                     image=image,
+                    graph=node.graph,
                 )
             )
     return Copied(tree[tops[0]].note_id, tuple(nodes), cut=cut)
@@ -110,13 +113,18 @@ def plain_text(copied: Copied) -> str:
         if node.type is NodeType.TABLE:
             text = "\n".join("\t".join(row) for row in Table.from_json(text).rows)
         elif node.type is NodeType.IMAGE:
-            text = text.strip() or IMAGE_TEXT
+            text = text.strip() or _picture_text(node)
         for part in text.splitlines() or [""]:
             lines.append(INDENT * level + part)
     return "\n".join(lines) + "\n"
 
 
 # Storage on the clipboard
+
+
+def _picture_text(node: CopiedNode) -> str:
+    """A picture without a caption, or a graph, which can say what it draws."""
+    return IMAGE_TEXT if node.graph is None else f"[{description(Graph.from_json(node.graph))}]"
 
 
 def to_json(copied: Copied) -> str:
@@ -136,6 +144,7 @@ def to_json(copied: Copied) -> str:
                     "source_page": n.source_page,
                     "image_path": n.image_path,
                     "image": None if n.image is None else base64.b64encode(n.image).decode(),
+                    "graph": n.graph,
                 }
                 for n in copied.nodes
             ],
@@ -167,6 +176,7 @@ def _node(item: Any) -> CopiedNode:
     page = item.get("source_page")
     path = item.get("image_path")
     parent = item.get("parent_id")
+    graph = item.get("graph")  # none in rows copied before 8.10
     if not isinstance(item["id"], int) or not (parent is None or isinstance(parent, int)):
         raise TypeError("ids must be numbers")
     if not (page is None or isinstance(page, int)) or not (path is None or isinstance(path, str)):
@@ -186,6 +196,10 @@ def _node(item: Any) -> CopiedNode:
         source_page=page,
         image_path=path if kind is NodeType.IMAGE else None,
         image=base64.b64decode(image, validate=True) if isinstance(image, str) else None,
+        # Read and written again: the database refuses a source that is not JSON.
+        graph=Graph.from_json(graph).to_json()
+        if kind is NodeType.IMAGE and isinstance(graph, str)
+        else None,
     )
 
 
@@ -200,6 +214,11 @@ def _well_formed(nodes: Iterable[CopiedNode]) -> bool:
 
 
 # Pasting
+
+
+def _is_picture(node: CopiedNode) -> bool:
+    """An image with a picture file: a graph (task 8.10) has none."""
+    return node.type is NodeType.IMAGE and node.graph is None
 
 
 def is_move(tree: Tree, copied: Copied, note_id: int) -> bool:
@@ -234,8 +253,9 @@ def paste_nodes(
                 content=node.content,
                 style=node.style,
                 source_page=node.source_page if same_note else None,
-                image_path=picture(node) if node.type is NodeType.IMAGE else None,
+                image_path=picture(node) if _is_picture(node) else None,
                 marks=node.marks,
+                graph=node.graph,
             )
         )
     return tuple(out)

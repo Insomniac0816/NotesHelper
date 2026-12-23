@@ -9,13 +9,15 @@ Flashcards, Concept maps or Graph sketcher. The tool last used is kept.
   notebook on the same tool.
 - For one notebook (from inside it, or from its row) they show that notebook only, and
   "Workshop" before its name leads back to every notebook.
-- Graph sketcher is one page for the whole app, not split by notebook.
+- Graph sketcher (task 8.10, ``graph_page``) is one page for the whole app, not split by
+  notebook. It is built when first shown.
 
-All three are empty for now: task 8.8 fills the cards due and "Review all due", 8.11 the
-boards and 8.10 the graph sketcher.
+The other two are empty for now: task 8.8 fills the cards due and "Review all due", and
+8.11 the boards.
 
-"Back to notes" shows when the Workshop was opened from a notebook. The window knows where
-that was: the screen only asks (``back_requested``).
+"Back to notes" shows when the Workshop was opened from a notebook, and then a graph can go
+into that note. The window knows where that was: the screen only asks (``back_requested``,
+``graph_insert_requested``).
 """
 
 from __future__ import annotations
@@ -36,9 +38,11 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from notes_helper.core.graph import Graph
 from notes_helper.core.library import initials
 from notes_helper.core.model import NotebookSummary
 from notes_helper.core.settings_defs import WorkshopTool
+from notes_helper.db.repository import Repository
 from notes_helper.ui import motion
 from notes_helper.ui.icon_motion import animate_icons
 from notes_helper.ui.icons import icon
@@ -50,10 +54,14 @@ from notes_helper.ui.settings import store
 from notes_helper.ui.settings.store import AppSettings
 from notes_helper.ui.theme import current_tokens
 from notes_helper.ui.themed import set_icon, theme_signal
+from notes_helper.ui.workshop.graph_page import GraphPage
 
 TITLE: Final = "Workshop"
 BACK_TEXT: Final = "Back to notes"
 REVIEW_TEXT: Final = "Review all due"
+INSERT_TEXT: Final = "Insert into note"
+INSERT_TIP: Final = "Insert this graph into the note you came from"
+NO_NOTE_TIP: Final = "Open the Workshop from a note to insert this graph"
 ALL_NOTEBOOKS_TIP: Final = "Show every notebook"
 NO_NOTEBOOKS_TITLE: Final = "No notebooks yet"
 NO_NOTEBOOKS_TEXT: Final = "Make a notebook first. Its cards and boards then show here."
@@ -66,8 +74,8 @@ PILL_RADIUS: Final = 20
 class ToolText(NamedTuple):
     label: str
     icon: str
-    empty: str  # nothing there yet: on a notebook's row, and as the empty page's title
-    empty_text: str  # the line under that title
+    empty: str = ""  # nothing there yet: on a notebook's row, and as the empty page's title
+    empty_text: str = ""  # the line under that title
 
 
 TOOLS: Final[dict[WorkshopTool, ToolText]] = {
@@ -83,12 +91,7 @@ TOOLS: Final[dict[WorkshopTool, ToolText]] = {
         "No boards yet",
         "The boards of this notebook are listed here.",
     ),
-    WorkshopTool.GRAPH_SKETCHER: ToolText(
-        "Graph sketcher",
-        "graph",
-        "No graph sketcher yet",
-        "The plane for drawing graphs will open here.",
-    ),
+    WorkshopTool.GRAPH_SKETCHER: ToolText("Graph sketcher", "graph"),
 }
 
 
@@ -210,19 +213,26 @@ class _EmptyPage(QFrame):
 
 class WorkshopScreen(QWidget):
     """``notebooks`` gives the notebooks to list, in order. ``back_requested`` fires for
-    "Back to notes" and ``notebooks_requested`` for "Go to Notebooks"."""
+    "Back to notes", ``notebooks_requested`` for "Go to Notebooks", and
+    ``graph_insert_requested(graph)`` for "Insert into note"."""
 
     back_requested = Signal()
+    graph_insert_requested = Signal(object)  # a core.graph.Graph
     notebooks_requested = Signal()
 
     def __init__(
         self,
         notebooks: Callable[[], list[NotebookSummary]],
         prefs: AppSettings,
+        repo: Repository,
         parent: QWidget | None = None,
     ) -> None:
         super().__init__(parent)
         self.setObjectName("workshopScreen")
+        self._repo = repo
+        self._back = False  # there is a note to go back to
+        self._opened = False
+        self.graph_page: GraphPage | None = None  # built when first shown
         self._read_notebooks = notebooks
         self._prefs = prefs
         self._summaries: list[NotebookSummary] = []
@@ -234,7 +244,11 @@ class WorkshopScreen(QWidget):
         layout.setContentsMargins(36, 28, 40, 0)
         layout.setSpacing(24)
         layout.addLayout(self._build_header())
-        layout.addWidget(self._build_switch(), 0, Qt.AlignmentFlag.AlignLeft)
+        self._tool_row = QHBoxLayout()
+        self._tool_row.setSpacing(28)
+        self._tool_row.addWidget(self._build_switch())
+        self._tool_row.addStretch()  # the graph's bar takes its place
+        layout.addLayout(self._tool_row)
         layout.addWidget(self._build_pages(), 1)
         self._show()
 
@@ -261,6 +275,9 @@ class WorkshopScreen(QWidget):
         self.review_button.setProperty("role", "primaryLarge")
         self.review_button.setToolTip(TOOLS[WorkshopTool.FLASHCARDS].empty)
         self.review_button.setEnabled(False)  # until there are cards (task 8.8)
+        self.insert_button = NavButton(INSERT_TEXT)
+        self.insert_button.setProperty("role", "primaryLarge")
+        self.insert_button.clicked.connect(self._insert_graph)
         header = QHBoxLayout()
         header.setSpacing(12)
         header.addStrut(HEADER_HEIGHT)  # the page below stays put when a button hides
@@ -271,6 +288,7 @@ class WorkshopScreen(QWidget):
         header.addStretch()
         header.addWidget(self.back_button)
         header.addWidget(self.review_button)
+        header.addWidget(self.insert_button)
         return header
 
     def _build_switch(self) -> QFrame:
@@ -352,6 +370,7 @@ class WorkshopScreen(QWidget):
         one that is not listed). ``back``: there are notes to go back to."""
         self._summaries = self._read_notebooks()
         self._notebook_id = notebook_id if self._summary(notebook_id) is not None else None
+        self._back, self._opened = back, True
         self.back_button.setVisible(back)
         self._fill_rows()
         self._show()
@@ -378,21 +397,70 @@ class WorkshopScreen(QWidget):
             widget.setVisible(summary is not None)
         self.name_label.set_full_text(summary.notebook.name if summary is not None else "")
         flashcards = self._tool is WorkshopTool.FLASHCARDS
+        graphs = self._tool is WorkshopTool.GRAPH_SKETCHER
         self.review_button.setVisible(summary is None and flashcards)
+        self.insert_button.setVisible(graphs)
+        if graphs and self._opened:
+            page = self._graph_page()
+            page.set_can_insert(self._back)
+            self._show_insert()
+            self.pages.setCurrentWidget(page)
+        if self.graph_page is not None:
+            self.graph_page.bar.setVisible(graphs)
+        if graphs:
+            return
         self.empty_page.show_tool(self._tool)
         for row in self.rows:
             row.set_status(TOOLS[self._tool].empty)
-        if summary is not None or self._tool is WorkshopTool.GRAPH_SKETCHER:
+        if summary is not None:
             self.pages.setCurrentWidget(self._empty_host)
         elif self._summaries:
             self.pages.setCurrentWidget(self.rows_area)
         else:
             self.pages.setCurrentWidget(self._none_host)
 
+    # The graph sketcher (task 8.10)
+
+    def _graph_page(self) -> GraphPage:
+        if self.graph_page is None:
+            page = GraphPage(self._repo)
+            page.changed.connect(self._show_insert)
+            page.insert_requested.connect(self.graph_insert_requested)
+            stretch = self._tool_row.takeAt(self._tool_row.count() - 1)
+            del stretch
+            self._tool_row.addWidget(page.bar, 1)
+            self.pages.addWidget(page)
+            animate_icons(page.more_button, *page.sketcher.icon_buttons)
+            self.graph_page = page
+        return self.graph_page
+
+    @Slot()
+    def _show_insert(self) -> None:
+        page = self.graph_page
+        if page is None:
+            return
+        tip = page.insert_tip() if self._back else NO_NOTE_TIP
+        self.insert_button.setEnabled(not tip)
+        self.insert_button.setToolTip(tip or INSERT_TIP)
+
+    @Slot()
+    def _insert_graph(self) -> None:
+        graph = self.graph_page.graph_to_insert() if self.graph_page is not None else None
+        if isinstance(graph, Graph) and self._back:
+            self.graph_insert_requested.emit(graph)
+
+    def keep_now(self) -> None:
+        """The app closes: the graph is written down as it is."""
+        if self.graph_page is not None:
+            self.graph_page.keep_now()
+
     def focus_start(self, notebook_id: int | None = None) -> None:
         """Put the focus where the student starts: the row of ``notebook_id`` or else the
-        first, the button of the page without notebooks, or the tool's own button when
-        its page has nothing to press."""
+        first, the button of the page without notebooks, the line to type in the graph
+        sketcher, or the tool's own button when its page has nothing to press."""
+        if self._tool is WorkshopTool.GRAPH_SKETCHER and self.graph_page is not None:
+            self.graph_page.sketcher.focus_start()
+            return
         target: QWidget = self.tool_buttons[self._tool]
         shown = self.pages.currentWidget()
         if shown is self.rows_area:

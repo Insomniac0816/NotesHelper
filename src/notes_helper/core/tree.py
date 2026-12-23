@@ -380,6 +380,7 @@ def split(tree: Tree, node_id: int, at: int, new_id: int) -> Tree:
         content=after,
         source_page=node.source_page if after.strip() else None,
         image_path=None,
+        graph=None,
         marks=fmt.cut(node.marks, at, len(node.content)),
     )
     draft = _Draft(tree)
@@ -493,7 +494,7 @@ def insert_tree(
 
 def change_type(tree: Tree, node_id: int, type: NodeType) -> Tree:
     """Change the node's type, keeping its place and children. A node that stops being
-    an image loses its ``image_path`` (its caption stays as the text); a node that
+    an image loses its picture or graph (its caption stays as the text); a node that
     becomes one loses its formatting (captions are plain text). Tables and equations
     neither change type nor are changed into here: raises ``TreeError`` (an equation is
     made with ``make_equation``)."""
@@ -507,7 +508,8 @@ def change_type(tree: Tree, node_id: int, type: NodeType) -> Tree:
     image_path = node.image_path if image else None
     draft = _Draft(tree)
     marks = () if image else node.marks
-    draft.nodes[node_id] = replace(node, type=type, image_path=image_path, marks=marks)
+    graph = node.graph if image else None
+    draft.nodes[node_id] = replace(node, type=type, image_path=image_path, graph=graph, marks=marks)
     return draft.done()
 
 
@@ -528,8 +530,20 @@ def make_equation(tree: Tree, node_id: int, source: str) -> Tree:
         type=NodeType.EQUATION,
         content=source,
         image_path=None,
+        graph=None,
         marks=fmt.whole_highlight(node.marks, len(source)),
     )
+    return draft.done()
+
+
+def set_graph(tree: Tree, node_id: int, graph: str) -> Tree:
+    """Change the source of a graph (task 8.10); its caption stays. Raises ``TreeError``
+    for a node that is not one."""
+    node = tree[node_id]
+    if node.graph is None:
+        raise TreeError(f"node {node_id} is not a graph")
+    draft = _Draft(tree)
+    draft.nodes[node_id] = replace(node, graph=graph)
     return draft.done()
 
 

@@ -5,6 +5,9 @@
 (``chapter-4-memory-p3-1.png``), so notes exported into the same folder share one
 ``images/`` folder without overwriting each other's pictures.
 
+A graph (task 8.10) has no picture file: it is drawn as a PNG for the export, by a function
+the caller gives, as drawing needs Qt.
+
 The Markdown text itself comes from ``notes_helper.core.markdown``; see there for how each
 node type is written. Colour and size are dropped.
 """
@@ -15,12 +18,12 @@ import os
 import re
 import shutil
 import tempfile
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path, PurePosixPath
 from typing import Final
 
-from notes_helper.core.markdown import to_markdown
+from notes_helper.core.markdown import picture_key, to_markdown
 from notes_helper.core.model import NodeType, TreeNode
 from notes_helper.db.repository import NotFoundError, Repository
 
@@ -28,6 +31,7 @@ IMAGES_FOLDER: Final = "images"
 MARKDOWN_SUFFIX: Final = ".md"
 UNTITLED: Final = "Untitled"
 MAX_NAME_LENGTH: Final = 120
+DrawGraph = Callable[[str], bytes]  # a graph's source to a PNG
 
 _NOT_IN_FILE_NAMES: Final = re.compile(r'[<>:"/\\|?*\x00-\x1f]')
 _NOT_IN_LINKS: Final = re.compile(r"[^\w.-]+")
@@ -44,7 +48,7 @@ class ExportResult:
     markdown: Path  # the file written
     images: tuple[Path, ...]  # the pictures copied, in the order they appear
     missing: tuple[str, ...]  # pictures whose file was not found (by stored image_path)
-    links: Mapping[str, str]  # each copied picture's link in the file, by stored image_path
+    links: Mapping[str, str]  # each picture's link in the file, by ``markdown.picture_key``
 
 
 def file_stem(title: str) -> str:
@@ -81,9 +85,15 @@ def _pictures(forest: Sequence[TreeNode]) -> list[str]:
     return list(seen)
 
 
-def write_markdown(forest: Sequence[TreeNode], library_dir: Path, target: Path) -> ExportResult:
+def write_markdown(
+    forest: Sequence[TreeNode],
+    library_dir: Path,
+    target: Path,
+    draw_graph: DrawGraph | None = None,
+) -> ExportResult:
     """Write ``forest`` to the Markdown file ``target``, copying its pictures from the
-    library folder into ``images/`` beside it. Replaces a file already there.
+    library folder into ``images/`` beside it, its graphs drawn there by ``draw_graph``.
+    Replaces a file already there.
 
     A picture whose file is gone is written as "Picture missing" with its caption and
     listed in ``ExportResult.missing``. The Markdown file is written last, in one step,
@@ -113,6 +123,23 @@ def write_markdown(forest: Sequence[TreeNode], library_dir: Path, target: Path) 
         copied.append(destination)
         links[stored] = f"{IMAGES_FOLDER}/{name}"
 
+    number = 0
+    for node in (item.node for top in forest for item in top.walk()):
+        key = picture_key(node)
+        if node.graph is None or key is None or draw_graph is None:
+            continue
+        number += 1
+        name = f"{prefix}-graph-{number}.png"
+        while name in used:
+            number += 1
+            name = f"{prefix}-graph-{number}.png"
+        used.add(name)
+        destination = folder / IMAGES_FOLDER / name
+        destination.parent.mkdir(parents=True, exist_ok=True)
+        destination.write_bytes(draw_graph(node.graph))
+        copied.append(destination)
+        links[key] = f"{IMAGES_FOLDER}/{name}"
+
     text = to_markdown(forest, links)
     folder.mkdir(parents=True, exist_ok=True)
     handle, temporary = tempfile.mkstemp(dir=folder, prefix=".export-", suffix=MARKDOWN_SUFFIX)
@@ -127,7 +154,12 @@ def write_markdown(forest: Sequence[TreeNode], library_dir: Path, target: Path) 
 
 
 def export_note(
-    repo: Repository, note_id: int, library_dir: Path, folder: Path, name: str | None = None
+    repo: Repository,
+    note_id: int,
+    library_dir: Path,
+    folder: Path,
+    name: str | None = None,
+    draw_graph: DrawGraph | None = None,
 ) -> ExportResult:
     """Write the note's saved nodes to ``folder`` as ``<name>.md`` (by default its title).
     See ``write_markdown()``."""
@@ -135,4 +167,4 @@ def export_note(
     if note is None:
         raise NotFoundError(f"no note {note_id}")
     target = markdown_path(folder, note.title if name is None else name)
-    return write_markdown(repo.load_tree(note_id), library_dir, target)
+    return write_markdown(repo.load_tree(note_id), library_dir, target, draw_graph)

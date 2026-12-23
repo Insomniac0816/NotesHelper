@@ -8,7 +8,7 @@ page open a card; lines indent their children), and printed with ``QPdfWriter``.
 Kept: node types and indentation, text size and colour, bold, italic, code and formulas
 (6.4, 7.23), highlights (6.16), tables (6.9), pictures with their captions, the note font
 (6.11) and typed equations (7.24). Study mode's hidden highlights (6.17) are printed as
-plain highlights: a blank is never exported blank.
+plain highlights: a blank is never exported blank. Graphs (8.10) are drawn as lines.
 
 Colours are the Light version of the student's style, for paper (``paper_tokens``). The page
 size follows the system locale (Letter where inches are used, else A4), with 2 cm margins
@@ -70,6 +70,7 @@ from PySide6.QtGui import (
 from PySide6.QtSvg import QSvgRenderer
 
 from notes_helper.core.equation import render
+from notes_helper.core.graph import Graph
 from notes_helper.core.marks import Format, Marks, highlight_of, runs
 from notes_helper.core.model import NodeType, TreeNode
 from notes_helper.core.pill import shows_as_pill
@@ -77,6 +78,7 @@ from notes_helper.core.table import Table
 from notes_helper.core.theme_styles import AccentName, resolve
 from notes_helper.core.toolbar import size_scale
 from notes_helper.db.export import ExportResult, file_stem
+from notes_helper.ui.graph.painter import GraphLook, note_size, paint_graph
 from notes_helper.ui.reader.node_row import (
     IMAGE_MAX_HEIGHT,
     INDENT_STEP,
@@ -106,11 +108,14 @@ LINE_SEPARATOR: Final = "\u2028"  # a line break inside one row (``\n`` would st
 HIDDEN_ALPHA: Final = 1
 
 EQUATION_OBJECT: Final = int(QTextFormat.ObjectTypes.UserObject) + 13
+GRAPH_OBJECT: Final = EQUATION_OBJECT + 1
 SVG_PROPERTY: Final = int(QTextFormat.Property.UserProperty) + 130
 SOURCE_PROPERTY: Final = int(QTextFormat.Property.UserProperty) + 131
 BACK_PROPERTY: Final = int(QTextFormat.Property.UserProperty) + 132
 PAPER_PROPERTY: Final = int(QTextFormat.Property.UserProperty) + 133
 CARD_PROPERTY: Final = int(QTextFormat.Property.UserProperty) + 134  # on a card's frame
+GRAPH_PROPERTY: Final = int(QTextFormat.Property.UserProperty) + 135  # its source
+ROOM_PROPERTY: Final = int(QTextFormat.Property.UserProperty) + 136  # the width it has
 PAGE_MARGIN: Final = 2 / 2.54 * SOURCE_DPI  # 2 cm, in px
 CARD_RADIUS: Final = 12.0
 LAYOUT_STEP: Final = 25  # blocks laid out per Qt call (``lay_out_in_steps``)
@@ -155,19 +160,21 @@ class PdfLook:
         return width_mm / 25.4 * SOURCE_DPI - 2 * PAGE_MARGIN
 
 
+def device_scale(document: QTextDocument) -> float:
+    """The writer's pixels to one of the reader's."""
+    device = document.documentLayout().paintDevice()
+    return device.logicalDpiY() / SOURCE_DPI if device is not None else 1.0
+
+
 class EquationObject(QPyTextObject):
     """Draws a typed equation's SVG into the document, at its own size, so the PDF holds
     it as lines and shapes, with its source as near-invisible text over it."""
-
-    def _scale(self, document: QTextDocument) -> float:
-        device = document.documentLayout().paintDevice()
-        return device.logicalDpiY() / SOURCE_DPI if device is not None else 1.0
 
     def intrinsicSize(  # noqa: N802 (Qt's name)
         self, doc: QTextDocument, pos_in_document: int, format: QTextFormat
     ) -> QSizeF:
         renderer = QSvgRenderer(QByteArray(format.property(SVG_PROPERTY)))
-        return QSizeF(renderer.defaultSize()) * self._scale(doc)
+        return QSizeF(renderer.defaultSize()) * device_scale(doc)
 
     def drawObject(  # noqa: N802 (Qt's name)
         self,
@@ -182,7 +189,7 @@ class EquationObject(QPyTextObject):
         try:
             back = format.property(BACK_PROPERTY)
             if isinstance(back, str) and back:
-                pad = EQUATION_PAD * self._scale(doc)
+                pad = EQUATION_PAD * device_scale(doc)
                 painter.setPen(Qt.PenStyle.NoPen)
                 painter.setBrush(QColor(back))
                 painter.drawRoundedRect(rect.adjusted(-pad, -pad / 2, pad, pad / 2), pad, pad)
@@ -190,6 +197,41 @@ class EquationObject(QPyTextObject):
             source = format.property(SOURCE_PROPERTY)
             if isinstance(source, str) and source:
                 _hidden_text(painter, rect, source, str(format.property(PAPER_PROPERTY)))
+        finally:
+            painter.restore()
+
+
+class GraphObject(QPyTextObject):
+    """Draws a graph (task 8.10) into the document from its source, as lines and text, so
+    it is sharp at any zoom."""
+
+    def __init__(self, look: GraphLook, parent: QTextDocument) -> None:
+        super().__init__(parent)
+        self._look = look
+
+    def intrinsicSize(  # noqa: N802 (Qt's name)
+        self, doc: QTextDocument, pos_in_document: int, format: QTextFormat
+    ) -> QSizeF:
+        room = float(format.property(ROOM_PROPERTY))
+        graph = Graph.from_json(str(format.property(GRAPH_PROPERTY)))
+        return note_size(graph, room) * device_scale(doc)
+
+    def drawObject(  # noqa: N802 (Qt's name)
+        self,
+        painter: QPainter,
+        rect: QRectF | QRect,
+        doc: QTextDocument,
+        pos_in_document: int,
+        format: QTextFormat,
+    ) -> None:
+        rect, scale = QRectF(rect), device_scale(doc)
+        graph = Graph.from_json(str(format.property(GRAPH_PROPERTY)))
+        painter.save()
+        try:
+            painter.translate(rect.topLeft())
+            painter.scale(scale, scale)
+            place = QRectF(0, 0, rect.width() / scale, rect.height() / scale)
+            paint_graph(painter, place, graph, self._look)
         finally:
             painter.restore()
 
@@ -230,6 +272,8 @@ class _Builder:
         self.document.setDefaultFont(font)  # the page numbers' font
         self._equations = EquationObject(self.document)
         self.document.documentLayout().registerHandler(EQUATION_OBJECT, self._equations)
+        self._graphs = GraphObject(GraphLook.of(self.look.tokens), self.document)
+        self.document.documentLayout().registerHandler(GRAPH_OBJECT, self._graphs)
         self.cursor = QTextCursor(self.document)
 
     # Layout: the reader's plan (``NoteView._plan``)
@@ -385,6 +429,18 @@ class _Builder:
         node = item.node
         _, _, top, bottom = ROW_LOOK[RowKind.IMAGE]
         base = self._base(item, RowKind.IMAGE)
+        room = self.look.content_width - indent - 2 * (CARD_PADDING + CARD_BORDER)
+        if node.graph is not None:
+            self._block(top, IMAGE_GAP if node.content else bottom, indent, spaced=False)
+            graph = QTextCharFormat()
+            graph.setObjectType(GRAPH_OBJECT)
+            graph.setProperty(GRAPH_PROPERTY, node.graph)
+            graph.setProperty(ROOM_PROPERTY, room)
+            self.cursor.insertText("\ufffc", graph)
+            if node.content:
+                self._block(0, bottom, indent)
+                self._text(node.content, (), base)
+            return
         image = QImage()
         if node.image_path is not None:
             image = QImage(str(self.library_dir / Path(node.image_path)))
@@ -398,7 +454,6 @@ class _Builder:
             self.document.addResource(
                 int(QTextDocument.ResourceType.ImageResource), QUrl(name), image
             )
-            room = self.look.content_width - indent - 2 * (CARD_PADDING + CARD_BORDER)
             scale = min(1.0, room / image.width(), IMAGE_MAX_HEIGHT / image.height())
             picture = QTextImageFormat()
             picture.setName(name)

@@ -42,6 +42,7 @@ from notes_helper.core.history import (
     Outdent,
     RemoveLine,
     SetEquation,
+    SetGraph,
     SetMarks,
     SetStyle,
     SetTable,
@@ -116,6 +117,10 @@ _NO_FORMAT: Final = frozenset({NodeType.IMAGE, NodeType.TABLE, NodeType.EQUATION
 EQUATION_LABEL: Final = "Equation…"  # Format dropdown and row menu (task 7.24)
 EDIT_EQUATION_LABEL: Final = "Edit equation…"
 TYPE_EQUATION_LABEL: Final = "Type this equation…"
+GRAPH_LABEL: Final = "Graph…"  # + Insert and row menu (task 8.10)
+EDIT_GRAPH_LABEL: Final = "Edit graph…"
+EDIT_CAPTION_LABEL: Final = "Edit caption"
+SAVE_GRAPH_LABEL: Final = "Save to Saved graphs"
 
 NOTES_DIR: Final = "notes"
 IMAGES_DIR: Final = "images"  # the same folder the importer uses
@@ -485,6 +490,40 @@ def edit_equation(tree: Tree, node_id: int, source: str) -> list[Command]:
     return [] if tree[node_id].content == source else [SetEquation(node_id, source)]
 
 
+# Graphs (task 8.10): insert and edit are each one undo step.
+
+
+def new_graph(
+    tree: Tree, row_id: int | None, node_id: int, note_id: int, graph: str, hoist: int | None = None
+) -> Insert:
+    """A new graph, placed as a picture is (``picture_place``); at the end of the note, or
+    of the hoisted node, without a row to go by."""
+    if row_id is not None and row_id in tree:
+        parent_id, index = picture_place(tree, row_id, hoist)
+    else:
+        parent_id, index = hoist, None
+    node = Node(
+        id=node_id,
+        note_id=note_id,
+        parent_id=parent_id,
+        position=0,
+        type=NodeType.IMAGE,
+        content="",
+        style=Style(),
+        source_page=None,
+        image_path=None,
+        graph=graph,
+    )
+    return Insert(node, parent_id, index, label="Insert graph")
+
+
+def edit_graph(tree: Tree, node_id: int, graph: str) -> list[Command]:
+    """The graph changed to ``graph``; nothing if it is the same, or is not a graph."""
+    if node_id not in tree or tree[node_id].graph in (None, graph):
+        return []
+    return [SetGraph(node_id, graph)]
+
+
 def is_equation_picture(tree: Tree, node_id: int) -> bool:
     """An equation picture the importer made (task 7.3), which "Type this equation..."
     turns into a typed one: an imported picture with a caption (the importer gives only
@@ -494,6 +533,7 @@ def is_equation_picture(tree: Tree, node_id: int) -> bool:
     node = tree[node_id]
     return (
         node.type is NodeType.IMAGE
+        and node.graph is None
         and node.source_page is not None
         and bool(node.content.strip())
         and not tree.children(node_id)

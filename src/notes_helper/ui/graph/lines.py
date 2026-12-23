@@ -1,0 +1,655 @@
+"""The lines of the graph sketcher (task 8.10), Desmos-like: one row for each, with its
+colour, and under it a slider (``a = 2``) or what is wrong with it.
+
+The line being typed shows as typed; the others are typeset as maths. Enter goes on to a
+new line below, Up and Down go to the line above and below, Backspace in an empty line
+removes it. Ctrl/Cmd+Z and Ctrl/Cmd+Y are the sketcher's, not one field's.
+
+The panel only shows a graph and says what the student did: the sketcher makes the change
+and hands the new graph back with ``set_graph``.
+"""
+
+from __future__ import annotations
+
+from typing import Final
+
+from PySide6.QtCore import QByteArray, QEvent, QPointF, QRectF, QSize, QSizeF, Qt, Signal, Slot
+from PySide6.QtGui import (
+    QColor,
+    QEnterEvent,
+    QFocusEvent,
+    QKeyEvent,
+    QKeySequence,
+    QMouseEvent,
+    QPainter,
+    QPaintEvent,
+    QPen,
+)
+from PySide6.QtSvg import QSvgRenderer
+from PySide6.QtWidgets import (
+    QAbstractButton,
+    QApplication,
+    QFrame,
+    QGridLayout,
+    QHBoxLayout,
+    QLabel,
+    QLineEdit,
+    QPushButton,
+    QScrollArea,
+    QToolButton,
+    QVBoxLayout,
+    QWidget,
+)
+
+from notes_helper.core.equation import render
+from notes_helper.core.graph import (
+    MAX_LINES,
+    Graph,
+    GraphLine,
+    GraphRead,
+    LineKind,
+    LineStyle,
+    Read,
+    slider_step,
+    slider_value,
+)
+from notes_helper.core.graph_expr import MAX_LENGTH, ExprError, constant, number_text, parse
+from notes_helper.ui.graph.menus import COLOUR_NAMES, STYLE_NAMES
+from notes_helper.ui.graph.painter import MINUS, code_families, curve_pen, maths_font
+from notes_helper.ui.icons import icon
+from notes_helper.ui.text_formats import math_font_file
+from notes_helper.ui.theme import current_tokens
+from notes_helper.ui.themed import set_icon, theme_signal
+
+ROW: Final = 48
+TALL_ROW: Final = 70  # with a slider or an error under it
+TEXT_LEFT: Final = 48
+MATHS_SIZE: Final = 19
+TYPED_SIZE: Final = 18
+PLACEHOLDER: Final = "y = x^2"
+ADD_TEXT: Final = "Add line"
+EXAMPLES: Final = (
+    ("a curve", "x^2 + y^2 = 4"),
+    ("a point", "(1, 2)"),
+    ("a slider", "a = 2"),
+    ("part of a line", "y = x {0 < x < 3}"),
+)
+
+
+class KeyButton(QAbstractButton):
+    """A line's colour and style as a short piece of it: a button for the pop-up that
+    changes them. A point shows as a point, a hidden line as a crossed eye, and a line
+    with something wrong as a warning."""
+
+    def __init__(self, parent: QWidget | None = None) -> None:
+        super().__init__(parent)
+        self.setFixedSize(36, 36)
+        self.setFocusPolicy(Qt.FocusPolicy.TabFocus)
+        self.setCursor(Qt.CursorShape.PointingHandCursor)
+        self._line = GraphLine()
+        self._point = False
+        self._wrong = False
+
+    def show_line(self, line: GraphLine, *, point: bool, wrong: bool) -> None:
+        self._line, self._point, self._wrong = line, point, wrong
+        look = COLOUR_NAMES[line.colour]
+        if not point:
+            look += f", {STYLE_NAMES[line.style].lower()}"
+        if line.hidden:
+            look += ", hidden"
+        self.setToolTip("Colour and line")
+        self.setAccessibleName(f"Colour and line: {look}")
+        self.update()
+
+    def paintEvent(self, event: QPaintEvent) -> None:
+        tokens = current_tokens()
+        painter = QPainter(self)
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+        if self.underMouse() or self.hasFocus():
+            painter.setPen(QPen(QColor(tokens.accent), 2) if self.hasFocus() else Qt.PenStyle.NoPen)
+            painter.setBrush(QColor(tokens.accent_soft))
+            painter.drawRoundedRect(self.rect().adjusted(1, 1, -1, -1), 10, 10)
+        middle = QPointF(self.width() / 2, self.height() / 2)
+        if self._wrong or self._line.hidden:
+            name, colour = (
+                ("warning", tokens.danger) if self._wrong else ("eye_off", tokens.text_muted)
+            )
+            painter.drawPixmap(
+                (middle - QPointF(10, 10)).toPoint(), icon(name, colour, 20).pixmap(20, 20)
+            )
+            return
+        colour = str(getattr(tokens, f"note_{self._line.colour}"))
+        if self._point:
+            painter.setPen(Qt.PenStyle.NoPen)
+            painter.setBrush(QColor(colour))
+            painter.drawEllipse(middle, 6, 6)
+            return
+        pen = curve_pen(colour, LineStyle.SOLID, 4)
+        if self._line.style is not LineStyle.SOLID:
+            dashed = self._line.style is LineStyle.DASHED
+            pen.setDashPattern([1.0, 1.75] if dashed else [0.12, 1.5])
+        painter.setPen(pen)
+        painter.drawLine(middle - QPointF(10, 0), middle + QPointF(10, 0))
+
+
+class LineField(QLineEdit):
+    """What a line says: as typed while it has the focus, else typeset."""
+
+    enter_pressed = Signal()
+    remove_requested = Signal()
+    step_requested = Signal(int)  # -1 to the line above, 1 to the one below
+    undo_requested = Signal()
+    redo_requested = Signal()
+    focused = Signal()
+
+    def __init__(self, parent: QWidget | None = None) -> None:
+        super().__init__(parent)
+        self.setObjectName("graphLine")
+        self.setFont(maths_font(TYPED_SIZE))
+        self.setMaxLength(MAX_LENGTH)
+        self.setFrame(False)
+        self._maths = ""
+        self._drawn_key: tuple[str, str] = ("", "")
+        self._drawn: QSvgRenderer | None = None
+
+    def set_maths(self, latex: str) -> None:
+        """What to show typeset ("": the text as typed)."""
+        if latex != self._maths:
+            self._maths = latex
+            self.update()
+
+    def typeset(self) -> bool:
+        """Whether the line shows as maths now."""
+        return not self.hasFocus() and self._renderer() is not None
+
+    def _renderer(self) -> QSvgRenderer | None:
+        colour = current_tokens().text
+        key = (self._maths, colour)
+        if key != self._drawn_key:
+            self._drawn_key, self._drawn = key, None
+            if self._maths:
+                drawn = render(self._maths, MATHS_SIZE, colour, math_font_file())
+                if drawn.ok:
+                    svg = QSvgRenderer(QByteArray(drawn.svg.encode("utf-8")))
+                    self._drawn = svg if svg.isValid() else None
+        return self._drawn
+
+    def paintEvent(self, event: QPaintEvent) -> None:
+        svg = None if self.hasFocus() else self._renderer()
+        if svg is None:
+            super().paintEvent(event)
+            return
+        size = QSizeF(svg.defaultSize())
+        room = QSizeF(self.width() - 6, self.height() - 2)
+        scale = min(1.0, room.width() / size.width(), room.height() / size.height())
+        if scale < 0.45:  # too long to read: its start, as typed
+            super().paintEvent(event)
+            return
+        shown = size * scale
+        painter = QPainter(self)
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+        top = (self.height() - shown.height()) / 2
+        svg.render(painter, QRectF(2, top, shown.width(), shown.height()))
+
+    def event(self, event: QEvent) -> bool:
+        # Undo and redo are the sketcher's: a field would only know its own typing.
+        if (
+            event.type() == QEvent.Type.ShortcutOverride
+            and isinstance(event, QKeyEvent)
+            and (event.matches(QKeySequence.StandardKey.Undo) or is_redo(event))
+        ):
+            event.accept()
+            return True
+        return super().event(event)
+
+    def keyPressEvent(self, event: QKeyEvent) -> None:
+        key = event.key()
+        if event.matches(QKeySequence.StandardKey.Undo):
+            self.undo_requested.emit()
+        elif is_redo(event):
+            self.redo_requested.emit()
+        elif key in (Qt.Key.Key_Return, Qt.Key.Key_Enter):
+            self.enter_pressed.emit()
+        elif key in (Qt.Key.Key_Up, Qt.Key.Key_Down) and not event.modifiers() & ~(
+            Qt.KeyboardModifier.KeypadModifier
+        ):
+            self.step_requested.emit(1 if key == Qt.Key.Key_Down else -1)
+        elif key == Qt.Key.Key_Backspace and not self.text():
+            self.remove_requested.emit()
+        else:
+            super().keyPressEvent(event)
+
+    def focusInEvent(self, event: QFocusEvent) -> None:
+        super().focusInEvent(event)
+        self.focused.emit()
+
+    def focusOutEvent(self, event: QFocusEvent) -> None:
+        super().focusOutEvent(event)
+        if event.reason() != Qt.FocusReason.PopupFocusReason:
+            self.deselect()
+        self.update()
+
+
+def is_redo(event: QKeyEvent) -> bool:
+    """Redo as the system has it, or as the other one does: both Ctrl+Y and Ctrl+Shift+Z."""
+    if event.matches(QKeySequence.StandardKey.Redo):
+        return True
+    both = Qt.KeyboardModifier.ControlModifier | Qt.KeyboardModifier.ShiftModifier
+    if event.key() == Qt.Key.Key_Z and event.modifiers() == both:
+        return True
+    return event.key() == Qt.Key.Key_Y and event.modifiers() == Qt.KeyboardModifier.ControlModifier
+
+
+class ValueSlider(QWidget):
+    """A slider for a letter's value. The arrows move it a step (PageUp and PageDown ten),
+    Home and End go to its ends."""
+
+    moved = Signal(float)
+    let_go = Signal()
+
+    def __init__(self, parent: QWidget | None = None) -> None:
+        super().__init__(parent)
+        self.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
+        self.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.setFixedHeight(20)
+        self._value, self._low, self._high = 0.0, -5.0, 5.0
+        self._held = False
+
+    @property
+    def value(self) -> float:
+        return self._value
+
+    def show_value(self, name: str, value: float, low: float, high: float) -> None:
+        self._value, self._low, self._high = value, low, high
+        self.setAccessibleName(f"Value of {name}")
+        self.setAccessibleDescription(number_text(value))
+        self.update()
+
+    def _set(self, value: float) -> None:
+        value = slider_value(value, self._low, self._high)
+        if value != self._value:
+            self._value = value
+            self.update()
+            self.moved.emit(value)
+
+    def handle_x(self) -> float:
+        share = (self._value - self._low) / (self._high - self._low)
+        return 8 + min(max(share, 0.0), 1.0) * (self.width() - 16)
+
+    def _at(self, x: float) -> float:
+        share = min(max((x - 8) / max(self.width() - 16, 1), 0.0), 1.0)
+        return self._low + share * (self._high - self._low)
+
+    def mousePressEvent(self, event: QMouseEvent) -> None:
+        if event.button() == Qt.MouseButton.LeftButton:
+            self._held = True
+            self.setFocus(Qt.FocusReason.MouseFocusReason)
+            self._set(self._at(event.position().x()))
+        event.accept()
+
+    def mouseMoveEvent(self, event: QMouseEvent) -> None:
+        if self._held:
+            self._set(self._at(event.position().x()))
+        event.accept()
+
+    def mouseReleaseEvent(self, event: QMouseEvent) -> None:
+        if self._held:
+            self._held = False
+            self.let_go.emit()
+        event.accept()
+
+    def keyPressEvent(self, event: QKeyEvent) -> None:
+        step = slider_step(self._low, self._high)
+        match event.key():
+            case Qt.Key.Key_Left | Qt.Key.Key_Down:
+                self._set(self._value - step)
+            case Qt.Key.Key_Right | Qt.Key.Key_Up:
+                self._set(self._value + step)
+            case Qt.Key.Key_PageDown:
+                self._set(self._value - 10 * step)
+            case Qt.Key.Key_PageUp:
+                self._set(self._value + 10 * step)
+            case Qt.Key.Key_Home:
+                self._set(self._low)
+            case Qt.Key.Key_End:
+                self._set(self._high)
+            case _:
+                super().keyPressEvent(event)
+
+    def focusInEvent(self, event: QFocusEvent) -> None:
+        super().focusInEvent(event)
+        self.update()
+
+    def focusOutEvent(self, event: QFocusEvent) -> None:
+        super().focusOutEvent(event)
+        self.let_go.emit()
+        self.update()
+
+    def paintEvent(self, event: QPaintEvent) -> None:
+        tokens = current_tokens()
+        painter = QPainter(self)
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+        middle, at = self.height() / 2, self.handle_x()
+        for colour, end in ((tokens.border, self.width() - 8.0), (tokens.accent, at)):
+            painter.setPen(curve_pen(colour, LineStyle.SOLID, 4))
+            painter.drawLine(QPointF(8, middle), QPointF(end, middle))
+        painter.setPen(QPen(QColor(tokens.text), 2) if self.hasFocus() else Qt.PenStyle.NoPen)
+        painter.setBrush(QColor(tokens.accent))
+        painter.drawEllipse(QPointF(at, middle), 8 if not self.hasFocus() else 7.5, 8)
+
+
+class EndField(QLineEdit):
+    """An end of a slider, typed in place: Enter or leaving it takes the number, Escape
+    puts the old one back."""
+
+    taken = Signal(float)
+
+    def __init__(self, name: str, parent: QWidget | None = None) -> None:
+        super().__init__(parent)
+        self.setObjectName("graphEnd")
+        self.setFrame(False)
+        self.setFixedWidth(38)
+        self.setAccessibleName(name)
+        self.setToolTip(name)
+        self._value = 0.0
+        self.editingFinished.connect(self._take)
+
+    def show_value(self, value: float) -> None:
+        self._value = value
+        if not self.hasFocus():
+            self.setText(number_text(value).replace("-", MINUS))
+            self.setCursorPosition(0)
+
+    @Slot()
+    def _take(self) -> None:
+        try:
+            value = constant(parse(self.text()))
+        except ExprError:
+            value = self._value
+        self.setText(number_text(self._value).replace("-", MINUS))
+        if value == value and abs(value) < 1e9 and value != self._value:
+            self.taken.emit(value)
+
+    def keyPressEvent(self, event: QKeyEvent) -> None:
+        if event.key() == Qt.Key.Key_Escape and self.isModified():
+            self.setText(number_text(self._value).replace("-", MINUS))
+            return
+        super().keyPressEvent(event)
+
+
+class LineRow(QFrame):
+    """One line. Its signals are the student's; ``show_line`` is the graph's."""
+
+    edited = Signal(str)
+    look_requested = Signal()
+    remove_requested = Signal()
+    value_moved = Signal(float)
+    ends_changed = Signal(float, float)
+    step_ended = Signal()
+
+    def __init__(self, parent: QWidget | None = None) -> None:
+        super().__init__(parent)
+        self.setObjectName("graphRow")
+        self.line = GraphLine()
+        self.read = Read(LineKind.EMPTY)
+        self.key_button = KeyButton()
+        self.key_button.clicked.connect(self.look_requested)
+        self.field = LineField()
+        self.field.textEdited.connect(self.edited)
+        self.remove_button = QToolButton()
+        self.remove_button.setProperty("role", "iconSmall")
+        self.remove_button.setFixedSize(28, 28)
+        self.remove_button.setIconSize(QSize(18, 18))
+        self.remove_button.setToolTip("Remove this line")
+        self.remove_button.setAccessibleName("Remove this line")
+        self.remove_button.setFocusPolicy(Qt.FocusPolicy.TabFocus)
+        self.remove_button.clicked.connect(self.remove_requested)
+        set_icon(self.remove_button, "close", "text_muted", 18)
+        for button in (self.key_button, self.remove_button):
+            kept = button.sizePolicy()
+            kept.setRetainSizeWhenHidden(True)
+            button.setSizePolicy(kept)
+        self.slider = ValueSlider()
+        self.slider.moved.connect(self.value_moved)
+        self.slider.let_go.connect(self.step_ended)
+        self.low_field = EndField("Least value")
+        self.low_field.setAlignment(Qt.AlignmentFlag.AlignRight)
+        self.high_field = EndField("Greatest value")
+        self.low_field.taken.connect(lambda v: self.ends_changed.emit(v, self.line.high))
+        self.high_field.taken.connect(lambda v: self.ends_changed.emit(self.line.low, v))
+        self.error_label = QLabel()
+        self.error_label.setObjectName("graphError")
+        self.error_label.setWordWrap(True)
+        layout = QGridLayout(self)
+        layout.setContentsMargins(6, 6, 6, 6)
+        layout.setHorizontalSpacing(6)
+        layout.setVerticalSpacing(0)
+        layout.setColumnMinimumWidth(0, 36)
+        layout.setColumnStretch(1, 1)
+        layout.addWidget(self.key_button, 0, 0)
+        layout.addWidget(self.field, 0, 1)
+        layout.addWidget(self.remove_button, 0, 2, Qt.AlignmentFlag.AlignVCenter)
+        self.slider_box = QWidget()
+        self.slider_box.setObjectName("graphClear")
+        sliding = QHBoxLayout(self.slider_box)
+        sliding.setContentsMargins(0, 0, 0, 0)
+        sliding.setSpacing(4)
+        sliding.addWidget(self.low_field)
+        sliding.addWidget(self.slider, 1)
+        sliding.addWidget(self.high_field)
+        layout.addWidget(self.slider_box, 1, 0, 1, 3)
+        layout.addWidget(self.error_label, 1, 1, 1, 2)
+        layout.setRowMinimumHeight(0, 36)
+        self.field.setMinimumHeight(36)
+        self.show_line(self.line, self.read, "")
+        self.show_focus()
+
+    def show_line(self, line: GraphLine, read: Read, value: str) -> None:
+        """``value``: what a line such as ``b = 2a`` comes to."""
+        self.line, self.read = line, read
+        if self.field.text() != line.text:
+            at = self.field.cursorPosition()
+            self.field.setText(line.text)
+            self.field.setCursorPosition(min(at, len(line.text)) if self.field.hasFocus() else 0)
+        wrong = read.kind is LineKind.ERROR
+        slider = read.kind is LineKind.SLIDER
+        self.field.set_maths("" if wrong else read.latex() + value)
+        self.key_button.show_line(line, point=read.kind is LineKind.POINTS, wrong=wrong)
+        # A slider has no colour; its place stays, so every line starts at the same one.
+        given = read.kind in (LineKind.SLIDER, LineKind.VALUE)
+        self.key_button.setVisible(not given)
+        self.slider_box.setVisible(slider)
+        if slider and read.tree is not None:
+            low, high = line.low, line.high
+            self.slider.show_value(read.name, constant(read.tree), low, high)
+            self.low_field.show_value(low)
+            self.high_field.show_value(high)
+        self.error_label.setText(read.error)
+        self.error_label.setVisible(wrong)
+        self.field.setAccessibleDescription(read.error)
+        self.update()
+
+    def restyle(self) -> None:
+        for child in (self.field, self.key_button, self.slider):
+            child.update()
+        self.update()
+
+    def enterEvent(self, event: QEnterEvent) -> None:
+        super().enterEvent(event)
+        self.show_focus()
+
+    def leaveEvent(self, event: QEvent) -> None:
+        super().leaveEvent(event)
+        self.show_focus()
+
+    def show_focus(self) -> None:
+        """The outline and the remove button are for the line in use; the button's place
+        stays, so nothing moves."""
+        self.remove_button.setVisible(self.underMouse() or self.in_use())
+        self.update()
+
+    def in_use(self) -> bool:
+        focused = QApplication.focusWidget()
+        return focused is not None and self.isAncestorOf(focused)
+
+    def mousePressEvent(self, event: QMouseEvent) -> None:
+        self.field.setFocus(Qt.FocusReason.MouseFocusReason)
+        event.accept()
+
+    def paintEvent(self, event: QPaintEvent) -> None:
+        tokens = current_tokens()
+        painter = QPainter(self)
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+        pen = QPen(Qt.PenStyle.NoPen)
+        inset = 0.0
+        if self.field.hasFocus():
+            pen, inset = QPen(QColor(tokens.accent), 2), 1.0
+        elif self.read.kind is LineKind.ERROR:
+            pen, inset = QPen(QColor(tokens.danger), 1), 0.5
+        painter.setPen(pen)
+        painter.setBrush(QColor(tokens.surface_raised))
+        rect = QRectF(self.rect()).adjusted(inset, inset, -inset, -inset)
+        painter.drawRoundedRect(rect, 14, 14)
+
+
+class LinesPanel(QScrollArea):
+    """All the lines, "Add line", and a few examples while the graph is empty."""
+
+    text_changed = Signal(int, str)
+    added = Signal(int)  # a new line wanted at this index
+    removed = Signal(int)
+    look_requested = Signal(int)
+    value_changed = Signal(int, float)
+    ends_changed = Signal(int, float, float)
+    step_ended = Signal()
+    line_focused = Signal(int)
+    undo_requested = Signal()
+    redo_requested = Signal()
+
+    def __init__(self, parent: QWidget | None = None) -> None:
+        super().__init__(parent)
+        self.setObjectName("graphLines")
+        self.setWidgetResizable(True)
+        self.setFrameShape(QFrame.Shape.NoFrame)
+        self.setFocusPolicy(Qt.FocusPolicy.NoFocus)
+        self.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        self.rows: list[LineRow] = []
+        host = QWidget()
+        host.setObjectName("graphClear")
+        self._layout = QVBoxLayout(host)
+        self._layout.setContentsMargins(0, 0, 0, 8)
+        self._layout.setSpacing(8)
+        self.add_button = QPushButton(f"  {ADD_TEXT}")
+        self.add_button.setObjectName("graphAdd")
+        self.add_button.setAccessibleName(ADD_TEXT)
+        self.add_button.setIconSize(QSize(20, 20))
+        self.add_button.setAutoDefault(False)
+        self.add_button.setCursor(Qt.CursorShape.PointingHandCursor)
+        set_icon(self.add_button, "plus", "accent")
+        self.add_button.clicked.connect(lambda: self.added.emit(len(self.rows)))
+        self.examples = _Examples()
+        self._layout.addWidget(self.add_button, 0, Qt.AlignmentFlag.AlignLeft)
+        self._layout.addWidget(self.examples)
+        self._layout.addStretch()
+        self.setWidget(host)
+        theme_signal().changed.connect(self._restyle)
+
+    @Slot()
+    def _restyle(self) -> None:
+        for row in self.rows:
+            row.restyle()
+
+    def set_graph(self, graph: Graph, read: GraphRead) -> None:
+        while len(self.rows) > len(graph.lines):
+            row = self.rows.pop()
+            self._layout.removeWidget(row)
+            row.hide()
+            row.deleteLater()
+        while len(self.rows) < len(graph.lines):
+            self._add_row()
+        for row, line, said in zip(self.rows, graph.lines, read.lines, strict=True):
+            value = ""
+            if said.kind is LineKind.VALUE and said.name in read.values:
+                value = f" = {number_text(round(read.values[said.name], 4))}"
+            row.show_line(line, said, value)
+        blank = graph.is_blank()
+        if self.rows:
+            self.rows[0].field.setPlaceholderText(PLACEHOLDER if blank else "")
+        self.examples.setVisible(blank)
+        self.add_button.setEnabled(len(graph.lines) < MAX_LINES)
+
+    def _add_row(self) -> None:
+        row = LineRow()
+        index = len(self.rows)
+        self.rows.append(row)
+        self._layout.insertWidget(index, row)
+        field = row.field
+        field.setAccessibleName(f"Line {index + 1}")
+        row.edited.connect(lambda text: self.text_changed.emit(index, text))
+        row.look_requested.connect(lambda: self.look_requested.emit(index))
+        row.remove_requested.connect(lambda: self.removed.emit(index))
+        row.value_moved.connect(lambda value: self.value_changed.emit(index, value))
+        row.ends_changed.connect(lambda low, high: self.ends_changed.emit(index, low, high))
+        row.step_ended.connect(self.step_ended)
+        field.enter_pressed.connect(lambda: self.added.emit(index + 1))
+        field.remove_requested.connect(lambda: self.removed.emit(index))
+        field.step_requested.connect(lambda step: self.focus_line(index + step))
+        field.undo_requested.connect(self.undo_requested)
+        field.redo_requested.connect(self.redo_requested)
+        field.focused.connect(lambda: self.line_focused.emit(index))
+        row.show()  # now, not at Qt's next turn: the cursor may go into it at once
+
+    def show_focus(self) -> None:
+        for row in self.rows:
+            row.show_focus()
+
+    def line_in_use(self) -> int | None:
+        """The line the focus is anywhere in: its text, its slider, its buttons."""
+        return next((i for i, row in enumerate(self.rows) if row.in_use()), None)
+
+    def current_line(self) -> int | None:
+        """The line whose text has the focus."""
+        return next((i for i, row in enumerate(self.rows) if row.field.hasFocus()), None)
+
+    def focus_line(self, index: int, *, end: bool = False) -> None:
+        """Put the cursor in line ``index``, or the nearest one there is."""
+        if not self.rows:
+            return
+        row = self.rows[min(max(index, 0), len(self.rows) - 1)]
+        row.field.setFocus(Qt.FocusReason.OtherFocusReason)
+        if end:
+            row.field.end(False)
+        self.show_row(row)
+
+    def show_row(self, row: LineRow) -> None:
+        host = self.widget()
+        if host is not None:
+            host.adjustSize()
+        self.ensureWidgetVisible(row, 0, 60)
+
+
+class _Examples(QWidget):
+    """What else a line can say, while there is nothing yet."""
+
+    def __init__(self, parent: QWidget | None = None) -> None:
+        super().__init__(parent)
+        self.setObjectName("graphClear")
+        layout = QGridLayout(self)
+        layout.setContentsMargins(16, 12, 8, 0)
+        layout.setHorizontalSpacing(16)
+        layout.setVerticalSpacing(9)
+        title = QLabel("You can also type")
+        title.setObjectName("graphExamplesTitle")
+        layout.addWidget(title, 0, 0, 1, 2)
+        for row, (what, text) in enumerate(EXAMPLES, start=1):
+            name, code = QLabel(what), QLabel(text)
+            font = code.font()
+            font.setFamilies(code_families())
+            code.setFont(font)
+            code.setObjectName("graphExample")
+            layout.addWidget(name, row, 0)
+            layout.addWidget(code, row, 1)
+        layout.setColumnStretch(1, 1)
+        for label in self.findChildren(QLabel):
+            if not label.objectName():
+                label.setProperty("role", "muted")

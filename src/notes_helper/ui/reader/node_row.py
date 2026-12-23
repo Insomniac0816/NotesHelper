@@ -218,6 +218,10 @@ class RowHost(Protocol):
         """Edit mode: double-click, Enter or F2 on an equation row (task 7.24): open the
         equation editor on its source."""
 
+    def open_graph(self, row: NodeRow) -> None:
+        """Edit mode: double-click or Enter on a graph (task 8.10): open the graph
+        sketcher on it."""
+
 
 PEEK_TIP = "Hold to see the answer"
 
@@ -243,6 +247,7 @@ def _drawn_same(node: Node, old: Node) -> bool:
         and node.marks == old.marks
         and node.source_page == old.source_page
         and node.image_path == old.image_path
+        and node.graph == old.graph
     )
 
 

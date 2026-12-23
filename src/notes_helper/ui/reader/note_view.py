@@ -150,9 +150,13 @@ from notes_helper.core.study import (
     note_blanks,
 )
 from notes_helper.core.toolbar import (
+    EDIT_CAPTION_LABEL,
     EDIT_EQUATION_LABEL,
+    EDIT_GRAPH_LABEL,
     EQUATION_LABEL,
+    GRAPH_LABEL,
     HIDE_LABEL,
+    SAVE_GRAPH_LABEL,
     SHOW_LABEL,
     TYPE_EQUATION_LABEL,
     DropLevel,
@@ -163,6 +167,7 @@ from notes_helper.ui.editor.cell_editor import CellEditor, CellHost
 from notes_helper.ui.editor.equation_editor import EquationEditor
 from notes_helper.ui.editor.inline_editor import InlineEditor
 from notes_helper.ui.reader.blank_editor import BlankEditor
+from notes_helper.ui.reader.graph_row import GraphRow
 from notes_helper.ui.reader.node_row import (
     GUTTER,
     INDENT_STEP,
@@ -455,6 +460,11 @@ class NoteView(QScrollArea):
     study_changed = Signal()  # study mode: a blank was answered or revealed (task 6.17)
     # The eye toggle in a row menu (task 6.17): line ids, or None for the text being typed.
     hide_requested = Signal(object)
+    # Graphs in edit mode (task 8.10), asked by a row or its menu: change graph ``id``, put
+    # a new one after row ``id``, or keep a copy of graph ``id`` in Saved graphs.
+    graph_requested = Signal(int)
+    new_graph_requested = Signal(int)
+    graph_save_requested = Signal(int)
 
     def __init__(self, parent: QWidget | None = None) -> None:
         super().__init__(parent)
@@ -691,6 +701,19 @@ class NoteView(QScrollArea):
             )
         if item.node.type is NodeType.TABLE:
             return TableRow(
+                item,
+                self,
+                indent=indent,
+                text_size=self._text_size,
+                font_family=self._font_family,
+                show_page=self._show_pages,
+                editing=self._editing,
+                handles=self._handles,
+                tags=self._tags,
+                leading=self._leading,
+            )
+        if item.node.graph is not None:
+            return GraphRow(
                 item,
                 self,
                 indent=indent,
@@ -1032,6 +1055,8 @@ class NoteView(QScrollArea):
                 auto.triggered.connect(lambda: self.pill_requested.emit(ids, None))
         if self._editing and isinstance(row, TableRow):
             self._table_actions(menu, row)
+        if self._editing and isinstance(row, GraphRow):
+            self._graph_actions(menu, row)
         if self._editing:
             self._equation_actions(menu, row)
         if self._editing and not isinstance(row, (TableRow, ImageRow)):
@@ -1060,6 +1085,37 @@ class NoteView(QScrollArea):
         if not isinstance(row, EquationRow) and not host.is_equation_picture(row.node_id):
             set_icon(add, "equation", "text")
         add.triggered.connect(lambda: self.new_equation(row.node_id))
+        graph = menu.addAction(GRAPH_LABEL)
+        graph.setObjectName("insertGraph")
+        if not isinstance(row, GraphRow):
+            set_icon(graph, "graph", "text")
+        graph.triggered.connect(lambda: self.new_graph_requested.emit(row.node_id))
+
+    def _graph_actions(self, menu: QMenu, row: GraphRow) -> None:
+        """Edit mode, on a graph (task 8.10): change it, its caption, or keep a copy."""
+        node_id = row.node_id
+        menu.addSeparator()
+        change = menu.addAction(f"{EDIT_GRAPH_LABEL}\tEnter")
+        change.setObjectName("editGraph")
+        set_icon(change, "graph", "text")
+        change.triggered.connect(lambda: self.graph_requested.emit(node_id))
+        caption = menu.addAction(f"{EDIT_CAPTION_LABEL}\tF2")
+        caption.setObjectName("editCaption")
+        set_icon(caption, "rename", "text")
+        caption.triggered.connect(lambda: self.edit_row(row, None))
+        keep = menu.addAction(SAVE_GRAPH_LABEL)
+        keep.setObjectName("saveGraph")
+        set_icon(keep, "save", "text")
+        keep.triggered.connect(lambda: self.graph_save_requested.emit(node_id))
+
+    def open_graph(self, row: NodeRow) -> None:
+        """RowHost: Enter or a double-click on a graph: it alone is selected, and the
+        reader opens the graph sketcher on it."""
+        if isinstance(row, GraphRow) and self._editing:
+            self._select_only(row)
+            self._release_editor()
+            self.focus_row(row)
+            self.graph_requested.emit(row.node_id)
 
     def _exec_row_menu(self, row: NodeRow, at: QPoint) -> None:
         """Show the row's menu at ``at`` until it closes, then delete it: one is made for
@@ -1564,9 +1620,11 @@ class NoteView(QScrollArea):
     def edit_row(self, row: NodeRow, point: QPointF | None) -> None:
         """RowHost: edit the row's text, the cursor at ``point`` or the end. A plain
         click or Enter selects that row alone. A click on an equation only focuses it:
-        its source opens on a double-click (``open_equation``)."""
+        its source opens on a double-click (``open_equation``). So does a click on a
+        graph's drawing (``open_graph``); its caption is edited like any text."""
         self._select_only(row)
-        if isinstance(row, EquationRow):
+        on_graph = isinstance(row, GraphRow) and point is not None and row.on_drawing(point)
+        if isinstance(row, EquationRow) or on_graph:
             self._release_editor()
             self.focus_row(row)
             return
@@ -3096,6 +3154,8 @@ def _fits(row: NodeRow, slot: _Slot) -> bool:
     if node.type is NodeType.EQUATION:
         return isinstance(row, EquationRow)
     if node.type is NodeType.IMAGE:
+        if node.graph is not None or isinstance(row, GraphRow):  # drawn from its source
+            return node.graph is not None and isinstance(row, GraphRow)
         return isinstance(row, ImageRow) and row.item.node.image_path == node.image_path
     return type(row) is NodeRow
 

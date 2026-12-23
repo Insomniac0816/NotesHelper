@@ -22,12 +22,14 @@ from notes_helper.core.marks import Marks, from_json, to_json
 from notes_helper.core.model import (
     CENTRE,
     CoverImage,
+    GraphPlane,
     Node,
     NodeType,
     Note,
     Notebook,
     NotebookSummary,
     NoteDraft,
+    SavedGraph,
     Style,
     Tag,
     TreeNode,
@@ -49,8 +51,11 @@ _VERSION_COLUMNS: Final = (
     " restored_from_at, restored_from_name"  # NoteVersion
 )
 _NODE_COLUMNS: Final = (
-    "id, note_id, parent_id, position, type, content, style, source_page, image_path, marks"
+    "id, note_id, parent_id, position, type, content, style, source_page, image_path, marks, graph"
 )
+
+
+_SAVED_GRAPH_COLUMNS: Final = "id, name, graph, created_at, updated_at"  # SavedGraph
 
 
 class _Unset(Enum):
@@ -70,7 +75,8 @@ class DuplicateTagError(ValueError):
 
 
 def _node(row: tuple[Any, ...]) -> Node:
-    id_, note_id, parent_id, position, type_, content, style, source_page, image_path, marks = row
+    id_, note_id, parent_id, position, type_, content, style, source_page, *rest = row
+    image_path, marks, graph = rest
     return Node(
         id=id_,
         note_id=note_id,
@@ -82,11 +88,12 @@ def _node(row: tuple[Any, ...]) -> Node:
         source_page=source_page,
         image_path=image_path,
         marks=from_json(marks),
+        graph=graph,
     )
 
 
 def _node_to_dict(node: Node) -> dict[str, object]:
-    return {
+    data: dict[str, object] = {
         "id": node.id,
         "parent_id": node.parent_id,
         "position": node.position,
@@ -97,6 +104,9 @@ def _node_to_dict(node: Node) -> dict[str, object]:
         "image_path": node.image_path,
         "marks": to_json(node.marks),
     }
+    if node.graph is not None:  # not in the others: versions before 8.10 have no such key
+        data["graph"] = node.graph
+    return data
 
 
 def _node_from_dict(note_id: int, data: dict[str, Any]) -> Node:
@@ -111,6 +121,7 @@ def _node_from_dict(note_id: int, data: dict[str, Any]) -> Node:
         source_page=None if data["source_page"] is None else int(data["source_page"]),
         image_path=None if data["image_path"] is None else str(data["image_path"]),
         marks=from_json(data.get("marks")),  # none in drafts and versions before 6.4
+        graph=None if data.get("graph") is None else str(data["graph"]),
     )
 
 
@@ -455,11 +466,13 @@ class Repository:
         source_page: int | None = None,
         image_path: str | None = None,
         marks: Marks = (),
+        graph: str | None = None,
     ) -> Node:
         """Insert one node. Without ``position`` it goes after its last sibling.
 
-        For an image, ``content`` is its caption and ``image_path`` its file; only
-        the caption is searchable. Other types cannot have an ``image_path``.
+        For an image, ``content`` is its caption and ``image_path`` its file, or
+        ``graph`` the source of a graph; only the caption is searchable. Other types
+        cannot have either.
 
         An explicit ``position`` is stored as given: shifting siblings is a tree
         operation, not storage.
@@ -474,7 +487,7 @@ class Repository:
                 position = int(row[0])
             cur = self._conn.execute(
                 "INSERT INTO nodes(note_id, parent_id, position, type, content, style,"
-                " source_page, image_path, marks) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                " source_page, image_path, marks, graph) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
                 (
                     note_id,
                     parent_id,
@@ -485,6 +498,7 @@ class Repository:
                     source_page,
                     image_path,
                     to_json(marks),
+                    graph,
                 ),
             )
             return self._require_node(_lastrowid(cur))
@@ -507,23 +521,22 @@ class Repository:
         source_page: int | _Unset | None = UNSET,
         image_path: str | _Unset | None = UNSET,
         marks: Marks | _Unset = UNSET,
+        graph: str | _Unset | None = UNSET,
     ) -> Node:
         """Change the given fields of one node. Its children stay attached to it.
 
-        Changing ``type`` away from image clears ``image_path`` unless the call sets
-        it too; setting a path on a non-image node raises ``sqlite3.IntegrityError``.
+        Changing ``type`` away from image clears ``image_path`` and ``graph`` unless the
+        call sets them too; setting either on a non-image node raises
+        ``sqlite3.IntegrityError``.
         Raises ``TreeCycleError`` if ``parent_id`` is the node or one of its
         descendants.
         """
         with self.transaction():
             if not isinstance(parent_id, _Unset) and parent_id is not None:
                 self._check_no_cycle(node_id, parent_id)
-            if (
-                not isinstance(type, _Unset)
-                and type != NodeType.IMAGE
-                and isinstance(image_path, _Unset)
-            ):
-                image_path = None
+            if not isinstance(type, _Unset) and type != NodeType.IMAGE:
+                image_path = None if isinstance(image_path, _Unset) else image_path
+                graph = None if isinstance(graph, _Unset) else graph
             fields: dict[str, object] = {
                 "parent_id": parent_id,
                 "position": position,
@@ -533,6 +546,7 @@ class Repository:
                 "source_page": source_page,
                 "image_path": image_path,
                 "marks": marks if isinstance(marks, _Unset) else to_json(marks),
+                "graph": graph,
             }
             self._update("nodes", node_id, fields, touch=False)
             return self._require_node(node_id)
@@ -594,7 +608,8 @@ class Repository:
                     raise ValueError(f"node {node.id} is not one of note {note_id}'s nodes")
                 cur = self._conn.execute(
                     "INSERT INTO nodes(note_id, parent_id, position, type, content, style,"
-                    " source_page, image_path, marks) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                    " source_page, image_path, marks, graph)"
+                    " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
                     (
                         note_id,
                         real(node.parent_id),
@@ -605,6 +620,7 @@ class Repository:
                         node.source_page,
                         node.image_path,
                         to_json(node.marks),
+                        node.graph,
                     ),
                 )
                 ids[node.id] = _lastrowid(cur)
@@ -619,7 +635,8 @@ class Repository:
                     continue
                 self._conn.execute(
                     "UPDATE nodes SET parent_id = ?, position = ?, type = ?, content = ?,"
-                    " style = ?, source_page = ?, image_path = ?, marks = ? WHERE id = ?",
+                    " style = ?, source_page = ?, image_path = ?, marks = ?, graph = ?"
+                    " WHERE id = ?",
                     (
                         after.parent_id,
                         after.position,
@@ -629,6 +646,7 @@ class Repository:
                         after.source_page,
                         after.image_path,
                         to_json(after.marks),
+                        after.graph,
                         after.id,
                     ),
                 )
@@ -813,6 +831,82 @@ class Repository:
     def delete_draft(self, note_id: int) -> None:
         """Forget the note's draft, if it has one."""
         self._conn.execute("DELETE FROM note_drafts WHERE note_id = ?", (note_id,))
+
+    # The graph sketcher (task 8.10): saved graphs, for the whole app, and the Workshop's plane
+
+    def add_saved_graph(self, name: str, graph: str) -> SavedGraph:
+        cur = self._conn.execute(
+            "INSERT INTO saved_graphs(name, graph) VALUES (?, ?)", (name, graph)
+        )
+        return self._require_saved_graph(_lastrowid(cur))
+
+    def restore_saved_graph(self, saved: SavedGraph) -> SavedGraph:
+        """Put a deleted one back as it was, its times and (if free) its id included."""
+        with self.transaction():
+            free = self.get_saved_graph(saved.id) is None
+            cur = self._conn.execute(
+                "INSERT INTO saved_graphs(id, name, graph, created_at, updated_at)"
+                " VALUES (?, ?, ?, ?, ?)",
+                (
+                    saved.id if free else None,
+                    saved.name,
+                    saved.graph,
+                    saved.created_at,
+                    saved.updated_at,
+                ),
+            )
+            return self._require_saved_graph(_lastrowid(cur))
+
+    def get_saved_graph(self, graph_id: int) -> SavedGraph | None:
+        row = self._conn.execute(
+            f"SELECT {_SAVED_GRAPH_COLUMNS} FROM saved_graphs WHERE id = ?", (graph_id,)
+        ).fetchone()
+        return None if row is None else SavedGraph(*row)
+
+    def list_saved_graphs(self) -> list[SavedGraph]:
+        """The last changed first."""
+        rows = self._conn.execute(
+            f"SELECT {_SAVED_GRAPH_COLUMNS} FROM saved_graphs ORDER BY updated_at DESC, id DESC"
+        )
+        return [SavedGraph(*row) for row in rows]
+
+    def update_saved_graph(self, graph_id: int, graph: str) -> SavedGraph:
+        self._require_saved_graph(graph_id)
+        self._conn.execute(
+            f"UPDATE saved_graphs SET graph = ?, updated_at = {_NOW} WHERE id = ?",
+            (graph, graph_id),
+        )
+        return self._require_saved_graph(graph_id)
+
+    def rename_saved_graph(self, graph_id: int, name: str) -> SavedGraph:
+        """A new name; its place in the list, by when the graph changed, stays."""
+        self._require_saved_graph(graph_id)
+        self._conn.execute("UPDATE saved_graphs SET name = ? WHERE id = ?", (name, graph_id))
+        return self._require_saved_graph(graph_id)
+
+    def delete_saved_graph(self, graph_id: int) -> None:
+        self._delete("saved_graphs", graph_id)
+
+    def _require_saved_graph(self, graph_id: int) -> SavedGraph:
+        saved = self.get_saved_graph(graph_id)
+        if saved is None:
+            raise NotFoundError(f"no saved graph {graph_id}")
+        return saved
+
+    def graph_plane(self) -> GraphPlane | None:
+        """The Workshop's plane as it was left, or None before it was ever used."""
+        row = self._conn.execute(
+            "SELECT graph, saved_id, latex FROM graph_plane WHERE id = 1"
+        ).fetchone()
+        return None if row is None else GraphPlane(*row)
+
+    def set_graph_plane(self, plane: GraphPlane) -> None:
+        self._conn.execute(
+            "INSERT INTO graph_plane(id, graph, saved_id, latex) VALUES (1, ?, ?, ?)"
+            " ON CONFLICT(id) DO UPDATE SET graph = excluded.graph,"
+            " saved_id = excluded.saved_id, latex = excluded.latex",
+            (plane.graph, plane.saved_id, plane.latex),
+        )
 
     def image_paths(self) -> set[str]:
         """Every picture path a node, an autosaved draft or a version refers to (task
