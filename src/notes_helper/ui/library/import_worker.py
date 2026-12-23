@@ -1,8 +1,9 @@
 """Run the steps of a PDF import off the UI thread and report them with signals.
 
 Reading the PDF (``read_pdf``) and saving the reviewed draft (``save_draft``) are each one
-``Task``. ``WorkerRunner`` runs one task at a time on its own thread. Backups (task 5.4) run
-on it too, with their own errors (``Errors``).
+``Task``; with no review, ``import_task`` does both in one. ``WorkerRunner`` runs one task
+at a time on its own thread. Backups (task 5.4) run on it too, with their own errors
+(``Errors``).
 """
 
 from __future__ import annotations
@@ -131,6 +132,30 @@ def save_task(
             )
         finally:
             conn.close()
+
+    return run
+
+
+def import_task(
+    pdf_path: Path,
+    notebook: int | str,
+    db_path: Path,
+    library_dir: Path,
+    read_fn: ReadFunction = read_pdf,
+    save_fn: SaveFunction = save_draft,
+    keep: Collection[str] = (),
+) -> Task:
+    """Read ``pdf_path`` and save it into ``notebook`` with no review between. Whether it
+    is saved or not, no draft is left behind."""
+    read = read_task(pdf_path, library_dir, read_fn, keep)
+
+    def run(progress: ImportProgress, is_cancelled: Callable[[], bool]) -> object:
+        draft = read(progress, is_cancelled)
+        assert isinstance(draft, ImportDraft)
+        try:
+            return save_task(draft, notebook, db_path, library_dir, save_fn)(progress, is_cancelled)
+        finally:
+            draft.discard()
 
     return run
 

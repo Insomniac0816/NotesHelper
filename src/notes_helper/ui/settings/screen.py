@@ -226,6 +226,12 @@ WATERMARK_TEXT: Final = "Marks and credit lines repeated on every page."
 HEADERS_TEXT: Final = "Lines repeated at the top or bottom of each page."
 PAGE_NUMBERS_TEXT: Final = "The number printed on each page."
 CONTENTS_TEXT: Final = "Contents, Outline or Agenda pages."
+REVIEW_TEXT: Final = "Check each import, and restore what was left out, before it becomes a note."
+CLEANUP_NOTE: Final = (
+    "The new note says how many items were left out. Crop anything you miss from its original "
+    "PDF, or turn on Review before saving to restore items yourself. A type that is off stays "
+    "in the note."
+)
 NO_FOLDER_TEXT: Final = "None chosen"
 FOLDER_MISSING_TEXT: Final = "Folder missing — using the last folder used"
 CHOOSE_EXPORT_TITLE: Final = "Choose the export folder"
@@ -1966,13 +1972,13 @@ class SettingsScreen(QWidget):
             (store.REMOVE_CONTENTS, "list", "Remove the table of contents", CONTENTS_TEXT),
         ):
             self._row(cleanup, icon_name, title, description, self._toggle(setting, title))
-        note = QLabel(
-            "Removed items are still listed on the review screen, where you can restore them. "
-            "A type that is off stays in the note."
-        )
+        note = QLabel(CLEANUP_NOTE)
         note.setObjectName("sectionNote")
         note.setWordWrap(True)
         layout.addWidget(note)
+        review = self._section(layout, "Review")
+        title = "Review before saving"
+        self._row(review, "eye", title, REVIEW_TEXT, self._toggle(store.REVIEW_IMPORTS, title))
         destination = self._section(layout, "Destination")
         self.notebook_combo = QComboBox()
         self.notebook_combo.setObjectName("settingCombo")

@@ -46,6 +46,7 @@ from notes_helper.ui.library.review_screen import (
     ReviewScreen,
 )
 from notes_helper.ui.main_window import MainWindow
+from notes_helper.ui.settings.store import REVIEW_IMPORTS
 from notes_helper.ui.theme import DARK
 
 WAIT_MS = 30_000
@@ -368,6 +369,8 @@ def _open_review(qtbot: QtBot, window: MainWindow, pdf: Path) -> ReviewScreen:
 def window(qtbot: QtBot, library: Library) -> Iterator[MainWindow]:
     screen = ImportScreen(library.repo, library.db_path, library.folder)
     win = MainWindow(screen)
+    assert screen.prefs is not None
+    screen.prefs.set(REVIEW_IMPORTS, True)
     qtbot.addWidget(win)
     win.show()
     yield win

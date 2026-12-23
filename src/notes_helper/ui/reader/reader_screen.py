@@ -220,7 +220,7 @@ from notes_helper.ui.graph.popup import GraphPopup
 from notes_helper.ui.graph.saved import SaveGraphPopup, suggested_name
 from notes_helper.ui.help.editing_guide import EditingGuidePanel
 from notes_helper.ui.help.practice_banner import PracticeBanner
-from notes_helper.ui.help.tips import EDIT_TIP, offer_tip
+from notes_helper.ui.help.tips import EDIT_TIP, LeftOutBanner, offer_tip
 from notes_helper.ui.icon_motion import animate_icons
 from notes_helper.ui.note_font import resolve_family
 from notes_helper.ui.overlay import ConfirmPopup, MessagePopup, popup_open, show_popup
@@ -890,6 +890,13 @@ class ReaderScreen(QWidget):
         banner_row.setContentsMargins(PAGE_BAR_MARGIN, 0, 18, 0)
         banner_row.addWidget(self.practice_banner)
         inner.addLayout(banner_row)
+        # An import saved with no review says here what it left out: under the edit bar,
+        # whose one-time tip so stays next to the "?" it points to.
+        self.left_out_banner = LeftOutBanner()
+        left_out_row = QHBoxLayout()
+        left_out_row.setContentsMargins(PAGE_BAR_MARGIN, 0, 18, 0)
+        left_out_row.addWidget(self.left_out_banner)
+        inner.addLayout(left_out_row)
         crumb_row = QHBoxLayout()
         crumb_row.setContentsMargins(PAGE_BAR_MARGIN, 0, 18, 0)
         crumb_row.addWidget(self.hoist_bar)
@@ -1176,6 +1183,13 @@ class ReaderScreen(QWidget):
         if key == store.DRAG_HANDLES.key and self._editor is not None:
             self.note_view.set_editing(True, handles=self._prefs.get(store.DRAG_HANDLES))
 
+    def show_left_out(self, count: int) -> None:
+        """Say above the open note, just imported with no review, how many items the
+        import left out (none: nothing to say). It goes when dismissed, or when another
+        note opens."""
+        if self._note is not None and count > 0:
+            self.left_out_banner.show_count(count)
+
     def set_practice_banner(self, shown: bool) -> None:
         """Show the practice-notebook banner (in Getting started), or hide it. The notice
         of a copy stays only while the same guide is shown: made again, it starts clean."""
@@ -1347,6 +1361,7 @@ class ReaderScreen(QWidget):
         self._pdf_pages.close()
         self._note = None
         self._shown_id = None
+        self.left_out_banner.hide()
         self._new_note_id = None
         self._viewing = None
         self._notebook_id = None
@@ -1368,6 +1383,7 @@ class ReaderScreen(QWidget):
     def _show_empty(self) -> None:
         self._forest = []
         self._shown_id = None
+        self.left_out_banner.hide()
         self._viewing = None
         self.note_view.preset_hoist(None)
         self.hoist_bar.set_path("", [])
@@ -1434,6 +1450,8 @@ class ReaderScreen(QWidget):
         # Reading the same note again (after Save) keeps the current match where it was.
         again = self._shown_id == note.id
         follow = self._current_match() if again else None
+        if not again:
+            self.left_out_banner.hide()  # it was about the note before
         self._viewing = None
         self._shown_id = note.id
         self._note = note

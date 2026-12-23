@@ -35,6 +35,7 @@ from notes_helper.ui.library.import_screen import (
 from notes_helper.ui.library.review_screen import SKIP_TEXT, ReviewScreen
 from notes_helper.ui.main_window import MainWindow
 from notes_helper.ui.reader.drop_zone import PdfDropZone
+from notes_helper.ui.settings.store import REVIEW_IMPORTS
 from pdf_builder import PageSpec, build_pdf
 
 WAIT_MS = 30_000
@@ -74,6 +75,8 @@ def lecture(folder: Path, number: int) -> Path:
 def make_window(qtbot: QtBot, library: Library, read_fn: Callable[..., ImportDraft]) -> MainWindow:
     screen = ImportScreen(library.repo, library.db_path, library.folder, read_fn=read_fn)
     window = MainWindow(screen)
+    assert screen.prefs is not None
+    screen.prefs.set(REVIEW_IMPORTS, True)  # each file reviewed in turn
     qtbot.addWidget(window)
     window.show()
     return window

@@ -405,7 +405,7 @@ def guide_notes(keys: Callable[[str], str], caps: Callable[[str], str]) -> list[
                     _line("In an empty notebook, drop it on the box, or choose a file."),
                     _line(
                         "Drop or choose several PDFs at once: each becomes its own note, "
-                        "in order of their names, and you review them one after another."
+                        "in order of their names, and a summary says how it went."
                     ),
                     _line("The PDF is read in the background; you can cancel at any time."),
                 ),
@@ -424,7 +424,7 @@ def guide_notes(keys: Callable[[str], str], caps: Callable[[str], str]) -> list[
                     ),
                     _line(
                         "Watermarks, headers, footers, page numbers and the table of "
-                        "contents are left out, but kept so you can restore them."
+                        "contents are left out. The new note says how many items that was."
                     ),
                     _line("The original PDF is kept with the note. Each row remembers its page."),
                 ),
@@ -438,8 +438,8 @@ def guide_notes(keys: Callable[[str], str], caps: Callable[[str], str]) -> list[
                         "So expect to edit on your own, treat it as studying the note as you go."
                     ),
                     _line(
-                        "Fix the tree in edit mode (see Edit mode and Move under), and "
-                        "restore anything wrongly left out on the review screen."
+                        "Fix the tree in edit mode (see Edit mode and Move under), and crop "
+                        "anything wrongly left out from the original PDF."
                     ),
                 ),
                 _block(
@@ -451,23 +451,39 @@ def guide_notes(keys: Callable[[str], str], caps: Callable[[str], str]) -> list[
             "Review and restore",
             (
                 _block(
-                    "Before a note is saved, the review screen shows three things side by "
-                    "side: the tree, the original page and what was left out."
+                    "An import is saved at once, and a message above the new note says how many "
+                    "items were left out."
                 ),
                 _heading(
-                    "Left out is not deleted",
+                    "Bring something back",
+                    _line(
+                        "The original PDF is kept whole. Show it beside the note, press "
+                        f"{k('pdf_crop')} and draw a box around what is missing."
+                    ),
+                    _line("Insert it as text or as a picture."),
+                ),
+                _heading(
+                    "Review before saving",
+                    _line(
+                        "To check each import first, turn on Review before saving in "
+                        "Settings > Import."
+                    ),
+                    _line(
+                        "The review screen then shows three things side by side: the tree, the "
+                        "original page and what was left out."
+                    ),
                     _line("Every item the import left out is listed, with its page."),
                     _line("Click one to see it on the page."),
                     _line("Restore brings it back into the note. Remove takes it out again."),
                 ),
                 _heading(
-                    "Saving",
+                    "Saving a review",
                     _line(f"Save note ({k('save')}) puts the note in its notebook."),
                     _line("Back leaves without saving anything."),
                 ),
                 _block(
-                    "Note that currently, left-out items can't be restored after importing. "
-                    "This feature is in plan, and will be covered in the guide once it is in.",
+                    "The review screen does not open again after the note is saved: from then "
+                    "on, crop what is missing from the original PDF.",
                 ),
             ),
         ),

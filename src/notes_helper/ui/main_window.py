@@ -188,6 +188,8 @@ class MainWindow(QMainWindow):
         self.setAcceptDrops(import_screen is not None)
         if import_screen is not None and import_screen.prefs is None:
             import_screen.set_prefs(self._prefs)
+        if import_screen is not None:
+            import_screen.save_fn = save_fn
 
         if notebooks_screen is not None:
             self._build_library(notebooks_screen)
@@ -196,6 +198,7 @@ class MainWindow(QMainWindow):
         if import_screen is not None:
             self._stack.addWidget(import_screen)
             import_screen.drafted.connect(self._open_review)
+            import_screen.batch_finished.connect(self._on_batch_finished)
             if notebooks_screen is not None:
                 import_screen.set_back_visible(True)
                 import_screen.back_requested.connect(self._leave_import)
@@ -866,23 +869,48 @@ class MainWindow(QMainWindow):
 
     @Slot(object)
     def _on_imported(self, outcome: ImportOutcome) -> None:
-        """A review was saved: open its note (task 8.24). In a batch the reader only has it
-        ready behind the next review or the summary, for the import screen's Back."""
-        if self._notebooks is not None:
-            self._notebooks.reload()
+        """An import was saved: open its note (task 8.24), with what was left out above it
+        if there was no review. In a batch the reader only has it ready behind the next
+        review or the summary, for the import screen's Back. A batch with no review leaves
+        the screens alone until it ends: the student may be using them meanwhile."""
         page, screen, note = self._reader, self._import_screen, outcome.note
+        batch_running = screen is not None and screen.is_saving_batch()
+        if self._notebooks is not None and not batch_running:
+            self._notebooks.reload()
         if page is None or screen is None:
             return
         # A deleted note's id can be used again: the new note takes over none of its places.
         if page.note_id == note.id:
             page.close_notebook()
         page.state.forget_note(note.id)
+        if batch_running:
+            return
         if screen.is_reviewing_batch():
             page.show_notebook(note.notebook_id, note.id)
             self._return_to = page
         else:
             screen.clear_status()  # the note says it: nothing old to read at the next import
             self.open_notebook(note.notebook_id, note.id)
+            if not screen.reviews_first:
+                page.show_left_out(outcome.removed)
+
+    @Slot()
+    def _on_batch_finished(self) -> None:
+        """Several PDFs were imported with no review: show the summary, wherever the
+        student is, as it says what was left out and which files failed."""
+        if self._notebooks is not None:
+            self._notebooks.reload()
+        screen = self._import_screen
+        if screen is None:
+            return
+        if self._stack.currentWidget() is not screen:
+            self._stack.setCurrentWidget(screen)
+            if self._rail is not None:
+                self._rail.set_current(NOTEBOOKS)
+        button = screen.open_button
+        (button if not button.isHidden() else screen.choose_button).setFocus(
+            Qt.FocusReason.OtherFocusReason
+        )
 
     # Help (task 5.3)
 

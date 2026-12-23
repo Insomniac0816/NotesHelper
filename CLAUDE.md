@@ -56,7 +56,9 @@ Node: `id, note_id, parent_id, position, type, content, style, source_page, imag
 - Remove a table of contents (including "Outline" or "Agenda" slides): the app has search and
   keeps the original PDF. Detect it by a title such as "Contents" plus lines that end in page
   numbers or repeat later headings. Flag it as one restorable item per page.
-- Never discard silently: flag removed items so the student can restore them.
+- Never discard silently: flag removed items so the student can restore them on the review
+  screen. That screen is off by default ("Review before saving", Settings > Import): the new note
+  then says how many items were left out, and the crop tool brings them back from the original PDF.
 - Keep the original PDF, and `source_page` on every node.
 - A PDF with no text layer gets a clear "scanned PDF not supported yet" message.
 - Text covered by an image drawn on top of it, or invisible text, is not what the student

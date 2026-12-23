@@ -1429,12 +1429,12 @@ QLabel#practiceTitle {
 QLabel#practiceText {
     font-size: 13px;
 }
-QFrame#tipBanner {
+QFrame#tipBanner, QFrame#leftOutBanner {
     background-color: $accent_soft;
     border: 1px solid $border;
     border-radius: 12px;
 }
-QFrame#tipBanner QLabel {
+QFrame#tipBanner QLabel, QFrame#leftOutBanner QLabel {
     background-color: transparent;
     color: $text;
     font-size: 13px;

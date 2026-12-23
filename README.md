@@ -17,8 +17,9 @@ Everything stays on your computer: no accounts, no internet, no telemetry.
   as its own note. Slides with the same title ("Memory",
   "Memory (cont.)") become one heading. Every row remembers the page it came from.
 - **Cleans up the PDF**: it leaves out watermarks, headers, footers, page numbers, the table of
-  contents, and hidden text. Nothing is thrown away silently: you review what was left out
-  and restore anything you want back.
+  contents, and hidden text. Nothing is thrown away silently: the new note says how many items
+  were left out, and you can crop anything back from the original PDF, or turn on a review
+  screen to restore items before the note is saved.
 - **Keeps the original PDF** with the note, so you can show it beside the note (Split), across
   the window (PDF only), or in your own PDF viewer.
 - **Reader** with a sidebar of notes, folding sections and search in the note.
@@ -114,14 +115,15 @@ Getting started**. Try anything in it; it starts again clean each time you open 
    choose **+ New Notebook** (Ctrl+N; ⌘N on a Mac) and give it a name.
 2. **Import a PDF.** Drop a lecture PDF anywhere on the window, or open the notebook and choose
    **+ > Import PDF...**. Pick the notebook and choose **Import**. Drop or pick several PDFs to
-   import them at once: you review each in turn, and each becomes its own note. A big PDF takes a moment;
+   import them at once: each becomes its own note. A big PDF takes a moment;
    you can cancel at any time. A scanned PDF (pictures of pages, with no text you can select)
    can't be imported yet.
-3. **Review it.** The review screen shows the new tree, the original page and the list of
-   what the import left out (watermarks, headers, page numbers, the contents page). Click an
-   item to see it on the page; **Restore** puts it back into the note. Choose **Save note**
-   (Ctrl+S) to add the note to the notebook and open it, or **Back** to leave without saving.
-   After several PDFs, a summary says what was imported: **Open notebook** opens the first note.
+3. **Check it.** The new note opens, and a message above it says how many items the import left
+   out (watermarks, headers, page numbers, the contents page). If something is missing, press
+   Ctrl+Shift+R and draw a box around it on the original PDF. After several PDFs, a summary says
+   what was imported: **Open notebook** opens the first note. To check each import before it is
+   saved, turn on **Settings > Import > Review before saving**: the review screen shows the new
+   tree, the original page and the list of what was left out, with **Restore** on each item.
 4. **Read and search.** The sidebar lists the notebook's notes. Fold sections with their arrows. Type
    in the search bar to highlight every match, then press Enter for the next match and
    Shift+Enter for the one before. A row's page tag shows its original page; Ctrl+\\ steps

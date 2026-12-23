@@ -21,7 +21,7 @@
   <rect x="404" y="150" width="640" height="200" rx="16" fill="#131618" stroke="#39414d" stroke-width="2" stroke-dasharray="10 8"/>
   <path d="M724 196v40m-16-16 16 16 16-16M700 252h48" stroke="#a8c7fa" stroke-width="3" fill="none"/>
   <text x="724" y="296" font-size="18" fill="#e8eaed" text-anchor="middle">Drop a lecture PDF here or <tspan fill="#a8c7fa" text-decoration="underline">choose a file</tspan></text>
-  <text x="724" y="324" font-size="14" fill="#bac1cb" text-anchor="middle">It is read, then you review what was left out before it is saved.</text>
+  <text x="724" y="324" font-size="14" fill="#bac1cb" text-anchor="middle">It opens here as a note, and the original PDF is kept with it.</text>
   <text x="1076" y="246" font-size="15" fill="#bac1cb">or</text>
   <rect x="1104" y="222" width="140" height="44" rx="22" fill="#a8c7fa"/>
   <text x="1174" y="250" font-size="16" font-weight="600" fill="#102642" text-anchor="middle">New note</text>

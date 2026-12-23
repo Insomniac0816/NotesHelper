@@ -1,12 +1,16 @@
 """Import screen: choose or drop PDFs, choose the notebook, watch the PDFs being read.
 
-Reading ends in a draft for the review screen (``drafted``); nothing is saved here.
+With "Review before saving" on, reading ends in a draft for the review screen
+(``drafted``), which saves it. With it off (the default), each PDF is read and saved in one
+go and there is no review: ``imported`` follows for each note, and ``batch_finished`` once
+several PDFs are done.
 
 Several PDFs (task 7.11) make a batch: one notebook for all of them, read one after another
 in natural order of their names ("Lecture 2" before "Lecture 10"), each draft then reviewed
 in turn ("File 2 of 5"). A file that cannot be read does not stop the others; it is listed
 with its reason when the batch ends, and "Open notebook" (task 8.24) opens the first note
-saved. Cancel while reading stops the batch and keeps nothing.
+saved. Cancel while reading stops the batch and keeps nothing. With no review each file is
+saved as soon as it is read, so Cancel keeps the notes already saved, and the summary says so.
 
 With ``AppSettings`` (task 5.2) the import follows the cleanup toggles (an item type that is
 off stays in the note, still listed for review) and ``choose_default_notebook()`` picks the
@@ -35,15 +39,17 @@ from PySide6.QtWidgets import (
 )
 
 from notes_helper.db import Repository
-from notes_helper.importer.pipeline import ImportDraft, ImportOutcome, read_pdf
+from notes_helper.importer.pipeline import ImportDraft, ImportOutcome, read_pdf, save_draft
 from notes_helper.ui.help.guide_notebook import guide_id
 from notes_helper.ui.library.import_worker import (
     PendingImport,
     ReadFunction,
+    SaveFunction,
     WorkerRunner,
+    import_task,
     read_task,
 )
-from notes_helper.ui.settings.store import AppSettings
+from notes_helper.ui.settings.store import REVIEW_IMPORTS, AppSettings
 from notes_helper.ui.themed import set_icon
 
 NEW_NOTEBOOK_LABEL: Final = "New notebook…"
@@ -52,6 +58,7 @@ NOT_A_PDF_MESSAGE: Final = "Only PDF files can be imported. Choose a file that e
 CANCELLED_MESSAGE: Final = "Import cancelled. Nothing was saved."
 NOT_SAVED_MESSAGE: Final = "The note was not saved. Import the PDF again to review it again."
 NOT_A_PDF_REASON: Final = "Not a PDF file."
+CROP_BACK_TEXT: Final = "If something is missing, crop it from a note's original PDF."
 NAMES_SHOWN: Final = 4  # files named on the file line before "and N more"
 # Share of the progress bar for each stage: reading pages takes nearly all of the time.
 _READ_END: Final = 80
@@ -114,9 +121,14 @@ def batch_summary(
     saved: Sequence[ImportOutcome],
     skipped: Sequence[str],
     failed: Sequence[tuple[str, str]],
+    *,
+    reviewed: bool = True,
+    cancelled: bool = False,
 ) -> str:
     """What a batch of ``total`` files came to: the notes saved, the files left without
-    saving at review, and each file that could not be imported with its reason."""
+    saving at review, and each file that could not be imported with its reason. Not
+    ``reviewed``: it also says how to get back what was left out. ``cancelled``: it was
+    stopped after these notes were saved."""
     files = "1 file" if total == 1 else f"{total} files"
     if saved:
         lines = [f"Imported {len(saved)} of {files} into {saved[-1].notebook_name}."]
@@ -124,6 +136,10 @@ def batch_summary(
         if removed:
             items = "1 item" if removed == 1 else f"{removed} items"
             lines[0] += f" Left out {items} such as page numbers, headers and watermarks."
+            if not reviewed:
+                lines[0] += f" {CROP_BACK_TEXT}"
+        if cancelled:
+            lines[0] = f"Import cancelled. {lines[0]}"
     else:
         lines = [f"None of the {files} was imported."]
     if skipped:
@@ -184,10 +200,16 @@ class ImportScreen(QWidget):
     last the status sums the batch up, with "Open notebook" under it if a note was saved
     (``open_requested``). A new notebook is made by the first note saved, and
     the rest go into it.
+
+    With "Review before saving" off, the same worker saves each PDF as it is read, and
+    ``imported`` comes with no ``drafted`` before it. A batch emits ``imported`` for each
+    note while the rest are still being read, then ``batch_finished``. Without
+    ``AppSettings`` every import is reviewed.
     """
 
     drafted = Signal(object)  # PendingImport, once the PDF is read
-    imported = Signal(object)  # ImportOutcome, once the reviewed note is saved
+    imported = Signal(object)  # ImportOutcome, once the note is saved
+    batch_finished = Signal()  # a batch with no review is done, and the summary shows
     open_requested = Signal(int, int)  # notebook id, note id: "Open notebook" after a batch
     back_requested = Signal()  # the Back button, shown only with set_back_visible()
 
@@ -208,6 +230,9 @@ class ImportScreen(QWidget):
         self._db_path = db_path
         self._library_dir = library_dir
         self._read_fn = read_fn
+        self.save_fn: SaveFunction = save_draft  # for imports with no review
+        self._review_first = True  # the running import's drafts are reviewed
+        self._outcome: ImportOutcome | None = None  # saved with no review, not told yet
         self._pdfs: list[Path] = []  # the PDFs chosen, in natural order
         self._not_pdfs: list[Path] = []  # other files chosen with them, listed as failed
         # The running batch (task 7.11)
@@ -368,6 +393,15 @@ class ImportScreen(QWidget):
         """A batch's drafts are being reviewed one after another."""
         return self._reviewing is not None
 
+    def is_saving_batch(self) -> bool:
+        """A batch with no review is running: its notes are saved as they are read."""
+        return self._batch and not self._review_first
+
+    @property
+    def reviews_first(self) -> bool:
+        """Whether the running or last import was handed on for review."""
+        return self._review_first
+
     @property
     def chosen_pdfs(self) -> list[Path]:
         return list(self._pdfs)
@@ -391,16 +425,20 @@ class ImportScreen(QWidget):
         """The reviewed note was saved: say so, and get ready for the next file. In a
         batch, hand on the next draft, or sum the batch up after the last."""
         if self._reviewing is not None:
-            self._saved.append(outcome)
-            if isinstance(self._notebook, str):  # made by this save: the rest go in it
-                self._notebook = outcome.note.notebook_id
-                self._notebook_label = outcome.notebook_name
-            self.imported.emit(outcome)
+            self._add_saved(outcome)
             self._review_next()
             return
         self._clear_files()
         self.refresh_notebooks(select_id=outcome.note.notebook_id)
         self._set_status(outcome_text(outcome), error=False)
+        self.imported.emit(outcome)
+
+    def _add_saved(self, outcome: ImportOutcome) -> None:
+        """One more note of a batch is saved."""
+        self._saved.append(outcome)
+        if isinstance(self._notebook, str):  # made by this save: the rest go in it
+            self._notebook = outcome.note.notebook_id
+            self._notebook_label = outcome.notebook_name
         self.imported.emit(outcome)
 
     def clear_status(self) -> None:
@@ -488,6 +526,8 @@ class ImportScreen(QWidget):
         self._notebook_label = (
             notebook if isinstance(notebook, str) else self.notebook_combo.currentText()
         )
+        # Read once: a change of the setting takes effect at the next import.
+        self._review_first = self._prefs is None or self._prefs.get(REVIEW_IMPORTS)
         self._batch = len(self._pdfs) > 1
         self._batch_total = len(self._pdfs) + len(self._not_pdfs)
         self._queue = list(self._pdfs)
@@ -501,7 +541,8 @@ class ImportScreen(QWidget):
 
     @Slot()
     def cancel_import(self) -> None:
-        """Stop reading: the file being read and, in a batch, the rest. Nothing is kept."""
+        """Stop: the file being read and, in a batch, the rest. Nothing is kept, except
+        the notes a batch with no review has already saved."""
         if not self.is_importing():
             return
         self._batch_cancelled = True
@@ -531,8 +572,11 @@ class ImportScreen(QWidget):
             self.batch_bar.setValue(batch_percent(index, len(self._pdfs), stage, done, total))
 
     @Slot(object)
-    def _on_succeeded(self, draft: ImportDraft) -> None:
+    def _on_succeeded(self, draft: ImportDraft | ImportOutcome) -> None:
         self.progress_bar.setValue(100)
+        if isinstance(draft, ImportOutcome):
+            self._outcome = draft  # told once the thread has ended
+            return
         if self._batch:
             assert self._reading is not None
             self._drafts.append((self._reading, draft))
@@ -554,12 +598,20 @@ class ImportScreen(QWidget):
     @Slot()
     def _on_thread_finished(self) -> None:
         self._reading = None
+        outcome, self._outcome = self._outcome, None
+        if outcome is not None and self._batch:
+            self._add_saved(outcome)
         if self._batch and not self._batch_cancelled and self._queue:
             self._read_next()  # the next file, on a new thread
             return
         self._show_progress(False)
-        if self._batch:
-            if self._batch_cancelled:
+        if outcome is not None and not self._batch:
+            self.show_saved(outcome)
+        elif self._batch:
+            if self._saved or (not self._review_first and not self._batch_cancelled):
+                self._finish_batch()
+                self.batch_finished.emit()
+            elif self._batch_cancelled:
                 self._discard_drafts()
                 self._batch = False
                 self._set_status(CANCELLED_MESSAGE, error=False)
@@ -581,7 +633,19 @@ class ImportScreen(QWidget):
             self.batch_label.setText(batch_file_text(position, count, path.name))
             self.batch_bar.setValue(round(100 * (position - 1) / count))
         keep = self._prefs.removed_kept() if self._prefs is not None else frozenset()
-        self._runner.start(read_task(path, self._library_dir, self._read_fn, keep))
+        if self._review_first:
+            task = read_task(path, self._library_dir, self._read_fn, keep)
+        else:
+            task = import_task(
+                path,
+                self._notebook,
+                self._db_path,
+                self._library_dir,
+                self._read_fn,
+                self.save_fn,
+                keep,
+            )
+        self._runner.start(task)
         self._update_controls()
 
     def _read_position(self) -> int:
@@ -611,7 +675,14 @@ class ImportScreen(QWidget):
         self._reviewing = None
         self._batch = False
         saved = self._saved
-        text = batch_summary(self._batch_total, saved, self._skipped, self._failed)
+        text = batch_summary(
+            self._batch_total,
+            saved,
+            self._skipped,
+            self._failed,
+            reviewed=self._review_first,
+            cancelled=self._batch_cancelled,
+        )
         if saved:
             self._clear_files()
             self.refresh_notebooks(select_id=saved[-1].note.notebook_id)

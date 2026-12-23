@@ -54,15 +54,15 @@ def tips_again_text() -> str:
     return f"Tips will show again: {joined}."
 
 
-class TipBanner(QFrame):
-    """A tip, with a button to dismiss it. Hidden until ``show_tip()``."""
+class NoticeBar(QFrame):
+    """A slim strip with a message and a button to dismiss it. Hidden until
+    ``show_text()``. It never takes the focus."""
 
     dismissed = Signal()
 
-    def __init__(self, parent: QWidget | None = None) -> None:
+    def __init__(self, name: str, dismiss_tip: str, parent: QWidget | None = None) -> None:
         super().__init__(parent)
-        self.setObjectName("tipBanner")
-        self.tip: Tip | None = None
+        self.setObjectName(name)
         self.label = QLabel()
         self.label.setObjectName("tipText")
         self.label.setWordWrap(True)
@@ -70,8 +70,8 @@ class TipBanner(QFrame):
         self.dismiss_button.setProperty("role", "iconSmall")
         set_icon(self.dismiss_button, "close", "text", 16)
         self.dismiss_button.setFixedSize(28, 28)
-        self.dismiss_button.setToolTip("Dismiss the tip")
-        self.dismiss_button.setAccessibleName("Dismiss the tip")
+        self.dismiss_button.setToolTip(dismiss_tip)
+        self.dismiss_button.setAccessibleName(dismiss_tip)
         self.dismiss_button.setFocusPolicy(Qt.FocusPolicy.NoFocus)  # typing keeps the focus
         self.dismiss_button.clicked.connect(self.dismiss)
         layout = QHBoxLayout(self)
@@ -81,16 +81,46 @@ class TipBanner(QFrame):
         layout.addWidget(self.dismiss_button, 0, Qt.AlignmentFlag.AlignTop)
         self.hide()
 
-    def show_tip(self, tip: Tip) -> None:
-        self.tip = tip
-        self.label.setText(tip.message())
-        self.setAccessibleDescription(tip.message())
+    def show_text(self, text: str) -> None:
+        self.label.setText(text)
+        self.setAccessibleDescription(text)
         motion.fade_in(self)  # task 7.8
 
     @Slot()
     def dismiss(self) -> None:
         motion.fade_out(self)
         self.dismissed.emit()
+
+
+class TipBanner(NoticeBar):
+    """A one-time tip. Hidden until ``show_tip()``."""
+
+    def __init__(self, parent: QWidget | None = None) -> None:
+        super().__init__("tipBanner", "Dismiss the tip", parent)
+        self.tip: Tip | None = None
+
+    def show_tip(self, tip: Tip) -> None:
+        self.tip = tip
+        self.show_text(tip.message())
+
+
+def left_out_notice(count: int) -> str:
+    """What an import saved with no review left out, and how to get it back."""
+    items = "1 item was" if count == 1 else f"{count} items were"
+    return (
+        f"{items} left out of this import, such as page numbers, headers and decorations. "
+        f"Something missing? Crop it from the original PDF ({tip_keys('pdf_crop')})."
+    )
+
+
+class LeftOutBanner(NoticeBar):
+    """What an import saved with no review left out, at the top of the new note."""
+
+    def __init__(self, parent: QWidget | None = None) -> None:
+        super().__init__("leftOutBanner", "Dismiss the message", parent)
+
+    def show_count(self, count: int) -> None:
+        self.show_text(left_out_notice(count))
 
 
 def offer_tip(banner: TipBanner, prefs: AppSettings | None, tip: Tip) -> bool:

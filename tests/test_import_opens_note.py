@@ -31,6 +31,7 @@ from notes_helper.ui.library.notebooks_screen import NotebooksScreen
 from notes_helper.ui.library.review_screen import SAVE_CANCELLED_MESSAGE, ReviewScreen
 from notes_helper.ui.main_window import MainWindow
 from notes_helper.ui.reader.reader_screen import ReaderScreen
+from notes_helper.ui.settings.store import REVIEW_IMPORTS, AppSettings
 from notes_helper.ui.side_rail import NOTEBOOKS, WORKSHOP
 from pdf_builder import PageSpec, build_pdf
 
@@ -67,6 +68,7 @@ def app(qtbot: QtBot, tmp_path: Path) -> Iterator[App]:
         notebooks_screen=NotebooksScreen(repo, tmp_path, settings=settings),
     )
     qtbot.addWidget(window)
+    AppSettings(settings).set(REVIEW_IMPORTS, True)  # these tests go through the review
     window.resize(1400, 860)
     window.show()
     qtbot.waitExposed(window)

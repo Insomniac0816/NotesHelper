@@ -21,7 +21,7 @@ from notes_helper.ui.themed import set_icon
 
 DROP_TEXT: Final = "Drop a lecture PDF here or"
 CHOOSE_TEXT: Final = "choose a file"
-DROP_HINT: Final = "It is read, then you review what was left out before it is saved."
+DROP_HINT: Final = "It opens here as a note, and the original PDF is kept with it."
 
 
 class PdfDropZone(QFrame):

@@ -357,6 +357,7 @@ def test_an_empty_notebook_offers_a_drop_zone_and_new_note(qtbot: QtBot, app: Ap
     assert not _drop(reader.drop_zone, app.folder / "notes.txt")  # only a PDF
     assert not reader.drop_zone.is_dragging()
 
+    app.prefs.set(store.REVIEW_IMPORTS, True)
     pdf = lecture_pdf(app.folder / "in")
     assert _drop(reader.drop_zone, pdf)
     screen = app.import_screen
@@ -642,6 +643,7 @@ def test_the_edit_mode_tip_shows_once(qtbot: QtBot, app: App) -> None:
 
 
 def test_the_review_tip_shows_once(qtbot: QtBot, app: App) -> None:
+    app.prefs.set(store.REVIEW_IMPORTS, True)
     pdf = lecture_pdf(app.folder / "in")
 
     def review_once() -> Tip | None:

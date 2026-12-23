@@ -122,6 +122,7 @@ def test_reset_restores_every_setting(tmp_path: Path) -> None:
         store.REMOVE_HEADERS: False,
         store.REMOVE_PAGE_NUMBERS: False,
         store.REMOVE_CONTENTS: False,
+        store.REVIEW_IMPORTS: True,
         store.DEFAULT_NOTEBOOK: 7,
         store.HISTORY_DAYS: 30,
         store.HISTORY_MOST: 50,
