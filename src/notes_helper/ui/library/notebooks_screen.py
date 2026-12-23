@@ -14,6 +14,12 @@ filters by tag. Selected tags show as removable chips under the header while a f
 several match any of them. The filter is not stored, and a new notebook (made here or
 imported) clears it so the new notebook shows. "Edit tags…" in a card's menu opens
 ``TagsPopup``.
+
+Task 8.23 (``docs/design/Notebooks — Search in notes.svg``): the search bar also finds text
+in every note, listed under the cards (``ui.library.note_results``) after a short pause in
+typing. "Search in notes" in the funnel's menu turns that off; it is on by default and
+remembered. Down or Enter in the bar goes to what was found. Getting started is never
+searched, and a tag filter limits the notes as it limits the cards.
 """
 
 from __future__ import annotations
@@ -22,14 +28,13 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import Final
 
-from PySide6.QtCore import QPoint, QSettings, QSize, Qt, Signal, Slot
+from PySide6.QtCore import QEvent, QObject, QPoint, QSettings, QSize, Qt, QTimer, Signal, Slot
 from PySide6.QtGui import QAction, QActionGroup, QKeyEvent, QResizeEvent
 from PySide6.QtWidgets import (
     QApplication,
     QFrame,
     QHBoxLayout,
     QLabel,
-    QLineEdit,
     QMenu,
     QPushButton,
     QScrollArea,
@@ -49,6 +54,7 @@ from notes_helper.core.library import (
     notebook_name,
 )
 from notes_helper.core.model import NotebookSummary, Tag
+from notes_helper.core.note_search import FoundNotes, searchable
 from notes_helper.db.files import COVERS_DIR, delete_notebook, duplicate_notebook
 from notes_helper.db.repository import Repository
 from notes_helper.ui.colour_menu import AskColour, ColourMenu, ask_colour
@@ -56,6 +62,7 @@ from notes_helper.ui.flow_layout import FlowLayout
 from notes_helper.ui.icon_motion import animate_icons
 from notes_helper.ui.library.cover_dialog import ChangeCoverPopup
 from notes_helper.ui.library.cover_gallery import CoverGallery
+from notes_helper.ui.library.note_results import NoteResults, ResultRow
 from notes_helper.ui.library.notebook_card import (
     BOOKMARK,
     CARD_MIN_WIDTH,
@@ -74,11 +81,17 @@ from notes_helper.ui.library.notebook_card import (
 )
 from notes_helper.ui.library.tags_popup import TagsPopup, colour_dot
 from notes_helper.ui.overlay import ConfirmPopup, NamePopup, popup_open, show_popup
+from notes_helper.ui.search_field import SearchField
 from notes_helper.ui.shortcuts import bind, set_tip, tip_keys
 from notes_helper.ui.theme import current_tokens
 from notes_helper.ui.themed import search_field_icons, set_icon
 
 SORT_SETTING: Final = "library/sort"
+SEARCH_NOTES_SETTING: Final = "library/search_notes"
+SEARCH_DELAY_MS: Final = 200  # after the last key, before the notes are searched
+SEARCH_TEXT: Final = "Search notebooks"
+SEARCH_BOTH_TEXT: Final = "Search notebooks and notes"
+SEARCH_NOTES_TEXT: Final = "Search in notes"
 INTRO_TITLE: Final = "Turn lecture PDFs into clean notes you can edit, search and export."
 INTRO_TEXT: Final = (
     "Make a notebook for each subject, then add your lectures to it. "
@@ -115,7 +128,12 @@ class PressButton(QToolButton):
         super().keyPressEvent(event)
 
 
-def no_match_text(query: str, filtering: bool = False) -> str:
+def no_match_text(query: str, filtering: bool = False, in_notes: bool = False) -> str:
+    """What to say when no card shows; ``in_notes``: the notes were searched too."""
+    if in_notes and query.strip():
+        if filtering:
+            return f"Nothing with these tags matches “{query.strip()}”."
+        return f"Nothing in your notebooks or notes matches “{query.strip()}”."
     if filtering and query.strip():
         return f"No notebooks with these tags match “{query.strip()}”."
     if filtering:
@@ -134,9 +152,12 @@ def delete_message(summary: NotebookSummary) -> str:
 class NotebooksScreen(QWidget):
     """``open_requested(id)`` asks the window to open a notebook; ``library_changed`` fires
     after a notebook is made, renamed, duplicated, deleted or gets a new cover;
-    ``appearance_requested`` asks for Settings at Appearance (the brush, task 7.7)."""
+    ``appearance_requested`` asks for Settings at Appearance (the brush, task 7.7);
+    ``row_requested(notebook, note, node, text)`` asks for a note at the row found, with
+    ``text`` in its find box (task 8.23)."""
 
     open_requested = Signal(int)
+    row_requested = Signal(int, int, int, str)
     library_changed = Signal()
     appearance_requested = Signal()
 
@@ -157,6 +178,11 @@ class NotebooksScreen(QWidget):
         self._summaries: list[NotebookSummary] = []
         self._cards: dict[int, NotebookCard] = {}
         self._sort = self._stored_sort()
+        self._search_notes = self._stored_search_notes()
+        self._search_timer = QTimer(self)
+        self._search_timer.setSingleShot(True)
+        self._search_timer.setInterval(SEARCH_DELAY_MS)
+        self._search_timer.timeout.connect(self.search_now)
         self._tag_filter: set[int] = set()  # task 8.15: not stored, off after a restart
         self._tags: list[Tag] = []
         self._known_ids: set[int] | None = None  # to notice a new notebook (clears filter)
@@ -169,13 +195,14 @@ class NotebooksScreen(QWidget):
         title.setProperty("role", "screenTitle")
         self.count_pill = QLabel()
         self.count_pill.setProperty("role", "pill")
-        self.search = QLineEdit()
+        self.search = SearchField()
         self.search.setObjectName("notebookSearch")
-        self.search.setPlaceholderText("Search notebooks")
+        self.search.setPlaceholderText(SEARCH_BOTH_TEXT if self._search_notes else SEARCH_TEXT)
         self.search.setClearButtonEnabled(True)
         self.search.setFixedWidth(300)
-        search_field_icons(self.search, "Search notebooks")
+        search_field_icons(self.search, SEARCH_TEXT)
         self.search.textChanged.connect(self._on_search)
+        self.search.next_requested.connect(self.focus_found)
         self.sort_button = QToolButton()
         self.sort_button.setProperty("role", "iconRound")
         set_icon(self.sort_button, "filter", "text")
@@ -185,6 +212,11 @@ class NotebooksScreen(QWidget):
         self.sort_button.setAccessibleName(SORT_FILTER_TEXT)
         self.sort_button.setPopupMode(QToolButton.ToolButtonPopupMode.InstantPopup)
         self.sort_menu = QMenu(self.sort_button)
+        self.sort_menu.addSection("Search")
+        self.search_notes_action = self.sort_menu.addAction(SEARCH_NOTES_TEXT)
+        self.search_notes_action.setCheckable(True)
+        self.search_notes_action.setChecked(self._search_notes)
+        self.search_notes_action.triggered.connect(self._on_search_notes)
         self.sort_menu.addSection("Sort by")
         self._sort_actions: dict[NotebookSort, QAction] = {}
         group = QActionGroup(self.sort_menu)
@@ -240,11 +272,16 @@ class NotebooksScreen(QWidget):
         self.clear_filters_button.setObjectName("clearFilters")
         self.clear_filters_button.setProperty("role", "primary")
         self.clear_filters_button.clicked.connect(self.clear_filters)
+        self.search_notes_button = QPushButton(SEARCH_NOTES_TEXT)  # while that is off
+        self.search_notes_button.setObjectName("searchInNotes")
+        self.search_notes_button.setProperty("role", "primary")
+        self.search_notes_button.clicked.connect(self._search_notes_too)
         self.no_match_row = QWidget()
         no_match = QHBoxLayout(self.no_match_row)
         no_match.setContentsMargins(0, 0, 0, 16)
         no_match.setSpacing(12)
         no_match.addWidget(self.empty_label)
+        no_match.addWidget(self.search_notes_button)
         no_match.addWidget(self.clear_filters_button)
         no_match.addWidget(self.clear_search_button)
         no_match.addStretch()
@@ -273,19 +310,26 @@ class NotebooksScreen(QWidget):
         self._flow.setContentsMargins(0, LIFT_PX + 2, 0, SHADOW_PX)
         LiftShadows(self._grid_host)
         self.intro_box = self._build_intro()
+        self.results = NoteResults()  # task 8.23
+        self.results.chosen.connect(self.row_requested)
+        self.results.left_at_top.connect(self._leave_results)
         content = QWidget()
         content.setObjectName("notebookGridContent")
+        content.installEventFilter(self)  # Down on a card that nothing is under
+        self._content = content
         column = QVBoxLayout(content)
         column.setContentsMargins(0, 0, 0, 0)
         column.setSpacing(28)
         column.addWidget(self._grid_host)
         column.addWidget(self.intro_box)
+        column.addWidget(self.results)
         column.addStretch(1)
         self.scroll_area = QScrollArea()
         self.scroll_area.setWidgetResizable(True)
         self.scroll_area.setFrameShape(QFrame.Shape.NoFrame)
         self.scroll_area.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
         self.scroll_area.setWidget(content)
+        self.results.row_focused.connect(self._show_row)
         self.scroll_area.verticalScrollBar().valueChanged.connect(self._refresh_playback)
 
         layout = QVBoxLayout(self)
@@ -299,6 +343,13 @@ class NotebooksScreen(QWidget):
         layout.addWidget(self.scroll_area, 1)
 
         bind(self, "new_notebook", self._on_new_shortcut, context=Qt.ShortcutContext.WindowShortcut)
+        bind(
+            self,
+            "find",
+            self.focus_search,
+            context=Qt.ShortcutContext.WindowShortcut,
+            guard=lambda: self.isVisible() and not popup_open(self),
+        )
         self.reload()
 
     def _build_intro(self) -> QFrame:
@@ -383,6 +434,7 @@ class NotebooksScreen(QWidget):
 
     def set_tag_filter(self, tag_ids: set[int] | frozenset[int]) -> None:
         self._tag_filter = set(tag_ids)
+        self._find_notes()
         self._flow.slide_next()
         self._show()
 
@@ -457,7 +509,123 @@ class NotebooksScreen(QWidget):
     @Slot()
     def _on_search(self) -> None:
         self._flow.slide_next()  # the cards left slide together (task 7.8)
+        if self._looks_in_notes():
+            self._search_timer.start()  # the notes after a pause; the cards at once
+        else:
+            self._find_notes()
         self._show()
+        self.scroll_area.verticalScrollBar().setValue(0)
+
+    # Search in notes (task 8.23)
+
+    @property
+    def search_notes(self) -> bool:
+        return self._search_notes
+
+    def set_search_notes(self, on: bool) -> None:
+        """Turn "Search in notes" on or off, and remember it."""
+        self._search_notes = on
+        self.search_notes_action.setChecked(on)
+        self.search.setPlaceholderText(SEARCH_BOTH_TEXT if on else SEARCH_TEXT)
+        if self._settings is not None:
+            self._settings.setValue(SEARCH_NOTES_SETTING, on)
+        self.search_now()
+
+    @Slot(bool)
+    def _on_search_notes(self, on: bool) -> None:
+        self.set_search_notes(on)
+        self._focus_nearest()
+
+    @Slot()
+    def _search_notes_too(self) -> None:
+        """The button beside "No notebooks match": the focus goes to what it finds."""
+        self.set_search_notes(True)
+        if not self.results.focus_first():
+            self.search.setFocus(Qt.FocusReason.OtherFocusReason)
+
+    def _looks_in_notes(self) -> bool:
+        return self._search_notes and searchable(self.search.text())
+
+    def _find_notes(self) -> None:
+        """Search the notes for what is typed now, or empty the list if there is nothing
+        to look for."""
+        self._search_timer.stop()
+        query = self.search.text()
+        found = FoundNotes()
+        if self._looks_in_notes():
+            found = self._repo.search_notes(
+                query, skip_notebook=self._guide_id(), tag_ids=self._tag_filter
+            )
+        self.results.set_found(found, query)
+
+    @Slot()
+    def search_now(self) -> None:
+        """Search the notes without waiting for the pause in typing."""
+        self._find_notes()
+        self._show_what_matched()
+
+    @Slot()
+    def focus_search(self) -> None:
+        """The cursor in the search bar, its text selected to type over."""
+        self.search.setFocus(Qt.FocusReason.ShortcutFocusReason)
+        self.search.selectAll()
+
+    @Slot()
+    def focus_found(self) -> None:
+        """Down or Enter in the search bar: the first card, else the first row found."""
+        if self._search_timer.isActive():
+            self.search_now()
+        cards = self.cards()
+        if cards:
+            cards[0].setFocus(Qt.FocusReason.OtherFocusReason)
+            self.scroll_area.ensureWidgetVisible(cards[0])
+        else:
+            self.results.focus_first()
+
+    @Slot()
+    def _leave_results(self) -> None:
+        """Up from the first row: the last card, else the search bar."""
+        cards = self.cards()
+        target: QWidget = cards[-1] if cards else self.search
+        target.setFocus(Qt.FocusReason.OtherFocusReason)
+        if cards:
+            self.scroll_area.ensureWidgetVisible(target)
+
+    @Slot(object)
+    def _show_row(self, row: ResultRow) -> None:
+        layout = self._content.layout()
+        if layout is not None:
+            layout.activate()  # a list just made has no places yet
+        self.scroll_area.ensureWidgetVisible(row, 0, row.height())
+
+    def keyPressEvent(self, event: QKeyEvent) -> None:
+        if event.key() == Qt.Key.Key_Down and self.search.hasFocus():
+            self.focus_found()
+            event.accept()
+            return
+        super().keyPressEvent(event)
+
+    def eventFilter(self, watched: QObject, event: QEvent) -> bool:
+        """Down on a card of the last line goes on to the notes found under it."""
+        if (
+            watched is self._content
+            and isinstance(event, QKeyEvent)
+            and event.type() == QEvent.Type.KeyPress
+            and event.key() == Qt.Key.Key_Down
+        ):
+            card = QApplication.focusWidget()
+            if (
+                isinstance(card, NotebookCard)
+                and all(other.y() <= card.y() for other in self.cards())
+                and self.results.focus_first()
+            ):
+                return True
+        return super().eventFilter(watched, event)
+
+    def _stored_search_notes(self) -> bool:
+        if self._settings is None:
+            return True
+        return bool(self._settings.value(SEARCH_NOTES_SETTING, True, type=bool))
 
     def _stored_sort(self) -> NotebookSort:
         if self._settings is None:
@@ -488,6 +656,7 @@ class NotebooksScreen(QWidget):
         if self._known_ids is not None and ids - self._known_ids:
             self._tag_filter = set()  # a new notebook: show it (task 8.15)
         self._known_ids = ids
+        self._find_notes()
         self._show()
 
     @Slot()
@@ -519,15 +688,25 @@ class NotebooksScreen(QWidget):
             QWidget.setTabOrder(card.bookmark_button, card.menu_button)
             previous = card.menu_button
         self._flow.place_now()
-        no_match = bool(self._summaries) and not shown
-        filtering = bool(self._tag_filter)
-        self.empty_label.setText(no_match_text(query, filtering) if no_match else "")
-        self.clear_filters_button.setVisible(filtering)
-        self.clear_search_button.setVisible(bool(query.strip()))
-        self.no_match_row.setVisible(no_match)
+        self._show_what_matched()
         self.intro_help.setText(intro_help_text(tip_keys("help")))  # the keys in use now
         self.intro_box.setVisible(not self._summaries and not query.strip())
         self._refresh_playback()
+
+    def _show_what_matched(self) -> None:
+        """The line that says nothing matches, when no card and no note does; not before
+        the notes were searched too."""
+        found = bool(self._cards) or bool(self.results.cards)
+        self._grid_host.setVisible(bool(self._cards) or not self.results.cards)
+        if found or not self._summaries or self._search_timer.isActive():
+            self.no_match_row.hide()
+            return
+        query, filtering = self.search.text(), bool(self._tag_filter)
+        self.empty_label.setText(no_match_text(query, filtering, self._looks_in_notes()))
+        self.search_notes_button.setVisible(not self._search_notes and searchable(query))
+        self.clear_filters_button.setVisible(filtering)
+        self.clear_search_button.setVisible(bool(query.strip()))
+        self.no_match_row.show()
 
     def _show_chips(self) -> None:
         had_focus = any(chip.hasFocus() for chip in self.chips)

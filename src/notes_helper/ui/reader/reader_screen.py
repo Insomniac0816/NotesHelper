@@ -20,6 +20,8 @@ the up button to the previous, both wrapping around; going to a match opens the 
 nodes above it, and closes again what only the match before needed. Escape or a blank
 search clears the highlights and leaves open what shows the last match. The search stays when
 another note opens or the note is read again (after Save), and finds in what is shown.
+Ctrl/Cmd+F puts the cursor in the bar (task 8.23). A row found in the search of all notes
+opens here with the bar filled in and the focus on the row (``open_at_row``).
 
 A notebook opens on the note it was last left on, at the place that note was left, or on
 its first note at its first chapter the first time ("The first chapter" in Settings always
@@ -1009,6 +1011,15 @@ class ReaderScreen(QWidget):
             bind(self, "note_previous", self.previous_note, guard=self._note_key_guard),
             bind(self, "note_next", self.next_note, guard=self._note_key_guard),
         ]
+        self._shortcuts.append(
+            bind(
+                self,
+                "find",
+                self.focus_search,
+                context=Qt.ShortcutContext.WindowShortcut,
+                guard=lambda: self.isVisible() and not popup_open(self),
+            )
+        )
         self._shortcuts += [
             bind(self, "hoist", self.hoist_selected, guard=self._hoist_key_allowed),
             bind(self, "step_out", self.step_out, guard=self._hoist_key_allowed),
@@ -1603,6 +1614,54 @@ class ReaderScreen(QWidget):
                 matches[chosen].node_id, lambda: self.note_view.show_match(chosen)
             )
         self._show_count()
+
+    @Slot()
+    def focus_search(self) -> None:
+        """Ctrl/Cmd+F: the cursor in the search bar, its text selected to type over. In PDF
+        only, Split shows the note first, as the bar finds in the note."""
+        if self._note is None:
+            return
+        if not self.note_shown():
+            self.set_pdf_mode(PdfMode.SPLIT)
+        self.search.setFocus(Qt.FocusReason.ShortcutFocusReason)
+        self.search.selectAll()
+
+    def open_at_row(self, node_id: int, text: str) -> bool:
+        """Go to a row of the note just opened (task 8.23): ``text`` in the search bar, its
+        match in the row as the current one, what hides the row opened, and the focus on
+        it. A row that an unsaved draft deleted: the nearest one the draft still has."""
+        if self._note is None:
+            return False
+        if not self.note_shown():
+            self.set_pdf_mode(PdfMode.SPLIT)
+        target = self._nearest_kept(node_id)
+        if target is None:
+            return False
+        view = self.note_view
+        if view.hoist is not None and not any(n.node.id == target for n in _walk(view)):
+            self.hoist(None)  # the hoist hides it: the whole note
+        # Here, not where the note was left.
+        self._open_at_top = self._from_start = self._pending_scroll = False
+        self.search.setText(text)
+        self._find(Match(target, 0, 0), jump=True)
+        row = view.row(target)
+        if row is None or not view.reveal(target):
+            return False
+        view.focus_row(row)
+        return True
+
+    def _nearest_kept(self, node_id: int) -> int | None:
+        """``node_id`` if the note shown has it, else the nearest row of the saved note
+        that it has: the next one down, else the one above."""
+        kept = reading_order(self._forest)
+        if node_id in kept or self._note is None:
+            return node_id if node_id in kept else None
+        saved = list(reading_order(self._repo.load_tree(self._note.id)))
+        if node_id not in saved:
+            return next(iter(kept), None)
+        at = saved.index(node_id)
+        around = [*saved[at + 1 :], *reversed(saved[:at])]
+        return next((other for other in around if other in kept), next(iter(kept), None))
 
     @Slot()
     def clear_search(self) -> None:

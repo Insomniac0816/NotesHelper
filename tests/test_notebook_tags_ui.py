@@ -254,7 +254,9 @@ def test_no_match_offers_clear_filters(qtbot: QtBot, library: Library) -> None:
     _choose_in_funnel(qtbot, library, "Sem 2")
     QTest.keyClicks(screen.search, "gamma")
     assert library.ids() == []
-    assert screen.no_match_row.isVisible() and screen.clear_filters_button.isVisible()
+    # Said once the notes were searched too, after a pause in typing (task 8.23).
+    qtbot.waitUntil(screen.no_match_row.isVisible, timeout=WAIT_MS)
+    assert screen.clear_filters_button.isVisible()
     assert "these tags" in screen.empty_label.text()
     QTest.mouseClick(screen.clear_filters_button, Qt.MouseButton.LeftButton)
     assert screen.tag_filter == frozenset() and library.ids() == [c]

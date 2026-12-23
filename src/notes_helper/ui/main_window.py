@@ -118,6 +118,9 @@ class MainWindow(QMainWindow):
     (``ui.help.guide_notebook``), and nothing is ever imported into it. The review screen
     shows its one-time tip the first time.
 
+    Search all notes (task 8.23): Ctrl/Cmd+Shift+F goes to the Notebooks screen's search bar
+    from any screen, and a row chosen there opens its note at that row (``open_row``).
+
     Workshop (task 8.7) opens from the rail: every notebook, or from inside one that
     notebook (``open_workshop``). The reader stays as it is behind it, an open edit
     included, so "Back to notes" just shows it again. Any other way on (Notebooks,
@@ -213,6 +216,13 @@ class MainWindow(QMainWindow):
             context=Qt.ShortcutContext.WindowShortcut,
             guard=lambda: not popup_open(self) and self._review is None,
         )
+        shortcuts.bind(
+            self,
+            "search_notes",
+            self.search_all_notes,
+            context=Qt.ShortcutContext.WindowShortcut,
+            guard=lambda: not popup_open(self) and self._review is None,
+        )
         page = ReaderScreen(
             notebooks.repo, notebooks.library_dir, settings=notebooks.settings, prefs=self._prefs
         )
@@ -255,6 +265,7 @@ class MainWindow(QMainWindow):
         # Not a method of the window: the screen must not keep the window alive.
         notebooks.set_guide_lookup(partial(guide_id, notebooks.repo, self._prefs))
         notebooks.open_requested.connect(self.open_notebook)
+        notebooks.row_requested.connect(self.open_row)
         notebooks.library_changed.connect(self._on_library_changed)
         notebooks.appearance_requested.connect(self.open_appearance)
         workshop = WorkshopScreen(notebooks.listed, self._prefs, notebooks.repo)
@@ -454,7 +465,33 @@ class MainWindow(QMainWindow):
             self._rail.set_current(NOTEBOOKS)
         opened = self._reader.notebook_id if self._reader else None
         card = self._notebooks.card(opened) if opened is not None else None
+        row = self._notebooks.results.opened_row()
+        if row is not None and row.note.notebook_id == opened:
+            self._notebooks.results.focus_row(row)  # back from the row it opened (8.23)
+            return
         (card or self._notebooks.search).setFocus(Qt.FocusReason.OtherFocusReason)
+
+    @Slot()
+    def search_all_notes(self) -> None:
+        """Ctrl/Cmd+Shift+F: the Notebooks screen, with "Search in notes" on and the cursor
+        in its search bar. Leaves the screen shown as the rail's Notebooks icon does."""
+        home = self._notebooks
+        if home is None:
+            return
+        if self.current_page() is not home:
+            self._leave_reader()
+            self.show_notebooks()
+        if not home.search_notes:
+            home.set_search_notes(True)
+        home.focus_search()
+
+    @Slot(int, int, int, str)
+    def open_row(self, notebook_id: int, note_id: int, node_id: int, text: str) -> None:
+        """Open a note at one of its rows, with ``text`` in its find box (task 8.23)."""
+        self.open_notebook(notebook_id, note_id)
+        page = self._reader
+        if page is not None and self.current_page() is page and page.note_id == note_id:
+            page.open_at_row(node_id, text)
 
     @Slot(int)
     def open_notebook(self, notebook_id: int, note_id: int | None = None) -> None:

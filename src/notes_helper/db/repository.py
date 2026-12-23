@@ -10,7 +10,7 @@ from __future__ import annotations
 import json
 import sqlite3
 from collections import defaultdict
-from collections.abc import Iterator, Mapping
+from collections.abc import Collection, Iterator, Mapping
 from contextlib import contextmanager
 from dataclasses import replace
 from datetime import UTC, datetime
@@ -37,6 +37,14 @@ from notes_helper.core.model import (
     normalise_cover,
     normalise_focus,
 )
+from notes_helper.core.note_search import (
+    PER_NOTE,
+    RESULT_LIMIT,
+    FoundNote,
+    FoundNotes,
+    FoundRow,
+)
+from notes_helper.core.table import node_text
 from notes_helper.core.tags import TAG_COLOUR_NAMES, find_tag, tag_name
 from notes_helper.core.tree import Tree, TreeCycleError
 from notes_helper.core.versions import NoteVersion, Retention, format_time, versions_to_keep
@@ -941,12 +949,11 @@ class Repository:
         A search across every note (no ``note_id``) should pass the Getting started
         notebook's id as ``skip_notebook``: the sandbox is not one of the student's
         notebooks (task 5.10)."""
-        words = query.split()
-        if not words:
+        match = _match_text(query)
+        if not match:
             return []
-        match = " ".join('"' + word.replace('"', '""') + '"*' for word in words)
         sql = (
-            f"SELECT {', '.join('n.' + c for c in _NODE_COLUMNS.split(', '))}"
+            f"SELECT {_columns_of('n')}"
             " FROM nodes_fts JOIN nodes AS n ON n.id = nodes_fts.rowid"
             " WHERE nodes_fts MATCH ?"
         )
@@ -959,6 +966,74 @@ class Repository:
             params += (skip_notebook,)
         sql += " ORDER BY nodes_fts.rank, n.id"
         return [_node(row) for row in self._conn.execute(sql, params)]
+
+    def search_notes(
+        self,
+        query: str,
+        *,
+        skip_notebook: int | None = None,
+        tag_ids: Collection[int] = (),
+        limit: int = RESULT_LIMIT,
+        per_note: int = PER_NOTE,
+    ) -> FoundNotes:
+        """Every note with a row that ``search`` finds (task 8.23), each with its notebook
+        and its best rows: at most ``per_note`` for one note and ``limit`` in all, with
+        the totals. With ``tag_ids``, only in notebooks that have any of those tags. Pass
+        the Getting started notebook as ``skip_notebook``."""
+        match = _match_text(query)
+        if not match:
+            return FoundNotes()
+        where = "nodes_fts MATCH ?"
+        params: list[object] = [match]
+        if skip_notebook is not None:
+            where += " AND notes.notebook_id != ?"
+            params.append(skip_notebook)
+        if tag_ids:
+            marks = ", ".join("?" * len(tag_ids))
+            where += (
+                " AND notes.notebook_id IN"
+                f" (SELECT notebook_id FROM notebook_tags WHERE tag_id IN ({marks}))"
+            )
+            params += tag_ids
+        # One row past ``per_note`` for each note: the one "n more in this note" opens.
+        # Each such row comes with at least one listed, so twice the limit is enough.
+        rows = self._conn.execute(
+            "WITH hits AS MATERIALIZED ("
+            " SELECT n.id AS id, n.note_id AS note_id, nodes_fts.rank AS score"
+            " FROM nodes_fts JOIN nodes AS n ON n.id = nodes_fts.rowid"
+            f" JOIN notes ON notes.id = n.note_id WHERE {where}"
+            "), placed AS ("
+            " SELECT id, note_id,"
+            " row_number() OVER (PARTITION BY note_id ORDER BY score, id) AS place,"
+            " count(*) OVER (PARTITION BY note_id) AS in_note,"
+            " min(score) OVER (PARTITION BY note_id) AS best"
+            " FROM hits)"
+            " SELECT notes.id, notes.title, notebooks.id, notebooks.name, placed.in_note,"
+            " (SELECT count(*) FROM hits), (SELECT count(DISTINCT note_id) FROM hits),"
+            f" {_columns_of('n')}"
+            " FROM placed JOIN nodes AS n ON n.id = placed.id"
+            " JOIN notes ON notes.id = placed.note_id"
+            " JOIN notebooks ON notebooks.id = notes.notebook_id"
+            " WHERE placed.place <= ?"
+            " ORDER BY placed.best, placed.note_id, placed.place LIMIT ?",
+            (*params, per_note + 1, 2 * limit),
+        ).fetchall()
+        found: list[FoundNote] = []
+        shown = 0
+        for note_id, title, notebook_id, notebook, in_note, _, _, *columns in rows:
+            node = _node(tuple(columns))
+            row = FoundRow(node.id, node.type, node_text(node), node.source_page)
+            last = found[-1] if found and found[-1].note_id == note_id else None
+            if shown < limit and (last is None or len(last.rows) < per_note):
+                shown += 1
+                if last is None:
+                    found.append(FoundNote(note_id, title, notebook_id, notebook, (row,), in_note))
+                else:
+                    found[-1] = replace(last, rows=(*last.rows, row))
+            elif last is not None and last.next_row is None:
+                found[-1] = replace(last, next_row=row)
+        total, note_total = rows[0][5:7] if rows else (0, 0)
+        return FoundNotes(tuple(found), total, note_total)
 
     # Helpers
 
@@ -1019,6 +1094,17 @@ class Repository:
         if node is None:
             raise NotFoundError(f"no node {node_id}")
         return node
+
+
+def _columns_of(table: str) -> str:
+    """The node columns, each named with ``table``, for a query that joins others."""
+    return ", ".join(f"{table}.{column}" for column in _NODE_COLUMNS.split(", "))
+
+
+def _match_text(query: str) -> str:
+    """The full-text query for rows with every word of ``query``, as a word or the start
+    of one. Empty if ``query`` is blank."""
+    return " ".join('"' + word.replace('"', '""') + '"*' for word in query.split())
 
 
 def _check_colour(colour: str) -> str:

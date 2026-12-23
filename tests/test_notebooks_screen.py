@@ -160,8 +160,9 @@ def test_search_filters_cards(qtbot: QtBot, library: Library) -> None:
     assert sorted(library.names()) == ["Computer", "computer organisation"]
     library.screen.search.setText("chemistry")
     assert library.names() == []
-    assert library.screen.empty_label.text() == no_match_text("chemistry")
-    assert not library.screen.no_match_row.isHidden()
+    # Said once the notes were searched too, after a pause in typing (task 8.23).
+    qtbot.waitUntil(lambda: not library.screen.no_match_row.isHidden(), timeout=WAIT_MS)
+    assert library.screen.empty_label.text() == no_match_text("chemistry", in_notes=True)
     assert library.screen.count_pill.text() == "3 notebooks"
     library.screen.search.clear()
     assert len(library.names()) == 3 and library.screen.no_match_row.isHidden()
@@ -176,7 +177,7 @@ def test_sort_orders_cards_and_is_remembered(qtbot: QtBot, tmp_path: Path) -> No
     qtbot.addWidget(screen)
     assert screen.sort is NotebookSort.LAST_CHANGED
     actions = [a.text() for a in screen.sort_menu.actions() if a.isCheckable()]
-    assert actions == ["Last changed", "Name", "Date created"]
+    assert actions == ["Search in notes", "Last changed", "Name", "Date created"]
     screen.set_sort(NotebookSort.NAME)
     assert [c.summary.notebook.name for c in screen.cards()] == ["Alpha", "beta", "gamma"]
     settings.sync()

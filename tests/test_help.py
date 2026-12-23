@@ -372,7 +372,7 @@ def test_an_empty_notebook_offers_a_drop_zone_and_new_note(qtbot: QtBot, app: Ap
     assert not reader.is_empty() and reader.is_editing() and reader.is_new_note()
 
 
-def test_a_search_with_no_results_offers_to_clear_it(app: App) -> None:
+def test_a_search_with_no_results_offers_to_clear_it(qtbot: QtBot, app: App) -> None:
     _open_guide(app)
     reader = app.reader
     reader.search.setText("zzzz not in the guide")
@@ -387,7 +387,8 @@ def test_a_search_with_no_results_offers_to_clear_it(app: App) -> None:
     app.window.show_notebooks()
     screen = app.notebooks
     screen.search.setText("chemistry")
-    assert screen.no_match_row.isVisible() and screen.clear_search_button.isVisible()
+    qtbot.waitUntil(screen.no_match_row.isVisible, timeout=3_000)  # after a pause (8.23)
+    assert screen.clear_search_button.isVisible()
     screen.clear_search_button.click()
     assert screen.search.text() == "" and screen.no_match_row.isHidden()
 

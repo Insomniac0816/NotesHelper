@@ -27,6 +27,8 @@ only, so the PDF pane's own Ctrl+= (zoom in) still works while it has the focus.
 Task 7.22 added Symbol (Ctrl+Shift+G, G for Greek), which opens the symbol picker beside
 the cursor while typing in a row.
 
+Task 8.23 added Find (Ctrl+F) and Search all notes (Ctrl+Shift+F).
+
 Task 6.9 added Insert table (Ctrl+Shift+T).
 
 Task 7.24 added Equation (Ctrl+Shift+Q, free on every layout: Ctrl+Alt+E is AltGr+E, the
@@ -159,6 +161,20 @@ SHORTCUTS: Final[tuple[Shortcut, ...]] = (
         "Show the original page of the focused row.",
         ("Return",),
         widget=True,
+    ),
+    Shortcut(
+        "find",
+        Group.SEARCH,
+        "Find",
+        "Put the cursor in the search bar of the note, or of the Notebooks screen.",
+        ("Ctrl+F",),
+    ),
+    Shortcut(
+        "search_notes",
+        Group.SEARCH,
+        "Search all notes",
+        "From any screen: find text in every note, from the Notebooks screen's search bar.",
+        ("Ctrl+Shift+F",),
     ),
     Shortcut(
         "next_match",

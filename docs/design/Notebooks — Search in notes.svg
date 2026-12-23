@@ -1,0 +1,432 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="3192" height="2710" viewBox="0 0 3192 2710" font-family="Segoe UI, Helvetica, Arial, sans-serif">
+  <title>Task 8.23 mockup: Home's search also finds text inside notes (Default Dark)</title>
+  <!--
+  Task 8.23. Default style, Dark tokens; every other style uses the same tokens. No new screen or
+  pop-up: Home's own search bar, one tick in the funnel's menu, and a list under the cards.
+  "Search in notes": on by default and remembered. Off, Home searches notebook names only, as before,
+  and the bar says "Search notebooks". Ctrl/Cmd+Shift+F goes to the bar from any screen and turns it on.
+  Search starts at two characters, after a short pause in typing. Only saved text is found.
+  Results: one card (surface token) per note, best match first: note title, notebook pill, rows. A
+  row is one line, cut with "…" so the marked word always shows (match_bg); its page on the right if
+  it has one; an icon before pictures, tables and equations. A long note title is cut with "…"
+  before the pill, with the whole title in its tooltip.
+  At most 5 rows per note, then "n more in this note": it opens the note at the next of them, and
+  Enter in the find box steps through the rest. At most 50 rows in all; the pill then says "50 of 160".
+  Keys: Down from the bar goes to the first card, else the first row; Up / Down between rows, Up from
+  the first goes back; Enter or a click opens the note at that row, with collapsed parents opened,
+  the marked text in the find box and the focus on the row. Escape in the bar clears it.
+  Getting started is never in the results. A tag filter limits the results as it limits the cards.
+  -->
+  <defs><linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#5d7fb5"/><stop offset="1" stop-color="#e8b9a0"/></linearGradient></defs>
+  <rect width="3192" height="2710" fill="#050607"/>
+  <!-- Frame 1 -->
+  <text x="40.0" y="50.0" font-size="20" font-weight="600" fill="#e8eaed" text-anchor="start" xml:space="preserve">1  The word is only inside notes. Row 2 has the keyboard focus (Down from the search bar)</text>
+  <svg x="40" y="70" width="1536" height="800" viewBox="0 0 1536 800">
+    <rect x="0.0" y="0.0" width="1536.0" height="800.0" rx="0" fill="#131618"/>
+    <rect x="0.0" y="0.0" width="60.0" height="800.0" rx="0" fill="#1e2328"/>
+    <rect x="11.0" y="18.0" width="38.0" height="38.0" rx="10" fill="#f6e6c3"/>
+    <path d="M18 33l12-5 12 5-12 5zM18 38l12 5 12-5M18 42l12 5 12-5" fill="none" stroke="#1b2633" stroke-width="2" stroke-linejoin="round"/>
+    <rect x="10.0" y="82.0" width="40.0" height="40.0" rx="20" fill="#1f3043"/>
+    <g transform="translate(18 90) scale(1.0)" fill="none" stroke="#a8c7fa" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 10.5 12 4l8 6.5V19a1 1 0 0 1-1 1h-4.5v-6h-5v6H5a1 1 0 0 1-1-1z"/></g>
+    <g transform="translate(18 142) scale(1.0)" fill="none" stroke="#bac1cb" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><g transform="rotate(45 12 12)"><path d="M6.5 4h8.5c2.6 0 4.4 1.3 5 4-1.7-1.2-3-1.5-5-1.5V9.5H6.5z"/><path d="M9.3 9.5V20a1.7 1.7 0 0 0 3.4 0V9.5"/></g></g>
+    <g transform="translate(18 692) scale(1.0)" fill="none" stroke="#bac1cb" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.5"/><path d="M9.6 9.6a2.5 2.5 0 1 1 3.3 2.4c-.6.2-.9.7-.9 1.3v.6"/><path d="M12 16.5v.1"/></g>
+    <g transform="translate(18 744) scale(1.0)" fill="none" stroke="#bac1cb" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><circle cx="12" cy="12" r="7"/><path d="M12 2.500v2.500M12 19v2.500M2.500 12H5M19 12h2.500M5.300 5.300 7 7M17 17l1.700 1.700M5.300 18.700 7 17M17 7l1.700-1.700"/></g>
+    <text x="96.0" y="63.0" font-size="30" font-weight="600" fill="#e8eaed" text-anchor="start" xml:space="preserve">Notebooks</text>
+    <rect x="262.0" y="34.0" width="112.0" height="36.0" rx="16" fill="#2a3038"/>
+    <text x="318.0" y="57.0" font-size="14" font-weight="400" fill="#bac1cb" text-anchor="middle" xml:space="preserve">6 notebooks</text>
+    <rect x="1324.0" y="28.0" width="172.0" height="48.0" rx="24" fill="#a8c7fa"/>
+    <text x="1410.0" y="57.0" font-size="15" font-weight="600" fill="#102642" text-anchor="middle" xml:space="preserve">+ New Notebook</text>
+    <rect x="1260.0" y="28.0" width="48.0" height="48.0" rx="24" fill="#2a3038"/>
+    <g transform="translate(1272 40) scale(1.0)" fill="none" stroke="#e8eaed" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 4 11 13M9.500 12.500l2.500 2.500c0 3-2 5-7 5 1.500-1.500 1-2.500 1.500-4.500.3-1.700 1.500-3 3-3z"/></g>
+    <rect x="1196.0" y="28.0" width="48.0" height="48.0" rx="24" fill="#2a3038"/>
+    <g transform="translate(1208 40) scale(1.0)" fill="none" stroke="#e8eaed" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5h16l-6.200 7.500V18l-3.600 2v-7.500z"/></g>
+    <rect x="880.0" y="28.0" width="300.0" height="48.0" rx="24" fill="#1e2328" stroke="#39414d" stroke-width="1"/>
+    <g transform="translate(894 41) scale(0.92)" fill="none" stroke="#a8c7fa" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="10.500" cy="10.500" r="6"/><path d="m15 15 5 5"/></g>
+    <text x="926.0" y="57.0" font-size="15" font-weight="400" fill="#e8eaed" text-anchor="start" xml:space="preserve">entropy</text>
+    <g transform="translate(1146 42) scale(0.85)" fill="none" stroke="#bac1cb" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M7 7l10 10M17 7 7 17"/></g>
+    <text x="96.0" y="132.0" font-size="18" font-weight="600" fill="#e8eaed" text-anchor="start" xml:space="preserve">In your notes</text>
+    <rect x="215.5" y="112.0" width="121.4" height="26.0" rx="13" fill="#2a3038"/>
+    <text x="276.1" y="130.0" font-size="13" font-weight="400" fill="#bac1cb" text-anchor="middle" xml:space="preserve">6 rows in 3 notes</text>
+    <rect x="96.0" y="156.0" width="1400.0" height="172.0" rx="20" fill="#1e2328"/>
+    <text x="120.0" y="190.0" font-size="16" font-weight="600" fill="#e8eaed" text-anchor="start" xml:space="preserve">Lecture 4: Second law of thermodynamics</text>
+    <rect x="436.3" y="172.0" width="70.1" height="26.0" rx="13" fill="#1f3043"/>
+    <text x="471.3" y="190.0" font-size="13" font-weight="400" fill="#a8c7fa" text-anchor="middle" xml:space="preserve">Physics I</text>
+    <text x="120.0" y="232.0" font-size="15" font-weight="400" fill="#e8eaed" text-anchor="start" xml:space="preserve">The </text>
+    <rect x="147.3" y="215.0" width="53.5" height="23.0" rx="4" fill="#4a3f1c"/>
+    <text x="148.3" y="232.0" font-size="15" font-weight="400" fill="#e8eaed" text-anchor="start" xml:space="preserve">entropy</text>
+    <text x="199.7" y="232.0" font-size="15" font-weight="400" fill="#e8eaed" text-anchor="start" xml:space="preserve"> of an isolated system never decreases.</text>
+    <text x="1468.0" y="232.0" font-size="13" font-weight="400" fill="#bac1cb" text-anchor="end" xml:space="preserve">p. 7</text>
+    <rect x="108.0" y="244.0" width="1376.0" height="36.0" rx="10" fill="#1f3043" stroke="#a8c7fa" stroke-width="2"/>
+    <rect x="119.0" y="251.0" width="53.2" height="23.0" rx="4" fill="#4a3f1c"/>
+    <text x="120.0" y="268.0" font-size="15" font-weight="400" fill="#e8eaed" text-anchor="start" xml:space="preserve">Entropy</text>
+    <text x="171.2" y="268.0" font-size="15" font-weight="400" fill="#e8eaed" text-anchor="start" xml:space="preserve"> change for a reversible process: heat added divided by temperature.</text>
+    <text x="1468.0" y="268.0" font-size="13" font-weight="400" fill="#bac1cb" text-anchor="end" xml:space="preserve">p. 9</text>
+    <g transform="translate(120 288) scale(0.85)" fill="none" stroke="#bac1cb" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="5" width="16" height="14" rx="2"/><circle cx="9" cy="10" r="1.500"/><path d="m5 18 5-5 3 3 3-3 4 4"/></g>
+    <text x="148.0" y="304.0" font-size="15" font-weight="400" fill="#e8eaed" text-anchor="start" xml:space="preserve">Figure 3: </text>
+    <rect x="207.8" y="287.0" width="53.5" height="23.0" rx="4" fill="#4a3f1c"/>
+    <text x="208.8" y="304.0" font-size="15" font-weight="400" fill="#e8eaed" text-anchor="start" xml:space="preserve">entropy</text>
+    <text x="260.3" y="304.0" font-size="15" font-weight="400" fill="#e8eaed" text-anchor="start" xml:space="preserve"> of mixing for two ideal gases</text>
+    <text x="1468.0" y="304.0" font-size="13" font-weight="400" fill="#bac1cb" text-anchor="end" xml:space="preserve">p. 12</text>
+    <rect x="96.0" y="342.0" width="1400.0" height="136.0" rx="20" fill="#1e2328"/>
+    <text x="120.0" y="376.0" font-size="16" font-weight="600" fill="#e8eaed" text-anchor="start" xml:space="preserve">Lecture 9: Decision trees, information gain and choosing the best attribute to split on at every node</text>
+    <rect x="854.9" y="358.0" width="124.0" height="26.0" rx="13" fill="#1f3043"/>
+    <text x="916.9" y="376.0" font-size="13" font-weight="400" fill="#a8c7fa" text-anchor="middle" xml:space="preserve">Machine Learning</text>
+    <text x="120.0" y="418.0" font-size="15" font-weight="400" fill="#e8eaed" text-anchor="start" xml:space="preserve">Information gain is the drop in </text>
+    <rect x="324.9" y="401.0" width="53.5" height="23.0" rx="4" fill="#4a3f1c"/>
+    <text x="325.9" y="418.0" font-size="15" font-weight="400" fill="#e8eaed" text-anchor="start" xml:space="preserve">entropy</text>
+    <text x="377.3" y="418.0" font-size="15" font-weight="400" fill="#e8eaed" text-anchor="start" xml:space="preserve"> after a split.</text>
+    <text x="1468.0" y="418.0" font-size="13" font-weight="400" fill="#bac1cb" text-anchor="end" xml:space="preserve">p. 15</text>
+    <text x="120.0" y="454.0" font-size="15" font-weight="400" fill="#e8eaed" text-anchor="start" xml:space="preserve">… which is why the attribute with the lowest remaining </text>
+    <rect x="482.6" y="437.0" width="53.5" height="23.0" rx="4" fill="#4a3f1c"/>
+    <text x="483.6" y="454.0" font-size="15" font-weight="400" fill="#e8eaed" text-anchor="start" xml:space="preserve">entropy</text>
+    <text x="535.1" y="454.0" font-size="15" font-weight="400" fill="#e8eaed" text-anchor="start" xml:space="preserve"> is chosen first, and the tree stops growing when every leaf …</text>
+    <text x="1468.0" y="454.0" font-size="13" font-weight="400" fill="#bac1cb" text-anchor="end" xml:space="preserve">p. 18</text>
+    <rect x="96.0" y="492.0" width="1400.0" height="100.0" rx="20" fill="#1e2328"/>
+    <text x="120.0" y="526.0" font-size="16" font-weight="600" fill="#e8eaed" text-anchor="start" xml:space="preserve">Revision for the final</text>
+    <rect x="283.5" y="508.0" width="70.1" height="26.0" rx="13" fill="#1f3043"/>
+    <text x="318.6" y="526.0" font-size="13" font-weight="400" fill="#a8c7fa" text-anchor="middle" xml:space="preserve">Physics I</text>
+    <text x="120.0" y="568.0" font-size="15" font-weight="400" fill="#e8eaed" text-anchor="start" xml:space="preserve">Know the difference between enthalpy and </text>
+    <rect x="406.6" y="551.0" width="53.5" height="23.0" rx="4" fill="#4a3f1c"/>
+    <text x="407.6" y="568.0" font-size="15" font-weight="400" fill="#e8eaed" text-anchor="start" xml:space="preserve">entropy</text>
+    <text x="459.0" y="568.0" font-size="15" font-weight="400" fill="#e8eaed" text-anchor="start" xml:space="preserve">.</text>
+  </svg>
+  <!-- Frame 2 -->
+  <text x="1616.0" y="50.0" font-size="20" font-weight="600" fill="#e8eaed" text-anchor="start" xml:space="preserve">2  &quot;Search in notes&quot; in the funnel&#x27;s menu. A tag filter limits the note results too</text>
+  <svg x="1616" y="70" width="1536" height="800" viewBox="0 0 1536 800">
+    <rect x="0.0" y="0.0" width="1536.0" height="800.0" rx="0" fill="#131618"/>
+    <rect x="0.0" y="0.0" width="60.0" height="800.0" rx="0" fill="#1e2328"/>
+    <rect x="11.0" y="18.0" width="38.0" height="38.0" rx="10" fill="#f6e6c3"/>
+    <path d="M18 33l12-5 12 5-12 5zM18 38l12 5 12-5M18 42l12 5 12-5" fill="none" stroke="#1b2633" stroke-width="2" stroke-linejoin="round"/>
+    <rect x="10.0" y="82.0" width="40.0" height="40.0" rx="20" fill="#1f3043"/>
+    <g transform="translate(18 90) scale(1.0)" fill="none" stroke="#a8c7fa" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 10.5 12 4l8 6.5V19a1 1 0 0 1-1 1h-4.5v-6h-5v6H5a1 1 0 0 1-1-1z"/></g>
+    <g transform="translate(18 142) scale(1.0)" fill="none" stroke="#bac1cb" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><g transform="rotate(45 12 12)"><path d="M6.5 4h8.5c2.6 0 4.4 1.3 5 4-1.7-1.2-3-1.5-5-1.5V9.5H6.5z"/><path d="M9.3 9.5V20a1.7 1.7 0 0 0 3.4 0V9.5"/></g></g>
+    <g transform="translate(18 692) scale(1.0)" fill="none" stroke="#bac1cb" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.5"/><path d="M9.6 9.6a2.5 2.5 0 1 1 3.3 2.4c-.6.2-.9.7-.9 1.3v.6"/><path d="M12 16.5v.1"/></g>
+    <g transform="translate(18 744) scale(1.0)" fill="none" stroke="#bac1cb" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><circle cx="12" cy="12" r="7"/><path d="M12 2.500v2.500M12 19v2.500M2.500 12H5M19 12h2.500M5.300 5.300 7 7M17 17l1.700 1.700M5.300 18.700 7 17M17 7l1.700-1.700"/></g>
+    <text x="96.0" y="63.0" font-size="30" font-weight="600" fill="#e8eaed" text-anchor="start" xml:space="preserve">Notebooks</text>
+    <rect x="262.0" y="34.0" width="112.0" height="36.0" rx="16" fill="#2a3038"/>
+    <text x="318.0" y="57.0" font-size="14" font-weight="400" fill="#bac1cb" text-anchor="middle" xml:space="preserve">6 notebooks</text>
+    <rect x="1324.0" y="28.0" width="172.0" height="48.0" rx="24" fill="#a8c7fa"/>
+    <text x="1410.0" y="57.0" font-size="15" font-weight="600" fill="#102642" text-anchor="middle" xml:space="preserve">+ New Notebook</text>
+    <rect x="1260.0" y="28.0" width="48.0" height="48.0" rx="24" fill="#2a3038"/>
+    <g transform="translate(1272 40) scale(1.0)" fill="none" stroke="#e8eaed" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 4 11 13M9.500 12.500l2.500 2.500c0 3-2 5-7 5 1.500-1.500 1-2.500 1.500-4.500.3-1.700 1.500-3 3-3z"/></g>
+    <rect x="1196.0" y="28.0" width="48.0" height="48.0" rx="24" fill="#1f3043" stroke="#a8c7fa" stroke-width="1"/>
+    <g transform="translate(1208 40) scale(1.0)" fill="none" stroke="#e8eaed" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5h16l-6.200 7.500V18l-3.600 2v-7.500z"/></g>
+    <rect x="880.0" y="28.0" width="300.0" height="48.0" rx="24" fill="#1e2328" stroke="#a8c7fa" stroke-width="2"/>
+    <g transform="translate(894 41) scale(0.92)" fill="none" stroke="#a8c7fa" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="10.500" cy="10.500" r="6"/><path d="m15 15 5 5"/></g>
+    <text x="926.0" y="57.0" font-size="15" font-weight="400" fill="#e8eaed" text-anchor="start" xml:space="preserve">entropy</text>
+    <rect x="979.5" y="42.0" width="1.5" height="20.0" rx="0" fill="#e8eaed"/>
+    <g transform="translate(1146 42) scale(0.85)" fill="none" stroke="#bac1cb" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M7 7l10 10M17 7 7 17"/></g>
+    <rect x="96.0" y="100.0" width="81.5" height="30.0" rx="15" fill="#203a5a"/>
+    <text x="136.8" y="120.0" font-size="13" font-weight="400" fill="#cfe2ff" text-anchor="middle" xml:space="preserve">Sem 2  ✕</text>
+    <text x="193.5" y="120.0" font-size="13" font-weight="400" fill="#a8c7fa" text-anchor="start" xml:space="preserve">Clear filters</text>
+    <text x="96.0" y="170.0" font-size="18" font-weight="600" fill="#e8eaed" text-anchor="start" xml:space="preserve">In your notes</text>
+    <rect x="215.5" y="150.0" width="121.4" height="26.0" rx="13" fill="#2a3038"/>
+    <text x="276.1" y="168.0" font-size="13" font-weight="400" fill="#bac1cb" text-anchor="middle" xml:space="preserve">4 rows in 2 notes</text>
+    <rect x="96.0" y="194.0" width="1400.0" height="172.0" rx="20" fill="#1e2328"/>
+    <text x="120.0" y="228.0" font-size="16" font-weight="600" fill="#e8eaed" text-anchor="start" xml:space="preserve">Lecture 4: Second law of thermodynamics</text>
+    <rect x="436.3" y="210.0" width="70.1" height="26.0" rx="13" fill="#1f3043"/>
+    <text x="471.3" y="228.0" font-size="13" font-weight="400" fill="#a8c7fa" text-anchor="middle" xml:space="preserve">Physics I</text>
+    <text x="120.0" y="270.0" font-size="15" font-weight="400" fill="#e8eaed" text-anchor="start" xml:space="preserve">The </text>
+    <rect x="147.3" y="253.0" width="53.5" height="23.0" rx="4" fill="#4a3f1c"/>
+    <text x="148.3" y="270.0" font-size="15" font-weight="400" fill="#e8eaed" text-anchor="start" xml:space="preserve">entropy</text>
+    <text x="199.7" y="270.0" font-size="15" font-weight="400" fill="#e8eaed" text-anchor="start" xml:space="preserve"> of an isolated system never decreases.</text>
+    <text x="1468.0" y="270.0" font-size="13" font-weight="400" fill="#bac1cb" text-anchor="end" xml:space="preserve">p. 7</text>
+    <rect x="119.0" y="289.0" width="53.2" height="23.0" rx="4" fill="#4a3f1c"/>
+    <text x="120.0" y="306.0" font-size="15" font-weight="400" fill="#e8eaed" text-anchor="start" xml:space="preserve">Entropy</text>
+    <text x="171.2" y="306.0" font-size="15" font-weight="400" fill="#e8eaed" text-anchor="start" xml:space="preserve"> change for a reversible process: heat added divided by temperature.</text>
+    <text x="1468.0" y="306.0" font-size="13" font-weight="400" fill="#bac1cb" text-anchor="end" xml:space="preserve">p. 9</text>
+    <g transform="translate(120 326) scale(0.85)" fill="none" stroke="#bac1cb" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="5" width="16" height="14" rx="2"/><circle cx="9" cy="10" r="1.500"/><path d="m5 18 5-5 3 3 3-3 4 4"/></g>
+    <text x="148.0" y="342.0" font-size="15" font-weight="400" fill="#e8eaed" text-anchor="start" xml:space="preserve">Figure 3: </text>
+    <rect x="207.8" y="325.0" width="53.5" height="23.0" rx="4" fill="#4a3f1c"/>
+    <text x="208.8" y="342.0" font-size="15" font-weight="400" fill="#e8eaed" text-anchor="start" xml:space="preserve">entropy</text>
+    <text x="260.3" y="342.0" font-size="15" font-weight="400" fill="#e8eaed" text-anchor="start" xml:space="preserve"> of mixing for two ideal gases</text>
+    <text x="1468.0" y="342.0" font-size="13" font-weight="400" fill="#bac1cb" text-anchor="end" xml:space="preserve">p. 12</text>
+    <rect x="96.0" y="380.0" width="1400.0" height="100.0" rx="20" fill="#1e2328"/>
+    <text x="120.0" y="414.0" font-size="16" font-weight="600" fill="#e8eaed" text-anchor="start" xml:space="preserve">Revision for the final</text>
+    <rect x="283.5" y="396.0" width="70.1" height="26.0" rx="13" fill="#1f3043"/>
+    <text x="318.6" y="414.0" font-size="13" font-weight="400" fill="#a8c7fa" text-anchor="middle" xml:space="preserve">Physics I</text>
+    <text x="120.0" y="456.0" font-size="15" font-weight="400" fill="#e8eaed" text-anchor="start" xml:space="preserve">Know the difference between enthalpy and </text>
+    <rect x="406.6" y="439.0" width="53.5" height="23.0" rx="4" fill="#4a3f1c"/>
+    <text x="407.6" y="456.0" font-size="15" font-weight="400" fill="#e8eaed" text-anchor="start" xml:space="preserve">entropy</text>
+    <text x="459.0" y="456.0" font-size="15" font-weight="400" fill="#e8eaed" text-anchor="start" xml:space="preserve">.</text>
+    <rect x="1076.0" y="84.0" width="268.0" height="338.0" rx="12" fill="#1e2328" stroke="#39414d" stroke-width="1"/>
+    <text x="1094.0" y="112.0" font-size="12" font-weight="600" fill="#bac1cb" text-anchor="start" xml:space="preserve">Search</text>
+    <rect x="1084.0" y="120.0" width="252.0" height="30.0" rx="8" fill="#1f3043"/>
+    <rect x="1096.0" y="127.0" width="16.0" height="16.0" rx="4" fill="#a8c7fa" stroke="#a8c7fa" stroke-width="1.5"/>
+    <path d="m1100 135 3 3 6-6" fill="none" stroke="#102642" stroke-width="2"/>
+    <text x="1124.0" y="140.0" font-size="14" font-weight="400" fill="#e8eaed" text-anchor="start" xml:space="preserve">Search in notes</text>
+    <rect x="1086.0" y="154.0" width="248.0" height="1.0" rx="0" fill="#39414d"/>
+    <text x="1094.0" y="180.0" font-size="12" font-weight="600" fill="#bac1cb" text-anchor="start" xml:space="preserve">Sort by</text>
+    <circle cx="1104" cy="203" r="7.500" fill="none" stroke="#a8c7fa" stroke-width="1.500"/>
+    <circle cx="1104" cy="203" r="4" fill="#a8c7fa"/>
+    <text x="1124.0" y="208.0" font-size="14" font-weight="400" fill="#e8eaed" text-anchor="start" xml:space="preserve">Last changed</text>
+    <circle cx="1104" cy="233" r="7.500" fill="none" stroke="#bac1cb" stroke-width="1.500"/>
+    <text x="1124.0" y="238.0" font-size="14" font-weight="400" fill="#e8eaed" text-anchor="start" xml:space="preserve">Name</text>
+    <circle cx="1104" cy="263" r="7.500" fill="none" stroke="#bac1cb" stroke-width="1.500"/>
+    <text x="1124.0" y="268.0" font-size="14" font-weight="400" fill="#e8eaed" text-anchor="start" xml:space="preserve">Date created</text>
+    <rect x="1086.0" y="282.0" width="248.0" height="1.0" rx="0" fill="#39414d"/>
+    <text x="1094.0" y="308.0" font-size="12" font-weight="600" fill="#bac1cb" text-anchor="start" xml:space="preserve">Filter by tag</text>
+    <rect x="1096.0" y="323.0" width="16.0" height="16.0" rx="4" fill="#a8c7fa" stroke="#a8c7fa" stroke-width="1.5"/>
+    <path d="m1100 331 3 3 6-6" fill="none" stroke="#102642" stroke-width="2"/>
+    <circle cx="1130" cy="331" r="6" fill="#cfe2ff"/>
+    <text x="1144.0" y="336.0" font-size="14" font-weight="400" fill="#e8eaed" text-anchor="start" xml:space="preserve">Sem 2</text>
+    <rect x="1096.0" y="353.0" width="16.0" height="16.0" rx="4" fill="none" stroke="#bac1cb" stroke-width="1.5"/>
+    <circle cx="1130" cy="361" r="6" fill="#ffd2cc"/>
+    <text x="1144.0" y="366.0" font-size="14" font-weight="400" fill="#e8eaed" text-anchor="start" xml:space="preserve">Exam soon</text>
+    <rect x="1086.0" y="380.0" width="248.0" height="1.0" rx="0" fill="#39414d"/>
+    <text x="1096.0" y="406.0" font-size="14" font-weight="400" fill="#e8eaed" text-anchor="start" xml:space="preserve">Clear filters</text>
+  </svg>
+  <!-- Frame 3 -->
+  <text x="40.0" y="940.0" font-size="20" font-weight="600" fill="#e8eaed" text-anchor="start" xml:space="preserve">3  A notebook&#x27;s name matches too: its card stays first, the note results follow below it</text>
+  <svg x="40" y="960" width="1536" height="800" viewBox="0 0 1536 800">
+    <rect x="0.0" y="0.0" width="1536.0" height="800.0" rx="0" fill="#131618"/>
+    <rect x="0.0" y="0.0" width="60.0" height="800.0" rx="0" fill="#1e2328"/>
+    <rect x="11.0" y="18.0" width="38.0" height="38.0" rx="10" fill="#f6e6c3"/>
+    <path d="M18 33l12-5 12 5-12 5zM18 38l12 5 12-5M18 42l12 5 12-5" fill="none" stroke="#1b2633" stroke-width="2" stroke-linejoin="round"/>
+    <rect x="10.0" y="82.0" width="40.0" height="40.0" rx="20" fill="#1f3043"/>
+    <g transform="translate(18 90) scale(1.0)" fill="none" stroke="#a8c7fa" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 10.5 12 4l8 6.5V19a1 1 0 0 1-1 1h-4.5v-6h-5v6H5a1 1 0 0 1-1-1z"/></g>
+    <g transform="translate(18 142) scale(1.0)" fill="none" stroke="#bac1cb" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><g transform="rotate(45 12 12)"><path d="M6.5 4h8.5c2.6 0 4.4 1.3 5 4-1.7-1.2-3-1.5-5-1.5V9.5H6.5z"/><path d="M9.3 9.5V20a1.7 1.7 0 0 0 3.4 0V9.5"/></g></g>
+    <g transform="translate(18 692) scale(1.0)" fill="none" stroke="#bac1cb" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.5"/><path d="M9.6 9.6a2.5 2.5 0 1 1 3.3 2.4c-.6.2-.9.7-.9 1.3v.6"/><path d="M12 16.5v.1"/></g>
+    <g transform="translate(18 744) scale(1.0)" fill="none" stroke="#bac1cb" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><circle cx="12" cy="12" r="7"/><path d="M12 2.500v2.500M12 19v2.500M2.500 12H5M19 12h2.500M5.300 5.300 7 7M17 17l1.700 1.700M5.300 18.700 7 17M17 7l1.700-1.700"/></g>
+    <text x="96.0" y="63.0" font-size="30" font-weight="600" fill="#e8eaed" text-anchor="start" xml:space="preserve">Notebooks</text>
+    <rect x="262.0" y="34.0" width="112.0" height="36.0" rx="16" fill="#2a3038"/>
+    <text x="318.0" y="57.0" font-size="14" font-weight="400" fill="#bac1cb" text-anchor="middle" xml:space="preserve">6 notebooks</text>
+    <rect x="1324.0" y="28.0" width="172.0" height="48.0" rx="24" fill="#a8c7fa"/>
+    <text x="1410.0" y="57.0" font-size="15" font-weight="600" fill="#102642" text-anchor="middle" xml:space="preserve">+ New Notebook</text>
+    <rect x="1260.0" y="28.0" width="48.0" height="48.0" rx="24" fill="#2a3038"/>
+    <g transform="translate(1272 40) scale(1.0)" fill="none" stroke="#e8eaed" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 4 11 13M9.500 12.500l2.500 2.500c0 3-2 5-7 5 1.500-1.500 1-2.500 1.500-4.500.3-1.700 1.500-3 3-3z"/></g>
+    <rect x="1196.0" y="28.0" width="48.0" height="48.0" rx="24" fill="#2a3038"/>
+    <g transform="translate(1208 40) scale(1.0)" fill="none" stroke="#e8eaed" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5h16l-6.200 7.500V18l-3.600 2v-7.500z"/></g>
+    <rect x="880.0" y="28.0" width="300.0" height="48.0" rx="24" fill="#1e2328" stroke="#a8c7fa" stroke-width="2"/>
+    <g transform="translate(894 41) scale(0.92)" fill="none" stroke="#a8c7fa" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="10.500" cy="10.500" r="6"/><path d="m15 15 5 5"/></g>
+    <text x="926.0" y="57.0" font-size="15" font-weight="400" fill="#e8eaed" text-anchor="start" xml:space="preserve">physics</text>
+    <rect x="975.8" y="42.0" width="1.5" height="20.0" rx="0" fill="#e8eaed"/>
+    <g transform="translate(1146 42) scale(0.85)" fill="none" stroke="#bac1cb" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M7 7l10 10M17 7 7 17"/></g>
+    <rect x="96.0" y="108.0" width="334.0" height="452.0" rx="26" fill="#1e2328"/>
+    <rect x="120.0" y="132.0" width="286.0" height="278.0" rx="16" fill="#131618"/>
+    <rect x="120.0" y="132.0" width="52.0" height="52.0" rx="12" fill="#1f3043"/>
+    <text x="146.0" y="165.0" font-size="17" font-weight="600" fill="#a8c7fa" text-anchor="middle" xml:space="preserve">PI</text>
+    <text x="120.0" y="452.0" font-size="19" font-weight="600" fill="#e8eaed" text-anchor="start" xml:space="preserve">Physics I</text>
+    <rect x="374.0" y="430.0" width="32.0" height="32.0" rx="8" fill="#2a3038"/>
+    <circle cx="390" cy="440" r="1.800" fill="#e8eaed"/>
+    <circle cx="390" cy="446" r="1.800" fill="#e8eaed"/>
+    <circle cx="390" cy="452" r="1.800" fill="#e8eaed"/>
+    <text x="120.0" y="488.0" font-size="14" font-weight="400" fill="#bac1cb" text-anchor="start" xml:space="preserve">2026-12-15</text>
+    <rect x="120.0" y="506.0" width="70.0" height="28.0" rx="14" fill="#203a5a"/>
+    <text x="155.0" y="525.0" font-size="13" font-weight="400" fill="#cfe2ff" text-anchor="middle" xml:space="preserve">Sem 2</text>
+    <text x="96.0" y="612.0" font-size="18" font-weight="600" fill="#e8eaed" text-anchor="start" xml:space="preserve">In your notes</text>
+    <rect x="215.5" y="592.0" width="121.4" height="26.0" rx="13" fill="#2a3038"/>
+    <text x="276.1" y="610.0" font-size="13" font-weight="400" fill="#bac1cb" text-anchor="middle" xml:space="preserve">3 rows in 2 notes</text>
+    <rect x="96.0" y="636.0" width="1400.0" height="136.0" rx="20" fill="#1e2328"/>
+    <text x="120.0" y="670.0" font-size="16" font-weight="600" fill="#e8eaed" text-anchor="start" xml:space="preserve">Lecture 1: What this course covers</text>
+    <rect x="378.8" y="652.0" width="70.1" height="26.0" rx="13" fill="#1f3043"/>
+    <text x="413.8" y="670.0" font-size="13" font-weight="400" fill="#a8c7fa" text-anchor="middle" xml:space="preserve">Physics I</text>
+    <rect x="119.0" y="695.0" width="49.4" height="23.0" rx="4" fill="#4a3f1c"/>
+    <text x="120.0" y="712.0" font-size="15" font-weight="400" fill="#e8eaed" text-anchor="start" xml:space="preserve">Physics</text>
+    <text x="167.4" y="712.0" font-size="15" font-weight="400" fill="#e8eaed" text-anchor="start" xml:space="preserve"> describes matter, energy and how they interact.</text>
+    <text x="1468.0" y="712.0" font-size="13" font-weight="400" fill="#bac1cb" text-anchor="end" xml:space="preserve">p. 2</text>
+    <text x="120.0" y="748.0" font-size="15" font-weight="400" fill="#e8eaed" text-anchor="start" xml:space="preserve">You need only school </text>
+    <rect x="263.7" y="731.0" width="49.8" height="23.0" rx="4" fill="#4a3f1c"/>
+    <text x="264.7" y="748.0" font-size="15" font-weight="400" fill="#e8eaed" text-anchor="start" xml:space="preserve">physics</text>
+    <text x="312.5" y="748.0" font-size="15" font-weight="400" fill="#e8eaed" text-anchor="start" xml:space="preserve"> and basic calculus.</text>
+    <text x="1468.0" y="748.0" font-size="13" font-weight="400" fill="#bac1cb" text-anchor="end" xml:space="preserve">p. 3</text>
+    <rect x="96.0" y="786.0" width="1400.0" height="100.0" rx="20" fill="#1e2328"/>
+    <text x="120.0" y="820.0" font-size="16" font-weight="600" fill="#e8eaed" text-anchor="start" xml:space="preserve">Revision for the final</text>
+    <rect x="283.5" y="802.0" width="70.1" height="26.0" rx="13" fill="#1f3043"/>
+    <text x="318.6" y="820.0" font-size="13" font-weight="400" fill="#a8c7fa" text-anchor="middle" xml:space="preserve">Physics I</text>
+    <text x="120.0" y="862.0" font-size="15" font-weight="400" fill="#e8eaed" text-anchor="start" xml:space="preserve">Bring the </text>
+    <rect x="183.3" y="845.0" width="49.8" height="23.0" rx="4" fill="#4a3f1c"/>
+    <text x="184.3" y="862.0" font-size="15" font-weight="400" fill="#e8eaed" text-anchor="start" xml:space="preserve">physics</text>
+    <text x="232.1" y="862.0" font-size="15" font-weight="400" fill="#e8eaed" text-anchor="start" xml:space="preserve"> formula sheet.</text>
+  </svg>
+  <!-- Frame 4 -->
+  <text x="1616.0" y="940.0" font-size="20" font-weight="600" fill="#e8eaed" text-anchor="start" xml:space="preserve">4  Many results: 5 rows per note, 50 in all. The last line shows at the end of the list (groups in between left out here)</text>
+  <svg x="1616" y="960" width="1536" height="800" viewBox="0 0 1536 800">
+    <rect x="0.0" y="0.0" width="1536.0" height="800.0" rx="0" fill="#131618"/>
+    <rect x="0.0" y="0.0" width="60.0" height="800.0" rx="0" fill="#1e2328"/>
+    <rect x="11.0" y="18.0" width="38.0" height="38.0" rx="10" fill="#f6e6c3"/>
+    <path d="M18 33l12-5 12 5-12 5zM18 38l12 5 12-5M18 42l12 5 12-5" fill="none" stroke="#1b2633" stroke-width="2" stroke-linejoin="round"/>
+    <rect x="10.0" y="82.0" width="40.0" height="40.0" rx="20" fill="#1f3043"/>
+    <g transform="translate(18 90) scale(1.0)" fill="none" stroke="#a8c7fa" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 10.5 12 4l8 6.5V19a1 1 0 0 1-1 1h-4.5v-6h-5v6H5a1 1 0 0 1-1-1z"/></g>
+    <g transform="translate(18 142) scale(1.0)" fill="none" stroke="#bac1cb" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><g transform="rotate(45 12 12)"><path d="M6.5 4h8.5c2.6 0 4.4 1.3 5 4-1.7-1.2-3-1.5-5-1.5V9.5H6.5z"/><path d="M9.3 9.5V20a1.7 1.7 0 0 0 3.4 0V9.5"/></g></g>
+    <g transform="translate(18 692) scale(1.0)" fill="none" stroke="#bac1cb" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.5"/><path d="M9.6 9.6a2.5 2.5 0 1 1 3.3 2.4c-.6.2-.9.7-.9 1.3v.6"/><path d="M12 16.5v.1"/></g>
+    <g transform="translate(18 744) scale(1.0)" fill="none" stroke="#bac1cb" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><circle cx="12" cy="12" r="7"/><path d="M12 2.500v2.500M12 19v2.500M2.500 12H5M19 12h2.500M5.300 5.300 7 7M17 17l1.700 1.700M5.300 18.700 7 17M17 7l1.700-1.700"/></g>
+    <text x="96.0" y="63.0" font-size="30" font-weight="600" fill="#e8eaed" text-anchor="start" xml:space="preserve">Notebooks</text>
+    <rect x="262.0" y="34.0" width="112.0" height="36.0" rx="16" fill="#2a3038"/>
+    <text x="318.0" y="57.0" font-size="14" font-weight="400" fill="#bac1cb" text-anchor="middle" xml:space="preserve">6 notebooks</text>
+    <rect x="1324.0" y="28.0" width="172.0" height="48.0" rx="24" fill="#a8c7fa"/>
+    <text x="1410.0" y="57.0" font-size="15" font-weight="600" fill="#102642" text-anchor="middle" xml:space="preserve">+ New Notebook</text>
+    <rect x="1260.0" y="28.0" width="48.0" height="48.0" rx="24" fill="#2a3038"/>
+    <g transform="translate(1272 40) scale(1.0)" fill="none" stroke="#e8eaed" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 4 11 13M9.500 12.500l2.500 2.500c0 3-2 5-7 5 1.500-1.500 1-2.500 1.500-4.500.3-1.700 1.500-3 3-3z"/></g>
+    <rect x="1196.0" y="28.0" width="48.0" height="48.0" rx="24" fill="#2a3038"/>
+    <g transform="translate(1208 40) scale(1.0)" fill="none" stroke="#e8eaed" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5h16l-6.200 7.500V18l-3.600 2v-7.500z"/></g>
+    <rect x="880.0" y="28.0" width="300.0" height="48.0" rx="24" fill="#1e2328" stroke="#a8c7fa" stroke-width="2"/>
+    <g transform="translate(894 41) scale(0.92)" fill="none" stroke="#a8c7fa" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="10.500" cy="10.500" r="6"/><path d="m15 15 5 5"/></g>
+    <text x="926.0" y="57.0" font-size="15" font-weight="400" fill="#e8eaed" text-anchor="start" xml:space="preserve">energy</text>
+    <rect x="973.5" y="42.0" width="1.5" height="20.0" rx="0" fill="#e8eaed"/>
+    <g transform="translate(1146 42) scale(0.85)" fill="none" stroke="#bac1cb" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M7 7l10 10M17 7 7 17"/></g>
+    <text x="96.0" y="132.0" font-size="18" font-weight="600" fill="#e8eaed" text-anchor="start" xml:space="preserve">In your notes</text>
+    <rect x="215.5" y="112.0" width="77.8" height="26.0" rx="13" fill="#2a3038"/>
+    <text x="254.3" y="130.0" font-size="13" font-weight="400" fill="#bac1cb" text-anchor="middle" xml:space="preserve">50 of 160</text>
+    <rect x="96.0" y="156.0" width="1400.0" height="280.0" rx="20" fill="#1e2328"/>
+    <text x="120.0" y="190.0" font-size="16" font-weight="600" fill="#e8eaed" text-anchor="start" xml:space="preserve">Lecture 2: Work and energy</text>
+    <rect x="333.6" y="172.0" width="70.1" height="26.0" rx="13" fill="#1f3043"/>
+    <text x="368.6" y="190.0" font-size="13" font-weight="400" fill="#a8c7fa" text-anchor="middle" xml:space="preserve">Physics I</text>
+    <rect x="119.0" y="215.0" width="47.2" height="23.0" rx="4" fill="#4a3f1c"/>
+    <text x="120.0" y="232.0" font-size="15" font-weight="400" fill="#e8eaed" text-anchor="start" xml:space="preserve">Energy</text>
+    <text x="165.2" y="232.0" font-size="15" font-weight="400" fill="#e8eaed" text-anchor="start" xml:space="preserve"> cannot be created or destroyed, only changed from one form to another.</text>
+    <text x="1468.0" y="232.0" font-size="13" font-weight="400" fill="#bac1cb" text-anchor="end" xml:space="preserve">p. 3</text>
+    <text x="120.0" y="268.0" font-size="15" font-weight="400" fill="#e8eaed" text-anchor="start" xml:space="preserve">Kinetic </text>
+    <rect x="167.4" y="251.0" width="47.5" height="23.0" rx="4" fill="#4a3f1c"/>
+    <text x="168.4" y="268.0" font-size="15" font-weight="400" fill="#e8eaed" text-anchor="start" xml:space="preserve">energy</text>
+    <text x="213.8" y="268.0" font-size="15" font-weight="400" fill="#e8eaed" text-anchor="start" xml:space="preserve"> is half the mass times the speed squared.</text>
+    <text x="1468.0" y="268.0" font-size="13" font-weight="400" fill="#bac1cb" text-anchor="end" xml:space="preserve">p. 5</text>
+    <text x="120.0" y="304.0" font-size="15" font-weight="400" fill="#e8eaed" text-anchor="start" xml:space="preserve">Potential </text>
+    <rect x="181.1" y="287.0" width="47.5" height="23.0" rx="4" fill="#4a3f1c"/>
+    <text x="182.1" y="304.0" font-size="15" font-weight="400" fill="#e8eaed" text-anchor="start" xml:space="preserve">energy</text>
+    <text x="227.5" y="304.0" font-size="15" font-weight="400" fill="#e8eaed" text-anchor="start" xml:space="preserve"> depends on where the reference level is.</text>
+    <text x="1468.0" y="304.0" font-size="13" font-weight="400" fill="#bac1cb" text-anchor="end" xml:space="preserve">p. 6</text>
+    <text x="120.0" y="340.0" font-size="15" font-weight="400" fill="#e8eaed" text-anchor="start" xml:space="preserve">Work done by friction leaves the system as thermal </text>
+    <rect x="459.5" y="323.0" width="47.5" height="23.0" rx="4" fill="#4a3f1c"/>
+    <text x="460.5" y="340.0" font-size="15" font-weight="400" fill="#e8eaed" text-anchor="start" xml:space="preserve">energy</text>
+    <text x="506.0" y="340.0" font-size="15" font-weight="400" fill="#e8eaed" text-anchor="start" xml:space="preserve">.</text>
+    <text x="1468.0" y="340.0" font-size="13" font-weight="400" fill="#bac1cb" text-anchor="end" xml:space="preserve">p. 8</text>
+    <g transform="translate(120 360) scale(0.85)" fill="none" stroke="#bac1cb" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="5" width="16" height="14" rx="2"/><circle cx="9" cy="10" r="1.500"/><path d="m5 18 5-5 3 3 3-3 4 4"/></g>
+    <text x="148.0" y="376.0" font-size="15" font-weight="400" fill="#e8eaed" text-anchor="start" xml:space="preserve">Figure 2: </text>
+    <rect x="207.8" y="359.0" width="47.5" height="23.0" rx="4" fill="#4a3f1c"/>
+    <text x="208.8" y="376.0" font-size="15" font-weight="400" fill="#e8eaed" text-anchor="start" xml:space="preserve">energy</text>
+    <text x="254.3" y="376.0" font-size="15" font-weight="400" fill="#e8eaed" text-anchor="start" xml:space="preserve"> of a pendulum over one swing</text>
+    <text x="1468.0" y="376.0" font-size="13" font-weight="400" fill="#bac1cb" text-anchor="end" xml:space="preserve">p. 9</text>
+    <text x="120.0" y="411.0" font-size="14" font-weight="400" fill="#a8c7fa" text-anchor="start" xml:space="preserve">23 more in this note</text>
+    <rect x="96.0" y="450.0" width="1400.0" height="172.0" rx="20" fill="#1e2328"/>
+    <text x="120.0" y="484.0" font-size="16" font-weight="600" fill="#e8eaed" text-anchor="start" xml:space="preserve">Lecture 6: Cell respiration</text>
+    <rect x="318.0" y="466.0" width="71.9" height="26.0" rx="13" fill="#1f3043"/>
+    <text x="354.0" y="484.0" font-size="13" font-weight="400" fill="#a8c7fa" text-anchor="middle" xml:space="preserve">Biology I</text>
+    <text x="120.0" y="526.0" font-size="15" font-weight="400" fill="#e8eaed" text-anchor="start" xml:space="preserve">Glucose is broken down to release </text>
+    <rect x="349.5" y="509.0" width="47.5" height="23.0" rx="4" fill="#4a3f1c"/>
+    <text x="350.5" y="526.0" font-size="15" font-weight="400" fill="#e8eaed" text-anchor="start" xml:space="preserve">energy</text>
+    <text x="396.0" y="526.0" font-size="15" font-weight="400" fill="#e8eaed" text-anchor="start" xml:space="preserve"> as ATP.</text>
+    <text x="1468.0" y="526.0" font-size="13" font-weight="400" fill="#bac1cb" text-anchor="end" xml:space="preserve">p. 4</text>
+    <text x="120.0" y="562.0" font-size="15" font-weight="400" fill="#e8eaed" text-anchor="start" xml:space="preserve">Most of the </text>
+    <rect x="199.8" y="545.0" width="47.5" height="23.0" rx="4" fill="#4a3f1c"/>
+    <text x="200.8" y="562.0" font-size="15" font-weight="400" fill="#e8eaed" text-anchor="start" xml:space="preserve">energy</text>
+    <text x="246.3" y="562.0" font-size="15" font-weight="400" fill="#e8eaed" text-anchor="start" xml:space="preserve"> is released in the last stage.</text>
+    <text x="1468.0" y="562.0" font-size="13" font-weight="400" fill="#bac1cb" text-anchor="end" xml:space="preserve">p. 11</text>
+    <text x="120.0" y="598.0" font-size="15" font-weight="400" fill="#e8eaed" text-anchor="start" xml:space="preserve">Fermentation gives much less </text>
+    <rect x="318.5" y="581.0" width="47.5" height="23.0" rx="4" fill="#4a3f1c"/>
+    <text x="319.5" y="598.0" font-size="15" font-weight="400" fill="#e8eaed" text-anchor="start" xml:space="preserve">energy</text>
+    <text x="364.9" y="598.0" font-size="15" font-weight="400" fill="#e8eaed" text-anchor="start" xml:space="preserve"> per glucose.</text>
+    <text x="1468.0" y="598.0" font-size="13" font-weight="400" fill="#bac1cb" text-anchor="end" xml:space="preserve">p. 14</text>
+    <text x="796.0" y="662.0" font-size="14" font-weight="400" fill="#bac1cb" text-anchor="middle" xml:space="preserve">Showing 50 of 160. Add another word to narrow it down.</text>
+  </svg>
+  <!-- Frame 5 -->
+  <text x="40.0" y="1830.0" font-size="20" font-weight="600" fill="#e8eaed" text-anchor="start" xml:space="preserve">5  Nothing found, and the way back when &quot;Search in notes&quot; is off</text>
+  <svg x="40" y="1850" width="1536" height="800" viewBox="0 0 1536 800">
+    <rect x="0.0" y="0.0" width="1536.0" height="800.0" rx="0" fill="#131618"/>
+    <rect x="0.0" y="0.0" width="60.0" height="800.0" rx="0" fill="#1e2328"/>
+    <rect x="11.0" y="18.0" width="38.0" height="38.0" rx="10" fill="#f6e6c3"/>
+    <path d="M18 33l12-5 12 5-12 5zM18 38l12 5 12-5M18 42l12 5 12-5" fill="none" stroke="#1b2633" stroke-width="2" stroke-linejoin="round"/>
+    <rect x="10.0" y="82.0" width="40.0" height="40.0" rx="20" fill="#1f3043"/>
+    <g transform="translate(18 90) scale(1.0)" fill="none" stroke="#a8c7fa" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 10.5 12 4l8 6.5V19a1 1 0 0 1-1 1h-4.5v-6h-5v6H5a1 1 0 0 1-1-1z"/></g>
+    <g transform="translate(18 142) scale(1.0)" fill="none" stroke="#bac1cb" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><g transform="rotate(45 12 12)"><path d="M6.5 4h8.5c2.6 0 4.4 1.3 5 4-1.7-1.2-3-1.5-5-1.5V9.5H6.5z"/><path d="M9.3 9.5V20a1.7 1.7 0 0 0 3.4 0V9.5"/></g></g>
+    <g transform="translate(18 692) scale(1.0)" fill="none" stroke="#bac1cb" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.5"/><path d="M9.6 9.6a2.5 2.5 0 1 1 3.3 2.4c-.6.2-.9.7-.9 1.3v.6"/><path d="M12 16.5v.1"/></g>
+    <g transform="translate(18 744) scale(1.0)" fill="none" stroke="#bac1cb" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><circle cx="12" cy="12" r="7"/><path d="M12 2.500v2.500M12 19v2.500M2.500 12H5M19 12h2.500M5.300 5.300 7 7M17 17l1.700 1.700M5.300 18.700 7 17M17 7l1.700-1.700"/></g>
+    <text x="96.0" y="63.0" font-size="30" font-weight="600" fill="#e8eaed" text-anchor="start" xml:space="preserve">Notebooks</text>
+    <rect x="262.0" y="34.0" width="112.0" height="36.0" rx="16" fill="#2a3038"/>
+    <text x="318.0" y="57.0" font-size="14" font-weight="400" fill="#bac1cb" text-anchor="middle" xml:space="preserve">6 notebooks</text>
+    <rect x="1324.0" y="28.0" width="172.0" height="48.0" rx="24" fill="#a8c7fa"/>
+    <text x="1410.0" y="57.0" font-size="15" font-weight="600" fill="#102642" text-anchor="middle" xml:space="preserve">+ New Notebook</text>
+    <rect x="1260.0" y="28.0" width="48.0" height="48.0" rx="24" fill="#2a3038"/>
+    <g transform="translate(1272 40) scale(1.0)" fill="none" stroke="#e8eaed" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 4 11 13M9.500 12.500l2.500 2.500c0 3-2 5-7 5 1.500-1.500 1-2.500 1.500-4.500.3-1.700 1.500-3 3-3z"/></g>
+    <rect x="1196.0" y="28.0" width="48.0" height="48.0" rx="24" fill="#2a3038"/>
+    <g transform="translate(1208 40) scale(1.0)" fill="none" stroke="#e8eaed" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5h16l-6.200 7.500V18l-3.600 2v-7.500z"/></g>
+    <rect x="880.0" y="28.0" width="300.0" height="48.0" rx="24" fill="#1e2328" stroke="#a8c7fa" stroke-width="2"/>
+    <g transform="translate(894 41) scale(0.92)" fill="none" stroke="#a8c7fa" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="10.500" cy="10.500" r="6"/><path d="m15 15 5 5"/></g>
+    <text x="926.0" y="57.0" font-size="15" font-weight="400" fill="#e8eaed" text-anchor="start" xml:space="preserve">entrpy</text>
+    <rect x="970.7" y="42.0" width="1.5" height="20.0" rx="0" fill="#e8eaed"/>
+    <g transform="translate(1146 42) scale(0.85)" fill="none" stroke="#bac1cb" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M7 7l10 10M17 7 7 17"/></g>
+    <text x="96.0" y="131.0" font-size="15" font-weight="400" fill="#bac1cb" text-anchor="start" xml:space="preserve">Nothing in your notebooks or notes matches “entrpy”.</text>
+    <rect x="470.3" y="108.0" width="112.6" height="36.0" rx="18" fill="#2a3038"/>
+    <text x="526.6" y="131.0" font-size="14" font-weight="600" fill="#e8eaed" text-anchor="middle" xml:space="preserve">Clear search</text>
+    <rect x="60.0" y="400.0" width="1476.0" height="2.0" rx="0" fill="#39414d"/>
+    <text x="96.0" y="440.0" font-size="14" font-weight="400" fill="#a8c7fa" text-anchor="start" xml:space="preserve">With &quot;Search in notes&quot; off (cards only, as today), when no name matches:</text>
+    <text x="96.0" y="491.0" font-size="15" font-weight="400" fill="#bac1cb" text-anchor="start" xml:space="preserve">No notebooks match “entropy”.</text>
+    <rect x="321.7" y="468.0" width="132.6" height="36.0" rx="18" fill="#a8c7fa"/>
+    <text x="387.9" y="491.0" font-size="14" font-weight="600" fill="#102642" text-anchor="middle" xml:space="preserve">Search in notes</text>
+    <rect x="466.2" y="468.0" width="112.6" height="36.0" rx="18" fill="#2a3038"/>
+    <text x="522.5" y="491.0" font-size="14" font-weight="600" fill="#e8eaed" text-anchor="middle" xml:space="preserve">Clear search</text>
+  </svg>
+  <!-- Frame 6 -->
+  <text x="1616.0" y="1830.0" font-size="20" font-weight="600" fill="#e8eaed" text-anchor="start" xml:space="preserve">6  Over a wallpaper: the same see-through surfaces as the cards</text>
+  <svg x="1616" y="1850" width="1536" height="800" viewBox="0 0 1536 800">
+    <rect width="1536" height="800" fill="url(#sky)"/><circle cx="1180" cy="210" r="90" fill="#ffd9a0" fill-opacity=".85"/><path d="M0 560 260 330 470 520 720 270 1010 560 1240 380 1536 590V800H0z" fill="#4a5f86"/><path d="M0 690 330 520 640 700 960 540 1290 710 1536 620V800H0z" fill="#26364f"/>
+    <rect x="0.0" y="0.0" width="60.0" height="800.0" rx="0" fill="#1e2328" fill-opacity="0.86"/>
+    <rect x="11.0" y="18.0" width="38.0" height="38.0" rx="10" fill="#f6e6c3"/>
+    <path d="M18 33l12-5 12 5-12 5zM18 38l12 5 12-5M18 42l12 5 12-5" fill="none" stroke="#1b2633" stroke-width="2" stroke-linejoin="round"/>
+    <rect x="10.0" y="82.0" width="40.0" height="40.0" rx="20" fill="#1f3043"/>
+    <g transform="translate(18 90) scale(1.0)" fill="none" stroke="#a8c7fa" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 10.5 12 4l8 6.5V19a1 1 0 0 1-1 1h-4.5v-6h-5v6H5a1 1 0 0 1-1-1z"/></g>
+    <g transform="translate(18 142) scale(1.0)" fill="none" stroke="#bac1cb" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><g transform="rotate(45 12 12)"><path d="M6.5 4h8.5c2.6 0 4.4 1.3 5 4-1.7-1.2-3-1.5-5-1.5V9.5H6.5z"/><path d="M9.3 9.5V20a1.7 1.7 0 0 0 3.4 0V9.5"/></g></g>
+    <g transform="translate(18 692) scale(1.0)" fill="none" stroke="#bac1cb" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.5"/><path d="M9.6 9.6a2.5 2.5 0 1 1 3.3 2.4c-.6.2-.9.7-.9 1.3v.6"/><path d="M12 16.5v.1"/></g>
+    <g transform="translate(18 744) scale(1.0)" fill="none" stroke="#bac1cb" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><circle cx="12" cy="12" r="7"/><path d="M12 2.500v2.500M12 19v2.500M2.500 12H5M19 12h2.500M5.300 5.300 7 7M17 17l1.700 1.700M5.300 18.700 7 17M17 7l1.700-1.700"/></g>
+    <rect x="96.0" y="28.0" width="182.0" height="48.0" rx="20" fill="#1e2328" fill-opacity="0.86"/>
+    <text x="112.0" y="63.0" font-size="30" font-weight="600" fill="#e8eaed" text-anchor="start" xml:space="preserve">Notebooks</text>
+    <rect x="294.0" y="34.0" width="112.0" height="36.0" rx="16" fill="#2a3038" fill-opacity="0.86"/>
+    <text x="350.0" y="57.0" font-size="14" font-weight="400" fill="#bac1cb" text-anchor="middle" xml:space="preserve">6 notebooks</text>
+    <rect x="1324.0" y="28.0" width="172.0" height="48.0" rx="24" fill="#a8c7fa"/>
+    <text x="1410.0" y="57.0" font-size="15" font-weight="600" fill="#102642" text-anchor="middle" xml:space="preserve">+ New Notebook</text>
+    <rect x="1260.0" y="28.0" width="48.0" height="48.0" rx="24" fill="#2a3038" fill-opacity="0.86"/>
+    <g transform="translate(1272 40) scale(1.0)" fill="none" stroke="#e8eaed" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 4 11 13M9.500 12.500l2.500 2.500c0 3-2 5-7 5 1.500-1.500 1-2.500 1.500-4.500.3-1.700 1.500-3 3-3z"/></g>
+    <rect x="1196.0" y="28.0" width="48.0" height="48.0" rx="24" fill="#2a3038" fill-opacity="0.86"/>
+    <g transform="translate(1208 40) scale(1.0)" fill="none" stroke="#e8eaed" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5h16l-6.200 7.500V18l-3.600 2v-7.500z"/></g>
+    <rect x="880.0" y="28.0" width="300.0" height="48.0" rx="24" fill="#1e2328" stroke="#39414d" stroke-width="1" fill-opacity="0.86"/>
+    <g transform="translate(894 41) scale(0.92)" fill="none" stroke="#a8c7fa" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="10.500" cy="10.500" r="6"/><path d="m15 15 5 5"/></g>
+    <text x="926.0" y="57.0" font-size="15" font-weight="400" fill="#e8eaed" text-anchor="start" xml:space="preserve">entropy</text>
+    <g transform="translate(1146 42) scale(0.85)" fill="none" stroke="#bac1cb" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M7 7l10 10M17 7 7 17"/></g>
+    <rect x="96.0" y="108.0" width="135.5" height="34.0" rx="15" fill="#1e2328" fill-opacity="0.86"/>
+    <text x="110.0" y="132.0" font-size="18" font-weight="600" fill="#e8eaed" text-anchor="start" xml:space="preserve">In your notes</text>
+    <rect x="241.5" y="112.0" width="121.4" height="26.0" rx="13" fill="#2a3038" fill-opacity="0.86"/>
+    <text x="302.1" y="130.0" font-size="13" font-weight="400" fill="#bac1cb" text-anchor="middle" xml:space="preserve">6 rows in 3 notes</text>
+    <rect x="96.0" y="156.0" width="1400.0" height="172.0" rx="20" fill="#1e2328" fill-opacity="0.86"/>
+    <text x="120.0" y="190.0" font-size="16" font-weight="600" fill="#e8eaed" text-anchor="start" xml:space="preserve">Lecture 4: Second law of thermodynamics</text>
+    <rect x="436.3" y="172.0" width="70.1" height="26.0" rx="13" fill="#1f3043"/>
+    <text x="471.3" y="190.0" font-size="13" font-weight="400" fill="#a8c7fa" text-anchor="middle" xml:space="preserve">Physics I</text>
+    <text x="120.0" y="232.0" font-size="15" font-weight="400" fill="#e8eaed" text-anchor="start" xml:space="preserve">The </text>
+    <rect x="147.3" y="215.0" width="53.5" height="23.0" rx="4" fill="#4a3f1c"/>
+    <text x="148.3" y="232.0" font-size="15" font-weight="400" fill="#e8eaed" text-anchor="start" xml:space="preserve">entropy</text>
+    <text x="199.7" y="232.0" font-size="15" font-weight="400" fill="#e8eaed" text-anchor="start" xml:space="preserve"> of an isolated system never decreases.</text>
+    <text x="1468.0" y="232.0" font-size="13" font-weight="400" fill="#bac1cb" text-anchor="end" xml:space="preserve">p. 7</text>
+    <rect x="108.0" y="244.0" width="1376.0" height="36.0" rx="10" fill="#1f3043" stroke="#a8c7fa" stroke-width="2"/>
+    <rect x="119.0" y="251.0" width="53.2" height="23.0" rx="4" fill="#4a3f1c"/>
+    <text x="120.0" y="268.0" font-size="15" font-weight="400" fill="#e8eaed" text-anchor="start" xml:space="preserve">Entropy</text>
+    <text x="171.2" y="268.0" font-size="15" font-weight="400" fill="#e8eaed" text-anchor="start" xml:space="preserve"> change for a reversible process: heat added divided by temperature.</text>
+    <text x="1468.0" y="268.0" font-size="13" font-weight="400" fill="#bac1cb" text-anchor="end" xml:space="preserve">p. 9</text>
+    <g transform="translate(120 288) scale(0.85)" fill="none" stroke="#bac1cb" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="5" width="16" height="14" rx="2"/><circle cx="9" cy="10" r="1.500"/><path d="m5 18 5-5 3 3 3-3 4 4"/></g>
+    <text x="148.0" y="304.0" font-size="15" font-weight="400" fill="#e8eaed" text-anchor="start" xml:space="preserve">Figure 3: </text>
+    <rect x="207.8" y="287.0" width="53.5" height="23.0" rx="4" fill="#4a3f1c"/>
+    <text x="208.8" y="304.0" font-size="15" font-weight="400" fill="#e8eaed" text-anchor="start" xml:space="preserve">entropy</text>
+    <text x="260.3" y="304.0" font-size="15" font-weight="400" fill="#e8eaed" text-anchor="start" xml:space="preserve"> of mixing for two ideal gases</text>
+    <text x="1468.0" y="304.0" font-size="13" font-weight="400" fill="#bac1cb" text-anchor="end" xml:space="preserve">p. 12</text>
+    <rect x="96.0" y="342.0" width="1400.0" height="136.0" rx="20" fill="#1e2328" fill-opacity="0.86"/>
+    <text x="120.0" y="376.0" font-size="16" font-weight="600" fill="#e8eaed" text-anchor="start" xml:space="preserve">Lecture 9: Decision trees, information gain and choosing the best attribute to split on at every node</text>
+    <rect x="854.9" y="358.0" width="124.0" height="26.0" rx="13" fill="#1f3043"/>
+    <text x="916.9" y="376.0" font-size="13" font-weight="400" fill="#a8c7fa" text-anchor="middle" xml:space="preserve">Machine Learning</text>
+    <text x="120.0" y="418.0" font-size="15" font-weight="400" fill="#e8eaed" text-anchor="start" xml:space="preserve">Information gain is the drop in </text>
+    <rect x="324.9" y="401.0" width="53.5" height="23.0" rx="4" fill="#4a3f1c"/>
+    <text x="325.9" y="418.0" font-size="15" font-weight="400" fill="#e8eaed" text-anchor="start" xml:space="preserve">entropy</text>
+    <text x="377.3" y="418.0" font-size="15" font-weight="400" fill="#e8eaed" text-anchor="start" xml:space="preserve"> after a split.</text>
+    <text x="1468.0" y="418.0" font-size="13" font-weight="400" fill="#bac1cb" text-anchor="end" xml:space="preserve">p. 15</text>
+    <text x="120.0" y="454.0" font-size="15" font-weight="400" fill="#e8eaed" text-anchor="start" xml:space="preserve">… which is why the attribute with the lowest remaining </text>
+    <rect x="482.6" y="437.0" width="53.5" height="23.0" rx="4" fill="#4a3f1c"/>
+    <text x="483.6" y="454.0" font-size="15" font-weight="400" fill="#e8eaed" text-anchor="start" xml:space="preserve">entropy</text>
+    <text x="535.1" y="454.0" font-size="15" font-weight="400" fill="#e8eaed" text-anchor="start" xml:space="preserve"> is chosen first, and the tree stops growing when every leaf …</text>
+    <text x="1468.0" y="454.0" font-size="13" font-weight="400" fill="#bac1cb" text-anchor="end" xml:space="preserve">p. 18</text>
+    <rect x="96.0" y="492.0" width="1400.0" height="100.0" rx="20" fill="#1e2328" fill-opacity="0.86"/>
+    <text x="120.0" y="526.0" font-size="16" font-weight="600" fill="#e8eaed" text-anchor="start" xml:space="preserve">Revision for the final</text>
+    <rect x="283.5" y="508.0" width="70.1" height="26.0" rx="13" fill="#1f3043"/>
+    <text x="318.6" y="526.0" font-size="13" font-weight="400" fill="#a8c7fa" text-anchor="middle" xml:space="preserve">Physics I</text>
+    <text x="120.0" y="568.0" font-size="15" font-weight="400" fill="#e8eaed" text-anchor="start" xml:space="preserve">Know the difference between enthalpy and </text>
+    <rect x="406.6" y="551.0" width="53.5" height="23.0" rx="4" fill="#4a3f1c"/>
+    <text x="407.6" y="568.0" font-size="15" font-weight="400" fill="#e8eaed" text-anchor="start" xml:space="preserve">entropy</text>
+    <text x="459.0" y="568.0" font-size="15" font-weight="400" fill="#e8eaed" text-anchor="start" xml:space="preserve">.</text>
+  </svg>
+</svg>

@@ -228,6 +228,39 @@ QLabel[role="pill"] {
     font-size: 14px;
     font-weight: 500;
 }
+QLabel#noteResultsHeading {
+    font-size: 18px;
+    font-weight: 600;
+}
+QLabel#noteResultsCount {
+    background-color: $surface_raised;
+    color: $text_muted;
+    border-radius: 12px;
+    padding: 4px 12px;
+    font-size: 13px;
+}
+QLabel#noteResultsEnd {
+    font-size: 14px;
+}
+QFrame#noteResultCard {
+    background-color: $surface;
+    border-radius: 20px;
+}
+QLabel#noteResultTitle {
+    background-color: transparent;
+    font-size: 16px;
+    font-weight: 600;
+}
+QLabel#noteResultNotebook {
+    background-color: $accent_soft;
+    color: $accent;
+    border-radius: 13px;
+    padding: 4px 11px;
+    font-size: 13px;
+}
+QWidget#noteResult {
+    font-size: 15px;
+}
 QLineEdit#notebookSearch {
     background-color: $window_bg;
     border: 1px solid $border;
@@ -1568,7 +1601,8 @@ QFrame#screenHeader, QLabel[role="onWallpaper"], QLabel[role="screenTitle"] {
     border-radius: 20px;
     padding: 4px 16px;
 }
-QLabel#libraryNoMatch, QPushButton#chipsClearFilters {
+QLabel#libraryNoMatch, QPushButton#chipsClearFilters, QLabel#noteResultsHeading,
+QLabel#noteResultsEnd {
     background-color: $glass_surface;
     border-radius: 15px;
     padding: 5px 14px;
