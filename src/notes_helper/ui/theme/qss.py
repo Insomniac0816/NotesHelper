@@ -75,7 +75,7 @@ QComboBox QAbstractItemView {
     background-color: $surface;
     color: $text;
     border: 1px solid $border;
-    border-radius: 12px;
+    border-radius: 14px;
     padding: 6px;
     outline: none;
     selection-background-color: $accent_soft;
@@ -527,6 +527,9 @@ QFrame#graphUndo {
     background-color: $surface_raised;
     border-radius: 20px;
 }
+QFrame#graphUndo QPushButton#graphAdd {
+    border-radius: 16px; /* the strip's 20px - the 4px beside the button */
+}
 QLineEdit#graphSearch {
     background-color: $window_bg;
     border-radius: 22px;
@@ -638,6 +641,9 @@ QFrame#cardMenuPopup, QFrame#colourMenu {
     border: 1px solid $border;
     border-radius: 12px;
 }
+QFrame#cardMenuPopup {
+    border-radius: 14px; /* its items' 8px + the 6px around them */
+}
 QFrame#colourMenu QLabel, QAbstractButton#colourDot {
     background-color: transparent;
 }
@@ -673,7 +679,7 @@ QMenu {
     background-color: $surface;
     color: $text;
     border: 1px solid $border;
-    border-radius: 12px;
+    border-radius: 14px;
     padding: 6px;
 }
 QMenu::item {
@@ -755,7 +761,7 @@ QLabel#editingPill {
 QFrame#editBar {
     background-color: $toolbar_bg;
     border: 1px solid $toolbar_border;
-    border-radius: 22px;
+    border-radius: 24px;
 }
 QFrame#editBar QWidget#toolbarGroup, QFrame#editBar QLabel {
     background-color: transparent;
@@ -827,7 +833,7 @@ QPushButton#popoverItem:hover, QPushButton#popoverItem:focus {
 QFrame#equationEditor {
     background-color: $surface_sunken;
     border: 1px solid $accent;
-    border-radius: 12px;
+    border-radius: 16px;
 }
 QPlainTextEdit#equationSource {
     background-color: $surface;
