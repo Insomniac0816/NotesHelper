@@ -1,5 +1,5 @@
 # Later
-Features not yet in a version, grouped by priority (v1.3's are tasks 8.1-8.23 in `TASKS.md`).
+Features not yet in a version, grouped by priority (v1.3's are tasks 8.1-8.30 in `TASKS.md`).
 Within a group, items are in suggested build order.
 
 ## High priority
@@ -29,6 +29,21 @@ another node, following its title, with a list of the places that reference a he
 **Notes side by side or in tabs** (`tasks/later/T8.12-notes-side-by-side.md`, after live linked
 scrolling, 8.6). Two notes open at once; side by side turns off the note/PDF split. Plain Ctrl+1
 to 5 are kept free for tabs.
+
+The next two come from the UI review of 2026-12-23 (`docs/maintenance/UI_REVIEW_v1.md`, findings
+7 and 8; the rest are tasks 8.23-8.30 or under Optimisation below). They have no task file yet.
+
+**Words broken at ligatures.** In LaTeX PDFs, "fi", "ff" and "ffi" split a word, often over two
+rows ("dif" / "ferent"). It shows on the first screen of fixtures F and G, so it is the first thing
+those students see. Listed in `docs/known-import-issues.md` (task 7.2). Join the pieces in the
+extractor, raise the `min_score` floors of F, G and H, and check that B and E do not change. Taken
+out of "Import accuracy" (under Optimisation) to come first.
+
+**Home cards that say more.** A mockup first. A card is mostly a large blank cover, with a date that
+does not say what it is for. Show the number of notes (the card already has it) and "Changed 23 Dec",
+give notebooks without a cover a plain colour from their initials, and make cards smaller, or add a
+compact size, so eight notebooks fit on a 1536 × 816 window. Goes with "Cover initials for numbered
+names".
 
 ## Medium priority
 
@@ -68,6 +83,11 @@ in this order:
 **Optimisation** (last in Medium priority: do it after everything above). A final pass over
 what is already built, with no new features.
 - UI/UX: fix rough edges and inconsistencies across screens, themes, menus, focus and shortcuts.
+  From the UI review (`docs/maintenance/UI_REVIEW_v1.md`, findings 11 and 12):
+  - One scale for corners and text: `qss.py` uses 18 corner radii and 14 font sizes. Pick about
+    five of each, as tokens, with a before and after of every screen.
+  - Reader width starts as Wide, which gives lines of about 140 characters. Decide whether Narrow
+    should be the default for new installs, leaving a student's own choice alone.
 - Responsiveness: find what makes the student wait (startup, opening and editing large notes,
   search, import) and speed it up, measured before and after.
 - Smoothness: remove stutter in scrolling, dragging, resizing and animations.
@@ -81,13 +101,15 @@ what is already built, with no new features.
 - Opening long notes: make only the rows near the view, and the rest as the student scrolls
   (a virtual list), so any note opens at once, however long. Task 7.21 took the quick wins,
   but every row is still a widget made and laid out when the note opens, so the time still
-  grows with the note: 1.9 s for fixture F's 8,657 rows (`docs/performance.md`). Find,
+  grows with the note: 1.9 s for fixture F's 8,657 rows (`docs/performance.md`), and 2.5 s for
+  the 5,728 rows it imported as in the UI review of 2026-12-23. The window does not answer
+  meanwhile. Find,
   selection, drag, edit mode, study mode, focus, scroll position, the outline and the PDF
   sync all assume every row exists: each needs a test with real input, and the numbers
   before and after.
 
 **Notemate, next steps** (the first version, task 8.20, is one global GIF/WebP overlay;
-states and idle variants, reactions and per-notebook notemates are tasks 8.21-8.23).
+states and idle variants, and reactions, are tasks 8.21 and 8.22).
 - **Sprite sheets** in place of one file per state: needs the student to give the frame grid
   and timing; GIF and WebP cover the same need.
 - Maybe: a Liveliness setting (calm, normal, lively) that scales 8.21's variant timing.

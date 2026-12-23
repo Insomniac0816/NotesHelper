@@ -37,7 +37,14 @@ Git history.
 - [x] 8.20 Notemate (animated picture overlay).
 - [x] 8.21 Notemate states and idle variants.
 - [x] 8.22 Notemate reactions.
-- [ ] 8.23 Notemate per notebook.
+- [ ] 8.23 Search all notes.
+- [ ] 8.24 Import ends on the new note.
+- [ ] 8.25 Ask before leaving a changed review.
+- [ ] 8.26 Group left-out items by reason.
+- [ ] 8.27 Reader header: fewer buttons, fits narrow windows.
+- [ ] 8.28 Small UI fixes.
+- [ ] 8.29 Save on leaving, no Cancel.
+- [ ] 8.30 Edit bar: one row in every view.
 - [ ] 8.18 v1.3 Settings, guide and changelog.
 - [ ] 8.19 Release 1.3.0.
 
