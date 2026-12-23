@@ -190,7 +190,7 @@ def test_type_change_skips_unselected_children(setup: Setup) -> None:
 def test_selection_is_not_shown_outside_edit_mode(setup: Setup) -> None:
     ids, _ = _start(setup)
     _click(setup, ids[CACHE])
-    assert setup.reader.cancel_edits()
+    assert setup.reader.save_edits()
     row = setup.reader.note_view.row(ids[CACHE])
     assert row is not None and not row.selected
     assert setup.reader.selected_ids() == ()

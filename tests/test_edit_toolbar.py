@@ -2,7 +2,7 @@
 
 Checks the "Done when" list: every control acts on the selection; controls are disabled
 when nothing is selected; pasting a screenshot makes a picture node whose PNG is in the
-note's images folder; after undo or Cancel the PNG is gone, and redo brings it back.
+note's images folder; after undo the PNG is gone, and redo brings it back.
 """
 
 from __future__ import annotations
@@ -80,7 +80,7 @@ def test_controls_are_disabled_until_something_is_selected(setup: Setup) -> None
     bar = setup.reader.toolbar
     assert bar.count_label.text() == selected_text(0)
     assert not any(c.isEnabled() for c in bar.selection_controls)
-    assert bar.cancel_button.isEnabled() and bar.save_button.isEnabled()
+    assert bar.help_button.isEnabled()
 
     _select(setup, ids[CACHE])
     assert bar.count_label.text() == selected_text(1)
@@ -245,11 +245,12 @@ def test_pasted_screenshot_lives_and_dies_with_its_node(setup: Setup) -> None:
     setup.reader.redo()
     assert file.exists()
 
-    setup.reader.cancel_edits()
+    setup.reader.undo()
+    assert setup.reader.leave_edit_mode()
     assert not file.exists() and _images(setup, note_id) == set()
 
 
-def test_saved_pictures_stay_and_cancel_keeps_them(setup: Setup) -> None:
+def test_saved_pictures_stay_and_an_unchanged_edit_keeps_them(setup: Setup) -> None:
     ids, _ = _start(setup)
     note_id = ids["note"]
     _select(setup, ids[CACHE])
@@ -260,7 +261,7 @@ def test_saved_pictures_stay_and_cancel_keeps_them(setup: Setup) -> None:
     assert any(n.image_path and n.image_path.endswith(name) for n in stored.walk())
 
     assert setup.reader.enter_edit_mode()
-    assert setup.reader.cancel_edits()
+    assert setup.reader.leave_edit_mode()
     assert _images(setup, note_id) == {name}
 
 
@@ -271,8 +272,9 @@ def test_imported_pictures_are_never_deleted(setup: Setup) -> None:
     imported.write_bytes(b"x")
     _select(setup, ids[CACHE])
     assert setup.reader.insert_picture(_screenshot())
-    setup.reader.cancel_edits()
-    assert imported.exists()
+    setup.reader.undo()
+    assert setup.reader.save_edits()
+    assert imported.exists() and _images(setup, ids["note"]) == set()
 
 
 def test_nothing_selected_pastes_nothing(setup: Setup) -> None:
@@ -286,7 +288,7 @@ def test_nothing_selected_pastes_nothing(setup: Setup) -> None:
 
 
 def test_status_banner_is_hidden_until_there_is_a_message(qtbot: QtBot) -> None:
-    bar = EditToolbar("Undo", "Redo", "Save")
+    bar = EditToolbar("Undo", "Redo")
     qtbot.addWidget(bar)
     bar.resize(1000, 60)
     bar.show()
@@ -302,7 +304,7 @@ def test_status_banner_is_hidden_until_there_is_a_message(qtbot: QtBot) -> None:
 
 
 def test_a_long_message_leaves_the_controls_on_one_unsquashed_row(qtbot: QtBot) -> None:
-    bar = EditToolbar("Undo", "Redo", "Save")
+    bar = EditToolbar("Undo", "Redo")
     qtbot.addWidget(bar)
     bar.status.setText("Recovered unsaved changes (12 edited, 3 added; note renamed). " * 4)
     bar.resize(bar.minimumSizeHint().width(), 200)
@@ -315,18 +317,16 @@ def test_a_long_message_leaves_the_controls_on_one_unsquashed_row(qtbot: QtBot) 
         bar.size_button,
         bar.insert_button,
         bar.delete_button,
-        bar.cancel_button,
-        bar.save_button,
     ]
     centres = {c.geometry().center().y() for c in controls}
     assert max(centres) - min(centres) <= 1  # one row
     for control in controls:  # no label cut short
         assert control.width() >= control.minimumSizeHint().width()
     assert bar.status.geometry().top() >= max(c.geometry().bottom() for c in controls)
-    assert bar.status.width() > bar.cancel_button.geometry().right() - bar.count_label.x() - 40
+    assert bar.status.width() > bar.width() - 40  # the whole bar's
 
 
-def test_save_and_cancel_clear_the_message(setup: Setup) -> None:
+def test_leaving_edit_mode_clears_the_message(setup: Setup) -> None:
     _start(setup)
     setup.reader.edit_status.setText("That file is not a picture the app can read.")
     assert setup.reader.save_edits()
@@ -334,5 +334,5 @@ def test_save_and_cancel_clear_the_message(setup: Setup) -> None:
     assert setup.reader.enter_edit_mode()
     assert not setup.reader.edit_status.isVisible()
     setup.reader.edit_status.setText("Something")
-    assert setup.reader.cancel_edits()
+    assert setup.reader.leave_edit_mode()
     assert setup.reader.edit_status.text() == ""

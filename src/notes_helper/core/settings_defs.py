@@ -313,7 +313,6 @@ OUTLINE_DEPTH: Final = Setting("reader/outline_depth", OutlineDepth.ALL, EnumOf(
 BLANK_LENGTH: Final = Setting("study/blank_length", BlankLength.FIXED, EnumOf(BlankLength))
 STUDY_TYPOS: Final = Setting("study/typos", True, _bool)
 # Editor
-AUTOSAVE: Final = Setting("editor/autosave", True, _bool)
 DRAG_HANDLES: Final = Setting(DRAG_HANDLES_SETTING, True, _bool)
 SELECT_BLOCKS: Final = Setting(SELECT_BLOCKS_SETTING, True, _bool)
 ESCAPE_LEAVES_ROWS: Final = Setting("editor/escape_leaves_rows", False, _bool)
@@ -494,7 +493,6 @@ ALL_SETTINGS: Final[tuple[Setting[Any], ...]] = (
     OUTLINE_DEPTH,
     BLANK_LENGTH,
     STUDY_TYPOS,
-    AUTOSAVE,
     DRAG_HANDLES,
     SELECT_BLOCKS,
     ESCAPE_LEAVES_ROWS,

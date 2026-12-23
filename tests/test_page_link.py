@@ -126,11 +126,11 @@ def test_a_link_counts_as_an_edit_of_its_row_alone(note: Note) -> None:
     assert summary.text == "1 edited"
 
 
-def test_cancel_takes_it_back_and_save_draft_and_versions_keep_it(note: Note) -> None:
+def test_undo_takes_it_back_and_save_draft_and_versions_keep_it(note: Note) -> None:
     repo, session = note.repo, note.session
     repo.add_version(note.id)
     note.set_page((note.typed,), 12)
-    assert note.pages(session.cancel()) == [3, None, 4, 5]
+    session.history.undo()
     assert note.pages() == [3, None, 4, 5]
 
     note.set_page((note.typed, note.four), 12)

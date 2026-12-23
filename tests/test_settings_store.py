@@ -33,7 +33,7 @@ def test_defaults_match_the_mockup() -> None:
     assert prefs.get(store.THEME) is Theme.DARK
     assert prefs.get(store.TEXT_SIZE) == 16
     assert prefs.get(store.SIDEBAR_START) is store.SidebarStart.EXPANDED
-    assert prefs.get(store.AUTOSAVE) and prefs.get(store.DRAG_HANDLES)
+    assert prefs.get(store.DRAG_HANDLES)
     assert prefs.get(store.CONFIRM_DELETE) and prefs.get(store.SELECT_BLOCKS)
     assert not prefs.get(store.ESCAPE_LEAVES_ROWS)
     assert prefs.get(store.ANIMATIONS)
@@ -48,7 +48,7 @@ def test_settings_persist_between_runs(tmp_path: Path) -> None:
     prefs = AppSettings(_ini(tmp_path))
     prefs.set(store.THEME, Theme.LIGHT)
     prefs.set(store.TEXT_SIZE, 20)
-    prefs.set(store.AUTOSAVE, False)
+    prefs.set(store.DRAG_HANDLES, False)
     prefs.set(store.READER_WIDTH, store.ReaderWidth.NARROW)
     prefs.set(store.WALLPAPER[Place.HOME].opacity, 35)
     prefs.set_wallpaper_file(Place.NOTEBOOK, "abc.jpg", (0.2, 0.9))
@@ -58,7 +58,7 @@ def test_settings_persist_between_runs(tmp_path: Path) -> None:
     again = AppSettings(_ini(tmp_path))
     assert again.get(store.THEME) is Theme.LIGHT
     assert again.get(store.TEXT_SIZE) == 20
-    assert again.get(store.AUTOSAVE) is False
+    assert again.get(store.DRAG_HANDLES) is False
     assert again.get(store.READER_WIDTH) is store.ReaderWidth.NARROW
     assert again.wallpaper(Place.HOME).opacity == 35
     assert again.wallpaper(Place.NOTEBOOK).file == "abc.jpg"
@@ -71,12 +71,12 @@ def test_unreadable_or_out_of_range_values_fall_back(tmp_path: Path) -> None:
     raw.setValue(store.THEME.key, "purple")
     raw.setValue(store.TEXT_SIZE.key, "huge")
     raw.setValue(store.WALLPAPER[Place.HOME].dim.key, 95)
-    raw.setValue(store.AUTOSAVE.key, "maybe")
+    raw.setValue(store.DRAG_HANDLES.key, "maybe")
     prefs = AppSettings(raw)
     assert prefs.get(store.THEME) is Theme.DARK
     assert prefs.get(store.TEXT_SIZE) == 16
     assert prefs.wallpaper(Place.HOME).dim == store.MAX_DIM  # clamped to 80%
-    assert prefs.get(store.AUTOSAVE) is True
+    assert prefs.get(store.DRAG_HANDLES) is True
 
 
 def test_changed_fires_once_per_real_change() -> None:
@@ -112,7 +112,6 @@ def test_reset_restores_every_setting(tmp_path: Path) -> None:
         store.OUTLINE_DEPTH: store.OutlineDepth.TWO,
         store.BLANK_LENGTH: store.BlankLength.ANSWER,
         store.STUDY_TYPOS: False,
-        store.AUTOSAVE: False,
         store.DRAG_HANDLES: False,
         store.SELECT_BLOCKS: False,
         store.ESCAPE_LEAVES_ROWS: True,

@@ -36,6 +36,7 @@ import pypdfium2 as pdfium
 import pypdfium2.raw as raw
 
 from notes_helper.core.model import Note
+from notes_helper.core.versions import IMPORTED_NAME
 from notes_helper.db.files import NOTES_DIR
 from notes_helper.db.files import STAGING_DIR as STAGING_DIR  # re-exported
 from notes_helper.db.repository import Repository
@@ -290,7 +291,8 @@ def _save(
             for name, staged in pictures.items():
                 shutil.copyfile(staged, note_dir / IMAGES_DIR_NAME / name)
             note = repo.update_note(note.id, source_pdf=(relative / SOURCE_PDF_NAME).as_posix())
-            repo.add_version(note.id)  # the note as imported: the first of its history
+            # The note as imported: the first of its history, named so it is never pruned.
+            repo.add_version(note.id, name=IMPORTED_NAME)
     except BaseException:
         if note_dir is not None:
             shutil.rmtree(note_dir, ignore_errors=True)

@@ -326,8 +326,8 @@ SHORTCUTS: Final[tuple[Shortcut, ...]] = (
     Shortcut(
         "save",
         Group.EDITING,
-        "Save changes",
-        "Finish editing and return to the note.",
+        "Done editing",
+        "Save the changes and return to the note.",
         ("Ctrl+S",),
         QKeySequence.StandardKey.Save,
     ),

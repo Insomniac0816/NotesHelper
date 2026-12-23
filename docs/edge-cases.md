@@ -7,7 +7,7 @@ Each edge case on the list was checked against the code. Task 5.10 fixed the rea
   managed folder, named by its hash (`ui/settings/wallpaper.py` `add()`, `ui/library/cover_gallery.py`).
   Moving or deleting the original, or restoring on another PC, does not break it.
 - **Crash or power loss mid-edit**: the edit session is written to the `note_drafts` table,
-  even when autosave is off (`db/repository.py`). The reader restores it with a "recovered" message.
+  as the student types (`db/repository.py`). The reader restores it with a "recovered" message.
 - **Special characters in titles**: `ui/reader/pdf_copy.safe_file_name` replaces
   `<>:"/\|?*` and control characters, removes a trailing dot or space, and handles
   reserved names like CON. Chinese and Malay text passes through unchanged.

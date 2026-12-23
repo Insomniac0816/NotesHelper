@@ -18,7 +18,7 @@ from PySide6.QtWidgets import QApplication
 from pytestqt.qtbot import QtBot
 
 from notes_helper.app import apply_theme
-from notes_helper.core.versions import NoteVersion
+from notes_helper.core.versions import BEFORE_EDIT_NAME, NoteVersion
 from notes_helper.db import Repository, connect
 from notes_helper.ui.reader.history_panel import (
     CURRENT_TEXT,
@@ -79,8 +79,9 @@ def test_save_adds_a_version_and_autosave_does_not(qtbot: QtBot, setup: Setup) -
     assert setup.repo.load_draft(ids["note"]) is not None
     assert _versions(setup, ids["note"]) == []
     assert reader.save_edits()
-    (version,) = _versions(setup, ids["note"])
-    assert version.title == "Memory systems"
+    version, original = _versions(setup, ids["note"])
+    assert version.title == "Memory systems" and version.name is None
+    assert original.name == BEFORE_EDIT_NAME  # it had no version yet (task 8.29)
 
 
 def test_the_panel_lists_versions_newest_first(setup: Setup) -> None:
@@ -93,9 +94,9 @@ def test_the_panel_lists_versions_newest_first(setup: Setup) -> None:
     assert reader.is_history_open() and reader.history_button.isChecked()
     panel = reader.history_panel
     texts = [panel.list.item(row).text() for row in range(panel.list.count())]
-    newest, oldest = _versions(setup, ids["note"])
-    assert newest.title == "Second"
-    assert texts == [CURRENT_TEXT, item_text(newest), item_text(oldest)]
+    newest, older, original = _versions(setup, ids["note"])
+    assert (newest.title, older.title) == ("Second", "First")
+    assert texts == [CURRENT_TEXT, item_text(newest), item_text(older), item_text(original)]
     assert not panel.restore_button.isVisible()  # nothing chosen: the note as it is
 
 
@@ -135,9 +136,9 @@ def test_restoring_adds_a_version_and_loses_none(setup: Setup) -> None:
     note = setup.repo.get_note(ids["note"])
     assert note is not None and note.title == "Before"
     titles = [v.title for v in _versions(setup, ids["note"])]
-    assert titles == ["Before", "After", "Before"]
+    assert titles[:3] == ["Before", "After", "Before"] and len(titles) == 4
     assert reader.viewing_version() is None and reader.is_history_open()
-    assert panel.list.count() == 4  # the list follows: the restore is the newest version
+    assert panel.list.count() == 5  # the list follows: the restore is the newest version
     before = _versions(setup, ids["note"])[2]
     assert panel.list.item(1).text().endswith(f"Restored from {when_text(before)}")
 
@@ -156,7 +157,7 @@ def test_restore_is_unavailable_in_edit_mode(setup: Setup) -> None:
     version = _versions(setup, ids["note"])[0]
     assert not reader.restore_version(version.id)
     assert not reader.view_version(version.id)
-    reader.cancel_edits()
+    reader.save_edits()
     assert panel.list.isEnabled()
 
 
@@ -169,7 +170,7 @@ def test_a_version_can_be_named_in_the_panel(setup: Setup) -> None:
     panel.list.setCurrentRow(1)
     panel.name_field.setText("Before the exam")
     panel.name_field.editingFinished.emit()
-    (version,) = _versions(setup, ids["note"])
+    version = _versions(setup, ids["note"])[0]
     assert version.name == "Before the exam"
     assert panel.list.item(1).text().startswith("Before the exam\n")
 

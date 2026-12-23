@@ -69,9 +69,12 @@ Node: `id, note_id, parent_id, position, type, content, style, source_page, imag
   as scanned, and so does the PDF if every page is like that.
 
 ## Saving
-- Autosave on: write a draft as the student works.
-- Save: keep the changes and leave edit mode.
-- Cancel: restore the snapshot taken on entering edit mode.
+- Done (✓ in the header, Ctrl/Cmd+S, Ctrl/Cmd+E): save the changes, with a version, and leave
+  edit mode. Leaving a note any other way saves it the same way. Nothing changed: nothing saved.
+- There is no Cancel: undo (also past a save) and version history are the ways back.
+- A draft is written as the student works, for a crash only. A save that fails keeps the note
+  in edit mode, with a draft, and says so.
+- The first version is named ("Imported note", "Before first edit"), so pruning never takes it.
 
 ## UI
 - Follow `docs/design/`. Dark theme first; all colours are theme tokens used to build the QSS so Light and System work.

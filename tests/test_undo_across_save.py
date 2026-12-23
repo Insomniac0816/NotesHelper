@@ -2,9 +2,8 @@
 
 Checks the "Done when" list with real input: after Save, entering edit mode again lets
 Ctrl/Cmd+Z undo past the Save and redo works; undoing past a Save says "(before last
-Save)" on the Undo button's label and in the edit bar; Cancel still goes back to the last
-Save; a version restore or any other change outside edit mode drops the kept history; and
-the focus ends on the row an undo changed.
+Save)" on the Undo button's label and in the edit bar; a version restore or any other
+change outside edit mode drops the kept history; and the focus ends on the row an undo changed.
 """
 
 from __future__ import annotations
@@ -176,30 +175,6 @@ def test_a_new_edit_after_undoing_past_save_clears_redo(setup: Setup) -> None:
     assert reader.edit_status.text() == "Undo Typing (before last Save)"
 
 
-def test_cancel_still_goes_back_to_the_last_save(setup: Setup) -> None:
-    ids = _start(setup)
-    note_id = ids["note"]
-    reader = setup.reader
-    QTest.keyClicks(_box(setup, ids[CACHE]), " too")
-    _key(Qt.Key.Key_S, CTRL)
-    saved = _stored(setup, note_id)
-
-    _enter(setup)
-    _key(Qt.Key.Key_Z, CTRL)
-    _key(Qt.Key.Key_Z, CTRL)
-    QTest.mouseClick(reader.cancel_button, Qt.MouseButton.LeftButton)
-    assert not reader.is_editing()
-    assert _stored(setup, note_id) == saved
-    row = reader.note_view.row(ids[CACHE])
-    assert row is not None and row.text == CACHE + " too"
-
-    editor = _enter(setup)  # the history as it was at the Save
-    assert _undo_tip(setup).startswith("Undo Typing (before last Save) (")
-    assert not reader.redo_button.isEnabled()
-    _key(Qt.Key.Key_Z, CTRL)
-    assert editor.tree[ids[CACHE]].content == CACHE + " "
-
-
 def test_a_version_restore_drops_the_kept_history(setup: Setup) -> None:
     ids = _start(setup)
     note_id = ids["note"]
@@ -233,7 +208,7 @@ def test_any_change_outside_edit_mode_drops_the_kept_history(setup: Setup) -> No
     reader.reload_note()
     _enter(setup)
     assert not reader.undo_button.isEnabled()
-    QTest.mouseClick(reader.cancel_button, Qt.MouseButton.LeftButton)
+    QTest.mouseClick(reader.edit_button, Qt.MouseButton.LeftButton)
 
     # A rename from the sidebar, outside edit mode, is a change too.
     QTest.keyClicks(_box_after_enter(setup, ids[CACHE]), "!")
@@ -258,7 +233,7 @@ def test_a_resumed_draft_drops_the_kept_history(setup: Setup) -> None:
     editor = _enter(setup)
     QTest.keyClicks(_box(setup, ids[LINE]), "!")
     editor.autosave_now()
-    reader.leave_edit_mode()  # what the side rail does
+    reader._end_edit_mode()  # as a crash would leave it
     assert setup.repo.load_draft(note_id) is not None
     reader.show_notebook(setup.repo.list_notebooks()[0].id, note_id)  # resumes the draft
     resumed = reader.editor

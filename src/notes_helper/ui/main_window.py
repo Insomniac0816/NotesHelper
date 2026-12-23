@@ -43,7 +43,7 @@ from notes_helper.ui.library.notebooks_screen import NotebooksScreen
 from notes_helper.ui.library.review_screen import ReviewScreen
 from notes_helper.ui.notemate.files import NotemateFiles
 from notes_helper.ui.notemate.view import Notemate
-from notes_helper.ui.overlay import MessagePopup, popup_open, show_popup
+from notes_helper.ui.overlay import ConfirmPopup, MessagePopup, popup_open, show_popup
 from notes_helper.ui.reader.reader_screen import ReaderScreen
 from notes_helper.ui.settings import store
 from notes_helper.ui.settings.backup import BackupManager
@@ -70,6 +70,7 @@ _THEME_KEYS = frozenset({store.THEME.key, store.STYLE.key, store.ACCENT.key, sto
 _CUSTOMISE_KEYS = frozenset(setting.key for setting in store.CUSTOMISE_SETTINGS)
 
 APP_TITLE = "Notes Helper"
+CLOSE_UNSAVED_TITLE = "Close without saving?"
 RESTORED_TITLE = "Backup restored"
 RESTORED_MESSAGE = "Your library is now as it was in the backup."
 NOT_RESTORED_TITLE = "Backup not restored"
@@ -167,6 +168,7 @@ class MainWindow(QMainWindow):
         self._search_return: ReturnPlace | None = None  # the note Ctrl/Cmd+Shift+F left
         self._guide_return: ReturnPlace | None = None  # where closing Getting started goes
         self._shown = False
+        self._closing_unsaved = False  # "Close anyway", though a note could not be saved
         self._stack = QStackedWidget()
         self._stack.setObjectName("central")
         self._rail: SideRail | None = None
@@ -509,8 +511,10 @@ class MainWindow(QMainWindow):
             return
         if self.current_page() is not home:
             back = self._here()  # leaves the reader
+            if back is None:
+                return  # the note being edited could not be saved
             self.show_notebooks()
-            if back is not None and back.page is self._reader:
+            if back.page is self._reader:
                 self._search_return = back
         if not home.search_notes:
             home.set_search_notes(True)
@@ -536,7 +540,7 @@ class MainWindow(QMainWindow):
     def open_notebook(self, notebook_id: int, note_id: int | None = None) -> None:
         """Show the notebook in the reader, on ``note_id`` or else its first note."""
         page = self._reader
-        if page is None:
+        if page is None or not self._leave_reader():
             return
         if not page.show_notebook(notebook_id, note_id):
             self.show_notebooks()
@@ -557,6 +561,8 @@ class MainWindow(QMainWindow):
             return
         if notebook_id is not None and notebook_id == self._guide_id():
             notebook_id = None  # never into the sandbox: the default notebook, or ask
+        if not self._leave_reader():  # a dropped PDF: the note on screen is left too
+            return
         current = self._stack.currentWidget()
         if current is not screen:
             self._return_to = current
@@ -576,6 +582,8 @@ class MainWindow(QMainWindow):
             return
         into_guide = notebook_id == self._guide_id()
         self.show_import(notebook_id)
+        if self._stack.currentWidget() is not screen:
+            return  # the note being edited could not be saved
         if not screen.is_importing() and not screen.is_reviewing_batch():
             taken = screen.set_pdfs([paths] if isinstance(paths, Path) else paths)
             if taken and not into_guide:  # from the sandbox, the student picks a real notebook
@@ -600,18 +608,26 @@ class MainWindow(QMainWindow):
         if key == WORKSHOP:
             self.open_workshop()
             return
-        self._leave_reader()
-        self.show_notebooks()
+        if self._leave_reader():
+            self.show_notebooks()
 
-    def _leave_reader(self) -> None:
+    def _leave_reader(self) -> bool:
+        """Leaving the reader: an edit is saved, also one left open behind the Workshop
+        (task 8.7), and a new note left untouched (task 4.6) is deleted before the notebooks
+        count their notes. False if the edit could not be saved: the note shows again, still
+        being edited, and says why (task 8.29)."""
         page = self._reader
-        if page is not None and self._stack.currentWidget() is page:
-            # Leaving the reader, as Back does: a draft is kept, and a new note left
-            # untouched (task 4.6) is deleted before the notebooks count their notes.
-            page.leave_edit_mode()
+        if page is None:
+            return True
+        if not page.leave_edit_mode():
+            self._stack.setCurrentWidget(page)
+            if self._rail is not None:
+                self._rail.set_current(self._rail_key())  # not the icon just clicked
+            page.focus_note()
+            return False
+        if self._stack.currentWidget() is page:
             page.save_view_state()
-        elif page is not None:
-            page.leave_edit_mode()  # an edit left open behind the Workshop (task 8.7)
+        return True
 
     @Slot()
     def _on_page_changed(self) -> None:
@@ -638,14 +654,15 @@ class MainWindow(QMainWindow):
         return NOTEBOOKS
 
     def _here(self) -> ReturnPlace | None:
-        """The screen shown now, as a place to come back to. Leaves the reader first, as
-        Back does, so a new note left untouched is gone before its id is kept."""
+        """The screen shown now, as a place to come back to. Leaves the reader first, so a
+        new note left untouched is gone before its id is kept; None if it cannot."""
         rail = self._rail
         current = self.current_page()
         if rail is None or current is None:
             return None
         rail_key = self._rail_key()  # a click on the rail has highlighted another already
-        self._leave_reader()
+        if not self._leave_reader():
+            return None
         page = self._reader
         if page is not None and current is page:
             focus = QApplication.focusWidget()
@@ -745,8 +762,8 @@ class MainWindow(QMainWindow):
             workshop.show_all()
             return
         if self.current_page() is not page or page.notebook_id is None:
-            self._leave_reader()
-            self._show_workshop(None, None)
+            if self._leave_reader():
+                self._show_workshop(None, None)
             return
         focus = QApplication.focusWidget()
         if focus is None or not page.isAncestorOf(focus):
@@ -811,7 +828,7 @@ class MainWindow(QMainWindow):
     @Slot()
     def open_settings(self) -> None:
         """Show Settings, remembering the screen it was opened from. The reader leaves
-        edit mode first (the draft is kept) and keeps its view state."""
+        edit mode first (the edit is saved) and keeps its view state."""
         if self.settings_shown():
             return
         back = self._here()
@@ -853,9 +870,8 @@ class MainWindow(QMainWindow):
     def leave_settings(self) -> None:
         """Go back to the screen Settings was opened from. The reader shows its note as it
         was left, with the same scroll position, sidebar and focus (task 7.18), unless it
-        must open it again (``ReaderScreen.resume``): then the note opens in reading mode
-        (edit mode, if it was being edited), at its saved place and with the sidebar as it
-        was, so a changed look setting applies. A note deleted meanwhile opens its notebook
+        must open it again (``ReaderScreen.resume``): then the note opens in reading mode, at
+        its saved place and with the sidebar as it was. A note deleted meanwhile opens its notebook
         on the first note; a notebook deleted meanwhile leads to the Notebooks screen."""
         if not self.settings_shown():
             return
@@ -971,7 +987,10 @@ class MainWindow(QMainWindow):
             return None
         if self._in_guide():
             return page.notebook_id
-        self._guide_return = self._here()  # where its close button goes back to
+        back = self._here()  # where its close button goes back to
+        if back is None:
+            return None  # the note being edited could not be saved
+        self._guide_return = back
         old = self._guide_id()
         if old is not None:
             if page.notebook_id == old:
@@ -1005,9 +1024,8 @@ class MainWindow(QMainWindow):
         """The close button of Getting started: back to the screen Help opened it from,
         as Settings goes back (the note at the same place, in reading mode). Whatever was
         done in the sandbox is thrown away the next time it is opened."""
-        if not self._in_guide():
+        if not self._in_guide() or not self._leave_reader():
             return
-        self._leave_reader()
         back, self._guide_return = self._guide_return, None
         self._go_back(back)
 
@@ -1112,6 +1130,9 @@ class MainWindow(QMainWindow):
             page = self._reader
             on_page = page is not None and self._stack.currentWidget() is page
             self.show_import(page.notebook_id if on_page and page else None)
+            if self._stack.currentWidget() is not screen:
+                event.ignore()  # the note being edited could not be saved
+                return
         screen.set_pdfs(paths)
         event.acceptProposedAction()
 
@@ -1143,7 +1164,32 @@ class MainWindow(QMainWindow):
         show_popup(self, popup)
         return popup
 
+    def _ask_to_close(self) -> None:
+        """Closing, but the note being edited cannot be saved (task 8.29): ask first."""
+        page = self._reader
+        if page is None or popup_open(self):
+            return
+        popup = ConfirmPopup(
+            CLOSE_UNSAVED_TITLE,
+            page.save_problem,
+            "Close anyway",
+            cancel_label="Keep editing",
+        )
+        popup.setObjectName("closeUnsavedPopup")
+        popup.accepted.connect(self._close_anyway)
+        popup.rejected.connect(page.focus_note)
+        show_popup(self, popup)
+
+    @Slot()
+    def _close_anyway(self) -> None:
+        self._closing_unsaved = True
+        self.close()
+
     def closeEvent(self, event: QCloseEvent) -> None:
+        if not self._closing_unsaved and not self._leave_reader():
+            event.ignore()
+            self._ask_to_close()
+            return
         if self.backups is not None:
             self.backups.shutdown()  # a part-written backup or restore check is removed
         if self._workshop is not None:

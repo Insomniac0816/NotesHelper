@@ -3,9 +3,9 @@
 Checks the "Done when" list: New note from the + menu and from the empty notebook makes an
 "Untitled note" in edit mode, the cursor in its sidebar title (Enter goes on to its one
 empty block); a written and saved blank note is the same after a restart and is found by
-search; Cancel on an untouched new note leaves nothing, and asks after typing; a crash
-before the first Save recovers the note from its draft; and a blank note shows no page tags
-or PDF actions. Leaving an untouched new note any other way deletes it too. The note's title
+search; leaving an untouched new note deletes it, and leaving one with typing saves it; a
+crash before the first Save recovers the note from its draft; and a blank note shows no page
+tags or PDF actions. The note's title
 and its nodes are independent: no chapter renames it.
 """
 
@@ -26,9 +26,8 @@ from notes_helper.core.model import NodeType, Note
 from notes_helper.core.tree import Tree
 from notes_helper.db import Repository, connect
 from notes_helper.ui.editor.inline_editor import InlineEditor
-from notes_helper.ui.overlay import ConfirmPopup, Popup, PopupOverlay
+from notes_helper.ui.overlay import Popup, PopupOverlay
 from notes_helper.ui.reader.reader_screen import (
-    DISCARD_TITLE,
     IMPORT_PDF_TEXT,
     NEW_NOTE_TEXT,
     ReaderScreen,
@@ -264,72 +263,31 @@ def test_save_keeps_an_untouched_new_note(qtbot: QtBot, setup: Setup) -> None:
     assert setup.reader.save_edits()
     assert note.id in _note_ids(setup, book_id)
     assert _stored(setup.repo, note.id) == [(NodeType.BLOCK, "", None)]
-    # Saved once, it is a normal note: editing it again and cancelling keeps it.
-    assert setup.reader.enter_edit_mode() and setup.reader.cancel_edits()
+    # Saved once, it is a normal note: editing it again and leaving keeps it.
+    assert setup.reader.enter_edit_mode() and setup.reader.leave_edit_mode()
     assert note.id in _note_ids(setup, book_id)
 
 
-# Cancel and leaving
+# Leaving
 
 
-def test_cancel_on_an_untouched_new_note_leaves_nothing(qtbot: QtBot, setup: Setup) -> None:
-    book_id = _book(setup, lecture=True)
-    before = _note_ids(setup, book_id)
-    note = _create(qtbot, setup)
-    assert setup.reader.cancel_edits()
-    assert _note_ids(setup, book_id) == before
-    assert setup.repo.get_note(note.id) is None and setup.repo.load_draft(note.id) is None
-    reader = setup.reader
-    assert not reader.is_editing() and reader.note_id == before[-1]  # the note before it
-    assert not popup_shown(reader)
-
-
-def test_cancel_on_the_only_note_shows_the_empty_notebook(qtbot: QtBot, setup: Setup) -> None:
+def test_leaving_the_only_note_untouched_shows_the_empty_notebook(
+    qtbot: QtBot, setup: Setup
+) -> None:
     book_id = _book(setup)
     _create(qtbot, setup)
-    assert setup.reader.cancel_edits()
-    assert _note_ids(setup, book_id) == [] and setup.reader.is_empty()
-
-
-def test_cancel_after_typing_asks_before_discarding(qtbot: QtBot, setup: Setup) -> None:
-    book_id = _book(setup, lecture=True)
-    before = _note_ids(setup, book_id)
-    note = _create(qtbot, setup)
-    reader = setup.reader
-    QTest.keyClicks(_editor(setup), "A thought")
-    assert reader.cancel_edits()
-    popup = _popup(reader)
-    assert isinstance(popup, ConfirmPopup) and popup.objectName() == "discardPopup"
-    assert popup.confirm_button.text() == "Discard"
-    assert popup.cancel_button.text() == "Keep editing" and popup.cancel_button.hasFocus()
-    assert DISCARD_TITLE == "Discard this new note?"
-
-    # Keep editing: back to the note as it was.
-    QTest.mouseClick(popup.cancel_button, Qt.MouseButton.LeftButton)
-    _gone(qtbot, reader)
-    assert reader.is_editing() and reader.note_id == note.id
-    assert [r.text for r in reader.note_view.rows()][-1] == "A thought"
-
-    # Discard: the note goes, with its draft.
-    assert reader.editor is not None
-    reader.editor.autosave_now()
-    assert setup.repo.load_draft(note.id) is not None
-    reader.cancel_edits()
-    popup = _popup(reader)
-    assert isinstance(popup, ConfirmPopup)
-    QTest.mouseClick(popup.confirm_button, Qt.MouseButton.LeftButton)
-    _gone(qtbot, reader)
-    assert _note_ids(setup, book_id) == before and setup.repo.load_draft(note.id) is None
-    assert not reader.is_editing()
+    assert setup.reader.leave_edit_mode()
+    assert _note_ids(setup, book_id) == []
+    assert setup.reader.show_notebook(book_id) and setup.reader.is_empty()
 
 
 def test_renaming_counts_as_typing(qtbot: QtBot, setup: Setup) -> None:
-    _book(setup)
-    _create(qtbot, setup)
+    book_id = _book(setup)
+    note = _create(qtbot, setup)
     assert setup.reader.rename_note("Genetics")
-    setup.reader.cancel_edits()
-    assert isinstance(_popup(setup.reader), ConfirmPopup)
-    _popup(setup.reader).reject()
+    assert setup.reader.leave_edit_mode()
+    assert [n.title for n in setup.repo.list_notes(book_id)] == ["Genetics"]
+    assert setup.repo.load_draft(note.id) is None
 
 
 @pytest.mark.parametrize("leave", ["another note", "side rail", "close", "new note"])
@@ -354,18 +312,20 @@ def test_leaving_an_untouched_new_note_deletes_it(qtbot: QtBot, setup: Setup, le
     assert setup.repo.get_note(note.id) is None
 
 
-def test_leaving_a_new_note_after_typing_keeps_its_draft(qtbot: QtBot, setup: Setup) -> None:
+def test_leaving_a_new_note_after_typing_saves_it(qtbot: QtBot, setup: Setup) -> None:
     book_id = _book(setup, lecture=True)
     lecture = _note_ids(setup, book_id)[0]
     note = _create(qtbot, setup)
     QTest.keyClicks(_editor(setup), "Keep me")
     setup.reader.open_note(lecture)
     assert note.id in _note_ids(setup, book_id)
-    draft = setup.repo.load_draft(note.id)
-    assert draft is not None and "Keep me" in [n.content for n in draft.nodes]
-    # Back to it: still new, still in edit mode, with what was typed.
+    assert [c for _, c, _ in _stored(setup.repo, note.id)] == ["Keep me"]
+    assert setup.repo.load_draft(note.id) is None
+    (version,) = setup.repo.list_versions(note.id)  # no "Before first edit" of an empty note
+    assert version.name is None
+    # Back to it: a note like any other, to read.
     setup.reader.open_note(note.id)
-    assert setup.reader.is_editing() and setup.reader.is_new_note()
+    assert not setup.reader.is_editing() and not setup.reader.is_new_note()
     assert [r.text for r in setup.reader.note_view.rows()] == ["Keep me"]
 
 
@@ -408,7 +368,7 @@ def test_a_crash_with_nothing_typed_reopens_the_new_note_to_write(
     assert reopened.is_editing() and reopened.is_new_note()
     assert reopened.note_view.editor is not None
     assert reopened.note_view.editor.node_id == BLOCK_ID
-    assert reopened.cancel_edits() and setup.repo.get_note(note.id) is None
+    assert reopened.leave_edit_mode() and setup.repo.get_note(note.id) is None
 
 
 # No PDF, no PDF features

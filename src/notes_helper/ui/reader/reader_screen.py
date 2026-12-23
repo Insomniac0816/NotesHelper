@@ -4,14 +4,13 @@ on the page (``docs/design/General Notes.png``).
 The header holds the notebook's name, the open note's reading time, the search bar,
 Collapse All and Expand All, + (a menu: New note, task 4.6, or Import PDF...) and Edit
 (task 4.1). The side rail goes back to the notebooks. Double-click the name (or press
-Enter or F2 on it) to rename the notebook in place; not while a note is being edited,
-since Cancel could not take it back.
+Enter or F2 on it) to rename the notebook in place; not while a note is being edited.
 
 Each note in the sidebar has a ⋮ menu: Rename, Export... (task 5.1, as Markdown, or as a PDF
 by task 7.13: the note as last saved, to a folder the reader remembers) and Delete note
 (after asking). Rename, or F2, opens the note in edit mode if it is not there already and
 puts the cursor in its title, which is a field in the sidebar while the note is edited (one
-undo step, taken back by Cancel). F2 opens a collapsed sidebar for it; nothing else does.
+undo step). F2 opens a collapsed sidebar for it; nothing else does.
 
 Search (task 3.3) finds text in the open note as it is typed: every match is highlighted,
 the count shows beside the bar, and the first match from the top of the page in view
@@ -32,29 +31,29 @@ notebook at once (``pdf_import_requested``), and a New note button beside it sta
 New note (task 4.6) makes an "Untitled note" with no PDF at once, after the notebook's
 other notes. Until its first Save it opens in edit mode on one empty block
 (``core.blank_note``), the cursor in its sidebar title to name it (Enter goes on to the
-block), or in the block if the sidebar is collapsed. Leaving it untouched (Cancel, another
-note, the side rail, closing) deletes it; Cancel after typing or renaming asks first; Save
-keeps it, even empty. A note with no PDF shows no page tags or page preview.
+block), or in the block if the sidebar is collapsed. Leaving it untouched (another note, the
+side rail, closing) deletes it; Done keeps it, even empty. A note with no PDF shows no page
+tags or page preview.
 
 A note's title and its nodes are independent: only the sidebar renames a note, and no
 chapter on the page follows the title.
 
 Edit (task 4.1) puts the open note in edit mode (``docs/design/General Notes — Edit
 mode.png``): "Editing in place" shows in the header, the note's title in the sidebar
-becomes a field, a bar above the page holds Undo, Redo, Cancel and Save, and clicking any
-text edits it in place. Save (or Ctrl/Cmd+S, or the pencil again) keeps the changes and
-leaves edit mode; Cancel goes back to the note as it was. A draft is autosaved as the
-student works. Leaving the note any other way (another note, the side rail, closing the
-window, a crash) keeps the draft, and the note opens in edit mode on it next time, saying
-what changed and showing the first change. While editing, a bar inside the outline marks
+becomes a field, a bar above the page holds the tools, and clicking any text edits it in
+place. Done (the header's checkmark, Ctrl/Cmd+S or Ctrl/Cmd+E) saves the changes and leaves
+edit mode. Leaving the note any other way (another note, the side rail, closing the window)
+saves them too (task 8.29), and a small "Saved" shows in the header. There is no Cancel: undo
+takes back a small change, version history a big one. A note that cannot be saved stays open
+in edit mode and says so. A draft is kept as the student works, for a crash: the note then
+opens in edit mode on it next time, saying what changed and showing the first change. While
+editing, a bar inside the outline marks
 every node that differs from the saved note.
 
 Settings (task 5.2) take effect at once, through ``AppSettings.changed``: text size, reader
 width, line spacing, page tags, drag handles, select whole blocks and Escape on the open
-page; Open notes at and Remember collapsed sections for the next note opened. With Autosave
-off, a draft is still written as the student works (so a crash loses nothing), but leaving
-the note without Save throws the changes away, as Cancel would. Confirm before deleting
-asks before Remove line and Drop block; deleting a note always asks.
+page; Open notes at and Remember collapsed sections for the next note opened. Confirm before
+deleting asks before Remove line and Drop block; deleting a note always asks.
 
 Help (task 5.3): Ctrl/Cmd+E starts editing (and saves, as the pencil does); every icon
 button's tooltip names its keys. A search that finds nothing says "No matches".
@@ -119,6 +118,7 @@ skips hidden text while it is on.
 from __future__ import annotations
 
 from collections.abc import Callable, Collection
+from enum import Enum, auto
 from functools import partial
 from pathlib import Path
 from typing import Final
@@ -205,7 +205,7 @@ from notes_helper.core.symbols import read_recent, with_recent
 from notes_helper.core.tree import Tree, TreeError
 from notes_helper.db.export import ExportResult, write_markdown
 from notes_helper.db.files import delete_note, duplicate_notebook
-from notes_helper.db.repository import Repository
+from notes_helper.db.repository import SAVE_ERRORS, Repository
 from notes_helper.importer.crop import crop_png
 from notes_helper.importer.pipeline import library_path
 from notes_helper.ui import motion, shortcuts
@@ -220,7 +220,7 @@ from notes_helper.ui.graph.popup import GraphPopup
 from notes_helper.ui.graph.saved import SaveGraphPopup, suggested_name
 from notes_helper.ui.help.editing_guide import EditingGuidePanel
 from notes_helper.ui.help.practice_banner import PracticeBanner
-from notes_helper.ui.help.tips import EDIT_TIP, LeftOutBanner, offer_tip
+from notes_helper.ui.help.tips import EDIT_TIP, LeftOutBanner, NoticeBar, offer_tip
 from notes_helper.ui.icon_motion import animate_icons
 from notes_helper.ui.note_font import resolve_family
 from notes_helper.ui.overlay import ConfirmPopup, MessagePopup, popup_open, show_popup
@@ -273,20 +273,19 @@ from notes_helper.ui.themed import search_field_icons, set_icon, theme_signal
 NEW_NOTE_TEXT: Final = "New note"
 IMPORT_PDF_TEXT: Final = "Import PDF..."
 ADD_TIP: Final = "Add a note: write one or import a PDF"
-DISCARD_TITLE: Final = "Discard this new note?"
-DISCARD_MESSAGE: Final = "It has never been saved, so nothing of it will be kept."
-COPY_GUIDE_TITLE: Final = "Save or Cancel first?"
-COPY_GUIDE_MESSAGE: Final = (
-    "The copy holds this notebook as it was last saved. Save your edits to copy them too, "
-    "or Cancel them to copy it without them."
-)
 COPY_GUIDE_ERROR: Final = "The notebook could not be copied"
 SEARCH_PLACEHOLDER: Final = "Find block or keyword (Enter / Shift+Enter to cycle)..."
 EDIT_TEXT: Final = "Edit this note"
-STOP_EDIT_TEXT: Final = "Save and stop editing"
+STOP_EDIT_TEXT: Final = "Done"
+SAVED_TEXT: Final = "Saved"
+SAVED_MS: Final = 1500  # how long "Saved" shows before it fades
+NOT_SAVED_TEXT: Final = "This note could not be saved ({error}). "
+DRAFT_KEPT_TEXT: Final = "A draft of your changes is kept."
+NO_DRAFT_TEXT: Final = "Your changes are only in this window: closing it loses them."
+TRY_AGAIN_TEXT: Final = " Press \u2713 to try again."
 EDITING_TEXT: Final = "Editing in place"
 RENAME_NOTEBOOK_TIP: Final = "Double-click to rename the notebook"
-RENAME_BLOCKED_TIP: Final = "Save or Cancel the note first to rename the notebook"
+RENAME_BLOCKED_TIP: Final = "Press \u2713 first to rename the notebook"
 READING_TIP: Final = "Reading time for this note"
 HISTORY_TIP: Final = "Version history"
 HOIST_TIP: Final = "Focus mode: show only the selected row and what is under it"
@@ -394,7 +393,7 @@ def recovered_text(changes: EditSummary, renamed: bool) -> str:
     detail = f" ({'; '.join(parts)})" if parts else ""
     return (
         f"Recovered unsaved changes{detail}, marked at the left of each changed row. "
-        "Save keeps them, Cancel discards them."
+        "Version history has the note as it was before them."
     )
 
 
@@ -615,6 +614,14 @@ def _round_button(name: str, tip: str, *, colour: str = "text") -> QToolButton:
     return button
 
 
+class Stored(Enum):
+    """What storing an edit did (``ReaderScreen._store_edits``)."""
+
+    SAVED = auto()
+    UNCHANGED = auto()  # nothing differed from the stored note
+    FAILED = auto()
+
+
 class ReaderScreen(QWidget):
     import_requested = Signal(int)  # notebook id
     pdf_import_requested = Signal(int, object)  # notebook id, list of PDF Paths: import now
@@ -623,7 +630,7 @@ class ReaderScreen(QWidget):
     copy_open_requested = Signal(int)  # the copy of Getting started to open (task 7.10)
     note_deleted = Signal(int)  # note id
     notebook_renamed = Signal(int)  # notebook id
-    saved = Signal()  # Save stored the edits and left edit mode (the notemate: 8.22)
+    saved = Signal()  # the edits were saved, by Done or by leaving (the notemate: 8.22)
     study_round_finished = Signal()  # the last covered blank was answered (8.22)
 
     def __init__(
@@ -657,6 +664,9 @@ class ReaderScreen(QWidget):
         self._kept: KeptHistories[KeptEdit] = KeptHistories()
         self._undo_notice = ""  # the edit status, if it says an undo went back past a Save
         self._new_note_id: int | None = None  # the open note, if it was never saved
+        self._reopen = False  # leaving saved an edit the page still shows (task 8.29)
+        self._new_ids: dict[int, int] = {}  # the last save's: new nodes' real ids
+        self.save_problem = ""  # why the note being edited could not be saved, if so
         self._round_open = False  # study mode: a blank is still covered (task 8.22)
         self._pdf_pages = PdfPages(self)  # the open note's PDF, drawn on a worker (5.8)
         self._pdf_mode = self._state.pdf_mode()
@@ -779,6 +789,14 @@ class ReaderScreen(QWidget):
         self.editing_pill.setObjectName("editingPill")
         self.editing_pill.setFixedHeight(32)
         self.editing_pill.hide()
+        self.saved_label = QLabel(SAVED_TEXT)
+        self.saved_label.setObjectName("savedLabel")
+        self.saved_label.setProperty("role", "muted")
+        self.saved_label.hide()
+        self._saved_timer = QTimer(self)
+        self._saved_timer.setSingleShot(True)
+        self._saved_timer.setInterval(SAVED_MS)
+        self._saved_timer.timeout.connect(self._hide_saved)
 
         header = QHBoxLayout()
         header.setSpacing(8)
@@ -803,6 +821,7 @@ class ReaderScreen(QWidget):
         header.addSpacing(4)
         header.addWidget(self.view_modes, 0, Qt.AlignmentFlag.AlignVCenter)
         header.addStretch()
+        header.addWidget(self.saved_label, 0, Qt.AlignmentFlag.AlignVCenter)
         header.addWidget(self.editing_pill, 0, Qt.AlignmentFlag.AlignVCenter)
         header.addWidget(self.add_button)
         header.addWidget(self.history_button)
@@ -836,7 +855,7 @@ class ReaderScreen(QWidget):
         self.outline = SidebarOutline()
         self.outline.jump_requested.connect(self.go_to_section)
         self.outline.focus_requested.connect(self.focus_on_section)
-        self.outline.escape_pressed.connect(self._focus_note)
+        self.outline.escape_pressed.connect(self.focus_note)
         self.sidebar.set_outline(self.outline)
         self.sidebar.set_outline_open(self._state.outline_open())
         self._in_view_timer = QTimer(self)
@@ -879,6 +898,12 @@ class ReaderScreen(QWidget):
         bar_row.setContentsMargins(PAGE_BAR_MARGIN, 14, 18, 0)
         bar_row.addWidget(self.edit_bar)
         inner.addLayout(bar_row)
+        # A note that could not be saved says so until the student closes it (task 8.29).
+        self.save_banner = NoticeBar("saveBanner", "Dismiss the message")
+        save_row = QHBoxLayout()
+        save_row.setContentsMargins(PAGE_BAR_MARGIN, 0, 18, 0)
+        save_row.addWidget(self.save_banner)
+        inner.addLayout(save_row)
         # Task 7.9: Getting started says it is a practice notebook, above its notes.
         self.practice_banner = PracticeBanner()
         self.practice_banner.hide()
@@ -1087,18 +1112,16 @@ class ReaderScreen(QWidget):
         return [Path(name) for name in names]
 
     def _import_pdf(self, paths: list[Path]) -> None:
-        if self._notebook_id is not None and paths:
-            self.leave_edit_mode()
+        if self._notebook_id is not None and paths and self.leave_edit_mode():
             self.save_view_state()
             self.pdf_import_requested.emit(self._notebook_id, list(paths))
 
     def _build_edit_bar(self) -> EditToolbar:
         """The edit toolbar (task 4.2): shown in edit mode, acting on the selection."""
-        bar = EditToolbar("Undo", "Redo", "Keep the changes", "Move under...")
+        bar = EditToolbar("Undo", "Redo", "Move under...")
         # The keys in these follow the keys the student records in Settings.
         set_tip(bar.undo_button, "undo", UNDO_TIP)
         set_tip(bar.redo_button, "redo", "Redo ({keys})")
-        set_tip(bar.save_button, "save", "Keep the changes ({keys})")
         set_tip(bar.move_under_button, "move_under", "Move under... ({keys})")
         bar.format_chosen.connect(self.toggle_format)
         bar.script_chosen.connect(self.toggle_script)
@@ -1114,13 +1137,9 @@ class ReaderScreen(QWidget):
         self.undo_button = bar.undo_button
         self.redo_button = bar.redo_button
         self.edit_status = bar.status
-        self.cancel_button = bar.cancel_button
-        self.save_button = bar.save_button
         bar.undo_clicked.connect(self.undo)
         bar.redo_clicked.connect(self.redo)
         bar.focus_return.connect(self._return_focus_to_note)
-        bar.cancel_clicked.connect(self.cancel_edits)
-        bar.save_clicked.connect(self.save_edits)
         bar.help_clicked.connect(self.toggle_editing_guide)
         set_tip(bar.help_button, "help", "Editing guide ({keys})")
         bar.type_chosen.connect(lambda t: self._on_selection(lambda e, ids: e.set_type(ids, t)))
@@ -1210,42 +1229,19 @@ class ReaderScreen(QWidget):
     def _open_guide_link(self, url: str) -> None:
         """Open a guide link in the browser (only on its click), focus back on the note."""
         self.url_opener(QUrl(url))
-        self._focus_note()
+        self.focus_note()
 
     @Slot()
-    def copy_guide(self) -> ConfirmPopup | Notebook | None:
-        """Copy to my notebooks (task 7.10): the Getting started notebook, as it was last
-        saved, becomes an ordinary notebook. In edit mode, asks first: Save and copy,
-        Cancel and copy, or Keep editing (returns the question then). The focus goes back
-        to the note."""
+    def copy_guide(self) -> Notebook | None:
+        """Copy to my notebooks (task 7.10): the Getting started notebook becomes an ordinary
+        notebook. In edit mode the note is saved first, as Done does (task 8.29), so the copy
+        has everything on screen; if it cannot be saved nothing is copied. The focus goes
+        back to the note."""
         if not self.practice_banner.isVisible() or popup_open(self):
             return None
-        if self._editor is None:
-            return self._copy_guide_now()
-        popup = ConfirmPopup(
-            COPY_GUIDE_TITLE,
-            COPY_GUIDE_MESSAGE,
-            "Save and copy",
-            danger=False,
-            cancel_label="Keep editing",
-            other_label="Cancel and copy",
-        )
-        popup.setObjectName("copyGuidePopup")
-        show_popup(self, popup)
-        popup.accepted.connect(lambda: self._copy_guide_after(popup))
-        popup.rejected.connect(self._focus_note)
-        return popup
-
-    def _copy_guide_after(self, popup: ConfirmPopup) -> None:
-        """The answer to "Save or Cancel first?": end the edit that way, then copy. A new
-        note with typing in it asks again before Cancel drops it: no copy then."""
-        if popup.chose_other:
-            self.cancel_edits()
-        else:
-            self.save_edits()
-        if self._editor is not None or popup_open(self):
-            return
-        self._copy_guide_now()
+        if self._editor is not None and not self.save_edits():
+            return None
+        return self._copy_guide_now()
 
     def _copy_guide_now(self) -> Notebook | None:
         notebook_id = self.notebook_id
@@ -1261,7 +1257,7 @@ class ReaderScreen(QWidget):
             QApplication.restoreOverrideCursor()
         self._guide_copy = (notebook_id, copy.id)
         self.practice_banner.show_copied(copy.name)
-        self._focus_note()
+        self.focus_note()
         return copy
 
     @Slot()
@@ -1327,8 +1323,10 @@ class ReaderScreen(QWidget):
     def show_notebook(self, notebook_id: int, note_id: int | None = None) -> bool:
         """Show the notebook, on ``note_id`` if it is one of its notes, else (with "Where
         I left off") on the note it was last left on, else on its first note. False if
-        the notebook no longer exists. A note being edited is left with its draft kept."""
-        self.leave_edit_mode()
+        the notebook no longer exists. A note being edited is saved first; if it cannot be,
+        it stays open and this is False too."""
+        if not self.leave_edit_mode():
+            return False
         self.save_view_state()
         notebook = self._repo.get_notebook(notebook_id)
         if notebook is None:
@@ -1355,7 +1353,6 @@ class ReaderScreen(QWidget):
     def close_notebook(self) -> None:
         """Let go of the open notebook, which is about to be deleted (the Getting started
         sandbox, task 5.3): leave edit mode and forget its notes, keeping nothing of them."""
-        self.leave_edit_mode()
         self._end_edit_mode()
         self._close_pages()
         self._pdf_pages.close()
@@ -1428,9 +1425,8 @@ class ReaderScreen(QWidget):
             self.sidebar.set_current(note_id)
             return
         note = next((n for n in self._notes if n.id == note_id), None)
-        if note is None:
+        if note is None or not self.leave_edit_mode():
             return
-        self.leave_edit_mode()
         self.save_view_state()
         self._close_pages()
         self._open(note)
@@ -1447,6 +1443,7 @@ class ReaderScreen(QWidget):
     def _open(self, note: Note) -> None:
         self.note_view.set_study(None)  # study mode is not kept (task 6.17)
         self._look_changed = False
+        self._reopen = False
         # Reading the same note again (after Save) keeps the current match where it was.
         again = self._shown_id == note.id
         follow = self._current_match() if again else None
@@ -1508,8 +1505,8 @@ class ReaderScreen(QWidget):
     def resume(self, notebook_id: int, note_id: int | None) -> bool:
         """Leaving Settings (task 7.18): True if the reader can show the note as it was
         left, with nothing drawn again. False if it must open it again: it shows another
-        notebook or note (Getting started), the note was being edited and that edit has
-        ended (its draft carries on in edit mode), or it is gone.
+        notebook or note (Getting started), the note was being edited and leaving saved it,
+        or it is gone.
 
         After a setting that lays the page out differently (``LOOK_KEYS``) it still
         resumes: the rows already follow it, and the saved place is scrolled to again.
@@ -1521,6 +1518,8 @@ class ReaderScreen(QWidget):
             return False
         if self._editor is not None:
             return True
+        if self._reopen:
+            return False
         if self._repo.get_note(note.id) is None or self._repo.load_draft(note.id) is not None:
             return False
         if self._look_changed:
@@ -1789,8 +1788,7 @@ class ReaderScreen(QWidget):
 
     @Slot()
     def _on_add(self) -> None:
-        if self._notebook_id is not None:
-            self.leave_edit_mode()
+        if self._notebook_id is not None and self.leave_edit_mode():
             self.save_view_state()
             self.import_requested.emit(self._notebook_id)
 
@@ -1801,9 +1799,8 @@ class ReaderScreen(QWidget):
         goes to its title there, all of it selected, to name it at once (Enter then goes
         to the empty block); with the sidebar collapsed, straight to the empty block."""
         notebook_id = self._notebook_id
-        if notebook_id is None or popup_open(self):
+        if notebook_id is None or popup_open(self) or not self.leave_edit_mode():
             return None
-        self.leave_edit_mode()
         self.save_view_state()
         note = self._repo.create_note(notebook_id, DEFAULT_TITLE)
         self.show_notebook(notebook_id, note.id)
@@ -1943,9 +1940,11 @@ class ReaderScreen(QWidget):
         self._notes = [n for n in self._notes if n.id != note.id]
 
     def shutdown(self) -> None:
-        """Keep the view state (and the draft of a note being edited) and let go of the
-        PDF before the window closes."""
-        self.leave_edit_mode()
+        """Save the note being edited, keep the view state and let go of the PDF before the
+        window closes. If it cannot be saved the draft is all that is kept (the window has
+        asked by then)."""
+        if not self.leave_edit_mode():
+            self._end_edit_mode()
         self.save_view_state()
         self._close_pages()
         self._pdf_pages.shutdown()
@@ -2073,7 +2072,9 @@ class ReaderScreen(QWidget):
         self.edit_button.setProperty("active", editing)
         # A pen to start editing; a checkmark while editing, as it saves (task 5.9).
         set_icon(self.edit_button, "check" if editing else "edit", "text")
-        set_tip(self.edit_button, "edit", f"{STOP_EDIT_TEXT if editing else EDIT_TEXT} ({{keys}})")
+        text = STOP_EDIT_TEXT if editing else EDIT_TEXT
+        set_tip(self.edit_button, "edit", f"{text} ({{keys}})")
+        self.edit_button.setAccessibleName(text)
         self.edit_button.style().unpolish(self.edit_button)
         self.edit_button.style().polish(self.edit_button)
         self.history_panel.set_editing(editing)
@@ -2376,9 +2377,9 @@ class ReaderScreen(QWidget):
     @Slot(int)
     def rename_from_sidebar(self, note_id: int) -> bool:
         """Rename a note (its sidebar menu, or F2): open it if it is not open, start
-        editing it if it is not being edited, so the rename is one undo step that Cancel
-        takes back, and put the cursor in its title field, opening the sidebar if it is
-        collapsed. False if that could not happen."""
+        editing it if it is not being edited, so the rename is one undo step, and put the
+        cursor in its title field, opening the sidebar if it is collapsed. False if that
+        could not happen."""
         if popup_open(self):
             return False
         if self._note is None or self._note.id != note_id:
@@ -2406,7 +2407,7 @@ class ReaderScreen(QWidget):
     @Slot()
     def start_notebook_rename(self) -> bool:
         """Show the notebook name as a field in the header, all of it selected. Not while
-        a note is being edited: Cancel could not take the new name back."""
+        a note is being edited."""
         if self._notebook_id is None or self._editor is not None or popup_open(self):
             return False
         self.name_edit.set_title(self._notebook_name)
@@ -2459,101 +2460,123 @@ class ReaderScreen(QWidget):
 
     @Slot()
     def save_edits(self) -> bool:
-        """Save: store the edited note and leave edit mode. False if not editing."""
-        editor = self._editor
-        note = self._note
-        if editor is None or note is None:
+        """Done, Ctrl/Cmd+S and Ctrl/Cmd+E: store the edited note and leave edit mode. False
+        if not editing, or if it could not be stored (``save_banner`` says so): it is still
+        being edited then."""
+        if self._editor is None or self._note is None:
             return False
         self.sidebar.commit_rename()
-        session = editor.session
-        if session.changed or self.is_new_note():  # a new note is kept even untouched
-            title = session.title if session.title != note.title else None
-            ids = self._repo.save_tree(note.id, session.save(), title=title)
-            session.renumber(ids)
-            self._keep_view_state(note.id, ids)
-            self._keep_history(note.id, editor)
-            editor.saved()
-            self._new_note_id = None
-        else:
-            self._repo.delete_draft(note.id)
-            session.save()  # nothing to store; undo and redo may have moved
-            self._keep_history(note.id, editor)
-        editor.cancelled()
+        row = self.note_view.editing_row or self.note_view.current_row
+        node_id = row.node_id if row is not None else None
+        stored = self._store_edits()
+        if stored is Stored.FAILED:
+            return False
         self._end_edit_mode()
         self.reload_note()
+        self._focus_after_save(node_id)
+        if stored is Stored.SAVED:
+            self._show_saved()
         self.saved.emit()
         return True
 
-    @Slot()
-    def cancel_edits(self) -> bool:
-        """Cancel: forget every change since editing started (and the draft), and leave
-        edit mode with the note as it was. False if not editing.
+    def _focus_after_save(self, node_id: int | None) -> None:
+        """The keyboard back to the note, on the row it was on if that still shows: the
+        page was made again, so nothing has the focus (or the side rail got it)."""
+        if not self.isVisible() or popup_open(self):
+            return
+        view = self.note_view
+        row = view.row(self._new_ids.get(node_id, node_id)) if node_id is not None else None
+        if row is not None and self.note_shown() and not view.is_hidden(row.node_id):
+            view.focus_row(row)
+        else:
+            self.focus_note()
 
-        A new note has nothing to go back to: untouched, it is deleted; after typing,
-        Cancel asks first (``confirm_discard``)."""
+    def leave_edit_mode(self) -> bool:
+        """Leave edit mode for something else (another note, the side rail, closing): the
+        edits are saved as Done saves them (task 8.29), and with nothing changed nothing is
+        stored. A new note left untouched is deleted. False if the edits could not be
+        stored: the note is still being edited then, so the caller stays on it."""
         editor = self._editor
         note = self._note
         if editor is None or note is None:
-            return False
-        if self.is_new_note():
-            self.sidebar.commit_rename()
-            if editor.session.changed:
-                self.confirm_discard()
-            else:
-                self._remove_note(note)
             return True
-        self._repo.delete_draft(note.id)
-        editor.cancelled()
-        self._end_edit_mode()
-        self.reload_note()
-        return True
-
-    def confirm_discard(self) -> ConfirmPopup | None:
-        """Ask before throwing away a new note something was typed in. Discard deletes
-        it; Keep editing goes back to it."""
-        note = self._note
-        if note is None or not self.is_new_note() or popup_open(self):
-            return None
-        popup = ConfirmPopup(DISCARD_TITLE, DISCARD_MESSAGE, "Discard", cancel_label="Keep editing")
-        popup.setObjectName("discardPopup")
-        show_popup(self, popup)
-        popup.accepted.connect(lambda: self._remove_note(note) if self._note is note else None)
-        return popup
-
-    def leave_edit_mode(self) -> None:
-        """Leave edit mode without Save or Cancel (another note, Back, closing): the
-        draft is written now, and the note carries on from it when next opened. A new
-        note left untouched is deleted, as Cancel would.
-
-        With Autosave off the changes are not kept: the draft goes, as with Cancel (a new
-        note goes too). Only a crash leaves a draft to recover then."""
-        editor = self._editor
-        note = self._note
-        if editor is None:
-            return
         self.sidebar.commit_rename()
-        if note is not None and self.is_new_note() and not editor.session.changed:
+        if self.is_new_note() and not editor.session.changed:
             self._end_edit_mode()
             self._close_pages()
             self._forget(note)
             if self._notebook_id is not None:
                 self._show_sidebar()
             self.note_deleted.emit(note.id)
-            return
-        if not self._prefs.get(store.AUTOSAVE) and note is not None:
-            self._repo.delete_draft(note.id)
-            editor.cancelled()
-            new = self.is_new_note()
-            self._end_edit_mode()
-            if new:
-                self._close_pages()
-                self._forget(note)
-                if self._notebook_id is not None:
-                    self._show_sidebar()
-                self.note_deleted.emit(note.id)
-            return
-        editor.autosave_now()
+            return True
+        stored = self._store_edits()
+        if stored is Stored.FAILED:
+            return False
         self._end_edit_mode()
+        if stored is Stored.SAVED:
+            self._reopen = True  # the page still shows the edit's own ids and no new title
+            if self._notebook_id is not None:
+                self._notes = self._repo.list_notes(self._notebook_id)
+                self._show_sidebar()
+            self._show_saved()
+            self.saved.emit()
+        return True
+
+    def _store_edits(self) -> Stored:
+        """Store the open edit, with a version, and keep its undo history. Nothing is stored
+        if nothing changed; a new note is stored even so. If it cannot be stored, the edit
+        goes on as it was, with a draft of it if that can be written."""
+        editor, note = self._editor, self._note
+        assert editor is not None and note is not None
+        session, new = editor.session, self.is_new_note()
+        self._new_ids = {}
+        if not session.changed and not new:
+            self._repo.delete_draft(note.id)
+            session.save()  # nothing to store; undo and redo may have moved
+            self._keep_history(note.id, editor)
+            editor.tidy_pictures()
+            return Stored.UNCHANGED
+        title = session.title if session.title != note.title else None
+        try:
+            ids = self._repo.save_tree(note.id, session.save(), title=title, keep_original=not new)
+        except SAVE_ERRORS as error:
+            session.unsave()
+            self._show_not_saved(editor, error)
+            return Stored.FAILED
+        self._new_ids = ids
+        session.renumber(ids)
+        self._keep_view_state(note.id, ids)
+        self._keep_history(note.id, editor)
+        editor.saved()
+        self._new_note_id = None
+        return Stored.SAVED
+
+    def _show_not_saved(self, editor: NoteEditor, error: Exception) -> None:
+        """Say that the note could not be stored, until the student closes the message or it
+        is stored after all. The keyboard stays with the note."""
+        try:
+            editor.autosave_now()
+        except SAVE_ERRORS:
+            self.save_problem = NOT_SAVED_TEXT.format(error=error) + NO_DRAFT_TEXT
+        else:
+            self.save_problem = NOT_SAVED_TEXT.format(error=error) + DRAFT_KEPT_TEXT
+        self._saved_timer.stop()
+        self.saved_label.hide()  # the save before this one
+        self.save_banner.show_text(self.save_problem + TRY_AGAIN_TEXT)
+        if not self.note_shown():  # PDF only: the message and the edit are beside the PDF
+            self.set_pdf_mode(PdfMode.SPLIT)
+        if self.isVisible() and not popup_open(self):
+            self.focus_note()
+
+    def _show_saved(self) -> None:
+        """A small "Saved" in the header, for a moment. It never takes the focus."""
+        motion.finish(self.saved_label, "fade")
+        self.saved_label.show()
+        self._saved_timer.start()
+
+    @Slot()
+    def _hide_saved(self) -> None:
+        motion.fade_out(self.saved_label)
 
     def _end_edit_mode(self) -> None:
         editor = self._editor
@@ -2564,8 +2587,10 @@ class ReaderScreen(QWidget):
         editor.deleteLater()
         self.note_view.close_editor()
         self.note_view.set_editing(False)
-        self.edit_status.clear()  # Save, Cancel or leaving edit mode: the message is done
+        self.edit_status.clear()  # the edit ended: its messages are done
         self.toolbar.tip_banner.hide()
+        self.save_banner.hide()
+        self.save_problem = ""
         self._show_edit_ui(False)
 
     def _keep_history(self, note_id: int, editor: NoteEditor) -> None:
@@ -2859,7 +2884,7 @@ class ReaderScreen(QWidget):
         self.sidebar.set_outline_open(open_)
         self._show_outline_state()
         if not open_ and had_focus:
-            self._focus_note()
+            self.focus_note()
 
     @Slot(int)
     def toggle_outline_for(self, note_id: int) -> None:
@@ -2872,7 +2897,7 @@ class ReaderScreen(QWidget):
             self.set_outline_open(True)
         else:
             self.set_outline_open(not self.is_outline_open())
-        self._focus_note()
+        self.focus_note()
 
     def _outline_key(self) -> None:
         """Ctrl/Cmd+Shift+O: turn the outline on, opening a collapsed sidebar, with the
@@ -2970,7 +2995,7 @@ class ReaderScreen(QWidget):
         return True
 
     @Slot()
-    def _focus_note(self) -> None:
+    def focus_note(self) -> None:
         """The keyboard to the note: the row last used, else the first row in view, else
         the page. In PDF only, to the pane."""
         view = self.note_view
@@ -3015,7 +3040,7 @@ class ReaderScreen(QWidget):
             self.refresh_search()
         self._show_study()
         if not on or not self._focus_first_blank():
-            self._focus_note()
+            self.focus_note()
         return True
 
     def _new_study_session(self) -> StudySession:
@@ -3053,7 +3078,7 @@ class ReaderScreen(QWidget):
         session.reset()
         self.note_view.repaint_study()
         if not self._focus_first_blank():
-            self._focus_note()
+            self.focus_note()
         return True
 
     def reveal_all_blanks(self) -> bool:
@@ -3065,7 +3090,7 @@ class ReaderScreen(QWidget):
         session.reveal_all([*view.study_keys(), *view.equation_study_keys()])
         self._round_open = False  # given up, not finished: no Happy (task 8.22)
         view.repaint_study()
-        self._focus_note()
+        self.focus_note()
         return True
 
     @Slot()
@@ -3428,7 +3453,7 @@ class ReaderScreen(QWidget):
             before.title if before is not None else None,
             after.title if after is not None else None,
         )
-        # Not while editing: leaving by accident could lose the changes (Autosave off).
+        # Not while editing: a key pressed by accident never ends an edit.
         reading = self._note is not None and self._viewing is None and self._editor is None
         self.note_view.set_neighbours(*titles, allowed=reading)
         pdf_only = reading and self.effective_pdf_mode() is PdfMode.PDF
@@ -3445,8 +3470,8 @@ class ReaderScreen(QWidget):
     def go_to_note(self, step: int) -> bool:
         """Previous (-1) or Next (1) note: opened as from the sidebar, at its top, the focus
         on its first row (in PDF only, on the page, at the note's first page). False if
-        there is none, or in edit mode or a version: Save or Cancel first, so a key
-        pressed by accident never leaves an edit (with Autosave off that would drop it)."""
+        there is none, or in edit mode or a version: a key pressed by accident never ends
+        an edit."""
         target = self.neighbour(step)
         if target is None or self._viewing is not None or self._editor is not None:
             return False

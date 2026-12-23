@@ -7,17 +7,17 @@ text colour popover
 (five colours and Default), the Highlight popover (task 6.16: five highlight colours and No
 highlight), Indent, Outdent and Move under... (task 4.4, not in the
 mockup: it opens the parent picker), the Insert popover
-(Heading, Block, Image) and the Delete popover (Remove Line, Drop Block), then Cancel,
-Save and "?" (task 5.3: the editing guide), on one row. Only when that row does not fit
-(the note beside its PDF in Split, task 5.8) do the controls wrap onto a second row, a
-group at a time, with Cancel, Save and "?" still at the right end. A status
+(Heading, Block, Image) and the Delete popover (Remove Line, Drop Block), then "?" (task
+5.3: the editing guide), on one row. The header's ✓ saves (task 8.29). Only when that row
+does not fit (the note beside its PDF in Split, task 5.8) do the controls wrap onto a second
+row, a group at a time, with "?" still at the right end. A status
 message (a recovered draft, a picture that could not be read) shows in a full-width banner
 under that row, with a close button to dismiss it; the banner is hidden while there is no
 message, so the toolbar stays one row tall. A one-time tip (task 5.3) shows the same way,
 in its own banner.
 
 The toolbar only says what was chosen, through its signals; the reader applies it to the
-selection. Every control but Undo, Redo, Cancel and Save is disabled while nothing is
+selection. Every control but Undo, Redo and "?" is disabled while nothing is
 selected. Its buttons, popover items and swatches never take the focus, so the text being
 edited keeps it; closing a popover or a dropdown menu emits ``focus_return`` so the reader can
 hand the focus back to the note (task 5.9).
@@ -130,8 +130,8 @@ def _divider() -> QFrame:
 
 class WrapRow(QLayout):
     """The toolbar's controls: groups left to right on one row, wrapping a group at a time
-    onto more rows when the bar is narrower than the row; the last item (Cancel, Save,
-    "?") sits at the right end of the last row. Each row's items are centred on it."""
+    onto more rows when the bar is narrower than the row; the last item ("?") sits at the
+    right end of the last row. Each row's items are centred on it."""
 
     def __init__(self, spacing: int = 8, gap: int = 16) -> None:
         super().__init__()
@@ -367,8 +367,6 @@ class EditToolbar(QFrame):
     graph_clicked = Signal()  # + Insert > Graph...: the graph sketcher (task 8.10)
     remove_line_clicked = Signal()
     drop_block_clicked = Signal()
-    cancel_clicked = Signal()
-    save_clicked = Signal()
     help_clicked = Signal()
     focus_return = Signal()  # a popover or dropdown menu closed: the note takes the focus
 
@@ -376,7 +374,6 @@ class EditToolbar(QFrame):
         self,
         undo_tip: str,
         redo_tip: str,
-        save_tip: str,
         move_under_tip: str = "Move under...",
         parent: QWidget | None = None,
     ) -> None:
@@ -546,15 +543,6 @@ class EditToolbar(QFrame):
         )
 
         self.status = StatusBanner(self)
-        self.cancel_button = QPushButton("Cancel")
-        self.cancel_button.setObjectName("cancelEdit")
-        self.cancel_button.setToolTip("Discard the changes made since editing started")
-        self.cancel_button.clicked.connect(self.cancel_clicked)
-        self.save_button = QPushButton("Save")
-        self.save_button.setObjectName("saveEdit")
-        self.save_button.setProperty("role", "primary")
-        self.save_button.setToolTip(save_tip)
-        self.save_button.clicked.connect(self.save_clicked)
         self.help_button = _icon_button("help", "Editing guide")
         self.help_button.setObjectName("editHelp")
         self.help_button.setCheckable(True)  # checked while the guide is open
@@ -575,7 +563,7 @@ class EditToolbar(QFrame):
                 _divider(),
             ),
             (self.insert_button, self.delete_button),
-            (self.cancel_button, self.save_button, self.help_button),  # at the right end
+            (self.help_button,),  # at the right end
         ):
             layout.addWidget(_cluster(*group))
         _steady_width(self.count_label, [selected_text(n) for n in (0, 88, 8_888)])

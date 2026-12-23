@@ -58,7 +58,7 @@ from notes_helper.ui.help.tips import (
 from notes_helper.ui.library.import_screen import ImportScreen
 from notes_helper.ui.library.notebooks_screen import NotebooksScreen
 from notes_helper.ui.main_window import MainWindow
-from notes_helper.ui.overlay import ConfirmPopup, PopupOverlay, popup_open
+from notes_helper.ui.overlay import PopupOverlay, popup_open
 from notes_helper.ui.reader.drop_zone import PdfDropZone
 from notes_helper.ui.reader.reader_screen import ReaderScreen
 from notes_helper.ui.settings import store
@@ -430,7 +430,7 @@ def test_tooltips_name_the_keys_of_the_table(app: App) -> None:
     expected = {
         rail.help_button: f"Help ({tip_keys('help')})",
         reader.toolbar.help_button: f"Editing guide ({tip_keys('help')})",
-        reader.edit_button: f"Save and stop editing ({tip_keys('edit')})",
+        reader.edit_button: f"Done ({tip_keys('edit')})",
         reader.undo_button: f"Undo ({tip_keys('undo')})",
         reader.previous_button: f"Previous match ({tip_keys('previous_match')})",
         reader.next_button: f"Next match ({tip_keys('next_match')})",
@@ -836,42 +836,12 @@ def test_the_copy_is_ordinary_and_the_guide_still_resets(qtbot: QtBot, app: App)
     assert "MINE" in _all_text(app.repo, copy_id)
 
 
-def _copy_popup(app: App) -> ConfirmPopup:
+def test_copy_in_edit_mode_saves_first_without_asking(app: App) -> None:
+    guide = _type_in_guide(app, " MINE")
     reader = app.reader
     _click(reader.practice_banner.copy_button)
-    [overlay] = app.window.findChildren(PopupOverlay)
-    popup = overlay.popup
-    assert isinstance(popup, ConfirmPopup) and popup.objectName() == "copyGuidePopup"
-    assert popup.other_button is not None
-    return popup
-
-
-def test_copy_in_edit_mode_asks_save_or_cancel_first(qtbot: QtBot, app: App) -> None:
-    guide = _type_in_guide(app, " SAVED")
-    reader = app.reader
-
-    popup = _copy_popup(app)  # Keep editing: nothing copied, still editing
-    assert popup.cancel_button.text() == "Keep editing"
-    _click(popup.cancel_button)
-    _wait_closed(qtbot, app)
-    assert _copies(app, guide) == [] and reader.is_editing() and _focus_in_note(reader)
-
-    popup = _copy_popup(app)  # Save and copy: the edit is saved and copied
-    assert popup.confirm_button.text() == "Save and copy"
-    _click(popup.confirm_button)
-    _wait_closed(qtbot, app)
-    [first] = _copies(app, guide)
+    assert not popup_open(app.window)
+    [copied] = _copies(app, guide)
     assert not reader.is_editing() and _focus_in_note(reader)
-    assert "SAVED" in _all_text(app.repo, guide) and "SAVED" in _all_text(app.repo, first)
-
-    _type_in_guide(app, " DROPPED")
-    popup = _copy_popup(app)  # Cancel and copy: the edit is dropped, the copy without it
-    assert popup.other_button is not None and popup.other_button.text() == "Cancel and copy"
-    _click(popup.other_button)
-    _wait_closed(qtbot, app)
-    [second] = [i for i in _copies(app, guide) if i != first]
-    assert not reader.is_editing() and _focus_in_note(reader)
-    assert "DROPPED" not in _all_text(app.repo, guide)
-    assert "DROPPED" not in _all_text(app.repo, second)
-    assert "SAVED" in _all_text(app.repo, second)
+    assert "MINE" in _all_text(app.repo, guide) and "MINE" in _all_text(app.repo, copied)
     assert reader.notebook_id == guide

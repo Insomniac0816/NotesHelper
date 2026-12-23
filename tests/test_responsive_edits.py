@@ -457,7 +457,7 @@ def test_study_blanks_are_found_once_per_tree(
 
     monkeypatch.setattr(note_view_module, "note_blanks", counted)
     reader = window.reader
-    reader.cancel_edits()
+    reader.save_edits()
     calls.clear()
     notebook = window.repo.list_notebooks()[0]
     reader.reload_note()

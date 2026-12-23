@@ -153,7 +153,7 @@ def test_latex_guide_links_open_only_on_a_click(app: App) -> None:
 def test_saving_rows_are_two_lines_at_full_width(qtbot: QtBot) -> None:
     saving = next(g for g in EDITING_GUIDE if g.title == "Saving")
     assert all(row.label for row in saving.rows)
-    assert saving.rows[0].label == "Save" and saving.rows[0].text.startswith("Keep changes")
+    assert saving.rows[0].label == "Done" and saving.rows[0].text.startswith("Save the changes")
     panel = EditingGuidePanel()
     qtbot.addWidget(panel)
     panel.resize(panel.width(), 900)

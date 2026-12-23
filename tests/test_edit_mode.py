@@ -1,6 +1,6 @@
 """Edit mode in the reader (task 4.1).
 
-Checks the "Done when" list: Cancel after many edits restores the note exactly; a crash
+Checks the "Done when" list: undoing many edits restores the note exactly; a crash
 while editing recovers the draft; Enter, Shift+Enter, Backspace at the start and Up/Down at
 the edges type like one document, and one undo takes back each split or merge; a note never
 runs out of somewhere to type; a 15-line paste makes 15 nodes in one undo step; renaming
@@ -22,7 +22,7 @@ from PySide6.QtWidgets import QApplication, QWidget
 from pytestqt.qtbot import QtBot
 
 from notes_helper.app import apply_theme
-from notes_helper.core.history import DropBlock
+from notes_helper.core.history import DropBlock, SetContent
 from notes_helper.core.model import Node, NodeType, TreeNode
 from notes_helper.core.settings_defs import Motion
 from notes_helper.core.tree import Tree
@@ -165,7 +165,7 @@ def test_typing_changes_the_row_and_is_undone_a_word_at_a_time(setup: Setup) -> 
     assert editor.tree[ids[CACHE]].content == CACHE + " too"
 
 
-def test_cancel_after_many_edits_restores_the_original_exactly(setup: Setup) -> None:
+def test_undoing_many_edits_restores_the_original_exactly(setup: Setup) -> None:
     ids, editor = _start(setup)
     note_id = ids["note"]
     before = _stored(setup.repo, note_id)
@@ -185,8 +185,11 @@ def test_cancel_after_many_edits_restores_the_original_exactly(setup: Setup) -> 
     assert setup.repo.load_draft(note_id) is not None
     assert _stored(setup.repo, note_id) == before  # edits are not stored until Save
 
-    reader.cancel_button.click()
+    while reader.undo_button.isEnabled():
+        reader.undo()
+    reader.edit_button.click()
     assert not reader.is_editing()
+    assert setup.repo.list_versions(note_id) == []  # nothing changed, nothing saved
     assert _stored(setup.repo, note_id) == before
     note = setup.repo.get_note(note_id)
     assert note is not None and note.title == "Chapter 4 Memory"
@@ -235,7 +238,7 @@ def test_crash_while_editing_recovers_the_draft(qtbot: QtBot, setup: Setup) -> N
         timeout=3000,
     )
 
-    # The app dies: no Save, no Cancel, no shutdown. A new reader opens the library.
+    # The app dies: no Save, no shutdown. A new reader opens the library.
     reopened = _reader(qtbot, setup.repo, setup.folder, setup.settings)
     assert reopened.show_notebook(setup.repo.list_notebooks()[0].id, ids["note"])
     assert reopened.is_editing()
@@ -260,19 +263,20 @@ def test_crash_while_editing_recovers_the_draft(qtbot: QtBot, setup: Setup) -> N
     assert "Written after a split" in stored
 
 
-def test_leaving_the_note_keeps_the_draft_for_next_time(qtbot: QtBot, setup: Setup) -> None:
-    ids, _ = _start(setup)
+def test_a_draft_left_by_an_older_version_still_opens(setup: Setup) -> None:
+    """Before task 8.29 leaving a note kept a draft: it carries on in edit mode."""
+    book = setup.repo.create_notebook("General Notes")
+    ids = _lecture(setup.repo, book.id)
+    tree = Tree.from_forest(setup.repo.load_tree(ids["note"]))
+    edited = SetContent(ids[CACHE], CACHE + "!").apply(tree)
+    setup.repo.save_draft(ids["note"], "Chapter 4 Memory", edited)
+    _open(setup, ids)
     reader = setup.reader
-    QTest.keyClicks(_edit(setup, ids[CACHE]), "!")
-    reader.leave_edit_mode()  # what the side rail does (Back is gone from the header)
-    assert not reader.is_editing()
-    assert setup.repo.load_draft(ids["note"]) is not None
-    reader.show_notebook(setup.repo.list_notebooks()[0].id, ids["note"])
-    assert reader.is_editing()
-    assert CACHE + "!" in _texts(setup)
-    reader.cancel_edits()
+    assert reader.is_editing() and CACHE + "!" in _texts(setup)
+    assert reader.leave_edit_mode()
     assert setup.repo.load_draft(ids["note"]) is None
-    assert CACHE in _texts(setup)
+    node = setup.repo.get_node(ids[CACHE])
+    assert node is not None and node.content == CACHE + "!"
 
 
 def test_untouched_edit_mode_leaves_no_draft(setup: Setup) -> None:
@@ -581,7 +585,8 @@ def test_renaming_in_the_sidebar_renames_the_note_only(qtbot: QtBot, setup: Setu
     reader.redo()
     assert editor.title == "Memory Systems"
 
-    reader.cancel_edits()  # Cancel restores the old title
+    reader.undo()
+    reader.save_edits()
     assert reader.sidebar.entry_texts() == ["Chapter 4 Memory"]
     note = setup.repo.get_note(ids["note"])
     assert note is not None and note.title == "Chapter 4 Memory"
@@ -716,7 +721,7 @@ def test_reader_without_a_note_cannot_edit(qtbot: QtBot, tmp_path: Path) -> None
     reader.show_notebook(book.id)
     assert not reader.edit_button.isEnabled()
     assert not reader.enter_edit_mode()
-    assert not reader.save_edits() and not reader.cancel_edits()
+    assert not reader.save_edits() and reader.leave_edit_mode()
 
 
 def test_rows_changed_since_save_are_marked_while_editing(setup: Setup) -> None:

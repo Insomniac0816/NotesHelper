@@ -77,11 +77,11 @@ def test_the_guide_says_dragging_sideways_changes_the_level() -> None:
     assert any("sideways" in t for t in _texts(move_under.nodes))
 
 
-def test_every_row_says_how_but_autosave() -> None:
+def test_every_row_says_how_but_leaving() -> None:
     for group in EDITING_GUIDE:
         for row in group.rows:
             how = row_how(row, _keys, _caps)
-            assert bool(how) is (row.label != "Autosave"), row.text
+            assert bool(how) is (row.label != "Leaving"), row.text
 
 
 def test_row_how_joins_keys_mouse_and_button() -> None:

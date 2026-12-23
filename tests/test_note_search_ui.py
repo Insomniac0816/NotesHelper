@@ -476,8 +476,9 @@ def test_ctrl_shift_f_searches_all_notes_from_any_screen(app: App, start: str) -
     assert app.window.current_page() is app.home and focused() is app.home.search
     assert app.home.search_notes  # turned on: it is what was asked for
     if start == "edit":
-        draft = app.repo.load_draft(app.lecture)
-        assert draft is not None and any("typed" in n.content for n in draft.nodes)
+        assert app.repo.load_draft(app.lecture) is None  # saved on leaving (task 8.29)
+        nodes = [t.node for root in app.repo.load_tree(app.lecture) for t in root.walk()]
+        assert any("typed" in node.content for node in nodes)
     app.type_search("entropy")
     assert len(app.results()) == 2
 
@@ -501,7 +502,7 @@ def test_escape_goes_back_to_the_note_the_search_left(app: App, editing: bool) -
     assert app.window.current_page() is app.home and app.home.search.text() == ""
     QTest.keyClick(focused(), Key.Key_Escape)  # then back
     assert app.window.current_page() is app.reader and app.reader.note_id == app.lecture
-    assert app.reader.is_editing() is editing
+    assert not app.reader.is_editing()  # an edit was saved on leaving (task 8.29)
     assert app.reader.isAncestorOf(focused())
     if editing:
         assert any("typed" in row.text for row in view.rows())

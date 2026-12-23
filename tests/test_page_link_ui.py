@@ -472,9 +472,10 @@ def test_the_link_is_marked_and_survives_save_and_a_restart(app: App) -> None:
     assert app.row(TYPED).page == 6
 
 
-def test_cancel_takes_the_link_back(app: App) -> None:
+def test_undo_takes_the_link_back(app: App) -> None:
     app.link(app.on_row(TYPED), 6)
-    app.reader.cancel_edits()
+    press(Key.Key_Z, CTRL)
+    assert app.reader.save_edits()
     assert app.stored(TYPED) is None and app.row(TYPED).page is None
 
 

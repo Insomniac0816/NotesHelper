@@ -212,10 +212,6 @@ RESET_MESSAGE: Final = (
     "Every setting goes back to how it was when the app was new, and both wallpapers are "
     "cleared. Your notebooks, notes and wallpaper gallery stay."
 )
-AUTOSAVE_TEXT: Final = (
-    "Keep edits without pressing Save. Off, a recovery draft is still written as you "
-    "work, so a crash loses nothing, but leaving a note without Save discards its changes."
-)
 DATA_FOLDER_TEXT: Final = (
     "The files here are the app's own copies of your PDFs and pictures. Changing or "
     "deleting them can break notes; your original PDFs are never touched. The folder "
@@ -1841,10 +1837,6 @@ class SettingsScreen(QWidget):
         )
 
     def _build_editor(self, layout: QVBoxLayout) -> None:
-        saving = self._section(layout, "Saving")
-        self._row(
-            saving, "save", "Autosave", AUTOSAVE_TEXT, self._toggle(store.AUTOSAVE, "Autosave")
-        )
         blocks = self._section(layout, "Blocks")
         self._row(
             blocks,

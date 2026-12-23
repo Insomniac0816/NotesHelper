@@ -7,7 +7,7 @@ version it copied back ("Restored from ..."). Choosing a version (click, or the 
 keys) asks the reader to show it read-only (``version_chosen``); "Current note" goes back
 (``current_chosen``). For the version on show, a field names it (``rename_requested``,
 on Enter or leaving the field) and Restore copies it back (``restore_requested``).
-In edit mode the list cannot be used and Restore is disabled: Save or Cancel first.
+In edit mode the list cannot be used and Restore is disabled: press ✓ first.
 """
 
 from __future__ import annotations
@@ -37,8 +37,8 @@ CURRENT_TEXT: Final = "Current note"
 NAME_PLACEHOLDER: Final = "Name this version"
 RESTORE_TEXT: Final = "Restore this version"
 VIEWING_TEXT: Final = "Showing this version read-only. Restore copies it back as a new version."
-EDITING_TEXT: Final = "Save or Cancel your edits to view or restore a version."
-EMPTY_TEXT: Final = "No versions yet. Each Save adds one."
+EDITING_TEXT: Final = "Press \u2713 first to view or restore a version."
+EMPTY_TEXT: Final = "No versions yet. Editing the note adds one each time."
 PANEL_WIDTH: Final = 320
 
 

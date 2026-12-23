@@ -1,7 +1,7 @@
 """Tree operations on one note's node tree. Must not import Qt.
 
 Every operation is a pure function: it takes a ``Tree`` and returns a new one, leaving the
-input unchanged, so a caller (undo, autosave, Cancel) can keep earlier trees as snapshots.
+input unchanged, so a caller (undo, autosave) can keep earlier trees as snapshots.
 
 Invariants of every ``Tree``:
 

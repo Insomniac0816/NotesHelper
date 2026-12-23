@@ -47,13 +47,23 @@ from notes_helper.core.note_search import (
 from notes_helper.core.table import node_text
 from notes_helper.core.tags import TAG_COLOUR_NAMES, find_tag, tag_name
 from notes_helper.core.tree import Tree, TreeCycleError
-from notes_helper.core.versions import NoteVersion, Retention, format_time, versions_to_keep
+from notes_helper.core.versions import (
+    BEFORE_EDIT_NAME,
+    NoteVersion,
+    Retention,
+    format_time,
+    parse_time,
+    versions_to_keep,
+)
 
 _NOW: Final = "strftime('%Y-%m-%dT%H:%M:%SZ', 'now')"
 _NOTEBOOK_COLUMNS: Final = (  # Notebook
     "id, name, cover, created_at, updated_at, cover_x, cover_y, card_colour, pinned_at"
 )
 _DEFAULT_STYLE: Final = Style()
+# What storing a note can raise: the database (a full disk, a locked or damaged file) or a
+# tree that does not fit the note stored. The edit is then kept (task 8.29).
+SAVE_ERRORS: Final = (sqlite3.Error, OSError, ValueError, LookupError)
 _VERSION_COLUMNS: Final = (
     "id, note_id, created_at, name, json_extract(data, '$.title'),"
     " restored_from_at, restored_from_name"  # NoteVersion
@@ -144,16 +154,18 @@ class Repository:
 
     @contextmanager
     def transaction(self) -> Iterator[None]:
-        """Run the block as one transaction; roll it all back if it raises. Nests."""
+        """Run the block as one transaction; roll it all back if it raises, or if it cannot
+        be written at the end (a full disk). Nests."""
         name = f"sp{next(self._savepoints)}"
         self._conn.execute(f"SAVEPOINT {name}")
         try:
             yield
-        except BaseException:
-            self._conn.execute(f"ROLLBACK TO {name}")
             self._conn.execute(f"RELEASE {name}")
+        except BaseException:
+            if self._conn.in_transaction:  # SQLite may have rolled it all back already
+                self._conn.execute(f"ROLLBACK TO {name}")
+                self._conn.execute(f"RELEASE {name}")
             raise
-        self._conn.execute(f"RELEASE {name}")
 
     # Notebooks
 
@@ -586,19 +598,24 @@ class Repository:
         title: str | None = None,
         now: datetime | None = None,
         restored_from: NoteVersion | None = None,
+        keep_original: bool = False,
     ) -> dict[int, int]:
         """Store an edited tree as the note's nodes, in one transaction: nodes not in
         ``tree`` are deleted, changed ones updated, and new ones (negative ids, see
         ``EditSession.new_id``) inserted. Also sets the title if given, marks the note
         changed, drops its draft and records the result as a new version (task 6.1);
         ``restored_from`` is the version a restore copied back, for that version's label.
+        ``keep_original``: a note with no version yet first gets one of how it is stored
+        now, named so it is never pruned (task 8.29).
 
         Returns the real id of every new node, by its temporary id.
         """
         if tree.note_id not in (None, note_id):
             raise ValueError(f"the tree belongs to note {tree.note_id}, not {note_id}")
         with self.transaction():
-            self._require_note(note_id)
+            note = self._require_note(note_id)
+            if keep_original and not self.list_versions(note_id):
+                self.add_version(note_id, now=parse_time(note.updated_at), name=BEFORE_EDIT_NAME)
             stored = {
                 item.node.id: item.node for root in self.load_tree(note_id) for item in root.walk()
             }
@@ -674,20 +691,23 @@ class Repository:
         note_id: int,
         *,
         now: datetime | None = None,
+        name: str | None = None,
         restored_from: NoteVersion | None = None,
     ) -> NoteVersion:
         """Record the note as stored now (title and every node) as a new version, then
-        prune its history (`core.versions`). ``restored_from``: the version a restore
-        copied back; its time and name are kept with the new version for its label."""
+        prune its history (`core.versions`), which never takes one with a ``name``.
+        ``restored_from``: the version a restore copied back; its time and name are kept
+        with the new version for its label."""
         moment = now or datetime.now(UTC)
         source = restored_from
         with self.transaction():
             cur = self._conn.execute(
-                "INSERT INTO note_versions(note_id, created_at, data,"
-                " restored_from_at, restored_from_name) VALUES (?, ?, ?, ?, ?)",
+                "INSERT INTO note_versions(note_id, created_at, name, data,"
+                " restored_from_at, restored_from_name) VALUES (?, ?, ?, ?, ?, ?)",
                 (
                     note_id,
                     format_time(moment),
+                    name,
                     self._version_data(note_id),
                     source.created_at if source is not None else None,
                     source.name if source is not None else None,
@@ -824,7 +844,7 @@ class Repository:
         )
 
     def load_draft(self, note_id: int) -> NoteDraft | None:
-        """The note's autosaved edit session, if one was left (never saved or cancelled)."""
+        """The note's autosaved edit session, if one was left (a crash, or a failed save)."""
         row = self._conn.execute(
             "SELECT title, nodes, saved_at FROM note_drafts WHERE note_id = ?", (note_id,)
         ).fetchone()

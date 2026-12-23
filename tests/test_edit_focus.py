@@ -187,7 +187,7 @@ def test_edit_button_shows_a_checkmark_while_editing(window: Window) -> None:
     assert str(button.property(ICON_PROPERTY)).startswith("edit|")
     assert window.reader.enter_edit_mode()
     assert str(button.property(ICON_PROPERTY)).startswith("check|")
-    assert window.reader.cancel_edits()
+    assert window.reader.leave_edit_mode()
     assert str(button.property(ICON_PROPERTY)).startswith("edit|")
 
 
@@ -201,7 +201,7 @@ def test_edit_bar_has_its_own_surface(tokens: ThemeTokens) -> None:
     assert f"border: 1px solid {tokens.toolbar_border};" in bar
 
 
-@pytest.mark.parametrize("leave", ["save_edits", "cancel_edits"])
+@pytest.mark.parametrize("leave", ["save_edits", "leave_edit_mode"])
 def test_editing_guide_closes_with_edit_mode(window: Window, leave: str) -> None:
     reader = window.reader
     reader.set_editing_guide_open(True)
@@ -214,7 +214,7 @@ def test_editing_guide_closes_with_edit_mode(window: Window, leave: str) -> None
 
 def test_help_menu_guide_shows_while_reading_until_editing_ends(window: Window) -> None:
     reader = window.reader
-    assert reader.cancel_edits()
+    assert reader.save_edits()
     reader.set_editing_guide_open(True)  # Help > Editing guide while reading
     assert reader.is_editing_guide_open()
     assert reader.enter_edit_mode() and reader.is_editing_guide_open()

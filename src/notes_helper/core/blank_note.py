@@ -9,8 +9,8 @@ draft of a note never saved is compared with it like any other draft, and a cras
 the first Save recovers the note.
 
 Save stores the tree even if nothing was typed, so a stored note always has at least one
-node and is never new again. Leaving a new note untouched (Cancel, another note, the side
-rail, closing the app) deletes it; renaming it counts as touching it.
+node and is never new again. Leaving a new note untouched (another note, the side rail,
+closing the app) deletes it; renaming it counts as touching it.
 """
 
 from __future__ import annotations

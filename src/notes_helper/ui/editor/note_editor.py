@@ -7,8 +7,8 @@ shows the page again. ``edited(title_changed)`` follows every change, for the re
 find again and, after a rename, show the new title.
 
 Autosave writes a draft ``AUTOSAVE_MS`` after the last change, and at once when the note
-is left without Save or Cancel. A draft is how an edit survives a crash; Save and Cancel
-remove it.
+is put aside for the Workshop or cannot be saved. A draft is how an edit survives a crash;
+saving removes it.
 
 Save keeps the history (task 6.10): ``kept`` gives it, with the pasted pictures it can
 bring back, to keep for the next time the note is edited, and ``undone`` says which step an
@@ -574,8 +574,8 @@ class NoteEditor(QObject):
             self.pictures.sync(self.session.tree)
             self.pictures.forget()
 
-    def cancelled(self) -> None:
-        """Cancel: delete every picture pasted since the last Save."""
+    def tidy_pictures(self) -> None:
+        """The edit ends with nothing changed: delete the pasted pictures it does not show."""
         if self.pictures is not None:
             self.pictures.sync(self.session.snapshot)
             self.pictures.forget()

@@ -1234,7 +1234,7 @@ def test_rename_from_the_menu_edits_that_note_with_its_title_ready(setup: Setup)
     menu = reader.sidebar.note_entries()[second["note"]].open_menu()
     assert menu is not None
     menu.buttons["rename"].click()
-    # It opens, in edit mode, so the rename is one undo step that Cancel takes back.
+    # It opens, in edit mode, so the rename is one undo step.
     assert reader.note_id == second["note"] and reader.is_editing()
     field = reader.sidebar.rename_field()
     assert field is not None and field.isVisible()
@@ -1243,7 +1243,8 @@ def test_rename_from_the_menu_edits_that_note_with_its_title_ready(setup: Setup)
     QTest.keyClicks(field, "Chapter 5 Pipelines")
     QTest.keyClick(field, Qt.Key.Key_Return)
     assert reader.editor is not None and reader.editor.title == "Chapter 5 Pipelines"
-    assert reader.cancel_edits()
+    reader.undo()
+    assert reader.save_edits()
     assert reader.sidebar.entry_texts() == ["Chapter 4", "Chapter 5"]
 
 

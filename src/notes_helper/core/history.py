@@ -19,9 +19,8 @@ small, and undo and redo restore the tree exactly.
   Save)"). ``History.keep`` gives the history as it is (``SavedHistory``), to carry on
   with the next time the note is edited, and ``History.renumber`` follows the real ids
   new nodes get when they are stored.
-- ``EditSession`` is edit mode: Save keeps the tree and title, Cancel goes back to the
-  last Save (the tree, the title and the history as they were then). It also keeps one
-  empty block in a note that would otherwise have no nodes, and hands out ids for new
+- ``EditSession`` is edit mode: Save keeps the tree and title. It also keeps one empty
+  block in a note that would otherwise have no nodes, and hands out ids for new
   nodes.
 """
 
@@ -681,8 +680,7 @@ class EditSession:
     """Edit mode for one note: a snapshot taken on entry and the history of edits since.
 
     Save keeps the edited tree and title and marks the Save in the history, so undo can
-    still go back past it (task 6.10). Cancel restores the snapshot, and the history as
-    it was at the last Save. ``kept`` (``kept`` of an earlier session, saved as ``tree``
+    still go back past it (task 6.10). ``kept`` (``kept`` of an earlier session, saved as ``tree``
     and ``title``) carries on with that session's history. Writing the result to the
     database (and autosaving drafts) is up to the caller.
 
@@ -696,8 +694,7 @@ class EditSession:
 
     New nodes take ids from ``new_id``: negative numbers, so they never meet a stored
     node's id. Storage gives them real ids on Save. ``draft`` (a tree and title autosaved
-    earlier) resumes an edit session that was never saved or cancelled; Cancel still
-    goes back to the snapshot.
+    earlier) resumes an edit session that was never saved.
     """
 
     def __init__(
@@ -716,6 +713,8 @@ class EditSession:
         self._snapshot_title = title
         self._note_id = note_id if note_id is not None else tree.note_id
         self._kept = kept if kept is not None and len(tree) else None
+        # What ``unsave`` goes back to: the history, snapshot, its title, start and kept.
+        self._before_save: tuple[SavedHistory, Tree, str, Tree, SavedHistory | None] | None = None
         start_tree, start_title = draft if draft is not None else (tree, title)
         ids = [n.id for n in tree.walk()] + [n.id for n in start_tree.walk()]
         self._last_id = min([0, *ids, self._kept.lowest_id() if self._kept else 0])
@@ -820,6 +819,13 @@ class EditSession:
 
         A node an undo brought back after an earlier Save deleted it is not stored any
         more: it takes a new id (as a new node does) so storage inserts it again."""
+        self._before_save = (
+            self.history.keep(),
+            self._snapshot,
+            self._snapshot_title,
+            self._start,
+            self._kept,
+        )
         stored = {n.id for n in self._snapshot.walk()}
         back = [n.id for n in self.history.tree.walk() if n.id > 0 and n.id not in stored]
         if back:
@@ -831,23 +837,23 @@ class EditSession:
         self._kept = self.history.keep()
         return tree
 
+    def unsave(self) -> None:
+        """The tree ``save`` returned could not be stored: the edits count as unsaved again,
+        with the same undo steps, so nothing is lost and ``save`` can be tried again. Call
+        it before ``renumber`` or any other edit."""
+        if self._before_save is None:
+            raise HistoryError("nothing was saved")
+        history, self._snapshot, self._snapshot_title, self._start, self._kept = self._before_save
+        self._before_save = None
+        self.history.resume(history)
+
     def renumber(self, ids: Mapping[int, int]) -> None:
         """The saved tree was stored and its new nodes got real ids (old id: new id).
         In the rare case the history cannot follow them (``History.renumber``), it is
         forgotten and only the saved tree goes on."""
+        self._before_save = None
         self.history.renumber(ids)
         self._snapshot = renumbered(self._snapshot, ids)
         self._start = renumbered(self._start, ids)
         if self._kept is not None:
             self._kept = self.history.keep() if self.tree == self._snapshot else None
-
-    def cancel(self) -> Tree:
-        """Throw away the edits since the last Save: the tree, the title and the history
-        go back to how they were then (no history if there was no Save, or no kept
-        history to start from). Returns the snapshot."""
-        if self._kept is not None:
-            self.history.resume(self._kept)
-        else:
-            self.history.clear(self._with_block(self._snapshot), self._snapshot_title)
-        self._start = self.history.tree
-        return self._snapshot

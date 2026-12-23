@@ -492,7 +492,7 @@ def test_the_guide_documents_every_v11_feature() -> None:
         "sideways",  # 6.7
         "Next and Previous",  # 6.8
         "Tables",  # 6.9
-        "back past the Save",  # 6.10
+        "back past the save",  # 6.10
         "font",  # 6.11
         "same page",  # 6.12
         "selected block",  # 6.13

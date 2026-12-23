@@ -204,7 +204,7 @@ def test_controls_write_their_settings_and_persist(qtbot: QtBot, tmp_path: Path)
     app = _window(qtbot, tmp_path)
     app.window._on_rail("settings")
     screen = app.screen
-    switch = screen.controls[store.AUTOSAVE.key]
+    switch = screen.controls[store.DRAG_HANDLES.key]
     assert isinstance(switch, ToggleSwitch) and switch.isChecked()
     switch.click()
     width = screen.controls[store.READER_WIDTH.key]
@@ -213,7 +213,7 @@ def test_controls_write_their_settings_and_persist(qtbot: QtBot, tmp_path: Path)
     app.prefs.sync()
 
     again = AppSettings(QSettings(str(tmp_path / "settings.ini"), QSettings.Format.IniFormat))
-    assert again.get(store.AUTOSAVE) is False
+    assert again.get(store.DRAG_HANDLES) is False
     assert again.get(store.READER_WIDTH) is store.ReaderWidth.NARROW
 
 
@@ -348,50 +348,6 @@ def test_sidebar_start_state_applies_when_a_notebook_opens(app: App) -> None:
 
 
 # Editor settings
-
-
-def test_with_autosave_off_a_crash_still_recovers_the_draft(qtbot: QtBot, tmp_path: Path) -> None:
-    app = _window(qtbot, tmp_path)
-    app.prefs.set(store.AUTOSAVE, False)
-    ids = _open_lecture(app)
-    reader = app.reader
-    assert reader.enter_edit_mode()
-    editor = reader.editor
-    assert editor is not None
-    editor.text_edited(ids[CACHE], "Cache, edited")
-    qtbot.waitUntil(lambda: app.repo.load_draft(ids["note"]) is not None, timeout=WAIT_MS)
-
-    # A crash: the window is never closed, and a new one starts on the same library.
-    again = _window(qtbot, tmp_path, app.repo)
-    again.prefs.set(store.AUTOSAVE, False)
-    again.window.open_notebook(app.repo.list_notebooks()[0].id, ids["note"])
-    assert again.reader.is_editing()
-    assert again.reader.editor is not None
-    assert again.reader.editor.tree[ids[CACHE]].content == "Cache, edited"
-
-
-def test_with_autosave_off_leaving_without_save_discards(qtbot: QtBot, app: App) -> None:
-    app.prefs.set(store.AUTOSAVE, False)
-    ids = _open_lecture(app)
-    reader = app.reader
-    assert reader.enter_edit_mode()
-    assert reader.editor is not None
-    reader.editor.text_edited(ids[CACHE], "Cache, edited")
-    reader.leave_edit_mode()
-    assert app.repo.load_draft(ids["note"]) is None
-    assert not reader.is_editing()
-    node = app.repo.get_node(ids[CACHE])
-    assert node is not None and node.content == CACHE
-
-
-def test_with_autosave_on_leaving_keeps_the_draft(app: App) -> None:
-    ids = _open_lecture(app)
-    reader = app.reader
-    assert reader.enter_edit_mode()
-    assert reader.editor is not None
-    reader.editor.text_edited(ids[CACHE], "Cache, edited")
-    reader.leave_edit_mode()
-    assert app.repo.load_draft(ids["note"]) is not None
 
 
 def test_confirm_before_deleting_blocks(qtbot: QtBot, app: App) -> None:
@@ -884,7 +840,7 @@ def test_a_recorded_save_is_what_typing_in_a_row_listens_for() -> None:
         ("Return", "Add Ctrl or Alt"),
         ("Ctrl+C", "kept for Copy"),
         ("Ctrl+A", "kept for Select all"),
-        ("Ctrl+S", "already used by “Save changes”"),
+        ("Ctrl+S", "already used by “Done editing”"),
         ("Ctrl+Shift+]", "already used by “Expand all”"),
         ("Ctrl+Y", "already used by “Redo”"),  # a standard key of another action
     ],
@@ -906,7 +862,7 @@ def test_a_clash_is_named_and_recording_goes_on_until_escape(app: App) -> None:
     row = next(r for r in app.screen.rows("shortcuts") if r.control is recorder)
     _press(recorder, Qt.Key.Key_S, Qt.KeyboardModifier.ControlModifier)
     assert recorder.recording and app.prefs.custom_shortcuts() == {}
-    assert "Save changes" in row.description_label.text()
+    assert "Done editing" in row.description_label.text()
     assert row.description_label.property("warning") is True
     QTest.keyClick(recorder, Qt.Key.Key_Escape)
     assert not recorder.recording

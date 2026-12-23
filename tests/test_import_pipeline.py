@@ -5,6 +5,7 @@ from __future__ import annotations
 import shutil
 import sqlite3
 from collections.abc import Callable, Iterator
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 import pytest
@@ -21,6 +22,12 @@ from import_helpers import (
     scanned_pdf,
 )
 from notes_helper.core.model import NodeType
+from notes_helper.core.versions import (
+    IMPORTED_NAME,
+    MOST_CHOICES,
+    RECENT_DAY_CHOICES,
+    Retention,
+)
 from notes_helper.db import Repository, connect
 from notes_helper.db.files import NOTES_DIR
 from notes_helper.importer import pipeline
@@ -94,6 +101,19 @@ def test_import_saves_the_tree_under_a_new_notebook(
     # The note as imported is the first version of its history (task 6.1).
     (version,) = repo.list_versions(note.id)
     assert len(list(repo.version_tree(version.id).walk())) == LECTURE_NODES
+    assert version.name == IMPORTED_NAME  # named, so it is never pruned (task 8.29)
+
+
+def test_the_imported_version_is_never_pruned(pdf: Path, repo: Repository, library: Path) -> None:
+    """Task 8.29: with the smallest cap Settings offers, and years later."""
+    note = import_pdf(pdf, repo, "Computer organisation", library).note
+    repo.retention = Retention(recent_days=min(RECENT_DAY_CHOICES), most=min(MOST_CHOICES))
+    later = datetime.now(UTC) + timedelta(days=800)
+    for hour in range(25):
+        repo.add_version(note.id, now=later + timedelta(minutes=hour))
+    versions = repo.list_versions(note.id)
+    assert len(versions) == min(MOST_CHOICES) + 1 and versions[-1].name == IMPORTED_NAME
+    assert len(list(repo.version_tree(versions[-1].id).walk())) == LECTURE_NODES
 
 
 def test_import_keeps_the_pdf_and_images_in_the_note_folder(

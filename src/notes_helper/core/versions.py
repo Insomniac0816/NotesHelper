@@ -1,7 +1,9 @@
 """Version history (task 6.1): which versions of a note to keep. Must not import Qt.
 
 A version is a full copy of a note (its title and every node) stored as JSON, taken at
-import, at each Save and at each restore; autosaved drafts are not versions. Pruning keeps
+import, each time an edit is saved and at each restore; drafts are not versions. The one
+taken at import, and the one kept before the first edit of a note that had none, are named
+(task 8.29), so there is always the original to go back to. Pruning keeps
 
 - every version from the last ``RECENT_DAYS`` days;
 - then the newest version of each day, up to ``DAILY_DAYS`` days old;
@@ -27,6 +29,8 @@ from typing import Final
 RECENT_DAYS: Final = 7
 DAILY_DAYS: Final = 30
 RECENT_DAY_CHOICES: Final = (1, 7, 30)  # the "Keep every version for" setting
+IMPORTED_NAME: Final = "Imported note"  # the version an import starts with (task 8.29)
+BEFORE_EDIT_NAME: Final = "Before first edit"  # a note with no version, as it was
 MOST_CHOICES: Final = (20, 50, 100)  # the "Most versions per note" setting; 0: no limit
 TIME_FORMAT: Final = "%Y-%m-%dT%H:%M:%SZ"  # how ``created_at`` is stored
 

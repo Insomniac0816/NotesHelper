@@ -524,7 +524,7 @@ def test_no_graph_actions_on_other_rows_or_while_reading(app: App) -> None:
     assert not app.window.findChildren(PopupOverlay)
 
 
-def test_save_cancel_and_version_history(app: App) -> None:
+def test_save_undo_and_version_history(app: App) -> None:
     app.insert()
     app.reader.save_edits()
     assert app.stored() == [PARABOLA]
@@ -537,12 +537,13 @@ def test_save_cancel_and_version_history(app: App) -> None:
     click(popup.done_button)
     app.closed()
     assert app.on_graph().graph != PARABOLA
-    app.reader.cancel_edits()  # back to the last Save
+    app.reader.undo()  # back to the last save
+    app.reader.save_edits()
     assert app.stored() == [PARABOLA]
     app.repo.save_tree(app.note, _changed(app, WAVE), title="Inverse functions")
     assert app.stored() == [WAVE]
     versions = app.repo.list_versions(app.note)
-    app.repo.restore_version(versions[-1].id)
+    app.repo.restore_version(versions[1].id)  # the save before
     assert app.stored() == [PARABOLA]
 
 

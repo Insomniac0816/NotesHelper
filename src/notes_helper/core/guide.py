@@ -218,14 +218,15 @@ EDITING_GUIDE: Final[tuple[GuideGroup, ...]] = (
     GuideGroup(
         "Saving",
         (
-            GuideRow("Keep changes and exit edit mode", ("save",), button="Save", label="Save"),
-            GuideRow("Revert to the last Save", button="Cancel", label="Cancel"),
+            GuideRow(
+                "Save the changes and go back to reading", ("save",), button="\u2713", label="Done"
+            ),
             GuideRow("Undo the last change", ("undo",), icon="undo", button="Undo", label="Undo"),
             GuideRow("Redo the undone change", ("redo",), icon="redo", button="Redo", label="Redo"),
-            GuideRow("Edit again and undo to go back past a Save", ("undo",), label="Undo a Save"),
+            GuideRow("Edit again and undo to go back past a save", ("undo",), label="Undo a save"),
             GuideRow(
-                "A draft is kept as you type, so closing the app loses nothing",
-                label="Autosave",
+                "Opening another note or closing the app saves your changes too",
+                label="Leaving",
             ),
         ),
     ),
@@ -294,7 +295,7 @@ def latex_nodes(keys: Callable[[str], str]) -> list[GuideNode]:
 
 
 def row_how(row: GuideRow, keys: Callable[[str], str], caps: Callable[[str], str]) -> str:
-    """How to do a guide row, in words: "Ctrl+S, or the Save button"."""
+    """How to do a guide row, in words: "Ctrl+S, or the ✓ button"."""
     ways = [keys(name) for name in row.shortcuts]
     if row.mouse:
         ways.append(caps(row.mouse))
@@ -550,7 +551,7 @@ def guide_notes(keys: Callable[[str], str], caps: Callable[[str], str]) -> list[
                         "Escape in the empty search bar goes back to that note."
                     ),
                     _line(
-                        "Only saved text is found: Save a note to find what you changed in it. "
+                        "Only saved text is found: finish editing a note to find what you changed. "
                         "This practice notebook is never searched."
                     ),
                     _line(
@@ -564,7 +565,7 @@ def guide_notes(keys: Callable[[str], str], caps: Callable[[str], str]) -> list[
                         "At the end of a note, Next and Previous open the notes beside it "
                         f"({k('note_next')} and {k('note_previous')})."
                     ),
-                    _line("They do nothing in edit mode: Save or Cancel first."),
+                    _line("They do nothing in edit mode: press \u2713 first."),
                 ),
                 _heading(
                     "Your font",
@@ -592,7 +593,7 @@ def guide_notes(keys: Callable[[str], str], caps: Callable[[str], str]) -> list[
                         f"there, or the note's title for the whole note. {k('step_out')} "
                         "goes up one level."
                     ),
-                    _line("Editing, Undo, Save and Cancel work the same while focused."),
+                    _line("Editing, Undo and \u2713 work the same while focused."),
                     _line(
                         "Searching finds only in the focused part and says how many matches "
                         "are outside it. Settings > Reader > Focus mode can make search "
@@ -854,8 +855,8 @@ def guide_notes(keys: Callable[[str], str], caps: Callable[[str], str]) -> list[
             "Version history",
             (
                 _block(
-                    "Every Save, and every import, keeps a version of the note to go back "
-                    "to. Autosaved drafts are not versions."
+                    "Every import, and every edit once it is saved, keeps a version of the "
+                    "note to go back to."
                 ),
                 _heading(
                     "Going back",
@@ -868,17 +869,18 @@ def guide_notes(keys: Callable[[str], str], caps: Callable[[str], str]) -> list[
                         "Click one to read it. Restore copies it back as a new version, so "
                         "a restore can be undone by restoring again."
                     ),
-                    _line("Restore is off in edit mode: Save or Cancel first."),
+                    _line("Restore is off in edit mode: press \u2713 first."),
                     _line(
-                        f"Just saved by mistake? Edit again and press {k('undo')}: it goes "
-                        "back past the Save."
+                        f"Changed something by mistake? Edit again and press {k('undo')}: it "
+                        "goes back past the save."
                     ),
                 ),
                 _heading(
                     "What is kept",
                     _line(
                         "Every version from the last 7 days, then one a day for a month, "
-                        "then one a week. Named versions are always kept."
+                        "then one a week. Named versions are always kept, and so is the first "
+                        "one: Imported note, or Before first edit."
                     ),
                     _line(
                         "Settings > Storage > Version history changes how long every "

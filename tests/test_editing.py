@@ -307,7 +307,7 @@ def test_rename_inside_a_group_and_a_failed_group_restores_the_title() -> None:
 # Edit session
 
 
-def test_cancel_after_many_edits_restores_the_original_exactly() -> None:
+def test_undoing_many_edits_restores_the_original_exactly() -> None:
     tree, ids = _titled()
     session = EditSession(tree, title="Chapter 4 Memory", clock=Clock())
     session.push(Split(ids["CS1234"], 2, session.new_id()))
@@ -317,7 +317,8 @@ def test_cancel_after_many_edits_restores_the_original_exactly() -> None:
     session.push(InsertMany((node(session.new_id(), "pasted"),)))
     session.history.undo()
     assert session.changed
-    assert session.cancel() == tree
+    while session.history.can_undo:
+        session.history.undo()
     assert session.tree == tree and list(session.tree.walk()) == list(tree.walk())
     assert session.title == "Chapter 4 Memory"
     assert not session.changed and not session.history.can_undo
@@ -353,7 +354,7 @@ def test_a_note_with_no_nodes_gets_one_empty_block_that_is_not_a_change() -> Non
     assert not session.changed
     session.push(SetContent(block.id, "hi"))
     assert session.changed
-    assert session.cancel() == Tree()
+    session.history.undo()
     assert len(session.tree) == 1 and not session.changed
 
 
@@ -376,15 +377,14 @@ def test_the_session_needs_a_note_id_for_an_empty_block() -> None:
         EditSession(Tree())
 
 
-def test_a_draft_resumes_the_edits_and_cancel_still_goes_to_the_snapshot() -> None:
+def test_a_draft_resumes_the_edits_compared_with_the_stored_note() -> None:
     tree, ids = _titled()
     edited = split(tree, ids["CS1234"], 2, -3)
     session = EditSession(tree, title="Chapter 4 Memory", draft=(edited, "Renamed"))
     assert session.tree == edited and session.title == "Renamed"
     assert session.changed and not session.history.can_undo
     assert session.new_id() == -4
-    session.cancel()
-    assert session.tree == tree and session.title == "Chapter 4 Memory"
+    assert session.snapshot == tree and session.snapshot_title == "Chapter 4 Memory"
 
 
 def test_typing_still_merges_through_push() -> None:

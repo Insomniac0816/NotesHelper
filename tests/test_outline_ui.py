@@ -442,7 +442,7 @@ def test_new_moved_and_undone_headings_show_in_the_outline(setup: Setup) -> None
     assert _shape(_outline(setup))[0] == (TITLE, [HEADING])
     assert editor.drop_blocks([ids[MINE]])
     assert MINE not in _outline(setup).texts()
-    assert reader.cancel_edits()  # Cancel: the note as it was
+    reader.undo()
     assert MINE in _outline(setup).texts()
 
 

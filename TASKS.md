@@ -42,7 +42,7 @@ Git history.
 - [ ] 8.26 Group left-out items by reason.
 - [ ] 8.27 Reader header: fewer buttons, fits narrow windows.
 - [ ] 8.28 Small UI fixes.
-- [ ] 8.29 Save on leaving, no Cancel.
+- [x] 8.29 Save on leaving, no Cancel.
 - [ ] 8.30 Edit bar: one row in every view.
 - [x] 8.31 Citrus and Grimoire styles.
 - [ ] 8.32 Import only from inside a notebook.

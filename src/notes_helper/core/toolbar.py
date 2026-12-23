@@ -16,8 +16,8 @@ selected block swaps places with the sibling above or below it.
 
 Pictures pasted or picked while editing are files in the note's ``images`` folder.
 ``PastedPictures`` keeps their bytes and makes each file exist exactly while a node in
-the edited tree shows it: undo removes it, redo writes it back, Cancel removes every one
-since the last Save. Pictures the importer saved are never touched.
+the edited tree shows it: undo removes it, redo writes it back. Pictures the importer saved
+are never touched.
 """
 
 from __future__ import annotations
@@ -653,7 +653,7 @@ class PastedPictures:
 
     def adopt(self, draft: Tree, saved: Tree) -> None:
         """Resuming a draft: pictures pasted before (shown in the draft, not in the
-        saved note) are ours again, so Cancel still removes them."""
+        saved note) are ours again, so an undo still removes them."""
         kept = {n.image_path for n in saved.walk()}
         for node in draft.walk():
             stored = node.image_path

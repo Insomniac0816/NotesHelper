@@ -512,28 +512,6 @@ def test_save_keeps_the_edits_and_the_history() -> None:
     assert session.kept is not None and session.kept.tree == saved
 
 
-def test_cancel_restores_the_snapshot_and_clears_the_history() -> None:
-    tree, ids = make(BASIC)
-    session = EditSession(tree)
-    session.history.push(SetContent(ids["A1"], "typed"))
-    session.history.push(MoveMany((ids["A"], ids["C"]), ids["B"]))
-    session.history.push(DropBlock(ids["B"]))
-    session.history.undo()
-    assert session.cancel() == tree
-    assert session.tree == tree
-    assert not session.changed
-    assert not session.history.can_undo and not session.history.can_redo
-
-
-def test_cancel_after_save_goes_back_to_the_save() -> None:
-    tree, ids = make(BASIC)
-    session = EditSession(tree)
-    session.history.push(Indent(ids["A2"]))
-    saved = session.save()
-    session.history.push(DropBlock(ids["A"]))
-    assert session.cancel() == saved != tree
-
-
 # Undo across Save (task 6.10)
 
 
@@ -585,19 +563,35 @@ def test_a_new_edit_after_undoing_past_a_save_clears_redo_and_stays_after_it() -
     assert history.undo_label == "Indent (before last Save)"
 
 
-def test_cancel_goes_back_to_the_last_save_with_its_history() -> None:
+def test_a_save_that_could_not_be_stored_is_taken_back() -> None:
     tree, ids = make(BASIC)
     session = EditSession(tree)
     session.history.push(Indent(ids["A2"]))
-    saved = session.save()
-    session.history.undo()  # past the Save
+    session.save()
     session.history.push(DropBlock(ids["A"]))
-    assert session.cancel() == saved
-    assert session.tree == saved and not session.changed
-    assert session.history.undo_label == "Indent (before last Save)"
-    assert not session.history.can_redo
+    session.history.undo()  # past nothing: the drop can be redone
+    session.history.push(Indent(ids["C"]))
+    edited, kept = session.tree, session.kept
+    session.save()
+    session.unsave()
+    assert session.tree == edited and session.changed and session.kept is kept
+    assert session.history.undo_label == "Indent"  # not "(before last Save)": it is not saved
+    assert session.save() == edited and not session.changed  # and it can be tried again
     session.history.undo()
-    assert session.tree == tree  # undo may reach further back than Cancel
+    session.history.undo()
+    assert session.tree == tree
+
+
+def test_a_restored_node_keeps_its_id_when_the_save_is_taken_back() -> None:
+    tree, ids = make(BASIC)
+    session = EditSession(tree)
+    session.history.push(DropBlock(ids["C"]))
+    session.save()
+    session.history.undo()  # the node is back, and gets a new id to be stored
+    before = session.tree
+    assert session.save() != before
+    session.unsave()
+    assert session.tree == before and ids["C"] in session.tree
 
 
 def test_a_kept_history_carries_on_in_the_next_session() -> None:

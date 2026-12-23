@@ -69,7 +69,8 @@ in this order:
    around a word may no longer sit on it; attaching ink to characters is not planned.
 5. Canvas note: "New canvas" beside New note makes a note that starts as one drawing node,
    growing downward as the student draws.
-- Drawing follows edit mode: Save keeps it, Cancel restores the snapshot, Autosave drafts it.
+- Drawing follows edit mode: ✓ or leaving the note saves it, undo takes it back, a draft keeps
+  it through a crash.
   Version history (6.1) keeps it: a drawing node's strokes go with the node in the version
   JSON; PDF and freehand ink are added to that JSON.
 - Storage in SQLite (numbered migration): strokes with their note, the node or PDF page they

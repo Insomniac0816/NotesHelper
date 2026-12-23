@@ -1435,12 +1435,12 @@ QLabel#practiceTitle {
 QLabel#practiceText {
     font-size: 13px;
 }
-QFrame#tipBanner, QFrame#leftOutBanner {
+QFrame#tipBanner, QFrame#leftOutBanner, QFrame#saveBanner {
     background-color: $accent_soft;
     border: 1px solid $border;
     border-radius: 12px;
 }
-QFrame#tipBanner QLabel, QFrame#leftOutBanner QLabel {
+QFrame#tipBanner QLabel, QFrame#leftOutBanner QLabel, QFrame#saveBanner QLabel {
     background-color: transparent;
     color: $text;
     font-size: 13px;

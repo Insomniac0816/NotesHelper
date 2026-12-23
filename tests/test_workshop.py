@@ -123,6 +123,13 @@ def _text(reader: ReaderScreen, node_id: int) -> str:
     return reader.editor.tree[node_id].content
 
 
+def _saved_line(window: MainWindow, reader: ReaderScreen, node_id: int) -> None:
+    """The edit ended and was saved (task 8.29), and the note shows it, to read."""
+    node, row = _repo(window).get_node(node_id), reader.note_view.row(node_id)
+    assert node is not None and node.content == "Line X2"
+    assert not reader.is_editing() and row is not None and row.text == "Line X2"
+
+
 # The overview, from Home
 
 
@@ -389,11 +396,7 @@ def test_workshop_again_shows_every_notebook(window: MainWindow) -> None:
 # In edit mode: nothing is asked, and the edit stays as it is
 
 
-@pytest.mark.parametrize("autosave", [True, False], ids=["autosave", "no autosave"])
-def test_an_edit_stays_open_behind_the_workshop(
-    qtbot: QtBot, window: MainWindow, autosave: bool
-) -> None:
-    window.prefs.set(store.AUTOSAVE, autosave)
+def test_an_edit_stays_open_behind_the_workshop(qtbot: QtBot, window: MainWindow) -> None:
     reader, book_id, line = _editing(window, qtbot)
     session, inline = reader.editor, reader.note_view.editor
     assert inline is not None
@@ -429,23 +432,14 @@ def test_opened_with_the_keyboard_the_focus_still_goes_back_to_the_edit(
     assert reader.is_editing() and _focus() is inline
 
 
-def test_save_and_cancel_still_work_after_the_workshop(qtbot: QtBot, window: MainWindow) -> None:
+def test_save_still_works_after_the_workshop(qtbot: QtBot, window: MainWindow) -> None:
     reader, _book, line = _editing(window, qtbot)
-    for save, wanted in ((True, "Line X2"), (False, "Line X2")):
-        if not reader.is_editing():
-            reader.enter_edit_mode()
-            reader.note_view.edit(line, 0)
-            QTest.keyClicks(_focused(), "Z")
-            assert _text(reader, line) == "ZLine X2"
-        _press_workshop(window)
-        _click(_workshop(window).back_button)
-        if save:
-            QTest.keyClick(_focused(), Qt.Key.Key_S, CTRL)
-        else:
-            assert reader.cancel_edits()
-        assert not reader.is_editing()
-        node = _repo(window).get_node(line)
-        assert node is not None and node.content == wanted
+    _press_workshop(window)
+    _click(_workshop(window).back_button)
+    QTest.keyClick(_focused(), Qt.Key.Key_S, CTRL)
+    assert not reader.is_editing()
+    node = _repo(window).get_node(line)
+    assert node is not None and node.content == "Line X2"
 
 
 def test_an_untouched_new_note_is_still_there_after_the_workshop(window: MainWindow) -> None:
@@ -463,22 +457,20 @@ def test_an_untouched_new_note_is_still_there_after_the_workshop(window: MainWin
     assert _repo(window).list_notes(book.id) == []
 
 
-@pytest.mark.parametrize("autosave", [True, False], ids=["autosave", "no autosave"])
 def test_notebooks_from_the_workshop_ends_the_edit_as_from_the_note(
-    qtbot: QtBot, window: MainWindow, autosave: bool
+    qtbot: QtBot, window: MainWindow
 ) -> None:
-    window.prefs.set(store.AUTOSAVE, autosave)
     reader, book_id, line = _editing(window, qtbot)
     note_id = reader.note_id
     assert note_id is not None
     _press_workshop(window)
     _click(_rail(window).button(NOTEBOOKS))
     assert window.current_page() is window.notebooks_screen and not reader.is_editing()
-    assert (_repo(window).load_draft(note_id) is not None) is autosave
+    assert _repo(window).load_draft(note_id) is None  # saved, as from the note (8.29)
+    node = _repo(window).get_node(line)
+    assert node is not None and node.content == "Line X2"
     window.open_notebook(book_id, note_id)
-    assert reader.is_editing() is autosave
-    if autosave:
-        assert _text(reader, line) == "Line X2"
+    assert not reader.is_editing()
 
 
 # Settings, Help and a PDF, from the Workshop
@@ -502,7 +494,7 @@ def test_settings_closes_back_to_the_workshop(window: MainWindow) -> None:
     assert window.current_page() is window.reader and _reader(window).note_id == note_id
 
 
-def test_settings_from_the_workshop_keeps_the_draft_of_an_edit(
+def test_settings_from_the_workshop_saves_the_edit_behind_it(
     qtbot: QtBot, window: MainWindow
 ) -> None:
     reader, _book, line = _editing(window, qtbot)
@@ -510,7 +502,7 @@ def test_settings_from_the_workshop_keeps_the_draft_of_an_edit(
     window.open_settings()
     window.leave_settings()
     _click(_workshop(window).back_button)
-    assert reader.is_editing() and _text(reader, line) == "Line X2"
+    _saved_line(window, reader, line)
     assert reader.isAncestorOf(_focused())
 
 
@@ -566,4 +558,4 @@ def test_back_from_import_returns_to_the_workshop(qtbot: QtBot, window: MainWind
     shop = _workshop(window)
     assert shop.notebook_id == book_id
     _click(shop.back_button)
-    assert reader.is_editing() and _text(reader, line) == "Line X2"
+    _saved_line(window, reader, line)

@@ -700,7 +700,7 @@ def repo_free_settings(tmp_path: Path) -> QSettings:
     return QSettings(str(tmp_path / "s.ini"), QSettings.Format.IniFormat)
 
 
-def test_the_edit_toolbar_wraps_in_split_with_save_at_the_right(
+def test_the_edit_toolbar_wraps_in_split_with_help_at_the_right(
     qtbot: QtBot, pdf: tuple[Setup, dict[str, int]]
 ) -> None:
     setup, ids = pdf
@@ -717,10 +717,10 @@ def test_the_edit_toolbar_wraps_in_split_with_save_at_the_right(
     width = bar.contentsRect().width() - 24
     assert bar.controls.rows(width) > 1
     assert bar.width() <= reader.note_panel.width()  # nothing cut off
-    save = bar.save_button
-    right = save.mapTo(bar, QPoint(save.width(), 0)).x()
-    assert bar.width() - right < 60  # Cancel, Save and ? stay at the right end
-    assert save.isVisible() and bar.cancel_button.isVisible()
+    last = bar.help_button
+    right = last.mapTo(bar, QPoint(last.width(), 0)).x()
+    assert bar.width() - right < 60  # it stays at the right end
+    assert last.isVisible()
     # Selecting changes the count and the block type, never where the bar wraps.
     rows = bar.controls.rows(width)
     hint = bar.controls.sizeHint()

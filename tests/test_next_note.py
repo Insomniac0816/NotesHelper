@@ -224,5 +224,5 @@ def test_pdf_only_hides_the_buttons_while_editing(
     reader.set_pdf_mode(PdfMode.PDF)  # edit mode carries on, hidden
     assert not reader.pdf_pane.note_next_button.isVisible()
     assert not reader.next_note()
-    assert reader.cancel_edits()
+    assert reader.save_edits()
     assert reader.pdf_pane.note_next_button.isVisible()

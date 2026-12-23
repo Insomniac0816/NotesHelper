@@ -312,7 +312,7 @@ def test_enter_in_the_hoisted_node_makes_a_first_child(setup: Setup) -> None:
     assert [n.content for n in editor.tree.children(ids[LOCATION])][:2] == ["one", "two"]
 
 
-def test_undo_save_and_cancel_behave_the_same_while_hoisted(setup: Setup) -> None:
+def test_undo_and_save_behave_the_same_while_hoisted(setup: Setup) -> None:
     ids = _start(setup)
     reader = setup.reader
     reader.hoist(ids[LOCATION])
@@ -324,7 +324,8 @@ def test_undo_save_and_cancel_behave_the_same_while_hoisted(setup: Setup) -> Non
     reader.undo()
     assert ids[REGISTERS] in editor.tree
     assert editor.drop_blocks([ids[REGISTERS]])
-    assert reader.cancel_edits()  # Cancel: the note as it was, still hoisted
+    reader.undo()
+    assert reader.save_edits()  # nothing changed: the note as it was, still hoisted
     assert _stored(setup, ids["note"]) == before
     assert reader.note_view.hoist == ids[LOCATION] and REGISTERS in _shown(setup)
 
@@ -340,7 +341,7 @@ def test_undo_save_and_cancel_behave_the_same_while_hoisted(setup: Setup) -> Non
     assert _stored(setup, ids["note"])[hoisted].parent_id == ids[LOCATION]
 
 
-def test_cancel_takes_a_hoisted_new_node_away_and_leaves_its_parent(setup: Setup) -> None:
+def test_undo_takes_a_hoisted_new_node_away_and_leaves_its_parent(setup: Setup) -> None:
     ids = _start(setup)
     reader = setup.reader
     reader.hoist(ids[LOCATION])
@@ -349,7 +350,9 @@ def test_cancel_takes_a_hoisted_new_node_away_and_leaves_its_parent(setup: Setup
     assert editor is not None
     editor.split_node(ids[LOCATION], len(LOCATION))
     assert reader.hoist(editor.tree.children(ids[LOCATION])[0].id)
-    assert reader.cancel_edits()
+    reader.undo()
+    assert reader.note_view.hoist == ids[LOCATION]
+    assert reader.save_edits()
     assert reader.note_view.hoist == ids[LOCATION]
 
 

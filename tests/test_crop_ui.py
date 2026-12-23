@@ -281,7 +281,7 @@ def test_in_edit_mode_the_crop_goes_after_the_selected_row(
     qtbot.waitUntil(lambda: _focused_row_id(setup) == new)
 
 
-def test_cancel_takes_back_an_insert_that_started_edit_mode(
+def test_undo_takes_back_an_insert_that_started_edit_mode(
     qtbot: QtBot, crop: tuple[Setup, dict[str, int]]
 ) -> None:
     setup, ids = crop
@@ -294,7 +294,8 @@ def test_cancel_takes_back_an_insert_that_started_edit_mode(
     (new,) = _new_nodes(_editor(setup), before)
     picture = _editor(setup).tree[new].image_path
     assert picture is not None and (setup.folder / picture).is_file()
-    QTest.mouseClick(reader.cancel_button, LEFT)
+    QTest.mouseClick(reader.undo_button, LEFT)
+    QTest.mouseClick(reader.edit_button, LEFT)
     assert not reader.is_editing()
     after = _saved_ids(setup, ids["note"])
     assert after == before
