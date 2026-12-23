@@ -28,5 +28,5 @@
   <!-- Notes for the builder -->
   <text x="96" y="400" font-size="14" fill="#7fd1ae">The Getting started guide is a hidden sandbox notebook: never shown or counted here, opened only from Help (? or F1).</text>
   <text x="96" y="424" font-size="14" fill="#7fd1ae">The box shows while the student has no notebook; the F1 in it is the Help key in use.</text>
-  <text x="96" y="448" font-size="14" fill="#7fd1ae">A search with no results says so, with a Clear search button.</text>
+  <text x="96" y="448" font-size="14" fill="#7fd1ae">A search with no results says so; Esc or the ✕ in the search bar clears it.</text>
 </svg>

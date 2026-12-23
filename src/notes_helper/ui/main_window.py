@@ -120,6 +120,7 @@ class MainWindow(QMainWindow):
 
     Search all notes (task 8.23): Ctrl/Cmd+Shift+F goes to the Notebooks screen's search bar
     from any screen, and a row chosen there opens its note at that row (``open_row``).
+    Pressed in a note, Escape in the empty bar goes back to it (``leave_search``).
 
     Workshop (task 8.7) opens from the rail: every notebook, or from inside one that
     notebook (``open_workshop``). The reader stays as it is behind it, an open edit
@@ -152,6 +153,7 @@ class MainWindow(QMainWindow):
         self._save_fn = save_fn
         self._return_to: QWidget | None = None  # where Back on the import screen goes
         self._settings_return: ReturnPlace | None = None  # where leaving Settings goes
+        self._search_return: ReturnPlace | None = None  # the note Ctrl/Cmd+Shift+F left
         self._guide_return: ReturnPlace | None = None  # where closing Getting started goes
         self._shown = False
         self._stack = QStackedWidget()
@@ -266,6 +268,7 @@ class MainWindow(QMainWindow):
         notebooks.set_guide_lookup(partial(guide_id, notebooks.repo, self._prefs))
         notebooks.open_requested.connect(self.open_notebook)
         notebooks.row_requested.connect(self.open_row)
+        notebooks.back_requested.connect(self.leave_search)
         notebooks.library_changed.connect(self._on_library_changed)
         notebooks.appearance_requested.connect(self.open_appearance)
         workshop = WorkshopScreen(notebooks.listed, self._prefs, notebooks.repo)
@@ -479,11 +482,21 @@ class MainWindow(QMainWindow):
         if home is None:
             return
         if self.current_page() is not home:
-            self._leave_reader()
+            back = self._here()  # leaves the reader
             self.show_notebooks()
+            if back is not None and back.page is self._reader:
+                self._search_return = back
         if not home.search_notes:
             home.set_search_notes(True)
         home.focus_search()
+
+    @Slot()
+    def leave_search(self) -> None:
+        """Escape in Home's empty search bar: back to the note Ctrl/Cmd+Shift+F was
+        pressed in, as leaving Settings does. Nothing if it was not pressed in one."""
+        back, self._search_return = self._search_return, None
+        if back is not None:
+            self._go_back(back)
 
     @Slot(int, int, int, str)
     def open_row(self, notebook_id: int, note_id: int, node_id: int, text: str) -> None:
@@ -581,6 +594,7 @@ class MainWindow(QMainWindow):
         self._sync_guide_close()
         if self._rotation is not None and self._stack.currentWidget() is self._notebooks:
             self._rotation.opened()
+        self._search_return = None  # ``search_all_notes`` sets it once Home shows
         if self.settings_shown():
             return
         self._settings_return = None

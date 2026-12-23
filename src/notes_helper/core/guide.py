@@ -515,7 +515,7 @@ def guide_notes(keys: Callable[[str], str], caps: Callable[[str], str]) -> list[
                         f"{k('next_match')} goes to the next match, "
                         f"{k('previous_match')} to the one before."
                     ),
-                    _line("Escape, or Clear search, ends the search."),
+                    _line("Escape, or the ✕ in the search bar, ends the search."),
                     _line(f"{k('find')} puts the cursor in the search bar."),
                     _line(
                         "In study mode, hidden highlights are no match, so the search cannot "
@@ -529,6 +529,10 @@ def guide_notes(keys: Callable[[str], str], caps: Callable[[str], str]) -> list[
                         f"text in every note. {k('search_notes')} goes there from any screen."
                     ),
                     _line("Click a result, or press Enter on it, to open the note at that row."),
+                    _line(
+                        f"Escape clears the search. After {k('search_notes')} in a note, "
+                        "Escape in the empty search bar goes back to that note."
+                    ),
                     _line(
                         "Only saved text is found: Save a note to find what you changed in it. "
                         "This practice notebook is never searched."

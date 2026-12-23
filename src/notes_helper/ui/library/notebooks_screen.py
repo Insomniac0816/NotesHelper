@@ -7,7 +7,7 @@ and no pop-up is open.
 Task 5.3 (``docs/design/Help — Empty Notebooks.svg``): with no notebooks, a box says in one
 line what the app does, points to the Getting started guide (the rail's "?" or F1), and has
 a New Notebook button. The guide itself is a hidden sandbox notebook: it is never listed or
-counted here. A search that finds nothing says so, with a Clear search button.
+counted here. A search that finds nothing says so.
 
 Task 8.15 (``docs/design/Notebooks — Tags and filter.svg``): the funnel's menu sorts and
 filters by tag. Selected tags show as removable chips under the header while a filter is on;
@@ -97,7 +97,6 @@ INTRO_TEXT: Final = (
     "Make a notebook for each subject, then add your lectures to it. "
     "Everything stays on this computer."
 )
-CLEAR_SEARCH_TEXT: Final = "Clear search"
 CLEAR_FILTERS_TEXT: Final = "Clear filters"
 SORT_FILTER_TEXT: Final = "Sort and filter notebooks"
 NO_TAGS_HINT: Final = "Add tags from a card\u2019s \u22ee menu"
@@ -154,10 +153,12 @@ class NotebooksScreen(QWidget):
     after a notebook is made, renamed, duplicated, deleted or gets a new cover;
     ``appearance_requested`` asks for Settings at Appearance (the brush, task 7.7);
     ``row_requested(notebook, note, node, text)`` asks for a note at the row found, with
-    ``text`` in its find box (task 8.23)."""
+    ``text`` in its find box (task 8.23); ``back_requested``: Escape in the search bar with
+    nothing left to clear."""
 
     open_requested = Signal(int)
     row_requested = Signal(int, int, int, str)
+    back_requested = Signal()
     library_changed = Signal()
     appearance_requested = Signal()
 
@@ -265,9 +266,6 @@ class NotebooksScreen(QWidget):
         self.empty_label = QLabel()
         self.empty_label.setObjectName("libraryNoMatch")  # backed over a wallpaper (8.15)
         self.empty_label.setProperty("role", "muted")
-        self.clear_search_button = QPushButton(CLEAR_SEARCH_TEXT)
-        self.clear_search_button.setObjectName("clearSearch")
-        self.clear_search_button.clicked.connect(self.clear_search)
         self.clear_filters_button = QPushButton(CLEAR_FILTERS_TEXT)
         self.clear_filters_button.setObjectName("clearFilters")
         self.clear_filters_button.setProperty("role", "primary")
@@ -283,7 +281,6 @@ class NotebooksScreen(QWidget):
         no_match.addWidget(self.empty_label)
         no_match.addWidget(self.search_notes_button)
         no_match.addWidget(self.clear_filters_button)
-        no_match.addWidget(self.clear_search_button)
         no_match.addStretch()
         # Task 8.15: the selected tags, each removable, while a filter is on.
         self.chips_row = QWidget()
@@ -387,11 +384,6 @@ class NotebooksScreen(QWidget):
         """How to tell the Getting started sandbox (task 5.3), which is never shown here."""
         self._guide_id = guide_id
         self.reload()
-
-    @Slot()
-    def clear_search(self) -> None:
-        self.search.clear()
-        self.search.setFocus(Qt.FocusReason.OtherFocusReason)
 
     # State
 
@@ -603,6 +595,10 @@ class NotebooksScreen(QWidget):
             self.focus_found()
             event.accept()
             return
+        if event.key() == Qt.Key.Key_Escape and self.search.hasFocus():
+            self.back_requested.emit()  # the bar was empty: else it took the key itself
+            event.accept()
+            return
         super().keyPressEvent(event)
 
     def eventFilter(self, watched: QObject, event: QEvent) -> bool:
@@ -705,7 +701,6 @@ class NotebooksScreen(QWidget):
         self.empty_label.setText(no_match_text(query, filtering, self._looks_in_notes()))
         self.search_notes_button.setVisible(not self._search_notes and searchable(query))
         self.clear_filters_button.setVisible(filtering)
-        self.clear_search_button.setVisible(bool(query.strip()))
         self.no_match_row.show()
 
     def _show_chips(self) -> None:

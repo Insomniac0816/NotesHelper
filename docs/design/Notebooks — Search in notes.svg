@@ -346,15 +346,11 @@
     <rect x="970.7" y="42.0" width="1.5" height="20.0" rx="0" fill="#e8eaed"/>
     <g transform="translate(1146 42) scale(0.85)" fill="none" stroke="#bac1cb" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M7 7l10 10M17 7 7 17"/></g>
     <text x="96.0" y="131.0" font-size="15" font-weight="400" fill="#bac1cb" text-anchor="start" xml:space="preserve">Nothing in your notebooks or notes matches “entrpy”.</text>
-    <rect x="470.3" y="108.0" width="112.6" height="36.0" rx="18" fill="#2a3038"/>
-    <text x="526.6" y="131.0" font-size="14" font-weight="600" fill="#e8eaed" text-anchor="middle" xml:space="preserve">Clear search</text>
     <rect x="60.0" y="400.0" width="1476.0" height="2.0" rx="0" fill="#39414d"/>
     <text x="96.0" y="440.0" font-size="14" font-weight="400" fill="#a8c7fa" text-anchor="start" xml:space="preserve">With &quot;Search in notes&quot; off (cards only, as today), when no name matches:</text>
     <text x="96.0" y="491.0" font-size="15" font-weight="400" fill="#bac1cb" text-anchor="start" xml:space="preserve">No notebooks match “entropy”.</text>
     <rect x="321.7" y="468.0" width="132.6" height="36.0" rx="18" fill="#a8c7fa"/>
     <text x="387.9" y="491.0" font-size="14" font-weight="600" fill="#102642" text-anchor="middle" xml:space="preserve">Search in notes</text>
-    <rect x="466.2" y="468.0" width="112.6" height="36.0" rx="18" fill="#2a3038"/>
-    <text x="522.5" y="491.0" font-size="14" font-weight="600" fill="#e8eaed" text-anchor="middle" xml:space="preserve">Clear search</text>
   </svg>
   <!-- Frame 6 -->
   <text x="1616.0" y="1830.0" font-size="20" font-weight="600" fill="#e8eaed" text-anchor="start" xml:space="preserve">6  Over a wallpaper: the same see-through surfaces as the cards</text>

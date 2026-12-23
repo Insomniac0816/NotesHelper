@@ -372,24 +372,23 @@ def test_an_empty_notebook_offers_a_drop_zone_and_new_note(qtbot: QtBot, app: Ap
     assert not reader.is_empty() and reader.is_editing() and reader.is_new_note()
 
 
-def test_a_search_with_no_results_offers_to_clear_it(qtbot: QtBot, app: App) -> None:
+def test_a_search_with_no_results_says_so(qtbot: QtBot, app: App) -> None:
+    """The bar's own ✕ and Escape clear it: no Clear search button, in a note or on Home."""
     _open_guide(app)
     reader = app.reader
     reader.search.setText("zzzz not in the guide")
     assert reader.match_count.text() == "No matches"
-    assert reader.clear_search_button.isVisible()
-    reader.clear_search_button.click()
-    assert reader.search.text() == "" and not reader.clear_search_button.isVisible()
-    reader.search.setText("PDF")
-    assert not reader.clear_search_button.isVisible()  # it found some
+    assert not [b for b in reader.findChildren(QAbstractButton) if b.text() == "Clear search"]
+    QTest.keyClick(reader.search, Qt.Key.Key_Escape)
+    assert reader.search.text() == "" and not reader.match_count.isVisible()
 
     app.repo.create_notebook("Physics")
     app.window.show_notebooks()
     screen = app.notebooks
     screen.search.setText("chemistry")
     qtbot.waitUntil(screen.no_match_row.isVisible, timeout=3_000)  # after a pause (8.23)
-    assert screen.clear_search_button.isVisible()
-    screen.clear_search_button.click()
+    assert not [b for b in screen.findChildren(QAbstractButton) if b.text() == "Clear search"]
+    QTest.keyClick(screen.search, Qt.Key.Key_Escape)
     assert screen.search.text() == "" and screen.no_match_row.isHidden()
 
 

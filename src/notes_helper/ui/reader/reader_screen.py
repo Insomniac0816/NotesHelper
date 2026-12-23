@@ -57,7 +57,7 @@ the note without Save throws the changes away, as Cancel would. Confirm before d
 asks before Remove line and Drop block; deleting a note always asks.
 
 Help (task 5.3): Ctrl/Cmd+E starts editing (and saves, as the pencil does); every icon
-button's tooltip names its keys. A search that finds nothing says so, with Clear search.
+button's tooltip names its keys. A search that finds nothing says "No matches".
 The editing guide is a side panel at the right of the note, under the edit bar, opened by
 the "?" at the end of the edit bar or F1 in edit mode (the window's Help key); it never
 takes the focus, so typing goes on, and it stays open or closed as the student last left it
@@ -270,7 +270,6 @@ from notes_helper.ui.shortcuts import bind, insert_name, keys, set_tip, shortcut
 from notes_helper.ui.text_formats import load_maths_fonts, math_font_file
 from notes_helper.ui.themed import search_field_icons, set_icon, theme_signal
 
-CLEAR_SEARCH_TEXT: Final = "Clear search"
 NEW_NOTE_TEXT: Final = "New note"
 IMPORT_PDF_TEXT: Final = "Import PDF..."
 ADD_TIP: Final = "Add a note: write one or import a PDF"
@@ -698,10 +697,6 @@ class ReaderScreen(QWidget):
         self.match_count.setProperty("role", "muted")
         self.match_count.setAccessibleName("Matches")
         self.match_count.hide()
-        self.clear_search_button = QPushButton(CLEAR_SEARCH_TEXT)
-        self.clear_search_button.setObjectName("clearSearch")
-        self.clear_search_button.clicked.connect(self.clear_search)
-        self.clear_search_button.hide()
         self.previous_button = _round_button("match_previous", "Previous match")
         set_tip(self.previous_button, "previous_match", "Previous match ({keys})")
         self.previous_button.clicked.connect(self.previous_match)
@@ -794,7 +789,6 @@ class ReaderScreen(QWidget):
         header.addSpacing(8)
         header.addWidget(self.search, 1)
         header.addWidget(self.match_count)
-        header.addWidget(self.clear_search_button)
         header.addWidget(self.previous_button)
         header.addWidget(self.next_button)
         header.addSpacing(4)
@@ -1663,16 +1657,10 @@ class ReaderScreen(QWidget):
         around = [*saved[at + 1 :], *reversed(saved[:at])]
         return next((other for other in around if other in kept), next(iter(kept), None))
 
-    @Slot()
-    def clear_search(self) -> None:
-        self.search.clear()
-        self.search.setFocus(Qt.FocusReason.OtherFocusReason)
-
     def _show_count(self) -> None:
         searching = bool(self.query) and self._note is not None
         count = len(self.note_view.matches) if searching else 0
         self.match_count.setVisible(searching)
-        self.clear_search_button.setVisible(searching and count == 0)
         text = count_text(count, self.note_view.current_match) if searching else ""
         if searching and self._outside:
             text += f" · {self._outside} more outside this section"

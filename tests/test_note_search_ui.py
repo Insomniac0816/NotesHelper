@@ -214,7 +214,7 @@ def test_the_notes_wait_for_a_pause_and_two_characters(app: App) -> None:
     assert not app.home.no_match_row.isVisible()  # not claimed before the notes are searched
     app.qtbot.waitUntil(app.home.no_match_row.isVisible, timeout=WAIT_MS)
     assert app.home.empty_label.text() == ("Nothing in your notebooks or notes matches “zebra”.")
-    QTest.mouseClick(app.home.clear_search_button, LEFT)
+    QTest.keyClick(focused(), Key.Key_Escape)
     assert app.home.search.text() == "" and focused() is app.home.search
     assert len(app.home.cards()) == 2 and app.results() == []
 
@@ -480,6 +480,47 @@ def test_ctrl_shift_f_searches_all_notes_from_any_screen(app: App, start: str) -
         assert draft is not None and any("typed" in n.content for n in draft.nodes)
     app.type_search("entropy")
     assert len(app.results()) == 2
+
+
+@pytest.mark.parametrize("editing", [False, True], ids=["reading", "editing"])
+def test_escape_goes_back_to_the_note_the_search_left(app: App, editing: bool) -> None:
+    app.window.open_notebook(app.physics, app.lecture)
+    view = app.reader.note_view
+    if editing:
+        QTest.keyClick(focused(), Key.Key_E, CTRL)
+        view.focus_row(view.rows()[1])
+        QTest.keyClick(focused(), Key.Key_Return)
+        QTest.keyClicks(focused(), "typed ")
+    else:
+        row = view.row(app.row)
+        assert row is not None
+        view.focus_row(row)
+    QTest.keyClick(focused(), Key.Key_F, CTRL | SHIFT)
+    app.type_search("entropy")
+    QTest.keyClick(focused(), Key.Key_Escape)  # first the search
+    assert app.window.current_page() is app.home and app.home.search.text() == ""
+    QTest.keyClick(focused(), Key.Key_Escape)  # then back
+    assert app.window.current_page() is app.reader and app.reader.note_id == app.lecture
+    assert app.reader.is_editing() is editing
+    assert app.reader.isAncestorOf(focused())
+    if editing:
+        assert any("typed" in row.text for row in view.rows())
+    else:
+        back = focused()
+        assert isinstance(back, NodeRow) and back.node_id == app.row
+
+
+def test_escape_stays_on_home_when_no_note_was_left(app: App) -> None:
+    QTest.keyClick(focused(), Key.Key_F, CTRL | SHIFT)  # pressed on Home
+    QTest.keyClick(focused(), Key.Key_Escape)
+    assert app.window.current_page() is app.home and focused() is app.home.search
+    app.window.open_notebook(app.physics, app.lecture)
+    QTest.keyClick(focused(), Key.Key_F, CTRL | SHIFT)
+    app.window.open_notebook(app.ml)  # somewhere else since: that note is forgotten
+    app.window.show_notebooks()
+    app.home.focus_search()
+    QTest.keyClick(focused(), Key.Key_Escape)
+    assert app.window.current_page() is app.home
 
 
 def test_the_keys_do_nothing_under_a_pop_up(app: App) -> None:
