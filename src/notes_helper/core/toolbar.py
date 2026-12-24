@@ -50,7 +50,7 @@ from notes_helper.core.history import (
 )
 from notes_helper.core.marks import Format
 from notes_helper.core.model import Node, NodeType, Style
-from notes_helper.core.table import Table, node_text
+from notes_helper.core.table import Table, Widths, node_text
 from notes_helper.core.tree import Tree, move_many
 
 # Toolbar choices: (stored value, label). None is the default for the node's type.
@@ -730,6 +730,11 @@ def remove_table_column(tree: Tree, node_id: int, index: int) -> list[Command]:
 def set_table_header(tree: Tree, node_id: int, header: bool) -> list[Command]:
     """The first row as a header row (True) or a plain row (False)."""
     return _table_step(tree, node_id, "Header row", lambda t: t.with_header(header))
+
+
+def set_table_widths(tree: Tree, node_id: int, widths: Widths) -> list[Command]:
+    """The columns' widths (task 8.12); nothing if there is not one for each column."""
+    return _table_step(tree, node_id, "Column width", lambda t: t.with_widths(widths))
 
 
 def last_selected(tree: Tree, ids: Collection[int]) -> int | None:

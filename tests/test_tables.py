@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import csv
+import io
 import sqlite3
 from pathlib import Path
 
@@ -16,7 +18,14 @@ from notes_helper.core.marks import Format
 from notes_helper.core.model import Node, NodeType, Style, TreeNode
 from notes_helper.core.reading import reading_stats
 from notes_helper.core.search import find_matches
-from notes_helper.core.table import Table, clean_cell, node_text
+from notes_helper.core.table import (
+    MAX_WIDTH,
+    MIN_WIDTH,
+    Table,
+    Widths,
+    clean_cell,
+    node_text,
+)
 from notes_helper.core.tree import TableChildError, Tree, TreeError
 from notes_helper.db import Repository, connect, migrate
 from notes_helper.db.backup import DATABASE, apply_pending_restore, create_backup, stage_restore
@@ -75,9 +84,62 @@ def test_a_broken_value_reads_as_one_cell_never_an_error() -> None:
     assert ragged.rows == (("a", ""), ("b", "c"))
 
 
-def test_cells_hold_one_line() -> None:
-    assert clean_cell("a\nb\tc") == "a b c"
-    assert GRID.with_cell(1, 1, "pH\n1.5").cell(1, 1) == "pH 1.5"
+def test_cells_keep_their_line_breaks_but_no_tabs() -> None:
+    assert clean_cell("a\r\nb\tc\u2028d\n") == "a\nb c\nd\n"
+    table = GRID.with_cell(1, 1, "pH\n1.5")
+    assert table.cell(1, 1) == "pH\n1.5"
+    assert Table.from_json(table.to_json()) == table
+    for r, c, text in table.cells():  # a break in a cell is not taken for the next cell
+        start = table.offset_of(r, c)
+        assert table.cell_text()[start : start + len(text)] == text
+        assert table.cell_at(start + len(text)) == (r, c, len(text))
+
+
+def test_column_widths_are_kept_with_their_columns() -> None:
+    assert GRID.widths == (None, None) and not GRID.sized
+    assert "widths" not in GRID.to_json()  # as every table was stored before 8.12
+    sized = GRID.with_widths((4.123, None))
+    assert sized.sized and sized.widths == (4.12, None)
+    assert Table.from_json(sized.to_json()) == sized
+    assert sized.insert_column(0).widths == (None, 4.12, None)
+    assert sized.remove_column(0).widths == (None,)
+    assert sized.insert_row(1).with_cell(0, 0, "x").with_header(False).widths == sized.widths
+    assert GRID.with_widths((0.1, 1000)).widths == (MIN_WIDTH, MAX_WIDTH)
+    with pytest.raises(ValueError):
+        GRID.with_widths((4,))
+
+
+@pytest.mark.parametrize(
+    ("widths", "read"),
+    [
+        ("[4]", (4.0, None)),
+        ("[4, 5, 6]", (4.0, 5.0)),
+        ('["4", true]', (None, None)),
+        ("[NaN, 5]", (None, 5.0)),
+        ('"wide"', (None, None)),
+    ],
+)
+def test_widths_that_make_no_sense_count_as_not_sized(widths: str, read: Widths) -> None:
+    table = Table.from_json(f'{{"header": true, "rows": [["a", "b"]], "widths": {widths}}}')
+    assert table.rows == (("a", "b"),) and table.widths == read
+
+
+def test_columns_share_the_room_a_sized_one_leaves() -> None:
+    table = Table((("a", "b", "c"),))
+    assert table.column_widths(600, 16) == [200, 200, 200]
+    assert table.with_widths((5, None, None)).column_widths(600, 16) == [80, 260, 260]
+    assert table.with_widths((5, 5, 5)).column_widths(600, 16) == [80, 80, 80]  # a small table
+    assert table.column_widths(150, 16) == [112, 112, 112]  # too narrow: it scrolls
+    assert Table((("a",),)).column_widths(60, 16) == [60]  # one column never needs to
+
+
+def test_column_width_is_an_undo_step_of_its_own() -> None:
+    commands = toolbar.set_table_widths(_tree(), 2, (4.0, None))
+    assert [c.label for c in commands] == ["Column width"]
+    after = commands[0].apply(_tree())
+    assert Table.from_json(after[2].content) == GRID.with_widths((4.0, None))
+    assert toolbar.set_table_widths(after, 2, (4.0, None)) == []
+    assert toolbar.set_table_widths(after, 2, (4.0,)) == []
 
 
 def test_cell_at_and_offset_of_agree() -> None:
@@ -236,6 +298,14 @@ def test_copy_carries_the_table_and_plain_text_is_tab_separated() -> None:
     assert nodes[0].type is NodeType.TABLE and nodes[0].content == GRID.to_json()
 
 
+def test_a_cell_with_lines_is_quoted_for_spreadsheets() -> None:
+    table = Table((("a", 'say "b"\nthen c'), ("1", "2")))
+    row = clipboard.CopiedNode(1, None, NodeType.TABLE, table.to_json(), Style(), (), None, None)
+    text = clipboard.plain_text(clipboard.Copied(NOTE, (row,)))
+    assert text == 'a\t"say ""b""\nthen c"\n1\t2\n'
+    assert list(csv.reader(io.StringIO(text), delimiter="\t")) == [list(r) for r in table.rows]
+
+
 # Markdown export
 
 
@@ -250,6 +320,13 @@ def test_markdown_writes_a_valid_pipe_table() -> None:
     html = _render([TreeNode(_node(2, NodeType.TABLE, table.to_json()))])
     assert "<th>a | b</th>" in html and "<th>*c*</th>" in html
     assert "<td>1</td>" in html and html.count("<tr>") == 2
+
+
+def test_markdown_keeps_the_lines_of_a_cell() -> None:
+    table = Table((("a", "b"), ("one\n# two | x", "2")), header=True)
+    text = to_markdown([TreeNode(_node(2, NodeType.TABLE, table.to_json()))])
+    assert text.splitlines()[2] == "| one<br># two \\| x | 2 |"
+    assert _render([TreeNode(_node(2, NodeType.TABLE, table.to_json()))]).count("<tr>") == 2
 
 
 def test_a_table_without_header_gets_an_empty_one() -> None:

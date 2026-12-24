@@ -206,7 +206,10 @@ class CardArt:
         table = Table.from_json(self.content)
         self._header = table.header
         metrics = QFontMetricsF(text_font(self._base, size=LABEL_SIZE))
-        rows = [list(row[:TABLE_COLUMNS]) for row in table.rows[:TABLE_ROWS]]
+        rows = [
+            [" ".join(cell.split("\n")) for cell in row[:TABLE_COLUMNS]]
+            for row in table.rows[:TABLE_ROWS]
+        ]
         self._widths = [
             min(max(metrics.horizontalAdvance(row[c]) for row in rows) + 14, 90.0)
             for c in range(len(rows[0]))

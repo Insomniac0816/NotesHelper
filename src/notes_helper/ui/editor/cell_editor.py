@@ -1,13 +1,14 @@
 """The text box that edits one table cell in place (task 6.9).
 
-It is the inline editor (task 4.1) with a table's keys: a cell is one line of plain text,
-so there is no formatting, no line break and no split or merge. Instead:
+It is the inline editor (task 4.1) with a table's keys: a cell is plain text, so there is no
+formatting and no split or merge. Instead:
 
 - Tab and Shift+Tab go to the next and previous cell; Tab in the last cell adds a row;
 - Enter goes to the cell below (past the last row, to the row after the table);
+- Shift+Enter starts a new line in the cell (task 8.12);
 - Up on the first line and Down on the last go to the cell above or below, and past the
   table's edge to the row above or below it;
-- pasted text goes in on one line, and a pasted picture is refused;
+- pasted text keeps its lines, and a pasted picture is refused;
 - Ctrl/Cmd+Z, Shift+Ctrl/Cmd+Z and Ctrl/Cmd+S stay the note's; Escape stops editing;
 - its context menu (right-click, or the Menu key) holds the text box's own actions (cut,
   copy, paste) and then the table's, which ``extend_menu`` adds.
@@ -23,11 +24,11 @@ from collections.abc import Sequence
 from typing import Protocol, cast
 
 from PySide6.QtCore import QMimeData, Qt
-from PySide6.QtGui import QColor, QFont, QKeyEvent, QTextCursor
+from PySide6.QtGui import QColor, QFont, QKeyEvent, QTextCursor, QWheelEvent
 from PySide6.QtWidgets import QWidget
 
 from notes_helper.core.marks import Marks
-from notes_helper.core.table import clean_cell
+from notes_helper.core.table import Widths, clean_cell
 from notes_helper.ui.editor.inline_editor import EditorHost, InlineEditor
 
 
@@ -53,6 +54,11 @@ class CellHost(EditorHost, Protocol):
     def remove_table_column(self, node_id: int, index: int, row: int) -> bool: ...
 
     def set_table_header(self, node_id: int, header: bool, cell: tuple[int, int]) -> bool: ...
+
+    def set_table_widths(self, node_id: int, widths: Widths, cell: tuple[int, int] | None) -> bool:
+        """The columns' widths (task 8.12). ``cell`` None (a border was dragged): the focus
+        is the page's to put back."""
+        ...
 
 
 class CellEditor(InlineEditor):
@@ -115,7 +121,7 @@ class CellEditor(InlineEditor):
             return
         text = self.toPlainText()
         clean = clean_cell(text)
-        if clean != text:  # a line break slipped in (a drop, an input method)
+        if clean != text:  # a tab slipped in (a drop, an input method)
             position = self.textCursor().position()
             self.set_text(clean)
             self.set_cursor(min(position, len(clean)))
@@ -133,9 +139,11 @@ class CellEditor(InlineEditor):
             host.cell_tab(node_id, self._row, self._column, forward=False)
             return True
         if key in (Qt.Key.Key_Return, Qt.Key.Key_Enter):
-            if not mods:
+            if shift:
+                self.textCursor().insertText("\n")
+            elif not mods:
                 host.cell_vertical(node_id, self._row, self._column, 1, self.cursor_x())
-            return True  # never a line break in a cell
+            return True
         if key in (Qt.Key.Key_Up, Qt.Key.Key_Down) and not mods:
             up = key == Qt.Key.Key_Up
             probe = QTextCursor(self.textCursor())
@@ -149,6 +157,9 @@ class CellEditor(InlineEditor):
             return True
         return False
 
+    def wheelEvent(self, event: QWheelEvent) -> None:
+        event.ignore()  # the table scrolls sideways, or the page up and down
+
     def _report_replaced(self, node_id: int, text: str, label: str) -> None:
         """Subscripts or superscripts in a cell (task 7.20): the cell's text, as an undo
         step of its own between the typing around it."""
@@ -161,9 +172,10 @@ class CellEditor(InlineEditor):
         return source.hasText()
 
     def insertFromMimeData(self, source: QMimeData) -> None:
-        """Text goes in on one line; a picture has no place in a cell."""
+        """Text keeps its lines, but not an empty one at its end (a spreadsheet's copy
+        has it); a picture has no place in a cell."""
         if source.hasText():
-            self.textCursor().insertText(clean_cell(source.text()))
+            self.textCursor().insertText(clean_cell(source.text()).rstrip("\n"))
 
     @property
     def marks(self) -> Marks:

@@ -20,6 +20,7 @@ from PySide6.QtGui import (
     QPdfWriter,
     QTextCharFormat,
     QTextDocument,
+    QTextTable,
 )
 from PySide6.QtWidgets import QApplication
 
@@ -240,6 +241,31 @@ def test_the_document_keeps_colours_sizes_and_marks(sample: Sample) -> None:
     tables = [f for f in document.rootFrame().childFrames() for f in [f, *f.childFrames()]]
     assert any(f.format().isTableFormat() for f in tables)
     assert blocks["Level"][0][1].fontWeight() == QFont.Weight.DemiBold
+
+
+@pytest.mark.parametrize(
+    ("widths", "share", "total"),
+    [((5.0, None), (0.13, 0.87), 100), ((5.0, 5.0), (0.5, 0.5), 27), ((60, 20), (0.75, 0.25), 100)],
+)
+def test_sized_table_columns_keep_their_widths(
+    qapp: QApplication,
+    tmp_path: Path,
+    widths: tuple[float | None, ...],
+    share: tuple[float, float],
+    total: float,
+) -> None:
+    repo = Repository(connect(tmp_path / "library.db"))
+    note = repo.create_note(repo.create_notebook("Book").id, "Sizes")
+    table = Table((("No.", "Notes"), ("1", "one\ntwo")), widths=widths)
+    repo.add_node(note.id, NodeType.TABLE, table.to_json())
+    document, _ = build_document(repo.load_tree(note.id), tmp_path, _look())
+    grids = [f for f in document.rootFrame().childFrames() if isinstance(f, QTextTable)]
+    look = grids[0].format().toTableFormat()
+    assert look.width().rawValue() == pytest.approx(total, abs=1.5)
+    percents = [length.rawValue() for length in look.columnWidthConstraints()]
+    assert percents == pytest.approx([s * 100 for s in share], abs=1)
+    write_pdf(repo.load_tree(note.id), tmp_path, tmp_path / "sizes.pdf", _look())
+    _in_order(_words(_pages(tmp_path / "sizes.pdf")[0]), ["No.", "Notes", "1", "one two"])
 
 
 def test_paper_is_the_light_version_of_the_style() -> None:

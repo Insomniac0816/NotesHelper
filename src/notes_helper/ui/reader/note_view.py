@@ -122,6 +122,7 @@ from PySide6.QtGui import (
     QPaintEvent,
     QPen,
     QPixmap,
+    QRegion,
     QResizeEvent,
     QShowEvent,
 )
@@ -159,6 +160,7 @@ from notes_helper.core.study import (
     equation_blanks,
     note_blanks,
 )
+from notes_helper.core.table import MAX_WIDTH, MIN_WIDTH, Widths
 from notes_helper.core.toolbar import (
     CARD_LABEL,
     EDIT_CAPTION_LABEL,
@@ -228,6 +230,7 @@ NARROW_WIDTH: Final = 760  # the page's widest with Reader width set to Narrow
 # ``refresh`` draws the page again from scratch when an edit needs more new rows than this
 # (a long paste, undoing a big drop): then making every row costs about the same.
 REFRESH_MAX_NEW_ROWS: Final = 150
+WIDTH_STEP: Final = 1.5  # Column width > Narrower or Wider, times the text size
 
 
 def card_count(forest: Sequence[TreeNode]) -> int:
@@ -1381,6 +1384,48 @@ class NoteView(QScrollArea):
         header.setCheckable(True)
         header.setChecked(table.header)
         header.triggered.connect(lambda on: host.set_table_header(node_id, on, (r, c)))
+        self._width_actions(menu, row, host)
+
+    def _width_actions(self, menu: QMenu, row: TableRow, host: NoteHost) -> None:
+        """Column width (task 8.12): what dragging a border does, from the keyboard, for the
+        column of the cell being (or last) edited."""
+        node_id, cell, table = row.node_id, row.cell, row.table
+        column = cell[1]
+        shown = row.shown_width(column)
+
+        def set_width(width: float) -> None:
+            widths = list(table.widths)
+            widths[column] = width
+            host.set_table_widths(node_id, tuple(widths), cell)
+
+        sizes = menu.addMenu("Column width")
+        sizes.setObjectName("columnWidth")
+        items: list[tuple[str, str, bool, Callable[[], object]]] = [
+            (
+                "narrowerColumn",
+                "Narrower",
+                shown > MIN_WIDTH,
+                lambda: set_width(shown - WIDTH_STEP),
+            ),
+            ("widerColumn", "Wider", shown < MAX_WIDTH, lambda: set_width(shown + WIDTH_STEP)),
+            (
+                "fitColumn",
+                "Fit to text",
+                table.widths[column] != row.fitted_width(column),
+                lambda: set_width(row.fitted_width(column)),
+            ),
+            (
+                "resetColumns",
+                "Reset all columns",
+                table.sized,
+                lambda: host.set_table_widths(node_id, (None,) * table.column_count, cell),
+            ),
+        ]
+        for name, text, enabled, act in items:
+            action = sizes.addAction(text)
+            action.setObjectName(name)
+            action.setEnabled(enabled)
+            action.triggered.connect(act)
 
     def open_row_menu(self) -> bool:
         """Ctrl/Cmd+Shift+F10 (task 6.5): the menu of the row being typed in, else of the
@@ -1438,9 +1483,11 @@ class NoteView(QScrollArea):
             return
         if cell == row.cell:
             return
+        scrolled = row.scroll_x
         self.edit_cell(row.node_id, *cell)
         editor = self._editor
         if editor is not None:
+            point = point - QPointF(row.scroll_x - scrolled, 0)  # the cell came into view
             editor.set_cursor_at((point - QPointF(editor.pos())).toPoint())
 
     def _cell_menu(self, menu: QMenu) -> None:
@@ -1809,8 +1856,10 @@ class NoteView(QScrollArea):
             return
         if isinstance(row, TableRow):
             r, c = row.cell_at(point) if point is not None else row.cell
+            scrolled = row.scroll_x
             editor = self._open_editor(row, (r, c))
             if editor is not None and point is not None:
+                point = point - QPointF(row.scroll_x - scrolled, 0)  # the cell came into view
                 editor.set_cursor_at((point - QPointF(editor.pos())).toPoint())
             return
         if point is None:
@@ -1864,9 +1913,11 @@ class NoteView(QScrollArea):
             r = table.row_count - 1 if last_line else 0
             left = row.editor_rect().left() + x
             c = row.cell_at(QPointF(left, row.cell_rect(r, 0).center().y()))[1]
+            scrolled = row.scroll_x
             editor = self._open_editor(row, (r, c))
             if editor is None:
                 return False
+            left -= row.scroll_x - scrolled
             editor.set_cursor_on_line(round(left - row.editor_rect().left()), last=last_line)
             return True
         if position is None:
@@ -1878,6 +1929,14 @@ class NoteView(QScrollArea):
             return False
         editor.set_cursor(at)
         return True
+
+    def edit_table(self, node_id: int) -> bool:
+        """Edit the cell of a table edited last. Nothing moves if it is edited now."""
+        row = self._by_id.get(node_id)
+        if isinstance(row, TableRow) and self._editor_row is row and self._editor is not None:
+            self._editor.setFocus(Qt.FocusReason.OtherFocusReason)
+            return True
+        return isinstance(row, TableRow) and self.edit_cell(node_id, *row.cell)
 
     def edit_cell(self, node_id: int, row: int, column: int, at: int | None = None) -> bool:
         """Edit a table's cell, the cursor at ``at`` in its text (None: the end)."""
@@ -1902,6 +1961,7 @@ class NoteView(QScrollArea):
             if self._cell_editor is None:
                 self._cell_editor = CellEditor(host)
                 self._cell_editor.extend_menu = self._cell_menu
+                self._cell_editor.cursorPositionChanged.connect(self._show_cell)
             editor: InlineEditor = self._cell_editor
         else:
             if self._text_editor is None:
@@ -1958,6 +2018,8 @@ class NoteView(QScrollArea):
                 formatting=row.item.node.type is not NodeType.IMAGE,
             )
         row.set_editor_active(True)
+        if isinstance(row, TableRow):
+            row.show_cell()
         self.sync_editor()
         self._paint_editor_matches()
         editor.show()
@@ -1985,6 +2047,51 @@ class NoteView(QScrollArea):
         # The editor's top margin holds the half leading above the first line, as the row.
         height = max(round(rect.height()) + row.leading // 2, editor.content_height())
         editor.place(QRect(round(rect.x()), round(rect.y()), round(rect.width()), height))
+        if isinstance(row, TableRow):
+            self._clip_editor(editor, row)
+
+    def _clip_editor(self, editor: InlineEditor, row: TableRow) -> None:
+        """Show only the part of the cell editor inside the table, which may be scrolled
+        sideways. It is never hidden, or typing would lose the focus."""
+        place = editor.geometry()
+        seen = place.intersected(row.view_rect().toAlignedRect())
+        if seen == place:
+            editor.clearMask()
+        elif seen.isEmpty():
+            editor.setMask(QRegion(-1, -1, 1, 1))  # an empty mask would show all of it
+        else:
+            editor.setMask(QRegion(seen.translated(-place.topLeft())))
+
+    def _show_cell(self) -> None:
+        """The cursor moved in a cell (typing, or a key): scroll the table sideways to it."""
+        editor, row = self._cell_editor, self._editor_row
+        if editor is None or self._editor is not editor or editor.node_id is None:
+            return
+        if isinstance(row, TableRow) and row.editor_active and editor.cell == row.cell:
+            row.show_cell(editor.cursorRect().center().x())
+
+    def table_moved(self, row: NodeRow) -> None:
+        """RowHost: the table scrolled sideways, or its columns changed width."""
+        if self._editor_row is row:
+            self.sync_editor()
+
+    def table_released(self, row: NodeRow, widths: Widths | None) -> None:
+        """RowHost: the mouse let go of a table's scroll bar or of a column's border. The
+        focus goes back to the text being typed in; else it is on the table."""
+        host = self.editor_host
+        resizing = widths is not None and host is not None and self._editing
+        if resizing and self._editor_row is not row:
+            self._release_editor()
+        editor = self._editor if self._editor_row is not None else None
+        if editor is not None:
+            editor.setFocus(Qt.FocusReason.OtherFocusReason)
+        else:
+            self._select_only(row)
+            self.focus_row(row)
+        if resizing and host is not None and widths is not None:
+            top = self.verticalScrollBar().value()
+            host.set_table_widths(row.node_id, widths, None)
+            self.verticalScrollBar().setValue(top)  # not to the cell being edited
 
     def close_editor(self) -> None:
         """Stop editing text; the row that was edited keeps the focus."""

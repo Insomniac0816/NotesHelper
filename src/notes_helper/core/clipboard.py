@@ -7,7 +7,8 @@ cut picture pasted before Save, or a note saved in between).
 
 The clipboard carries it twice: as JSON under ``MIME_TYPE`` for this app, and as plain
 text for other apps (``plain_text``: one line per row, indented two spaces a level; a table
-is one line per table row, its cells separated by tabs, as spreadsheets paste them).
+is one line per table row, its cells separated by tabs, as spreadsheets paste them; a cell
+with line breaks is in quotes, as they expect).
 
 Pasting gives every node a new id and the target note's id; ``source_page`` is kept only
 in the note copied from. A cut pasted back into the note it was cut from, while its rows
@@ -111,12 +112,19 @@ def plain_text(copied: Copied) -> str:
         depth[node.id] = level
         text = node.content
         if node.type is NodeType.TABLE:
-            text = "\n".join("\t".join(row) for row in Table.from_json(text).rows)
-        elif node.type is NodeType.IMAGE:
+            for row in Table.from_json(text).rows:
+                lines.append(INDENT * level + "\t".join(_spreadsheet_cell(c) for c in row))
+            continue
+        if node.type is NodeType.IMAGE:
             text = text.strip() or _picture_text(node)
         for part in text.splitlines() or [""]:
             lines.append(INDENT * level + part)
     return "\n".join(lines) + "\n"
+
+
+def _spreadsheet_cell(text: str) -> str:
+    """A table cell in tab-separated text: in quotes if it holds a line break."""
+    return '"' + text.replace('"', '""') + '"' if "\n" in text else text
 
 
 # Storage on the clipboard

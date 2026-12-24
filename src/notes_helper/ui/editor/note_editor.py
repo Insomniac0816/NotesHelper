@@ -65,7 +65,7 @@ from notes_helper.core.history import (
 from notes_helper.core.hoist import keeps_branch
 from notes_helper.core.marks import Format, Marks
 from notes_helper.core.model import Node, NodeType, Note, Style, TreeNode
-from notes_helper.core.table import Table, node_text
+from notes_helper.core.table import Table, Widths, node_text
 from notes_helper.core.tree import Tree, TreeError, diff
 from notes_helper.db.repository import Repository
 from notes_helper.ui.editor.inline_editor import SYMBOL_LABEL
@@ -483,6 +483,12 @@ class NoteEditor(QObject):
             node_id, toolbar.set_table_header(self.tree, node_id, header), cell
         )
 
+    def set_table_widths(self, node_id: int, widths: Widths, cell: tuple[int, int] | None) -> bool:
+        commands = toolbar.set_table_widths(self.tree, node_id, widths)
+        if cell is not None:
+            return self._table_change(node_id, commands, cell)
+        return bool(commands) and self.push_all(commands[0].label, commands)
+
     def paste_lines(self, node_id: int, lines: list[str]) -> None:
         """One new line per pasted line, after the node (and its subtree), as one step."""
         if not lines:
@@ -543,6 +549,9 @@ class NoteEditor(QObject):
                     return
                 old = node_text(before[node.id]) if node.id in before else ""
                 new = node_text(node)
+                if node.type is NodeType.TABLE and old == new:
+                    self._view.edit_table(node.id)  # its widths or header: no cell changed
+                    return
                 at = (
                     min(_change_end(old, new) + 1, len(new))
                     if typed_name

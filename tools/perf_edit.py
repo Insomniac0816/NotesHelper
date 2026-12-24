@@ -1,9 +1,10 @@
-"""Time the edit redraw, opening and closing Settings, opening a long note, and look for
-widget leaks (tasks 7.1, 7.18 and 7.21).
+"""Time the edit redraw, a large table, opening and closing Settings, opening a long note,
+and look for widget leaks (tasks 7.1, 7.18, 7.21 and 8.12).
 
 Usage::
 
-    uv run python tools/perf_edit.py              # all six
+    uv run python tools/perf_edit.py              # all seven
+    uv run python tools/perf_edit.py --table      # the large table only
     uv run python tools/perf_edit.py --rounds 50  # a longer leak check
 
 Everything runs in a real ``MainWindow`` on a library in a temporary folder, which is
@@ -14,6 +15,9 @@ deleted at the end. Record the numbers in ``docs/performance.md``.
   median of 5 runs.
 - **Typing**: 50 characters typed with real key presses into a line of the 1,501-node
   note in edit mode (cleanup v2 item 3); the median time per character.
+- **Table**: a table of 50 rows by 8 columns in a 301-node note: 20 characters typed in a
+  cell, 20 Tabs, a new row, a new column and their undo, and scrolling past the table 60 px
+  at a time. The median and the slowest of each.
 - **Settings, first open**: once with Settings built when it is opened (as before task
   6.15), once after ``prepare_settings`` built it while the app was idle (as the app does).
 - **Settings, close**: back to the 1,501-node note being read, with no setting changed and
@@ -44,6 +48,7 @@ from PySide6.QtWidgets import QApplication, QMenu
 from notes_helper.app import apply_theme
 from notes_helper.core.history import Indent, Move
 from notes_helper.core.model import NodeType
+from notes_helper.core.table import Table
 from notes_helper.db import Repository, connect
 from notes_helper.ui.library.import_screen import ImportScreen
 from notes_helper.ui.library.notebooks_screen import NotebooksScreen
@@ -160,6 +165,64 @@ def typing(repo: Repository, folder: Path, notebook_id: int, blocks: int) -> Non
         f"(slowest {max(keys) * 1000:.1f} ms)"
     )
     reader.cancel_edits()
+    window.close()
+    window.deleteLater()
+    settle()
+
+
+def table(repo: Repository, folder: Path, notebook_id: int, rows: int, columns: int) -> None:
+    """A large table among other rows (task 8.12): typing in a cell, Tab, a new row, a new
+    column, their undo, and scrolling past it."""
+    note_id, ids = big_note(repo, notebook_id, 50)
+    cells = tuple(
+        tuple(f"r{r}c{c}" + " word" * ((r + c) % 6) for c in range(columns)) for r in range(rows)
+    )
+    node = repo.add_node(note_id, NodeType.TABLE, Table(cells).to_json(), parent_id=ids[25])
+    window = make_window(repo, folder)
+    window.open_notebook(notebook_id, note_id)
+    settle()
+    reader = reader_of(window)
+    view = reader.note_view
+    row = view.row(node.id)
+    assert row is not None
+    bar = view.verticalScrollBar()
+    top = view.row_y(row) - view.viewport().height()
+    scroll = []
+    for y in range(top, top + row.height() + view.viewport().height(), 60):
+        bar.setValue(y)
+        scroll.append(timed(view.viewport().repaint))
+    assert reader.enter_edit_mode()
+    settle()
+    editor = reader.editor
+    assert editor is not None and view.edit_cell(node.id, rows // 2, columns // 2)
+    settle()
+
+    def press(key: Qt.Key) -> float:
+        return timed(lambda: QTest.keyClick(view.editor, key))
+
+    keys = [timed(lambda c=c: QTest.keyClicks(view.editor, c)) for c in "abcdefghij" * 2]
+    tabs = [press(Qt.Key.Key_Tab) for _ in range(20)]
+    new_row, new_column, undo = [], [], []
+    for _ in range(RUNS):
+        new_row.append(timed(lambda: editor.insert_table_row(node.id, 5, (5, 0))))
+        undo.append(timed(editor.undo))
+        new_column.append(timed(lambda: editor.insert_table_column(node.id, 2, (5, 2))))
+        undo.append(timed(editor.undo))
+    parts = {
+        "typing": keys,
+        "Tab": tabs,
+        "insert row": new_row,
+        "insert column": new_column,
+        "undo": undo,
+        "scroll step": scroll,
+    }
+    print(
+        f"Table, {rows} by {columns}: "
+        + ", ".join(
+            f"{name} {statistics.median(times) * 1000:.1f} ms (slowest {max(times) * 1000:.1f})"
+            for name, times in parts.items()
+        )
+    )
     window.close()
     window.deleteLater()
     settle()
@@ -316,6 +379,7 @@ def leaks(repo: Repository, folder: Path, notebook_id: int, rounds: int) -> None
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--rounds", type=int, default=20)
+    parser.add_argument("--table", action="store_true", help="time the large table only")
     args = parser.parse_args()
     app = QApplication.instance() or QApplication([])
     assert isinstance(app, QApplication)
@@ -324,6 +388,9 @@ def main() -> None:
     try:
         repo = Repository(connect(folder / "library.db"))
         book = repo.create_notebook("Perf")
+        table(repo, folder, book.id, 50, 8)
+        if args.table:
+            return
         cold = settings_open(repo, folder, prepared=False)
         warm = settings_open(repo, folder, prepared=True)
         print(

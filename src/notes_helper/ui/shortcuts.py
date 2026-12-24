@@ -163,6 +163,14 @@ SHORTCUTS: Final[tuple[Shortcut, ...]] = (
         widget=True,
     ),
     Shortcut(
+        "scroll_table",
+        Group.READING,
+        "Scroll a wide table",
+        "With a table in focus that does not fit: scroll it sideways.",
+        ("Shift+Left", "Shift+Right"),
+        widget=True,
+    ),
+    Shortcut(
         "open_page",
         Group.READING,
         "Show the page",
@@ -473,7 +481,7 @@ SHORTCUTS: Final[tuple[Shortcut, ...]] = (
         "line_break",
         Group.EDITING,
         "New line in the row",
-        "While typing: a line break that stays inside the row.",
+        "While typing: a line break that stays inside the row or the table cell.",
         ("Shift+Return",),
         widget=True,
     ),

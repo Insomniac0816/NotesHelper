@@ -69,6 +69,7 @@ from notes_helper.core.equation import Drawn, render
 from notes_helper.core.marks import Format, Marks, highlight_of
 from notes_helper.core.model import Node, TreeNode
 from notes_helper.core.study import Display, Piece, blanks
+from notes_helper.core.table import Widths
 from notes_helper.core.toolbar import size_scale
 from notes_helper.ui import motion
 from notes_helper.ui.callouts import CALLOUT_ICONS, ICON_SIZE, paint_box
@@ -240,6 +241,17 @@ class RowHost(Protocol):
     def open_equation(self, row: NodeRow) -> None:
         """Edit mode: double-click, Enter or F2 on an equation row (task 7.24): open the
         equation editor on its source."""
+
+    def table_moved(self, row: NodeRow) -> None:
+        """A table scrolled sideways, or its columns changed width under the pointer: what
+        sits on it (the cell editor) goes along."""
+        ...
+
+    def table_released(self, row: NodeRow, widths: Widths | None) -> None:
+        """The mouse let go of a table's scroll bar or column border. ``widths``: what its
+        columns are now to be, or None for no change. The focus goes back to the text
+        being typed in."""
+        ...
 
     def open_graph(self, row: NodeRow) -> None:
         """Edit mode: double-click or Enter on a graph (task 8.10): open the graph

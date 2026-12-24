@@ -161,12 +161,11 @@ def test_insert_dropdown_offers_a_table(setup: Setup) -> None:
     assert editor.tree[table_id].type is NodeType.TABLE and cell == (0, 0)
 
 
-def test_enter_goes_down_and_never_breaks_a_cell(setup: Setup) -> None:
+def test_enter_goes_down_a_column(setup: Setup) -> None:
     ids, editor = _edit(setup)
     table_id = _insert_table(setup, ids)
     _press(Qt.Key.Key_Tab)
     _type("a")
-    _press(Qt.Key.Key_Return, SHIFT)  # no line break in a cell
     _press(Qt.Key.Key_Return)
     assert _cell(setup) == (table_id, (1, 1))
     _press(Qt.Key.Key_Down)

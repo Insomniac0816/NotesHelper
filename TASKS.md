@@ -28,7 +28,7 @@ Git history.
 - [x] 8.9 Postpone for flashcards.
 - [x] 8.10 Graph sketcher.
 - [x] 8.11 Concept map.
-- [ ] 8.12 Table optimisation.
+- [x] 8.12 Table optimisation.
 - [x] 8.13 Callouts.
 - [x] 8.14 Pin notebook.
 - [x] 8.15 Notebook tags and filter.

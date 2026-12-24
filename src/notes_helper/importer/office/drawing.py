@@ -141,7 +141,10 @@ def table_entries(
         yield Entry("text", text_item(page, rows[0][0], box), first=True)
         return
     table = Table(
-        tuple(tuple(row) + ("",) * (width - len(row)) for row in rows),
+        tuple(
+            tuple(" ".join(cell.splitlines()) for cell in row) + ("",) * (width - len(row))
+            for row in rows
+        ),
         header=header and len(rows) > 1,
     )
     text = " ".join(table.cell_text().split())

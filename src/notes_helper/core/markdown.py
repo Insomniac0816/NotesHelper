@@ -15,7 +15,8 @@ How each node type is written:
 - ``image``: the picture (``![caption](images/...)``) with its caption in italics below.
   A graph (task 8.10) is one too, drawn for the export; without a caption its alt text
   says what it draws.
-- ``table`` (task 6.9): a pipe table, ``|`` in a cell escaped. Markdown needs a header
+- ``table`` (task 6.9): a pipe table, ``|`` in a cell escaped and a line break in one
+  written as ``<br>`` (a table row is one line). Markdown needs a header
   row, so a table without one gets an empty header. Under a bullet it is written after
   the list, not inside it: few viewers show a table nested in a list.
 - ``equation`` (task 7.24): its LaTeX source between ``$$`` lines, as GitHub, Obsidian
@@ -236,10 +237,12 @@ def pipe_table(table: Table) -> list[str]:
     else:
         head, body = ("",) * table.column_count, table.rows
 
+    def cell(text: str) -> str:
+        lines = (escape(part, line_start=False) for part in text.split("\n"))
+        return "<br>".join(lines).replace("|", "\\|")
+
     def line(cells: Sequence[str]) -> str:
-        return (
-            "| " + " | ".join(escape(c, line_start=False).replace("|", "\\|") for c in cells) + " |"
-        )
+        return "| " + " | ".join(cell(c) for c in cells) + " |"
 
     return [line(head), "|" + "|".join(" --- " for _ in head) + "|", *(line(r) for r in body)]
 

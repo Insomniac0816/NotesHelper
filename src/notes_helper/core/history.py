@@ -166,8 +166,8 @@ class SetContent(Command):
 
 @dataclass(frozen=True)
 class SetTable(Command):
-    """A table's rows, columns or header row changed (task 6.9): ``content`` is the new
-    JSON. Never merged with typing: each structural change is an undo step of its own.
+    """A table's rows, columns, column widths or header row changed (task 6.9): ``content``
+    is the new JSON. Never merged with typing: each structural change is an undo step of its own.
     Typing in a cell is a ``SetContent``, merged like any typing."""
 
     node_id: int

@@ -524,6 +524,14 @@ class _Builder:
         look.setBottomMargin(bottom + 4)
         look.setLeftMargin(indent)
         look.setWidth(QTextLength(QTextLength.Type.PercentageLength, 100))
+        if table.sized:  # the student's widths, all narrower if they do not fit the page
+            room = self.look.content_width - self._inset - indent
+            room = max(room - 2 * (CARD_PADDING + CARD_BORDER), 1.0)
+            widths = table.column_widths(room, self.look.text_size)
+            total = sum(widths)
+            percent = QTextLength.Type.PercentageLength
+            look.setWidth(QTextLength(percent, min(total / room, 1.0) * 100))
+            look.setColumnWidthConstraints([QTextLength(percent, w / total * 100) for w in widths])
         if table.header:
             look.setHeaderRowCount(1)  # repeated at the top of each page it runs onto
         grid = self.cursor.insertTable(table.row_count, table.column_count, look)

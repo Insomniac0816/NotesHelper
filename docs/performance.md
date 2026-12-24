@@ -293,3 +293,30 @@ Same tool, `tools/perf_edit.py`, on the same machine (2026-12-20).
   place.
 - **Typing** (item 3): about 5 ms per key at 1,501 nodes, well under a frame, so the
   repeated tree passes were left as they are.
+
+# Large tables (task 8.12)
+
+Same machine (2026-12-24), `uv run python tools/perf_edit.py --table`: a table of 50 rows by 8
+columns in a 301-node note, in a real `MainWindow`, each time with the page painted again.
+"Before" is commit `9c6fd4f`. Medians, over two runs each.
+
+| | Before | After |
+|---|---:|---:|
+| Typing in a cell, per key | 77 to 78 ms | **16 ms** |
+| Tab to the next cell | 61 to 67 ms | **11 to 12 ms** |
+| Insert a row | 93 to 101 ms | **31 to 32 ms** |
+| Insert a column | 104 to 108 ms | **30 to 31 ms** |
+| Undo of either | 100 to 101 ms | **29 to 30 ms** |
+| One scroll step (60 px) past the table | 52 ms | **6 to 7 ms** |
+| Cells laid out per key | 400 | **1** |
+
+- **A cell is laid out once.** `TableRow` keeps each cell's text layout by its text, font and
+  width, so a key lays out one cell, and a new row none but its own.
+- **Only the cells in view are painted.** Every paint drew all 400, also those scrolled away.
+- **Cell offsets are counted once per table.** Painting asked where each cell starts in the
+  table's text, and each answer counted from the first cell: 80,000 steps a paint.
+- **A table's JSON is read once.** One key read the same content several times over; the last
+  tables read are now kept (`core.table`).
+
+`tests/test_wide_tables_ui.py` fails if a key lays out more than the cell typed in, or if a key,
+a Tab or a scroll step takes far longer than this.
