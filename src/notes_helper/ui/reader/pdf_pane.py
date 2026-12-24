@@ -28,6 +28,9 @@ text in box, or Text from picture (task 8.4: OCR, on a worker thread) when the b
 visible text. The pick goes out as ``crop_chosen``; the
 reader inserts it. Esc, the button again, another note or the pane hiding leaves crop mode.
 
+Link (task 8.6, Split only; ``linked_scroll``): the note and the pane follow each other. The
+reader keeps its state; ``page_turned`` tells it that another page is being read.
+
 In Continuous, every page's size is known when the PDF opens, so the strip is laid out at
 once, but only the pages in view and one either side are drawn. The page box follows the
 page at the middle of the view. Paging, the page box, a page tag, a chapter in PDF only and
@@ -150,6 +153,7 @@ SCROLL_MS: Final = 220  # the smooth scroll to a page, in Continuous
 SHADOW: Final = 3  # pixels of shadow under each page
 CONTINUOUS_TIP: Final = "Continuous scroll: every page in one strip"
 SINGLE_TIP: Final = "Single page: one page at a time"
+LINK_TIP: Final = "Link: scroll the note and the PDF together (waits while you type in a row)"
 
 PRESETS: Final = (
     ("Note wider", NOTE_WIDER),
@@ -502,6 +506,8 @@ class PdfPane(QFrame):
     note's share of the split) are for the reader to act on."""
 
     place_changed = Signal()
+    page_turned = Signal(int)  # another page is being read (not a zoom, nor a note opened)
+    link_toggled = Signal(bool)  # the Link button was clicked (task 8.6)
     scroll_mode_changed = Signal(object)  # ScrollMode
     go_to_selected_requested = Signal()
     open_viewer_requested = Signal()
@@ -580,6 +586,10 @@ class PdfPane(QFrame):
         # Where a crop will go, when the student cannot see it (PDF only): a line for
         # the crop menu, or None. Set by the reader.
         self.crop_destination: Callable[[], str | None] = lambda: None
+        self.link_button = _tool_button("link", LINK_TIP, checkable=True)
+        set_tip(self.link_button, "pdf_link", f"{LINK_TIP} ({{keys}})")
+        self.link_button.setAccessibleName("Link scrolling")
+        self.link_button.clicked.connect(self.link_toggled)
         self.go_button = _tool_button("locate", GO_TO_SELECTED_TIP)
         self.go_button.setAccessibleName(GO_TO_SELECTED_TEXT)
         self.go_button.clicked.connect(self.go_to_selected_requested)
@@ -626,9 +636,14 @@ class PdfPane(QFrame):
                 self.zoom_in_button,
             )
         )
-        flow.addWidget(
-            _group(self.crop_button, self.scroll_button, self.go_button, self.more_button)
+        self._view_group = _group(
+            self.crop_button,
+            self.scroll_button,
+            self.link_button,
+            self.go_button,
+            self.more_button,
         )
+        flow.addWidget(self._view_group)
         flow.addWidget(self._note_group)
 
         self.canvas = PageCanvas()
@@ -692,6 +707,7 @@ class PdfPane(QFrame):
             self.zoom_in_button,
             self.crop_button,
             self.scroll_button,
+            self.link_button,
             self.go_button,
             self.more_button,
             self.note_previous_button,
@@ -708,6 +724,7 @@ class PdfPane(QFrame):
         pages.failed.connect(self._show)
         pages.drawn.connect(self._on_drawn)
         self.set_presets_visible(False)
+        self.set_link_visible(False)
         self.set_go_enabled(False)
         self._show()
 
@@ -806,6 +823,14 @@ class PdfPane(QFrame):
             action.setVisible(visible)
         self._preset_separator.setVisible(visible)
 
+    def set_link_visible(self, visible: bool) -> None:
+        """The Link button is for Split only: elsewhere one side is hidden."""
+        self.link_button.setVisible(visible)
+        self._view_group.setFixedSize(self._view_group.sizeHint())
+
+    def set_linked(self, on: bool) -> None:
+        self.link_button.setChecked(on)
+
     def set_go_enabled(self, enabled: bool, tip: str = GO_TO_SELECTED_TIP) -> None:
         self.go_button.setEnabled(enabled)
         self.go_button.setToolTip(tip)
@@ -850,6 +875,7 @@ class PdfPane(QFrame):
             self._jump_to(page)
             if changed:
                 self.place_changed.emit()
+                self.page_turned.emit(page)
             return changed
         if page == self._place.page:
             self._show_page_number()
@@ -860,6 +886,7 @@ class PdfPane(QFrame):
         self._show()
         self._request()
         self.place_changed.emit()
+        self.page_turned.emit(page)
         return True
 
     def page_top(self, page: int) -> int:
@@ -930,6 +957,7 @@ class PdfPane(QFrame):
                 self._place = replace(self._place, page=page)
                 self._show_nav()
                 self.place_changed.emit()
+                self.page_turned.emit(page)
         self._request()
 
     @Slot()
@@ -1048,6 +1076,7 @@ class PdfPane(QFrame):
             self.zoom_out_button,
             self.zoom_in_button,
             self.scroll_button,
+            self.link_button,
             self.crop_button,
         ):
             widget.setEnabled(ready)

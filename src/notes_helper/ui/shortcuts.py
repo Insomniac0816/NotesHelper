@@ -14,6 +14,8 @@ only, and the PDF pane handles its own paging and zoom keys while it has the foc
 
 Task 8.2 added Crop (Ctrl+Shift+R), which starts or leaves the PDF pane's crop mode.
 
+Task 8.6 added Link (Ctrl+Shift+L), which links the note's and the PDF's scrolling in Split.
+
 Task 8.20 added Notemate (Ctrl+Shift+P, P for picture), which shows or hides the notemate
 inside a notebook.
 
@@ -276,6 +278,13 @@ SHORTCUTS: Final[tuple[Shortcut, ...]] = (
         "Crop",
         "Box part of a PDF page to insert it as a picture or as text; Esc leaves crop mode.",
         ("Ctrl+Shift+R",),
+    ),
+    Shortcut(
+        "pdf_link",
+        Group.PDF,
+        "Link scrolling",
+        "In Split: the note and the PDF follow each other as you scroll; again to stop.",
+        ("Ctrl+Shift+L",),
     ),
     Shortcut(
         "note_previous",

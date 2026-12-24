@@ -184,6 +184,7 @@ def test_the_new_keys_are_in_the_shortcuts_table() -> None:
         "pdf_zoom_out",
         "pdf_fit_width",
         "pdf_crop",  # task 8.2
+        "pdf_link",  # task 8.6
     }
     assert shortcuts.can_record("pdf_mode")  # a QShortcut on the reader
     assert shortcuts.shown_forms(shortcuts.shortcut("pdf_zoom_in")) == ["Ctrl+=", "Ctrl++"]

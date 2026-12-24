@@ -22,7 +22,7 @@ Git history.
 - [x] 8.3 Quick type switch (Ctrl+Shift+1 to 4).
 - [x] 8.4 OCR for scanned PDFs.
 - [x] 8.5 PPTX and DOCX import.
-- [ ] 8.6 Live linked scrolling in Split.
+- [x] 8.6 Live linked scrolling in Split.
 - [x] 8.7 Workshop screen.
 - [x] 8.8 Flashcards with spaced repetition (FSRS).
 - [x] 8.9 Postpone for flashcards.

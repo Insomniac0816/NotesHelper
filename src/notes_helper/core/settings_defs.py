@@ -304,6 +304,8 @@ REMEMBER_COLLAPSED: Final = Setting("reader/remember_collapsed", True, _bool)
 PDF_DRAG_PAN: Final = Setting("reader/pdf_drag_pan", True, _bool)
 # Task 6.12: switching views goes to the same page.
 SYNC_VIEWS: Final = Setting("reader/sync_views", True, _bool)
+# Task 8.6: in Split, the note and the PDF follow each other (also the pane's Link button).
+LINK_SCROLL: Final = Setting("reader/link_scroll", False, _bool)
 # Focus mode (6.2): the breadcrumb bar, and where search looks.
 SHOW_BREADCRUMB: Final = Setting("reader/hoist_breadcrumb", True, _bool)
 HOIST_SEARCH: Final = Setting("reader/hoist_search", HoistSearch.BRANCH, EnumOf(HoistSearch))
@@ -492,6 +494,7 @@ ALL_SETTINGS: Final[tuple[Setting[Any], ...]] = (
     REMEMBER_COLLAPSED,
     PDF_DRAG_PAN,
     SYNC_VIEWS,
+    LINK_SCROLL,
     SHOW_BREADCRUMB,
     HOIST_SEARCH,
     OUTLINE_DEPTH,

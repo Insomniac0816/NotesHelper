@@ -121,6 +121,11 @@ _SHAPES: Final[dict[str, str]] = {
         '<rect x="6.5" y="2.5" width="11" height="8" rx="1"/>'
         '<rect x="6.5" y="13.5" width="11" height="8" rx="1"/><path d="M20.5 9v6"/>'
     ),
+    # Two links of a chain: the note and the PDF scroll together (task 8.6).
+    "link": (
+        '<path d="M10.5 13.5a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1.4 1.4"/>'
+        '<path d="M13.5 10.5a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1.4-1.4"/>'
+    ),
     "locate": (
         '<circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="1.6" fill="C"/>'
         '<path d="M12 3v3M12 18v3M3 12h3M18 12h3"/>'

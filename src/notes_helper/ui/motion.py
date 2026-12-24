@@ -331,6 +331,12 @@ def finish(owner: QObject, key: str) -> None:
         tween_.finish()
 
 
+def is_running(owner: QObject, key: str) -> bool:
+    """True while ``owner``'s animation with ``key`` runs."""
+    tween_ = _keyed.get((_address(owner), key))
+    return tween_ is not None and isValid(tween_) and tween_.active
+
+
 def lerp(start: float, end: float, t: float) -> float:
     return start + (end - start) * t
 

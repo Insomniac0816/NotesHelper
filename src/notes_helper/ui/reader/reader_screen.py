@@ -84,6 +84,11 @@ pane rather than the pop-up. Tab moves between the note and the pane; keys press
 pane never change the note. In edit mode a row's menu links it to a page of the PDF by hand
 (``link_page``, task 8.16), changes the page or unlinks it.
 
+Linked scrolling (task 8.6, ``linked_scroll``): in Split, the pane's Link button,
+Ctrl/Cmd+Shift+L or the switch in Settings (one saved value, off at first) makes the note
+and the pane follow each other. It waits while a row is being typed in or dragged. A page
+turned from the note (a page tag, Go to selected) leaves the note where it is.
+
 Version history (task 6.1): ⋮ in the header opens the history panel beside the note
 (``HistoryPanel``): the note's versions newest first. Choosing one shows it read-only (Edit
 waits; nothing of the note's place or collapse state is kept for it); "Current note",
@@ -246,7 +251,8 @@ from notes_helper.ui.reader.header import (
     ReaderHeader,
 )
 from notes_helper.ui.reader.history_panel import HistoryPanel
-from notes_helper.ui.reader.node_row import COMPACT_LEADING, LEADING, TagMode
+from notes_helper.ui.reader.linked_scroll import LinkedScroll
+from notes_helper.ui.reader.node_row import COMPACT_LEADING, LEADING, NodeRow, TagMode
 from notes_helper.ui.reader.note_view import NoteView, card_count, cards_text
 from notes_helper.ui.reader.page_preview import PDF_MISSING_MESSAGE, PagePreviewPopup
 from notes_helper.ui.reader.pdf_copy import make_copy
@@ -996,6 +1002,18 @@ class ReaderScreen(QWidget):
         self.pdf_pane.crop_destination = self.crop_destination
         self.pdf_pane.set_scroll_mode(self._state.pdf_scroll_mode())
         self.pdf_pane.scroll_mode_changed.connect(self._state.set_pdf_scroll_mode)
+        self.linked_scroll = LinkedScroll(
+            self.note_view,
+            self.pdf_pane,
+            active=self.scroll_linked,
+            paused=self._link_paused,
+            row_for_page=self._row_for_page,
+            page_for_row=self._page_for_row,
+            page_with_rows=lambda page: nearest_page(self._pages_with_rows(), page),
+            parent=self,
+        )
+        self.pdf_pane.set_linked(self._prefs.get(store.LINK_SCROLL))
+        self.pdf_pane.link_toggled.connect(self.set_scroll_linked)
         self.pdf_pane.hide()
         self._pdf_pages.failed.connect(self._on_pdf_failed)
         self._pdf_pages.opened.connect(self._on_pdf_opened)
@@ -1043,6 +1061,7 @@ class ReaderScreen(QWidget):
                 ("flashcard", self._card_key),
                 ("pdf_mode", self.cycle_pdf_mode),
                 ("pdf_crop", self.toggle_crop),
+                ("pdf_link", self.toggle_scroll_link),
                 *((name, lambda f=fmt: self.toggle_format(f)) for name, fmt in FORMAT_KEYS.items()),
             )
         ]
@@ -1234,6 +1253,8 @@ class ReaderScreen(QWidget):
         self._apply_view_settings()
         if key == store.PDF_DRAG_PAN.key:
             self.pdf_pane.area.set_drag_pan(self._prefs.get(store.PDF_DRAG_PAN))
+        if key == store.LINK_SCROLL.key:
+            self._show_scroll_link()
         if key == store.SHOW_BREADCRUMB.key:
             self._show_hoist()
         if key == store.HOIST_SEARCH.key:
@@ -1754,6 +1775,7 @@ class ReaderScreen(QWidget):
             self._open_at_top = self._from_start = self._pending_scroll = False
             self.note_view.scroll_to_top()
             self._keep_place_for_pane()
+            self.linked_scroll.rebase()
             return
         saved = None if self._from_start else self._state.scroll(note.id)
         self._from_start = False
@@ -1761,6 +1783,7 @@ class ReaderScreen(QWidget):
             self._scroll_to_first_chapter()
         self._pending_scroll = False
         self._keep_place_for_pane()
+        self.linked_scroll.rebase()
 
     def _scroll_to_first_chapter(self) -> None:
         first = chapters(self._forest)
@@ -1830,7 +1853,8 @@ class ReaderScreen(QWidget):
         if self.can_open_original():  # its slides have no pictures
             return None
         if self.pdf_pane_shown():  # the pane shows it, beside the note
-            self.pdf_pane.show_page(row.page)
+            with self.linked_scroll.quiet():  # the note stays on the row clicked
+                self.pdf_pane.show_page(row.page)
             return None
         pdf = self.pdf_path()
         if self._pages is None:
@@ -3605,7 +3629,9 @@ class ReaderScreen(QWidget):
             self._pane_hidden_at = anchor  # from PDF only, set once the note has settled
         if note_was_shown and not show_note:
             self._hidden_page = self.pdf_pane.page
+        self.linked_scroll.rebase()
         self.pdf_pane.set_presets_visible(mode is PdfMode.SPLIT)
+        self.pdf_pane.set_link_visible(mode is PdfMode.SPLIT)
         self.pdf_pane.setVisible(show_pdf)
         self.note_panel.setVisible(show_note)
         if mode is PdfMode.SPLIT:
@@ -3671,19 +3697,7 @@ class ReaderScreen(QWidget):
         and focus it: the nearest showing ancestor if it is under a collapsed parent, never
         opening one. In focus mode only the hoisted branch counts. False if no row fits."""
         view = self.note_view
-        whole = [item for root in view.forest for item in root.walk()]
-        pages = [item.node.source_page for item in whole if item.node.source_page is not None]
-        target = nearest_page(pages, page)
-        if target is None:
-            return False
-        node_id = first_node_on(_walk(view), target)
-        if node_id is None:
-            return False  # the page is outside the hoisted branch: the note stays
-        parents = {item.node.id: item.node.parent_id for item in whole}
-        node_id = shown_node(
-            node_id, parents, lambda i: view.row(i) is not None and not view.is_hidden(i)
-        )
-        row = view.row(node_id) if node_id is not None else None
+        row = self._row_for_page(page)
         if row is None:
             return False
         shown = row
@@ -3700,16 +3714,78 @@ class ReaderScreen(QWidget):
 
         return view.jump_to(shown.node_id, move)  # smooth, then a glow (task 7.8)
 
-    def _turn_pane_to_row(self, node_id: int) -> None:
-        """Turn the pane to the page of the row at the top of the note: a row with no page
-        uses the nearest row above it with one, else below."""
+    def _pages_with_rows(self) -> list[int]:
+        """The pages the whole note's rows came from, in reading order."""
+        nodes = (item.node for root in self.note_view.forest for item in root.walk())
+        return [node.source_page for node in nodes if node.source_page is not None]
+
+    def _row_for_page(self, page: int) -> NodeRow | None:
+        """The first row from ``page`` (or the page standing in for it), or its nearest
+        showing ancestor; None if it is outside the hoisted branch or no row has a page."""
+        view = self.note_view
+        target = nearest_page(self._pages_with_rows(), page)
+        node_id = first_node_on(_walk(view), target) if target is not None else None
+        if node_id is None:
+            return None
+        whole = (item.node for root in view.forest for item in root.walk())
+        parents = {node.id: node.parent_id for node in whole}
+        node_id = shown_node(
+            node_id, parents, lambda i: view.row(i) is not None and not view.is_hidden(i)
+        )
+        return view.row(node_id) if node_id is not None else None
+
+    def _page_for_row(self, node_id: int) -> int | None:
+        """The page of a row: one with no page uses the nearest row above it with one,
+        else below."""
         nodes = _walk(self.note_view)
         ids = [item.node.id for item in nodes]
         if node_id not in ids:
-            return
-        page = page_near_row([item.node.source_page for item in nodes], ids.index(node_id))
+            return None
+        return page_near_row([item.node.source_page for item in nodes], ids.index(node_id))
+
+    def _turn_pane_to_row(self, node_id: int) -> None:
+        """Turn the pane to the page of the row at the top of the note."""
+        page = self._page_for_row(node_id)
         if page is not None:
-            self.pdf_pane.show_page(page)
+            with self.linked_scroll.quiet():
+                self.pdf_pane.show_page(page)
+
+    # Linked scrolling in Split (task 8.6)
+
+    def scroll_linked(self) -> bool:
+        """The note and the pane follow each other now: the link is on and both show. Not
+        for an old version or a PDF that cannot be shown."""
+        return (
+            self._prefs.get(store.LINK_SCROLL)
+            and self._note is not None
+            and self._viewing is None
+            and self.effective_pdf_mode() is PdfMode.SPLIT
+        )
+
+    def _link_paused(self) -> bool:
+        """The note must not jump under the cursor, nor under a drag; and until a note just
+        opened is back at its place, its scroll says nothing."""
+        view = self.note_view
+        return view.editing_row is not None or view.dragging or self._pending_scroll
+
+    @Slot(bool)
+    def set_scroll_linked(self, on: bool) -> None:
+        """The Link button: kept for the app, the same value as the switch in Settings."""
+        self._prefs.set(store.LINK_SCROLL, on)  # ``_on_setting`` shows it
+
+    @Slot()
+    def toggle_scroll_link(self) -> bool:
+        """Ctrl/Cmd+Shift+L, in Split. False elsewhere, where the button does not show."""
+        if self.effective_pdf_mode() is not PdfMode.SPLIT:
+            return False
+        self.set_scroll_linked(not self._prefs.get(store.LINK_SCROLL))
+        return True
+
+    def _show_scroll_link(self) -> None:
+        on = self._prefs.get(store.LINK_SCROLL)
+        self.pdf_pane.set_linked(on)
+        if on:
+            self.linked_scroll.align()
 
     def _show_mode_buttons(self) -> None:
         has_pdf = self.pdf_path() is not None
@@ -3889,6 +3965,7 @@ class ReaderScreen(QWidget):
             done = editor.insert_cropped_picture(row, png, choice.page)
         else:
             done = editor.insert_cropped_lines(row, choice.lines, choice.page)
+        self.linked_scroll.rebase()  # the pane stays on the page being cropped
         current = self.note_view.current_row
         if done and switched and current is not None:
             # The note scrolls to the new row now; from PDF only, again once the note has
@@ -4075,7 +4152,8 @@ class ReaderScreen(QWidget):
         page = self.selected_source_page()
         if page is None or not self.pdf_pane_shown():
             return False
-        self.pdf_pane.show_page(page)
+        with self.linked_scroll.quiet():  # the note stays on the selected row
+            self.pdf_pane.show_page(page)
         return True
 
     @Slot()

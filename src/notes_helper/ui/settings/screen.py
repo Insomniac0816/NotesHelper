@@ -1819,6 +1819,14 @@ class SettingsScreen(QWidget):
         )
         self._row(
             pdf,
+            "link",
+            "Linked scrolling in Split",
+            "Scroll the note or the PDF and the other follows. The Link button in Split "
+            "turns it on and off too.",
+            self._toggle(store.LINK_SCROLL, "Linked scrolling in Split"),
+        )
+        self._row(
+            pdf,
             "autoscroll",
             "Middle-drag moves the page",
             "Hold the middle button and drag to move a zoomed page. A click still "

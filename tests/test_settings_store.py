@@ -106,6 +106,7 @@ def test_reset_restores_every_setting(tmp_path: Path) -> None:
         store.REMEMBER_COLLAPSED: False,
         store.PDF_DRAG_PAN: False,
         store.SYNC_VIEWS: False,
+        store.LINK_SCROLL: True,  # task 8.6
         store.SHOW_BREADCRUMB: False,
         store.HOIST_SEARCH: store.HoistSearch.WHOLE,
         store.OUTLINE_DEPTH: store.OutlineDepth.TWO,
