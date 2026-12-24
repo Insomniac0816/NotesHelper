@@ -20,6 +20,8 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Final
 
+from notes_helper.core.callout import Callout
+from notes_helper.core.marks import Format, Mark, Marks
 from notes_helper.core.model import NodeType
 
 GUIDE_NOTEBOOK_NAME: Final = "Getting started"
@@ -81,6 +83,20 @@ def latex_sources() -> list[str]:
     return [source for _, sources in LATEX_EXAMPLES for source in sources]
 
 
+# What a notemate pack looks like (task 8.18), one row of the Notemate note.
+PACK_TREE: Final = """\
+my-notemate.zip
+├── main.gif        Idle, the main picture
+├── yawn.gif        Idle, a variant
+├── typing/
+│   ├── main.gif    Typing, the main picture
+│   └── fast.gif    Typing, a variant
+├── happy/
+│   └── jump.gif    Happy
+└── sleeping/
+    └── main.webp   Sleeping"""
+
+
 @dataclass(frozen=True)
 class GuideRow:
     text: str  # what it does
@@ -104,7 +120,7 @@ EDITING_GUIDE: Final[tuple[GuideGroup, ...]] = (
         "Typing",
         (
             GuideRow("Split the row at the cursor", ("split_row",)),
-            GuideRow("New line inside the row", ("line_break",)),
+            GuideRow("New line inside the row or the table cell", ("line_break",)),
             GuideRow("At the start of a row, join it to the row above", ("join_rows",)),
             GuideRow("Go to the row above or below", ("row_moves",)),
             GuideRow("Paste several lines: one row for each", ("paste_lines",)),
@@ -113,7 +129,10 @@ EDITING_GUIDE: Final[tuple[GuideGroup, ...]] = (
                 "goes in that block as its last row",
                 ("paste_rows",),
             ),
-            GuideRow("Open the row's menu (focus mode, pills)", ("row_menu",)),
+            GuideRow(
+                "Open the row's menu: focus mode, callouts, flashcards, links to a page and more",
+                ("row_menu",),
+            ),
             GuideRow(
                 "Open every tool of the edit bar as a list; in a narrow window, ⋯ lists the "
                 "ones that do not fit",
@@ -176,6 +195,10 @@ EDITING_GUIDE: Final[tuple[GuideGroup, ...]] = (
                 icon="delete",
                 button="Delete > Drop Block",
             ),
+            GuideRow("Change the rows to a chapter", ("type_chapter",), button="Block type"),
+            GuideRow("Change them to a heading", ("type_heading",)),
+            GuideRow("Change them to a block", ("type_block",)),
+            GuideRow("Change them to a line", ("type_line",)),
             GuideRow(
                 "Toggle pill: show the selected lines as small pills, or as plain text again; "
                 "right-click a line for Pill: automatic, the app's own choice",
@@ -214,12 +237,18 @@ EDITING_GUIDE: Final[tuple[GuideGroup, ...]] = (
                 icon="eye_off",
                 button="Highlight > eye",
             ),
+            GuideRow(
+                "Callout: put a line or block, and what is under it, in a coloured box",
+                button="Format > Callout",
+            ),
+            GuideRow("Make the row a flashcard, or stop it being one", ("flashcard",)),
             GuideRow("Insert a chapter after the selected row", ("insert_chapter",)),
             GuideRow("Insert a heading", ("insert_heading",)),
             GuideRow("Insert a block", ("insert_block",)),
             GuideRow("Insert a line", ("insert_line",)),
             GuideRow("Insert a picture", ("insert_image",)),
             GuideRow("Insert a table", ("insert_table",), button="Insert (+) > Table"),
+            GuideRow("Insert a graph you draw", button="Insert (+) > Graph…"),
         ),
     ),
     GuideGroup(
@@ -250,6 +279,8 @@ class GuideNode:
     type: NodeType
     content: str
     children: tuple[GuideNode, ...] = ()
+    callout: Callout | None = None  # the box drawn around it (task 8.13)
+    marks: Marks = ()
 
 
 @dataclass(frozen=True)
@@ -268,6 +299,16 @@ def _block(text: str, *children: GuideNode) -> GuideNode:
 
 def _line(text: str) -> GuideNode:
     return GuideNode(NodeType.LINE, text)
+
+
+def _callout(preset: Callout, text: str) -> GuideNode:
+    """A line in a box. Only for what a student must not miss: with many, none stands out."""
+    return GuideNode(NodeType.LINE, text, callout=preset)
+
+
+def _code(text: str) -> GuideNode:
+    """A line in the code font, where every letter is as wide, so columns stay in line."""
+    return GuideNode(NodeType.LINE, text, marks=(Mark(0, len(text), Format.CODE),))
 
 
 def _equation(source: str) -> GuideNode:
@@ -334,13 +375,14 @@ def guide_notes(keys: Callable[[str], str], caps: Callable[[str], str]) -> list[
             "Welcome",
             (
                 _block(
-                    "Notes Helper turns lecture PDFs into clean notes you can edit, search "
-                    "and export. Everything stays on this computer: no accounts, no internet.",
+                    "Notes Helper turns lecture files (PDF, PowerPoint and Word) into clean "
+                    "notes you can edit, search, study and export. Everything stays on this "
+                    "computer: no accounts, no internet.",
                 ),
                 _heading(
                     "Imported notes need checking",
                     _line(
-                        "Importing a PDF is not perfect: every lecture note is laid out "
+                        "Importing is not perfect: every lecture note is laid out "
                         "differently, with different watermarks, text on images, table formats "
                         "and wrongly written equations, and the app can only guess at its "
                         "structure."
@@ -350,7 +392,7 @@ def guide_notes(keys: Callable[[str], str], caps: Callable[[str], str]) -> list[
                         "wrong level, a heading read as a line, a missing or extra item."
                     ),
                     _line(
-                        "Compare it with the original as you go: Split shows the PDF beside "
+                        "Compare it with the original as you go: Split shows a PDF beside "
                         f"the note ({k('pdf_mode')} switches the view)."
                     ),
                 ),
@@ -381,9 +423,10 @@ def guide_notes(keys: Callable[[str], str], caps: Callable[[str], str]) -> list[
                     "This notebook is a sandbox",
                     _line("Each note here explains one part of the app. Try things out in it."),
                     _line("Do whatever you want to it, you can't break it."),
-                    _line(
+                    _callout(
+                        Callout.WARNING,
                         "It starts again clean each time you open it, so keep your own "
-                        "notes in a notebook of your own."
+                        "notes in a notebook of your own.",
                     ),
                     _line(
                         "Want to keep what you did here? Copy to my notebooks, in the banner "
@@ -405,17 +448,24 @@ def guide_notes(keys: Callable[[str], str], caps: Callable[[str], str]) -> list[
             ),
         ),
         GuideNote(
-            "Import a lecture PDF",
+            "Import a lecture",
             (
                 _heading(
-                    "Bring a PDF in",
-                    _line("Open a notebook and drop a PDF anywhere on it, or use + > Import file…"),
+                    "Bring a file in",
+                    _line(
+                        "Open a notebook and drop a PDF, PowerPoint (.pptx) or Word (.docx) file "
+                        "anywhere on it, or use + at the top of the sidebar > Import file…"
+                    ),
                     _line("In an empty notebook, drop it on the box, or choose a file."),
                     _line(
-                        "Drop or choose several PDFs at once: each becomes its own note, "
-                        "in order of their names, and a summary says how it went."
+                        "Drop or choose several files at once, also of different kinds: each "
+                        "becomes its own note, in order of their names, and a summary says how "
+                        "it went."
                     ),
-                    _line("The PDF is read in the background; you can cancel at any time."),
+                    _line(
+                        "The file is read in the background, and you can cancel at any time. "
+                        "Then the new note opens."
+                    ),
                 ),
                 _heading(
                     "What the import does",
@@ -426,15 +476,18 @@ def guide_notes(keys: Callable[[str], str], caps: Callable[[str], str]) -> list[
                         "a maths font becomes a formula."
                     ),
                     _line(
-                        "An equation plain text cannot hold (a fraction, an integral, a "
-                        "matrix) becomes a picture cut from the page, with its text as the "
+                        "In a PDF, an equation plain text cannot hold (a fraction, an integral, "
+                        "a matrix) becomes a picture cut from the page, with its text as the "
                         "caption, so search still finds it."
                     ),
                     _line(
                         "Watermarks, headers, footers, page numbers and the table of "
                         "contents are left out. The new note says how many items that was."
                     ),
-                    _line("The original PDF is kept with the note. Each row remembers its page."),
+                    _line(
+                        "The original file is kept with the note. Each row from a PDF or "
+                        "PowerPoint file remembers its page or slide."
+                    ),
                 ),
                 _heading(
                     "Check the result",
@@ -450,9 +503,45 @@ def guide_notes(keys: Callable[[str], str], caps: Callable[[str], str]) -> list[
                         "anything wrongly left out from the original PDF."
                     ),
                 ),
-                _block(
-                    "A scanned PDF (pictures of pages) has its text read from the pictures: "
-                    "check it against the original PDF.",
+                _heading(
+                    "Scanned PDFs",
+                    _line(
+                        "A scanned PDF (pictures of pages) imports like any other, offline too, "
+                        "but slower: its text is read from the pictures."
+                    ),
+                    _callout(
+                        Callout.WARNING,
+                        "Text read from a picture can be wrong: check it against the original "
+                        "PDF. A message above the new note reminds you.",
+                    ),
+                    _line(
+                        "It reads printed English and Chinese (Simplified and Traditional), left "
+                        "to right. Handwriting is unreliable, and vertical text, as in some "
+                        "Japanese and Taiwanese books, is not supported."
+                    ),
+                    _line(
+                        "Pictures and diagrams on a scanned page are not cut out: crop them from "
+                        "the original PDF."
+                    ),
+                ),
+                _heading(
+                    "PowerPoint and Word files",
+                    _line(
+                        "Slide titles and Word's heading styles give the levels, so a file that "
+                        "uses them imports best."
+                    ),
+                    _line(
+                        "An older .ppt or .doc file must be saved as .pptx or .docx first, in "
+                        "PowerPoint or Word."
+                    ),
+                    _line(
+                        "Split, the crop tool and links to a page are for PDFs only. For these "
+                        "notes, ⋮ in the header > Open original opens a read-only copy of the file."
+                    ),
+                    _line(
+                        "Speaker notes are left out; Settings > Import > Remove speaker notes "
+                        "keeps them. A chart the app cannot draw is left out too, by its name."
+                    ),
                 ),
             ),
         ),
@@ -469,7 +558,10 @@ def guide_notes(keys: Callable[[str], str], caps: Callable[[str], str]) -> list[
                         "The original PDF is kept whole. Show it beside the note, press "
                         f"{k('pdf_crop')} and draw a box around what is missing."
                     ),
-                    _line("Insert it as text or as a picture."),
+                    _line("Insert it as text or as a picture (see Original PDF)."),
+                    _line(
+                        "From a PowerPoint or Word file, copy it: ⋮ in the header > Open original."
+                    ),
                 ),
                 _heading(
                     "Review before saving",
@@ -479,7 +571,7 @@ def guide_notes(keys: Callable[[str], str], caps: Callable[[str], str]) -> list[
                     ),
                     _line(
                         "The review screen then shows three things side by side: the tree, the "
-                        "original page and what was left out."
+                        "original page (of a PDF) and what was left out."
                     ),
                     _line("Every item the import left out is listed, with its page."),
                     _line("Click one to see it on the page."),
@@ -490,7 +582,8 @@ def guide_notes(keys: Callable[[str], str], caps: Callable[[str], str]) -> list[
                     _line(f"Save note ({k('save')}) puts the note in its notebook."),
                     _line("Back leaves without saving anything."),
                 ),
-                _block(
+                _callout(
+                    Callout.IMPORTANT,
                     "The review screen does not open again after the note is saved: from then "
                     "on, crop what is missing from the original PDF.",
                 ),
@@ -499,7 +592,7 @@ def guide_notes(keys: Callable[[str], str], caps: Callable[[str], str]) -> list[
         GuideNote(
             "Write a blank note",
             (
-                _block("Not every note needs a PDF."),
+                _block("Not every note needs a lecture file."),
                 _heading(
                     "Start a fresh note",
                     _line("Open a notebook and choose + at the top of the sidebar > New note."),
@@ -511,6 +604,41 @@ def guide_notes(keys: Callable[[str], str], caps: Callable[[str], str]) -> list[
                     _line(
                         "Use the ⋮ menu beside the note's name, or right click the note in "
                         "the sidebar."
+                    ),
+                ),
+            ),
+        ),
+        GuideNote(
+            "Organise your notebooks",
+            (
+                _block("On the Notebooks screen, keep the subjects you use at hand."),
+                _heading(
+                    "Bookmark",
+                    _line(
+                        "Click the bookmark in the corner of a notebook's cover: bookmarked "
+                        "notebooks come first, however the rest are sorted."
+                    ),
+                ),
+                _heading(
+                    "Tags",
+                    _line(
+                        "A notebook's ⋮ menu > Edit tags… puts tags on it, such as Sem 2 or Exam "
+                        "soon: type a name and press Enter."
+                    ),
+                    _line(
+                        "The ⋯ beside a tag there renames it, changes its colour or deletes it. "
+                        "Deleting a tag deletes no notebook."
+                    ),
+                ),
+                _heading(
+                    "Sort and filter",
+                    _line(
+                        "The funnel beside the search bar sorts the notebooks and shows only "
+                        "those with the tags you tick (any of them)."
+                    ),
+                    _line(
+                        "The tags you filter by show under the search bar: click one to take it "
+                        "off, or Clear filters to see every notebook again."
                     ),
                 ),
             ),
@@ -529,8 +657,12 @@ def guide_notes(keys: Callable[[str], str], caps: Callable[[str], str]) -> list[
                         f"Collapse all: {k('collapse_all')}. Expand all: {k('expand_all')}."
                     ),
                     _line(
-                        "A row's page tag opens the original page; "
+                        "In a note from a PDF, a row's page tag opens the original page; "
                         f"so does {k('open_page')} on the row."
+                    ),
+                    _line(
+                        "The ⋮ in the header has Collapse all, Expand all and Version history, "
+                        "and the buttons a narrow window has no room for."
                     ),
                 ),
                 _heading(
@@ -562,6 +694,7 @@ def guide_notes(keys: Callable[[str], str], caps: Callable[[str], str]) -> list[
                         "Only saved text is found: finish editing a note to find what you changed. "
                         "This practice notebook is never searched."
                     ),
+                    _line("Cards you wrote on a concept map are found too, and open their board."),
                     _line(
                         "To find notebooks by name only, untick Search in notes in the menu "
                         "beside the search bar."
@@ -634,6 +767,11 @@ def guide_notes(keys: Callable[[str], str], caps: Callable[[str], str]) -> list[
                     f"text to type in it. The editing guide ({k('help')}, or Help > "
                     "Editing guide) lists all of this while you work.",
                 ),
+                _callout(
+                    Callout.IMPORTANT,
+                    "Leaving a note saves it: there is no Cancel. To go back, use Undo, also "
+                    "after a save, or Version history.",
+                ),
                 *editing_nodes(keys, caps),
             ),
         ),
@@ -679,6 +817,10 @@ def guide_notes(keys: Callable[[str], str], caps: Callable[[str], str]) -> list[
                         "where the row will, and further right puts it under the row above."
                     ),
                     _line("Indent and Outdent move rows one level in or out."),
+                    _line(
+                        f"{k('type_chapter')}, {k('type_heading')}, {k('type_block')} and "
+                        f"{k('type_line')} change the rows to a chapter, heading, block or line."
+                    ),
                 ),
             ),
         ),
@@ -712,9 +854,34 @@ def guide_notes(keys: Callable[[str], str], caps: Callable[[str], str]) -> list[
                     "Tables",
                     _line(f"Insert (+) > Table, or {k('insert_table')}, adds a table."),
                     _line(
-                        "Tab moves to the next cell. Right-click a cell to add or remove "
-                        "rows and columns."
+                        f"Tab moves to the next cell, and {k('line_break')} starts a new line in "
+                        "the cell. Right-click a cell to add or remove rows and columns."
                     ),
+                    _line(
+                        "Drag a column's right border to size it, or double-click the border to "
+                        "fit the text. The right-click menu > Column width does the same, and "
+                        "Reset all columns makes them even again."
+                    ),
+                    _line(
+                        "A table too wide for the page scrolls sideways: "
+                        f"{caps('Shift+Wheel')}, or {k('scroll_table')} with the table in focus."
+                    ),
+                ),
+                _heading(
+                    "Callouts",
+                    _line(
+                        "A callout puts a line or block, with everything under it, in a coloured "
+                        "box with an icon."
+                    ),
+                    _line(
+                        "In edit mode, choose Format > Callout, or right-click the row > Callout: "
+                        "Note, Definition, Tip, Important or Warning. No callout takes it off."
+                    ),
+                    _callout(
+                        Callout.TIP,
+                        "This line is a Tip. Press Edit and try another one on it.",
+                    ),
+                    _line("A callout cannot go inside another. Keep them few, so they stand out."),
                 ),
                 _heading(
                     "Quick insert",
@@ -834,9 +1001,240 @@ def guide_notes(keys: Callable[[str], str], caps: Callable[[str], str]) -> list[
             ),
         ),
         GuideNote(
+            "Workshop",
+            (
+                _block(
+                    "The Workshop, below Notebooks on the left edge, holds three study tools: "
+                    "Flashcards, Concept maps and Graph sketcher."
+                ),
+                _heading(
+                    "Finding your way",
+                    _line("The switch at the top changes the tool. The last one used is kept."),
+                    _line(
+                        "Opened from a notebook, it shows that notebook. Click Workshop before "
+                        "its name to see every notebook."
+                    ),
+                    _line(
+                        "Back to notes returns to the same place in your note, also in the "
+                        "middle of an edit."
+                    ),
+                    _line("The next three notes explain each tool."),
+                ),
+            ),
+        ),
+        GuideNote(
+            "Flashcards",
+            (
+                _block(
+                    "A flashcard is a row of your notes: the row is the question, and the rows "
+                    "under it are the answer."
+                ),
+                _heading(
+                    "Make a card",
+                    _line(
+                        f"Click a row that has its answer under it and press {k('flashcard')}, or "
+                        "right-click it > Make a flashcard. It works while reading and in edit "
+                        "mode; the same keys take the card off."
+                    ),
+                    _line("Change the row or its answer in the note, and the card follows."),
+                ),
+                _heading(
+                    "Review",
+                    _line(
+                        "Workshop > Flashcards says how many cards are due: the ones to answer "
+                        "today, because you are about to forget them, and some new ones."
+                    ),
+                    _line(
+                        "Review all due starts with every notebook, or open one notebook first. "
+                        f"{k('review_show')} shows the answer; then say how well you knew it."
+                    ),
+                    _line(
+                        "Missed: you did not know it. It comes back within minutes, in the same "
+                        "review, until you do."
+                    ),
+                    _line("Hard: you knew it, but only just. It comes back sooner than with Good."),
+                    _line("Good: you knew it. The wait grows each time."),
+                    _line("Easy: you knew it at once. The wait grows the most."),
+                    _line(
+                        "Each button shows when the card would come back. The better you know a "
+                        "card, the longer it waits, so your time goes to the hard ones."
+                    ),
+                    _line(
+                        f"{k('review_grade')} grade too, {k('undo')} takes the last grade back, "
+                        f"and {k('review_open')} opens the card in its note. Every grade is saved "
+                        "at once, so you can stop at any time."
+                    ),
+                ),
+                _heading(
+                    "Drill",
+                    _line(
+                        "Drill goes through every card, due or not: of a notebook or a note in "
+                        "the Workshop or the header's ⋮ menu, or of one part of a note in the "
+                        "row's right-click menu."
+                    ),
+                    _line(
+                        "A card that is not due is only practice there: it says so, and its date "
+                        "stays. Settings > Flashcards > Drills count towards the schedule makes "
+                        "every answer set a new date."
+                    ),
+                    _line("Cards of this practice notebook are never due, but you can drill them."),
+                ),
+                _heading(
+                    "Reschedule",
+                    _line(
+                        "In a heavy week, Reschedule > Postpone puts off a quarter, half or all of "
+                        "the due cards, the best remembered first. They come back over the next 7 "
+                        "days. New and just missed cards stay due."
+                    ),
+                    _line(
+                        "Before an exam, Reschedule > Bring forward makes the cards of tomorrow, "
+                        "or of the next 3 or 7 days, due today."
+                    ),
+                    _line(
+                        "Both only move dates, for the notebooks on screen. Undo stays beside the "
+                        "switch until you start a review or drill, or leave the Workshop."
+                    ),
+                ),
+                _heading(
+                    "Deleted rows",
+                    _line(
+                        "Delete a card's row and the card goes with it. Bring the row back with "
+                        "Undo or Version history, and the card has its dates again."
+                    ),
+                    _line("The cards of a duplicated notebook start as new."),
+                ),
+                _heading(
+                    "Settings > Flashcards",
+                    _line(
+                        "New cards a day (20) and Reviews a day (no limit) count for each "
+                        "notebook. Cards over the number wait for the next day."
+                    ),
+                    _line(
+                        "How well to remember (90%): higher brings cards back sooner, so there "
+                        "are more reviews. Longest wait (1 year) is the most a card can wait."
+                    ),
+                    _line(
+                        "Order of the cards: the most overdue first, or mixed. The dates on the "
+                        "grade buttons can be hidden."
+                    ),
+                ),
+            ),
+        ),
+        GuideNote(
+            "Concept maps",
+            (
+                _block(
+                    "Lay out ideas from your notes on a board and join them up yourself: drawing "
+                    "the links is the learning."
+                ),
+                _heading(
+                    "Start a board",
+                    _line(
+                        "In Workshop > Concept maps, press + beside a notebook, or open the "
+                        "notebook and choose New board."
+                    ),
+                    _line(
+                        "Add from notes lists the rows of every note of the notebook: tick some "
+                        "and place them, or drag them onto the board."
+                    ),
+                    _line(
+                        "Double-click the empty board to write a card of your own, or press "
+                        f"{k('board_new')} for one joined to the chosen card."
+                    ),
+                ),
+                _heading(
+                    "Join cards",
+                    _line(
+                        "Drag from a dot on a card's edge to another card, or press "
+                        f"{k('board_connect')}, choose the other card and press Enter."
+                    ),
+                    _line(
+                        "Click a line to write a label or change its arrow. Without labels and "
+                        "arrows it is a mind map, with them a concept map."
+                    ),
+                    _line(
+                        "Tidy as mind map lays the board out around the chosen card. Drag cards "
+                        f"after that, or move them with {caps('Ctrl+Shift+Up')} and the other "
+                        "arrows."
+                    ),
+                ),
+                _heading(
+                    "Cards from your notes",
+                    _line(
+                        "They show the row as it is in the note, and change with it. Double-click "
+                        "one, or press Enter, to see what is under it and open the note."
+                    ),
+                    _line(
+                        "If the row is deleted, its card stays, greyed out, with its lines. Undo "
+                        "or an older version of the note links it again."
+                    ),
+                ),
+                _heading(
+                    "Saving",
+                    _line(
+                        "There is no edit mode: a board is saved when you leave it, or with "
+                        f"{k('save')}. Its ⋮ menu has Version history and Export as Markdown…"
+                    ),
+                ),
+            ),
+        ),
+        GuideNote(
+            "Graph sketcher",
+            (
+                _block(
+                    "Draw graphs from their equations, in the Workshop or in a note: in edit mode, "
+                    "Insert (+) > Graph…"
+                ),
+                _heading(
+                    "What to type",
+                    _line("A curve: y = x^2, or y = sin(x)."),
+                    _line("An equation: x^2 + y^2 = 4."),
+                    _line("Points: (1, 2), (3, 4)."),
+                    _line("A slider: a = 2. Then use it, as in y = a x^2, and drag it."),
+                    _line("Only a part of a curve: y = x followed by 0 < x < 3 in curly brackets."),
+                    _callout(Callout.NOTE, "Angles are in radians: sin(pi) is 0."),
+                    _line("A line the app cannot read says why beside it."),
+                ),
+                _heading(
+                    "Look around",
+                    _line(
+                        "Drag the graph to move it and turn the wheel to zoom. With the graph in "
+                        f"focus, the arrows move it, {k('view_zoom')} zoom and "
+                        f"{k('view_reset')} goes back to the start."
+                    ),
+                    _line(
+                        "The coloured dot of a line sets its colour, makes it dashed or dotted, "
+                        "or hides it."
+                    ),
+                ),
+                _heading(
+                    "LaTeX",
+                    _line(
+                        "The Lines | LaTeX switch shows the same graph as pgfplots code. Edit it "
+                        "there, or paste some: what is not supported is named, never dropped."
+                    ),
+                ),
+                _heading(
+                    "Keep it",
+                    _line(
+                        "The Workshop's graph is there again next time. Save gives it a name; "
+                        "Saved graphs lists them all, to open or to put in a note."
+                    ),
+                    _line(
+                        "In edit mode, double-click a graph in a note, or press Enter on it, to "
+                        "change it. The note has its own copy, apart from the saved one."
+                    ),
+                    _line(f"Its caption ({caps('F2')}) is text, so search finds it."),
+                ),
+            ),
+        ),
+        GuideNote(
             "Original PDF",
             (
-                _block(f"{k('pdf_mode')} switches between Notes only, Split and PDF only."),
+                _block(
+                    f"{k('pdf_mode')} switches between Notes only, Split and PDF only, for a note "
+                    "from a PDF."
+                ),
                 _heading(
                     "Same page",
                     _line(
@@ -846,6 +1244,46 @@ def guide_notes(keys: Callable[[str], str], caps: Callable[[str], str]) -> list[
                     _line(
                         "Settings > Reader > Original PDF turns this off, so each side "
                         "keeps its own place."
+                    ),
+                ),
+                _heading(
+                    "Scroll together",
+                    _line(
+                        f"In Split, the Link button above the PDF, or {k('pdf_link')}, makes the "
+                        "note and the PDF follow each other as you scroll. It waits while you "
+                        "type in a row."
+                    ),
+                    _line("Settings > Reader > Original PDF has the same switch."),
+                ),
+                _heading(
+                    "Crop",
+                    _line(
+                        f"Press the crop button above the PDF, or {k('pdf_crop')}, and draw a box "
+                        "on the page. Esc leaves crop mode."
+                    ),
+                    _line(
+                        "Insert as cropped image puts it in the note as a picture; Extract text "
+                        "in box puts in its text. Text from picture reads the text when there is "
+                        "none to select, as in a scan."
+                    ),
+                    _line(
+                        "It goes after the row you are on, else at the end of the note, and edit "
+                        "mode starts if it was off."
+                    ),
+                    _line(
+                        "By keyboard: an arrow puts a box on the page, the arrows move it, "
+                        f"{caps('Shift+Up')} and the other arrows size it, and Enter confirms."
+                    ),
+                ),
+                _heading(
+                    "Link a row to a page",
+                    _line(
+                        "In edit mode, right-click a row > Link to PDF page… and type the page: "
+                        "good for a row you wrote yourself. Its page tag then opens that page."
+                    ),
+                    _line(
+                        "Change page… and Unlink are in the same menu. Select several rows to "
+                        "link them together."
                     ),
                 ),
                 _heading(
@@ -917,14 +1355,17 @@ def guide_notes(keys: Callable[[str], str], caps: Callable[[str], str]) -> list[
                 _heading(
                     "Backup",
                     _line(
-                        "Settings > Storage > Back up… saves all your notebooks, PDFs, "
+                        "Settings > Storage > Back up… saves all your notebooks, original files, "
                         "pictures and settings in one .zip file."
                     ),
                     _line(
                         "Automatic backups: choose Daily or Weekly and a folder. The newest "
                         "backups are kept there and older ones deleted."
                     ),
-                    _line("Restore… replaces your library with a backup and restarts the app."),
+                    _callout(
+                        Callout.WARNING,
+                        "Restore… replaces your whole library with a backup and restarts the app.",
+                    ),
                 ),
             ),
         ),
@@ -944,6 +1385,10 @@ def guide_notes(keys: Callable[[str], str], caps: Callable[[str], str]) -> list[
                     _line(
                         "Customise… tints the panels, such as the sidebar and the page, and "
                         "sets the text colour, only as far as text stays easy to read."
+                    ),
+                    _line(
+                        "A new style, accent or Light / Dark spreads over the app like ink. "
+                        "Interface motion turns that off."
                     ),
                     _line("A notebook's ⋮ menu > Colour gives its card a colour of its own."),
                 ),
@@ -1025,6 +1470,86 @@ def guide_notes(keys: Callable[[str], str], caps: Callable[[str], str]) -> list[
                         "The ⋮ menu on a style renames, exports or removes it. Removing the "
                         "style in use goes back to Default."
                     ),
+                ),
+            ),
+        ),
+        # Tasks 8.20-8.22
+        GuideNote(
+            "Notemate",
+            (
+                _block(
+                    "A notemate is a small picture that keeps you company inside a notebook. Pick "
+                    "yours in Settings > Notemate."
+                ),
+                _heading(
+                    "Set it up",
+                    _line(
+                        "Choose a GIF, an animated WebP, a PNG or a JPEG. The app keeps its own "
+                        "copy."
+                    ),
+                    _line(
+                        "Drag it to move it; drag its corner, or turn the wheel over it, to resize "
+                        "it. Settings has its size, opacity and corner too."
+                    ),
+                    _line(
+                        f"{k('notemate')} shows or hides it. In its way? Click-through lets clicks "
+                        "reach the notes under it."
+                    ),
+                ),
+                _heading(
+                    "Reactions",
+                    _line(
+                        "Give it pictures for Typing (while you type), Happy (when you save or "
+                        "finish a study round) and Sleeping (after 5 minutes without a key or the "
+                        "mouse). A state with no picture stays on Idle."
+                    ),
+                    _line("The Reactions switch turns all three off and keeps the pictures."),
+                ),
+                _heading(
+                    "When an idle variant plays",
+                    _line(
+                        "The first Idle picture is the main one; the others are variants, such as "
+                        "a yawn or a stretch, that play once now and then."
+                    ),
+                    _line(
+                        "Not seen one yet? The main picture always plays for 45 to 70 seconds "
+                        "first. Only time on screen counts: hidden, minimised or behind another "
+                        "app, the count waits."
+                    ),
+                    _line(
+                        "If the main picture's loop is 10 seconds or shorter, as in most GIFs, a "
+                        "variant follows 15 to 45 seconds after that, once the loop ends: about 2 "
+                        "minutes at most."
+                    ),
+                    _line(
+                        "If its loop is longer, each loop's end after that has a chance of a "
+                        "variant: 20% at first, growing until it is certain about 48 seconds later."
+                    ),
+                    _line(
+                        "A loop is never cut short. The variant plays one loop, the main picture "
+                        "comes back, and the wait starts again. The same variant never plays twice "
+                        "in a row, unless it is the only one."
+                    ),
+                    _line("A still picture counts as a loop of 4 seconds."),
+                    _line("With Interface motion or Play animated pictures off, no variant plays."),
+                ),
+                _heading(
+                    "Make a pack",
+                    _line(
+                        "A pack is one .zip file that fills every state at once: choose it with "
+                        "Add… Put the pictures in folders with these names, for example:"
+                    ),
+                    _code(PACK_TREE),
+                    _line("The Idle pictures can also go in a folder of their own, idle/."),
+                    _line(
+                        "The file named main is that state's main picture. With no main, it is the "
+                        "first by name."
+                    ),
+                    _line(
+                        "Idle holds up to 40 pictures from a pack (6 with Add…, one by one), and "
+                        "each reaction up to 4."
+                    ),
+                    _line("Anything else in the pack is skipped, and the app names it."),
                 ),
             ),
         ),

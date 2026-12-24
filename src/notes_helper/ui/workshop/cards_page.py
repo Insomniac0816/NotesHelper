@@ -23,7 +23,15 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from notes_helper.core.flashcards import CardRow, DueCount, count_due, day_text, local_day
+from notes_helper.core.flashcards import (
+    DEFAULT_RULES,
+    CardRow,
+    DueCount,
+    Rules,
+    count_due,
+    day_text,
+    local_day,
+)
 from notes_helper.core.model import Note
 from notes_helper.ui.library.notebook_card import ElidedLabel
 from notes_helper.ui.reader.note_nav import NavButton
@@ -215,10 +223,16 @@ class CardsPage(QStackedWidget):
         self.addWidget(listed)
         self.addWidget(nothing)
 
-    def show_cards(self, notes: Sequence[Note], cards: Sequence[CardRow], now: datetime) -> None:
+    def show_cards(
+        self,
+        notes: Sequence[Note],
+        cards: Sequence[CardRow],
+        now: datetime,
+        rules: Rules = DEFAULT_RULES,
+    ) -> None:
         """``cards``: every card of the notebook."""
         today = local_day(now)
-        self.due_count = count_due(cards, now)
+        self.due_count = count_due(cards, now, rules)
         for old in self.rows:
             self._rows_layout.removeWidget(old)
             old.hide()
@@ -230,7 +244,7 @@ class CardsPage(QStackedWidget):
             return
         self.summary_label.setText(summary_text(self.due_count, today))
         for index, note in enumerate(notes):
-            row = NoteRow(note, count_due(cards, now, note_id=note.id), today)
+            row = NoteRow(note, count_due(cards, now, rules, note_id=note.id), today)
             row.drill_button.clicked.connect(
                 lambda _checked=False, note_id=note.id: self.drill_requested.emit(note_id)
             )

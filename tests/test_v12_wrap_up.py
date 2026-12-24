@@ -1,6 +1,6 @@
 """Version 1.2 wrap-up (task 7.14): its shortcuts on the Shortcuts card, the Getting started
-guide (with its LaTeX page and links), the Saving rows of the editing guide, the 1.2
-changelog, and Report a problem under Settings > About.
+guide (with its LaTeX page and links), the Saving rows of the editing guide, and
+Report a problem under Settings > About.
 """
 
 from __future__ import annotations
@@ -27,7 +27,6 @@ from notes_helper.core.model import NodeType
 from notes_helper.ui import shortcuts
 from notes_helper.ui.help.editing_guide import EditingGuidePanel
 from notes_helper.ui.help.guide_notebook import guide_id
-from notes_helper.ui.settings.changelog import CHANGELOG, release_text
 from notes_helper.ui.settings.screen import ISSUES_URL, SettingsScreen
 from test_settings_screen import App, _theme, _window  # noqa: F401 (fixtures)
 
@@ -82,7 +81,7 @@ def test_the_guide_documents_every_v12_feature() -> None:
         "Interface motion",  # 7.8
         "Customise",  # 7.9
         "Copy to my notebooks",  # 7.10
-        "several PDFs at once",  # 7.11
+        "several files at once",  # 7.11
         "PDF: the note as it looks",  # 7.13
         "Import theme",  # 7.19
         "symbol picker",  # 7.22
@@ -171,16 +170,7 @@ def test_saving_rows_are_two_lines_at_full_width(qtbot: QtBot) -> None:
         assert description.height() <= 2 * description.fontMetrics().lineSpacing()
 
 
-# About: changelog and Report a problem
-
-
-def test_the_changelog_has_a_1_2_entry_with_its_fixes() -> None:
-    release = CHANGELOG[0]
-    assert release.version == "1.2" and len(CHANGELOG) == 1  # 1.1's are on GitHub
-    text = release_text(release)
-    for words in ("Symbol picker", "equations", "several PDFs", "as a PDF", "Fixes"):
-        assert words in text, words
-    assert any("last page" in fix for fix in release.fixes)
+# About: Report a problem
 
 
 def test_report_a_problem_opens_issues_only_on_a_click(app: App) -> None:

@@ -8,14 +8,15 @@ from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
 from itertools import pairwise
 from pathlib import Path
+from random import Random
 
 import pytest
 from PySide6.QtCore import QPoint, QSettings, Qt
 from PySide6.QtTest import QTest
-from PySide6.QtWidgets import QApplication, QPushButton, QWidget
+from PySide6.QtWidgets import QApplication, QComboBox, QPushButton, QWidget
 from pytestqt.qtbot import QtBot
 
-from notes_helper.core.flashcards import DueCount, Grade, review
+from notes_helper.core.flashcards import DueCount, Grade, Rules, review
 from notes_helper.core.model import NodeType
 from notes_helper.core.settings_defs import WorkshopTool
 from notes_helper.core.toolbar import set_card
@@ -351,6 +352,100 @@ def test_the_switch_is_in_settings_and_off_at_first(app: App) -> None:
     page.show_category("flashcards")
     QTest.mouseClick(switch, LEFT)
     assert app.shop._prefs.get(store.DRILLS_COUNT) is True
+
+
+def test_new_cards_and_reviews_a_day_limit_what_is_due(app: App) -> None:
+    """Task 8.18: picked in Settings with the keyboard, shown the next time the Workshop is."""
+    _, new = app.cards("Biology", "Cells", *(f"New {n}" for n in range(8)))
+    _, old = app.cards("Biology", "Plants", *(f"Old {n}" for n in range(3)))
+    for days, node_id in enumerate(old, 9):
+        app.known(node_id, days)
+    app.open_workshop()
+    assert app.shop.rows[0].due.label.text() == "11 due"
+    app.window.open_settings()
+    page = app.window.settings_screen
+    assert page is not None
+    page.show_category("flashcards")
+    combo = page.controls[store.NEW_CARDS.key]
+    assert isinstance(combo, QComboBox) and combo.currentText() == "20 cards"
+    combo.setFocus()
+    for _ in range(3):
+        QTest.keyClick(combo, Key.Key_Up)
+    assert app.shop._prefs.get(store.NEW_CARDS) == 5
+    app.open_workshop()
+    assert app.shop.rows[0].due.label.text() == "8 due"
+    app.shop._prefs.set(store.REVIEWS, 20)
+    app.shop._prefs.set(store.NEW_CARDS, 10)
+    app.window.open_settings()
+    app.open_workshop()
+    assert app.shop.rows[0].due.label.text() == "11 due"
+    assert len(new) == 8
+
+
+def test_the_grade_dates_can_be_hidden_and_follow_the_other_rules(app: App) -> None:
+    _, ids = app.cards("Biology", "Cells", "One", "Two")
+    for node_id in ids:
+        app.known(node_id, 200)
+    app.open_workshop()
+    click(app.shop.review_button)
+    app.key(Key.Key_Space)
+    easy = app.review.grade_buttons[Grade.EASY].when_label
+    assert easy.isVisible() and easy.text().endswith(("months", "year", "years"))
+    prefs = app.shop._prefs
+    prefs.set(store.LONGEST_WAIT, 30)  # in the middle of a review: from the card shown next
+    app.window.open_settings()
+    app.open_workshop()
+    assert easy.text() == "1 month"
+    prefs.set(store.GRADE_DATES, False)
+    app.window.open_settings()
+    app.open_workshop()
+    assert app.review.answer_shown and not easy.isVisible()
+    first = app.review.session.current if app.review.session is not None else None
+    assert first is not None
+    app.key(Key.Key_4)
+    memory = app.repo.card_memory(first.node_id)
+    assert memory is not None and memory.due == app.now + timedelta(days=30)
+
+
+def test_remembering_better_brings_cards_back_sooner(app: App) -> None:
+    app.shop._prefs.set(store.CARD_RETENTION, 95)
+    _, ids = app.cards("Biology", "Cells", "One")
+    app.known(ids[0], 30)
+    before = app.repo.card_memory(ids[0])
+    assert before is not None
+    app.open_workshop()
+    click(app.shop.review_button)
+    app.key(Key.Key_Space)
+    app.key(Key.Key_3)
+    after = app.repo.card_memory(ids[0])
+    assert after is not None and after.due < review(before, Grade.GOOD, app.now).due
+
+
+def test_the_order_of_a_session_can_be_mixed(app: App) -> None:
+    _, ids = app.cards("Biology", "Cells", *(f"Card {n}" for n in range(12)))
+    app.shop.rng = Random(1)
+    app.open_workshop()
+    click(app.shop.review_button)
+    assert app.review.session is not None and app.review.session.node_ids == ids
+    app.key(Key.Key_Escape)
+    app.shop._prefs.set(store.CARD_ORDER, store.CardOrder.MIXED)
+    click(app.shop.review_button)
+    session = app.review.session
+    assert session is not None and session.node_ids != ids and sorted(session.node_ids) == ids
+
+
+def test_the_flashcard_settings_persist(app: App, tmp_path: Path) -> None:
+    prefs = app.shop._prefs
+    prefs.set(store.NEW_CARDS, 50)
+    prefs.set(store.REVIEWS, 100)
+    prefs.set(store.CARD_RETENTION, 85)
+    prefs.set(store.LONGEST_WAIT, 90)
+    prefs.set(store.GRADE_DATES, False)
+    prefs.set(store.CARD_ORDER, store.CardOrder.MIXED)
+    again = store.AppSettings(QSettings(str(tmp_path / "settings.ini"), QSettings.Format.IniFormat))
+    assert store.flashcard_rules(again) == Rules(50, 100, 0.85, 90)
+    assert again.get(store.GRADE_DATES) is False
+    assert again.get(store.CARD_ORDER) is store.CardOrder.MIXED
 
 
 def test_a_branch_or_a_note_is_drilled_from_the_note_and_leads_back(app: App) -> None:

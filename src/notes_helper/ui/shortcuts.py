@@ -29,6 +29,9 @@ only, so the PDF pane's own Ctrl+= (zoom in) still works while it has the focus.
 Task 7.22 added Symbol (Ctrl+Shift+G, G for Greek), which opens the symbol picker beside
 the cursor while typing in a row.
 
+Task 8.18 added the Workshop group: the plain keys of a review, a concept map and a graph,
+which their widgets handle themselves, so they are fixed.
+
 Task 8.23 added Find (Ctrl+F) and Search all notes (Ctrl+Shift+F).
 
 Task 6.9 added Insert table (Ctrl+Shift+T).
@@ -88,6 +91,7 @@ class Group(StrEnum):
     SEARCH = "Search"
     EDITING = "Editing"
     PDF = "Original PDF"
+    WORKSHOP = "Workshop"
 
 
 @dataclass(frozen=True)
@@ -598,6 +602,70 @@ SHORTCUTS: Final[tuple[Shortcut, ...]] = (
         "Make the row a flashcard, or stop it being one: the row is the question and the rows "
         "under it are the answer. Works while reading too.",
         ("Ctrl+Shift+D",),
+    ),
+    Shortcut(
+        "review_show",
+        Group.WORKSHOP,
+        "Show the answer",
+        "In a flashcard review. It never grades, so pressing it twice does no harm.",
+        ("Space",),
+        widget=True,
+    ),
+    Shortcut(
+        "review_grade",
+        Group.WORKSHOP,
+        "Grade the card",
+        "Once the answer shows: Missed, Hard, Good or Easy.",
+        ("1", "2", "3", "4"),
+        widget=True,
+    ),
+    Shortcut(
+        "review_open",
+        Group.WORKSHOP,
+        "Open the card in its note",
+        "Once the answer shows. The review waits for you in the Workshop.",
+        ("O",),
+        widget=True,
+    ),
+    Shortcut(
+        "board_new",
+        Group.WORKSHOP,
+        "New card",
+        "On a concept map: a card joined to the chosen one.",
+        ("N",),
+        widget=True,
+    ),
+    Shortcut(
+        "board_connect",
+        Group.WORKSHOP,
+        "Connect cards",
+        "On a concept map: draw a line from the chosen card to another.",
+        ("C",),
+        widget=True,
+    ),
+    Shortcut(
+        "board_line",
+        Group.WORKSHOP,
+        "Next line",
+        "On a concept map: go through the lines, to label or remove them.",
+        ("L",),
+        widget=True,
+    ),
+    Shortcut(
+        "view_zoom",
+        Group.WORKSHOP,
+        "Zoom in or out",
+        "On a concept map or a graph.",
+        ("+", "-"),
+        widget=True,
+    ),
+    Shortcut(
+        "view_reset",
+        Group.WORKSHOP,
+        "Show it all",
+        "The whole concept map, or the graph as it was at the start.",
+        ("0",),
+        widget=True,
     ),
 )
 

@@ -36,6 +36,7 @@ from __future__ import annotations
 from collections.abc import Callable
 from datetime import UTC, datetime
 from pathlib import Path
+from random import Random
 from typing import Final, NamedTuple
 
 from PySide6.QtCore import QEvent, QPoint, QSettings, QSize, Qt, Signal, Slot
@@ -59,7 +60,9 @@ from notes_helper.core.board import DEFAULT_TITLE, BoardInfo
 from notes_helper.core.flashcards import (
     CardRow,
     Moved,
+    Rules,
     Session,
+    all_due,
     bring_forward,
     count_due,
     drill_cards,
@@ -67,6 +70,7 @@ from notes_helper.core.flashcards import (
     forward_choices,
     forward_text,
     local_day,
+    mixed,
     postponable,
     postpone,
     postpone_choices,
@@ -102,6 +106,8 @@ from notes_helper.ui.workshop.review_page import UNDO_TEXT, ReviewPage, Scope
 TITLE: Final = "Workshop"
 BACK_TEXT: Final = "Back to notes"
 REVIEW_TEXT: Final = "Review all due"
+OVERDUE_TIP: Final = "The most overdue cards come first"
+MIXED_TIP: Final = "Learnt and new cards, mixed"
 NOTHING_DUE_TEXT: Final = "Nothing due"
 DRILL_ALL_TEXT: Final = "Drill all"
 RESCHEDULE_TEXT: Final = "Reschedule"
@@ -265,11 +271,11 @@ class NotebookRow(NavButton):
         self.status_label.setText(text)
         self.setAccessibleName(f"{self._name}: {text}")
 
-    def set_cards(self, cards: list[CardRow] | None, now: datetime) -> None:
+    def set_cards(self, cards: list[CardRow] | None, now: datetime, rules: Rules) -> None:
         """The notebook's flashcards; None for another tool."""
         self.due.setVisible(bool(cards))
         if cards:
-            count, today = count_due(cards, now), local_day(now)
+            count, today = count_due(cards, now, rules), local_day(now)
             self.due.show_count(count, today)
             self.set_status(cards_text(count.cards))
             due = self.due.label.text()
@@ -417,6 +423,7 @@ class WorkshopScreen(QWidget):
         self.graph_page: GraphPage | None = None  # built when first shown
         self._read_notebooks = notebooks
         self._prefs = prefs
+        self.rng = Random()
         self._summaries: list[NotebookSummary] = []
         self._cards: list[CardRow] = []  # flashcards, every notebook's, in the rows' order
         self._moves: list[_Move] = []  # what Undo can take back, the latest last
@@ -746,15 +753,16 @@ class WorkshopScreen(QWidget):
         if maps:
             for info in self._repo.list_boards():
                 boards.setdefault(info.notebook_id, []).append(info)
+        now, rules = self.clock(), self._rules()
         for row in self.rows:
             row.set_status(TOOLS[self._tool].empty)
             row.set_boards(boards.get(row.notebook_id, []) if maps else None)
-            row.set_cards(self._cards_of(row.notebook_id) if flashcards else None, self.clock())
+            row.set_cards(self._cards_of(row.notebook_id) if flashcards else None, now, rules)
         if board is not None:
             self.pages.setCurrentWidget(board)
         elif summary is not None and flashcards:
             notes = self._repo.list_notes(summary.notebook.id)
-            self.cards_page.show_cards(notes, self._cards_of(summary.notebook.id), self.clock())
+            self.cards_page.show_cards(notes, self._cards_of(summary.notebook.id), now, rules)
             self.pages.setCurrentWidget(self.cards_page)
         elif summary is not None:
             mine = boards.get(summary.notebook.id, [])
@@ -801,17 +809,28 @@ class WorkshopScreen(QWidget):
     def _cards_of(self, notebook_id: int | None) -> list[CardRow]:
         return [c for c in self._cards if notebook_id in (None, c.notebook_id)]
 
+    def _rules(self) -> Rules:
+        """How cards are scheduled, from Settings > Flashcards."""
+        return store.flashcard_rules(self._prefs)
+
+    def _in_order(self, cards: list[CardRow]) -> list[CardRow]:
+        """The cards of a session in the order picked in Settings: as they are, or mixed."""
+        if self._prefs.get(store.CARD_ORDER) is store.CardOrder.MIXED:
+            return mixed(cards, self.rng)
+        return cards
+
     def _show_due(self, flashcards: bool, summary: NotebookSummary | None) -> None:
         """ "Review all due", or for one notebook "Review 12 due" and Drill all."""
         self.review_button.setVisible(flashcards)
         cards = self._cards_of(summary.notebook.id if summary is not None else None)
         drills = flashcards and summary is not None and bool(cards)
         self.drill_button.setVisible(drills and not self.reviewing)
-        due = count_due(cards, self.clock()).due if flashcards else 0
+        due = count_due(cards, self.clock(), self._rules()).due if flashcards else 0
         text = f"Review {due} due" if due else NOTHING_DUE_TEXT
         self.review_button.setText(REVIEW_TEXT if summary is None else text)
         self.review_button.setEnabled(bool(due))
-        tip = "The most overdue cards come first" if due else NOTHING_DUE_TEXT
+        shuffled = self._prefs.get(store.CARD_ORDER) is store.CardOrder.MIXED
+        tip = (MIXED_TIP if shuffled else OVERDUE_TIP) if due else NOTHING_DUE_TEXT
         self.review_button.setToolTip(tip if cards else TOOLS[WorkshopTool.FLASHCARDS].empty)
 
     def _show_review(self, reviewing: bool) -> None:
@@ -843,13 +862,13 @@ class WorkshopScreen(QWidget):
         """Review all due, of every notebook or of the one shown."""
         summary = self._summary(self._notebook_id)
         self._read_cards()
-        cards = due_cards(self._cards_of(self._notebook_id), self.clock())
+        cards = due_cards(self._cards_of(self._notebook_id), self.clock(), self._rules())
         if not cards:
             self._show()
             self.focus_start()
             return
         name = summary.notebook.name if summary is not None else EVERY_NOTEBOOK
-        self._start(Session(cards), Scope(self._notebook_id, name))
+        self._start(Session(self._in_order(cards)), Scope(self._notebook_id, name))
         self._show()
         self.review.focus_start()
 
@@ -859,7 +878,7 @@ class WorkshopScreen(QWidget):
         """The button, greyed out when no date can be moved, and the strip with Undo."""
         cards = self._cards_of(self._notebook_id) if flashcards else []
         now = self.clock()
-        can = bool(postponable(cards, now) or forward_choices(cards, now))
+        can = bool(postponable(cards, now, self._rules()) or forward_choices(cards, now))
         self.reschedule_button.setVisible(bool(cards))
         self.reschedule_button.setEnabled(can)
         self.reschedule_button.setToolTip(RESCHEDULE_TIP if can else NOTHING_TO_MOVE_TIP)
@@ -898,7 +917,7 @@ class WorkshopScreen(QWidget):
         """What can be put off or brought forward, each with its number of cards."""
         self._read_cards()
         cards, now = self._cards_of(self._notebook_id), self.clock()
-        can, coming = len(postponable(cards, now)), forward_choices(cards, now)
+        can, coming = len(postponable(cards, now, self._rules())), forward_choices(cards, now)
         if not can and not coming:  # a day began or ended meanwhile
             self._show()
             self.focus_start()
@@ -911,7 +930,7 @@ class WorkshopScreen(QWidget):
             action.triggered.connect(lambda _=False, n=number: self.postpone(n))
         if not can:
             self._menu_line(NOTHING_LEARNT_TEXT)
-        elif stay := _stay_text(due_cards(cards, now), can):
+        elif stay := _stay_text(all_due(cards, now, self._rules()), can):
             self._menu_line(stay)
         menu.addSeparator()
         self._menu_line(FORWARD_HEAD, bold=True)
@@ -937,7 +956,8 @@ class WorkshopScreen(QWidget):
         """Put off ``number`` due cards of the notebooks on screen, the best remembered."""
         self._read_cards()
         now = self.clock()
-        moved = postpone(self._cards_of(self._notebook_id), number, now, among=self._cards)
+        cards = self._cards_of(self._notebook_id)
+        moved = postpone(cards, number, now, self._rules(), among=self._cards)
         if moved:
             text = postponed_text(moved, local_day(now))
             self._move(_Move(moved, text, text.split(",")[0]))
@@ -1003,9 +1023,9 @@ class WorkshopScreen(QWidget):
         self, notebook_id: int, note_id: int | None = None, node_id: int | None = None
     ) -> bool:
         """Get a drill ready: every card of a notebook, of one note or of the branch of row
-        ``node_id`` in that note, the due ones first. The due ones count; the others only if
-        the student says so in Settings, and none in Getting started. False if there is no
-        card."""
+        ``node_id`` in that note, the due ones first unless Settings mixes them. The due
+        ones count, also those over the number of reviews a day; the others only if the
+        student says so in Settings, and none in Getting started. False if there is no card."""
         book = self._repo.get_notebook(notebook_id)
         everything = self._repo.list_cards(notebook_id)
         scope = [c for c in everything if note_id in (None, c.note_id)]
@@ -1016,9 +1036,11 @@ class WorkshopScreen(QWidget):
         if book is None or not scope:
             return False
         guide = self._summary_of_all(notebook_id) is None
-        due = [] if guide else due_cards(everything, self.clock())
+        due = [] if guide else all_due(everything, self.clock(), self._rules())
         counting = None if self._prefs.get(store.DRILLS_COUNT) else {c.node_id for c in due}
-        session = Session(drill_cards(scope, due), counting=set() if guide else counting)
+        session = Session(
+            self._in_order(drill_cards(scope, due)), counting=set() if guide else counting
+        )
         self._start(session, Scope(notebook_id, book.name, guide=guide))
         return True
 

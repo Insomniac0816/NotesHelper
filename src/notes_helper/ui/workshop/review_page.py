@@ -5,6 +5,8 @@ the end.
 - Space or Enter shows the answer and never grades, so pressing it twice does no harm; 1 to 4
   grade; Ctrl/Cmd+Z takes the last grade back; O opens the row in its note; Esc ends the
   review. Every key works wherever the focus is on the page.
+- The rules (Settings > Flashcards) are read again for every card, so a change made while a
+  review waits counts from the next grade.
 - Each grade is stored as it is given, so nothing is lost by leaving. A card drilled only for
   practice says so, shows no dates and stores nothing (``core.flashcards.Session``).
 - The answer is drawn as in the note (a ``NoteView``), read again every time a card shows.
@@ -469,6 +471,7 @@ class ReviewPage(QStackedWidget):
             return
         self._branch = branch
         self._answer_shown = answer
+        session.rules = store.flashcard_rules(self._prefs)
         self._show_bar()
         self.path_label.set_full_text(self._path(card, forest))
         width = self.path_label.fontMetrics().horizontalAdvance(self.path_label.full_text())
@@ -481,7 +484,7 @@ class ReviewPage(QStackedWidget):
         self.question_view.show_rows([TreeNode(node, [])], QUESTION_SIZE, self._image)
         self.answer_view.show_rows(branch.children, self._prefs.get(store.TEXT_SIZE), self._image)
         self.note_label.setText("")
-        if counts:
+        if counts and self._prefs.get(store.GRADE_DATES):
             now = self.clock()
             times = {g: wait_text(m.due, now) for g, m in session.outcomes(now).items()}
         else:
@@ -647,7 +650,7 @@ class ReviewPage(QStackedWidget):
             return "Only practice: cards of Getting started are never due."
         now = self.clock()
         cards = self._repo.list_cards(self.scope.notebook_id)
-        count = count_due(cards, now)
+        count = count_due(cards, now, store.flashcard_rules(self._prefs))
         if count.due:
             return f"{count.due} still due today"
         if count.next_day is None:

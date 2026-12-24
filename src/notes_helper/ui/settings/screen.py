@@ -212,6 +212,10 @@ FLASHCARD_CREDITS_TEXT: Final = (
     "Reschedule is inspired by WordVault, by César Del Solar (aerolith.org). The dates come from"
     " FSRS, by Open Spaced Repetition."
 )
+OCR_CREDITS_TEXT: Final = (
+    "Text in scanned pages is read on this computer with the PP-OCRv6 models of PaddleOCR (Apache"
+    " 2.0) and ONNX Runtime, by Microsoft (MIT)."
+)
 CREDITS_BUTTON_TEXT: Final = "Credits"
 RESET_TITLE: Final = "Reset every setting?"
 RESET_MESSAGE: Final = (
@@ -298,6 +302,36 @@ DRILLS_TITLE: Final = "Drills count towards the schedule"  # task 8.8
 DRILLS_TEXT: Final = (
     "Off: cards that are not due keep their dates, so a drill is only practice. On: every "
     "answer sets a new date. Cards that are due always count."
+)
+
+# Task 8.18: how cards are scheduled.
+NEW_CARDS_TITLE: Final = "New cards a day"
+NEW_CARDS_TEXT: Final = "For each notebook, so a big chapter does not all arrive at once."
+REVIEWS_TITLE: Final = "Reviews a day"
+REVIEWS_TEXT: Final = (
+    "Cards you have learnt, for each notebook. The most overdue come first; the rest wait "
+    "for the next day. New cards don't count."
+)
+RETENTION_TITLE: Final = "How well to remember"
+RETENTION_TEXT: Final = (
+    "The share of cards you should still know when they come back. Higher means more reviews. "
+    "Dates already set stay; each card follows from its next answer."
+)
+LONGEST_WAIT_TITLE: Final = "Longest wait"
+LONGEST_WAIT_TEXT: Final = "The most time before a card comes back, however well you know it."
+WAIT_NAMES: Final = {
+    30: "1 month",
+    90: "3 months",
+    180: "6 months",
+    365: "1 year",
+    730: "2 years",
+    1825: "5 years",
+}
+GRADE_DATES_TITLE: Final = "Next date on the grade buttons"
+GRADE_DATES_TEXT: Final = "Missed, Hard, Good and Easy each show when the card would come back."
+CARD_ORDER_TITLE: Final = "Order of the cards"
+CARD_ORDER_TEXT: Final = (
+    "Most overdue first, with new cards last, or learnt and new cards mixed. For drills too."
 )
 
 # Notemate (task 8.20)
@@ -1858,9 +1892,71 @@ class SettingsScreen(QWidget):
         )
 
     def _build_flashcards(self, layout: QVBoxLayout) -> None:
-        drilling = self._section(layout, "Drilling")
+        amount = self._section(layout, "Each day")
+        self._row(
+            amount,
+            "plus",
+            NEW_CARDS_TITLE,
+            NEW_CARDS_TEXT,
+            self._combo(
+                store.NEW_CARDS,
+                [(n, f"{n} cards") for n in store.NEW_CARD_CHOICES],
+                NEW_CARDS_TITLE,
+            ),
+        )
+        self._row(
+            amount,
+            "hash",
+            REVIEWS_TITLE,
+            REVIEWS_TEXT,
+            self._combo(
+                store.REVIEWS,
+                [*((n, f"{n} cards") for n in store.REVIEW_CHOICES), (0, "No limit")],
+                REVIEWS_TITLE,
+            ),
+        )
+        schedule = self._section(layout, "Schedule")
+        share = PercentField(store.MAX_RETENTION, RETENTION_TITLE, bottom=store.MIN_RETENTION)
+        share.slider.setPageStep(5)
+        share.changed.connect(lambda number: self._prefs.set(store.CARD_RETENTION, number))
+        self._refreshers.append(lambda: share.set_value(self._prefs.get(store.CARD_RETENTION)))
+        self.controls[store.CARD_RETENTION.key] = share
+        self._row(schedule, "check", RETENTION_TITLE, RETENTION_TEXT, share)
+        self._row(
+            schedule,
+            "clock",
+            LONGEST_WAIT_TITLE,
+            LONGEST_WAIT_TEXT,
+            self._combo(
+                store.LONGEST_WAIT,
+                [(days, WAIT_NAMES[days]) for days in store.WAIT_CHOICES],
+                LONGEST_WAIT_TITLE,
+            ),
+        )
+        session = self._section(layout, "Reviews and drills")
+        self._row(
+            session,
+            "list",
+            CARD_ORDER_TITLE,
+            CARD_ORDER_TEXT,
+            self._segmented(
+                store.CARD_ORDER,
+                [
+                    (store.CardOrder.OVERDUE, "Overdue first"),
+                    (store.CardOrder.MIXED, "Mixed"),
+                ],
+                CARD_ORDER_TITLE,
+            ),
+        )
+        self._row(
+            session,
+            "eye",
+            GRADE_DATES_TITLE,
+            GRADE_DATES_TEXT,
+            self._toggle(store.GRADE_DATES, GRADE_DATES_TITLE),
+        )
         toggle = self._toggle(store.DRILLS_COUNT, DRILLS_TITLE)
-        self._row(drilling, "cards", DRILLS_TITLE, DRILLS_TEXT, toggle)
+        self._row(session, "cards", DRILLS_TITLE, DRILLS_TEXT, toggle)
 
     def _build_editor(self, layout: QVBoxLayout) -> None:
         blocks = self._section(layout, "Blocks")
@@ -2347,6 +2443,11 @@ class SettingsScreen(QWidget):
         thanks.setObjectName("settingValue")
         self.flashcard_credits_row = self._row(
             about, "cards", "Flashcards", FLASHCARD_CREDITS_TEXT, thanks
+        )
+        reader = QLabel("PP-OCRv6 and ONNX Runtime")  # task 8.18, for 8.4
+        reader.setObjectName("settingValue")
+        self.ocr_credits_row = self._row(
+            about, "view_pdf", "Scanned pages", OCR_CREDITS_TEXT, reader
         )
         self._build_report(about)
 

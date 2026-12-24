@@ -3,7 +3,7 @@ first, worded for students. Each version's wrap-up task adds its entry, with the
 outside a task (listed in that task's file) under "Fixes".
 
 Only the current version is listed: each one's notes move to its GitHub release when the
-next version's entry replaces it (1.1's are on the v1.1.0 release).
+next version's entry replaces it (1.2's are on the v1.2.0 release).
 """
 
 from __future__ import annotations
@@ -21,37 +21,54 @@ class Release:
 
 CHANGELOG: Final[tuple[Release, ...]] = (
     Release(
-        "1.2",
+        "1.3",
         (
-            "Subscripts and superscripts: imported as they are (H₂O, x²), and typed with "
-            "Ctrl+= and Ctrl+Shift+=.",
-            "Equations that plain text cannot hold import as a picture from the page, with "
-            "their text as a searchable caption.",
-            "Symbol picker: Greek letters, maths symbols and arrows (Ctrl+Shift+G), or type "
-            "a LaTeX name such as \\sigma.",
-            "Formulas are drawn in a maths font, as in LaTeX; type $x^2$ to make one.",
-            "Typed equations: write LaTeX and see it drawn on its own row (Ctrl+Shift+Q), "
-            "with a LaTeX guide in Getting started.",
-            "Import several PDFs at once, each as its own note.",
-            "Export a note as a PDF, with its colours, highlights, tables and equations.",
-            "Eight colour styles, each light and dark, with an accent colour, and themes "
-            "imported from VS Code, base16 and more.",
-            "Customise: tint the panels and choose the text colour; a colour for each "
-            "notebook card.",
-            "Home wallpaper rotation: a new picture each time, or a slideshow.",
-            "A brush button on the Notebooks screen opens the look settings.",
-            "Short animations show what changed, with an Interface motion setting.",
-            "Pop-ups, menus and tooltips match the app's style.",
-            "Copy the Getting started notebook to your own notebooks.",
-            "Report a problem or request a feature from Settings > About.",
-            "Editing long notes, opening them and closing Settings are faster.",
+            "Import PowerPoint (.pptx) and Word (.docx) files, also together with PDFs.",
+            "Scanned PDFs import too: their text is read from the pictures, offline, in "
+            "English and Chinese.",
+            "An import is saved at once and the new note opens. To check it first, turn on "
+            "Review before saving in Settings > Import.",
+            "Crop part of a PDF page into your note, as a picture or as text (Ctrl+Shift+R).",
+            "Link the note and the PDF in Split, so they scroll together (Ctrl+Shift+L), and "
+            "link a row to a PDF page yourself.",
+            "The Workshop: a new screen for studying, below Notebooks on the left edge.",
+            "Flashcards made from your notes (Ctrl+Shift+D), with review dates that adapt to "
+            "you, drills, and Reschedule for a heavy week or an exam.",
+            "Concept maps: lay out rows from your notes on a board and join them up.",
+            "Graph sketcher: draw graphs from equations, with sliders or LaTeX, and put them in "
+            "a note.",
+            "Callouts: a coloured box for a note, definition, tip, important point or warning.",
+            "Search every note at once from the Notebooks screen (Ctrl+Shift+F).",
+            "Bookmark notebooks to keep them first, and tag them to filter the list.",
+            "Notemate: an animated picture that keeps you company, with reactions as you type, "
+            "save or rest.",
+            "Tables: drag a column's width, start a new line in a cell with Shift+Enter, and "
+            "scroll wide tables sideways. Large tables are faster.",
+            "Ctrl+Shift+1 to 4 change a row to a chapter, heading, block or line.",
+            "Leaving a note saves it. Undo and version history are the ways back, so Cancel "
+            "and the Autosave setting are gone.",
+            "Imports start inside a notebook, so there is no setting for where they go.",
+            "The bar above a note has fewer buttons and fits narrow windows, and the edit bar "
+            "stays on one row.",
+            "Two new styles, Citrus and Grimoire, replace Catppuccin and Tokyo Night. A new look "
+            "spreads over the app like ink.",
         ),
         (
-            "With continuous scrolling, a page late in the PDF no longer turns into the last "
-            "page when switching from PDF only to Split or zooming out, so the note no longer "
-            "jumps to its end.",
-            "Right-click menus in text boxes (a table cell, a line, a note's name) no longer "
-            "show black.",
+            "Typing after joining or indenting a row no longer hides the text or draws it over "
+            "the rows below.",
+            "Enter on the last row no longer flashes a second new row.",
+            "Changing the style, Light / Dark or the accent no longer freezes the app for a "
+            "second.",
+            "In Split, the gap between the note and the PDF is no longer too wide.",
+            "Selected text in name and search fields can be read in the light styles.",
+            "Notebook names no longer lose their end while there is room for them.",
+            "The filter button no longer covers the search box in a narrow window.",
+            "An empty notebook no longer shows a dark square in its panel.",
+            "Drop-down lists have an arrow, and menus and name fields have even round corners.",
+            "Dates look the same everywhere, and long reading times show hours.",
+            "The app writes “colour” everywhere, and searching Settings finds either spelling.",
+            "The fold arrows in Settings are easier to click.",
+            "Screen readers can name Home's search box and the import screen's fields.",
         ),
     ),
 )

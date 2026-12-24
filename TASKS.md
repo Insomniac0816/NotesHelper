@@ -39,7 +39,6 @@ Git history.
 - [x] 8.22 Notemate reactions.
 - [x] 8.23 Search all notes.
 - [x] 8.24 Import ends on the new note.
-- [ ] 8.26 Group left-out items by reason.
 - [x] 8.27 Reader header: fewer buttons, fits narrow windows.
 - [x] 8.28 Small UI fixes.
 - [x] 8.29 Save on leaving, no Cancel.
@@ -47,7 +46,7 @@ Git history.
 - [x] 8.31 Citrus and Grimoire styles.
 - [x] 8.32 Import only from inside a notebook.
 - [x] 8.33 Faster style switch with an ink blot.
-- [ ] 8.18 v1.3 Settings, guide and changelog.
+- [x] 8.18 v1.3 Settings, guide and changelog.
 - [ ] 8.19 Release 1.3.0.
 
 ## Later

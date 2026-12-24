@@ -112,6 +112,12 @@ def test_reset_restores_every_setting(tmp_path: Path) -> None:
         store.OUTLINE_DEPTH: store.OutlineDepth.TWO,
         store.BLANK_LENGTH: store.BlankLength.ANSWER,
         store.STUDY_TYPOS: False,
+        store.NEW_CARDS: 5,  # task 8.18
+        store.REVIEWS: 50,
+        store.CARD_RETENTION: 85,
+        store.LONGEST_WAIT: 90,
+        store.GRADE_DATES: False,
+        store.CARD_ORDER: store.CardOrder.MIXED,
         store.DRILLS_COUNT: True,  # task 8.8
         store.DRAG_HANDLES: False,
         store.SELECT_BLOCKS: False,

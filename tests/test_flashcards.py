@@ -5,6 +5,7 @@ from __future__ import annotations
 
 from dataclasses import replace
 from datetime import UTC, date, datetime, timedelta
+from random import Random
 
 import pytest
 
@@ -18,6 +19,7 @@ from notes_helper.core.flashcards import (
     Phase,
     Rules,
     Session,
+    all_due,
     bring_forward,
     count_due,
     drill_cards,
@@ -25,6 +27,7 @@ from notes_helper.core.flashcards import (
     forward_choices,
     forward_text,
     local_day,
+    mixed,
     outcomes,
     postponable,
     postpone,
@@ -183,6 +186,47 @@ def test_counts_with_nothing_due() -> None:
     assert count_due([], NOW).next_day is None
     count = count_due([_card(1, _memory(3)), _card(2, _memory(3)), _card(3, _memory(9))], NOW)
     assert (count.due, count.next_day, count.next_count) == (0, date(2026, 12, 27), 2)
+
+
+def test_reviews_have_a_daily_number_for_each_notebook() -> None:
+    """Task 8.18: the most overdue are kept; the rest wait, and Postpone still sees them."""
+    rules = Rules(reviews_a_day=2)
+    cards = [_card(n, _memory(-n)) for n in (1, 2, 3)]
+    cards += [_card(9, _memory(-1), book=2), _card(10)]
+    assert _ids(due_cards(cards, NOW, rules)) == [3, 2, 9, 10]
+    assert _ids(all_due(cards, NOW, rules)) == [3, 2, 1, 9, 10]
+    assert _ids(due_cards(cards, NOW)) == [3, 2, 1, 9, 10]  # no limit at first
+    assert count_due(cards, NOW, rules).due == 4
+
+
+def test_a_card_graded_today_used_up_a_place_and_still_comes_back() -> None:
+    rules = Rules(reviews_a_day=2)
+    done = review(_memory(-5), GOOD, NOW)
+    missed = review(_memory(-5), MISSED, NOW)
+    new_today = review(None, GOOD, NOW)  # in its short steps: no review of a learnt card
+    waiting = [_card(3, _memory(-3)), _card(4, _memory(-1))]
+    later = NOW + timedelta(minutes=30)
+    assert _ids(due_cards([_card(1, done), *waiting], later, rules)) == [3]
+    assert _ids(due_cards([_card(1, new_today), *waiting], later, rules)) == [3, 4, 1]
+    both = [_card(1, done), _card(2, missed), *waiting]
+    assert _ids(due_cards(both, later, rules)) == [2]
+
+
+def test_cards_over_the_daily_number_are_next_tomorrow() -> None:
+    rules = Rules(reviews_a_day=2)
+    cards = [_card(n, _memory(-n), note=n) for n in (1, 2, 3, 4, 5)]
+    count = count_due(cards, NOW, rules)
+    tomorrow = local_day(NOW) + timedelta(days=1)
+    assert (count.due, count.next_day, count.next_count) == (2, tomorrow, 2)
+    last = count_due(cards, NOW, rules, note_id=1)  # the least overdue: in two days
+    assert (last.due, last.next_day) == (0, tomorrow + timedelta(days=1))
+    assert sum(count_due(cards, NOW, rules, note_id=n).due for n in range(1, 6)) == 2
+
+
+def test_a_mixed_session_has_the_same_cards_in_another_order() -> None:
+    cards = [_card(n) for n in range(20)]
+    shuffled = mixed(cards, Random(1))
+    assert shuffled != cards and sorted(_ids(shuffled)) == _ids(cards)
 
 
 def test_a_drill_has_every_card_with_the_due_ones_first() -> None:

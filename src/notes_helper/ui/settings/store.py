@@ -21,6 +21,7 @@ from typing import Final
 from PySide6.QtCore import QObject, QSettings, Signal
 
 from notes_helper.core.customise import Customisation, Tint
+from notes_helper.core.flashcards import Rules
 from notes_helper.core.notemate_idle import State, max_pictures
 from notes_helper.core.settings_defs import (
     ACCENT,
@@ -31,6 +32,8 @@ from notes_helper.core.settings_defs import (
     BACKUP_KEEP,
     BACKUP_SCHEDULE,
     BLANK_LENGTH,
+    CARD_ORDER,
+    CARD_RETENTION,
     CLEANUP,
     CONFIRM_DELETE,
     CUSTOMISE_SETTINGS,
@@ -44,6 +47,7 @@ from notes_helper.core.settings_defs import (
     ESCAPE_LEAVES_ROWS,
     EXPORT_FIXED_FOLDER,
     EXPORT_FOLDER,
+    GRADE_DATES,
     GUIDE_NOTEBOOK,
     HISTORY_DAYS,
     HISTORY_MOST,
@@ -57,9 +61,14 @@ from notes_helper.core.settings_defs import (
     LINE_SPACING,
     LINK_SCROLL,
     LOCAL_PREFIXES,
+    LONGEST_WAIT,
     MAX_DIM,
+    MAX_RETENTION,
     MAX_TEXT_SIZE,
+    MIN_RETENTION,
     MIN_TEXT_SIZE,
+    NEW_CARD_CHOICES,
+    NEW_CARDS,
     NOTE_FONT,
     NOTEMATE_CLICK_THROUGH,
     NOTEMATE_FILE,
@@ -90,7 +99,9 @@ from notes_helper.core.settings_defs import (
     REMOVE_PAGE_NUMBERS,
     REMOVE_SPEAKER_NOTES,
     REMOVE_WATERMARKS,
+    REVIEW_CHOICES,
     REVIEW_IMPORTS,
+    REVIEWS,
     SELECT_BLOCKS,
     SELECT_BLOCKS_SETTING,
     SHORTCUT_PREFIX,
@@ -107,9 +118,11 @@ from notes_helper.core.settings_defs import (
     THEME,
     TIP_PREFIX,
     TRUE_BLACK,
+    WAIT_CHOICES,
     WALLPAPER,
     WORKSHOP_TOOL,
     BlankLength,
+    CardOrder,
     EnumOf,
     ExportFolder,
     Flag,
@@ -173,6 +186,16 @@ def keep_local_values(path: Path, values: dict[str, object]) -> None:
 def retention(prefs: AppSettings) -> Retention:
     """What version pruning keeps, from the Version history settings."""
     return Retention(prefs.get(HISTORY_DAYS), prefs.get(HISTORY_MOST))
+
+
+def flashcard_rules(prefs: AppSettings) -> Rules:
+    """How flashcards are scheduled, from Settings > Flashcards (task 8.18)."""
+    return Rules(
+        new_a_day=prefs.get(NEW_CARDS),
+        reviews_a_day=prefs.get(REVIEWS),
+        retention=prefs.get(CARD_RETENTION) / 100,
+        longest_days=prefs.get(LONGEST_WAIT),
+    )
 
 
 class AppSettings(QObject):
@@ -425,6 +448,8 @@ __all__ = [
     "BACKUP_KEEP",
     "BACKUP_SCHEDULE",
     "BLANK_LENGTH",
+    "CARD_ORDER",
+    "CARD_RETENTION",
     "CLEANUP",
     "CONFIRM_DELETE",
     "CUSTOMISE_SETTINGS",
@@ -438,6 +463,7 @@ __all__ = [
     "ESCAPE_LEAVES_ROWS",
     "EXPORT_FIXED_FOLDER",
     "EXPORT_FOLDER",
+    "GRADE_DATES",
     "GUIDE_NOTEBOOK",
     "HISTORY_DAYS",
     "HISTORY_MOST",
@@ -451,9 +477,14 @@ __all__ = [
     "LINE_SPACING",
     "LINK_SCROLL",
     "LOCAL_PREFIXES",
+    "LONGEST_WAIT",
     "MAX_DIM",
+    "MAX_RETENTION",
     "MAX_TEXT_SIZE",
+    "MIN_RETENTION",
     "MIN_TEXT_SIZE",
+    "NEW_CARDS",
+    "NEW_CARD_CHOICES",
     "NOTEMATE_CLICK_THROUGH",
     "NOTEMATE_FILE",
     "NOTEMATE_HAPPY",
@@ -484,6 +515,8 @@ __all__ = [
     "REMOVE_PAGE_NUMBERS",
     "REMOVE_SPEAKER_NOTES",
     "REMOVE_WATERMARKS",
+    "REVIEWS",
+    "REVIEW_CHOICES",
     "REVIEW_IMPORTS",
     "SELECT_BLOCKS",
     "SELECT_BLOCKS_SETTING",
@@ -501,10 +534,12 @@ __all__ = [
     "THEME",
     "TIP_PREFIX",
     "TRUE_BLACK",
+    "WAIT_CHOICES",
     "WALLPAPER",
     "WORKSHOP_TOOL",
     "AppSettings",
     "BlankLength",
+    "CardOrder",
     "EnumOf",
     "ExportFolder",
     "Flag",
@@ -528,6 +563,7 @@ __all__ = [
     "Theme",
     "Wallpaper",
     "WallpaperSettings",
+    "flashcard_rules",
     "keep_local_values",
     "local_values",
     "retention",

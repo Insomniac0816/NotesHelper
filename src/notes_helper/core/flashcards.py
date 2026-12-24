@@ -8,7 +8,8 @@ stored apart, by the row's id, and is kept when the row goes.
 - FSRS (the ``fsrs`` library) works out from each grade when a card comes back. Its random
   spread is off, so the date a grade button shows is the date the card gets.
 - A card is due from the start of the day its date falls on, in local time. A card never
-  reviewed is new, and a notebook gets at most ``Rules.new_a_day`` of those a day.
+  reviewed is new, and a notebook gets at most ``Rules.new_a_day`` of those a day. With
+  ``Rules.reviews_a_day`` it also gets at most so many learnt ones; the others wait a day.
 - ``Session`` is one review or drill. It only decides: the caller stores what ``grade`` and
   ``undo`` return.
 - Reschedule (task 8.9) only moves due dates: Postpone puts due cards off, Bring forward makes
@@ -21,10 +22,11 @@ from __future__ import annotations
 
 from collections import deque
 from collections.abc import Collection, Iterable, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import UTC, date, datetime, time, timedelta
 from enum import IntEnum
 from functools import lru_cache
+from random import Random
 from typing import Final
 
 from fsrs import Card, Rating, Scheduler, State
@@ -53,9 +55,10 @@ class Phase(IntEnum):
 
 @dataclass(frozen=True)
 class Rules:
-    """How cards are scheduled. Task 8.18 adds the settings; these are the defaults."""
+    """How cards are scheduled: the settings of Settings > Flashcards (task 8.18)."""
 
     new_a_day: int = 20  # for each notebook
+    reviews_a_day: int = 0  # learnt cards, for each notebook; 0 for no limit
     retention: float = 0.9  # how likely a card is still known when it comes back
     longest_days: int = 365  # the longest wait before a card comes back
 
@@ -220,16 +223,60 @@ def _new_today(
     return chosen, waiting
 
 
+def _known_today(
+    cards: Iterable[CardRow], today: date, rules: Rules
+) -> tuple[list[CardRow], list[CardRow]]:
+    """The learnt cards due today, the most overdue first, and the ones that wait because
+    their notebook has had its number. A card already graded today never waits, so a missed
+    one still comes back; it used up a place, unless it was new today."""
+    room: dict[int, int] = {}
+    due: list[CardRow] = []
+    for card in cards:
+        if card.memory is None:
+            continue
+        if local_day(card.memory.last_review) == today != local_day(card.memory.first_review):
+            room[card.notebook_id] = room.get(card.notebook_id, rules.reviews_a_day) - 1
+        if _is_due(card.memory, today):
+            due.append(card)
+    due.sort(key=_by_date)
+    if not rules.reviews_a_day:
+        return due, []
+    chosen: list[CardRow] = []
+    waiting: list[CardRow] = []
+    for card in due:
+        assert card.memory is not None
+        if local_day(card.memory.last_review) == today:
+            chosen.append(card)
+            continue
+        left = room.get(card.notebook_id, rules.reviews_a_day)
+        room[card.notebook_id] = left - 1
+        (chosen if left > 0 else waiting).append(card)
+    return chosen, waiting
+
+
 def due_cards(
     cards: Sequence[CardRow], now: datetime, rules: Rules = DEFAULT_RULES
 ) -> list[CardRow]:
     """The cards to review now: the most overdue first, then the new ones in the order given
-    (the notes' reading order). Pass every card of the notebooks concerned: the number of
-    new cards a day is counted for the whole notebook."""
+    (the notes' reading order). Pass every card of the notebooks concerned: the numbers of
+    new cards and reviews a day are counted for the whole notebook."""
     today = local_day(now)
-    known = [c for c in cards if c.memory is not None and _is_due(c.memory, today)]
+    known, _ = _known_today(cards, today, rules)
     new, _ = _new_today(cards, today, rules)
-    return sorted(known, key=_by_date) + new
+    return known + new
+
+
+def all_due(cards: Sequence[CardRow], now: datetime, rules: Rules = DEFAULT_RULES) -> list[CardRow]:
+    """``due_cards`` with the ones that wait for the number of reviews a day: what Postpone
+    works on."""
+    return due_cards(cards, now, replace(rules, reviews_a_day=0))
+
+
+def mixed(cards: Iterable[CardRow], rng: Random) -> list[CardRow]:
+    """The cards in a random order, for a session of learnt and new ones mixed."""
+    found = list(cards)
+    rng.shuffle(found)
+    return found
 
 
 def drill_cards(scope: Sequence[CardRow], due: Collection[CardRow]) -> list[CardRow]:
@@ -255,11 +302,7 @@ def count_due(
     if note_id is not None:
         due = [card for card in due if card.note_id == note_id]
     shown = [card for card in cards if note_id is None or card.note_id == note_id]
-    later: dict[date, int] = {}
-    for card in shown:
-        if card.memory is not None and not _is_due(card.memory, today):
-            day = local_day(card.memory.due)
-            later[day] = later.get(day, 0) + 1
+    later = _next_reviews(cards, today, rules, {card.node_id for card in shown})
     if note_id is None:
         waiting = _new_today(cards, today, rules)[1]
         fresh = sum(min(number, rules.new_a_day) for number in waiting.values())
@@ -276,6 +319,32 @@ def count_due(
         next_day=next_day,
         next_count=later[next_day] if next_day is not None else 0,
     )
+
+
+def _next_reviews(
+    cards: Sequence[CardRow], today: date, rules: Rules, shown: Collection[int]
+) -> dict[date, int]:
+    """For each notebook, the next day after today with learnt cards of ``shown`` (node ids)
+    and how many, once today's are done. Cards over the number a day wait for the next."""
+    waiting = _known_today(cards, today, rules)[1]
+    coming = [c for c in cards if c.memory is not None and not _is_due(c.memory, today)]
+    found: dict[date, int] = {}
+    for book in {card.notebook_id for card in cards}:
+        queue = [c for c in waiting if c.notebook_id == book]
+        by_day: dict[date, list[CardRow]] = {}
+        for card in sorted((c for c in coming if c.notebook_id == book), key=_by_date):
+            by_day.setdefault(local_day(_by_date(card)), []).append(card)
+        day = today
+        while queue or by_day:
+            day = day + DAY if queue else min(by_day)
+            queue += by_day.pop(day, [])
+            most = rules.reviews_a_day or len(queue)
+            count = sum(card.node_id in shown for card in queue[:most])
+            queue = queue[most:]
+            if count:
+                found[day] = found.get(day, 0) + count
+                break
+    return found
 
 
 def _fresh_tomorrow(cards: Sequence[CardRow], today: date, rules: Rules, note_id: int) -> int:
@@ -331,13 +400,18 @@ def postponable(
 
 
 def postpone(
-    cards: Sequence[CardRow], number: int, now: datetime, *, among: Sequence[CardRow] | None = None
+    cards: Sequence[CardRow],
+    number: int,
+    now: datetime,
+    rules: Rules = DEFAULT_RULES,
+    *,
+    among: Sequence[CardRow] | None = None,
 ) -> list[Moved]:
     """New dates for the first ``number`` cards of ``postponable``, over the next
     ``POSTPONE_DAYS`` days. The days with the fewest cards are filled first, counting those of
     ``among`` (every card there is; None: ``cards``). The least likely to be known come back
     first."""
-    chosen = postponable(cards, now)[: max(number, 0)]
+    chosen = postponable(cards, now, rules)[: max(number, 0)]
     today = local_day(now)
     load = {today + DAY * n: 0 for n in range(1, POSTPONE_DAYS + 1)}
     for card in cards if among is None else among:
@@ -462,7 +536,7 @@ class Session:
         self._memory = {card.node_id: card.memory for card in cards}
         self._queue = deque(self._cards)
         self._counting = set(self._cards) if counting is None else set(counting)
-        self._rules = rules
+        self.rules = rules  # a change counts from the next grade
         self._first: dict[int, Grade] = {}
         self._undo: list[_Before] = []
 
@@ -504,7 +578,7 @@ class Session:
 
     def outcomes(self, now: datetime) -> dict[Grade, Memory]:
         """What each grade would do to the current card; empty for practice."""
-        return outcomes(self.memory(), now, self._rules) if self.counts() else {}
+        return outcomes(self.memory(), now, self.rules) if self.counts() else {}
 
     def grade(self, grade: Grade, now: datetime) -> Graded:
         """Grade the current card and go on to the next."""
@@ -517,7 +591,7 @@ class Session:
         if first:
             self._first[node_id] = grade
         self._queue.popleft()
-        after = review(before, grade, now, self._rules) if counted else None
+        after = review(before, grade, now, self.rules) if counted else None
         if after is not None:
             self._memory[node_id] = after
         again = after.phase is not Phase.REVIEW if after is not None else grade is Grade.MISSED

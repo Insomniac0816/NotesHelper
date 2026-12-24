@@ -31,7 +31,7 @@ scrolling, 8.6). Two notes open at once; side by side turns off the note/PDF spl
 to 5 are kept free for tabs.
 
 The next two come from the UI review of 2026-12-23 (`docs/maintenance/UI_REVIEW_v1.md`, findings
-7 and 8; the rest are tasks 8.23-8.30 or under Optimisation below). They have no task file yet.
+7 and 8; the rest are tasks 8.23-8.30, or under Medium priority below). They have no task file yet.
 
 **Words broken at ligatures.** In LaTeX PDFs, "fi", "ff" and "ffi" split a word, often over two
 rows ("dif" / "ferent"). It shows on the first screen of fixtures F and G, so it is the first thing
@@ -92,6 +92,11 @@ in this order:
 - Check pen input on real hardware early (Windows pen drivers vary; palm rejection on
   touchscreens needs a device).
 - About the size of task 5.8: split into tasks along the steps above.
+
+**Group left-out items by reason** (`tasks/later/T8.26-group-left-out-items.md`, moved here from 1.3 on
+2026-12-24). On the import review screen, one closed group for each reason with its count and Restore
+all, in place of one flat list (714 rows for fixture B). That screen is off by default since "Review
+before saving" (Settings > Import). When it comes back, follow the steps under High priority.
 
 **Optimisation** (last in Medium priority: do it after everything above). A final pass over
 what is already built, with no new features.

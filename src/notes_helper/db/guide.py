@@ -10,7 +10,7 @@ from __future__ import annotations
 from collections.abc import Sequence
 
 from notes_helper.core.guide import GUIDE_NOTEBOOK_NAME, GuideNode, GuideNote
-from notes_helper.core.model import Notebook
+from notes_helper.core.model import Notebook, Style
 from notes_helper.db.repository import Repository
 
 
@@ -30,6 +30,12 @@ def _add_nodes(
 ) -> None:
     for position, node in enumerate(nodes):
         stored = repo.add_node(
-            note_id, node.type, node.content, parent_id=parent_id, position=position
+            note_id,
+            node.type,
+            node.content,
+            parent_id=parent_id,
+            position=position,
+            style=Style(callout=node.callout),
+            marks=node.marks,
         )
         _add_nodes(repo, note_id, node.children, stored.id)

@@ -95,9 +95,10 @@ def test_the_notebook_covers_every_topic() -> None:
     titles = [n.title for n in guide_notes(_keys, _caps)]
     assert titles == [
         "Welcome",
-        "Import a lecture PDF",
+        "Import a lecture",  # PowerPoint and Word too, task 8.18
         "Review and restore",
         "Write a blank note",
+        "Organise your notebooks",  # task 8.18
         "Read and search",
         "Focus mode and outline",
         EDITING_TITLE,
@@ -107,11 +108,16 @@ def test_the_notebook_covers_every_topic() -> None:
         "Maths and equations",  # task 7.14
         LATEX_TITLE,  # task 7.14
         "Study mode",
+        "Workshop",  # task 8.18, and the three after it
+        "Flashcards",
+        "Concept maps",
+        "Graph sketcher",
         "Original PDF",
         "Version history",
         "Export and backup",
         "Look and feel",  # task 7.14
         "Themes",  # task 7.19
+        "Notemate",  # task 8.18
     ]
     for note in guide_notes(_keys, _caps):
         assert note.nodes, note.title  # never an empty (new) note
@@ -128,7 +134,7 @@ def test_the_editing_chapter_covers_the_editing_guide() -> None:
                 assert f"<{name}>" in text
             if row.mouse:
                 assert f"[{row.mouse}]" in text
-    assert _texts(editing_nodes(_keys, _caps)) == _texts(editing.nodes[1:])
+    assert _texts(editing_nodes(_keys, _caps)) == _texts(editing.nodes[2:])
 
 
 def test_keys_are_filled_in_and_nothing_is_left_as_a_placeholder() -> None:
@@ -137,6 +143,10 @@ def test_keys_are_filled_in_and_nothing_is_left_as_a_placeholder() -> None:
     assert "<edit>" in text and "<help>" in text and "<save>" in text
     assert "[Alt+Up]" in text  # the sidebar's own keys, written for the platform
     assert "{" not in text and "}" not in text
+
+
+def _walk(nodes: tuple[GuideNode, ...]) -> list[GuideNode]:
+    return [n for node in nodes for n in (node, *_walk(node.children))]
 
 
 def _forest_texts(forest: list[TreeNode]) -> list[str]:
@@ -158,6 +168,16 @@ def test_the_notebook_is_stored_as_real_nodes() -> None:
         nodes = [repo.get_node(i) for i in _ids(forest)]
         assert len(nodes) == count_nodes(guide.nodes)
         assert all(n is not None and n.source_page is None for n in nodes)
+    boxes = [
+        (tn.node.type, tn.node.style.callout, tn.node.content)
+        for note in stored
+        for root in repo.load_tree(note.id)
+        for tn in root.walk()
+        if tn.node.style.callout is not None
+    ]
+    assert [(t, c) for _, c, t in boxes] == [
+        (n.content, n.callout) for note in notes for n in _walk(note.nodes) if n.callout
+    ]
     first = repo.load_tree(stored[1].id)[0]
     assert first.node.type is NodeType.HEADING and first.children
     assert all(c.node.type is NodeType.LINE for c in first.children)
@@ -194,5 +214,5 @@ def test_the_guide_warns_that_imports_need_checking() -> None:
     welcome = text("Welcome")
     assert "not perfect" in welcome and "adjust and edit" in welcome
     assert "pdf_mode" in welcome  # the keys to show the PDF beside the note
-    imported = text("Import a lecture PDF")
+    imported = text("Import a lecture")
     assert "not always accurate" in imported and "manual adjustment and editing" in imported

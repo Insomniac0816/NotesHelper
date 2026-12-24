@@ -16,6 +16,7 @@ from typing import Any, Final
 from notes_helper.core import notemate
 from notes_helper.core.customise import DEFAULT_OPACITY as DEFAULT_TINT
 from notes_helper.core.customise import MAX_OPACITY, MIN_OPACITY, Slot, is_colour
+from notes_helper.core.flashcards import DEFAULT_RULES
 from notes_helper.core.notemate_idle import State
 from notes_helper.core.theme_styles import AccentName, StyleName, is_style_name
 from notes_helper.core.versions import MOST_CHOICES, RECENT_DAY_CHOICES, RECENT_DAYS
@@ -108,6 +109,11 @@ class OutlineDepth(StrEnum):  # task 6.15: how deep the sidebar outline (6.3) go
 class BlankLength(StrEnum):  # task 6.15: covered blanks in study mode (6.17)
     FIXED = "fixed"
     ANSWER = "answer"
+
+
+class CardOrder(StrEnum):  # task 8.18: the order of a flashcard session
+    OVERDUE = "overdue"  # the most overdue first, then the new ones
+    MIXED = "mixed"
 
 
 class Schedule(StrEnum):
@@ -338,6 +344,27 @@ REMOVE_SPEAKER_NOTES: Final = Setting("import/remove_speaker_notes", True, _bool
 REVIEW_IMPORTS: Final = Setting("import/review_before_saving", False, _bool)
 # Flashcards (task 8.8): a drilled card that is not due gets a new date too
 DRILLS_COUNT: Final = Setting("flashcards/drills_count", False, _bool)
+# Task 8.18: how they are scheduled (``core.flashcards.Rules``). The two numbers a day are
+# for each notebook; 0 reviews is no limit. Retention is in percent, the wait in days.
+NEW_CARD_CHOICES: Final = (5, 10, 15, 20, 30, 50, 100)
+REVIEW_CHOICES: Final = (20, 50, 100, 200)
+WAIT_CHOICES: Final = (30, 90, 180, 365, 730, 1825)
+MIN_RETENTION: Final = 80
+MAX_RETENTION: Final = 95
+NEW_CARDS: Final = Setting("flashcards/new_a_day", DEFAULT_RULES.new_a_day, IntOf(NEW_CARD_CHOICES))
+REVIEWS: Final = Setting(
+    "flashcards/reviews_a_day", DEFAULT_RULES.reviews_a_day, IntOf((0, *REVIEW_CHOICES))
+)
+CARD_RETENTION: Final = Setting(
+    "flashcards/retention",
+    round(DEFAULT_RULES.retention * 100),
+    IntIn(MIN_RETENTION, MAX_RETENTION),
+)
+LONGEST_WAIT: Final = Setting(
+    "flashcards/longest_wait", DEFAULT_RULES.longest_days, IntOf(WAIT_CHOICES)
+)
+GRADE_DATES: Final = Setting("flashcards/grade_dates", True, _bool)
+CARD_ORDER: Final = Setting("flashcards/order", CardOrder.OVERDUE, EnumOf(CardOrder))
 # Storage
 # Version history (6.1): days every version is kept, and a cap per note (0: no limit).
 HISTORY_DAYS: Final = Setting("history/recent_days", RECENT_DAYS, IntOf(RECENT_DAY_CHOICES))
@@ -500,6 +527,12 @@ ALL_SETTINGS: Final[tuple[Setting[Any], ...]] = (
     OUTLINE_DEPTH,
     BLANK_LENGTH,
     STUDY_TYPOS,
+    NEW_CARDS,
+    REVIEWS,
+    CARD_RETENTION,
+    LONGEST_WAIT,
+    GRADE_DATES,
+    CARD_ORDER,
     DRILLS_COUNT,
     DRAG_HANDLES,
     SELECT_BLOCKS,
