@@ -112,6 +112,21 @@ INSERT_KEYS: Final[dict[NodeType, str]] = {
     NodeType.LINE: "Ctrl+Alt+4",
     NodeType.IMAGE: "Ctrl+Alt+5",
 }
+# Quick type switch (task 8.3): the insert keys' digits with Shift in place of Alt. No key
+# for a picture: a text row cannot become one. On macOS, Cmd+Shift+3 and 4 take
+# screenshots, so all four use Control there ("Meta" in Qt's portable form).
+TYPE_KEYS: Final[dict[NodeType, str]] = {
+    NodeType.CHAPTER: "Ctrl+Shift+1",
+    NodeType.HEADING: "Ctrl+Shift+2",
+    NodeType.BLOCK: "Ctrl+Shift+3",
+    NodeType.LINE: "Ctrl+Shift+4",
+}
+MAC_TYPE_KEYS: Final[dict[NodeType, str]] = {
+    NodeType.CHAPTER: "Meta+Shift+1",
+    NodeType.HEADING: "Meta+Shift+2",
+    NodeType.BLOCK: "Meta+Shift+3",
+    NodeType.LINE: "Meta+Shift+4",
+}
 # Types whose text is not plain formatted text: no bold, highlight or type change. An
 # equation (task 7.24) takes a highlight all the same, over the whole equation.
 _NO_FORMAT: Final = frozenset({NodeType.IMAGE, NodeType.TABLE, NodeType.EQUATION})

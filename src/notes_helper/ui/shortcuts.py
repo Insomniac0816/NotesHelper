@@ -46,6 +46,10 @@ by word), Outline (Ctrl+Shift+O, 6.3), Highlight (Ctrl+Shift+H, 6.16) and
 the quick insert keys (Ctrl+Alt+1 to 5, 6.6), so each is on the Shortcuts card and can be
 recorded. ``default_clashes()`` checks that no two actions share a key.
 
+Task 8.3 added the quick type switch (Ctrl+Shift+1 to 4; Control+Shift on macOS, where
+Cmd+Shift+3 and 4 take screenshots). ``event_keys()`` reads a digit key pressed with Shift
+as its digit, not as the "!" or "@" it types, so a recorded key and the table agree.
+
 Keys are written in Qt's portable form: "Ctrl" means Cmd on macOS. ``key_caps()`` gives the
 caps to show, with the platform's own names (Ctrl on Windows, ⌘ on macOS).
 
@@ -72,7 +76,7 @@ from PySide6.QtGui import QKeyEvent, QKeySequence, QShortcut
 from PySide6.QtWidgets import QApplication, QWidget
 
 from notes_helper.core.model import NodeType
-from notes_helper.core.toolbar import INSERT_KEYS
+from notes_helper.core.toolbar import INSERT_KEYS, MAC_TYPE_KEYS, TYPE_KEYS
 
 
 class Group(StrEnum):
@@ -536,6 +540,18 @@ SHORTCUTS: Final[tuple[Shortcut, ...]] = (
             )
         )
     ),
+    *(
+        Shortcut(
+            f"type_{node_type.value}",
+            Group.EDITING,
+            f"Change to {node_type.value}",
+            f"Make the selected rows {node_type.value}s. Pictures, tables and equations stay "
+            "as they are.",
+            (keys_,),
+            mac_keys=(MAC_TYPE_KEYS[node_type],),
+        )
+        for node_type, keys_ in TYPE_KEYS.items()
+    ),
     Shortcut(
         "insert_table",
         Group.EDITING,
@@ -603,6 +619,11 @@ _MODIFIER_KEYS: Final = {
     Qt.Key.Key_AltGr,
     Qt.Key.Key_CapsLock,
 }
+# The digit keys 0 to 9 as the platform numbers them, on every layout.
+_WINDOWS_DIGITS: Final = {0x30 + n: n for n in range(10)}
+_MAC_DIGITS: Final = {
+    code: n for n, code in enumerate((0x1D, 0x12, 0x13, 0x14, 0x15, 0x17, 0x16, 0x1A, 0x1C, 0x19))
+}
 
 
 def can_record(name: str) -> bool:
@@ -640,12 +661,25 @@ def sequences(name: str) -> list[QKeySequence]:
     return found
 
 
+def _shifted_digit(event: QKeyEvent) -> Qt.Key | None:
+    """The digit key of a shortcut pressed with Shift, which is otherwise reported as the
+    character it types: "!" for Shift+1, or another one on another layout."""
+    held = event.modifiers()
+    if not held & Qt.KeyboardModifier.ShiftModifier or not any(
+        held & m for m in _COMMAND_MODIFIERS
+    ):
+        return None
+    digit = (_MAC_DIGITS if is_mac() else _WINDOWS_DIGITS).get(event.nativeVirtualKey())
+    return None if digit is None else Qt.Key(Qt.Key.Key_0 + digit)
+
+
 def event_keys(event: QKeyEvent) -> str:
     """The keys of a key press in portable form ("Ctrl+Shift+S"), or "" for a press of a
     modifier on its own."""
     key = Qt.Key(event.key())
     if key in _MODIFIER_KEYS or key == Qt.Key.Key_unknown:
         return ""
+    key = _shifted_digit(event) or key
     mods = event.modifiers() & ~Qt.KeyboardModifier.KeypadModifier
     return QKeySequence(QKeyCombination(mods, key)).toString(PORTABLE)
 
@@ -778,6 +812,11 @@ def bind(
 def insert_name(node_type: NodeType) -> str:
     """The shortcut that inserts a ``node_type`` row (task 6.6)."""
     return f"insert_{node_type.value}"
+
+
+def type_name(node_type: NodeType) -> str:
+    """The shortcut that changes the selected rows to ``node_type`` (task 8.3)."""
+    return f"type_{node_type.value}"
 
 
 def default_clashes() -> list[tuple[str, str, str]]:

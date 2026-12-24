@@ -49,7 +49,7 @@ from notes_helper.ui import motion
 from notes_helper.ui.callouts import CalloutMenu
 from notes_helper.ui.editor.tool_row import ToolRow
 from notes_helper.ui.help.tips import TipBanner
-from notes_helper.ui.shortcuts import insert_name, set_tip, tip_keys
+from notes_helper.ui.shortcuts import insert_name, set_tip, tip_keys, type_name
 from notes_helper.ui.theme import current_tokens
 from notes_helper.ui.themed import set_icon
 
@@ -285,6 +285,7 @@ class EditToolbar(QFrame):
         type_menu.addSeparator()
         self.pill_action = type_menu.addAction("Toggle pill", self.pill_toggled.emit)
         self.pill_action.setObjectName("togglePill")
+        type_menu.aboutToShow.connect(lambda: self._show_type_keys(type_menu))
         self.type_button.setMenu(type_menu)
         type_menu.aboutToHide.connect(self.focus_return)
 
@@ -545,6 +546,11 @@ class EditToolbar(QFrame):
         self.more_hide_action = menu.addAction(choices.HIDE_LABEL, self.hidden_toggled.emit)
         menu.aboutToShow.connect(self.show_hidden_state)
         return menu
+
+    def _show_type_keys(self, menu: QMenu) -> None:
+        """Each type's keys beside it in the menu, as recorded now (task 8.3)."""
+        for (node_type, label), action in zip(choices.BLOCK_TYPES, menu.actions(), strict=False):
+            action.setText(f"{label}\t{tip_keys(type_name(node_type))}")
 
     def _show_insert_keys(self, menu: QMenu) -> None:
         for (node_type, label), action in zip(choices.INSERT_TYPES, menu.actions(), strict=False):

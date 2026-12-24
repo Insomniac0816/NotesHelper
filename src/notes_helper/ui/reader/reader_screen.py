@@ -282,7 +282,15 @@ from notes_helper.ui.settings.store import (
     OpenAt,
     ReaderWidth,
 )
-from notes_helper.ui.shortcuts import bind, insert_name, keys, set_tip, shortcut, tip_keys
+from notes_helper.ui.shortcuts import (
+    bind,
+    insert_name,
+    keys,
+    set_tip,
+    shortcut,
+    tip_keys,
+    type_name,
+)
 from notes_helper.ui.text_formats import load_maths_fonts, math_font_file
 from notes_helper.ui.themed import search_field_icons, set_icon, theme_signal
 
@@ -1068,14 +1076,24 @@ class ReaderScreen(QWidget):
             bind(self, "highlight", self._highlight_key),
         ]
         # Quick insert (task 6.6): Ctrl/Cmd+Alt and a digit, like Insert's items.
-        insert_guard = self._key_guard("insert_table")
+        row_guard = self._key_guard("insert_table")
         for node_type in toolbar_choices.INSERT_KEYS:
             self._shortcuts.append(
                 bind(
                     self,
                     insert_name(node_type),
                     partial(self.insert_node, node_type),
-                    guard=insert_guard,
+                    guard=row_guard,
+                )
+            )
+        # Quick type switch (task 8.3): Ctrl/Cmd+Shift and a digit, like the type chooser.
+        for node_type in toolbar_choices.TYPE_KEYS:
+            self._shortcuts.append(
+                bind(
+                    self,
+                    type_name(node_type),
+                    partial(self.change_type, node_type),
+                    guard=row_guard,
                 )
             )
         self._set_enabled(False)
@@ -1155,7 +1173,7 @@ class ReaderScreen(QWidget):
         bar.undo_clicked.connect(self.undo)
         bar.redo_clicked.connect(self.redo)
         bar.focus_return.connect(self._return_focus_to_note)
-        bar.type_chosen.connect(lambda t: self._on_selection(lambda e, ids: e.set_type(ids, t)))
+        bar.type_chosen.connect(self.change_type)
         bar.pill_toggled.connect(self.toggle_pill)
         bar.callout_chosen.connect(lambda p: self.set_callout(self.selected_ids(), p))
         bar.callout_state = lambda: self.callout_state(self.selected_ids())
@@ -2157,6 +2175,11 @@ class ReaderScreen(QWidget):
         if editor is None or not ids or popup_open(self):
             return False
         return action(editor, ids)
+
+    def change_type(self, node_type: NodeType) -> bool:
+        """Make the selected text rows ``node_type``, as one undo step (edit mode only).
+        False if that changes nothing."""
+        return self._on_selection(lambda editor, ids: editor.set_type(ids, node_type))
 
     @Slot()
     def _return_focus_to_note(self) -> None:

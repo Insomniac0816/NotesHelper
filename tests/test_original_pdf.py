@@ -387,6 +387,7 @@ def test_editing_in_split_works_and_keys_in_the_pane_never_change_the_note(
         (Qt.Key.Key_Y, CTRL),
         (Qt.Key.Key_V, CTRL),
         (Qt.Key.Key_Up, CTRL | SHIFT),
+        (Qt.Key.Key_2, CTRL | SHIFT),  # the type switch (task 8.3)
         (Qt.Key.Key_Delete, NONE),
         (Qt.Key.Key_Backspace, NONE),
         (Qt.Key.Key_A, NONE),
