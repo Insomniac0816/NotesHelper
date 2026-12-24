@@ -113,8 +113,10 @@ Getting started**. Try anything in it; it starts again clean each time you open 
 
 1. **Make a notebook.** A notebook is a subject, such as Physics. On the Notebooks screen,
    choose **+ New Notebook** (Ctrl+N; ⌘N on a Mac) and give it a name.
-2. **Import a PDF.** Drop a lecture PDF anywhere on the window, or open the notebook and choose
-   **+ > Import PDF…**. Pick the notebook and choose **Import**. Drop or pick several PDFs to
+2. **Import a PDF.** Open the notebook and drop a lecture PDF on the box there, or choose a
+   file: the import starts at once. In a notebook that has notes, drop the PDF anywhere on it,
+   or choose **+ > Import PDF…** and pick the file, then choose **Import**. The new note goes
+   into the open notebook. Drop or pick several PDFs to
    import them at once: each becomes its own note. A big PDF takes a moment;
    you can cancel at any time. From version 1.3, a scanned PDF
    (pictures of pages, with no text you can select) imports too. It takes longer, as its text is

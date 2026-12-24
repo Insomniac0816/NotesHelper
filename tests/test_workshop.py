@@ -546,16 +546,3 @@ def test_the_guide_made_again_still_leads_somewhere(window: MainWindow) -> None:
         _click(shop.back_button)
         assert window.current_page() is window.reader
     assert _focused() is not None
-
-
-def test_back_from_import_returns_to_the_workshop(qtbot: QtBot, window: MainWindow) -> None:
-    reader, book_id, line = _editing(window, qtbot)
-    _press_workshop(window)
-    window.show_import()  # as a PDF dropped on the window does
-    screen = window.import_screen
-    assert screen is not None and _rail(window).current() == NOTEBOOKS
-    _click(screen.back_button)
-    shop = _workshop(window)
-    assert shop.notebook_id == book_id
-    _click(shop.back_button)
-    _saved_line(window, reader, line)

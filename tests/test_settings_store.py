@@ -40,7 +40,6 @@ def test_defaults_match_the_mockup() -> None:
     for place in Place:
         wallpaper = prefs.wallpaper(place)
         assert wallpaper.file is None and (wallpaper.opacity, wallpaper.dim) == (60, 20)
-    assert prefs.default_notebook() is None  # ask each time
     assert prefs.removed_kept() == frozenset()
 
 
@@ -122,7 +121,6 @@ def test_reset_restores_every_setting(tmp_path: Path) -> None:
         store.REMOVE_PAGE_NUMBERS: False,
         store.REMOVE_CONTENTS: False,
         store.REVIEW_IMPORTS: True,
-        store.DEFAULT_NOTEBOOK: 7,
         store.HISTORY_DAYS: 30,
         store.HISTORY_MOST: 50,
         store.EXPORT_FOLDER: ExportFolder.FIXED,

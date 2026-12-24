@@ -18,8 +18,9 @@ Each edge case on the list was checked against the code. Task 5.10 fixed the rea
   even in its pictures gets a message (`importer/items.py`). Vertical text is not supported.
 - **Bad or missing values in settings.ini**: each key is read on its own
   (`ui/settings/store.py` `_bool`, `_int_in`), so a bad value falls back to that key's default.
-- **Getting started sandbox**: hidden from the Notebooks screen, the import list and the
-  default notebook setting, and reset at every start and every time it is opened (`ui/help/guide_notebook.py`).
+- **Getting started sandbox**: hidden from the Notebooks screen and the import list, and reset at
+  every start and every time it is opened (`ui/help/guide_notebook.py`). It is the only place an
+  import still asks for a notebook, as nothing is imported into it.
 - **Memory for large PDFs**: `ui/page_view.py` `PageImages` keeps at most `CACHED_PAGES`
   rendered pages, removing the oldest first.
 - **Files of deleted notes and notebooks**: `db/files.py` `delete_note` and

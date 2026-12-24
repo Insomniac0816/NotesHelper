@@ -35,7 +35,6 @@ from notes_helper.core.settings_defs import (
     CONFIRM_DELETE,
     CUSTOMISE_SETTINGS,
     DEFAULT_DIM,
-    DEFAULT_NOTEBOOK,
     DEFAULT_OPACITY,
     DEFAULT_TEXT_SIZE,
     DRAG_HANDLES,
@@ -413,11 +412,6 @@ class AppSettings(QObject):
                 return Path(fixed)
         return last
 
-    def default_notebook(self) -> int | None:
-        """The notebook imports go into unless another is picked; None: ask each time."""
-        value = self.get(DEFAULT_NOTEBOOK)
-        return value or None
-
 
 __all__ = [
     "ACCENT",
@@ -432,7 +426,6 @@ __all__ = [
     "CONFIRM_DELETE",
     "CUSTOMISE_SETTINGS",
     "DEFAULT_DIM",
-    "DEFAULT_NOTEBOOK",
     "DEFAULT_OPACITY",
     "DEFAULT_TEXT_SIZE",
     "DRAG_HANDLES",

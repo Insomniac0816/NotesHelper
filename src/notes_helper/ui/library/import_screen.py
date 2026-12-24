@@ -1,4 +1,8 @@
-"""Import screen: choose or drop PDFs, choose the notebook, watch the PDFs being read.
+"""Import screen: choose or drop PDFs for a notebook, and watch them being read.
+
+An import starts inside a notebook (task 8.32), so the screen only names it
+(``import_into``). Getting started is the exception, as nothing is imported into it: from
+there ``ask_notebook`` shows a list to pick a real notebook from, or to name a new one.
 
 With "Review before saving" on, reading ends in a draft for the review screen
 (``drafted``), which saves it. With it off (the default), each PDF is read and saved in one
@@ -13,8 +17,7 @@ saved. Cancel while reading stops the batch and keeps nothing. With no review ea
 saved as soon as it is read, so Cancel keeps the notes already saved, and the summary says so.
 
 With ``AppSettings`` (task 5.2) the import follows the cleanup toggles (an item type that is
-off stays in the note, still listed for review) and ``choose_default_notebook()`` picks the
-default notebook for imports, or leaves the notebook unchosen ("Ask each time")."""
+off stays in the note, still listed for review)."""
 
 from __future__ import annotations
 
@@ -50,6 +53,7 @@ from notes_helper.ui.library.import_worker import (
     import_task,
     read_task,
 )
+from notes_helper.ui.library.notebook_card import ElidedLabel
 from notes_helper.ui.settings.store import REVIEW_IMPORTS, AppSettings
 from notes_helper.ui.themed import set_icon
 
@@ -248,6 +252,7 @@ class ImportScreen(QWidget):
         self.save_fn: SaveFunction = save_draft  # for imports with no review
         self._review_first = True  # the running import's drafts are reviewed
         self._outcome: ImportOutcome | None = None  # saved with no review, not told yet
+        self._target: int | None = None  # the notebook to import into; None: ask for one
         self._pdfs: list[Path] = []  # the PDFs chosen, in natural order
         self._not_pdfs: list[Path] = []  # other files chosen with them, listed as failed
         # The running batch (task 7.11)
@@ -298,6 +303,9 @@ class ImportScreen(QWidget):
         zone.addWidget(self.file_label)
 
         notebook_label = QLabel("Notebook")
+        self.target_label = ElidedLabel()
+        self.target_label.setObjectName("importNotebook")
+        self.target_label.setTextFormat(Qt.TextFormat.PlainText)
         self.notebook_combo = Dropdown()
         self.notebook_combo.setAccessibleName("Notebook")
         self.notebook_combo.setMinimumWidth(240)
@@ -310,6 +318,7 @@ class ImportScreen(QWidget):
         self.notebook_name.returnPressed.connect(self.start_import)
         notebook_row = QHBoxLayout()
         notebook_row.addWidget(notebook_label)
+        notebook_row.addWidget(self.target_label, 1)
         notebook_row.addWidget(self.notebook_combo)
         notebook_row.addWidget(self.notebook_name, 1)
 
@@ -433,10 +442,27 @@ class ImportScreen(QWidget):
     def set_back_visible(self, visible: bool) -> None:
         self.back_button.setVisible(visible)
 
-    def select_notebook(self, notebook_id: int) -> None:
-        """Choose ``notebook_id`` as the notebook to import into (not during an import)."""
+    @property
+    def target_notebook(self) -> int | None:
+        """The notebook imports go into, or None while the student picks one."""
+        return self._target
+
+    def import_into(self, notebook_id: int) -> None:
+        """Import into ``notebook_id``, and name it (not during an import)."""
         if not self._busy():
-            self.refresh_notebooks(select_id=notebook_id)
+            self._target = notebook_id
+            self.refresh_notebooks()
+
+    def ask_notebook(self) -> None:
+        """Show the list to pick a notebook from, with none picked yet, or a new one's name
+        if there are no notebooks (not during an import)."""
+        if self._busy():
+            return
+        self._target = None
+        self.refresh_notebooks()
+        if self.notebook_combo.count() > 1:
+            self.notebook_combo.setCurrentIndex(-1)
+            self._update_controls()
 
     def show_saved(self, outcome: ImportOutcome) -> None:
         """The reviewed note was saved: say so, and get ready for the next file. In a
@@ -471,19 +497,12 @@ class ImportScreen(QWidget):
         self.refresh_notebooks()
         self._set_status(NOT_SAVED_MESSAGE, error=False)
 
-    def choose_default_notebook(self) -> None:
-        """Choose the default notebook for imports (a setting), or none, so the student
-        picks one ("Ask each time"). Not during an import."""
-        if self._busy() or self._prefs is None:
-            return
-        default = self._prefs.default_notebook()
-        self.refresh_notebooks(select_id=default)
-        if default is None or self._selected_notebook_id() != default:
-            self.notebook_combo.setCurrentIndex(-1)
-            self._update_controls()
-
     def refresh_notebooks(self, select_id: int | None = None) -> None:
-        """Reload the notebook list; keep the selection, or select ``select_id``."""
+        """Reload the notebooks' names; in the list, keep the selection, or select
+        ``select_id``."""
+        target = self._repo.get_notebook(self._target) if self._target is not None else None
+        if target is not None:  # deleted meanwhile: its last name stays, and the save says so
+            self.target_label.set_full_text(target.name)
         unchosen = select_id is None and self.notebook_combo.currentIndex() < 0
         unchosen = unchosen and self.notebook_combo.count() > 0
         current = select_id if select_id is not None else self._selected_notebook_id()
@@ -540,9 +559,12 @@ class ImportScreen(QWidget):
         if self._busy() or not self._pdfs or notebook is None:
             return
         self._notebook = notebook
-        self._notebook_label = (
-            notebook if isinstance(notebook, str) else self.notebook_combo.currentText()
-        )
+        if isinstance(notebook, str):
+            self._notebook_label = notebook
+        elif self._target is not None:
+            self._notebook_label = self.target_label.full_text()
+        else:
+            self._notebook_label = self.notebook_combo.currentText()
         # Read once: a change of the setting takes effect at the next import.
         self._review_first = self._prefs is None or self._prefs.get(REVIEW_IMPORTS)
         self._batch = len(self._pdfs) > 1
@@ -741,6 +763,8 @@ class ImportScreen(QWidget):
     def _chosen_notebook(self) -> int | str | None:
         """The notebook's id, the new notebook's name, or None if none is chosen or no
         name is given."""
+        if self._target is not None:
+            return self._target
         if self.notebook_combo.currentIndex() < 0:
             return None
         selected = self._selected_notebook_id()
@@ -766,9 +790,12 @@ class ImportScreen(QWidget):
     @Slot()
     def _update_controls(self) -> None:
         busy = self._busy()
+        asking = self._target is None
         chosen = self.notebook_combo.currentIndex() >= 0
         new = chosen and self._selected_notebook_id() is None
-        self.notebook_name.setVisible(new)
+        self.target_label.setVisible(not asking)
+        self.notebook_combo.setVisible(asking)
+        self.notebook_name.setVisible(asking and new)
         for widget in (
             self.choose_button,
             self.notebook_combo,

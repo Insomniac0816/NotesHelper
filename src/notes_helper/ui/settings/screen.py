@@ -119,7 +119,6 @@ from notes_helper.db.repository import Repository
 from notes_helper.db.themes import ThemeStore, export_to, theme_choices
 from notes_helper.ui import shortcuts
 from notes_helper.ui.dropdown import Dropdown
-from notes_helper.ui.help.guide_notebook import guide_id
 from notes_helper.ui.help.menu import SHOW_TIPS_TEXT
 from notes_helper.ui.help.tips import ALL_TIPS_ON_TEXT, tips_again_text
 from notes_helper.ui.note_font import PREVIEW_TEXT, installed_families, resolve_family
@@ -220,7 +219,6 @@ DATA_FOLDER_TEXT: Final = (
     "deleting them can break notes; your original PDFs are never touched. The folder "
     "can't be moved: a database in a cloud-synced folder can be corrupted."
 )
-ASK_EACH_TIME: Final = "Ask each time"
 WATERMARK_TEXT: Final = "Marks and credit lines repeated on every page."
 HEADERS_TEXT: Final = "Lines repeated at the top or bottom of each page."
 PAGE_NUMBERS_TEXT: Final = "The number printed on each page."
@@ -1973,40 +1971,6 @@ class SettingsScreen(QWidget):
         review = self._section(layout, "Review")
         title = "Review before saving"
         self._row(review, "eye", title, REVIEW_TEXT, self._toggle(store.REVIEW_IMPORTS, title))
-        destination = self._section(layout, "Destination")
-        self.notebook_combo = Dropdown()
-        self.notebook_combo.setObjectName("settingCombo")
-        self.notebook_combo.setAccessibleName("Default notebook for imports")
-        self.notebook_combo.setMinimumWidth(200)
-        self.notebook_combo.activated.connect(self._on_default_notebook)
-        self.controls[store.DEFAULT_NOTEBOOK.key] = self.notebook_combo
-        self._refreshers.append(self._fill_notebooks)
-        self._row(
-            destination,
-            "notebook",
-            "Default notebook",
-            "Where imported PDFs go, unless you pick another.",
-            self.notebook_combo,
-        )
-
-    def _fill_notebooks(self) -> None:
-        combo = self.notebook_combo
-        combo.blockSignals(True)
-        combo.clear()
-        combo.addItem(ASK_EACH_TIME, 0)
-        repo = self._repo
-        hidden = guide_id(repo, self._prefs) if repo is not None else None
-        for notebook in repo.list_notebooks() if repo is not None else []:
-            if notebook.id != hidden:  # not the Getting started sandbox
-                combo.addItem(notebook.name, notebook.id)
-        index = combo.findData(self._prefs.get(store.DEFAULT_NOTEBOOK))
-        combo.setCurrentIndex(max(index, 0))  # a deleted notebook: ask each time
-        combo.blockSignals(False)
-
-    @Slot(int)
-    def _on_default_notebook(self, index: int) -> None:
-        data = self.notebook_combo.itemData(index)
-        self._prefs.set(store.DEFAULT_NOTEBOOK, data if isinstance(data, int) else 0)
 
     def _build_storage(self, layout: QVBoxLayout) -> None:
         data = self._section(layout, "Data folder")

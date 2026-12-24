@@ -1,5 +1,6 @@
 """An import ends on the new note (task 8.24): saving the review of one PDF opens its note,
-wherever the import started, and several PDFs end on a summary with "Open notebook"."""
+and several PDFs end on a summary with "Open notebook". Where an import can start is in
+test_import_in_notebook.py."""
 
 from __future__ import annotations
 
@@ -32,7 +33,7 @@ from notes_helper.ui.library.review_screen import SAVE_CANCELLED_MESSAGE, Review
 from notes_helper.ui.main_window import MainWindow
 from notes_helper.ui.reader.reader_screen import ReaderScreen
 from notes_helper.ui.settings.store import REVIEW_IMPORTS, AppSettings
-from notes_helper.ui.side_rail import NOTEBOOKS, WORKSHOP
+from notes_helper.ui.side_rail import NOTEBOOKS
 from pdf_builder import PageSpec, build_pdf
 
 WAIT_MS = 30_000
@@ -126,6 +127,14 @@ def into_new_notebook(app: App) -> None:
     app.screen.notebook_name.setText("Computer")
 
 
+def drop_on_new_notebook(app: App, pdf: Path) -> int:
+    """A notebook with nothing in it yet, open, and the PDF dropped on it. Its id."""
+    book = app.repo.create_notebook("Computer")
+    app.window.open_notebook(book.id)
+    drop(app, pdf)
+    return book.id
+
+
 def import_one(qtbot: QtBot, app: App) -> None:
     """Import the PDF chosen, and save its review as it is."""
     click(app.screen.import_button)
@@ -162,15 +171,6 @@ def assert_on_new_note(app: App, notebook_id: int, title: str = LECTURE_TITLE) -
 # One PDF, from each starting place
 
 
-def test_from_home_into_a_new_notebook(qtbot: QtBot, app: App, pdf: Path) -> None:
-    drop(app, pdf)  # on the Notebooks screen
-    into_new_notebook(app)
-    import_one(qtbot, app)
-    (book,) = app.repo.list_notebooks()
-    assert book.name == "Computer"
-    assert_on_new_note(app, book.id)
-
-
 def test_from_a_notebook_with_the_file_picked(
     qtbot: QtBot, app: App, pdf: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -202,20 +202,6 @@ def test_from_an_empty_notebooks_drop_zone(qtbot: QtBot, app: App, pdf: Path) ->
     assert_on_new_note(app, book.id)
 
 
-def test_from_the_workshop(qtbot: QtBot, app: App, pdf: Path) -> None:
-    book = app.repo.create_notebook("Computer")
-    other_note(app, book.id)
-    app.window.open_notebook(book.id)
-    rail = app.window.side_rail
-    assert rail is not None
-    click(rail.button(WORKSHOP))
-    assert app.window.current_page() is app.window.workshop
-    drop(app, pdf)
-    app.screen.select_notebook(book.id)
-    import_one(qtbot, app)
-    assert_on_new_note(app, book.id)
-
-
 def test_from_getting_started_into_a_real_notebook(qtbot: QtBot, app: App, pdf: Path) -> None:
     app.window.open_getting_started()
     guide = guide_id(app.repo, app.window.prefs)
@@ -231,30 +217,27 @@ def test_from_getting_started_into_a_real_notebook(qtbot: QtBot, app: App, pdf: 
 
 
 def test_ctrl_s_opens_the_note_too(qtbot: QtBot, app: App, pdf: Path) -> None:
-    drop(app, pdf)
-    into_new_notebook(app)
+    book = drop_on_new_notebook(app, pdf)
     click(app.screen.import_button)
     review = next_review(qtbot, app)
     with qtbot.waitSignal(app.screen.imported, timeout=WAIT_MS):
         QTest.keyClick(review.save_button, Qt.Key.Key_S, Qt.KeyboardModifier.ControlModifier)
-    assert_on_new_note(app, app.repo.list_notebooks()[0].id)
+    assert_on_new_note(app, book)
 
 
 def test_the_next_import_starts_with_nothing_old_on_it(qtbot: QtBot, app: App, pdf: Path) -> None:
-    drop(app, pdf)
-    into_new_notebook(app)
+    book = drop_on_new_notebook(app, pdf)
     import_one(qtbot, app)
     app.reader.import_action.trigger()
     assert app.window.current_page() is app.screen
     assert app.screen.status_label.text() == ""
     assert app.screen.file_label.text() == "No file chosen"
     click(app.screen.back_button)  # and Back returns to the note imported
-    assert_on_new_note(app, app.repo.list_notebooks()[0].id)
+    assert_on_new_note(app, book)
 
 
-@pytest.mark.parametrize("reader_moved_on", [True, False])
 def test_a_deleted_notes_id_used_again_keeps_none_of_its_places(
-    qtbot: QtBot, app: App, pdf: Path, reader_moved_on: bool
+    qtbot: QtBot, app: App, pdf: Path
 ) -> None:
     """Deleting a notebook leaves its notes' folded rows and scroll position behind, and
     SQLite gives the next note the same id."""
@@ -264,18 +247,13 @@ def test_a_deleted_notes_id_used_again_keeps_none_of_its_places(
     state = app.reader.state
     app.window.show_notebooks()
     delete_notebook(app.repo, gone.id, app.folder)
-    if reader_moved_on:  # the reader has moved on to another notebook
-        app.window.open_notebook(app.repo.create_notebook("Another").id)
-        app.window.show_notebooks()
-    drop(app, pdf)
-    into_new_notebook(app)
+    book = drop_on_new_notebook(app, pdf)
     click(app.screen.import_button)
     review = next_review(qtbot, app)
     state.set_collapsed(old.id, set(range(1, 12)))  # left behind by the deleted note
     save(qtbot, app, review)
-    book = next(b for b in app.repo.list_notebooks() if b.name == "Computer")
-    assert app.repo.list_notes(book.id)[0].id == old.id  # the case this test is about
-    assert_on_new_note(app, book.id)
+    assert app.repo.list_notes(book)[0].id == old.id  # the case this test is about
+    assert_on_new_note(app, book)
     assert state.collapsed(old.id) == set()
 
 

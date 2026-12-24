@@ -94,7 +94,7 @@ def test_import_from_a_notebook_and_back(
     assert page is not None and screen is not None
     page.import_action.trigger()  # + > Import PDF...
     assert window.current_page() is screen
-    assert screen.notebook_combo.currentData() == book.id
+    assert screen.target_notebook == book.id
     assert screen.back_button.isVisible()
     QTest.mouseClick(screen.back_button, Qt.MouseButton.LeftButton)
     assert window.current_page() is page and page.notebook_id == book.id
@@ -160,7 +160,7 @@ def test_dropping_a_pdf_on_a_notebook_imports_into_it(
     screen = window.import_screen
     assert screen is not None and window.current_page() is screen
     assert screen.file_label.text() == "lecture.pdf"
-    assert screen.notebook_combo.currentData() == book.id
+    assert screen.target_notebook == book.id
 
 
 def test_no_drops_while_a_popup_is_open(

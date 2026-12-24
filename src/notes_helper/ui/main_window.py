@@ -111,8 +111,9 @@ class MainWindow(QMainWindow):
 
     Each PDF read goes to a review screen; a batch of them (task 7.11) to one review after
     another. Saving the review of one PDF opens its note; a batch ends on the import
-    screen's summary, with "Open notebook" (task 8.24). PDFs dropped anywhere on
-    the window go to the import screen, unless a review or a pop-up is open.
+    screen's summary, with "Open notebook" (task 8.24). An import starts inside a notebook
+    (task 8.32): PDFs dropped on an open notebook, or on the import screen, go to the import
+    screen, unless a review or a pop-up is open. Every other screen refuses them.
 
     Settings (task 5.2) live in ``prefs``; the window applies the app-wide ones as they
     change (theme, Play animated pictures, Interface motion, the two wallpapers) and the
@@ -569,21 +570,21 @@ class MainWindow(QMainWindow):
         focus.setFocus(Qt.FocusReason.OtherFocusReason)
 
     @Slot(int)
-    def show_import(self, notebook_id: int | None = None) -> None:
+    def show_import(self, notebook_id: int) -> None:
+        """The import screen, for the notebook ``notebook_id``. Never into the Getting
+        started sandbox: from there it asks for a real notebook."""
         screen = self._import_screen
         if screen is None:
             return
-        if notebook_id is not None and notebook_id == self._guide_id():
-            notebook_id = None  # never into the sandbox: the default notebook, or ask
         if not self._leave_reader():  # a dropped PDF: the note on screen is left too
             return
         current = self._stack.currentWidget()
         if current is not screen:
             self._return_to = current
-        if notebook_id is not None:
-            screen.select_notebook(notebook_id)
-        elif current is not screen:
-            screen.choose_default_notebook()
+        if notebook_id == self._guide_id():
+            screen.ask_notebook()
+        else:
+            screen.import_into(notebook_id)
         self._stack.setCurrentWidget(screen)
         screen.choose_button.setFocus(Qt.FocusReason.OtherFocusReason)
 
@@ -609,9 +610,6 @@ class MainWindow(QMainWindow):
         page = self._reader
         if page is not None and back is page and page.notebook_id is not None:
             self.open_notebook(page.notebook_id, page.note_id)
-        elif self._workshop is not None and back is self._workshop:
-            shop = self._workshop
-            self._show_workshop(shop.notebook_id, self._workshop_notes, board=shop.board_id)
         else:
             self.show_notebooks()
 
@@ -1147,10 +1145,19 @@ class MainWindow(QMainWindow):
 
     # Dropping a PDF
 
+    def _drop_place(self) -> bool:
+        """The screen shown takes PDFs: an open notebook, or the import screen. Home,
+        Settings and the Workshop do not, as nothing there says which notebook (8.32)."""
+        page, current = self._reader, self._stack.currentWidget()
+        if current is self._import_screen:
+            return True
+        return page is not None and current is page and page.notebook_id is not None
+
     def _accepts_drop(self) -> bool:
         screen = self._import_screen
         return (
             screen is not None
+            and self._drop_place()
             and self._review is None
             and not screen.is_importing()
             and not popup_open(self)
@@ -1168,10 +1175,10 @@ class MainWindow(QMainWindow):
         if screen is None or not self._accepts_drop() or not paths:
             event.ignore()
             return
-        if self._notebooks is not None and self._stack.currentWidget() is not screen:
-            page = self._reader
-            on_page = page is not None and self._stack.currentWidget() is page
-            self.show_import(page.notebook_id if on_page and page else None)
+        page = self._reader
+        if self._stack.currentWidget() is not screen:
+            assert page is not None and page.notebook_id is not None  # see _drop_place
+            self.show_import(page.notebook_id)
             if self._stack.currentWidget() is not screen:
                 event.ignore()  # the note being edited could not be saved
                 return

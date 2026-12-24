@@ -34,7 +34,7 @@ from notes_helper.ui.reader.note_view import NARROW_WIDTH
 from notes_helper.ui.reader.page_preview import PDF_MISSING_MESSAGE
 from notes_helper.ui.reader.reader_screen import ReaderScreen
 from notes_helper.ui.settings import store
-from notes_helper.ui.settings.controls import SegmentedControl, ToggleSwitch
+from notes_helper.ui.settings.controls import SegmentedControl, SettingRow, ToggleSwitch
 from notes_helper.ui.settings.screen import (
     CATEGORIES,
     FIXED_KEYS_TIP,
@@ -642,17 +642,14 @@ def test_choose_popup_previews_in_the_window_shape(qtbot: QtBot, app: App) -> No
 # Import settings
 
 
-def test_import_screen_follows_the_default_notebook(app: App) -> None:
-    book = app.repo.create_notebook("Physics")
-    screen = app.window.import_screen
-    assert screen is not None
-    app.window.show_import()
-    assert screen.notebook_combo.currentIndex() == -1  # ask each time
-    assert not screen.import_button.isEnabled()
-    app.window.show_notebooks()
-    app.prefs.set(store.DEFAULT_NOTEBOOK, book.id)
-    app.window.show_import()
-    assert screen.notebook_combo.currentData() == book.id
+def test_there_is_no_default_notebook_for_imports(app: App) -> None:
+    """Gone with task 8.32: an import goes into the notebook it was started in."""
+    app.repo.create_notebook("Physics")
+    app.window._on_rail("settings")
+    app.screen.show_category("import")
+    titles = {row.title_label.text() for row in app.screen.findChildren(SettingRow)}
+    assert "Review before saving" in titles and "Default notebook" not in titles
+    assert "import/default_notebook" not in app.screen.controls
 
 
 # Export folder

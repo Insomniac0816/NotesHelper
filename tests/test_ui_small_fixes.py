@@ -242,14 +242,16 @@ def test_selected_text_in_a_field_can_be_read(app: App) -> None:
 @THEMES
 def test_every_drop_down_has_an_arrow(app: App) -> None:
     theme = app.theme
-    app.window.show_import()
+    app.window.open_getting_started()  # the import screen has a list only from here
+    app.reader.import_action.trigger()
     screens: list[QWidget] = [app.importer, app.settings()]
     boxes = [box for screen in screens for box in screen.findChildren(QComboBox)]
     assert len(boxes) > 5
     for box in boxes:
         assert isinstance(box, Dropdown), box.accessibleName()
     combo = app.importer.notebook_combo
-    app.window.show_import()
+    app.window.leave_settings()
+    assert app.window.current_page() is app.importer and combo.isVisible()
     painted = Painted(app.window)
     colours = painted.colours(combo, combo.arrow_rect())
     assert theme.surface_sunken in colours

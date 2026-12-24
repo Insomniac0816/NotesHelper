@@ -25,6 +25,7 @@ from notes_helper.importer.pipeline import (
     read_pdf,
     save_draft,
 )
+from notes_helper.ui.help.guide_notebook import guide_id
 from notes_helper.ui.help.tips import EDIT_TIP, left_out_notice, read_notice
 from notes_helper.ui.library.import_screen import (
     CANCELLED_MESSAGE,
@@ -290,14 +291,15 @@ def test_several_pdfs_end_on_the_summary(qtbot: QtBot, app: App) -> None:
 
 
 def test_several_pdfs_share_one_new_notebook(qtbot: QtBot, app: App) -> None:
-    app.window.show_import()
+    app.window.open_getting_started()  # the one place that asks for a notebook
+    app.reader.import_action.trigger()
     screen = app.screen
     assert screen.set_pdfs(lectures(app, 2))
     screen.notebook_combo.setCurrentIndex(screen.notebook_combo.count() - 1)
     screen.notebook_name.setText("New one")
     with qtbot.waitSignal(screen.batch_finished, timeout=WAIT_MS):
         click(screen.import_button)
-    [book] = app.repo.list_notebooks()
+    [book] = [b for b in app.repo.list_notebooks() if b.id != guide_id(app.repo, app.prefs)]
     assert book.name == "New one" and len(titles(app, book.id)) == 2
 
 

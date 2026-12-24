@@ -228,11 +228,6 @@ def test_the_guide_is_hidden_from_notebook_lists(qtbot: QtBot, tmp_path: Path) -
     app.import_screen.refresh_notebooks()
     combo = app.import_screen.notebook_combo
     assert combo.findData(book.id) >= 0 and combo.findData(guide) < 0
-    settings = app.window.settings_screen
-    assert settings is not None
-    settings.refresh()
-    assert settings.notebook_combo.findData(book.id) >= 0
-    assert settings.notebook_combo.findData(guide) < 0
 
 
 def test_the_guide_is_a_sandbox_that_opens_clean(qtbot: QtBot, app: App) -> None:
@@ -278,18 +273,19 @@ def test_leaving_the_guide_mid_edit_leaves_nothing(qtbot: QtBot, app: App) -> No
 
 
 def test_nothing_is_imported_into_the_guide(qtbot: QtBot, app: App) -> None:
-    book = app.repo.create_notebook("Physics")
-    app.prefs.set(store.DEFAULT_NOTEBOOK, book.id)
+    app.repo.create_notebook("Physics")
     guide = _open_guide(app)
     app.reader.import_action.trigger()  # + > Import PDF... in the guide
     screen = app.import_screen
     assert app.window.current_page() is screen
-    assert screen.notebook_combo.currentData() == book.id  # the default, not the guide
+    assert screen.target_notebook is None and screen.notebook_combo.isVisible()
+    assert screen.notebook_combo.currentIndex() == -1  # the student picks one
 
     pdf = lecture_pdf(app.folder / "in")
     app.window.import_pdf(guide, pdf)  # a PDF dropped while in the guide
     assert app.window.current_page() is screen and not screen.is_importing()
     assert screen.file_label.text() == pdf.name  # waiting for the student to start it
+    assert not screen.import_button.isEnabled()  # and to pick a notebook first
 
 
 def test_the_guide_shows_the_keys_in_use(app: App) -> None:
@@ -362,7 +358,7 @@ def test_an_empty_notebook_offers_a_drop_zone_and_new_note(qtbot: QtBot, app: Ap
     assert _drop(reader.drop_zone, pdf)
     screen = app.import_screen
     assert app.window.current_page() is screen
-    assert screen.notebook_combo.currentData() == book.id
+    assert screen.target_notebook == book.id
     qtbot.waitUntil(lambda: app.window.review_screen is not None, timeout=WAIT_MS)
     review = app.window.review_screen
     assert review is not None and review.pending.notebook == book.id
@@ -645,14 +641,13 @@ def test_the_edit_mode_tip_shows_once(qtbot: QtBot, app: App) -> None:
 def test_the_review_tip_shows_once(qtbot: QtBot, app: App) -> None:
     app.prefs.set(store.REVIEW_IMPORTS, True)
     pdf = lecture_pdf(app.folder / "in")
+    book = app.repo.create_notebook("Computer")
 
     def review_once() -> Tip | None:
         """Import the PDF, look at the review's tip, and leave without saving."""
         screen = app.import_screen
-        app.window.show_import()
+        app.window.show_import(book.id)
         screen.set_pdf(pdf)
-        screen.notebook_combo.setCurrentIndex(screen.notebook_combo.count() - 1)  # New...
-        screen.notebook_name.setText("Computer")
         screen.import_button.click()
         qtbot.waitUntil(lambda: app.window.review_screen is not None, timeout=WAIT_MS)
         review = app.window.review_screen

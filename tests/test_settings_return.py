@@ -210,7 +210,7 @@ def test_settings_from_import_goes_back_to_import_as_it_was(window: MainWindow) 
     assert _settings(window).close_button.toolTip().startswith(BACK_TO_IMPORT)
     window.leave_settings()
     assert window.current_page() is screen
-    assert screen.notebook_combo.currentData() == book.id
+    assert screen.target_notebook == book.id and screen.target_label.text() == "Computer"
     QTest.mouseClick(screen.back_button, Qt.MouseButton.LeftButton)  # its own Back stays
     assert window.current_page() is reader
 

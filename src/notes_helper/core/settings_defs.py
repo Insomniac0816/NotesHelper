@@ -332,7 +332,6 @@ REMOVE_PAGE_NUMBERS: Final = Setting("import/remove_page_numbers", True, _bool)
 REMOVE_CONTENTS: Final = Setting("import/remove_contents", True, _bool)
 # Off: an import is saved at once, and the new note says how many items were left out.
 REVIEW_IMPORTS: Final = Setting("import/review_before_saving", False, _bool)
-DEFAULT_NOTEBOOK: Final = Setting("import/default_notebook", 0, IntIn(0, 2**62))  # 0: ask
 # Storage
 # Version history (6.1): days every version is kept, and a cap per note (0: no limit).
 HISTORY_DAYS: Final = Setting("history/recent_days", RECENT_DAYS, IntOf(RECENT_DAY_CHOICES))
@@ -503,7 +502,6 @@ ALL_SETTINGS: Final[tuple[Setting[Any], ...]] = (
     REMOVE_PAGE_NUMBERS,
     REMOVE_CONTENTS,
     REVIEW_IMPORTS,
-    DEFAULT_NOTEBOOK,
     HISTORY_DAYS,
     HISTORY_MOST,
     EXPORT_FOLDER,
