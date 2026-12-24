@@ -1,0 +1,422 @@
+"""Flashcards with spaced repetition (task 8.8). Must not import Qt.
+
+A row of a note is a card when its style says so (``Style.card``): the row is the question and
+what is under it the answer. The flag lives in the note's tree, so undo, drafts, versions and a
+copied notebook treat it like the rest of the row. What a card has learnt (``Memory``) is
+stored apart, by the row's id, and is kept when the row goes.
+
+- FSRS (the ``fsrs`` library) works out from each grade when a card comes back. Its random
+  spread is off, so the date a grade button shows is the date the card gets.
+- A card is due from the start of the day its date falls on, in local time. A card never
+  reviewed is new, and a notebook gets at most ``Rules.new_a_day`` of those a day.
+- ``Session`` is one review or drill. It only decides: the caller stores what ``grade`` and
+  ``undo`` return.
+"""
+
+from __future__ import annotations
+
+from collections import deque
+from collections.abc import Collection, Iterable, Sequence
+from dataclasses import dataclass
+from datetime import UTC, date, datetime, timedelta
+from enum import IntEnum
+from functools import lru_cache
+from typing import Final
+
+from fsrs import Card, Rating, Scheduler, State
+
+DAY: Final = timedelta(days=1)
+
+
+class Grade(IntEnum):
+    """How well the answer was known; the values are the keys 1 to 4 and FSRS's ratings."""
+
+    MISSED = 1
+    HARD = 2
+    GOOD = 3
+    EASY = 4
+
+
+class Phase(IntEnum):
+    """Where a card is in FSRS; the values are its states."""
+
+    LEARNING = 1  # new, still in its first short steps
+    REVIEW = 2
+    RELEARNING = 3  # missed, in a short step again
+
+
+@dataclass(frozen=True)
+class Rules:
+    """How cards are scheduled. Task 8.18 adds the settings; these are the defaults."""
+
+    new_a_day: int = 20  # for each notebook
+    retention: float = 0.9  # how likely a card is still known when it comes back
+    longest_days: int = 365  # the longest wait before a card comes back
+
+
+DEFAULT_RULES: Final = Rules()
+
+
+@dataclass(frozen=True)
+class Memory:
+    """What is known of a card reviewed at least once. Times are aware, in UTC."""
+
+    phase: Phase
+    step: int | None  # in the short steps; None in review
+    stability: float
+    difficulty: float
+    due: datetime
+    last_review: datetime
+    first_review: datetime
+    lapses: int = 0  # how often it was missed after it had been learnt
+
+
+@dataclass(frozen=True)
+class CardRow:
+    """A row that is a card and has an answer. ``memory`` is None while it is new."""
+
+    node_id: int
+    note_id: int
+    notebook_id: int
+    memory: Memory | None = None
+
+
+@dataclass(frozen=True)
+class DueCount:
+    """What the Workshop shows for a notebook or a note."""
+
+    cards: int = 0
+    due: int = 0  # new ones included
+    new: int = 0  # of those due, the ones never reviewed
+    next_day: date | None = None  # the next day after today with cards due
+    next_count: int = 0
+
+
+# Scheduling
+
+
+@lru_cache(maxsize=4)
+def _scheduler(retention: float, longest_days: int) -> Scheduler:
+    return Scheduler(
+        desired_retention=retention, maximum_interval=longest_days, enable_fuzzing=False
+    )
+
+
+def review(
+    memory: Memory | None, grade: Grade, now: datetime, rules: Rules = DEFAULT_RULES
+) -> Memory:
+    """The card after ``grade`` at ``now``; ``memory`` is None for a new card. Also right
+    for a card that is not due yet: FSRS allows for a review being early."""
+    now = now.astimezone(UTC).replace(microsecond=0)  # as it is stored
+    if memory is None:
+        before = Card(card_id=0, due=now)
+    else:
+        before = Card(
+            card_id=0,
+            state=State(memory.phase),
+            step=memory.step,
+            stability=memory.stability,
+            difficulty=memory.difficulty,
+            due=memory.due,
+            last_review=memory.last_review,
+        )
+    after, _ = _scheduler(rules.retention, rules.longest_days).review_card(
+        before, Rating(grade), now
+    )
+    assert after.stability is not None and after.difficulty is not None
+    lapsed = memory is not None and memory.phase is Phase.REVIEW and grade is Grade.MISSED
+    return Memory(
+        phase=Phase(after.state),
+        step=after.step,
+        stability=after.stability,
+        difficulty=after.difficulty,
+        due=after.due,
+        last_review=now,
+        first_review=now if memory is None else memory.first_review,
+        lapses=(0 if memory is None else memory.lapses) + lapsed,
+    )
+
+
+def outcomes(
+    memory: Memory | None, now: datetime, rules: Rules = DEFAULT_RULES
+) -> dict[Grade, Memory]:
+    """What each grade would do to the card now, for the dates on the grade buttons."""
+    return {grade: review(memory, grade, now, rules) for grade in Grade}
+
+
+def wait_text(due: datetime, now: datetime) -> str:
+    """How long until ``due``, short: "10 min", "9 days", "3 months"."""
+    wait = due - now
+    if wait < DAY:
+        minutes = max(round(wait.total_seconds() / 60), 1)
+        return f"{minutes} min" if minutes < 60 else f"{round(minutes / 60)} h"
+    days = round(wait / DAY)
+    if days < 30:
+        return _several(days, "day")
+    if days < 365:
+        return _several(min(max(round(days / 30.44), 1), 11), "month")
+    return _several(round(days / 365.25), "year")
+
+
+def day_text(day: date, today: date) -> str:
+    """A day to come, short: "tomorrow", "27 Dec", "3 Jan 2028" in another year."""
+    if day == today + DAY:
+        return "tomorrow"
+    text = f"{day.day} {day:%b}"
+    return (
+        text
+        if day.year == today.year or day - today < timedelta(days=180)
+        else (f"{text} {day.year}")
+    )
+
+
+def _several(number: int, unit: str) -> str:
+    return f"{number} {unit}{'' if number == 1 else 's'}"
+
+
+# What is due
+
+
+def local_day(moment: datetime) -> date:
+    return moment.astimezone().date()
+
+
+def _is_due(memory: Memory, today: date) -> bool:
+    return local_day(memory.due) <= today
+
+
+def _by_date(card: CardRow) -> datetime:
+    assert card.memory is not None
+    return card.memory.due
+
+
+def _new_today(
+    cards: Iterable[CardRow], today: date, rules: Rules
+) -> tuple[list[CardRow], dict[int, int]]:
+    """The new cards that are due today, in the order given, and how many more each notebook
+    has. Cards first reviewed today have used up part of their notebook's number."""
+    room: dict[int, int] = {}
+    new: list[CardRow] = []
+    for card in cards:
+        room.setdefault(card.notebook_id, rules.new_a_day)
+        if card.memory is None:
+            new.append(card)
+        elif local_day(card.memory.first_review) == today:
+            room[card.notebook_id] -= 1
+    chosen: list[CardRow] = []
+    waiting: dict[int, int] = {}
+    for card in new:
+        if room[card.notebook_id] > 0:
+            room[card.notebook_id] -= 1
+            chosen.append(card)
+        else:
+            waiting[card.notebook_id] = waiting.get(card.notebook_id, 0) + 1
+    return chosen, waiting
+
+
+def due_cards(
+    cards: Sequence[CardRow], now: datetime, rules: Rules = DEFAULT_RULES
+) -> list[CardRow]:
+    """The cards to review now: the most overdue first, then the new ones in the order given
+    (the notes' reading order). Pass every card of the notebooks concerned: the number of
+    new cards a day is counted for the whole notebook."""
+    today = local_day(now)
+    known = [c for c in cards if c.memory is not None and _is_due(c.memory, today)]
+    new, _ = _new_today(cards, today, rules)
+    return sorted(known, key=_by_date) + new
+
+
+def drill_cards(scope: Sequence[CardRow], due: Collection[CardRow]) -> list[CardRow]:
+    """Every card of ``scope`` for a drill: the ones in ``due`` first, in its order, then the
+    others in the order given."""
+    inside = {card.node_id for card in scope}
+    first = [card for card in due if card.node_id in inside]
+    done = {card.node_id for card in first}
+    return first + [card for card in scope if card.node_id not in done]
+
+
+def count_due(
+    cards: Sequence[CardRow],
+    now: datetime,
+    rules: Rules = DEFAULT_RULES,
+    *,
+    note_id: int | None = None,
+) -> DueCount:
+    """The counts for ``cards`` (every card of one or more notebooks), or for the ones of one
+    note of them. The notes' numbers due add up to their notebook's."""
+    today = local_day(now)
+    due = due_cards(cards, now, rules)
+    if note_id is not None:
+        due = [card for card in due if card.note_id == note_id]
+    shown = [card for card in cards if note_id is None or card.note_id == note_id]
+    later: dict[date, int] = {}
+    for card in shown:
+        if card.memory is not None and not _is_due(card.memory, today):
+            day = local_day(card.memory.due)
+            later[day] = later.get(day, 0) + 1
+    if note_id is None:
+        waiting = _new_today(cards, today, rules)[1]
+        fresh = sum(min(number, rules.new_a_day) for number in waiting.values())
+    else:  # which of its new cards come tomorrow depends on the notes before it
+        fresh = _fresh_tomorrow(cards, today, rules, note_id)
+    if fresh:
+        tomorrow = today + DAY
+        later[tomorrow] = later.get(tomorrow, 0) + fresh
+    next_day = min(later, default=None)
+    return DueCount(
+        cards=len(shown),
+        due=len(due),
+        new=sum(card.memory is None for card in due),
+        next_day=next_day,
+        next_count=later[next_day] if next_day is not None else 0,
+    )
+
+
+def _fresh_tomorrow(cards: Sequence[CardRow], today: date, rules: Rules, note_id: int) -> int:
+    """How many of the note's new cards are among tomorrow's, once today's are done."""
+    now_new = {card.node_id for card in _new_today(cards, today, rules)[0]}
+    left = [c for c in cards if c.memory is None and c.node_id not in now_new]
+    return sum(card.note_id == note_id for card in _new_today(left, today, rules)[0])
+
+
+# One review
+
+
+@dataclass(frozen=True)
+class Graded:
+    """What to store after a grade. ``memory`` is None for practice, which stores nothing."""
+
+    node_id: int
+    grade: Grade
+    memory: Memory | None
+
+
+@dataclass(frozen=True)
+class Undone:
+    """What to put back after ``undo``: the card as it was (``before``, None if it was new).
+    ``stored`` is False for practice: nothing was stored."""
+
+    node_id: int
+    before: Memory | None
+    stored: bool
+
+
+@dataclass(frozen=True)
+class _Before:
+    queue: tuple[int, ...]
+    node_id: int
+    memory: Memory | None
+    counted: bool
+    first: bool  # it was the card's first grade in this session
+
+
+class Session:
+    """One review or drill, a card at a time.
+
+    A card that counts comes back until it is out of its short steps, so a missed one is not
+    left missed. A card drilled for practice (not in ``counting``) comes back while it is
+    missed, and its dates never move.
+    """
+
+    def __init__(
+        self,
+        cards: Sequence[CardRow],
+        *,
+        counting: Collection[int] | None = None,
+        rules: Rules = DEFAULT_RULES,
+    ) -> None:
+        """``counting``: the node ids whose dates the grades move; None for all."""
+        self._cards = {card.node_id: card for card in cards}
+        self._memory = {card.node_id: card.memory for card in cards}
+        self._queue = deque(self._cards)
+        self._counting = set(self._cards) if counting is None else set(counting)
+        self._rules = rules
+        self._first: dict[int, Grade] = {}
+        self._undo: list[_Before] = []
+
+    @property
+    def current(self) -> CardRow | None:
+        """The card to show, or None at the end."""
+        return self._cards[self._queue[0]] if self._queue else None
+
+    @property
+    def left(self) -> int:
+        """Cards still to do, the one shown included."""
+        return len(self._queue)
+
+    @property
+    def total(self) -> int:
+        return len(self._cards)
+
+    @property
+    def node_ids(self) -> list[int]:
+        """Every card of the session, graded or not."""
+        return list(self._cards)
+
+    @property
+    def first_grades(self) -> dict[int, Grade]:
+        """Each card's first grade, by node id, in the order they were given."""
+        return dict(self._first)
+
+    @property
+    def can_undo(self) -> bool:
+        return bool(self._undo)
+
+    def counts(self) -> bool:
+        """Whether a grade moves the current card's dates."""
+        return bool(self._queue) and self._queue[0] in self._counting
+
+    def memory(self) -> Memory | None:
+        """The current card as its grades in this session left it."""
+        return self._memory[self._queue[0]] if self._queue else None
+
+    def outcomes(self, now: datetime) -> dict[Grade, Memory]:
+        """What each grade would do to the current card; empty for practice."""
+        return outcomes(self.memory(), now, self._rules) if self.counts() else {}
+
+    def grade(self, grade: Grade, now: datetime) -> Graded:
+        """Grade the current card and go on to the next."""
+        if not self._queue:
+            raise ValueError("the session has no card left to grade")
+        node_id = self._queue[0]
+        before, counted = self._memory[node_id], self.counts()
+        first = node_id not in self._first
+        self._undo.append(_Before(tuple(self._queue), node_id, before, counted, first))
+        if first:
+            self._first[node_id] = grade
+        self._queue.popleft()
+        after = review(before, grade, now, self._rules) if counted else None
+        if after is not None:
+            self._memory[node_id] = after
+        again = after.phase is not Phase.REVIEW if after is not None else grade is Grade.MISSED
+        if again:
+            self._queue.append(node_id)
+        return Graded(node_id, grade, after)
+
+    def undo(self) -> Undone | None:
+        """Take the last grade back: its card is the current one again. None if there is
+        nothing to take back."""
+        if not self._undo:
+            return None
+        last = self._undo.pop()
+        self._queue = deque(last.queue)
+        self._memory[last.node_id] = last.memory
+        if last.first:
+            del self._first[last.node_id]
+        return Undone(last.node_id, last.memory, last.counted)
+
+    def drop(self, node_id: int) -> None:
+        """The card is gone (its row was deleted or is no card any more, while the review
+        waited): leave it out. Its grades cannot be taken back after that."""
+        if node_id not in self._cards:
+            return
+        self._queue = deque(i for i in self._queue if i != node_id)
+        self._undo = [
+            _Before(
+                tuple(i for i in b.queue if i != node_id), b.node_id, b.memory, b.counted, b.first
+            )
+            for b in self._undo
+            if b.node_id != node_id
+        ]
+        self._first.pop(node_id, None)
+        del self._cards[node_id], self._memory[node_id]

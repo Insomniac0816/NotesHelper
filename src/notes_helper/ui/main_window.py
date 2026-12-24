@@ -303,6 +303,8 @@ class MainWindow(QMainWindow):
         workshop.back_requested.connect(self.leave_workshop)
         workshop.graph_insert_requested.connect(self.insert_graph)
         workshop.notebooks_requested.connect(self.show_notebooks)
+        page.drill_requested.connect(self.drill)
+        page.review_requested.connect(self.open_workshop)
         self._workshop = workshop
         for widget in (notebooks, page, workshop):
             self._stack.addWidget(widget)  # Settings is built when first opened
@@ -784,12 +786,29 @@ class MainWindow(QMainWindow):
             if self._leave_reader():
                 self._show_workshop(None, None)
             return
+        self._show_workshop(page.notebook_id, self._note_place(page))
+
+    def _note_place(self, page: ReaderScreen) -> ReturnPlace:
+        """The note as it is now, for "Back to notes"."""
         focus = QApplication.focusWidget()
         if focus is None or not page.isAncestorOf(focus):
             focus = page.focusWidget()  # the rail has the focus: what had it before
         page.step_aside()
-        notes = ReturnPlace(page, NOTEBOOKS, page.notebook_id, page.note_id, focus=focus)
-        self._show_workshop(page.notebook_id, notes)
+        return ReturnPlace(page, NOTEBOOKS, page.notebook_id, page.note_id, focus=focus)
+
+    @Slot(int, object, object)
+    def drill(self, notebook_id: int, note_id: int | None, node_id: int | None) -> None:
+        """Drill a notebook, a note or a branch of the note on show (task 8.8), at once, with
+        "Back to notes" to it. The reader has saved an open edit. A review that waited is
+        over: its grades are stored."""
+        workshop, page = self._workshop, self._reader
+        if workshop is None or page is None:
+            return
+        if workshop.start_drill(notebook_id, note_id, node_id):
+            self._show_workshop(notebook_id, self._note_place(page))
+        else:
+            page.reload_note()  # no card after all: the note as it was just saved
+            page.focus_note()
 
     def _show_workshop(
         self,
@@ -811,6 +830,8 @@ class MainWindow(QMainWindow):
         ):
             notes = None
         self._workshop_notes = notes
+        if self._reader is not None:
+            self._reader.show_review_waits(None)
         workshop.open(notebook_id, back=notes is not None, board=board, card=card)
         self._stack.setCurrentWidget(workshop)
         if self._rail is not None:
@@ -830,16 +851,21 @@ class MainWindow(QMainWindow):
 
     @Slot(int, int)
     def open_in_focus_mode(self, note_id: int, node_id: int) -> None:
-        """A placed card's row, in its note, as the whole page (task 8.11)."""
+        """A placed card's row (task 8.11), or a flashcard's (task 8.8), in its note, as the
+        whole page. A review that waits meanwhile has its way back above the note."""
         home, page = self._notebooks, self._reader
         note = home.repo.get_note(note_id) if home is not None else None
         if note is None or page is None:
             return
         self.open_notebook(note.notebook_id, note_id)
-        if self.current_page() is page and page.note_id == note_id and page.hoist(node_id):
+        if self.current_page() is not page or page.note_id != note_id:
+            return
+        if page.note_view.hoist == node_id or page.hoist(node_id):  # it may be so already
             row = page.note_view.row(node_id)
             if row is not None:
                 page.note_view.focus_row(row)
+            if self._workshop is not None:
+                page.show_review_waits(self._workshop.review_left)
 
     @Slot(object)
     def insert_graph(self, graph: object) -> None:

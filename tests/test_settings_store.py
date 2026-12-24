@@ -111,6 +111,7 @@ def test_reset_restores_every_setting(tmp_path: Path) -> None:
         store.OUTLINE_DEPTH: store.OutlineDepth.TWO,
         store.BLANK_LENGTH: store.BlankLength.ANSWER,
         store.STUDY_TYPOS: False,
+        store.DRILLS_COUNT: True,  # task 8.8
         store.DRAG_HANDLES: False,
         store.SELECT_BLOCKS: False,
         store.ESCAPE_LEAVES_ROWS: True,

@@ -558,6 +558,14 @@ SHORTCUTS: Final[tuple[Shortcut, ...]] = (
         "Highlight the selected text in the last colour used; again to take it off.",
         ("Ctrl+Shift+H",),
     ),
+    Shortcut(
+        "flashcard",
+        Group.EDITING,
+        "Flashcard",
+        "Make the row a flashcard, or stop it being one: the row is the question and the rows "
+        "under it are the answer. Works while reading too.",
+        ("Ctrl+Shift+D",),
+    ),
 )
 
 _BY_NAME: Final = {s.name: s for s in SHORTCUTS}

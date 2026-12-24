@@ -57,6 +57,13 @@ under the LaTeX Project Public License 1.3, as its first lines say. ziamath also
 copy of STIX Two Math (`ziamath/fonts`), under the SIL Open Font License 1.1 described below.
 
 
+fsrs and typing-extensions
+--------------------------
+fsrs works out when a flashcard comes back. Copyright (c) 2022 Open Spaced Repetition, MIT License;
+the text is in the `fsrs` folder. It uses typing-extensions, under the Python Software Foundation
+License; the text is in the `typing-extensions` folder.
+
+
 ONNX Runtime
 ------------
 It runs the models that read the text in scanned pages, on this computer only. Version 1.23.2,

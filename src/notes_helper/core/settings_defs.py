@@ -332,6 +332,8 @@ REMOVE_PAGE_NUMBERS: Final = Setting("import/remove_page_numbers", True, _bool)
 REMOVE_CONTENTS: Final = Setting("import/remove_contents", True, _bool)
 # Off: an import is saved at once, and the new note says how many items were left out.
 REVIEW_IMPORTS: Final = Setting("import/review_before_saving", False, _bool)
+# Flashcards (task 8.8): a drilled card that is not due gets a new date too
+DRILLS_COUNT: Final = Setting("flashcards/drills_count", False, _bool)
 # Storage
 # Version history (6.1): days every version is kept, and a cap per note (0: no limit).
 HISTORY_DAYS: Final = Setting("history/recent_days", RECENT_DAYS, IntOf(RECENT_DAY_CHOICES))
@@ -492,6 +494,7 @@ ALL_SETTINGS: Final[tuple[Setting[Any], ...]] = (
     OUTLINE_DEPTH,
     BLANK_LENGTH,
     STUDY_TYPOS,
+    DRILLS_COUNT,
     DRAG_HANDLES,
     SELECT_BLOCKS,
     ESCAPE_LEAVES_ROWS,

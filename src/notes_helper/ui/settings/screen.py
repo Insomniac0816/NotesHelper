@@ -280,6 +280,7 @@ CATEGORIES: Final = (
     ("wallpaper", "App", "image", "Wallpaper"),
     ("notemate", "App", "smile", "Notemate"),  # task 8.20
     ("reader", "Reading", "book", "Reader"),
+    ("flashcards", "Reading", "cards", "Flashcards"),  # task 8.8
     ("editor", "Editing", "edit", "Editor"),
     ("shortcuts", "Editing", "keyboard", "Shortcuts"),
     ("import", "Library", "upload", "Import"),
@@ -287,6 +288,12 @@ CATEGORIES: Final = (
     ("about", "Other", "info", "About"),
 )
 
+
+DRILLS_TITLE: Final = "Drills count towards the schedule"  # task 8.8
+DRILLS_TEXT: Final = (
+    "Off: cards that are not due keep their dates, so a drill is only practice. On: every "
+    "answer sets a new date. Cards that are due always count."
+)
 
 # Notemate (task 8.20)
 NOTEMATE_INTRO: Final = (
@@ -547,6 +554,7 @@ class SettingsScreen(QWidget):
             "wallpaper": self._build_wallpaper,
             "notemate": self._build_notemate,
             "reader": self._build_reader,
+            "flashcards": self._build_flashcards,
             "editor": self._build_editor,
             "shortcuts": self._build_shortcuts,
             "import": self._build_import,
@@ -1835,6 +1843,11 @@ class SettingsScreen(QWidget):
             "counts as right.",
             self._toggle(store.STUDY_TYPOS, "Accept one typo"),
         )
+
+    def _build_flashcards(self, layout: QVBoxLayout) -> None:
+        drilling = self._section(layout, "Drilling")
+        toggle = self._toggle(store.DRILLS_COUNT, DRILLS_TITLE)
+        self._row(drilling, "cards", DRILLS_TITLE, DRILLS_TEXT, toggle)
 
     def _build_editor(self, layout: QVBoxLayout) -> None:
         blocks = self._section(layout, "Blocks")

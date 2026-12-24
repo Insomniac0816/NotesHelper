@@ -16,6 +16,7 @@ from PySide6.QtCore import Qt, Signal, Slot
 from PySide6.QtWidgets import QFrame, QHBoxLayout, QLabel, QToolButton, QWidget
 
 from notes_helper.ui import motion
+from notes_helper.ui.reader.note_nav import NavButton
 from notes_helper.ui.settings.store import AppSettings
 from notes_helper.ui.shortcuts import tip_keys
 from notes_helper.ui.themed import set_icon
@@ -80,6 +81,17 @@ class NoticeBar(QFrame):
         layout.addWidget(self.label, 1)
         layout.addWidget(self.dismiss_button, 0, Qt.AlignmentFlag.AlignTop)
         self.hide()
+
+    def add_button(self, text: str) -> NavButton:
+        """A button for what the message offers, before the one that dismisses it. Tab
+        reaches it, and Enter presses it as Space does."""
+        button = NavButton(text)
+        button.setObjectName("noticeButton")
+        button.setCursor(Qt.CursorShape.PointingHandCursor)
+        layout = self.layout()
+        assert isinstance(layout, QHBoxLayout)
+        layout.insertWidget(1, button)
+        return button
 
     def show_text(self, text: str) -> None:
         self.label.setText(text)

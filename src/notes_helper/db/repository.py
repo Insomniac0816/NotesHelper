@@ -25,6 +25,7 @@ from notes_helper.core.board import (
     PlacedRow,
     board_from,
 )
+from notes_helper.core.flashcards import CardRow, Grade, Memory, Phase
 from notes_helper.core.marks import Marks, from_json, to_json
 from notes_helper.core.model import (
     CENTRE,
@@ -82,6 +83,12 @@ _NODE_COLUMNS: Final = (
 
 # For a query on ``notes``: leaves out the ones that hold a board (task 8.11).
 _NOT_A_BOARD: Final = "notes.id NOT IN (SELECT note_id FROM boards)"
+# For a query on ``nodes``: the rows that are flashcards (written as in the index of migration
+# 17, or SQLite does not use it).
+_IS_CARD: Final = "json_extract(style, '$.card') = 1"
+_MEMORY_COLUMNS: Final = (  # Memory
+    "phase, step, stability, difficulty, due, last_review, first_review, lapses"
+)
 _SAVED_GRAPH_COLUMNS: Final = "id, name, graph, created_at, updated_at"  # SavedGraph
 
 
@@ -123,6 +130,33 @@ def _node(row: tuple[Any, ...]) -> Node:
         image_path=image_path,
         marks=from_json(marks),
         graph=graph,
+    )
+
+
+def _memory(row: tuple[Any, ...]) -> Memory:
+    phase, step, stability, difficulty, due, last, first, lapses = row
+    return Memory(
+        phase=Phase(phase),
+        step=step,
+        stability=stability,
+        difficulty=difficulty,
+        due=parse_time(due),
+        last_review=parse_time(last),
+        first_review=parse_time(first),
+        lapses=lapses,
+    )
+
+
+def _memory_values(memory: Memory) -> tuple[object, ...]:
+    return (
+        int(memory.phase),
+        memory.step,
+        memory.stability,
+        memory.difficulty,
+        format_time(memory.due),
+        format_time(memory.last_review),
+        format_time(memory.first_review),
+        memory.lapses,
     )
 
 
@@ -634,6 +668,7 @@ class Repository:
         keep_original: bool = False,
         came_back: Mapping[int, int] | None = None,
         board: Board | None = None,
+        version: bool = True,
     ) -> dict[int, int]:
         """Store an edited tree as the note's nodes, in one transaction: nodes not in
         ``tree`` are deleted, changed ones updated, and new ones (negative ids, see
@@ -644,8 +679,11 @@ class Repository:
         now, named so it is never pruned (task 8.29).
         ``came_back``: the temporary id of each node that was stored before, deleted, and is
         back (an undo past a save, a restore), by the id it had. A board it was placed on
-        then finds it again (task 8.11).
+        then finds it again (task 8.11), and so does its flashcard (task 8.8).
         ``board``: the note is a board and ``tree`` its cards (``save_board``).
+        ``version`` False records none, for a change too small for one of its own (a flashcard
+        made while reading, task 8.8): the next version has it, and a restore keeps the note
+        as it is first.
 
         Returns the real id of every new node, by its temporary id.
         """
@@ -719,13 +757,15 @@ class Repository:
             for old_id, temporary in (came_back or {}).items():
                 if temporary in ids:
                     self._row_came_back(old_id, ids[temporary])
+                    self._card_came_back(old_id, ids[temporary])
             if board is not None:
                 self._write_layout(board.renumbered(ids))
             if title is not None:
                 self._conn.execute("UPDATE notes SET title = ? WHERE id = ?", (title, note_id))
             self._conn.execute(f"UPDATE notes SET updated_at = {_NOW} WHERE id = ?", (note_id,))
             self.delete_draft(note_id)
-            self.add_version(note_id, now=now, restored_from=restored_from)
+            if version:
+                self.add_version(note_id, now=now, restored_from=restored_from)
         return ids
 
     # Versions (task 6.1)
@@ -1129,6 +1169,128 @@ class Repository:
         if info is None:
             raise NotFoundError(f"no board {note_id}")
         return info
+
+    # Flashcards (task 8.8)
+
+    def list_cards(
+        self, notebook_id: int | None = None, *, without: Collection[int] = ()
+    ) -> list[CardRow]:
+        """The cards of a notebook, or of every notebook but ``without``: rows that are cards
+        and have something under them. By notebook, then note, then place in the note."""
+        where = "" if notebook_id is None else " AND notes.notebook_id = ?"
+        rows = self._conn.execute(
+            "SELECT nodes.id, nodes.note_id, notes.notebook_id"
+            " FROM nodes JOIN notes ON notes.id = nodes.note_id"
+            f" WHERE {_IS_CARD} AND {_NOT_A_BOARD}{where}"
+            " AND EXISTS (SELECT 1 FROM nodes AS under WHERE under.parent_id = nodes.id)"
+            " ORDER BY notes.notebook_id, notes.position, notes.id",
+            () if notebook_id is None else (notebook_id,),
+        ).fetchall()
+        by_note: dict[int, dict[int, int]] = {}  # each note's cards, with their notebook
+        for node_id, note_id, book_id in rows:
+            if book_id not in without:
+                by_note.setdefault(note_id, {})[node_id] = book_id
+        return [
+            CardRow(node_id, note_id, cards[node_id], self.card_memory(node_id))
+            for note_id, cards in by_note.items()
+            for node_id in self._reading_order(note_id)
+            if node_id in cards
+        ]
+
+    def _reading_order(self, note_id: int) -> list[int]:
+        """The note's node ids from top to bottom."""
+        under: defaultdict[int | None, list[int]] = defaultdict(list)
+        for node_id, parent_id in self._conn.execute(
+            "SELECT id, parent_id FROM nodes WHERE note_id = ? ORDER BY position DESC, id DESC",
+            (note_id,),
+        ):
+            under[parent_id].append(node_id)
+        order: list[int] = []
+        waiting = list(under[None])  # the next one is last
+        while waiting:
+            node_id = waiting.pop()
+            order.append(node_id)
+            waiting += under.get(node_id, [])
+        return order
+
+    def card_memory(self, node_id: int) -> Memory | None:
+        """What the row's card has learnt; None if it was never reviewed. Also known for a row
+        that is deleted, or no card at the moment."""
+        row = self._conn.execute(
+            f"SELECT {_MEMORY_COLUMNS} FROM cards"
+            " WHERE id = (SELECT card_id FROM card_rows WHERE node_id = ?)",
+            (node_id,),
+        ).fetchone()
+        return None if row is None else _memory(row)
+
+    def record_review(self, node_id: int, grade: Grade, memory: Memory) -> None:
+        """Store a grade and the card as it is after it, in one transaction."""
+        with self.transaction():
+            self._require_node(node_id)
+            card_id = self._card_id(node_id)
+            values = _memory_values(memory)
+            if card_id is None:
+                cur = self._conn.execute(
+                    f"INSERT INTO cards({_MEMORY_COLUMNS}) VALUES (?, ?, ?, ?, ?, ?, ?, ?)", values
+                )
+                card_id = _lastrowid(cur)
+                self._conn.execute(
+                    "INSERT INTO card_rows(node_id, card_id) VALUES (?, ?)", (node_id, card_id)
+                )
+            else:
+                self._write_memory(card_id, memory)
+            self._conn.execute(
+                "INSERT INTO card_reviews(card_id, reviewed_at, grade) VALUES (?, ?, ?)",
+                (card_id, format_time(memory.last_review), int(grade)),
+            )
+
+    def undo_review(self, node_id: int, before: Memory | None) -> None:
+        """Take the card's last grade back: it is ``before`` again (None: new)."""
+        with self.transaction():
+            card_id = self._card_id(node_id)
+            if card_id is None:
+                raise NotFoundError(f"node {node_id} has no review to take back")
+            if before is None:
+                self._conn.execute("DELETE FROM cards WHERE id = ?", (card_id,))
+                return
+            self._write_memory(card_id, before)
+            self._conn.execute(
+                "DELETE FROM card_reviews WHERE id ="
+                " (SELECT MAX(id) FROM card_reviews WHERE card_id = ?)",
+                (card_id,),
+            )
+
+    def card_grades(self, node_id: int) -> list[tuple[datetime, Grade]]:
+        """Every grade the row's card got, the first one first."""
+        rows = self._conn.execute(
+            "SELECT reviewed_at, grade FROM card_reviews WHERE card_id ="
+            " (SELECT card_id FROM card_rows WHERE node_id = ?) ORDER BY id",
+            (node_id,),
+        )
+        return [(parse_time(stamp), Grade(grade)) for stamp, grade in rows]
+
+    def _card_id(self, node_id: int) -> int | None:
+        row = self._conn.execute(
+            "SELECT card_id FROM card_rows WHERE node_id = ?", (node_id,)
+        ).fetchone()
+        return None if row is None else int(row[0])
+
+    def _write_memory(self, card_id: int, memory: Memory) -> None:
+        fields = ", ".join(f"{name} = ?" for name in _MEMORY_COLUMNS.split(", "))
+        self._conn.execute(
+            f"UPDATE cards SET {fields} WHERE id = ?", (*_memory_values(memory), card_id)
+        )
+
+    def _card_came_back(self, old_id: int, new_id: int) -> None:
+        """A deleted row is stored again as ``new_id``: it is the same card, with its dates.
+        Not if another row there now is that card already."""
+        self._conn.execute(
+            "INSERT OR IGNORE INTO card_rows(node_id, card_id)"
+            " SELECT ?, card_id FROM card_rows AS was WHERE was.node_id = ? AND NOT EXISTS"
+            " (SELECT 1 FROM card_rows AS other JOIN nodes ON nodes.id = other.node_id"
+            " WHERE other.card_id = was.card_id)",
+            (new_id, old_id),
+        )
 
     # The graph sketcher (task 8.10): saved graphs, for the whole app, and the Workshop's plane
 

@@ -211,8 +211,9 @@ def test_a_row_opens_its_notebook_and_the_breadcrumb_leads_back(
     assert shop.notebook_id == row.notebook_id
     assert shop.crumb_button.isVisible() and not shop.title_label.isVisible()
     assert shop.name_label.full_text() == row.name_label.full_text()
-    assert shop.empty_page.isVisible() and shop.empty_page.title_label.text() == "No cards yet"
-    assert not shop.review_button.isVisible() and not shop.back_button.isVisible()
+    empty = shop.cards_page.empty  # task 8.8
+    assert empty.isVisible() and empty.title_label.text() == "No cards yet"
+    assert not shop.review_button.isEnabled() and not shop.back_button.isVisible()
     assert _focus() is shop.tool_buttons[FLASHCARDS]
     press(shop.crumb_button)
     assert shop.notebook_id is None and shop.rows_area.isVisible()

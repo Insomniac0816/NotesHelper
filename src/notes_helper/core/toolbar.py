@@ -122,6 +122,9 @@ CALLOUT_LABEL: Final = "Callout"  # Format dropdown and row menu (task 8.13)
 NO_CALLOUT_LABEL: Final = "No callout"
 INSIDE_CALLOUT_TEXT: Final = "This row is already inside a callout."
 HOLDS_CALLOUT_TEXT: Final = "This row already has a callout under it."
+CARD_LABEL: Final = "Make a flashcard"  # row menu (task 8.8)
+NO_CARD_LABEL: Final = "Remove flashcard"
+NO_ANSWER_TEXT: Final = "Put the answer under this row first, then make it a flashcard."
 GRAPH_LABEL: Final = "Graph…"  # Insert and row menu (task 8.10)
 MOVE_UNDER_LABEL: Final = "Move under…"  # edit bar and row menu (tasks 4.4, 8.30)
 EDIT_GRAPH_LABEL: Final = "Edit graph…"
@@ -241,6 +244,29 @@ def set_callout(tree: Tree, ids: Collection[int], preset: Callout | None) -> lis
         if style != tree[i].style:
             commands.append(SetStyle(i, style, label=label))
     return commands
+
+
+def is_card(tree: Tree, node_id: int) -> bool:
+    """Whether the row is a flashcard (task 8.8): made one, and with an answer under it."""
+    return tree[node_id].style.card is True and bool(tree.children(node_id))
+
+
+def card_state(tree: Tree, ids: Collection[int]) -> bool | None:
+    """True if every row of ``ids`` that can be a flashcard is one, False if some is not,
+    None if none can be: a card's answer is what is under its row."""
+    states = [is_card(tree, i) for i in ids if i in tree and tree.children(i)]
+    return all(states) if states else None
+
+
+def set_card(tree: Tree, ids: Collection[int], card: bool) -> list[Command]:
+    """Make each selected row that has something under it a flashcard, or stop every
+    selected row being one. The rows with nothing under them are left alone."""
+    label = CARD_LABEL if card else NO_CARD_LABEL
+    return [
+        SetStyle(i, replace(tree[i].style, card=True if card else None), label=label)
+        for i in in_order(tree, ids)
+        if (tree[i].style.card is True) is not card and (not card or tree.children(i))
+    ]
 
 
 def set_format(tree: Tree, ids: Collection[int], fmt: Format) -> list[Command]:

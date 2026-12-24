@@ -148,7 +148,8 @@ def test_left_and_right_fold_a_category_and_up_down_move(qtbot: QtBot, app: App)
     QTest.keyClick(button, Qt.Key.Key_Right)
     assert screen.nav.is_open("reader")
     QTest.keyClick(button, Qt.Key.Key_Down)
-    assert screen.category == "editor" and screen.category_buttons["editor"].hasFocus()
+    below = screen.category_buttons["flashcards"]  # task 8.8
+    assert screen.category == "flashcards" and below.hasFocus()
 
 
 def test_clicking_a_section_scrolls_the_page_to_it(qtbot: QtBot, app: App) -> None:

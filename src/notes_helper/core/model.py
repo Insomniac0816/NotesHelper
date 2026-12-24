@@ -41,12 +41,16 @@ class Style:
 
     ``callout`` is for lines and blocks: the preset of the box around the node and
     everything under it (``core.callout``), or None for no box.
+
+    ``card`` makes the node a flashcard (``core.flashcards``): True, or None if it is not one.
+    It is no look, but it belongs to the row and is edited, undone and copied as these are.
     """
 
     size: str | None = None
     colour: str | None = None
     pill: bool | None = None
     callout: str | None = None
+    card: bool | None = None
 
     def to_json(self) -> str:
         data: dict[str, str | bool] = {
@@ -56,6 +60,7 @@ class Style:
                 ("colour", self.colour),
                 ("pill", self.pill),
                 ("callout", self.callout),
+                ("card", self.card or None),  # false is stored as no card
             )
             if v is not None
         }
@@ -72,7 +77,10 @@ class Style:
         pill = data.get("pill")
         if not (pill is None or isinstance(pill, bool)):
             raise ValueError(f"style pill must be true or false, got {text!r}")
-        return cls(size=size, colour=colour, pill=pill, callout=callout)
+        card = data.get("card")
+        if not (card is None or isinstance(card, bool)):
+            raise ValueError(f"style card must be true or false, got {text!r}")
+        return cls(size=size, colour=colour, pill=pill, callout=callout, card=card or None)
 
 
 CENTRE: Final = (0.5, 0.5)

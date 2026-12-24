@@ -15,7 +15,11 @@ Flashcards, Concept maps or Graph sketcher. The tool last used is kept.
 - Graph sketcher (task 8.10, ``graph_page``) is one page for the whole app, not split by
   notebook. It is built when first shown.
 
-Flashcards is empty for now: task 8.8 fills the cards due and "Review all due".
+- Flashcards (task 8.8, ``docs/design/Workshop — Flashcards.svg``): a notebook's row says how
+  many cards are due; one notebook lists its notes, each with Drill (``cards_page``). A review
+  or drill takes the page (``review_page``), its progress in place of the switch. It starts at
+  once: whether a drill counts is a setting. Left with "Open in note", or by going anywhere
+  else, it waits, and shows again the next time the Workshop does.
 
 "Back to notes" shows when the Workshop was opened from a notebook, and then a graph can go
 into that note. The window knows where that was: the screen only asks (``back_requested``,
@@ -26,6 +30,7 @@ the window calls ``leave_board`` before any other screen shows.
 from __future__ import annotations
 
 from collections.abc import Callable
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Final, NamedTuple
 
@@ -46,7 +51,16 @@ from PySide6.QtWidgets import (
 )
 
 from notes_helper.core.board import DEFAULT_TITLE, BoardInfo
+from notes_helper.core.flashcards import (
+    CardRow,
+    Session,
+    count_due,
+    drill_cards,
+    due_cards,
+    local_day,
+)
 from notes_helper.core.graph import Graph
+from notes_helper.core.hoist import find
 from notes_helper.core.library import initials
 from notes_helper.core.model import NotebookSummary
 from notes_helper.core.settings_defs import WorkshopTool
@@ -67,11 +81,17 @@ from notes_helper.ui.themed import set_icon, theme_signal
 from notes_helper.ui.workshop import boards_page
 from notes_helper.ui.workshop.board_page import BoardPage
 from notes_helper.ui.workshop.boards_page import BoardsList
+from notes_helper.ui.workshop.cards_page import CardsPage, DueLabel, cards_text
 from notes_helper.ui.workshop.graph_page import GraphPage
+from notes_helper.ui.workshop.picture import PictureLabel
+from notes_helper.ui.workshop.review_page import UNDO_TEXT, ReviewPage, Scope
 
 TITLE: Final = "Workshop"
 BACK_TEXT: Final = "Back to notes"
 REVIEW_TEXT: Final = "Review all due"
+NOTHING_DUE_TEXT: Final = "Nothing due"
+DRILL_ALL_TEXT: Final = "Drill all"
+EVERY_NOTEBOOK: Final = "All notebooks"
 INSERT_TEXT: Final = "Insert into note"
 INSERT_TIP: Final = "Insert this graph into the note you came from"
 NO_NOTE_TIP: Final = "Open the Workshop from a note to insert this graph"
@@ -84,7 +104,7 @@ ADD_ROWS_TEXT: Final = "Add from notes"
 CHIPS: Final = 3  # boards on a notebook's row
 CHIP_WIDTH: Final = 170  # a longer name ends in "…"
 NAME_SHARE: Final = 0.26  # of a row's width, so the boards of every row start in line
-NARROW: Final = 1000  # px: "Back to notes" is only its arrow below this, with a board open
+NARROW: Final = 1000  # px: "Back to notes" is only its arrow below this, beside other buttons
 ROW_HEIGHT: Final = 78
 HEADER_HEIGHT: Final = 52  # its tallest button
 PILL_RADIUS: Final = 20
@@ -102,7 +122,6 @@ TOOLS: Final[dict[WorkshopTool, ToolText]] = {
         "Flashcards",
         "cards",
         "No cards yet",
-        "Cards made from this notebook are reviewed here.",
     ),
     WorkshopTool.CONCEPT_MAPS: ToolText(
         "Concept maps",
@@ -112,27 +131,6 @@ TOOLS: Final[dict[WorkshopTool, ToolText]] = {
     ),
     WorkshopTool.GRAPH_SKETCHER: ToolText("Graph sketcher", "graph"),
 }
-
-
-class _IconLabel(QLabel):
-    """An icon that is only a picture, in a theme colour."""
-
-    def __init__(self, name: str, size: int, parent: QWidget | None = None) -> None:
-        super().__init__(parent)
-        self._name = name
-        self._size = size
-        self.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        theme_signal().changed.connect(self._draw)  # a method: gone with the label
-        self._draw()
-
-    def set_name(self, name: str) -> None:
-        self._name = name
-        self._draw()
-
-    @Slot()
-    def _draw(self) -> None:
-        shown = icon(self._name, current_tokens().text_muted, self._size)
-        self.setPixmap(shown.pixmap(QSize(self._size, self._size), self.devicePixelRatio()))
 
 
 class _ToolButton(PressButton):
@@ -204,6 +202,8 @@ class NotebookRow(NavButton):
         self.name_label.setProperty("role", "cardTitle")
         self.status_label = QLabel()
         self.status_label.setProperty("role", "muted")
+        self.due = DueLabel()  # flashcards: how many are due, or when the next ones are
+        self.due.hide()
         self._boards: list[BoardInfo] | None = None  # None: not the tool shown
         self.chips: list[NavButton] = []
         self._chips_host = _ChipsHost()
@@ -224,9 +224,10 @@ class NotebookRow(NavButton):
         row.addWidget(tile)
         row.addWidget(self.name_label, 1)
         row.addWidget(self.status_label)
+        row.addWidget(self.due)
         row.addWidget(self._chips_host)
         row.addWidget(self.new_button)
-        row.addWidget(_IconLabel("chevron_right", 24))
+        row.addWidget(PictureLabel("chevron_right", 24))
         self._row = row
         for label in self.findChildren(QLabel):  # the click is the row's
             label.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents)
@@ -234,6 +235,16 @@ class NotebookRow(NavButton):
     def set_status(self, text: str) -> None:
         self.status_label.setText(text)
         self.setAccessibleName(f"{self._name}: {text}")
+
+    def set_cards(self, cards: list[CardRow] | None, now: datetime) -> None:
+        """The notebook's flashcards; None for another tool."""
+        self.due.setVisible(bool(cards))
+        if cards:
+            count, today = count_due(cards, now), local_day(now)
+            self.due.show_count(count, today)
+            self.set_status(cards_text(count.cards))
+            due = self.due.label.text()
+            self.setAccessibleName(f"{self._name}: {cards_text(count.cards)}, {due}")
 
     def set_boards(self, boards: list[BoardInfo] | None) -> None:
         """The notebook's boards, the last changed first; None for another tool."""
@@ -320,7 +331,7 @@ class _EmptyPage(QFrame):
         self.setObjectName("workshopEmpty")
         self.setProperty("role", "card")
         self.setFixedHeight(380)
-        self._icon = _IconLabel("cards", 32)
+        self._icon = PictureLabel("cards", 32)
         self._icon.setObjectName("workshopEmptyIcon")
         self._icon.setFixedSize(72, 72)
         self.title_label = QLabel()
@@ -378,6 +389,13 @@ class WorkshopScreen(QWidget):
         self._read_notebooks = notebooks
         self._prefs = prefs
         self._summaries: list[NotebookSummary] = []
+        self._cards: list[CardRow] = []  # flashcards, every notebook's, in the rows' order
+        self.clock: Callable[[], datetime] = lambda: datetime.now(UTC)
+        self.review = ReviewPage(repo, library_dir, prefs)
+        self.review.clock = lambda: self.clock()
+        self.review.finished.connect(self.end_review)
+        self.review.ended.connect(self._on_review_ended)
+        self.review.open_requested.connect(self.row_open_requested)
         self._notebook_id: int | None = None
         self._tool = prefs.get(store.WORKSHOP_TOOL)
         self.rows: list[NotebookRow] = []
@@ -392,6 +410,7 @@ class WorkshopScreen(QWidget):
         self._no_bar = QWidget()  # beside the switch when the tool has no bar of its own
         self._no_bar.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Preferred)
         self._tool_row.addWidget(self._no_bar, 1)
+        self._tool_row.addWidget(self.review.bar, 1)
         layout.addLayout(self._tool_row)
         layout.addWidget(self._build_pages(), 1)
         self._show()
@@ -432,8 +451,11 @@ class WorkshopScreen(QWidget):
         self.back_button.clicked.connect(self.back_requested)
         self.review_button = NavButton(REVIEW_TEXT)
         self.review_button.setProperty("role", "primaryLarge")
-        self.review_button.setToolTip(TOOLS[WorkshopTool.FLASHCARDS].empty)
-        self.review_button.setEnabled(False)  # until there are cards (task 8.8)
+        self.review_button.clicked.connect(self.review_due)
+        self.drill_button = NavButton(DRILL_ALL_TEXT)
+        self.drill_button.setProperty("role", "plainLarge")
+        self.drill_button.setToolTip("Go through every card of this notebook")
+        self.drill_button.clicked.connect(self._on_drill_all)
         self.insert_button = NavButton(INSERT_TEXT)
         self.insert_button.setProperty("role", "primaryLarge")
         self.insert_button.clicked.connect(self._insert_graph)
@@ -460,7 +482,10 @@ class WorkshopScreen(QWidget):
         header.addWidget(self.name_field, 1)
         header.addStretch()
         header.addWidget(self.back_button)
+        header.addWidget(self.drill_button)
         header.addWidget(self.review_button)
+        header.addWidget(self.review.undo_button)
+        header.addWidget(self.review.end_button)
         header.addWidget(self.insert_button)
         header.addWidget(self.new_board_button)
         header.addWidget(self.add_rows_button)
@@ -528,7 +553,16 @@ class WorkshopScreen(QWidget):
         self.boards_list.opened.connect(self.open_board)
         self.boards_list.asked.connect(self._on_board_asked)
         self.pages = QStackedWidget()
-        for page in (self.rows_area, self._empty_host, self._none_host, self.boards_list):
+        self.cards_page = CardsPage()
+        self.cards_page.drill_requested.connect(self._on_drill_note)
+        for page in (
+            self.rows_area,
+            self._empty_host,
+            self._none_host,
+            self.boards_list,
+            self.cards_page,
+            self.review,
+        ):
             self.pages.addWidget(page)
         return self.pages
 
@@ -559,8 +593,14 @@ class WorkshopScreen(QWidget):
     ) -> None:
         """Read the notebooks again and show ``notebook_id``, or every notebook (None, or
         one that is not listed). ``back``: there are notes to go back to. ``board``: open
-        that board of the notebook, with the focus on ``card``."""
+        that board of the notebook, with the focus on ``card``. A review that waits shows
+        again, whichever notebook is asked for."""
         self._summaries = self._read_notebooks()
+        if board is not None:
+            self.review.stop()
+        if self.reviewing:
+            notebook_id = self.review.scope.notebook_id
+            self.review.resume()  # it ends here if every card is gone
         self._board_open = False
         self._notebook_id = notebook_id if self._summary(notebook_id) is not None else None
         self._back, self._opened = back, True
@@ -581,6 +621,7 @@ class WorkshopScreen(QWidget):
             old.hide()
             old.deleteLater()
         self.rows = []
+        self._read_cards()
         for index, summary in enumerate(self._summaries):
             row = NotebookRow(summary)
             row.clicked.connect(self._on_row)
@@ -592,27 +633,34 @@ class WorkshopScreen(QWidget):
     def _show(self) -> None:
         summary = self._summary(self._notebook_id)
         name = summary.notebook.name if summary is not None else ""
-        flashcards = self._tool is WorkshopTool.FLASHCARDS
-        maps = self._tool is WorkshopTool.CONCEPT_MAPS
-        graphs = self._tool is WorkshopTool.GRAPH_SKETCHER
+        # What came of a review shows with the switch and the header of its notebook.
+        ended = self.review.left == 0
+        reviewing = self.reviewing and not ended
+        flashcards = self._tool is WorkshopTool.FLASHCARDS and not reviewing
+        maps = self._tool is WorkshopTool.CONCEPT_MAPS and not reviewing
+        graphs = self._tool is WorkshopTool.GRAPH_SKETCHER and not reviewing
         board = self.board_page if maps and self._board_open and summary is not None else None
-        self.title_label.setVisible(summary is None)
+        named = summary is not None or self.reviewing
+        self.title_label.setVisible(not named)
         for widget in (self.crumb_button, self._separator):
-            widget.setVisible(summary is not None)
+            widget.setVisible(named)
+        self._show_review(reviewing)
         for widget in (self.book_button, self._board_separator):
             widget.setVisible(board is not None)
         if board is None:
             self.name_field.hide()
-        self.name_label.setVisible(summary is not None and self.name_field.isHidden())
+        self.name_label.setVisible(named and self.name_field.isHidden())
+        if self.reviewing:
+            name = self.review.scope.title
         self.name_label.set_full_text(name if board is None else board.canvas.board.title)
         metrics = self.book_button.fontMetrics()
         self.book_button.setText(metrics.elidedText(name, Qt.TextElideMode.ElideRight, 260))
         self.book_button.setToolTip(f"Every board of {name}")
-        self.review_button.setVisible(summary is None and flashcards)
+        self._show_due(flashcards, summary)
         self.insert_button.setVisible(graphs)
         self.new_board_button.setVisible(maps and summary is not None and board is None)
         self.add_rows_button.setVisible(board is not None)
-        self._no_bar.setVisible(not graphs and board is None)
+        self._no_bar.setVisible(not graphs and board is None and not reviewing)
         if self.board_page is not None:
             self.board_page.bar.setVisible(board is not None)
         self._show_back()
@@ -623,7 +671,9 @@ class WorkshopScreen(QWidget):
             self.pages.setCurrentWidget(page)
         if self.graph_page is not None:
             self.graph_page.bar.setVisible(graphs)
-        if graphs:
+        if self.reviewing:
+            self.pages.setCurrentWidget(self.review)
+        if graphs or self.reviewing:
             return
         self.empty_page.show_tool(self._tool)
         boards: dict[int, list[BoardInfo]] = {}
@@ -633,8 +683,13 @@ class WorkshopScreen(QWidget):
         for row in self.rows:
             row.set_status(TOOLS[self._tool].empty)
             row.set_boards(boards.get(row.notebook_id, []) if maps else None)
+            row.set_cards(self._cards_of(row.notebook_id) if flashcards else None, self.clock())
         if board is not None:
             self.pages.setCurrentWidget(board)
+        elif summary is not None and flashcards:
+            notes = self._repo.list_notes(summary.notebook.id)
+            self.cards_page.show_cards(notes, self._cards_of(summary.notebook.id), self.clock())
+            self.pages.setCurrentWidget(self.cards_page)
         elif summary is not None:
             mine = boards.get(summary.notebook.id, [])
             if mine:
@@ -646,13 +701,152 @@ class WorkshopScreen(QWidget):
             self.pages.setCurrentWidget(self._none_host)
 
     def _show_back(self) -> None:
-        """With a board open in a narrow window, its name gets the room."""
-        narrow = self._board_open and self.width() < NARROW
+        """With other buttons beside it in a narrow window, the name gets the room. Not
+        during a review, which ends first."""
+        self.back_button.setVisible(self._back and self.review.left in (None, 0))
+        crowded = self._board_open or not self.drill_button.isHidden()
+        narrow = crowded and self.width() < NARROW
         self.back_button.setText("" if narrow else f" {BACK_TEXT}")
+        self.review.undo_button.setText("" if self.width() < NARROW else f" {UNDO_TEXT}")
 
     def resizeEvent(self, event: QResizeEvent) -> None:
         super().resizeEvent(event)
         self._show_back()
+
+    # Flashcards (task 8.8)
+
+    @property
+    def reviewing(self) -> bool:
+        """A review or drill is on, or waits to go on."""
+        return self.review.active
+
+    @property
+    def review_left(self) -> int | None:
+        """How many cards the review has left (0: it shows what came of it), None with none."""
+        return self.review.left
+
+    def _read_cards(self) -> None:
+        """Every card of the notebooks listed, in their order."""
+        place = {s.notebook.id: n for n, s in enumerate(self._summaries)}
+        cards = [c for c in self._repo.list_cards() if c.notebook_id in place]
+        self._cards = sorted(cards, key=lambda c: place[c.notebook_id])
+
+    def _cards_of(self, notebook_id: int | None) -> list[CardRow]:
+        return [c for c in self._cards if notebook_id in (None, c.notebook_id)]
+
+    def _show_due(self, flashcards: bool, summary: NotebookSummary | None) -> None:
+        """ "Review all due", or for one notebook "Review 12 due" and Drill all."""
+        self.review_button.setVisible(flashcards)
+        cards = self._cards_of(summary.notebook.id if summary is not None else None)
+        drills = flashcards and summary is not None and bool(cards)
+        self.drill_button.setVisible(drills and not self.reviewing)
+        due = count_due(cards, self.clock()).due if flashcards else 0
+        text = f"Review {due} due" if due else NOTHING_DUE_TEXT
+        self.review_button.setText(REVIEW_TEXT if summary is None else text)
+        self.review_button.setEnabled(bool(due))
+        tip = "The most overdue cards come first" if due else NOTHING_DUE_TEXT
+        self.review_button.setToolTip(tip if cards else TOOLS[WorkshopTool.FLASHCARDS].empty)
+
+    def _show_review(self, reviewing: bool) -> None:
+        """A review's own buttons and progress take the place of the switch."""
+        self.tool_switch.setVisible(not reviewing)
+        for widget in (self.review.bar, self.review.undo_button, self.review.end_button):
+            widget.setVisible(reviewing)
+
+    @Slot()
+    def _on_review_ended(self) -> None:
+        self._read_cards()
+        self._show()
+
+    def _start(self, session: Session, scope: Scope) -> None:
+        """A review or drill, ready to show. Flashcards is the tool in use from now on, also
+        when a drill was asked for in a note."""
+        self._tool = WorkshopTool.FLASHCARDS
+        self._prefs.set(store.WORKSHOP_TOOL, self._tool)
+        self._check_tool()
+        self.review.start(session, scope)
+
+    def _check_tool(self) -> None:
+        for button in self.tool_buttons.values():
+            button.setChecked(button.tool is self._tool)
+
+    @Slot()
+    def review_due(self) -> None:
+        """Review all due, of every notebook or of the one shown."""
+        summary = self._summary(self._notebook_id)
+        self._read_cards()
+        cards = due_cards(self._cards_of(self._notebook_id), self.clock())
+        if not cards:
+            self._show()
+            self.focus_start()
+            return
+        name = summary.notebook.name if summary is not None else EVERY_NOTEBOOK
+        self._start(Session(cards), Scope(self._notebook_id, name))
+        self._show()
+        self.review.focus_start()
+
+    @Slot()
+    def _on_drill_all(self) -> None:
+        if self._notebook_id is not None:
+            self._drill(self._notebook_id)
+
+    @Slot(int)
+    def _on_drill_note(self, note_id: int) -> None:
+        if self._notebook_id is not None:
+            self._drill(self._notebook_id, note_id)
+
+    def _drill(self, notebook_id: int, note_id: int | None = None) -> None:
+        if self.start_drill(notebook_id, note_id):
+            self._show()
+            self.review.focus_start()
+
+    def start_drill(
+        self, notebook_id: int, note_id: int | None = None, node_id: int | None = None
+    ) -> bool:
+        """Get a drill ready: every card of a notebook, of one note or of the branch of row
+        ``node_id`` in that note, the due ones first. The due ones count; the others only if
+        the student says so in Settings, and none in Getting started. False if there is no
+        card."""
+        book = self._repo.get_notebook(notebook_id)
+        everything = self._repo.list_cards(notebook_id)
+        scope = [c for c in everything if note_id in (None, c.note_id)]
+        if note_id is not None and node_id is not None:
+            branch = find(self._repo.load_tree(note_id), node_id)
+            inside = {i.node.id for i in branch.walk()} if branch is not None else set()
+            scope = [c for c in scope if c.node_id in inside]
+        if book is None or not scope:
+            return False
+        guide = self._summary_of_all(notebook_id) is None
+        due = [] if guide else due_cards(everything, self.clock())
+        counting = None if self._prefs.get(store.DRILLS_COUNT) else {c.node_id for c in due}
+        session = Session(drill_cards(scope, due), counting=set() if guide else counting)
+        self._start(session, Scope(notebook_id, book.name, guide=guide))
+        return True
+
+    def _summary_of_all(self, notebook_id: int) -> NotebookSummary | None:
+        """The notebook as listed now: None for Getting started, which is never listed."""
+        return next((s for s in self._read_notebooks() if s.notebook.id == notebook_id), None)
+
+    @Slot()
+    def end_review(self) -> None:
+        """Back to the notebook the review was of, or to every notebook; from Getting started,
+        to its note."""
+        scope = self.review.scope
+        self.review.stop()
+        self._read_cards()
+        self._notebook_id = scope.notebook_id if self._summary(scope.notebook_id) else None
+        self._show()
+        if not self.isVisible():
+            return
+        self.focus_start()
+        if scope.guide and self._back:
+            self.back_requested.emit()
+
+    def keyPressEvent(self, event: QKeyEvent) -> None:
+        if self.reviewing and self.review.handle_key(event):
+            event.accept()
+            return
+        super().keyPressEvent(event)
 
     # Concept maps (task 8.11)
 
@@ -863,10 +1057,14 @@ class WorkshopScreen(QWidget):
             self.graph_page.keep_now()
 
     def focus_start(self, notebook_id: int | None = None, *, board: int | None = None) -> None:
-        """Put the focus where the student starts: the row of ``notebook_id`` or else the
-        first, the button of the page without notebooks, the open board, the tile of
-        ``board`` or else the first, New board for a notebook without one, the line to type in
-        the graph sketcher, or the tool's own button when its page has nothing to press."""
+        """Put the focus where the student starts: the card of a review; the row of
+        ``notebook_id`` or else the first; the button of the page without notebooks; "Review
+        due" of one notebook's cards or else its first Drill; the open board; the tile of
+        ``board`` or else the first; New board for a notebook without one; the line to type in
+        the graph sketcher; or the tool's own button when its page has nothing to press."""
+        if self.reviewing:
+            self.review.focus_start()
+            return
         if self._tool is WorkshopTool.GRAPH_SKETCHER and self.graph_page is not None:
             self.graph_page.sketcher.focus_start()
             return
@@ -882,6 +1080,9 @@ class WorkshopScreen(QWidget):
         elif self.board_page is not None and shown is self.board_page:
             self.board_page.focus_board()
             return
+        elif shown is self.cards_page:
+            due = self.review_button if self.review_button.isEnabled() else None
+            target = due or self.cards_page.first_button() or target
         elif self.new_board_button.isVisibleTo(self):
             target = self.new_board_button
         target.setFocus(Qt.FocusReason.OtherFocusReason)
@@ -908,6 +1109,8 @@ class WorkshopScreen(QWidget):
         if not self.leave_board():
             return
         self._board_open = False
+        self.review.stop()
+        self._read_cards()
         left, self._notebook_id = self._notebook_id, None
         self._show()
         self.focus_start(left)
@@ -922,11 +1125,14 @@ class WorkshopScreen(QWidget):
         """Show ``tool``, for the same notebook, and keep it for the next time."""
         for button in self.tool_buttons.values():  # a click on the chosen one unchecked it
             button.setChecked(button.tool is tool)
+        if self.reviewing:  # it shows what came of a review: that is over now
+            self.review.stop()
+            self._read_cards()
+            self._show()
         if tool is self._tool:
             return
         if not self.leave_board():
-            for button in self.tool_buttons.values():
-                button.setChecked(button.tool is self._tool)
+            self._check_tool()
             return
         self._board_open = self.board_id is not None
         self._tool = tool

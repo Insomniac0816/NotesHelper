@@ -403,6 +403,146 @@ QPushButton[role="primaryLarge"][lit="true"] {
     background-color: $accent_soft;
     color: $accent;
 }
+QPushButton#workshopRow QWidget#dueColumn, QFrame#cardNoteRow QWidget#dueColumn,
+QFrame#cardNoteRow QLabel, QFrame#missedRow QLabel, QFrame#gradeCount QLabel,
+QPushButton#gradeButton QLabel, QFrame#reviewEnd QLabel, QFrame#reviewCard QLabel,
+QWidget#reviewFiller, QWidget#reviewBar, QWidget#reviewBar QLabel, QWidget#missedRows,
+QScrollArea#missedArea {
+    background-color: transparent;
+}
+QWidget#reviewBar QProgressBar {
+    background-color: $surface_raised;
+}
+QLabel#cardsSummary, QFrame#cardNoteRow QLabel {
+    font-size: 15px;
+}
+QFrame#cardNoteRow QLabel[role="cardTitle"] {
+    font-size: 17px;
+}
+QPushButton#workshopRow QLabel[role="duePill"], QFrame#cardNoteRow QLabel[role="duePill"] {
+    background-color: $accent_soft;
+    color: $accent;
+    border-radius: 14px;
+    padding: 4px 14px;
+    font-size: 15px;
+    font-weight: 600;
+}
+QFrame#cardNoteRow {
+    background-color: $surface;
+    border-radius: 18px;
+}
+QPushButton#drillButton, QPushButton#openInNote, QPushButton#noticeButton {
+    background-color: $surface_raised;
+    border: 2px solid transparent;
+    border-radius: 18px;
+    padding: 0 18px;
+    min-height: 34px;
+    font-size: 14px;
+    font-weight: 600;
+}
+QPushButton#noticeButton {
+    border-radius: 14px;
+    padding: 0 14px;
+    min-height: 26px;
+    font-size: 13px;
+}
+QPushButton#drillButton:hover, QPushButton#openInNote:hover {
+    background-color: $accent_soft;
+}
+QPushButton#drillButton:focus, QPushButton#openInNote:focus, QPushButton#noticeButton:focus {
+    border-color: $accent;
+}
+QPushButton[role="plainLarge"]:disabled {
+    color: $text_muted;
+}
+QFrame#reviewCard {
+    background-color: $surface;
+    border: 2px solid transparent;
+    border-radius: 24px;
+}
+QFrame#reviewCard:focus {
+    border-color: $accent;
+}
+QScrollArea#reviewRows, QScrollArea#reviewRows > QWidget,
+QScrollArea#reviewRows QWidget#noteContent {
+    background-color: transparent;
+    border: none;
+}
+QFrame#reviewDivider {
+    background-color: $border;
+}
+QLabel#practiceChip {
+    border-radius: 12px;
+    padding: 3px 11px;
+    font-size: 13px;
+    font-weight: 600;
+}
+QFrame#reviewCard QLabel#practiceChip {
+    background-color: $surface_raised;
+}
+QPushButton#gradeButton {
+    background-color: $surface_raised;
+    border: 2px solid transparent;
+    border-radius: 20px;
+    padding: 0;
+    text-align: left;
+}
+QPushButton#gradeButton:hover {
+    background-color: $accent_soft;
+}
+QPushButton#gradeButton:focus {
+    border-color: $accent;
+}
+QLabel#keyCap, QPushButton#gradeButton QLabel#keyCap, QFrame#workshopEmpty QLabel#keyCap {
+    background-color: transparent;
+    color: $text_muted;
+    border: 1px solid $border;
+    border-radius: 8px;
+    font-size: 13px;
+    font-weight: 600;
+}
+QFrame#workshopEmpty QLabel#keyCap {
+    padding: 3px 9px;
+}
+QLabel#gradeName {
+    font-size: 17px;
+    font-weight: 600;
+}
+QLabel#gradeName[grade="missed"] {
+    color: $danger;
+}
+QLabel#gradeName[grade="hard"] {
+    color: $note_yellow;
+}
+QLabel#gradeName[grade="good"] {
+    color: $note_green;
+}
+QLabel#gradeName[grade="easy"] {
+    color: $note_blue;
+}
+QFrame#gradeCount, QFrame#missedRow {
+    background-color: $surface_sunken;
+    border-radius: 16px;
+}
+QFrame#gradeCount QLabel#gradeName {
+    font-size: 14px;
+}
+QLabel#gradeNumber, QLabel#reviewEndTitle {
+    font-size: 24px;
+    font-weight: 600;
+}
+QLabel#missedTitle {
+    font-size: 15px;
+    font-weight: 600;
+}
+QLabel#missedText {
+    font-size: 16px;
+    font-weight: 600;
+}
+QFrame#reviewEnd QLabel#workshopEmptyIcon {
+    background-color: $accent_soft;
+    border-radius: 32px;
+}
 QWidget#workshopChips, QWidget#boardBar {
     background-color: transparent;
 }
@@ -1638,12 +1778,14 @@ QLabel#practiceTitle {
 QLabel#practiceText {
     font-size: 13px;
 }
-QFrame#tipBanner, QFrame#leftOutBanner, QFrame#saveBanner {
+QFrame#tipBanner, QFrame#leftOutBanner, QFrame#saveBanner, QFrame#cardNotice,
+QFrame#reviewNotice {
     background-color: $accent_soft;
     border: 1px solid $border;
     border-radius: 12px;
 }
-QFrame#tipBanner QLabel, QFrame#leftOutBanner QLabel, QFrame#saveBanner QLabel {
+QFrame#tipBanner QLabel, QFrame#leftOutBanner QLabel, QFrame#saveBanner QLabel,
+QFrame#cardNotice QLabel, QFrame#reviewNotice QLabel {
     background-color: transparent;
     color: $text;
     font-size: 13px;

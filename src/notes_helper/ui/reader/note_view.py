@@ -160,6 +160,7 @@ from notes_helper.core.study import (
     note_blanks,
 )
 from notes_helper.core.toolbar import (
+    CARD_LABEL,
     EDIT_CAPTION_LABEL,
     EDIT_EQUATION_LABEL,
     EDIT_GRAPH_LABEL,
@@ -167,6 +168,7 @@ from notes_helper.core.toolbar import (
     GRAPH_LABEL,
     HIDE_LABEL,
     MOVE_UNDER_LABEL,
+    NO_CARD_LABEL,
     SAVE_GRAPH_LABEL,
     SHOW_LABEL,
     TYPE_EQUATION_LABEL,
@@ -205,6 +207,7 @@ from notes_helper.ui.themed import set_icon
 FOCUS_ON_TEXT: Final = "Focus on section"  # focus mode (task 6.2: hoisting in the code)
 STEP_OUT_TEXT: Final = "Step out one level"
 LEAVE_FOCUS_TEXT: Final = "Leave focus mode"
+DRILL_BRANCH_TEXT: Final = "Drill this branch"  # task 8.8
 PAGE_MARGIN_X: Final = 18  # plus the row gutter: text starts 36 px in, as in the mockup
 PAGE_MARGIN_Y: Final = 28
 CARD_GAP: Final = 12
@@ -225,6 +228,19 @@ NARROW_WIDTH: Final = 760  # the page's widest with Reader width set to Narrow
 # ``refresh`` draws the page again from scratch when an edit needs more new rows than this
 # (a long paste, undoing a big drop): then making every row costs about the same.
 REFRESH_MAX_NEW_ROWS: Final = 150
+
+
+def card_count(forest: Sequence[TreeNode]) -> int:
+    """How many rows of ``forest`` are flashcards: made one, and with an answer under them."""
+    return sum(
+        item.node.style.card is True and bool(item.children)
+        for root in forest
+        for item in root.walk()
+    )
+
+
+def cards_text(count: int) -> str:
+    return f"{count} card{'' if count == 1 else 's'}"
 
 
 def drag_scroll_step(y: int, height: int) -> int:
@@ -486,6 +502,10 @@ class NoteView(QScrollArea):
     pill_requested = Signal(object, object)
     # The rows, and the ``core.callout.Callout`` to box them as or None (task 8.13).
     callout_requested = Signal(object, object)
+    # Flashcards (task 8.8), asked by a menu: the rows to make cards, or cards no longer,
+    # and the row whose branch to drill.
+    card_requested = Signal(object)
+    drill_requested = Signal(int)
     study_changed = Signal()  # study mode: a blank was answered or revealed (task 6.17)
     # The eye toggle in a row menu (task 6.17): line ids, or None for the text being typed.
     hide_requested = Signal(object)
@@ -558,6 +578,7 @@ class NoteView(QScrollArea):
         self._editor_row: NodeRow | None = None
         self.editor_host: NoteHost | None = None
         self.can_link_pages: Callable[[], bool] = lambda: False  # task 8.16
+        self.can_make_cards: Callable[[], bool] = lambda: False  # task 8.8
         # What the row menu's Callout entry shows for some rows: the reader's answer (8.13).
         self.callout_state: Callable[[Collection[int]], CalloutState] = lambda ids: CalloutState(
             None, False, False
@@ -1108,6 +1129,7 @@ class NoteView(QScrollArea):
             out.triggered.connect(lambda: self.hoist_requested.emit(parent))
             whole = menu.addAction(LEAVE_FOCUS_TEXT)
             whole.triggered.connect(lambda: self.hoist_requested.emit(None))
+        self._card_actions(menu, row)
         if self._editing and row.item.node.type is NodeType.LINE:
             chosen = self.selected_ids if row.node_id in self._selection else ()
             ids, pill = self.pill_toggle(chosen or (row.node_id,))
@@ -1132,6 +1154,28 @@ class NoteView(QScrollArea):
         if self._editing and not isinstance(row, (TableRow, ImageRow)):
             self._hide_action(menu, row)
         return menu
+
+    def _card_actions(self, menu: QMenu, row: NodeRow) -> None:
+        """Reading and edit mode (task 8.8): the row as a flashcard, or no longer, in edit
+        mode with the selected rows if it is one of them; and a drill of the cards in its
+        branch. Not on a table or an equation, which have no rows under them."""
+        if not self.can_make_cards() or isinstance(row, (TableRow, EquationRow)):
+            return
+        chosen = self._editing and row.node_id in self._selection
+        ids = self.selected_ids if chosen else (row.node_id,)
+        able = [r for i in ids if (r := self._by_id.get(i)) is not None and r.has_children]
+        text = NO_CARD_LABEL if able and all(r.is_card for r in able) else CARD_LABEL
+        menu.addSeparator()
+        make = menu.addAction(f"{text}\t{tip_keys('flashcard')}")
+        make.setObjectName("makeCard")
+        set_icon(make, "cards", "text")
+        make.triggered.connect(lambda: self.card_requested.emit(ids))
+        count = card_count([row.item])
+        if count:
+            drill = menu.addAction(f"{DRILL_BRANCH_TEXT}\t{cards_text(count)}")
+            drill.setObjectName("drillBranch")
+            set_icon(drill, "cards", "text")
+            drill.triggered.connect(lambda: self.drill_requested.emit(row.node_id))
 
     def _callout_actions(self, menu: QMenu, row: NodeRow) -> None:
         """Edit mode (task 8.13): box the row, or the selected rows if it is one of them."""
@@ -1258,11 +1302,13 @@ class NoteView(QScrollArea):
             unlink.triggered.connect(lambda: self.unlink_requested.emit(ids, node_id))
 
     def _text_menu(self, menu: QMenu) -> None:
-        """The text editor's own menu (cut, copy, paste) gets Move under… and the links to
-        the PDF, as a row just typed opens this menu, and the eye toggle."""
+        """The text editor's own menu (cut, copy, paste) gets the flashcard entries, Move
+        under… and the links to the PDF, as a row just typed opens this menu, and the eye
+        toggle."""
         row = self._editor_row
         if row is None or not self._editing:
             return
+        self._card_actions(menu, row)
         self._move_action(menu, row)
         self._link_actions(menu, row)
         if not isinstance(row, (TableRow, ImageRow)):

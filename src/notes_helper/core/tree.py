@@ -358,8 +358,8 @@ def split(tree: Tree, node_id: int, at: int, new_id: int) -> Tree:
     """Cut the node's text at ``at``: it keeps the text before, and a new childless node
     ``new_id`` holding the text after goes right after it, as its next sibling, with the
     same type and style. The node keeps its children. The formatting is cut at ``at``
-    too. A callout (task 8.13) is not copied: one of the two has it, the node, or the new
-    one if it takes all the text of a node with nothing under it.
+    too. A callout (task 8.13) or flashcard (task 8.8) is not copied: one of the two is it,
+    the node, or the new one if it takes all the text of a node with nothing under it.
 
     Splitting a picture's caption makes a line (a picture is never copied). The new node
     keeps the source page if it holds text from it, and has none if it starts empty (the
@@ -374,7 +374,7 @@ def split(tree: Tree, node_id: int, at: int, new_id: int) -> Tree:
         raise TreeError(f"node {new_id} is already in the tree")
     after = node.content[at:]
     image = node.type is NodeType.IMAGE
-    style, plain = node.style, replace(node.style, callout=None)
+    style, plain = node.style, replace(node.style, callout=None, card=None)
     moves = at == 0 and bool(after) and not tree.children(node_id)
     new = replace(
         node,

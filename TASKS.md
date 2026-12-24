@@ -24,7 +24,7 @@ Git history.
 - [ ] 8.5 PPTX and DOCX import.
 - [ ] 8.6 Live linked scrolling in Split.
 - [x] 8.7 Workshop screen.
-- [ ] 8.8 Flashcards with spaced repetition (FSRS).
+- [x] 8.8 Flashcards with spaced repetition (FSRS).
 - [ ] 8.9 Postpone for flashcards.
 - [x] 8.10 Graph sketcher.
 - [x] 8.11 Concept map.

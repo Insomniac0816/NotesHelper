@@ -746,6 +746,11 @@ class NoteEditor(QObject):
         commands = toolbar.set_callout(self.tree, ids, preset)
         return self.push_all(toolbar.CALLOUT_LABEL if preset else "Remove callout", commands)
 
+    def set_card(self, ids: Collection[int], card: bool) -> bool:
+        """The rows as flashcards, or no longer: one undo step (task 8.8)."""
+        label = toolbar.CARD_LABEL if card else toolbar.NO_CARD_LABEL
+        return self.push_all(label, toolbar.set_card(self.tree, ids, card))
+
     def set_format(self, ids: Collection[int], fmt: Format) -> bool:
         """Bold, italic, code or formula over the whole text of each selected row (none
         being typed in): one undo step. The row that had the focus keeps it."""

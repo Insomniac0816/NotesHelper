@@ -43,6 +43,8 @@ BUNDLED = (
     "pyyaml",
     "ziamath",
     "ziafont",
+    "fsrs",
+    "typing-extensions",
     "numpy",
     "pyinstaller",
 )

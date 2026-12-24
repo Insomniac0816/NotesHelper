@@ -101,6 +101,8 @@ CALLOUT_GAP: Final = 4  # inside a card: above and below a callout's box
 CALLOUT_PAD: Final = 8  # inside a card: between the box's edge and its first and last rows
 CALLOUT_RADIUS: Final = 12.0
 CODE_PAD: Final = 4.0  # around LaTeX the app cannot draw, shown as code
+CARD_MARK: Final = 18  # the mark after a flashcard's text (task 8.8)
+CARD_MARK_GAP: Final = 9  # between the text and the mark
 
 
 class RowKind(StrEnum):
@@ -767,6 +769,8 @@ class NodeRow(QWidget):
             parts.append(f"collapsed, {self._hidden_count} hidden")
         elif self.has_children:
             parts.append("expanded")
+        if self.is_card:
+            parts.append("flashcard")
         if self._shows_callout_icon and self._callout is not None:
             parts.append(f"{callout_label(self._callout.preset)} callout")
         if self.page is not None:
@@ -793,6 +797,8 @@ class NodeRow(QWidget):
         right = TAG_SPACE if self.page is not None and self._tags is not TagMode.NEVER else 8
         if self._editing:
             right += EDIT_PAD_X
+        if self.is_card:
+            right += CARD_MARK_GAP + CARD_MARK
         return max(float(width - self._text_left() - right), 40.0)
 
     @property
@@ -1007,6 +1013,33 @@ class NodeRow(QWidget):
         layout, _ = self._text_layout(self._text_width(self.width()))
         return self.span_rect(len(layout.text()) - len(badge), len(badge))
 
+    @property
+    def is_card(self) -> bool:
+        """The row is a flashcard (task 8.8), with an answer under it."""
+        return self._item.node.style.card is True and self.has_children
+
+    def card_rect(self) -> QRectF:
+        """The mark of a flashcard: after the end of its text, or while it is typed in,
+        right of the text's room, so it does not move with every letter."""
+        if not self.is_card:
+            return QRectF()
+        layout, _ = self._text_layout(self._text_width(self.width()))
+        origin = self._text_origin()
+        line = layout.lineAt(max(layout.lineCount() - 1, 0))
+        if line.isValid():
+            right, middle = line.naturalTextWidth(), line.y() + line.height() / 2
+        else:
+            right, middle = 0.0, QFontMetricsF(self._font).height() / 2
+        x = self.editor_rect().right() if self._editor_active else origin.x() + right
+        if self._kind is RowKind.CHIP:
+            x += CHIP_PAD_X
+        top = origin.y() + middle - CARD_MARK / 2
+        return QRectF(x + CARD_MARK_GAP, top, CARD_MARK, CARD_MARK)
+
+    def _paint_card_mark(self, painter: QPainter) -> None:
+        look = icon("cards", current_tokens().accent, CARD_MARK)
+        painter.drawPixmap(self.card_rect().topLeft(), look.pixmap(CARD_MARK, CARD_MARK))
+
     def tag_rect(self) -> QRectF:
         if self.page is None:
             return QRectF()
@@ -1041,6 +1074,8 @@ class NodeRow(QWidget):
                 painter.setBrush(Qt.BrushStyle.NoBrush)
                 painter.drawRoundedRect(self.band_rect(), 8, 8)
             self._paint_content(painter)
+            if self.is_card:
+                self._paint_card_mark(painter)
             if self.chevron_visible():
                 self._paint_chevron(painter)
             if self.handles:

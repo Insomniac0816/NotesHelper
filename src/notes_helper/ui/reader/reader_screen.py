@@ -184,7 +184,7 @@ from notes_helper.core.callout import Callout
 from notes_helper.core.editing import EditSummary
 from notes_helper.core.graph import Graph
 from notes_helper.core.guide import GUIDE_LINKS
-from notes_helper.core.history import BEFORE_SAVE
+from notes_helper.core.history import BEFORE_SAVE, EditSession
 from notes_helper.core.hoist import branch_forest, find, in_branch, path_to
 from notes_helper.core.kept_history import KeptHistories
 from notes_helper.core.marks import Format
@@ -246,7 +246,7 @@ from notes_helper.ui.reader.header import (
 )
 from notes_helper.ui.reader.history_panel import HistoryPanel
 from notes_helper.ui.reader.node_row import COMPACT_LEADING, LEADING, TagMode
-from notes_helper.ui.reader.note_view import NoteView
+from notes_helper.ui.reader.note_view import NoteView, card_count, cards_text
 from notes_helper.ui.reader.page_preview import PDF_MISSING_MESSAGE, PagePreviewPopup
 from notes_helper.ui.reader.pdf_copy import make_copy
 from notes_helper.ui.reader.pdf_crop import (
@@ -296,6 +296,11 @@ NOT_SAVED_TEXT: Final = "This note could not be saved ({error}). "
 DRAFT_KEPT_TEXT: Final = "A draft of your changes is kept."
 NO_DRAFT_TEXT: Final = "Your changes are only in this window: closing it loses them."
 TRY_AGAIN_TEXT: Final = " Press \u2713 to try again."
+PICK_A_CARD_TEXT: Final = "Click the row with the question first, then make it a flashcard."
+CARD_NOT_SAVED_TEXT: Final = "The flashcard could not be saved ({error})."
+DRILL_NOTE_TEXT: Final = "Drill this note"  # in the menu of the header (task 8.8)
+DRILL_NOTEBOOK_TEXT: Final = "Drill this notebook"
+BACK_TO_REVIEW_TEXT: Final = "Back to review"
 RENAME_NOTEBOOK_TIP: Final = "Double-click to rename the notebook"
 RENAME_BLOCKED_TIP: Final = "Press \u2713 first to rename the notebook"
 READING_TIP: Final = "Reading time for this note"
@@ -372,6 +377,7 @@ NOTE_CHANGING_KEYS: Final = frozenset(
         "superscript",
         "symbol",
         "equation",
+        "flashcard",
     }
 )
 # Inline formatting keys (task 6.4), by the format they toggle.
@@ -644,6 +650,10 @@ class ReaderScreen(QWidget):
     note_deleted = Signal(int)  # note id
     notebook_renamed = Signal(int)  # notebook id
     saved = Signal()  # the edits were saved, by Done or by leaving (the notemate: 8.22)
+    # Flashcards (task 8.8): drill a notebook, one of its notes (or None), and one branch of
+    # that note (or None); and go back to the review that waits.
+    drill_requested = Signal(int, object, object)
+    review_requested = Signal()
     study_round_finished = Signal()  # the last covered blank was answered (8.22)
 
     def __init__(
@@ -775,6 +785,8 @@ class ReaderScreen(QWidget):
         self.hoist_action = self._menu_action("hoist", self._hoist_from_menu)
         self.collapse_all_action = self._menu_action("collapse_all", self.collapse_all)
         self.expand_all_action = self._menu_action("expand_all", self.expand_all)
+        self.drill_note_action = self._menu_action("cards", self.drill_note)
+        self.drill_notebook_action = self._menu_action("cards", self.drill_notebook)
         self.history_action = self._menu_action("history", self._toggle_history)
         self.history_action.setCheckable(True)
         self.edit_button = EditButton()
@@ -862,6 +874,9 @@ class ReaderScreen(QWidget):
         self.note_view.link_requested.connect(self._later(self.link_page))
         self.note_view.unlink_requested.connect(self._later(self.unlink_page))
         self.note_view.move_under_requested.connect(self._later(self.move_under))
+        self.note_view.can_make_cards = lambda: self._note is not None and self._viewing is None
+        self.note_view.card_requested.connect(self._later(self.toggle_card))
+        self.note_view.drill_requested.connect(self._later(self.drill_branch))
         self.selection_count = SelectionCount(self.note_view)
         self.note_view.study_changed.connect(self._show_study)
         self.note_view.tree_shown.connect(self._show_outline)
@@ -890,6 +905,18 @@ class ReaderScreen(QWidget):
         save_row.setContentsMargins(PAGE_BAR_MARGIN, 0, 18, 0)
         save_row.addWidget(self.save_banner)
         inner.addLayout(save_row)
+        # Flashcards (task 8.8): why a row cannot be one, and the way back to a review that
+        # waits while the student looks at a card's row.
+        self.card_notice = NoticeBar("cardNotice", "Dismiss the message")
+        self.review_notice = NoticeBar("reviewNotice", "Dismiss the message")
+        self.review_button = self.review_notice.add_button(BACK_TO_REVIEW_TEXT)
+        self.review_button.clicked.connect(self.review_requested)
+        self.review_notice.dismissed.connect(self.focus_note)
+        for notice in (self.review_notice, self.card_notice):
+            notice_row = QHBoxLayout()
+            notice_row.setContentsMargins(PAGE_BAR_MARGIN, 0, 18, 0)
+            notice_row.addWidget(notice)
+            inner.addLayout(notice_row)
         # Task 7.9: Getting started says it is a practice notebook, above its notes.
         self.practice_banner = PracticeBanner()
         self.practice_banner.hide()
@@ -995,6 +1022,7 @@ class ReaderScreen(QWidget):
                 ("move_up", self.move_up),
                 ("move_down", self.move_down),
                 ("edit", self._edit_key),
+                ("flashcard", self._card_key),
                 ("pdf_mode", self.cycle_pdf_mode),
                 ("pdf_crop", self.toggle_crop),
                 *((name, lambda f=fmt: self.toggle_format(f)) for name, fmt in FORMAT_KEYS.items()),
@@ -1346,6 +1374,7 @@ class ReaderScreen(QWidget):
         self._note = None
         self._shown_id = None
         self.left_out_banner.hide()
+        self.card_notice.hide()
         self._new_note_id = None
         self._viewing = None
         self._notebook_id = None
@@ -1368,6 +1397,7 @@ class ReaderScreen(QWidget):
         self._forest = []
         self._shown_id = None
         self.left_out_banner.hide()
+        self.card_notice.hide()
         self._viewing = None
         self.note_view.preset_hoist(None)
         self.hoist_bar.set_path("", [])
@@ -1438,6 +1468,7 @@ class ReaderScreen(QWidget):
         follow = self._current_match() if again else None
         if not again:
             self.left_out_banner.hide()  # it was about the note before
+            self.card_notice.hide()
         self._viewing = None
         self._shown_id = note.id
         self._note = note
@@ -2619,6 +2650,7 @@ class ReaderScreen(QWidget):
         self.edit_status.clear()  # the edit ended: its messages are done
         self.toolbar.tip_banner.hide()
         self.save_banner.hide()
+        self.card_notice.hide()
         self.save_problem = ""
         self._show_edit_ui(False)
 
@@ -2851,6 +2883,113 @@ class ReaderScreen(QWidget):
             return False
         return editor.set_callout(ids, preset)
 
+    # Flashcards (task 8.8)
+
+    def _card_key(self) -> None:
+        if self.isVisible() and self.note_shown():
+            self.toggle_card()
+
+    def toggle_card(self, ids: Collection[int] | None = None) -> bool:
+        """Make the rows ``ids`` flashcards, or cards no longer if all of them are: else the
+        selected rows in edit mode, or the row in use while reading. One undo step; while
+        reading it is stored at once. A row with nothing under it cannot be a card: the strip
+        above the note says so. The focus stays on the row."""
+        if self._note is None or self._viewing is not None or popup_open(self):
+            return False
+        editor, view = self._editor, self.note_view
+        if ids is None:
+            node_id = view.focused_node()
+            ids = self.selected_ids() if editor is not None else ()
+            ids = ids or (() if node_id is None else (node_id,))
+        tree = editor.tree if editor is not None else Tree.from_forest(self._forest)
+        ids = toolbar_choices.in_order(tree, ids)
+        state = toolbar_choices.card_state(tree, ids)
+        if state is None:
+            self.card_notice.show_text(toolbar_choices.NO_ANSWER_TEXT if ids else PICK_A_CARD_TEXT)
+            self._focus_card_row(ids)
+            return False
+        self.card_notice.hide()
+        if editor is not None:
+            done = editor.set_card(ids, not state)
+        else:
+            done = self._store_cards(tree, ids, not state)
+        self._focus_card_row(ids)
+        return done
+
+    def _focus_card_row(self, ids: Collection[int]) -> None:
+        """The keyboard is on one of the rows acted on, or in the text being typed."""
+        focused = self.note_view.focused_node()
+        window = self.window()
+        inside = self.note_view.isAncestorOf(window.focusWidget() or window)
+        if ids and not (inside and focused in ids):
+            self._focus_menu_row(next(iter(ids)))
+        elif not inside:
+            self.focus_note()
+
+    def _store_cards(self, tree: Tree, ids: Collection[int], card: bool) -> bool:
+        """Reading: the change is stored at once, with no version of its own, and is a step
+        in the note's undo history for the next time it is edited."""
+        note = self._note
+        assert note is not None
+        kept = self._kept.get(note.id, tree, note.title)
+        session = EditSession(
+            tree, title=note.title, note_id=note.id, kept=kept.history if kept else None
+        )
+        label = toolbar_choices.CARD_LABEL if card else toolbar_choices.NO_CARD_LABEL
+        session.push_all(label, toolbar_choices.set_card(tree, ids, card))
+        try:
+            self._repo.save_tree(note.id, session.save(), version=False)
+        except SAVE_ERRORS as error:
+            self.card_notice.show_text(CARD_NOT_SAVED_TEXT.format(error=error))
+            return False
+        history = session.kept
+        assert history is not None
+        pictures = kept.pictures if kept is not None else {}
+        self._kept.put(note.id, history.tree, history.title, KeptEdit(history, pictures))
+        self._forest = self._repo.load_tree(note.id)
+        self.note_view.refresh(self._forest)
+        return True
+
+    def drill_branch(self, node_id: int) -> None:
+        self._ask_drill(self.note_id, node_id)
+
+    def drill_note(self) -> None:
+        self._ask_drill(self.note_id)
+
+    def drill_notebook(self) -> None:
+        self._ask_drill()
+
+    def _ask_drill(self, note_id: int | None = None, node_id: int | None = None) -> None:
+        """An open edit is saved first, as leaving the note saves it (task 8.29): the drill
+        asks what the note says now. If it cannot be saved, the note stays."""
+        if self._notebook_id is None:
+            return
+        if not self.leave_edit_mode():
+            self.focus_note()
+            return
+        if node_id is not None:
+            node_id = self._new_ids.get(node_id, node_id)
+        self.drill_requested.emit(self._notebook_id, note_id, node_id)
+
+    def _card_counts(self) -> tuple[int, int]:
+        """The cards of the open note, as it is on show, and of the whole notebook."""
+        if self._notebook_id is None or self._viewing is not None:
+            return 0, 0
+        forest = self._editor.forest if self._editor is not None else self._forest
+        here, note_id = card_count(forest), self.note_id
+        others = [c for c in self._repo.list_cards(self._notebook_id) if c.note_id != note_id]
+        return here, here + len(others)
+
+    def show_review_waits(self, left: int | None) -> None:
+        """The strip above the note while a review waits with ``left`` cards (0: it shows
+        what came of it, None: there is none)."""
+        if left is None:
+            self.review_notice.hide()
+        elif left:
+            self.review_notice.show_text(f"Review paused, {cards_text(left)} left.")
+        else:
+            self.review_notice.show_text("Review finished.")
+
     def toggle_pill(self) -> bool:
         """Turn the selected lines into pills, or back into plain text if the first of
         them is a pill now ("Toggle pill" in the block type menu)."""
@@ -2925,6 +3064,7 @@ class ReaderScreen(QWidget):
         """⋮: what the header has no room for now, then what is always there."""
         crowded = self.header.crowded_out
         study = crowded(self.reset_study_button)
+        in_note, in_notebook = self._card_counts()
         groups = (
             [
                 (self.reset_study_action, RESET_STUDY_TEXT, None),
@@ -2936,6 +3076,14 @@ class ReaderScreen(QWidget):
             [
                 (self.collapse_all_action, "Collapse all", "collapse_all"),
                 (self.expand_all_action, "Expand all", "expand_all"),
+            ],
+            [
+                (action, f"{text}\t{cards_text(count)}", None)
+                for action, text, count in (
+                    (self.drill_note_action, DRILL_NOTE_TEXT, in_note),
+                    (self.drill_notebook_action, DRILL_NOTEBOOK_TEXT, in_notebook),
+                )
+                if count
             ],
             [(self.history_action, HISTORY_TIP, None)],
         )

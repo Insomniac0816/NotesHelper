@@ -534,6 +534,39 @@ END;
 ALTER TABLE note_drafts ADD COLUMN board TEXT CHECK (board IS NULL OR json_valid(board));
 """
 
+# Flashcards (task 8.8). Whether a row is a card is in its style (``Style.card``), so it follows
+# undo, versions and copies; the index finds those rows. ``cards`` holds what a card has learnt,
+# from its first review on, and ``card_reviews`` every grade it got. ``card_rows`` says which
+# card a row is. It has no foreign key to ``nodes`` on purpose: a deleted row's card is kept,
+# and when an undo or an older version brings the row back under a new id, that id is added,
+# so both lead to the same card (node ids are never reused, see migration 16).
+_M0017_FLASHCARDS: Final = """
+CREATE INDEX nodes_cards ON nodes(note_id) WHERE json_extract(style, '$.card') = 1;
+CREATE TABLE cards (
+    id           INTEGER PRIMARY KEY,
+    phase        INTEGER NOT NULL CHECK (phase IN (1, 2, 3)),
+    step         INTEGER,
+    stability    REAL NOT NULL,
+    difficulty   REAL NOT NULL,
+    due          TEXT NOT NULL,
+    last_review  TEXT NOT NULL,
+    first_review TEXT NOT NULL,
+    lapses       INTEGER NOT NULL DEFAULT 0
+);
+CREATE TABLE card_rows (
+    node_id INTEGER PRIMARY KEY,
+    card_id INTEGER NOT NULL REFERENCES cards(id) ON DELETE CASCADE
+);
+CREATE INDEX card_rows_card ON card_rows(card_id);
+CREATE TABLE card_reviews (
+    id          INTEGER PRIMARY KEY,
+    card_id     INTEGER NOT NULL REFERENCES cards(id) ON DELETE CASCADE,
+    reviewed_at TEXT NOT NULL,
+    grade       INTEGER NOT NULL CHECK (grade BETWEEN 1 AND 4)
+);
+CREATE INDEX card_reviews_card ON card_reviews(card_id);
+"""
+
 MIGRATIONS: Final[tuple[str, ...]] = (
     _M0001_INITIAL,
     _M0002_IMAGE_PATH,
@@ -551,6 +584,7 @@ MIGRATIONS: Final[tuple[str, ...]] = (
     _M0014_TAGS,
     _M0015_GRAPHS,
     _M0016_BOARDS,
+    _M0017_FLASHCARDS,
 )
 
 

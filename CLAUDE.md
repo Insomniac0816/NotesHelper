@@ -48,6 +48,9 @@ Node: `id, note_id, parent_id, position, type, content, style, source_page, imag
   and note counts: its own cards are that note's nodes. A placed card points at a row of another
   note (`board_cards.source_id`); `placed_rows` keeps the row's last text once it is deleted, and
   links it again when undo or a restore brings it back. So node ids are never reused.
+- A flashcard is a row with `card` in its `style`: the row is the question, the rows under it the
+  answer (none: no card for now). FSRS dates and the review log are in tables of their own by node
+  id, with no foreign key, so a row that undo or a restore brings back still has its dates.
 - **The node tree in SQLite is the source of truth. Markdown is an export format.**
   Markdown cannot hold colour, size or stable node ids, so never round-trip through it.
 
