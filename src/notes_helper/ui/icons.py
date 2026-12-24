@@ -298,6 +298,15 @@ _SHAPES: Final[dict[str, str]] = {
         '<rect x="4" y="8" width="13" height="11" rx="2"/>'
         '<path d="M8 5h10a2 2 0 0 1 2 2v8"/><path d="M7.5 12h6M7.5 15h4"/>'
     ),
+    # Joining two cards of a board, and a line's arrowheads (task 8.11).
+    "connect": (
+        '<circle cx="5.5" cy="18.5" r="2.5"/><circle cx="18.5" cy="5.5" r="2.5"/>'
+        '<path d="M7.5 16.5 16.5 7.5"/>'
+    ),
+    "line_plain": '<path d="M4 12h16"/>',
+    "line_to": '<path d="M4 12h15.5M14.5 7l5 5-5 5"/>',
+    "line_from": '<path d="M20 12H4.5M9.5 7l-5 5 5 5"/>',
+    "line_both": '<path d="M4 12h16M8.5 7.5 4 12l4.5 4.5M15.5 7.5 20 12l-4.5 4.5"/>',
     "concept_map": (
         '<rect x="3.5" y="9.5" width="6" height="5" rx="1.5"/>'
         '<rect x="15" y="4" width="5.5" height="5" rx="1.5"/>'

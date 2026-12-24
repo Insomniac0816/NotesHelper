@@ -2549,7 +2549,14 @@ class ReaderScreen(QWidget):
             return Stored.UNCHANGED
         title = session.title if session.title != note.title else None
         try:
-            ids = self._repo.save_tree(note.id, session.save(), title=title, keep_original=not new)
+            tree = session.save()
+            ids = self._repo.save_tree(
+                note.id,
+                tree,
+                title=title,
+                keep_original=not new,
+                came_back=session.came_back,
+            )
         except SAVE_ERRORS as error:
             session.unsave()
             self._show_not_saved(editor, error)

@@ -22,9 +22,12 @@ from __future__ import annotations
 
 import contextlib
 import shutil
+from collections.abc import Mapping
+from dataclasses import replace
 from pathlib import Path, PurePosixPath
 from typing import Final
 
+from notes_helper.core.board import Board
 from notes_helper.core.model import Notebook, TreeNode
 from notes_helper.db.repository import NotFoundError, Repository
 
@@ -59,8 +62,9 @@ def duplicate_notebook(repo: Repository, notebook_id: int, library_dir: Path) ->
     """Copy a notebook with all its notes, their nodes and their files (kept PDF and
     pictures). The copy is named "<name> (copy)", numbered if that name is taken
     (``unique_copy_name``), and uses the same cover photo, with the same focus point, and
-    the same card colour (task 7.9) and tags (task 8.15). Drafts are not copied: the copy
-    holds the saved notes.
+    the same card colour (task 7.9) and tags (task 8.15), and its boards (task 8.11), whose
+    placed cards point at the copied rows. Drafts are not copied: the copy holds the saved
+    notes.
 
     All or nothing: if any step fails, the database is rolled back and the copied files
     are deleted.
@@ -79,13 +83,16 @@ def duplicate_notebook(repo: Repository, notebook_id: int, library_dir: Path) ->
             )
             for tag in repo.notebook_tags(notebook_id):  # task 8.15
                 repo.set_notebook_tag(copy.id, tag.id, True)
+            rows: dict[int, int] = {}  # each copied row's id, by its original's
+            folders: list[tuple[str, str]] = []
             for note in repo.list_notes(notebook_id):
                 new = repo.create_note(copy.id, note.title)
                 prefixes = (f"{NOTES_DIR}/{note.id}/", f"{NOTES_DIR}/{new.id}/")
+                folders.append(prefixes)
                 if note.source_pdf is not None:
                     repo.update_note(new.id, source_pdf=_moved(note.source_pdf, prefixes))
                 for top in repo.load_tree(note.id):
-                    _copy_subtree(repo, new.id, None, top, prefixes)
+                    _copy_subtree(repo, new.id, None, top, prefixes, rows)
                 repo.add_version(new.id)  # a fresh history: the copy as it starts (6.1)
                 src_dir = note_dir(library_dir, note.id)
                 if src_dir.is_dir():
@@ -94,6 +101,8 @@ def duplicate_notebook(repo: Repository, notebook_id: int, library_dir: Path) ->
                     shutil.rmtree(dst_dir, ignore_errors=True)
                     copied.append(dst_dir)
                     shutil.copytree(src_dir, dst_dir)
+            for board in reversed(repo.list_boards(notebook_id)):  # the last changed last
+                _copy_board(repo, board.note_id, copy.id, rows, folders)
             return repo.get_notebook(copy.id) or copy
     except BaseException:
         for folder in copied:
@@ -107,6 +116,7 @@ def _copy_subtree(
     parent_id: int | None,
     item: TreeNode,
     prefixes: tuple[str, str],
+    rows: dict[int, int],
 ) -> None:
     node = item.node
     new = repo.add_node(
@@ -121,8 +131,49 @@ def _copy_subtree(
         marks=node.marks,
         graph=node.graph,
     )
+    rows[node.id] = new.id
     for child in item.children:
-        _copy_subtree(repo, note_id, new.id, child, prefixes)
+        _copy_subtree(repo, note_id, new.id, child, prefixes, rows)
+
+
+def _copy_board(
+    repo: Repository,
+    note_id: int,
+    notebook_id: int,
+    rows: Mapping[int, int],
+    folders: list[tuple[str, str]],
+) -> None:
+    """Copy a board into the copied notebook. A placed card points at the copy of its row, or
+    keeps the last text of a row that is gone."""
+    board = repo.load_board(note_id)
+    known = repo.placed_rows(board.sources())
+
+    def picture(path: str | None) -> str | None:
+        for prefixes in folders:  # a picture kept from a note that was copied with it
+            if (moved := _moved(path, prefixes)) != path:
+                return moved
+        return path
+
+    def copied(source: int) -> int | None:
+        row = known.get(source)
+        if row is not None and row.node_id in rows:
+            return rows[row.node_id]
+        # Gone, or in another notebook: a copy points at nothing outside itself.
+        return repo.copy_lost_row(source)
+
+    cards = tuple(
+        replace(
+            card,
+            id=-number,
+            source=None if card.source is None else copied(card.source),
+            image_path=picture(card.image_path),
+        )
+        for number, card in enumerate(board.cards, start=1)
+    )
+    ids = {card.id: new.id for card, new in zip(board.cards, cards, strict=True)}
+    lines = tuple(replace(ln, start=ids[ln.start], end=ids[ln.end]) for ln in board.lines)
+    new = repo.create_board(notebook_id, board.title)
+    repo.save_board(new.note_id, Board(board.title, cards, lines))
 
 
 def _moved(path: str | None, prefixes: tuple[str, str]) -> str | None:
@@ -138,7 +189,9 @@ def remove_leftovers(repo: Repository, library_dir: Path) -> list[Path]:
     ``.importing/`` staging folder (no import runs yet), and every file in a note's
     ``images/`` folder that no node and no draft refers to. Startup has no live undo
     history, so no Undo can bring such a picture back. Files still locked stay, to be
-    tried again next time. Returns the folders and pictures found."""
+    tried again next time. The last texts of deleted rows that no board shows any more go
+    too (task 8.11). Returns the folders and pictures found."""
+    repo.forget_unplaced_rows()
     found: list[Path] = []
     unused: list[Path] = []
     notes = library_dir / NOTES_DIR

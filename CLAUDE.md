@@ -44,6 +44,10 @@ Node: `id, note_id, parent_id, position, type, content, style, source_page, imag
 - Image nodes: `content` is the caption (searchable), `image_path` the file (never indexed)
 - A graph is an image node with its source in `graph` (JSON, never indexed) and no
   `image_path`: the app draws it. Saved graphs and the Workshop's plane have their own tables.
+- A concept map board is backed by a note of its own (a row in `boards`), kept out of the sidebar
+  and note counts: its own cards are that note's nodes. A placed card points at a row of another
+  note (`board_cards.source_id`); `placed_rows` keeps the row's last text once it is deleted, and
+  links it again when undo or a restore brings it back. So node ids are never reused.
 - **The node tree in SQLite is the source of truth. Markdown is an export format.**
   Markdown cannot hold colour, size or stable node ids, so never round-trip through it.
 

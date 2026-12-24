@@ -42,6 +42,7 @@ from notes_helper.ui.theme import current_tokens
 from notes_helper.ui.themed import theme_signal
 
 HEADING_TEXT: Final = "In your notes"
+BOARD_TEXT: Final = "concept map"  # after the notebook's name, for a board (task 8.11)
 ROW_HEIGHT: Final = 36
 PADDING: Final = 12  # inside a row, left and right
 ICON_SIZE: Final = 18
@@ -242,7 +243,7 @@ class NoteCard(QFrame):
         name = self.notebook_label.fontMetrics().elidedText(
             note.notebook, Qt.TextElideMode.ElideRight, 260
         )
-        self.notebook_label.setText(name)
+        self.notebook_label.setText(f"{name} · {BOARD_TEXT}" if note.board else name)
         self.notebook_label.setToolTip(note.notebook if name != note.notebook else "")
         head = QHBoxLayout()
         head.setContentsMargins(PADDING, 0, PADDING, 0)

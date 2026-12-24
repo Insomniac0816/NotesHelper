@@ -157,7 +157,8 @@ class ExportPopup(Popup):
     """Format, file name, folder and Export. ``exported`` fires with the result once the
     file is written; a failure shows its reason and keeps the pop-up open.
     ``format_changed(name)`` fires when the student picks the other format. Without
-    ``export_pdf`` there is no format choice: Markdown only."""
+    ``export_pdf`` there is no format choice: Markdown only. ``heading`` and ``about``: its
+    title, and what Markdown keeps, for something other than a note (a board, task 8.11)."""
 
     exported = Signal(object)  # ExportResult
     format_changed = Signal(str)
@@ -171,6 +172,8 @@ class ExportPopup(Popup):
         export_pdf: Callable[[Path], Callable[[], ExportResult]] | None = None,
         format_name: str = MARKDOWN,
         editing: bool = False,
+        heading: str = TITLE,
+        about: str = DROPPED_TEXT,
         parent: QWidget | None = None,
     ) -> None:
         super().__init__(parent)
@@ -182,8 +185,9 @@ class ExportPopup(Popup):
         # Tests replace this to avoid the system folder dialog.
         self.folder_chooser: Callable[[QWidget, Path], Path | None] = _choose_folder
 
-        heading = QLabel(TITLE)
-        heading.setProperty("role", "popupTitle")
+        self._about = about
+        title_label = QLabel(heading)
+        title_label.setProperty("role", "popupTitle")
 
         format_label = QLabel("Format")
         format_label.setProperty("role", "muted")
@@ -225,7 +229,7 @@ class ExportPopup(Popup):
         folder_row.addWidget(self.folder_label, 1)
         folder_row.addWidget(self.choose_button)
 
-        self.dropped_label = QLabel(DROPPED_TEXT)
+        self.dropped_label = QLabel(about)
         self.dropped_label.setObjectName("exportDropped")
         self.dropped_label.setWordWrap(True)
         self.dropped_label.setProperty("role", "muted")
@@ -252,7 +256,7 @@ class ExportPopup(Popup):
         layout = QVBoxLayout(self)
         layout.setContentsMargins(28, 24, 28, 24)
         layout.setSpacing(10)
-        layout.addWidget(heading)
+        layout.addWidget(title_label)
         layout.addSpacing(4)
         layout.addWidget(format_label)
         layout.addLayout(format_row)
@@ -302,7 +306,7 @@ class ExportPopup(Popup):
     def _show_format(self) -> None:
         pdf = self.format_name == PDF
         self.suffix_label.setText(PDF_SUFFIX if pdf else MARKDOWN_SUFFIX)
-        self.dropped_label.setText(PDF_TEXT if pdf else DROPPED_TEXT)
+        self.dropped_label.setText(PDF_TEXT if pdf else self._about)
 
     def _format_picked(self, value: str) -> None:
         self._show_format()

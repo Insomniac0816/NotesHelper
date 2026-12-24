@@ -70,8 +70,17 @@ class HistoryPanel(QFrame):
     rename_requested = Signal(int, str)  # version id, name ("" clears it)
     restore_requested = Signal(int)  # version id
 
-    def __init__(self, parent: QWidget | None = None) -> None:
+    def __init__(
+        self,
+        parent: QWidget | None = None,
+        *,
+        current_text: str = CURRENT_TEXT,
+        empty_text: str = EMPTY_TEXT,
+    ) -> None:
+        """``current_text`` and ``empty_text``: for something other than a note (a board, task
+        8.11)."""
         super().__init__(parent)
+        self._current_text, self._empty_text = current_text, empty_text
         self.setObjectName("historyPanel")
         self.setProperty("role", "panel")
         self.setFixedWidth(PANEL_WIDTH)
@@ -136,7 +145,7 @@ class HistoryPanel(QFrame):
         self._versions = {v.id: v for v in versions}
         self.list.blockSignals(True)
         self.list.clear()
-        current = QListWidgetItem(CURRENT_TEXT)
+        current = QListWidgetItem(self._current_text)
         current.setData(Qt.ItemDataRole.UserRole, None)
         self.list.addItem(current)
         row = 0
@@ -165,7 +174,7 @@ class HistoryPanel(QFrame):
         if self._editing:
             self.status.setText(EDITING_TEXT)
         elif not self._versions:
-            self.status.setText(EMPTY_TEXT)
+            self.status.setText(self._empty_text)
         else:
             self.status.setText(VIEWING_TEXT if version is not None else "")
         self.status.setVisible(bool(self.status.text()))

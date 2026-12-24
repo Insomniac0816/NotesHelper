@@ -396,6 +396,144 @@ CREATE TABLE graph_plane (
 );
 """
 
+# Concept maps (task 8.11). A board is a note of its own, listed in ``boards`` and hidden from
+# the notebook's notes; each of its cards is a node of that note. ``board_cards`` adds the
+# card's place and, for a row placed from another note, ``source_id``: that row's id when it
+# was placed. ``board_lines`` holds at most one line between two cards.
+#
+# ``placed_rows`` remembers every row that was ever placed, by that id. A row that is deleted
+# leaves its last text here (the triggers), which its cards then show; when an undo or an older
+# version brings it back, under a new id, ``came_back_as`` leads there. So nothing that holds
+# an old id (a card, a version, a draft, an undo step) has to be changed. This needs an id
+# never to go to another row, so ``nodes`` gets AUTOINCREMENT, which SQLite can only add by
+# building the table again (the rest of it is as migrations 12 and 15 left it).
+_M0016_BOARDS: Final = f"""
+DROP TRIGGER nodes_parent_same_note_insert;
+DROP TRIGGER nodes_parent_same_note_update;
+DROP TRIGGER nodes_table_childless_insert;
+DROP TRIGGER nodes_table_childless_update;
+DROP TRIGGER nodes_fts_insert;
+DROP TRIGGER nodes_fts_delete;
+DROP TRIGGER nodes_fts_update;
+
+CREATE TABLE nodes_new (
+    id           INTEGER PRIMARY KEY AUTOINCREMENT,
+    note_id      INTEGER NOT NULL REFERENCES notes(id) ON DELETE CASCADE,
+    parent_id    INTEGER REFERENCES nodes_new(id) ON DELETE CASCADE,
+    position     INTEGER NOT NULL,
+    type         TEXT NOT NULL
+                 CHECK (type IN ('chapter', 'heading', 'block', 'line', 'image', 'table',
+                                 'equation')),
+    content      TEXT NOT NULL DEFAULT '' CHECK (type != 'table' OR json_valid(content)),
+    style        TEXT NOT NULL DEFAULT '{{}}' CHECK (json_valid(style)),
+    source_page  INTEGER CHECK (source_page IS NULL OR source_page >= 1),
+    image_path   TEXT CHECK (image_path IS NULL OR type = 'image'),
+    marks        TEXT NOT NULL DEFAULT '[]' CHECK (json_valid(marks)),
+    graph        TEXT CHECK (graph IS NULL OR (type = 'image' AND json_valid(graph)))
+);
+INSERT INTO nodes_new(id, note_id, parent_id, position, type, content, style, source_page,
+                      image_path, marks, graph)
+    SELECT id, note_id, parent_id, position, type, content, style, source_page, image_path,
+           marks, graph
+    FROM nodes;
+DROP TABLE nodes;
+ALTER TABLE nodes_new RENAME TO nodes;
+
+CREATE INDEX nodes_note_parent ON nodes(note_id, parent_id, position);
+CREATE INDEX nodes_parent ON nodes(parent_id);
+
+CREATE TRIGGER nodes_parent_same_note_insert BEFORE INSERT ON nodes
+WHEN new.parent_id IS NOT NULL
+     AND (SELECT note_id FROM nodes WHERE id = new.parent_id) IS NOT new.note_id
+BEGIN
+    SELECT RAISE(ABORT, 'parent node must belong to the same note');
+END;
+
+CREATE TRIGGER nodes_parent_same_note_update BEFORE UPDATE OF parent_id, note_id ON nodes
+WHEN new.parent_id IS NOT NULL
+     AND (SELECT note_id FROM nodes WHERE id = new.parent_id) IS NOT new.note_id
+BEGIN
+    SELECT RAISE(ABORT, 'parent node must belong to the same note');
+END;
+
+CREATE TRIGGER nodes_table_childless_insert BEFORE INSERT ON nodes
+WHEN new.parent_id IS NOT NULL
+     AND (SELECT type FROM nodes WHERE id = new.parent_id) IN ('table', 'equation')
+BEGIN
+    SELECT RAISE(ABORT, 'a table or an equation cannot have children');
+END;
+
+CREATE TRIGGER nodes_table_childless_update BEFORE UPDATE OF parent_id ON nodes
+WHEN new.parent_id IS NOT NULL
+     AND (SELECT type FROM nodes WHERE id = new.parent_id) IN ('table', 'equation')
+BEGIN
+    SELECT RAISE(ABORT, 'a table or an equation cannot have children');
+END;
+
+CREATE TRIGGER nodes_fts_insert AFTER INSERT ON nodes BEGIN
+    INSERT INTO nodes_fts(rowid, content) VALUES (new.id, {_INDEXED_NEW});
+END;
+
+CREATE TRIGGER nodes_fts_delete AFTER DELETE ON nodes BEGIN
+    INSERT INTO nodes_fts(nodes_fts, rowid, content) VALUES ('delete', old.id, {_INDEXED_OLD});
+END;
+
+CREATE TRIGGER nodes_fts_update AFTER UPDATE OF content, type ON nodes BEGIN
+    INSERT INTO nodes_fts(nodes_fts, rowid, content) VALUES ('delete', old.id, {_INDEXED_OLD});
+    INSERT INTO nodes_fts(rowid, content) VALUES (new.id, {_INDEXED_NEW});
+END;
+
+CREATE TABLE boards (
+    note_id INTEGER PRIMARY KEY REFERENCES notes(id) ON DELETE CASCADE
+);
+CREATE TABLE board_cards (
+    node_id   INTEGER PRIMARY KEY REFERENCES nodes(id) ON DELETE CASCADE,
+    x         REAL NOT NULL,
+    y         REAL NOT NULL,
+    source_id INTEGER
+);
+CREATE TABLE board_lines (
+    id      INTEGER PRIMARY KEY,
+    from_id INTEGER NOT NULL REFERENCES board_cards(node_id) ON DELETE CASCADE,
+    to_id   INTEGER NOT NULL REFERENCES board_cards(node_id) ON DELETE CASCADE,
+    label   TEXT NOT NULL DEFAULT '',
+    arrow   TEXT NOT NULL DEFAULT 'none' CHECK (arrow IN ('none', 'to', 'from', 'both')),
+    CHECK (from_id != to_id),
+    UNIQUE (from_id, to_id)
+);
+CREATE INDEX board_lines_to ON board_lines(to_id);
+
+CREATE TABLE placed_rows (
+    id           INTEGER PRIMARY KEY,
+    note_id      INTEGER NOT NULL,
+    note_title   TEXT NOT NULL,
+    type         TEXT NOT NULL,
+    content      TEXT NOT NULL,
+    source_page  INTEGER,
+    image_path   TEXT,
+    graph        TEXT,
+    came_back_as INTEGER
+);
+CREATE INDEX placed_rows_note ON placed_rows(note_id);
+
+CREATE TRIGGER placed_rows_keep_text BEFORE DELETE ON nodes
+WHEN EXISTS (SELECT 1 FROM placed_rows WHERE id = old.id)
+BEGIN
+    UPDATE placed_rows SET
+        type = old.type, content = old.content, source_page = old.source_page,
+        image_path = old.image_path, graph = old.graph,
+        note_title = COALESCE((SELECT title FROM notes WHERE id = old.note_id), note_title)
+    WHERE id = old.id;
+END;
+
+-- With the whole note, its title is gone before its nodes are.
+CREATE TRIGGER placed_rows_keep_title BEFORE DELETE ON notes BEGIN
+    UPDATE placed_rows SET note_title = old.title WHERE note_id = old.id;
+END;
+
+ALTER TABLE note_drafts ADD COLUMN board TEXT CHECK (board IS NULL OR json_valid(board));
+"""
+
 MIGRATIONS: Final[tuple[str, ...]] = (
     _M0001_INITIAL,
     _M0002_IMAGE_PATH,
@@ -412,6 +550,7 @@ MIGRATIONS: Final[tuple[str, ...]] = (
     _M0013_NOTEBOOK_PINNED,
     _M0014_TAGS,
     _M0015_GRAPHS,
+    _M0016_BOARDS,
 )
 
 

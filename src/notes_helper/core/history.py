@@ -713,6 +713,7 @@ class EditSession:
         self._snapshot_title = title
         self._note_id = note_id if note_id is not None else tree.note_id
         self._kept = kept if kept is not None and len(tree) else None
+        self._came_back: dict[int, int] = {}
         # What ``unsave`` goes back to: the history, snapshot, its title, start and kept.
         self._before_save: tuple[SavedHistory, Tree, str, Tree, SavedHistory | None] | None = None
         start_tree, start_title = draft if draft is not None else (tree, title)
@@ -828,14 +829,21 @@ class EditSession:
         )
         stored = {n.id for n in self._snapshot.walk()}
         back = [n.id for n in self.history.tree.walk() if n.id > 0 and n.id not in stored]
+        self._came_back = {old: self.new_id() for old in back}
         if back:
-            self.history.renumber({old: self.new_id() for old in back})
+            self.history.renumber(self._came_back)
         self.history.mark_save()
         tree = self.history.tree
         self._snapshot = self._start = tree
         self._snapshot_title = self.history.title
         self._kept = self.history.keep()
         return tree
+
+    @property
+    def came_back(self) -> dict[int, int]:
+        """The nodes the last ``save`` stores again after an earlier one deleted them: their
+        new ids by the ones they had. Boards they were placed on follow (task 8.11)."""
+        return dict(self._came_back)
 
     def unsave(self) -> None:
         """The tree ``save`` returned could not be stored: the edits count as unsaved again,

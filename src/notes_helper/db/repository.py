@@ -18,6 +18,13 @@ from enum import Enum, auto
 from itertools import count
 from typing import Any, Final
 
+from notes_helper.core.board import (
+    Board,
+    BoardDraft,
+    BoardInfo,
+    PlacedRow,
+    board_from,
+)
 from notes_helper.core.marks import Marks, from_json, to_json
 from notes_helper.core.model import (
     CENTRE,
@@ -73,7 +80,16 @@ _NODE_COLUMNS: Final = (
 )
 
 
+# For a query on ``notes``: leaves out the ones that hold a board (task 8.11).
+_NOT_A_BOARD: Final = "notes.id NOT IN (SELECT note_id FROM boards)"
 _SAVED_GRAPH_COLUMNS: Final = "id, name, graph, created_at, updated_at"  # SavedGraph
+
+
+_BOARD_QUERY: Final = (  # BoardInfo
+    "SELECT notes.id, notes.notebook_id, notes.title,"
+    " (SELECT COUNT(*) FROM nodes WHERE nodes.note_id = notes.id), notes.updated_at"
+    " FROM boards JOIN notes ON notes.id = boards.note_id"
+)
 
 
 class _Unset(Enum):
@@ -107,6 +123,21 @@ def _node(row: tuple[Any, ...]) -> Node:
         image_path=image_path,
         marks=from_json(marks),
         graph=graph,
+    )
+
+
+def _placed(node_id: int, row: tuple[Any, ...], *, deleted: bool) -> PlacedRow:
+    note_id, title, type_, content, image_path, graph, source_page = row
+    return PlacedRow(
+        node_id,
+        note_id,
+        title,
+        NodeType(type_),
+        content,
+        image_path,
+        graph,
+        source_page,
+        deleted,
     )
 
 
@@ -240,13 +271,14 @@ class Repository:
 
     def notebook_summaries(self) -> list[NotebookSummary]:
         """Every notebook with its number of notes and figures (image nodes), ordered by
-        id. ``last_changed`` is the latest ``updated_at`` of the notebook and its notes."""
+        id. ``last_changed`` is the latest ``updated_at`` of the notebook and its notes. A
+        board (task 8.11) is not a note there, but a change to it counts."""
         rows = self._conn.execute(
             "SELECT b.id, b.name, b.cover, b.created_at, b.updated_at, b.cover_x, b.cover_y,"
             " b.card_colour, b.pinned_at,"
-            " (SELECT COUNT(*) FROM notes WHERE notebook_id = b.id),"
+            f" (SELECT COUNT(*) FROM notes WHERE notebook_id = b.id AND {_NOT_A_BOARD}),"
             " (SELECT COUNT(*) FROM nodes JOIN notes ON notes.id = nodes.note_id"
-            "  WHERE notes.notebook_id = b.id AND nodes.type = 'image'),"
+            f"  WHERE notes.notebook_id = b.id AND nodes.type = 'image' AND {_NOT_A_BOARD}),"
             " MAX(b.updated_at,"
             "     COALESCE((SELECT MAX(updated_at) FROM notes WHERE notebook_id = b.id), ''))"
             " FROM notebooks AS b ORDER BY b.id"
@@ -415,15 +447,16 @@ class Repository:
         return None if row is None else Note(*row)
 
     def list_notes(self, notebook_id: int) -> list[Note]:
+        """The notebook's notes in their order, without its boards (``list_boards``)."""
         rows = self._conn.execute(
             "SELECT id, notebook_id, title, source_pdf, created_at, updated_at"
-            " FROM notes WHERE notebook_id = ? ORDER BY position, id",
+            f" FROM notes WHERE notebook_id = ? AND {_NOT_A_BOARD} ORDER BY position, id",
             (notebook_id,),
         )
         return [Note(*row) for row in rows]
 
     def note_ids(self) -> set[int]:
-        """The id of every note in the library."""
+        """The id of every note in the library, the boards' too."""
         return {row[0] for row in self._conn.execute("SELECT id FROM notes")}
 
     def move_note(self, note_id: int, index: int) -> list[Note]:
@@ -599,6 +632,8 @@ class Repository:
         now: datetime | None = None,
         restored_from: NoteVersion | None = None,
         keep_original: bool = False,
+        came_back: Mapping[int, int] | None = None,
+        board: Board | None = None,
     ) -> dict[int, int]:
         """Store an edited tree as the note's nodes, in one transaction: nodes not in
         ``tree`` are deleted, changed ones updated, and new ones (negative ids, see
@@ -607,6 +642,10 @@ class Repository:
         ``restored_from`` is the version a restore copied back, for that version's label.
         ``keep_original``: a note with no version yet first gets one of how it is stored
         now, named so it is never pruned (task 8.29).
+        ``came_back``: the temporary id of each node that was stored before, deleted, and is
+        back (an undo past a save, a restore), by the id it had. A board it was placed on
+        then finds it again (task 8.11).
+        ``board``: the note is a board and ``tree`` its cards (``save_board``).
 
         Returns the real id of every new node, by its temporary id.
         """
@@ -677,6 +716,11 @@ class Repository:
                 )
             gone = [(node_id,) for node_id in stored if node_id not in tree]
             self._conn.executemany("DELETE FROM nodes WHERE id = ?", gone)
+            for old_id, temporary in (came_back or {}).items():
+                if temporary in ids:
+                    self._row_came_back(old_id, ids[temporary])
+            if board is not None:
+                self._write_layout(board.renumbered(ids))
             if title is not None:
                 self._conn.execute("UPDATE notes SET title = ? WHERE id = ?", (title, note_id))
             self._conn.execute(f"UPDATE notes SET updated_at = {_NOW} WHERE id = ?", (note_id,))
@@ -773,6 +817,7 @@ class Repository:
                 item.node.id for root in self.load_tree(version.note_id) for item in root.walk()
             }
             old = self.version_tree(version_id)
+            board = self.version_board(version_id)
             temporary = {
                 node.id: -n for n, node in enumerate(old.walk(), start=1) if node.id not in stored
             }
@@ -785,7 +830,13 @@ class Repository:
                 for node in old.walk()
             )
             ids = self.save_tree(
-                version.note_id, tree, title=version.title, now=now, restored_from=version
+                version.note_id,
+                tree,
+                title=version.title,
+                now=now,
+                restored_from=version,
+                came_back=temporary,
+                board=None if board is None else board.renumbered(temporary),
             )
             latest = self.list_versions(version.note_id)[0]
         new_ids = {old_id: ids[temp] for old_id, temp in temporary.items()}
@@ -821,7 +872,10 @@ class Repository:
         """The note as stored now, as a version's ``data``: its title and every node."""
         note = self._require_note(note_id)
         nodes = [item.node for root in self.load_tree(note_id) for item in root.walk()]
-        return json.dumps({"title": note.title, "nodes": [_node_to_dict(n) for n in nodes]})
+        data: dict[str, object] = {"title": note.title, "nodes": [_node_to_dict(n) for n in nodes]}
+        if self.is_board(note_id):  # not in a note's: versions before 8.11 have no such key
+            data["board"] = self.load_board(note_id).layout()
+        return json.dumps(data)
 
     def _require_version(self, version_id: int) -> NoteVersion:
         version = self.get_version(version_id)
@@ -859,6 +913,222 @@ class Repository:
     def delete_draft(self, note_id: int) -> None:
         """Forget the note's draft, if it has one."""
         self._conn.execute("DELETE FROM note_drafts WHERE note_id = ?", (note_id,))
+
+    # Boards (task 8.11): each is a note, its cards that note's nodes
+
+    def create_board(self, notebook_id: int, title: str) -> BoardInfo:
+        """A new board with nothing on it."""
+        with self.transaction():
+            note = self.create_note(notebook_id, title)
+            self._conn.execute("INSERT INTO boards(note_id) VALUES (?)", (note.id,))
+        return self._require_board(note.id)
+
+    def is_board(self, note_id: int) -> bool:
+        row = self._conn.execute("SELECT 1 FROM boards WHERE note_id = ?", (note_id,)).fetchone()
+        return row is not None
+
+    def list_boards(self, notebook_id: int | None = None) -> list[BoardInfo]:
+        """The boards of a notebook, or of them all, the last changed first."""
+        where = ""
+        params: tuple[object, ...] = ()
+        if notebook_id is not None:
+            where, params = " WHERE notes.notebook_id = ?", (notebook_id,)
+        rows = self._conn.execute(
+            f"{_BOARD_QUERY}{where} ORDER BY notes.updated_at DESC, notes.id DESC", params
+        )
+        return [BoardInfo(*row) for row in rows]
+
+    def get_board(self, note_id: int) -> BoardInfo | None:
+        row = self._conn.execute(f"{_BOARD_QUERY} WHERE notes.id = ?", (note_id,)).fetchone()
+        return None if row is None else BoardInfo(*row)
+
+    def load_board(self, note_id: int) -> Board:
+        """The board as stored."""
+        info = self._require_board(note_id)
+        cards = self._conn.execute(
+            "SELECT node_id, x, y, source_id FROM board_cards"
+            " WHERE node_id IN (SELECT id FROM nodes WHERE note_id = ?)",
+            (note_id,),
+        ).fetchall()
+        lines = self._conn.execute(
+            "SELECT from_id, to_id, label, arrow FROM board_lines"
+            " WHERE from_id IN (SELECT id FROM nodes WHERE note_id = ?) ORDER BY id",
+            (note_id,),
+        ).fetchall()
+        nodes = [item.node for item in self.load_tree(note_id)]
+        return board_from(info.title, nodes, {"cards": cards, "lines": lines})
+
+    def save_board(
+        self,
+        note_id: int,
+        board: Board,
+        *,
+        now: datetime | None = None,
+    ) -> dict[int, int]:
+        """Store the board in one transaction, as ``save_tree`` does a note: its draft goes
+        and a version is added. Returns the id of every new card, by its temporary id."""
+        with self.transaction():
+            self._require_board(note_id)
+            self._remember_rows(board.sources())
+            return self.save_tree(
+                note_id,
+                Tree(board.nodes(note_id)),
+                title=board.title,
+                now=now,
+                board=board,
+            )
+
+    def save_board_draft(self, note_id: int, board: Board) -> None:
+        """Keep the board as it is now, for a crash or a failed save (``load_board_draft``)."""
+        with self.transaction():
+            self.save_draft(note_id, board.title, Tree(board.nodes(note_id)))
+            self._conn.execute(
+                "UPDATE note_drafts SET board = ? WHERE note_id = ?",
+                (json.dumps(board.layout()), note_id),
+            )
+
+    def load_board_draft(self, note_id: int) -> BoardDraft | None:
+        draft = self.load_draft(note_id)
+        if draft is None:
+            return None
+        (layout,) = self._conn.execute(
+            "SELECT board FROM note_drafts WHERE note_id = ?", (note_id,)
+        ).fetchone()
+        if layout is None:
+            return None
+        return BoardDraft(board_from(draft.title, draft.nodes, json.loads(layout)), draft.saved_at)
+
+    def version_board(self, version_id: int) -> Board | None:
+        """A version's board, with the ids it had when it was taken; None for a note's."""
+        version = self._require_version(version_id)
+        (data,) = self._conn.execute(
+            "SELECT data FROM note_versions WHERE id = ?", (version_id,)
+        ).fetchone()
+        layout = json.loads(data).get("board")
+        if layout is None:
+            return None
+        return board_from(version.title, self.version_tree(version_id).nodes(), layout)
+
+    def placed_rows(self, sources: Collection[int]) -> dict[int, PlacedRow]:
+        """What placed cards show, by the id each remembers: the row as it is now, also when
+        it came back under another id, or as it last was, marked deleted."""
+        found: dict[int, PlacedRow] = {}
+        for source in sources:
+            row = self._placed_row(source)
+            if row is not None:
+                found[source] = row
+        return found
+
+    def _placed_row(self, source: int) -> PlacedRow | None:
+        node_id, seen = source, set[int]()
+        while True:
+            seen.add(node_id)
+            live = self._conn.execute(
+                "SELECT note_id, title, type, content, image_path, graph, source_page"
+                " FROM nodes JOIN notes ON notes.id = nodes.note_id WHERE nodes.id = ?",
+                (node_id,),
+            ).fetchone()
+            if live is not None:
+                return _placed(node_id, live, deleted=False)
+            kept = self._conn.execute(
+                "SELECT note_id, note_title, type, content, image_path, graph, source_page,"
+                " came_back_as FROM placed_rows WHERE id = ?",
+                (node_id,),
+            ).fetchone()
+            if kept is None:
+                return None
+            if kept[7] is None or kept[7] in seen:
+                return _placed(node_id, kept[:7], deleted=True)
+            node_id = kept[7]
+
+    def _remember_rows(self, sources: Collection[int]) -> None:
+        """Rows placed on a board: from now on their last text is kept if they go."""
+        self._conn.executemany(
+            "INSERT OR IGNORE INTO placed_rows(id, note_id, note_title, type, content,"
+            " source_page, image_path, graph)"
+            " SELECT nodes.id, note_id, title, type, content, source_page, image_path, graph"
+            " FROM nodes JOIN notes ON notes.id = nodes.note_id WHERE nodes.id = ?",
+            [(source,) for source in sources],
+        )
+
+    def _row_came_back(self, old_id: int, new_id: int) -> None:
+        """A deleted row is stored again as ``new_id``: the boards it is on follow it."""
+        row = self._conn.execute(
+            "SELECT 1 FROM placed_rows WHERE id = ? AND note_id ="
+            " (SELECT note_id FROM nodes WHERE id = ?)",
+            (old_id, new_id),
+        ).fetchone()
+        if row is not None and self.get_node(old_id) is None:
+            self._conn.execute(
+                "UPDATE placed_rows SET came_back_as = ? WHERE id = ?", (new_id, old_id)
+            )
+            self._remember_rows([new_id])
+
+    def copy_lost_row(self, source: int) -> int | None:
+        """A copy of a deleted row's last text, for a card in a copied notebook; its id is
+        no node's (negative). None if nothing is known of the row."""
+        row = self._placed_row(source)
+        if row is None:
+            return None
+        (lowest,) = self._conn.execute("SELECT MIN(0, MIN(id)) FROM placed_rows").fetchone()
+        new_id = int(lowest or 0) - 1
+        self._conn.execute(
+            "INSERT INTO placed_rows(id, note_id, note_title, type, content, source_page,"
+            " image_path, graph) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+            (
+                new_id,
+                row.note_id,
+                row.note_title,
+                row.type.value,
+                row.content,
+                row.source_page,
+                row.image_path,
+                row.graph,
+            ),
+        )
+        return new_id
+
+    def forget_unplaced_rows(self) -> int:
+        """Drop the last texts no board, version of one or draft needs any more. For startup:
+        no undo step is alive then. Returns how many went."""
+        needed = {
+            row[0]
+            for row in self._conn.execute(
+                "SELECT source_id FROM board_cards WHERE source_id IS NOT NULL"
+                " UNION SELECT json_extract(card.value, '$[3]')"
+                " FROM note_versions, json_each(note_versions.data, '$.board.cards') AS card"
+                " UNION SELECT json_extract(card.value, '$[3]')"
+                " FROM note_drafts, json_each(note_drafts.board, '$.cards') AS card"
+            )
+        }
+        known = dict(self._conn.execute("SELECT id, came_back_as FROM placed_rows"))
+        keep: set[int] = set()
+        for source in needed:
+            while source in known and source not in keep:
+                keep.add(source)
+                source = known[source]
+        gone = [(row_id,) for row_id in known if row_id not in keep]
+        self._conn.executemany("DELETE FROM placed_rows WHERE id = ?", gone)
+        return len(gone)
+
+    def _write_layout(self, board: Board) -> None:
+        """Where the board's cards are and what they point at, and its lines."""
+        ids = [(card.id,) for card in board.cards]
+        self._conn.executemany("DELETE FROM board_cards WHERE node_id = ?", ids)  # lines too
+        self._conn.executemany(
+            "INSERT INTO board_cards(node_id, x, y, source_id) VALUES (?, ?, ?, ?)",
+            [(card.id, card.x, card.y, card.source) for card in board.cards],
+        )
+        self._conn.executemany(
+            "INSERT INTO board_lines(from_id, to_id, label, arrow) VALUES (?, ?, ?, ?)",
+            [(line.start, line.end, line.label, line.arrow.value) for line in board.lines],
+        )
+
+    def _require_board(self, note_id: int) -> BoardInfo:
+        info = self.get_board(note_id)
+        if info is None:
+            raise NotFoundError(f"no board {note_id}")
+        return info
 
     # The graph sketcher (task 8.10): saved graphs, for the whole app, and the Workshop's plane
 
@@ -937,15 +1207,21 @@ class Repository:
         )
 
     def image_paths(self) -> set[str]:
-        """Every picture path a node, an autosaved draft or a version refers to (task
-        5.10: the pictures not in this set are unused; task 6.1 keeps old versions'
-        pictures so a restore can bring them back)."""
+        """Every picture path a node, an autosaved draft, a version or a deleted row still on
+        a board refers to (task 5.10: the pictures not in this set are unused; task 6.1 keeps
+        old versions' pictures so a restore can bring them back)."""
         found = {
             row[0]
             for row in self._conn.execute(
                 "SELECT DISTINCT image_path FROM nodes WHERE image_path IS NOT NULL"
             )
         }
+        found.update(
+            row[0]
+            for row in self._conn.execute(
+                "SELECT image_path FROM placed_rows WHERE image_path IS NOT NULL"
+            )
+        )
         for (nodes,) in self._conn.execute("SELECT nodes FROM note_drafts"):
             found.update(
                 str(item["image_path"]) for item in json.loads(nodes) if item.get("image_path")
@@ -1030,6 +1306,7 @@ class Repository:
             " FROM hits)"
             " SELECT notes.id, notes.title, notebooks.id, notebooks.name, placed.in_note,"
             " (SELECT count(*) FROM hits), (SELECT count(DISTINCT note_id) FROM hits),"
+            " notes.id IN (SELECT note_id FROM boards),"
             f" {_columns_of('n')}"
             " FROM placed JOIN nodes AS n ON n.id = placed.id"
             " JOIN notes ON notes.id = placed.note_id"
@@ -1040,14 +1317,15 @@ class Repository:
         ).fetchall()
         found: list[FoundNote] = []
         shown = 0
-        for note_id, title, notebook_id, notebook, in_note, _, _, *columns in rows:
+        for note_id, title, notebook_id, notebook, in_note, _, _, board, *columns in rows:
             node = _node(tuple(columns))
             row = FoundRow(node.id, node.type, node_text(node), node.source_page)
             last = found[-1] if found and found[-1].note_id == note_id else None
             if shown < limit and (last is None or len(last.rows) < per_note):
                 shown += 1
                 if last is None:
-                    found.append(FoundNote(note_id, title, notebook_id, notebook, (row,), in_note))
+                    note = FoundNote(note_id, title, notebook_id, notebook, (row,), in_note)
+                    found.append(replace(note, board=bool(board)))
                 else:
                     found[-1] = replace(last, rows=(*last.rows, row))
             elif last is not None and last.next_row is None:

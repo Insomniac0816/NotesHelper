@@ -27,7 +27,7 @@ Git history.
 - [ ] 8.8 Flashcards with spaced repetition (FSRS).
 - [ ] 8.9 Postpone for flashcards.
 - [x] 8.10 Graph sketcher.
-- [ ] 8.11 Concept map.
+- [x] 8.11 Concept map.
 - [ ] 8.12 Table optimisation.
 - [x] 8.13 Callouts.
 - [x] 8.14 Pin notebook.

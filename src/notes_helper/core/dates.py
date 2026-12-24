@@ -5,7 +5,7 @@
 
 from __future__ import annotations
 
-from datetime import datetime
+from datetime import datetime, timedelta
 
 
 def day_text(moment: datetime) -> str:
@@ -17,3 +17,13 @@ def day_text(moment: datetime) -> str:
 def moment_text(moment: datetime) -> str:
     """ "23 Dec 2026, 16:14"."""
     return f"{day_text(moment)}, {moment.astimezone():%H:%M}"
+
+
+def recent_text(moment: datetime, now: datetime | None = None) -> str:
+    """ "today, 14:10", "yesterday", or "18 Dec 2026"."""
+    local, today = moment.astimezone(), (now or datetime.now().astimezone()).astimezone()
+    if local.date() == today.date():
+        return f"today, {local:%H:%M}"
+    if local.date() == today.date() - timedelta(days=1):
+        return "yesterday"
+    return day_text(moment)

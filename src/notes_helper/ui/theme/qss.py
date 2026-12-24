@@ -399,6 +399,156 @@ QFrame#workshopEmpty QLabel#workshopEmptyIcon {
     background-color: $surface_raised;
     border-radius: 36px;
 }
+QPushButton[role="primaryLarge"][lit="true"] {
+    background-color: $accent_soft;
+    color: $accent;
+}
+QWidget#workshopChips, QWidget#boardBar {
+    background-color: transparent;
+}
+QPushButton#workshopChip {
+    background-color: $surface_raised;
+    border: 2px solid transparent;
+    border-radius: 12px;
+    padding: 0 14px;
+    min-height: 34px;
+    font-size: 14px;
+    font-weight: 600;
+}
+QPushButton#workshopChip:hover {
+    background-color: $accent_soft;
+}
+QPushButton#workshopChip:focus {
+    border-color: $accent;
+}
+QFrame#boardTile {
+    background-color: $surface;
+    border: 2px solid transparent;
+    border-radius: 24px;
+}
+QFrame#boardTile:hover {
+    background-color: $surface_raised;
+}
+QFrame#boardTile:focus {
+    border-color: $accent;
+}
+QFrame#boardTile QLabel {
+    background-color: transparent;
+}
+QFrame#boardPicture {
+    background-color: $surface_sunken;
+    border-radius: 16px;
+}
+QLineEdit#boardName {
+    background-color: $window_bg;
+    color: $text;
+    border: 2px solid $accent;
+    border-radius: 14px;
+    padding: 2px 10px;
+    font-size: 30px;
+    font-weight: 600;
+    selection-background-color: $accent;
+    selection-color: $on_accent;
+}
+QToolButton#boardTool {
+    background-color: $surface_raised;
+    border: 2px solid transparent;
+    border-radius: 20px;
+    padding: 0 8px;
+    font-size: 15px;
+    font-weight: 600;
+}
+QToolButton#boardTool:hover, QToolButton#boardTool:checked {
+    background-color: $accent_soft;
+}
+QToolButton#boardTool:checked {
+    color: $accent;
+}
+QToolButton#boardTool:focus {
+    border-color: $accent;
+}
+QToolButton#boardTool:disabled {
+    background-color: $surface;
+    color: $text_muted;
+}
+QWidget#boardEmpty, QWidget#boardEmpty QLabel {
+    background-color: transparent;
+}
+QWidget#boardEmpty QLabel#workshopEmptyTitle {
+    font-size: 17px;
+    font-weight: 600;
+}
+QPlainTextEdit#boardCardEditor {
+    background-color: $window_bg;
+    color: $text;
+    border: 2px solid $accent;
+    border-radius: 12px;
+    padding: 0;
+    selection-background-color: $accent;
+    selection-color: $on_accent;
+}
+QFrame#boardLineBar {
+    background-color: $surface;
+    border: 1px solid $border;
+    border-radius: 14px;
+}
+QLineEdit#boardLineLabel {
+    background-color: $window_bg;
+    border: 2px solid $border;
+    border-radius: 10px;
+    padding: 4px 9px;
+    selection-background-color: $accent;
+    selection-color: $on_accent;
+}
+QLineEdit#boardLineLabel:focus {
+    border-color: $accent;
+}
+QToolButton#boardLineButton {
+    border: 2px solid transparent;
+    border-radius: 17px;
+}
+QToolButton#boardLineButton:focus {
+    border-color: $accent;
+}
+QFrame#boardPanel {
+    background-color: $surface_sunken;
+    border: 1px solid $border;
+    border-radius: 20px;
+}
+QTreeWidget#boardRows {
+    background-color: transparent;
+    padding: 0;
+    outline: none;
+    font-size: 14px;
+    show-decoration-selected: 0;
+}
+QTreeWidget#boardRows::item {
+    padding: 6px 4px;
+}
+QTreeWidget#boardRows::item:hover {
+    background-color: $surface_raised;
+}
+QTreeWidget#boardRows::item:selected {
+    background-color: $accent_soft;
+}
+QTreeWidget#boardRows::indicator {
+    width: 16px;
+    height: 16px;
+    border: 1px solid $text_muted;
+    border-radius: 5px;
+    background-color: $window_bg;
+}
+QTreeWidget#boardRows::indicator:checked {
+    border-color: $accent;
+    background-color: $accent;
+}
+QLabel#boardEditingNote {
+    background-color: $accent_soft;
+    border: 1px solid $border;
+    border-radius: 12px;
+    padding: 8px 12px;
+    font-size: 13px;
+}
 QFrame#graphPanel {
     background-color: $surface;
     border-radius: 24px;

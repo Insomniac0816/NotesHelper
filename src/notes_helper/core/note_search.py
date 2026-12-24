@@ -45,6 +45,7 @@ class FoundNote:
     rows: tuple[FoundRow, ...]
     count: int  # every matching row of the note, listed or not
     next_row: FoundRow | None = None  # the best one not listed, if any
+    board: bool = False  # a concept map board: its own cards (task 8.11)
 
     @property
     def more(self) -> int:

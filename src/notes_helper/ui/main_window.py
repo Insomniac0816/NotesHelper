@@ -85,7 +85,8 @@ class ReturnPlace:
     it was opened from, the rail icon that screen had, for the reader the notebook and
     note it showed and the widget that had the focus in it (task 7.18), and for Settings,
     where Settings itself goes back to. For the Workshop (task 8.7): the notebook it showed
-    (None for every notebook) and where its "Back to notes" goes."""
+    (None for every notebook), the board open in it (as ``note_id``, task 8.11) and where its
+    "Back to notes" goes."""
 
     page: QWidget
     rail_key: str
@@ -289,7 +290,15 @@ class MainWindow(QMainWindow):
         notebooks.back_requested.connect(self.leave_search)
         notebooks.library_changed.connect(self._on_library_changed)
         notebooks.appearance_requested.connect(self.open_appearance)
-        workshop = WorkshopScreen(notebooks.listed, self._prefs, notebooks.repo)
+        workshop = WorkshopScreen(
+            notebooks.listed,
+            self._prefs,
+            notebooks.repo,
+            notebooks.library_dir,
+            notebooks.settings,
+        )
+        workshop.editing_note = lambda: page.note_id if page.is_editing() else None
+        workshop.row_open_requested.connect(self.open_in_focus_mode)
         workshop.back_requested.connect(self.leave_workshop)
         workshop.graph_insert_requested.connect(self.insert_graph)
         workshop.notebooks_requested.connect(self.show_notebooks)
@@ -530,7 +539,12 @@ class MainWindow(QMainWindow):
 
     @Slot(int, int, int, str)
     def open_row(self, notebook_id: int, note_id: int, node_id: int, text: str) -> None:
-        """Open a note at one of its rows, with ``text`` in its find box (task 8.23)."""
+        """Open a note at one of its rows, with ``text`` in its find box (task 8.23), or a
+        board at one of its cards (task 8.11)."""
+        if self._notebooks is not None and self._notebooks.repo.is_board(note_id):
+            if self._leave_reader():
+                self._show_workshop(notebook_id, None, board=note_id, card=node_id)
+            return
         self.open_notebook(notebook_id, note_id)
         page = self._reader
         if page is not None and self.current_page() is page and page.note_id == note_id:
@@ -596,7 +610,8 @@ class MainWindow(QMainWindow):
         if page is not None and back is page and page.notebook_id is not None:
             self.open_notebook(page.notebook_id, page.note_id)
         elif self._workshop is not None and back is self._workshop:
-            self._show_workshop(self._workshop.notebook_id, self._workshop_notes)
+            shop = self._workshop
+            self._show_workshop(shop.notebook_id, self._workshop_notes, board=shop.board_id)
         else:
             self.show_notebooks()
 
@@ -612,10 +627,15 @@ class MainWindow(QMainWindow):
             self.show_notebooks()
 
     def _leave_reader(self) -> bool:
-        """Leaving the reader: an edit is saved, also one left open behind the Workshop
-        (task 8.7), and a new note left untouched (task 4.6) is deleted before the notebooks
-        count their notes. False if the edit could not be saved: the note shows again, still
-        being edited, and says why (task 8.29)."""
+        """Leaving the open board, which is stored first (task 8.11), and the reader: an edit
+        is saved, also one left open behind the Workshop (task 8.7), and a new note left
+        untouched (task 4.6) is deleted before the notebooks count their notes. False if
+        either could not be saved: it shows again, still being edited, and says why (task
+        8.29)."""
+        if self._workshop is not None and not self._workshop.leave_board():
+            if self._rail is not None:
+                self._rail.set_current(self._rail_key())
+            return False
         page = self._reader
         if page is None:
             return True
@@ -687,6 +707,7 @@ class MainWindow(QMainWindow):
                 workshop,
                 rail_key,
                 workshop.notebook_id,
+                workshop.board_id,
                 focus=focus,
                 notes=self._workshop_notes,
             )
@@ -729,7 +750,7 @@ class MainWindow(QMainWindow):
             self._show_settings(back.settings)
             return
         elif back is not None and back.page is self._workshop:
-            self._show_workshop(back.notebook_id, back.notes, back.focus)
+            self._show_workshop(back.notebook_id, back.notes, back.focus, board=back.note_id)
             return
         self.show_notebooks()
         focus = back.focus if back is not None and back.page is self._notebooks else None
@@ -773,10 +794,17 @@ class MainWindow(QMainWindow):
         self._show_workshop(page.notebook_id, notes)
 
     def _show_workshop(
-        self, notebook_id: int | None, notes: ReturnPlace | None, focus: QWidget | None = None
+        self,
+        notebook_id: int | None,
+        notes: ReturnPlace | None,
+        focus: QWidget | None = None,
+        *,
+        board: int | None = None,
+        card: int | None = None,
     ) -> None:
         """Show the Workshop for ``notebook_id`` (None: every notebook), "Back to notes"
-        going to ``notes``: not shown once that notebook is gone."""
+        going to ``notes``: not shown once that notebook is gone. ``board``: with that board
+        open, on ``card``."""
         workshop, home = self._workshop, self._notebooks
         if workshop is None or home is None:
             return
@@ -785,7 +813,7 @@ class MainWindow(QMainWindow):
         ):
             notes = None
         self._workshop_notes = notes
-        workshop.open(notebook_id, back=notes is not None)
+        workshop.open(notebook_id, back=notes is not None, board=board, card=card)
         self._stack.setCurrentWidget(workshop)
         if self._rail is not None:
             self._rail.set_current(WORKSHOP)
@@ -797,9 +825,23 @@ class MainWindow(QMainWindow):
     @Slot()
     def leave_workshop(self) -> None:
         """ "Back to notes": the note as it was left, in edit mode if it was, with the same
-        scroll position, sidebar and focus."""
-        if self.current_page() is self._workshop:
+        scroll position, sidebar and focus. An open board is stored first."""
+        workshop = self._workshop
+        if workshop is not None and self.current_page() is workshop and workshop.leave_board():
             self._go_back(self._workshop_notes)
+
+    @Slot(int, int)
+    def open_in_focus_mode(self, note_id: int, node_id: int) -> None:
+        """A placed card's row, in its note, as the whole page (task 8.11)."""
+        home, page = self._notebooks, self._reader
+        note = home.repo.get_note(note_id) if home is not None else None
+        if note is None or page is None:
+            return
+        self.open_notebook(note.notebook_id, note_id)
+        if self.current_page() is page and page.note_id == note_id and page.hoist(node_id):
+            row = page.note_view.row(node_id)
+            if row is not None:
+                page.note_view.focus_row(row)
 
     @Slot(object)
     def insert_graph(self, graph: object) -> None:
@@ -1165,19 +1207,23 @@ class MainWindow(QMainWindow):
         return popup
 
     def _ask_to_close(self) -> None:
-        """Closing, but the note being edited cannot be saved (task 8.29): ask first."""
-        page = self._reader
+        """Closing, but the note being edited (task 8.29) or the open board (task 8.11) cannot
+        be saved: ask first."""
+        page, workshop = self._reader, self._workshop
         if page is None or popup_open(self):
             return
+        problem, stay = page.save_problem, page.focus_note
+        if workshop is not None and workshop.save_problem:
+            problem, stay = workshop.save_problem, workshop.focus_start
         popup = ConfirmPopup(
             CLOSE_UNSAVED_TITLE,
-            page.save_problem,
+            problem,
             "Close anyway",
             cancel_label="Keep editing",
         )
         popup.setObjectName("closeUnsavedPopup")
         popup.accepted.connect(self._close_anyway)
-        popup.rejected.connect(page.focus_note)
+        popup.rejected.connect(lambda: stay())
         show_popup(self, popup)
 
     @Slot()
