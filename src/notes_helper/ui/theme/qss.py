@@ -403,6 +403,18 @@ QPushButton[role="primaryLarge"][lit="true"] {
     background-color: $accent_soft;
     color: $accent;
 }
+QPushButton[role="plainLarge"][lit="true"] {
+    background-color: $accent_soft;
+    color: $accent;
+}
+QFrame#rescheduleStrip {
+    background-color: $surface;
+    border-radius: 22px;
+}
+QFrame#rescheduleStrip QLabel {
+    background-color: transparent;
+    font-size: 14px;
+}
 QPushButton#workshopRow QWidget#dueColumn, QFrame#cardNoteRow QWidget#dueColumn,
 QFrame#cardNoteRow QLabel, QFrame#missedRow QLabel, QFrame#gradeCount QLabel,
 QPushButton#gradeButton QLabel, QFrame#reviewEnd QLabel, QFrame#reviewCard QLabel,
@@ -431,7 +443,8 @@ QFrame#cardNoteRow {
     background-color: $surface;
     border-radius: 18px;
 }
-QPushButton#drillButton, QPushButton#openInNote, QPushButton#noticeButton {
+QPushButton#drillButton, QPushButton#openInNote, QPushButton#noticeButton,
+QPushButton#rescheduleUndo {
     background-color: $surface_raised;
     border: 2px solid transparent;
     border-radius: 18px;
@@ -446,10 +459,16 @@ QPushButton#noticeButton {
     min-height: 26px;
     font-size: 13px;
 }
-QPushButton#drillButton:hover, QPushButton#openInNote:hover {
+QPushButton#rescheduleUndo {
+    border-radius: 18px; /* the strip's 22px - the 4px beside the button */
+    padding: 0 16px;
+    min-height: 32px;
+}
+QPushButton#drillButton:hover, QPushButton#openInNote:hover, QPushButton#rescheduleUndo:hover {
     background-color: $accent_soft;
 }
-QPushButton#drillButton:focus, QPushButton#openInNote:focus, QPushButton#noticeButton:focus {
+QPushButton#drillButton:focus, QPushButton#openInNote:focus, QPushButton#noticeButton:focus,
+QPushButton#rescheduleUndo:focus {
     border-color: $accent;
 }
 QPushButton[role="plainLarge"]:disabled {

@@ -535,8 +535,9 @@ def test_nothing_overlaps_in_the_header(app: App, width: int) -> None:
 
     def check() -> None:
         QApplication.processEvents()
-        names = ("crumb_button", "name_label", "back_button", "drill_button", "review_button")
+        names = ("crumb_button", "name_label", "back_button", "drill_button")
         parts = [getattr(app.shop, n) for n in names]
+        parts += [app.shop.reschedule_button, app.shop.review_button]
         parts += [app.review.undo_button, app.review.end_button]
         shown = [w.geometry() for w in parts if w.isVisible()]
         for left, right in pairwise(shown):

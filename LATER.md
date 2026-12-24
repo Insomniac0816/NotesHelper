@@ -47,6 +47,18 @@ names".
 
 ## Medium priority
 
+**Card box** (asked 2026-12-24; a mockup first). A place in the Workshop to look after the flashcards
+of every notebook, and to see what is coming.
+- A simple graph of the coming days: a bar a day with how many cards come back, for every notebook
+  or one. It shows a heavy day before it arrives, and what Reschedule (8.9) did.
+  WordVault (https://aerolith.org/wordvault, by César Del Solar; credit him) has a good model: 30 days
+  of bars, coloured by deck, and a chart by week. Here the colours would be the notebooks. Its code is
+  AGPL: take the idea, not the code.
+- Reschedule single cards or one day from there. Postpone and Bring forward (8.9) move them in bulk.
+- One list of all cards: search, sort by due date, stability or times missed, filter by notebook
+  and note, and open a card in its note.
+- Maybe: pause a card without removing it, and start a card again as new.
+
 **Drawing annotations** with a pen tablet, touch or the mouse (Qt `QTabletEvent` gives
 pressure, tilt and the eraser end). Four ways to draw, all wanted, on one shared core, built
 in this order:

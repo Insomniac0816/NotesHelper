@@ -9,17 +9,28 @@ from datetime import UTC, date, datetime, timedelta
 import pytest
 
 from notes_helper.core.flashcards import (
+    FORWARD,
+    POSTPONE_DAYS,
     CardRow,
     Grade,
     Memory,
+    Moved,
     Phase,
     Rules,
     Session,
+    bring_forward,
     count_due,
     drill_cards,
     due_cards,
+    forward_choices,
+    forward_text,
     local_day,
     outcomes,
+    postponable,
+    postpone,
+    postpone_choices,
+    postponed_text,
+    recall,
     review,
     wait_text,
 )
@@ -179,6 +190,143 @@ def test_a_drill_has_every_card_with_the_due_ones_first() -> None:
     due = due_cards(cards, NOW)
     assert _ids(drill_cards(cards, due)) == [4, 2, 3, 1]
     assert _ids(drill_cards(cards[:3], due)) == [2, 3, 1]
+
+
+# Reschedule (task 8.9)
+
+
+def _stable(node: int, stability: float, due_in: float = -1) -> CardRow:
+    return _card(node, replace(_memory(due_in), stability=stability))
+
+
+def _moved(cards: list[CardRow], number: int) -> list[CardRow]:
+    """``cards`` with their dates after postponing."""
+    after = {m.node_id: m.after for m in postpone(cards, number, NOW)}
+    return [
+        replace(c, memory=replace(c.memory, due=after[c.node_id]))
+        if c.memory is not None and c.node_id in after
+        else c
+        for c in cards
+    ]
+
+
+def test_postpone_takes_the_best_remembered_due_cards_and_the_count_drops() -> None:
+    cards = [_stable(1, 5), _stable(2, 80), _stable(3, 20), _stable(4, 40), _stable(5, 300, 9)]
+    assert _ids(postponable(cards, NOW)) == [2, 4, 3, 1]  # 5 is not due
+    assert {m.node_id for m in postpone(cards, 2, NOW)} == {2, 4}
+    assert count_due(cards, NOW).due == 4
+    after = _moved(cards, 2)
+    assert count_due(after, NOW).due == 2
+    assert {c.node_id for c in due_cards(after, NOW)} == {1, 3}
+
+
+def test_a_stable_card_long_overdue_is_not_put_off_first() -> None:
+    late, fresh = _stable(1, 60, due_in=-200), _stable(2, 30, due_in=0)
+    assert late.memory is not None and fresh.memory is not None
+    then = NOW + timedelta(days=POSTPONE_DAYS)
+    assert recall(late.memory, then) < recall(fresh.memory, then)
+    assert _ids(postponable([late, fresh], NOW)) == [2, 1]
+
+
+def test_recall_falls_with_time_and_is_the_wanted_share_on_the_due_date() -> None:
+    memory = review(None, EASY, NOW)
+    assert recall(memory, NOW) == 1
+    assert recall(memory, memory.due) == pytest.approx(0.9, abs=0.01)
+    assert recall(memory, memory.due + timedelta(days=30)) < 0.9
+
+
+def test_new_and_just_missed_cards_are_never_postponed() -> None:
+    missed = replace(_memory(0), phase=Phase.RELEARNING, step=0, stability=500.0)
+    learning = replace(_memory(0), phase=Phase.LEARNING, step=0, stability=500.0)
+    cards = [_card(1), _card(2, missed), _card(3, learning), _stable(4, 1)]
+    assert [m.node_id for m in postpone(cards, 9, NOW)] == [4]
+    assert postpone(cards[:3], 9, NOW) == [] and postpone(cards, 0, NOW) == []
+
+
+def test_postponed_cards_fill_the_lightest_days_and_the_best_remembered_wait_longest() -> None:
+    today = local_day(NOW)
+    due = [_stable(n, stability=n) for n in range(1, 11)]
+    waiting = [_stable(100 + n, 1, due_in=1) for n in range(4)]  # tomorrow is full already
+    moved = postpone(due, 10, NOW, among=due + waiting)
+    days = {m.node_id: (local_day(m.after) - today).days for m in moved}
+    counts = [list(days.values()).count(n) for n in range(1, POSTPONE_DAYS + 1)]
+    assert counts == [0, 2, 2, 2, 2, 1, 1]
+    in_order = [days[n] for n in range(1, 11)]
+    assert in_order == sorted(in_order)
+
+
+def test_a_postponed_card_is_due_on_its_new_day_and_fsrs_counts_the_whole_wait() -> None:
+    card = _stable(1, 10, 0)
+    (moved,) = postpone([card], 1, NOW)
+    assert card.memory is not None and moved.before == card.memory.due
+    later = replace(card, memory=replace(card.memory, due=moved.after))
+    assert due_cards([later], NOW) == []
+    then = moved.after - timedelta(hours=8)  # that morning
+    assert due_cards([later], then) == [later]
+    assert review(later.memory, GOOD, then) == review(card.memory, GOOD, then)
+
+
+@pytest.mark.parametrize(
+    ("number", "choices"),
+    [
+        (48, [("A quarter", 12), ("Half", 24), ("All", 48)]),
+        (9, [("A quarter", 3), ("Half", 5), ("All", 9)]),
+        (3, [("A quarter", 1), ("Half", 2), ("All", 3)]),
+        (2, [("Half", 1), ("All", 2)]),
+        (1, [("All", 1)]),
+        (0, []),
+    ],
+)
+def test_postpone_choices(number: int, choices: list[tuple[str, int]]) -> None:
+    assert postpone_choices(number) == choices
+
+
+def _day_cards(*days: int) -> list[CardRow]:
+    return [_card(n, _memory(d)) for n, d in enumerate(days, 1)]
+
+
+def test_bring_forward_makes_the_days_asked_for_due_today() -> None:
+    cards = [*_day_cards(-1, 0, 1, 1, 3, 4, 7, 8), _card(20)]
+    assert forward_choices(cards, NOW) == [
+        ("Tomorrow", 1, 2),
+        ("Next 3 days", 3, 3),
+        ("Next 7 days", 7, 5),
+    ]
+    moved = bring_forward(cards, 3, NOW)
+    assert [m.node_id for m in moved] == [3, 4, 5]
+    assert forward_text(moved) == "3 cards brought forward to today"
+    after = {m.node_id: m.after for m in moved}
+    assert [m.before for m in moved] == [c.memory.due for c in cards[2:5] if c.memory is not None]
+    now_due = [
+        replace(c, memory=replace(c.memory, due=after[c.node_id]))
+        for c in cards
+        if c.memory is not None and c.node_id in after
+    ]
+    assert count_due(now_due, NOW).due == 3
+
+
+def test_a_choice_with_no_more_cards_is_left_out() -> None:
+    assert forward_choices(_day_cards(1, 6), NOW) == [("Tomorrow", 1, 1), ("Next 7 days", 7, 2)]
+    assert forward_choices(_day_cards(2, 3), NOW) == [("Next 3 days", 3, 2)]
+    assert forward_choices([*_day_cards(0, 8), _card(9)], NOW) == []
+    assert [days for _, days in FORWARD] == sorted(days for _, days in FORWARD)
+
+
+def test_postponed_cards_can_all_be_brought_forward_again() -> None:
+    cards = _moved(_day_cards(-1, -1, -1), 3)
+    assert count_due(cards, NOW).due == 0
+    assert len(bring_forward(cards, POSTPONE_DAYS, NOW)) == 3
+
+
+def test_postponed_text() -> None:
+    def text(*days: date) -> str:
+        noon = [datetime(d.year, d.month, d.day, 12).astimezone(UTC) for d in days]
+        return postponed_text([Moved(1, NOW, n) for n in noon], date(2026, 12, 24))
+
+    assert text(date(2026, 12, 25)) == "1 card postponed, back tomorrow"
+    assert text(*[date(2026, 12, 28)] * 2) == "2 cards postponed, back on 28 Dec"
+    assert text(date(2026, 12, 30), date(2026, 12, 26)) == "2 cards postponed, back 26 to 30 Dec"
+    assert text(date(2026, 12, 30), date(2027, 1, 2)) == "2 cards postponed, back 30 Dec to 2 Jan"
 
 
 # A session

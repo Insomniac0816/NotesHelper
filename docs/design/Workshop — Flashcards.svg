@@ -1,5 +1,5 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="2680" height="6830" viewBox="0 0 2680 6830" font-family="Segoe UI, Helvetica, Arial, sans-serif">
-<title>Task 8.8 mockup: flashcards in the Workshop and in a note</title>
+<svg xmlns="http://www.w3.org/2000/svg" width="2680" height="9530" viewBox="0 0 2680 9530" font-family="Segoe UI, Helvetica, Arial, sans-serif">
+<title>Task 8.8 and 8.9 mockup: flashcards in the Workshop and in a note</title>
 <!--
   Task 8.8. Default style tokens; every other style uses the same tokens (frame 13: Light).
   Due: cards whose date has come, plus new cards up to the daily limit (20; its setting is in 8.18).
@@ -19,9 +19,21 @@
   End of a review: the counts are of each card's first grade. Done goes back to the notebook, or to
   every notebook after Review all due.
   The mark on a card's row sits after its text (after the count of a folded row). On macOS Ctrl is Cmd.
+  Task 8.9, Reschedule (frames 16 to 21; the button is in 1, 2, 8 and 12 too). Its schedule ideas come from
+  WordVault by Cesar Del Solar (aerolith.org), adapted: menus, a week's spread and Undo are ours.
+  It covers the notebooks on screen, and only moves dates: stability and the review log stay as they are.
+  Postpone: of the due cards that are learnt. New cards, and ones still in their short first steps, stay due.
+  First go the cards most likely to be remembered after a week more. They come back over the next 7 days,
+  the lightest days filled first; the least likely to be remembered come back soonest.
+  Bring forward: every learnt card due tomorrow, in the next 3 or in the next 7 days becomes due today.
+  FSRS allows for a review being early. A choice that would add no card to the one above is left out.
+  A part with nothing to move says so in one line. The button is greyed out, with a tooltip saying why, only
+  when both have nothing; not shown with no cards or in a review.
+  Undo (or Ctrl/Cmd+Z) takes back the last step, until a review or drill starts or the Workshop is left.
+  Focus: back on Reschedule, after a choice and after Undo.
 -->
 <defs><filter id="sh" x="-20%" y="-20%" width="140%" height="150%"><feDropShadow dx="0" dy="6" stdDeviation="10" flood-color="#000" flood-opacity="0.45"/></filter></defs>
-<rect width="2680" height="6830" fill="#050607"/>
+<rect width="2680" height="9530" fill="#050607"/>
 <!-- Frame 1 -->
 <text x="40" y="50" font-size="20" font-weight="600" fill="#e8eaed" text-anchor="start">1  From Home: how many cards are due in each notebook</text>
 <svg x="40" y="70" width="1280" height="800" viewBox="0 0 1280 800">
@@ -74,6 +86,9 @@
 <text x="176" y="494" font-size="19" font-weight="600" fill="#e8eaed" text-anchor="start">Organic Chemistry</text>
 <g transform="translate(1194 475) scale(1.0000)" fill="none" stroke="#bac1cb" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m9.5 6 6 6-6 6"/></g>
 <text x="1180" y="492" font-size="15" font-weight="400" fill="#bac1cb" text-anchor="end">No cards yet</text>
+<rect x="955.59" y="30" width="135" height="46" rx="23" fill="#2a3038"/>
+<text x="975.59" y="58.25" font-size="15" font-weight="600" fill="#e8eaed" text-anchor="start">Reschedule</text>
+<path d="M1062.59 50.5l5 5 5-5" fill="none" stroke="#e8eaed" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
 </svg>
 <!-- Frame 2 -->
 <text x="1360" y="50" font-size="20" font-weight="600" fill="#e8eaed" text-anchor="start">2  One notebook: review what is due, or drill all of it or one note</text>
@@ -100,11 +115,11 @@
 <text x="520.82" y="129" font-size="15" font-weight="600" fill="#e8eaed" text-anchor="start">Graph sketcher</text>
 <rect x="1103.89" y="30" width="136.113" height="46" rx="23" fill="#a8c7fa"/>
 <text x="1123.89" y="58.25" font-size="15" font-weight="600" fill="#102642" text-anchor="start">Review 12 due</text>
-<rect x="1004.05" y="30" width="87.8406" height="46" rx="23" fill="#2a3038"/>
-<text x="1024.05" y="58.25" font-size="15" font-weight="600" fill="#e8eaed" text-anchor="start">Drill all</text>
-<rect x="836.228" y="30" width="159.819" height="46" rx="23" fill="none"/>
-<g transform="translate(856.228 43) scale(0.8333)" fill="none" stroke="#e8eaed" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H5"/><path d="m11 6-6 6 6 6"/></g>
-<text x="884.228" y="58.25" font-size="15" font-weight="600" fill="#e8eaed" text-anchor="start">Back to notes</text>
+<rect x="857.05" y="30" width="87.8406" height="46" rx="23" fill="#2a3038"/>
+<text x="877.05" y="58.25" font-size="15" font-weight="600" fill="#e8eaed" text-anchor="start">Drill all</text>
+<rect x="689.228" y="30" width="159.819" height="46" rx="23" fill="none"/>
+<g transform="translate(709.228 43) scale(0.8333)" fill="none" stroke="#e8eaed" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H5"/><path d="m11 6-6 6 6 6"/></g>
+<text x="737.228" y="58.25" font-size="15" font-weight="600" fill="#e8eaed" text-anchor="start">Back to notes</text>
 <text x="98" y="194" font-size="15" font-weight="400" fill="#bac1cb" text-anchor="start">48 cards  ·  12 due, 3 of them new  ·  5 more tomorrow</text>
 <rect x="97" y="214" width="1142" height="64" rx="18" fill="#1e2328" stroke="#a8c7fa" stroke-width="2"/>
 <g transform="translate(118 234) scale(1.0000)" fill="none" stroke="#bac1cb" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="4.5" width="17" height="15" rx="2"/><path d="M7.5 9h9M7.5 12h9M7.5 15h5"/></g>
@@ -134,6 +149,9 @@
 <g transform="translate(118 462) scale(1.0000)" fill="none" stroke="#bac1cb" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="4.5" width="17" height="15" rx="2"/><path d="M7.5 9h9M7.5 12h9M7.5 15h5"/></g>
 <text x="156" y="480" font-size="17" font-weight="600" fill="#bac1cb" text-anchor="start">Enzymes</text>
 <text x="840" y="480" font-size="15" font-weight="400" fill="#bac1cb" text-anchor="end">No cards yet</text>
+<rect x="956.89" y="30" width="135" height="46" rx="23" fill="#2a3038"/>
+<text x="976.89" y="58.25" font-size="15" font-weight="600" fill="#e8eaed" text-anchor="start">Reschedule</text>
+<path d="M1063.89 50.5l5 5 5-5" fill="none" stroke="#e8eaed" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
 </svg>
 <!-- Frame 3 -->
 <text x="40" y="930" font-size="20" font-weight="600" fill="#e8eaed" text-anchor="start">3  Settings: whether a drill counts. Drill starts at once, with no question</text>
@@ -460,6 +478,9 @@
 <rect x="626.783" y="669" width="82.4336" height="52" rx="26" fill="none" stroke="#a8c7fa" stroke-width="2"/>
 <rect x="629.783" y="672" width="76.4336" height="46" rx="23" fill="#a8c7fa"/>
 <text x="649.783" y="700.25" font-size="15" font-weight="600" fill="#102642" text-anchor="start">Done</text>
+<rect x="966.8" y="30" width="135" height="46" rx="23" fill="#2a3038"/>
+<text x="986.8" y="58.25" font-size="15" font-weight="600" fill="#e8eaed" text-anchor="start">Reschedule</text>
+<path d="M1073.8 50.5l5 5 5-5" fill="none" stroke="#e8eaed" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
 </svg>
 <!-- Frame 9 -->
 <text x="40" y="3570" font-size="20" font-weight="600" fill="#e8eaed" text-anchor="start">9  In a note: the mark on a card’s row, and the row menu (here on a heading)</text>
@@ -746,11 +767,11 @@
 <rect x="1113.8" y="30" width="126.196" height="46" rx="23" fill="#1e2328"/>
 <text x="1133.8" y="58.25" font-size="15" font-weight="600" fill="#bac1cb" text-anchor="start">Nothing due</text>
 </g>
-<rect x="1013.96" y="30" width="87.8406" height="46" rx="23" fill="#2a3038"/>
-<text x="1033.96" y="58.25" font-size="15" font-weight="600" fill="#e8eaed" text-anchor="start">Drill all</text>
-<rect x="846.145" y="30" width="159.819" height="46" rx="23" fill="none"/>
-<g transform="translate(866.145 43) scale(0.8333)" fill="none" stroke="#e8eaed" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H5"/><path d="m11 6-6 6 6 6"/></g>
-<text x="894.145" y="58.25" font-size="15" font-weight="600" fill="#e8eaed" text-anchor="start">Back to notes</text>
+<rect x="866.96" y="30" width="87.8406" height="46" rx="23" fill="#2a3038"/>
+<text x="886.96" y="58.25" font-size="15" font-weight="600" fill="#e8eaed" text-anchor="start">Drill all</text>
+<rect x="699.145" y="30" width="159.819" height="46" rx="23" fill="none"/>
+<g transform="translate(719.145 43) scale(0.8333)" fill="none" stroke="#e8eaed" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H5"/><path d="m11 6-6 6 6 6"/></g>
+<text x="747.145" y="58.25" font-size="15" font-weight="600" fill="#e8eaed" text-anchor="start">Back to notes</text>
 <text x="98" y="194" font-size="15" font-weight="400" fill="#bac1cb" text-anchor="start">30 cards  ·  none due  ·  3 tomorrow</text>
 <rect x="97" y="214" width="1142" height="64" rx="18" fill="#1e2328" stroke="#a8c7fa" stroke-width="2"/>
 <g transform="translate(118 234) scale(1.0000)" fill="none" stroke="#bac1cb" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="4.5" width="17" height="15" rx="2"/><path d="M7.5 9h9M7.5 12h9M7.5 15h5"/></g>
@@ -766,6 +787,9 @@
 <text x="1010" y="328" font-size="15" font-weight="400" fill="#bac1cb" text-anchor="end">Next: 27 Dec</text>
 <rect x="1124" y="302" width="96" height="40" rx="20" fill="#2a3038"/>
 <text x="1172" y="327" font-size="15" font-weight="600" fill="#e8eaed" text-anchor="middle">Drill</text>
+<rect x="966.8" y="30" width="135" height="46" rx="23" fill="#2a3038"/>
+<text x="986.8" y="58.25" font-size="15" font-weight="600" fill="#e8eaed" text-anchor="start">Reschedule</text>
+<path d="M1073.8 50.5l5 5 5-5" fill="none" stroke="#e8eaed" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
 </svg>
 <!-- Frame 13 -->
 <text x="40" y="5330" font-size="20" font-weight="600" fill="#e8eaed" text-anchor="start">13  The answer in Light</text>
@@ -963,5 +987,392 @@
 <text x="1690" y="326" font-size="15" font-weight="400" fill="#bac1cb" text-anchor="start">It comes back before the review ends, until it is not missed.</text>
 <text x="1420" y="372" font-size="15" font-weight="600" fill="#e8eaed" text-anchor="start">Getting started</text>
 <text x="1690" y="372" font-size="15" font-weight="400" fill="#bac1cb" text-anchor="start">Cards can be tried there from the row menu, but never count as due.</text>
+</svg>
+<!-- Frame 16 -->
+<text x="40" y="6890" font-size="20" font-weight="600" fill="#e8eaed" text-anchor="start">16  Reschedule: put due cards off, or bring coming ones forward. No dialogue</text>
+<svg x="40" y="6910" width="1280" height="800" viewBox="0 0 1280 800">
+<rect x="0" y="0" width="1280" height="800" rx="0" fill="#131618"/>
+<rect x="0" y="0" width="60" height="800" rx="0" fill="#1e2328"/>
+<rect x="11" y="18" width="38" height="38" rx="10" fill="#f6e6c3"/>
+<path d="M18 33l12-5 12 5-12 5zM18 38l12 5 12-5M18 42l12 5 12-5" fill="none" stroke="#1b2633" stroke-width="2" stroke-linejoin="round"/>
+<g transform="translate(18 90) scale(1.0000)" fill="none" stroke="#bac1cb" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 10.5 12 4l8 6.5V19a1 1 0 0 1-1 1h-4.5v-6h-5v6H5a1 1 0 0 1-1-1z"/></g>
+<rect x="10" y="134" width="40" height="40" rx="20" fill="#1f3043"/>
+<g transform="translate(18 142) scale(1.0000)" fill="none" stroke="#a8c7fa" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path transform="rotate(45 12 12)" d="M6.5 4h8.5c2.6 0 4.4 1.3 5 4-1.7-1.2-3-1.5-5-1.5v3H6.5z"/><path transform="rotate(45 12 12)" d="M9.3 9.5V20a1.7 1.7 0 0 0 3.4 0V9.5"/></g>
+<g transform="translate(18 692) scale(1.0000)" fill="none" stroke="#bac1cb" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.5"/><path d="M9.6 9.6a2.5 2.5 0 1 1 3.3 2.4c-.6.2-.9.7-.9 1.3v.6"/><path d="M12 16.6v.01"/></g>
+<g transform="translate(18 744) scale(1.0000)" fill="none" stroke="#bac1cb" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polygon points="21.45,11.07 21.45,12.93 18.89,14.09 18.35,15.39 19.34,18.03 18.03,19.34 15.39,18.35 14.09,18.89 12.93,21.45 11.07,21.45 9.91,18.89 8.61,18.35 5.97,19.34 4.66,18.03 5.65,15.39 5.11,14.09 2.55,12.93 2.55,11.07 5.11,9.91 5.65,8.61 4.66,5.97 5.97,4.66 8.61,5.65 9.91,5.11 11.07,2.55 12.93,2.55 14.09,5.11 15.39,5.65 18.03,4.66 19.34,5.97 18.35,8.61 18.89,9.91"/><circle cx="12" cy="12" r="3"/></g>
+<text x="96" y="63" font-size="30" font-weight="400" fill="#a8c7fa" text-anchor="start">Workshop</text>
+<text x="244.681" y="62" font-size="26" font-weight="400" fill="#bac1cb" text-anchor="start">›</text>
+<text x="266.681" y="63" font-size="30" font-weight="600" fill="#e8eaed" text-anchor="start">Biology</text>
+<rect x="96" y="100" width="564" height="48" rx="24" fill="#2a3038"/>
+<rect x="100" y="104" width="170" height="40" rx="20" fill="#1f3043"/>
+<g transform="translate(135.86 114) scale(0.8333)" fill="none" stroke="#a8c7fa" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="8" width="13" height="11" rx="2"/><path d="M8 5h10a2 2 0 0 1 2 2v8"/><path d="M7.5 12h6M7.5 15h4"/></g>
+<text x="163.86" y="129" font-size="15" font-weight="600" fill="#a8c7fa" text-anchor="start">Flashcards</text>
+<g transform="translate(302.38 114) scale(0.8333)" fill="none" stroke="#e8eaed" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="9.5" width="6" height="5" rx="1.5"/><rect x="15" y="4" width="5.5" height="5" rx="1.5"/><rect x="15" y="15" width="5.5" height="5" rx="1.5"/><path d="M9.5 11 15 7M9.5 13l5.5 4"/></g>
+<text x="330.38" y="129" font-size="15" font-weight="600" fill="#e8eaed" text-anchor="start">Concept maps</text>
+<g transform="translate(492.82 114) scale(0.8333)" fill="none" stroke="#e8eaed" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 4v15.5H20"/><path d="M7 16c2.5 0 3-9 6-9s3 5.5 6.5 5.5"/></g>
+<text x="520.82" y="129" font-size="15" font-weight="600" fill="#e8eaed" text-anchor="start">Graph sketcher</text>
+<rect x="1103.89" y="30" width="136.113" height="46" rx="23" fill="#a8c7fa"/>
+<text x="1123.89" y="58.25" font-size="15" font-weight="600" fill="#102642" text-anchor="start">Review 12 due</text>
+<rect x="857.05" y="30" width="87.8406" height="46" rx="23" fill="#2a3038"/>
+<text x="877.05" y="58.25" font-size="15" font-weight="600" fill="#e8eaed" text-anchor="start">Drill all</text>
+<rect x="689.228" y="30" width="159.819" height="46" rx="23" fill="none"/>
+<g transform="translate(709.228 43) scale(0.8333)" fill="none" stroke="#e8eaed" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H5"/><path d="m11 6-6 6 6 6"/></g>
+<text x="737.228" y="58.25" font-size="15" font-weight="600" fill="#e8eaed" text-anchor="start">Back to notes</text>
+<text x="98" y="194" font-size="15" font-weight="400" fill="#bac1cb" text-anchor="start">48 cards  ·  12 due, 3 of them new  ·  5 more tomorrow</text>
+<rect x="97" y="214" width="1142" height="64" rx="18" fill="#1e2328"/>
+<g transform="translate(118 234) scale(1.0000)" fill="none" stroke="#bac1cb" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="4.5" width="17" height="15" rx="2"/><path d="M7.5 9h9M7.5 12h9M7.5 15h5"/></g>
+<text x="156" y="252" font-size="17" font-weight="600" fill="#e8eaed" text-anchor="start">Cellular respiration</text>
+<text x="840" y="252" font-size="15" font-weight="400" fill="#bac1cb" text-anchor="end">18 cards</text>
+<rect x="946.3" y="231" width="63.7" height="30" rx="15" fill="#1f3043"/>
+<text x="978.15" y="251" font-size="14" font-weight="600" fill="#a8c7fa" text-anchor="middle">6 due</text>
+<rect x="1124" y="226" width="96" height="40" rx="20" fill="#2a3038"/>
+<text x="1172" y="251" font-size="15" font-weight="600" fill="#e8eaed" text-anchor="middle">Drill</text>
+<rect x="97" y="290" width="1142" height="64" rx="18" fill="#1e2328"/>
+<g transform="translate(118 310) scale(1.0000)" fill="none" stroke="#bac1cb" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="4.5" width="17" height="15" rx="2"/><path d="M7.5 9h9M7.5 12h9M7.5 15h5"/></g>
+<text x="156" y="328" font-size="17" font-weight="600" fill="#e8eaed" text-anchor="start">Cells and organelles</text>
+<text x="840" y="328" font-size="15" font-weight="400" fill="#bac1cb" text-anchor="end">14 cards</text>
+<rect x="946.046" y="307" width="63.9537" height="30" rx="15" fill="#1f3043"/>
+<text x="978.023" y="327" font-size="14" font-weight="600" fill="#a8c7fa" text-anchor="middle">4 due</text>
+<rect x="1124" y="302" width="96" height="40" rx="20" fill="#2a3038"/>
+<text x="1172" y="327" font-size="15" font-weight="600" fill="#e8eaed" text-anchor="middle">Drill</text>
+<rect x="97" y="366" width="1142" height="64" rx="18" fill="#1e2328"/>
+<g transform="translate(118 386) scale(1.0000)" fill="none" stroke="#bac1cb" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="4.5" width="17" height="15" rx="2"/><path d="M7.5 9h9M7.5 12h9M7.5 15h5"/></g>
+<text x="156" y="404" font-size="17" font-weight="600" fill="#e8eaed" text-anchor="start">Photosynthesis</text>
+<text x="840" y="404" font-size="15" font-weight="400" fill="#bac1cb" text-anchor="end">16 cards</text>
+<rect x="946.339" y="383" width="63.6606" height="30" rx="15" fill="#1f3043"/>
+<text x="978.17" y="403" font-size="14" font-weight="600" fill="#a8c7fa" text-anchor="middle">2 due</text>
+<rect x="1124" y="378" width="96" height="40" rx="20" fill="#2a3038"/>
+<text x="1172" y="403" font-size="15" font-weight="600" fill="#e8eaed" text-anchor="middle">Drill</text>
+<rect x="97" y="442" width="1142" height="64" rx="18" fill="#1e2328"/>
+<g transform="translate(118 462) scale(1.0000)" fill="none" stroke="#bac1cb" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="4.5" width="17" height="15" rx="2"/><path d="M7.5 9h9M7.5 12h9M7.5 15h5"/></g>
+<text x="156" y="480" font-size="17" font-weight="600" fill="#bac1cb" text-anchor="start">Enzymes</text>
+<text x="840" y="480" font-size="15" font-weight="400" fill="#bac1cb" text-anchor="end">No cards yet</text>
+<rect x="956.89" y="30" width="135" height="46" rx="23" fill="#1f3043"/>
+<text x="976.89" y="58.25" font-size="15" font-weight="600" fill="#a8c7fa" text-anchor="start">Reschedule</text>
+<path d="M1063.89 50.5l5 5 5-5" fill="none" stroke="#a8c7fa" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+<g filter="url(#sh)">
+<rect x="791.89" y="84" width="300" height="333" rx="14" fill="#2a3038" stroke="#39414d" stroke-width="1"/>
+</g>
+<text x="811.89" y="113" font-size="13" font-weight="600" fill="#bac1cb" text-anchor="start">Postpone, best remembered first</text>
+<text x="825.89" y="146" font-size="14" font-weight="400" fill="#e8eaed" text-anchor="start">A quarter (3)</text>
+<rect x="797.89" y="159" width="288" height="34" rx="9" fill="#1f3043"/>
+<text x="825.89" y="181" font-size="14" font-weight="400" fill="#e8eaed" text-anchor="start">Half (5)</text>
+<text x="825.89" y="216" font-size="14" font-weight="400" fill="#e8eaed" text-anchor="start">All (9)</text>
+<text x="825.89" y="250" font-size="13" font-weight="400" fill="#bac1cb" text-anchor="start">3 new cards stay due</text>
+<rect x="803.89" y="266" width="276" height="1" rx="0" fill="#39414d"/>
+<text x="811.89" y="295" font-size="13" font-weight="600" fill="#bac1cb" text-anchor="start">Bring forward to today</text>
+<text x="825.89" y="328" font-size="14" font-weight="400" fill="#e8eaed" text-anchor="start">Tomorrow (5)</text>
+<text x="825.89" y="363" font-size="14" font-weight="400" fill="#e8eaed" text-anchor="start">Next 3 days (8)</text>
+<text x="825.89" y="398" font-size="14" font-weight="400" fill="#e8eaed" text-anchor="start">Next 7 days (14)</text>
+</svg>
+<!-- Frame 17 -->
+<text x="1360" y="6890" font-size="20" font-weight="600" fill="#e8eaed" text-anchor="start">17  After Postpone “Half”: the counts drop, and Undo waits beside the tools</text>
+<svg x="1360" y="6910" width="1280" height="800" viewBox="0 0 1280 800">
+<rect x="0" y="0" width="1280" height="800" rx="0" fill="#131618"/>
+<rect x="0" y="0" width="60" height="800" rx="0" fill="#1e2328"/>
+<rect x="11" y="18" width="38" height="38" rx="10" fill="#f6e6c3"/>
+<path d="M18 33l12-5 12 5-12 5zM18 38l12 5 12-5M18 42l12 5 12-5" fill="none" stroke="#1b2633" stroke-width="2" stroke-linejoin="round"/>
+<g transform="translate(18 90) scale(1.0000)" fill="none" stroke="#bac1cb" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 10.5 12 4l8 6.5V19a1 1 0 0 1-1 1h-4.5v-6h-5v6H5a1 1 0 0 1-1-1z"/></g>
+<rect x="10" y="134" width="40" height="40" rx="20" fill="#1f3043"/>
+<g transform="translate(18 142) scale(1.0000)" fill="none" stroke="#a8c7fa" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path transform="rotate(45 12 12)" d="M6.5 4h8.5c2.6 0 4.4 1.3 5 4-1.7-1.2-3-1.5-5-1.5v3H6.5z"/><path transform="rotate(45 12 12)" d="M9.3 9.5V20a1.7 1.7 0 0 0 3.4 0V9.5"/></g>
+<g transform="translate(18 692) scale(1.0000)" fill="none" stroke="#bac1cb" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.5"/><path d="M9.6 9.6a2.5 2.5 0 1 1 3.3 2.4c-.6.2-.9.7-.9 1.3v.6"/><path d="M12 16.6v.01"/></g>
+<g transform="translate(18 744) scale(1.0000)" fill="none" stroke="#bac1cb" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polygon points="21.45,11.07 21.45,12.93 18.89,14.09 18.35,15.39 19.34,18.03 18.03,19.34 15.39,18.35 14.09,18.89 12.93,21.45 11.07,21.45 9.91,18.89 8.61,18.35 5.97,19.34 4.66,18.03 5.65,15.39 5.11,14.09 2.55,12.93 2.55,11.07 5.11,9.91 5.65,8.61 4.66,5.97 5.97,4.66 8.61,5.65 9.91,5.11 11.07,2.55 12.93,2.55 14.09,5.11 15.39,5.65 18.03,4.66 19.34,5.97 18.35,8.61 18.89,9.91"/><circle cx="12" cy="12" r="3"/></g>
+<text x="96" y="63" font-size="30" font-weight="400" fill="#a8c7fa" text-anchor="start">Workshop</text>
+<text x="244.681" y="62" font-size="26" font-weight="400" fill="#bac1cb" text-anchor="start">›</text>
+<text x="266.681" y="63" font-size="30" font-weight="600" fill="#e8eaed" text-anchor="start">Biology</text>
+<rect x="96" y="100" width="564" height="48" rx="24" fill="#2a3038"/>
+<rect x="100" y="104" width="170" height="40" rx="20" fill="#1f3043"/>
+<g transform="translate(135.86 114) scale(0.8333)" fill="none" stroke="#a8c7fa" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="8" width="13" height="11" rx="2"/><path d="M8 5h10a2 2 0 0 1 2 2v8"/><path d="M7.5 12h6M7.5 15h4"/></g>
+<text x="163.86" y="129" font-size="15" font-weight="600" fill="#a8c7fa" text-anchor="start">Flashcards</text>
+<g transform="translate(302.38 114) scale(0.8333)" fill="none" stroke="#e8eaed" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="9.5" width="6" height="5" rx="1.5"/><rect x="15" y="4" width="5.5" height="5" rx="1.5"/><rect x="15" y="15" width="5.5" height="5" rx="1.5"/><path d="M9.5 11 15 7M9.5 13l5.5 4"/></g>
+<text x="330.38" y="129" font-size="15" font-weight="600" fill="#e8eaed" text-anchor="start">Concept maps</text>
+<g transform="translate(492.82 114) scale(0.8333)" fill="none" stroke="#e8eaed" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 4v15.5H20"/><path d="M7 16c2.5 0 3-9 6-9s3 5.5 6.5 5.5"/></g>
+<text x="520.82" y="129" font-size="15" font-weight="600" fill="#e8eaed" text-anchor="start">Graph sketcher</text>
+<rect x="1103.89" y="30" width="136.113" height="46" rx="23" fill="#a8c7fa"/>
+<text x="1123.89" y="58.25" font-size="15" font-weight="600" fill="#102642" text-anchor="start">Review 7 due</text>
+<rect x="857.05" y="30" width="87.8406" height="46" rx="23" fill="#2a3038"/>
+<text x="877.05" y="58.25" font-size="15" font-weight="600" fill="#e8eaed" text-anchor="start">Drill all</text>
+<rect x="689.228" y="30" width="159.819" height="46" rx="23" fill="none"/>
+<g transform="translate(709.228 43) scale(0.8333)" fill="none" stroke="#e8eaed" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H5"/><path d="m11 6-6 6 6 6"/></g>
+<text x="737.228" y="58.25" font-size="15" font-weight="600" fill="#e8eaed" text-anchor="start">Back to notes</text>
+<text x="98" y="194" font-size="15" font-weight="400" fill="#bac1cb" text-anchor="start">48 cards  ·  7 due, 3 of them new  ·  5 more tomorrow</text>
+<rect x="97" y="214" width="1142" height="64" rx="18" fill="#1e2328"/>
+<g transform="translate(118 234) scale(1.0000)" fill="none" stroke="#bac1cb" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="4.5" width="17" height="15" rx="2"/><path d="M7.5 9h9M7.5 12h9M7.5 15h5"/></g>
+<text x="156" y="252" font-size="17" font-weight="600" fill="#e8eaed" text-anchor="start">Cellular respiration</text>
+<text x="840" y="252" font-size="15" font-weight="400" fill="#bac1cb" text-anchor="end">18 cards</text>
+<rect x="946.3" y="231" width="63.7" height="30" rx="15" fill="#1f3043"/>
+<text x="978.15" y="251" font-size="14" font-weight="600" fill="#a8c7fa" text-anchor="middle">4 due</text>
+<rect x="1124" y="226" width="96" height="40" rx="20" fill="#2a3038"/>
+<text x="1172" y="251" font-size="15" font-weight="600" fill="#e8eaed" text-anchor="middle">Drill</text>
+<rect x="97" y="290" width="1142" height="64" rx="18" fill="#1e2328"/>
+<g transform="translate(118 310) scale(1.0000)" fill="none" stroke="#bac1cb" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="4.5" width="17" height="15" rx="2"/><path d="M7.5 9h9M7.5 12h9M7.5 15h5"/></g>
+<text x="156" y="328" font-size="17" font-weight="600" fill="#e8eaed" text-anchor="start">Cells and organelles</text>
+<text x="840" y="328" font-size="15" font-weight="400" fill="#bac1cb" text-anchor="end">14 cards</text>
+<rect x="946.046" y="307" width="63.9537" height="30" rx="15" fill="#1f3043"/>
+<text x="978.023" y="327" font-size="14" font-weight="600" fill="#a8c7fa" text-anchor="middle">2 due</text>
+<rect x="1124" y="302" width="96" height="40" rx="20" fill="#2a3038"/>
+<text x="1172" y="327" font-size="15" font-weight="600" fill="#e8eaed" text-anchor="middle">Drill</text>
+<rect x="97" y="366" width="1142" height="64" rx="18" fill="#1e2328"/>
+<g transform="translate(118 386) scale(1.0000)" fill="none" stroke="#bac1cb" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="4.5" width="17" height="15" rx="2"/><path d="M7.5 9h9M7.5 12h9M7.5 15h5"/></g>
+<text x="156" y="404" font-size="17" font-weight="600" fill="#e8eaed" text-anchor="start">Photosynthesis</text>
+<text x="840" y="404" font-size="15" font-weight="400" fill="#bac1cb" text-anchor="end">16 cards</text>
+<rect x="946.339" y="383" width="63.6606" height="30" rx="15" fill="#1f3043"/>
+<text x="978.17" y="403" font-size="14" font-weight="600" fill="#a8c7fa" text-anchor="middle">1 due</text>
+<rect x="1124" y="378" width="96" height="40" rx="20" fill="#2a3038"/>
+<text x="1172" y="403" font-size="15" font-weight="600" fill="#e8eaed" text-anchor="middle">Drill</text>
+<rect x="97" y="442" width="1142" height="64" rx="18" fill="#1e2328"/>
+<g transform="translate(118 462) scale(1.0000)" fill="none" stroke="#bac1cb" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="4.5" width="17" height="15" rx="2"/><path d="M7.5 9h9M7.5 12h9M7.5 15h5"/></g>
+<text x="156" y="480" font-size="17" font-weight="600" fill="#bac1cb" text-anchor="start">Enzymes</text>
+<text x="840" y="480" font-size="15" font-weight="400" fill="#bac1cb" text-anchor="end">No cards yet</text>
+<rect x="953.89" y="27" width="141" height="52" rx="26" fill="none" stroke="#a8c7fa" stroke-width="2"/>
+<rect x="956.89" y="30" width="135" height="46" rx="23" fill="#2a3038"/>
+<text x="976.89" y="58.25" font-size="15" font-weight="600" fill="#e8eaed" text-anchor="start">Reschedule</text>
+<path d="M1063.89 50.5l5 5 5-5" fill="none" stroke="#e8eaed" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="903" y="102" width="337" height="44" rx="22" fill="#1e2328"/>
+<text x="921" y="129" font-size="14" font-weight="400" fill="#e8eaed" text-anchor="start">5 cards postponed, back 26 to 30 Dec</text>
+<rect x="1166" y="106" width="70" height="36" rx="18" fill="#2a3038"/>
+<text x="1201" y="129" font-size="14" font-weight="600" fill="#e8eaed" text-anchor="middle">Undo</text>
+</svg>
+<!-- Frame 18 -->
+<text x="40" y="7770" font-size="20" font-weight="600" fill="#e8eaed" text-anchor="start">18  From Home it covers every notebook. After “All” only new cards are left</text>
+<svg x="40" y="7790" width="1280" height="800" viewBox="0 0 1280 800">
+<rect x="0" y="0" width="1280" height="800" rx="0" fill="#131618"/>
+<rect x="0" y="0" width="60" height="800" rx="0" fill="#1e2328"/>
+<rect x="11" y="18" width="38" height="38" rx="10" fill="#f6e6c3"/>
+<path d="M18 33l12-5 12 5-12 5zM18 38l12 5 12-5M18 42l12 5 12-5" fill="none" stroke="#1b2633" stroke-width="2" stroke-linejoin="round"/>
+<g transform="translate(18 90) scale(1.0000)" fill="none" stroke="#bac1cb" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 10.5 12 4l8 6.5V19a1 1 0 0 1-1 1h-4.5v-6h-5v6H5a1 1 0 0 1-1-1z"/></g>
+<rect x="10" y="134" width="40" height="40" rx="20" fill="#1f3043"/>
+<g transform="translate(18 142) scale(1.0000)" fill="none" stroke="#a8c7fa" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path transform="rotate(45 12 12)" d="M6.5 4h8.5c2.6 0 4.4 1.3 5 4-1.7-1.2-3-1.5-5-1.5v3H6.5z"/><path transform="rotate(45 12 12)" d="M9.3 9.5V20a1.7 1.7 0 0 0 3.4 0V9.5"/></g>
+<g transform="translate(18 692) scale(1.0000)" fill="none" stroke="#bac1cb" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.5"/><path d="M9.6 9.6a2.5 2.5 0 1 1 3.3 2.4c-.6.2-.9.7-.9 1.3v.6"/><path d="M12 16.6v.01"/></g>
+<g transform="translate(18 744) scale(1.0000)" fill="none" stroke="#bac1cb" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polygon points="21.45,11.07 21.45,12.93 18.89,14.09 18.35,15.39 19.34,18.03 18.03,19.34 15.39,18.35 14.09,18.89 12.93,21.45 11.07,21.45 9.91,18.89 8.61,18.35 5.97,19.34 4.66,18.03 5.65,15.39 5.11,14.09 2.55,12.93 2.55,11.07 5.11,9.91 5.65,8.61 4.66,5.97 5.97,4.66 8.61,5.65 9.91,5.11 11.07,2.55 12.93,2.55 14.09,5.11 15.39,5.65 18.03,4.66 19.34,5.97 18.35,8.61 18.89,9.91"/><circle cx="12" cy="12" r="3"/></g>
+<text x="96" y="63" font-size="30" font-weight="600" fill="#e8eaed" text-anchor="start">Workshop</text>
+<rect x="96" y="100" width="564" height="48" rx="24" fill="#2a3038"/>
+<rect x="100" y="104" width="170" height="40" rx="20" fill="#1f3043"/>
+<g transform="translate(135.86 114) scale(0.8333)" fill="none" stroke="#a8c7fa" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="8" width="13" height="11" rx="2"/><path d="M8 5h10a2 2 0 0 1 2 2v8"/><path d="M7.5 12h6M7.5 15h4"/></g>
+<text x="163.86" y="129" font-size="15" font-weight="600" fill="#a8c7fa" text-anchor="start">Flashcards</text>
+<g transform="translate(302.38 114) scale(0.8333)" fill="none" stroke="#e8eaed" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="9.5" width="6" height="5" rx="1.5"/><rect x="15" y="4" width="5.5" height="5" rx="1.5"/><rect x="15" y="15" width="5.5" height="5" rx="1.5"/><path d="M9.5 11 15 7M9.5 13l5.5 4"/></g>
+<text x="330.38" y="129" font-size="15" font-weight="600" fill="#e8eaed" text-anchor="start">Concept maps</text>
+<g transform="translate(492.82 114) scale(0.8333)" fill="none" stroke="#e8eaed" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 4v15.5H20"/><path d="M7 16c2.5 0 3-9 6-9s3 5.5 6.5 5.5"/></g>
+<text x="520.82" y="129" font-size="15" font-weight="600" fill="#e8eaed" text-anchor="start">Graph sketcher</text>
+<rect x="1102.59" y="30" width="137.411" height="46" rx="23" fill="#a8c7fa"/>
+<text x="1122.59" y="58.25" font-size="15" font-weight="600" fill="#102642" text-anchor="start">Review all due</text>
+<rect x="97" y="172" width="1142" height="78" rx="20" fill="#1e2328"/>
+<rect x="114" y="187" width="48" height="48" rx="12" fill="#1f3043"/>
+<text x="138" y="217" font-size="17" font-weight="600" fill="#a8c7fa" text-anchor="middle">BI</text>
+<text x="176" y="218" font-size="19" font-weight="600" fill="#e8eaed" text-anchor="start">Biology</text>
+<g transform="translate(1194 199) scale(1.0000)" fill="none" stroke="#bac1cb" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m9.5 6 6 6-6 6"/></g>
+<rect x="1116.34" y="196" width="63.6606" height="30" rx="15" fill="#1f3043"/>
+<text x="1148.17" y="216" font-size="14" font-weight="600" fill="#a8c7fa" text-anchor="middle">3 due</text>
+<text x="1010" y="216" font-size="15" font-weight="400" fill="#bac1cb" text-anchor="end">48 cards</text>
+<rect x="97" y="264" width="1142" height="78" rx="20" fill="#1e2328"/>
+<rect x="114" y="279" width="48" height="48" rx="12" fill="#1f3043"/>
+<text x="138" y="309" font-size="17" font-weight="600" fill="#a8c7fa" text-anchor="middle">CO</text>
+<text x="176" y="310" font-size="19" font-weight="600" fill="#e8eaed" text-anchor="start">Computer Organisation</text>
+<g transform="translate(1194 291) scale(1.0000)" fill="none" stroke="#bac1cb" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m9.5 6 6 6-6 6"/></g>
+<text x="1180" y="308" font-size="15" font-weight="400" fill="#bac1cb" text-anchor="end">Next: 1 tomorrow</text>
+<text x="1010" y="308" font-size="15" font-weight="400" fill="#bac1cb" text-anchor="end">21 cards</text>
+<rect x="97" y="356" width="1142" height="78" rx="20" fill="#1e2328"/>
+<rect x="114" y="371" width="48" height="48" rx="12" fill="#1f3043"/>
+<text x="138" y="401" font-size="17" font-weight="600" fill="#a8c7fa" text-anchor="middle">LA</text>
+<text x="176" y="402" font-size="19" font-weight="600" fill="#e8eaed" text-anchor="start">Linear Algebra</text>
+<g transform="translate(1194 383) scale(1.0000)" fill="none" stroke="#bac1cb" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m9.5 6 6 6-6 6"/></g>
+<text x="1180" y="400" font-size="15" font-weight="400" fill="#bac1cb" text-anchor="end">Next: 3 tomorrow</text>
+<text x="1010" y="400" font-size="15" font-weight="400" fill="#bac1cb" text-anchor="end">30 cards</text>
+<rect x="97" y="448" width="1142" height="78" rx="20" fill="#1e2328"/>
+<rect x="114" y="463" width="48" height="48" rx="12" fill="#1f3043"/>
+<text x="138" y="493" font-size="17" font-weight="600" fill="#a8c7fa" text-anchor="middle">OC</text>
+<text x="176" y="494" font-size="19" font-weight="600" fill="#e8eaed" text-anchor="start">Organic Chemistry</text>
+<g transform="translate(1194 475) scale(1.0000)" fill="none" stroke="#bac1cb" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m9.5 6 6 6-6 6"/></g>
+<text x="1180" y="492" font-size="15" font-weight="400" fill="#bac1cb" text-anchor="end">No cards yet</text>
+<rect x="952.59" y="27" width="141" height="52" rx="26" fill="none" stroke="#a8c7fa" stroke-width="2"/>
+<rect x="955.59" y="30" width="135" height="46" rx="23" fill="#2a3038"/>
+<text x="975.59" y="58.25" font-size="15" font-weight="600" fill="#e8eaed" text-anchor="start">Reschedule</text>
+<path d="M1062.59 50.5l5 5 5-5" fill="none" stroke="#e8eaed" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="895" y="102" width="345" height="44" rx="22" fill="#1e2328"/>
+<text x="913" y="129" font-size="14" font-weight="400" fill="#e8eaed" text-anchor="start">14 cards postponed, back 25 to 31 Dec</text>
+<rect x="1166" y="106" width="70" height="36" rx="18" fill="#2a3038"/>
+<text x="1201" y="129" font-size="14" font-weight="600" fill="#e8eaed" text-anchor="middle">Undo</text>
+</svg>
+<!-- Frame 19 -->
+<text x="1360" y="7770" font-size="20" font-weight="600" fill="#e8eaed" text-anchor="start">19  A narrow window (960 px): the dates move to the strip’s tooltip</text>
+<svg x="1360" y="7790" width="960" height="800" viewBox="0 0 960 800">
+<rect x="0" y="0" width="960" height="800" rx="0" fill="#131618"/>
+<rect x="0" y="0" width="60" height="800" rx="0" fill="#1e2328"/>
+<rect x="11" y="18" width="38" height="38" rx="10" fill="#f6e6c3"/>
+<path d="M18 33l12-5 12 5-12 5zM18 38l12 5 12-5M18 42l12 5 12-5" fill="none" stroke="#1b2633" stroke-width="2" stroke-linejoin="round"/>
+<g transform="translate(18 90) scale(1.0000)" fill="none" stroke="#bac1cb" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 10.5 12 4l8 6.5V19a1 1 0 0 1-1 1h-4.5v-6h-5v6H5a1 1 0 0 1-1-1z"/></g>
+<rect x="10" y="134" width="40" height="40" rx="20" fill="#1f3043"/>
+<g transform="translate(18 142) scale(1.0000)" fill="none" stroke="#a8c7fa" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path transform="rotate(45 12 12)" d="M6.5 4h8.5c2.6 0 4.4 1.3 5 4-1.7-1.2-3-1.5-5-1.5v3H6.5z"/><path transform="rotate(45 12 12)" d="M9.3 9.5V20a1.7 1.7 0 0 0 3.4 0V9.5"/></g>
+<g transform="translate(18 692) scale(1.0000)" fill="none" stroke="#bac1cb" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.5"/><path d="M9.6 9.6a2.5 2.5 0 1 1 3.3 2.4c-.6.2-.9.7-.9 1.3v.6"/><path d="M12 16.6v.01"/></g>
+<g transform="translate(18 744) scale(1.0000)" fill="none" stroke="#bac1cb" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polygon points="21.45,11.07 21.45,12.93 18.89,14.09 18.35,15.39 19.34,18.03 18.03,19.34 15.39,18.35 14.09,18.89 12.93,21.45 11.07,21.45 9.91,18.89 8.61,18.35 5.97,19.34 4.66,18.03 5.65,15.39 5.11,14.09 2.55,12.93 2.55,11.07 5.11,9.91 5.65,8.61 4.66,5.97 5.97,4.66 8.61,5.65 9.91,5.11 11.07,2.55 12.93,2.55 14.09,5.11 15.39,5.65 18.03,4.66 19.34,5.97 18.35,8.61 18.89,9.91"/><circle cx="12" cy="12" r="3"/></g>
+<text x="96" y="63" font-size="30" font-weight="400" fill="#a8c7fa" text-anchor="start">Workshop</text>
+<text x="244.681" y="62" font-size="26" font-weight="400" fill="#bac1cb" text-anchor="start">›</text>
+<text x="266.681" y="63" font-size="30" font-weight="600" fill="#e8eaed" text-anchor="start">Biology</text>
+<rect x="96" y="100" width="564" height="48" rx="24" fill="#2a3038"/>
+<rect x="100" y="104" width="170" height="40" rx="20" fill="#1f3043"/>
+<g transform="translate(135.86 114) scale(0.8333)" fill="none" stroke="#a8c7fa" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="8" width="13" height="11" rx="2"/><path d="M8 5h10a2 2 0 0 1 2 2v8"/><path d="M7.5 12h6M7.5 15h4"/></g>
+<text x="163.86" y="129" font-size="15" font-weight="600" fill="#a8c7fa" text-anchor="start">Flashcards</text>
+<g transform="translate(302.38 114) scale(0.8333)" fill="none" stroke="#e8eaed" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="9.5" width="6" height="5" rx="1.5"/><rect x="15" y="4" width="5.5" height="5" rx="1.5"/><rect x="15" y="15" width="5.5" height="5" rx="1.5"/><path d="M9.5 11 15 7M9.5 13l5.5 4"/></g>
+<text x="330.38" y="129" font-size="15" font-weight="600" fill="#e8eaed" text-anchor="start">Concept maps</text>
+<g transform="translate(492.82 114) scale(0.8333)" fill="none" stroke="#e8eaed" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 4v15.5H20"/><path d="M7 16c2.5 0 3-9 6-9s3 5.5 6.5 5.5"/></g>
+<text x="520.82" y="129" font-size="15" font-weight="600" fill="#e8eaed" text-anchor="start">Graph sketcher</text>
+<text x="98" y="194" font-size="15" font-weight="400" fill="#bac1cb" text-anchor="start">48 cards  ·  7 due, 3 of them new  ·  5 more tomorrow</text>
+<rect x="97" y="214" width="822" height="64" rx="18" fill="#1e2328"/>
+<g transform="translate(118 234) scale(1.0000)" fill="none" stroke="#bac1cb" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="4.5" width="17" height="15" rx="2"/><path d="M7.5 9h9M7.5 12h9M7.5 15h5"/></g>
+<text x="156" y="252" font-size="17" font-weight="600" fill="#e8eaed" text-anchor="start">Cellular respiration</text>
+<text x="520" y="252" font-size="15" font-weight="400" fill="#bac1cb" text-anchor="end">18 cards</text>
+<rect x="626.3" y="231" width="63.7" height="30" rx="15" fill="#1f3043"/>
+<text x="658.15" y="251" font-size="14" font-weight="600" fill="#a8c7fa" text-anchor="middle">4 due</text>
+<rect x="804" y="226" width="96" height="40" rx="20" fill="#2a3038"/>
+<text x="852" y="251" font-size="15" font-weight="600" fill="#e8eaed" text-anchor="middle">Drill</text>
+<rect x="97" y="290" width="822" height="64" rx="18" fill="#1e2328"/>
+<g transform="translate(118 310) scale(1.0000)" fill="none" stroke="#bac1cb" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="4.5" width="17" height="15" rx="2"/><path d="M7.5 9h9M7.5 12h9M7.5 15h5"/></g>
+<text x="156" y="328" font-size="17" font-weight="600" fill="#e8eaed" text-anchor="start">Cells and organelles</text>
+<text x="520" y="328" font-size="15" font-weight="400" fill="#bac1cb" text-anchor="end">14 cards</text>
+<rect x="626.046" y="307" width="63.9537" height="30" rx="15" fill="#1f3043"/>
+<text x="658.023" y="327" font-size="14" font-weight="600" fill="#a8c7fa" text-anchor="middle">2 due</text>
+<rect x="804" y="302" width="96" height="40" rx="20" fill="#2a3038"/>
+<text x="852" y="327" font-size="15" font-weight="600" fill="#e8eaed" text-anchor="middle">Drill</text>
+<rect x="97" y="366" width="822" height="64" rx="18" fill="#1e2328"/>
+<g transform="translate(118 386) scale(1.0000)" fill="none" stroke="#bac1cb" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="4.5" width="17" height="15" rx="2"/><path d="M7.5 9h9M7.5 12h9M7.5 15h5"/></g>
+<text x="156" y="404" font-size="17" font-weight="600" fill="#e8eaed" text-anchor="start">Photosynthesis</text>
+<text x="520" y="404" font-size="15" font-weight="400" fill="#bac1cb" text-anchor="end">16 cards</text>
+<rect x="626.339" y="383" width="63.6606" height="30" rx="15" fill="#1f3043"/>
+<text x="658.17" y="403" font-size="14" font-weight="600" fill="#a8c7fa" text-anchor="middle">1 due</text>
+<rect x="804" y="378" width="96" height="40" rx="20" fill="#2a3038"/>
+<text x="852" y="403" font-size="15" font-weight="600" fill="#e8eaed" text-anchor="middle">Drill</text>
+<rect x="97" y="442" width="822" height="64" rx="18" fill="#1e2328"/>
+<g transform="translate(118 462) scale(1.0000)" fill="none" stroke="#bac1cb" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="4.5" width="17" height="15" rx="2"/><path d="M7.5 9h9M7.5 12h9M7.5 15h5"/></g>
+<text x="156" y="480" font-size="17" font-weight="600" fill="#bac1cb" text-anchor="start">Enzymes</text>
+<text x="520" y="480" font-size="15" font-weight="400" fill="#bac1cb" text-anchor="end">No cards yet</text>
+<rect x="790" y="30" width="130" height="46" rx="23" fill="#a8c7fa"/>
+<text x="810" y="58.25" font-size="15" font-weight="600" fill="#102642" text-anchor="start">Review 7 due</text>
+<rect x="640" y="27" width="141" height="52" rx="26" fill="none" stroke="#a8c7fa" stroke-width="2"/>
+<rect x="643" y="30" width="135" height="46" rx="23" fill="#2a3038"/>
+<text x="663" y="58.25" font-size="15" font-weight="600" fill="#e8eaed" text-anchor="start">Reschedule</text>
+<path d="M750 50.5l5 5 5-5" fill="none" stroke="#e8eaed" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="542" y="30" width="89" height="46" rx="23" fill="#2a3038"/>
+<text x="562" y="58.25" font-size="15" font-weight="600" fill="#e8eaed" text-anchor="start">Drill all</text>
+<g transform="translate(497 43) scale(0.8333)" fill="none" stroke="#e8eaed" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H5"/><path d="m11 6-6 6 6 6"/></g>
+<rect x="702" y="102" width="218" height="44" rx="22" fill="#1e2328"/>
+<text x="720" y="129" font-size="14" font-weight="400" fill="#e8eaed" text-anchor="start">5 cards postponed</text>
+<rect x="846" y="106" width="70" height="36" rx="18" fill="#2a3038"/>
+<text x="881" y="129" font-size="14" font-weight="600" fill="#e8eaed" text-anchor="middle">Undo</text>
+</svg>
+<!-- Frame 20 -->
+<text x="40" y="8650" font-size="20" font-weight="600" fill="#e8eaed" text-anchor="start">20  Nothing due: coming cards can still be brought forward, before an exam or on a free day</text>
+<svg x="40" y="8670" width="1280" height="800" viewBox="0 0 1280 800">
+<rect x="0" y="0" width="1280" height="800" rx="0" fill="#131618"/>
+<rect x="0" y="0" width="60" height="800" rx="0" fill="#1e2328"/>
+<rect x="11" y="18" width="38" height="38" rx="10" fill="#f6e6c3"/>
+<path d="M18 33l12-5 12 5-12 5zM18 38l12 5 12-5M18 42l12 5 12-5" fill="none" stroke="#1b2633" stroke-width="2" stroke-linejoin="round"/>
+<g transform="translate(18 90) scale(1.0000)" fill="none" stroke="#bac1cb" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 10.5 12 4l8 6.5V19a1 1 0 0 1-1 1h-4.5v-6h-5v6H5a1 1 0 0 1-1-1z"/></g>
+<rect x="10" y="134" width="40" height="40" rx="20" fill="#1f3043"/>
+<g transform="translate(18 142) scale(1.0000)" fill="none" stroke="#a8c7fa" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path transform="rotate(45 12 12)" d="M6.5 4h8.5c2.6 0 4.4 1.3 5 4-1.7-1.2-3-1.5-5-1.5v3H6.5z"/><path transform="rotate(45 12 12)" d="M9.3 9.5V20a1.7 1.7 0 0 0 3.4 0V9.5"/></g>
+<g transform="translate(18 692) scale(1.0000)" fill="none" stroke="#bac1cb" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.5"/><path d="M9.6 9.6a2.5 2.5 0 1 1 3.3 2.4c-.6.2-.9.7-.9 1.3v.6"/><path d="M12 16.6v.01"/></g>
+<g transform="translate(18 744) scale(1.0000)" fill="none" stroke="#bac1cb" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polygon points="21.45,11.07 21.45,12.93 18.89,14.09 18.35,15.39 19.34,18.03 18.03,19.34 15.39,18.35 14.09,18.89 12.93,21.45 11.07,21.45 9.91,18.89 8.61,18.35 5.97,19.34 4.66,18.03 5.65,15.39 5.11,14.09 2.55,12.93 2.55,11.07 5.11,9.91 5.65,8.61 4.66,5.97 5.97,4.66 8.61,5.65 9.91,5.11 11.07,2.55 12.93,2.55 14.09,5.11 15.39,5.65 18.03,4.66 19.34,5.97 18.35,8.61 18.89,9.91"/><circle cx="12" cy="12" r="3"/></g>
+<text x="96" y="63" font-size="30" font-weight="400" fill="#a8c7fa" text-anchor="start">Workshop</text>
+<text x="244.681" y="62" font-size="26" font-weight="400" fill="#bac1cb" text-anchor="start">›</text>
+<text x="266.681" y="63" font-size="30" font-weight="600" fill="#e8eaed" text-anchor="start">Linear Algebra</text>
+<rect x="96" y="100" width="564" height="48" rx="24" fill="#2a3038"/>
+<rect x="100" y="104" width="170" height="40" rx="20" fill="#1f3043"/>
+<g transform="translate(135.86 114) scale(0.8333)" fill="none" stroke="#a8c7fa" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="8" width="13" height="11" rx="2"/><path d="M8 5h10a2 2 0 0 1 2 2v8"/><path d="M7.5 12h6M7.5 15h4"/></g>
+<text x="163.86" y="129" font-size="15" font-weight="600" fill="#a8c7fa" text-anchor="start">Flashcards</text>
+<g transform="translate(302.38 114) scale(0.8333)" fill="none" stroke="#e8eaed" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="9.5" width="6" height="5" rx="1.5"/><rect x="15" y="4" width="5.5" height="5" rx="1.5"/><rect x="15" y="15" width="5.5" height="5" rx="1.5"/><path d="M9.5 11 15 7M9.5 13l5.5 4"/></g>
+<text x="330.38" y="129" font-size="15" font-weight="600" fill="#e8eaed" text-anchor="start">Concept maps</text>
+<g transform="translate(492.82 114) scale(0.8333)" fill="none" stroke="#e8eaed" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 4v15.5H20"/><path d="M7 16c2.5 0 3-9 6-9s3 5.5 6.5 5.5"/></g>
+<text x="520.82" y="129" font-size="15" font-weight="600" fill="#e8eaed" text-anchor="start">Graph sketcher</text>
+<g opacity="0.55">
+<rect x="1113.8" y="30" width="126.196" height="46" rx="23" fill="#1e2328"/>
+<text x="1133.8" y="58.25" font-size="15" font-weight="600" fill="#bac1cb" text-anchor="start">Nothing due</text>
+</g>
+<rect x="866.96" y="30" width="87.8406" height="46" rx="23" fill="#2a3038"/>
+<text x="886.96" y="58.25" font-size="15" font-weight="600" fill="#e8eaed" text-anchor="start">Drill all</text>
+<rect x="699.145" y="30" width="159.819" height="46" rx="23" fill="none"/>
+<g transform="translate(719.145 43) scale(0.8333)" fill="none" stroke="#e8eaed" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H5"/><path d="m11 6-6 6 6 6"/></g>
+<text x="747.145" y="58.25" font-size="15" font-weight="600" fill="#e8eaed" text-anchor="start">Back to notes</text>
+<text x="98" y="194" font-size="15" font-weight="400" fill="#bac1cb" text-anchor="start">30 cards  ·  none due  ·  3 tomorrow</text>
+<rect x="97" y="214" width="1142" height="64" rx="18" fill="#1e2328"/>
+<g transform="translate(118 234) scale(1.0000)" fill="none" stroke="#bac1cb" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="4.5" width="17" height="15" rx="2"/><path d="M7.5 9h9M7.5 12h9M7.5 15h5"/></g>
+<text x="156" y="252" font-size="17" font-weight="600" fill="#e8eaed" text-anchor="start">Vector spaces</text>
+<text x="840" y="252" font-size="15" font-weight="400" fill="#bac1cb" text-anchor="end">12 cards</text>
+<text x="1010" y="252" font-size="15" font-weight="400" fill="#bac1cb" text-anchor="end">Next: tomorrow</text>
+<rect x="1124" y="226" width="96" height="40" rx="20" fill="#2a3038"/>
+<text x="1172" y="251" font-size="15" font-weight="600" fill="#e8eaed" text-anchor="middle">Drill</text>
+<rect x="97" y="290" width="1142" height="64" rx="18" fill="#1e2328"/>
+<g transform="translate(118 310) scale(1.0000)" fill="none" stroke="#bac1cb" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="4.5" width="17" height="15" rx="2"/><path d="M7.5 9h9M7.5 12h9M7.5 15h5"/></g>
+<text x="156" y="328" font-size="17" font-weight="600" fill="#e8eaed" text-anchor="start">Eigenvalues</text>
+<text x="840" y="328" font-size="15" font-weight="400" fill="#bac1cb" text-anchor="end">18 cards</text>
+<text x="1010" y="328" font-size="15" font-weight="400" fill="#bac1cb" text-anchor="end">Next: 27 Dec</text>
+<rect x="1124" y="302" width="96" height="40" rx="20" fill="#2a3038"/>
+<text x="1172" y="327" font-size="15" font-weight="600" fill="#e8eaed" text-anchor="middle">Drill</text>
+<rect x="966.8" y="30" width="135" height="46" rx="23" fill="#1f3043"/>
+<text x="986.8" y="58.25" font-size="15" font-weight="600" fill="#a8c7fa" text-anchor="start">Reschedule</text>
+<path d="M1073.8 50.5l5 5 5-5" fill="none" stroke="#a8c7fa" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+<g filter="url(#sh)">
+<rect x="801.8" y="84" width="300" height="228" rx="14" fill="#2a3038" stroke="#39414d" stroke-width="1"/>
+</g>
+<text x="821.8" y="113" font-size="13" font-weight="600" fill="#bac1cb" text-anchor="start">Postpone, best remembered first</text>
+<text x="835.8" y="145" font-size="13" font-weight="400" fill="#bac1cb" text-anchor="start">No learnt card is due</text>
+<rect x="813.8" y="161" width="276" height="1" rx="0" fill="#39414d"/>
+<text x="821.8" y="190" font-size="13" font-weight="600" fill="#bac1cb" text-anchor="start">Bring forward to today</text>
+<rect x="807.8" y="201" width="288" height="34" rx="9" fill="#1f3043"/>
+<text x="835.8" y="223" font-size="14" font-weight="400" fill="#e8eaed" text-anchor="start">Tomorrow (3)</text>
+<text x="835.8" y="258" font-size="14" font-weight="400" fill="#e8eaed" text-anchor="start">Next 3 days (5)</text>
+<text x="835.8" y="293" font-size="14" font-weight="400" fill="#e8eaed" text-anchor="start">Next 7 days (11)</text>
+</svg>
+<!-- Frame 21 -->
+<text x="1360" y="8650" font-size="20" font-weight="600" fill="#e8eaed" text-anchor="start">21  After Bring forward “Tomorrow”: they are due now, and Undo works the same way</text>
+<svg x="1360" y="8670" width="1280" height="800" viewBox="0 0 1280 800">
+<rect x="0" y="0" width="1280" height="800" rx="0" fill="#131618"/>
+<rect x="0" y="0" width="60" height="800" rx="0" fill="#1e2328"/>
+<rect x="11" y="18" width="38" height="38" rx="10" fill="#f6e6c3"/>
+<path d="M18 33l12-5 12 5-12 5zM18 38l12 5 12-5M18 42l12 5 12-5" fill="none" stroke="#1b2633" stroke-width="2" stroke-linejoin="round"/>
+<g transform="translate(18 90) scale(1.0000)" fill="none" stroke="#bac1cb" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 10.5 12 4l8 6.5V19a1 1 0 0 1-1 1h-4.5v-6h-5v6H5a1 1 0 0 1-1-1z"/></g>
+<rect x="10" y="134" width="40" height="40" rx="20" fill="#1f3043"/>
+<g transform="translate(18 142) scale(1.0000)" fill="none" stroke="#a8c7fa" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path transform="rotate(45 12 12)" d="M6.5 4h8.5c2.6 0 4.4 1.3 5 4-1.7-1.2-3-1.5-5-1.5v3H6.5z"/><path transform="rotate(45 12 12)" d="M9.3 9.5V20a1.7 1.7 0 0 0 3.4 0V9.5"/></g>
+<g transform="translate(18 692) scale(1.0000)" fill="none" stroke="#bac1cb" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.5"/><path d="M9.6 9.6a2.5 2.5 0 1 1 3.3 2.4c-.6.2-.9.7-.9 1.3v.6"/><path d="M12 16.6v.01"/></g>
+<g transform="translate(18 744) scale(1.0000)" fill="none" stroke="#bac1cb" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polygon points="21.45,11.07 21.45,12.93 18.89,14.09 18.35,15.39 19.34,18.03 18.03,19.34 15.39,18.35 14.09,18.89 12.93,21.45 11.07,21.45 9.91,18.89 8.61,18.35 5.97,19.34 4.66,18.03 5.65,15.39 5.11,14.09 2.55,12.93 2.55,11.07 5.11,9.91 5.65,8.61 4.66,5.97 5.97,4.66 8.61,5.65 9.91,5.11 11.07,2.55 12.93,2.55 14.09,5.11 15.39,5.65 18.03,4.66 19.34,5.97 18.35,8.61 18.89,9.91"/><circle cx="12" cy="12" r="3"/></g>
+<text x="96" y="63" font-size="30" font-weight="400" fill="#a8c7fa" text-anchor="start">Workshop</text>
+<text x="244.681" y="62" font-size="26" font-weight="400" fill="#bac1cb" text-anchor="start">›</text>
+<text x="266.681" y="63" font-size="30" font-weight="600" fill="#e8eaed" text-anchor="start">Linear Algebra</text>
+<rect x="96" y="100" width="564" height="48" rx="24" fill="#2a3038"/>
+<rect x="100" y="104" width="170" height="40" rx="20" fill="#1f3043"/>
+<g transform="translate(135.86 114) scale(0.8333)" fill="none" stroke="#a8c7fa" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="8" width="13" height="11" rx="2"/><path d="M8 5h10a2 2 0 0 1 2 2v8"/><path d="M7.5 12h6M7.5 15h4"/></g>
+<text x="163.86" y="129" font-size="15" font-weight="600" fill="#a8c7fa" text-anchor="start">Flashcards</text>
+<g transform="translate(302.38 114) scale(0.8333)" fill="none" stroke="#e8eaed" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="9.5" width="6" height="5" rx="1.5"/><rect x="15" y="4" width="5.5" height="5" rx="1.5"/><rect x="15" y="15" width="5.5" height="5" rx="1.5"/><path d="M9.5 11 15 7M9.5 13l5.5 4"/></g>
+<text x="330.38" y="129" font-size="15" font-weight="600" fill="#e8eaed" text-anchor="start">Concept maps</text>
+<g transform="translate(492.82 114) scale(0.8333)" fill="none" stroke="#e8eaed" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 4v15.5H20"/><path d="M7 16c2.5 0 3-9 6-9s3 5.5 6.5 5.5"/></g>
+<text x="520.82" y="129" font-size="15" font-weight="600" fill="#e8eaed" text-anchor="start">Graph sketcher</text>
+<text x="98" y="194" font-size="15" font-weight="400" fill="#bac1cb" text-anchor="start">30 cards  ·  3 due  ·  2 more on 27 Dec</text>
+<rect x="97" y="214" width="1142" height="64" rx="18" fill="#1e2328"/>
+<g transform="translate(118 234) scale(1.0000)" fill="none" stroke="#bac1cb" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="4.5" width="17" height="15" rx="2"/><path d="M7.5 9h9M7.5 12h9M7.5 15h5"/></g>
+<text x="156" y="252" font-size="17" font-weight="600" fill="#e8eaed" text-anchor="start">Vector spaces</text>
+<text x="840" y="252" font-size="15" font-weight="400" fill="#bac1cb" text-anchor="end">12 cards</text>
+<rect x="946.3" y="231" width="63.7" height="30" rx="15" fill="#1f3043"/>
+<text x="978.15" y="251" font-size="14" font-weight="600" fill="#a8c7fa" text-anchor="middle">3 due</text>
+<rect x="1124" y="226" width="96" height="40" rx="20" fill="#2a3038"/>
+<text x="1172" y="251" font-size="15" font-weight="600" fill="#e8eaed" text-anchor="middle">Drill</text>
+<rect x="97" y="290" width="1142" height="64" rx="18" fill="#1e2328"/>
+<g transform="translate(118 310) scale(1.0000)" fill="none" stroke="#bac1cb" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="4.5" width="17" height="15" rx="2"/><path d="M7.5 9h9M7.5 12h9M7.5 15h5"/></g>
+<text x="156" y="328" font-size="17" font-weight="600" fill="#e8eaed" text-anchor="start">Eigenvalues</text>
+<text x="840" y="328" font-size="15" font-weight="400" fill="#bac1cb" text-anchor="end">18 cards</text>
+<text x="1010" y="328" font-size="15" font-weight="400" fill="#bac1cb" text-anchor="end">Next: 27 Dec</text>
+<rect x="1124" y="302" width="96" height="40" rx="20" fill="#2a3038"/>
+<text x="1172" y="327" font-size="15" font-weight="600" fill="#e8eaed" text-anchor="middle">Drill</text>
+<rect x="1110" y="30" width="130" height="46" rx="23" fill="#a8c7fa"/>
+<text x="1130" y="58.25" font-size="15" font-weight="600" fill="#102642" text-anchor="start">Review 3 due</text>
+<rect x="960" y="27" width="141" height="52" rx="26" fill="none" stroke="#a8c7fa" stroke-width="2"/>
+<rect x="963" y="30" width="135" height="46" rx="23" fill="#2a3038"/>
+<text x="983" y="58.25" font-size="15" font-weight="600" fill="#e8eaed" text-anchor="start">Reschedule</text>
+<path d="M1070 50.5l5 5 5-5" fill="none" stroke="#e8eaed" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="862" y="30" width="89" height="46" rx="23" fill="#2a3038"/>
+<text x="882" y="58.25" font-size="15" font-weight="600" fill="#e8eaed" text-anchor="start">Drill all</text>
+<g transform="translate(714 43) scale(0.8333)" fill="none" stroke="#e8eaed" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H5"/><path d="m11 6-6 6 6 6"/></g>
+<text x="742" y="58.25" font-size="15" font-weight="600" fill="#e8eaed" text-anchor="start">Back to notes</text>
+<rect x="931" y="102" width="309" height="44" rx="22" fill="#1e2328"/>
+<text x="949" y="129" font-size="14" font-weight="400" fill="#e8eaed" text-anchor="start">3 cards brought forward to today</text>
+<rect x="1166" y="106" width="70" height="36" rx="18" fill="#2a3038"/>
+<text x="1201" y="129" font-size="14" font-weight="600" fill="#e8eaed" text-anchor="middle">Undo</text>
 </svg>
 </svg>

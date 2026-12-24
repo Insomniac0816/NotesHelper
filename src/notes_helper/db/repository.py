@@ -1260,6 +1260,18 @@ class Repository:
                 (card_id,),
             )
 
+    def move_due(self, dates: Mapping[int, datetime]) -> None:
+        """Give cards, by node id, another due date (task 8.9), all or none of them. What
+        they have learnt and their review log stay as they are."""
+        with self.transaction():
+            for node_id, due in dates.items():
+                card_id = self._card_id(node_id)
+                if card_id is None:
+                    raise NotFoundError(f"node {node_id} has no date to change")
+                self._conn.execute(
+                    "UPDATE cards SET due = ? WHERE id = ?", (format_time(due), card_id)
+                )
+
     def card_grades(self, node_id: int) -> list[tuple[datetime, Grade]]:
         """Every grade the row's card got, the first one first."""
         rows = self._conn.execute(

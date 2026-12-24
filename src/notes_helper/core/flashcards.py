@@ -11,6 +11,10 @@ stored apart, by the row's id, and is kept when the row goes.
   reviewed is new, and a notebook gets at most ``Rules.new_a_day`` of those a day.
 - ``Session`` is one review or drill. It only decides: the caller stores what ``grade`` and
   ``undo`` return.
+- Reschedule (task 8.9) only moves due dates: Postpone puts due cards off, Bring forward makes
+  coming ones due today. FSRS counts from the last review, so the next grade allows for the
+  longer or shorter wait. The ideas come from WordVault by César Del Solar (aerolith.org),
+  adapted to notebooks of notes; none of its code is used.
 """
 
 from __future__ import annotations
@@ -18,7 +22,7 @@ from __future__ import annotations
 from collections import deque
 from collections.abc import Collection, Iterable, Sequence
 from dataclasses import dataclass
-from datetime import UTC, date, datetime, timedelta
+from datetime import UTC, date, datetime, time, timedelta
 from enum import IntEnum
 from functools import lru_cache
 from typing import Final
@@ -26,6 +30,8 @@ from typing import Final
 from fsrs import Card, Rating, Scheduler, State
 
 DAY: Final = timedelta(days=1)
+POSTPONE_DAYS: Final = 7  # postponed cards come back within so many days
+FORWARD: Final = (("Tomorrow", 1), ("Next 3 days", 3), ("Next 7 days", 7))  # days ahead
 
 
 class Grade(IntEnum):
@@ -277,6 +283,132 @@ def _fresh_tomorrow(cards: Sequence[CardRow], today: date, rules: Rules, note_id
     now_new = {card.node_id for card in _new_today(cards, today, rules)[0]}
     left = [c for c in cards if c.memory is None and c.node_id not in now_new]
     return sum(card.note_id == note_id for card in _new_today(left, today, rules)[0])
+
+
+# Reschedule (task 8.9)
+
+
+@dataclass(frozen=True)
+class Moved:
+    """A card's date before and after it was moved, to store and to take back."""
+
+    node_id: int
+    before: datetime
+    after: datetime
+
+
+def recall(memory: Memory, when: datetime, rules: Rules = DEFAULT_RULES) -> float:
+    """How likely FSRS thinks the card is still known at ``when``, from 0 to 1."""
+    card = Card(
+        card_id=0,
+        state=State(memory.phase),
+        step=memory.step,
+        stability=memory.stability,
+        difficulty=memory.difficulty,
+        due=memory.due,
+        last_review=memory.last_review,
+    )
+    scheduler = _scheduler(rules.retention, rules.longest_days)
+    return float(scheduler.get_card_retrievability(card, when.astimezone(UTC)))
+
+
+def postponable(
+    cards: Iterable[CardRow], now: datetime, rules: Rules = DEFAULT_RULES
+) -> list[CardRow]:
+    """The due cards that can be postponed, first the ones most likely to be known after
+    ``POSTPONE_DAYS`` more days (of equals, the most stable). Not the new ones, and not one
+    still in its short steps, so not one just missed."""
+    today, then = local_day(now), now + DAY * POSTPONE_DAYS
+    known = [
+        (recall(card.memory, then, rules), card.memory.stability, card)
+        for card in cards
+        if card.memory is not None
+        and card.memory.phase is Phase.REVIEW
+        and _is_due(card.memory, today)
+    ]
+    known.sort(key=lambda item: item[:2], reverse=True)
+    return [card for _, _, card in known]
+
+
+def postpone(
+    cards: Sequence[CardRow], number: int, now: datetime, *, among: Sequence[CardRow] | None = None
+) -> list[Moved]:
+    """New dates for the first ``number`` cards of ``postponable``, over the next
+    ``POSTPONE_DAYS`` days. The days with the fewest cards are filled first, counting those of
+    ``among`` (every card there is; None: ``cards``). The least likely to be known come back
+    first."""
+    chosen = postponable(cards, now)[: max(number, 0)]
+    today = local_day(now)
+    load = {today + DAY * n: 0 for n in range(1, POSTPONE_DAYS + 1)}
+    for card in cards if among is None else among:
+        if card.memory is not None and (day := local_day(card.memory.due)) in load:
+            load[day] += 1
+    days: list[date] = []
+    for _ in chosen:
+        day = min(load, key=lambda d: (load[d], d))
+        load[day] += 1
+        days.append(day)
+    moved: list[Moved] = []
+    for card, day in zip(chosen, sorted(days, reverse=True), strict=True):
+        assert card.memory is not None
+        noon = datetime.combine(day, time(12)).astimezone(UTC)  # that day, also in summer time
+        moved.append(Moved(card.node_id, card.memory.due, noon))
+    return moved
+
+
+def postpone_choices(number: int) -> list[tuple[str, int]]:
+    """How many of ``number`` cards to postpone: ("A quarter", 3), ("Half", 5), ("All", 9).
+    Parts are rounded up, and of choices with the same number only the last is kept."""
+    parts = {"A quarter": -(-number // 4), "Half": -(-number // 2), "All": number}
+    by_number = {count: name for name, count in parts.items() if count > 0}
+    return [(name, count) for count, name in by_number.items()]
+
+
+def postponed_text(moved: Sequence[Moved], today: date) -> str:
+    """ "5 cards postponed, back 26 to 30 Dec", "1 card postponed, back tomorrow"."""
+    days = [local_day(m.after) for m in moved]
+    first, last = min(days), max(days)
+    if first == last:
+        text = day_text(first, today)
+        back = text if text == "tomorrow" else f"on {text}"
+    elif (first.year, first.month) == (last.year, last.month):
+        back = f"{first.day} to {last.day} {last:%b}"
+    else:
+        back = f"{first.day} {first:%b} to {last.day} {last:%b}"
+    return f"{_several(len(moved), 'card')} postponed, back {back}"
+
+
+def _coming(cards: Iterable[CardRow], days: int, now: datetime) -> list[tuple[int, Memory]]:
+    """The cards due after today and within ``days`` days, by node id, the soonest first."""
+    today = local_day(now)
+    found = [
+        (card.node_id, card.memory)
+        for card in cards
+        if card.memory is not None and today < local_day(card.memory.due) <= today + DAY * days
+    ]
+    return sorted(found, key=lambda pair: pair[1].due)
+
+
+def bring_forward(cards: Iterable[CardRow], days: int, now: datetime) -> list[Moved]:
+    """The cards due within ``days`` days after today, due now."""
+    now = now.astimezone(UTC).replace(microsecond=0)  # as it is stored
+    return [Moved(node_id, memory.due, now) for node_id, memory in _coming(cards, days, now)]
+
+
+def forward_choices(cards: Sequence[CardRow], now: datetime) -> list[tuple[str, int, int]]:
+    """What can be brought forward: ("Tomorrow", 1, 5) is a name, the days ahead and how many
+    cards. A choice with no more cards than the one before it is left out."""
+    found: list[tuple[str, int, int]] = []
+    for name, days in FORWARD:
+        count = len(_coming(cards, days, now))
+        if count > (found[-1][2] if found else 0):
+            found.append((name, days, count))
+    return found
+
+
+def forward_text(moved: Sequence[Moved]) -> str:
+    """ "3 cards brought forward to today"."""
+    return f"{_several(len(moved), 'card')} brought forward to today"
 
 
 # One review

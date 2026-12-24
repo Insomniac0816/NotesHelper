@@ -228,6 +228,12 @@ pypdfium2 (BSD and Apache 2.0). See [THIRD-PARTY-NOTICES.md](installers/THIRD-PA
 for the full list. The licence texts are installed with the app, in the `licenses` folder of
 the install folder on Windows and in `Notes Helper.app/Contents/Resources/licenses` on macOS.
 
+### Thanks
+
+Rescheduling flashcards is inspired by [WordVault](https://aerolith.org/wordvault), by César Del
+Solar. The review dates come from [FSRS](https://github.com/open-spaced-repetition), by Open Spaced
+Repetition.
+
 ---
 
 ## Development

@@ -20,6 +20,10 @@ Flashcards, Concept maps or Graph sketcher. The tool last used is kept.
   or drill takes the page (``review_page``), its progress in place of the switch. It starts at
   once: whether a drill counts is a setting. Left with "Open in note", or by going anywhere
   else, it waits, and shows again the next time the Workshop does.
+- Reschedule (task 8.9) moves the dates of cards of the notebooks on screen, from a menu:
+  Postpone puts off the due ones best remembered, Bring forward makes coming ones due today.
+  Undo waits in a strip beside the switch, until a review or drill starts or the Workshop is
+  left.
 
 "Back to notes" shows when the Workshop was opened from a notebook, and then a graph can go
 into that note. The window knows where that was: the screen only asks (``back_requested``,
@@ -34,7 +38,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Final, NamedTuple
 
-from PySide6.QtCore import QEvent, QSettings, QSize, Qt, Signal, Slot
+from PySide6.QtCore import QEvent, QPoint, QSettings, QSize, Qt, Signal, Slot
 from PySide6.QtGui import QKeyEvent, QResizeEvent
 from PySide6.QtWidgets import (
     QApplication,
@@ -42,6 +46,7 @@ from PySide6.QtWidgets import (
     QHBoxLayout,
     QLabel,
     QLineEdit,
+    QMenu,
     QPushButton,
     QScrollArea,
     QSizePolicy,
@@ -53,19 +58,27 @@ from PySide6.QtWidgets import (
 from notes_helper.core.board import DEFAULT_TITLE, BoardInfo
 from notes_helper.core.flashcards import (
     CardRow,
+    Moved,
     Session,
+    bring_forward,
     count_due,
     drill_cards,
     due_cards,
+    forward_choices,
+    forward_text,
     local_day,
+    postponable,
+    postpone,
+    postpone_choices,
+    postponed_text,
 )
 from notes_helper.core.graph import Graph
 from notes_helper.core.hoist import find
 from notes_helper.core.library import initials
 from notes_helper.core.model import NotebookSummary
 from notes_helper.core.settings_defs import WorkshopTool
-from notes_helper.db.repository import Repository
-from notes_helper.ui import motion
+from notes_helper.db.repository import SAVE_ERRORS, Repository
+from notes_helper.ui import motion, shortcuts
 from notes_helper.ui.icon_motion import animate_icons
 from notes_helper.ui.icons import icon
 from notes_helper.ui.library.notebook_card import ElidedLabel
@@ -91,6 +104,14 @@ BACK_TEXT: Final = "Back to notes"
 REVIEW_TEXT: Final = "Review all due"
 NOTHING_DUE_TEXT: Final = "Nothing due"
 DRILL_ALL_TEXT: Final = "Drill all"
+RESCHEDULE_TEXT: Final = "Reschedule"
+RESCHEDULE_TIP: Final = "Put due cards off, or bring coming ones forward"
+NOTHING_TO_MOVE_TIP: Final = "No learnt card is due, and none comes back in the next 7 days"
+POSTPONE_HEAD: Final = "Postpone, best remembered first"
+NOTHING_LEARNT_TEXT: Final = "No learnt card is due"
+FORWARD_HEAD: Final = "Bring forward to today"
+NOTHING_COMING_TEXT: Final = "No card comes back in the next 7 days"
+NOT_MOVED_TEXT: Final = "The dates could not be saved. Try again."
 EVERY_NOTEBOOK: Final = "All notebooks"
 INSERT_TEXT: Final = "Insert into note"
 INSERT_TIP: Final = "Insert this graph into the note you came from"
@@ -108,6 +129,14 @@ NARROW: Final = 1000  # px: "Back to notes" is only its arrow below this, beside
 ROW_HEIGHT: Final = 78
 HEADER_HEIGHT: Final = 52  # its tallest button
 PILL_RADIUS: Final = 20
+
+
+class _Move(NamedTuple):
+    """One use of Reschedule, for Undo: the dates it moved, and what the strip says."""
+
+    moved: list[Moved]
+    text: str
+    short: str  # where the whole text has no room
 
 
 class ToolText(NamedTuple):
@@ -390,6 +419,7 @@ class WorkshopScreen(QWidget):
         self._prefs = prefs
         self._summaries: list[NotebookSummary] = []
         self._cards: list[CardRow] = []  # flashcards, every notebook's, in the rows' order
+        self._moves: list[_Move] = []  # what Undo can take back, the latest last
         self.clock: Callable[[], datetime] = lambda: datetime.now(UTC)
         self.review = ReviewPage(repo, library_dir, prefs)
         self.review.clock = lambda: self.clock()
@@ -409,6 +439,10 @@ class WorkshopScreen(QWidget):
         self._tool_row.addWidget(self._build_switch())
         self._no_bar = QWidget()  # beside the switch when the tool has no bar of its own
         self._no_bar.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Preferred)
+        beside = QHBoxLayout(self._no_bar)
+        beside.setContentsMargins(0, 0, 0, 0)
+        beside.addStretch(1)
+        beside.addWidget(self._build_reschedule_strip())
         self._tool_row.addWidget(self._no_bar, 1)
         self._tool_row.addWidget(self.review.bar, 1)
         layout.addLayout(self._tool_row)
@@ -456,6 +490,16 @@ class WorkshopScreen(QWidget):
         self.drill_button.setProperty("role", "plainLarge")
         self.drill_button.setToolTip("Go through every card of this notebook")
         self.drill_button.clicked.connect(self._on_drill_all)
+        self.reschedule_button = NavButton(f"{RESCHEDULE_TEXT} ")  # a little room before the arrow
+        self.reschedule_button.setAccessibleName(RESCHEDULE_TEXT)
+        self.reschedule_button.setProperty("role", "plainLarge")
+        self.reschedule_button.setLayoutDirection(Qt.LayoutDirection.RightToLeft)  # icon after
+        self.reschedule_button.setIconSize(QSize(18, 18))
+        set_icon(self.reschedule_button, "chevron_down", "text", 18)
+        self.reschedule_button.clicked.connect(self._open_reschedule_menu)
+        self.reschedule_menu = QMenu(self)  # not the button's: that is laid out right to left
+        self.reschedule_menu.aboutToShow.connect(lambda: self._light_reschedule(True))
+        self.reschedule_menu.aboutToHide.connect(lambda: self._light_reschedule(False))
         self.insert_button = NavButton(INSERT_TEXT)
         self.insert_button.setProperty("role", "primaryLarge")
         self.insert_button.clicked.connect(self._insert_graph)
@@ -483,6 +527,7 @@ class WorkshopScreen(QWidget):
         header.addStretch()
         header.addWidget(self.back_button)
         header.addWidget(self.drill_button)
+        header.addWidget(self.reschedule_button)
         header.addWidget(self.review_button)
         header.addWidget(self.review.undo_button)
         header.addWidget(self.review.end_button)
@@ -490,6 +535,25 @@ class WorkshopScreen(QWidget):
         header.addWidget(self.new_board_button)
         header.addWidget(self.add_rows_button)
         return header
+
+    def _build_reschedule_strip(self) -> QFrame:
+        self.reschedule_strip = QFrame()
+        self.reschedule_strip.setObjectName("rescheduleStrip")
+        self.reschedule_strip.setFixedHeight(44)
+        self.reschedule_label = QLabel()
+        self.reschedule_undo = NavButton("Undo")
+        self.reschedule_undo.setObjectName("rescheduleUndo")
+        self.reschedule_undo.setAccessibleName("Undo reschedule")
+        self.reschedule_undo.setFixedHeight(36)
+        shortcuts.set_tip(self.reschedule_undo, "undo", "Give the cards their old dates ({keys})")
+        self.reschedule_undo.clicked.connect(self.undo_reschedule)
+        row = QHBoxLayout(self.reschedule_strip)
+        row.setContentsMargins(18, 0, 4, 0)
+        row.setSpacing(12)
+        row.addWidget(self.reschedule_label)
+        row.addWidget(self.reschedule_undo)
+        self.reschedule_strip.hide()
+        return self.reschedule_strip
 
     def _build_switch(self) -> QFrame:
         self.tool_switch = QFrame()
@@ -596,6 +660,7 @@ class WorkshopScreen(QWidget):
         that board of the notebook, with the focus on ``card``. A review that waits shows
         again, whichever notebook is asked for."""
         self._summaries = self._read_notebooks()
+        self._moves = []
         if board is not None:
             self.review.stop()
         if self.reviewing:
@@ -657,6 +722,7 @@ class WorkshopScreen(QWidget):
         self.book_button.setText(metrics.elidedText(name, Qt.TextElideMode.ElideRight, 260))
         self.book_button.setToolTip(f"Every board of {name}")
         self._show_due(flashcards, summary)
+        self._show_reschedule(flashcards)
         self.insert_button.setVisible(graphs)
         self.new_board_button.setVisible(maps and summary is not None and board is None)
         self.add_rows_button.setVisible(board is not None)
@@ -712,6 +778,7 @@ class WorkshopScreen(QWidget):
     def resizeEvent(self, event: QResizeEvent) -> None:
         super().resizeEvent(event)
         self._show_back()
+        self._fit_reschedule_strip()
 
     # Flashcards (task 8.8)
 
@@ -764,6 +831,7 @@ class WorkshopScreen(QWidget):
         self._tool = WorkshopTool.FLASHCARDS
         self._prefs.set(store.WORKSHOP_TOOL, self._tool)
         self._check_tool()
+        self._moves = []
         self.review.start(session, scope)
 
     def _check_tool(self) -> None:
@@ -784,6 +852,137 @@ class WorkshopScreen(QWidget):
         self._start(Session(cards), Scope(self._notebook_id, name))
         self._show()
         self.review.focus_start()
+
+    # Reschedule (task 8.9)
+
+    def _show_reschedule(self, flashcards: bool) -> None:
+        """The button, greyed out when no date can be moved, and the strip with Undo."""
+        cards = self._cards_of(self._notebook_id) if flashcards else []
+        now = self.clock()
+        can = bool(postponable(cards, now) or forward_choices(cards, now))
+        self.reschedule_button.setVisible(bool(cards))
+        self.reschedule_button.setEnabled(can)
+        self.reschedule_button.setToolTip(RESCHEDULE_TIP if can else NOTHING_TO_MOVE_TIP)
+        set_icon(self.reschedule_button, "chevron_down", "text" if can else "text_muted", 18)
+        self.reschedule_strip.setVisible(flashcards and bool(self._moves))
+        self.reschedule_undo.setVisible(bool(self._moves))
+        self._fit_reschedule_strip()
+
+    def _fit_reschedule_strip(self) -> None:
+        """What was moved, in short when there is no room for all of it: the tooltip has it."""
+        if not self._moves:
+            return
+        _, full, short = self._moves[-1]
+        used = self.tool_switch.sizeHint().width() + self._tool_row.spacing()
+        outer = self.layout()
+        if outer is not None:
+            used += outer.contentsMargins().left() + outer.contentsMargins().right()
+        room = self.width() - used
+        self.reschedule_label.setText(full)
+        fits = self.reschedule_strip.sizeHint().width() <= room
+        if not fits:
+            self.reschedule_label.setText(short)
+        self.reschedule_label.setToolTip("" if fits else full)
+
+    def _light_reschedule(self, lit: bool) -> None:
+        """The button is lit while its menu is open."""
+        self.reschedule_button.setProperty("lit", lit)
+        can = self.reschedule_button.isEnabled()
+        token = "accent" if lit else "text" if can else "text_muted"
+        set_icon(self.reschedule_button, "chevron_down", token, 18)
+        self.reschedule_button.style().unpolish(self.reschedule_button)
+        self.reschedule_button.style().polish(self.reschedule_button)
+
+    @Slot()
+    def _open_reschedule_menu(self) -> None:
+        """What can be put off or brought forward, each with its number of cards."""
+        self._read_cards()
+        cards, now = self._cards_of(self._notebook_id), self.clock()
+        can, coming = len(postponable(cards, now)), forward_choices(cards, now)
+        if not can and not coming:  # a day began or ended meanwhile
+            self._show()
+            self.focus_start()
+            return
+        menu = self.reschedule_menu
+        menu.clear()
+        self._menu_line(POSTPONE_HEAD, bold=True)
+        for name, number in postpone_choices(can):
+            action = menu.addAction(f"{name} ({number})")
+            action.triggered.connect(lambda _=False, n=number: self.postpone(n))
+        if not can:
+            self._menu_line(NOTHING_LEARNT_TEXT)
+        elif stay := _stay_text(due_cards(cards, now), can):
+            self._menu_line(stay)
+        menu.addSeparator()
+        self._menu_line(FORWARD_HEAD, bold=True)
+        for name, days, number in coming:
+            action = menu.addAction(f"{name} ({number})")
+            action.triggered.connect(lambda _=False, n=days: self.bring_forward(n))
+        if not coming:
+            self._menu_line(NOTHING_COMING_TEXT)
+        button = self.reschedule_button
+        corner = button.mapToGlobal(button.rect().bottomRight())
+        menu.popup(corner + QPoint(1 - menu.sizeHint().width(), 6))
+
+    def _menu_line(self, text: str, *, bold: bool = False) -> None:
+        """A line of the menu only to read. Not a section: its title would not be drawn."""
+        line = self.reschedule_menu.addAction(text)
+        line.setEnabled(False)
+        if bold:
+            font = self.reschedule_menu.font()
+            font.setBold(True)
+            line.setFont(font)
+
+    def postpone(self, number: int) -> None:
+        """Put off ``number`` due cards of the notebooks on screen, the best remembered."""
+        self._read_cards()
+        now = self.clock()
+        moved = postpone(self._cards_of(self._notebook_id), number, now, among=self._cards)
+        if moved:
+            text = postponed_text(moved, local_day(now))
+            self._move(_Move(moved, text, text.split(",")[0]))
+
+    def bring_forward(self, days: int) -> None:
+        """Make the cards of the next ``days`` days due today, in the notebooks on screen."""
+        self._read_cards()
+        moved = bring_forward(self._cards_of(self._notebook_id), days, self.clock())
+        if moved:
+            cards = cards_text(len(moved))
+            self._move(_Move(moved, forward_text(moved), f"{cards} now due"))
+
+    def _move(self, move: _Move) -> None:
+        if self._store_dates({m.node_id: m.after for m in move.moved}):
+            self._moves.append(move)
+            self._dates_moved()
+
+    @Slot()
+    def undo_reschedule(self) -> None:
+        """The cards moved last get their old dates back."""
+        if not self._moves:
+            return
+        if self._store_dates({m.node_id: m.before for m in self._moves[-1].moved}):
+            self._moves.pop()
+            self._dates_moved()
+
+    def _store_dates(self, dates: dict[int, datetime]) -> bool:
+        try:
+            self._repo.move_due(dates)
+        except SAVE_ERRORS as error:
+            self.reschedule_label.setText(NOT_MOVED_TEXT)
+            self.reschedule_label.setToolTip(str(error))
+            self.reschedule_strip.show()
+            return False
+        return True
+
+    def _dates_moved(self) -> None:
+        """Show the new counts. The focus stays on Reschedule, or goes to Undo if no other
+        date can be moved."""
+        self.review.stop()  # what came of the last review, if it still shows, is out of date
+        self._read_cards()
+        self._show()
+        can = self.reschedule_button.isEnabled()
+        target = self.reschedule_button if can else self.reschedule_undo
+        target.setFocus(Qt.FocusReason.OtherFocusReason)
 
     @Slot()
     def _on_drill_all(self) -> None:
@@ -844,6 +1043,10 @@ class WorkshopScreen(QWidget):
 
     def keyPressEvent(self, event: QKeyEvent) -> None:
         if self.reviewing and self.review.handle_key(event):
+            event.accept()
+            return
+        if self.reschedule_undo.isVisible() and shortcuts.matches("undo", event):
+            self.undo_reschedule()
             event.accept()
             return
         super().keyPressEvent(event)
@@ -1138,6 +1341,16 @@ class WorkshopScreen(QWidget):
         self._tool = tool
         self._prefs.set(store.WORKSHOP_TOOL, tool)
         self._show()
+
+
+def _stay_text(due: list[CardRow], can: int) -> str:
+    """The due cards that cannot be put off: "3 new cards stay due", "" if ``can`` is all."""
+    stay, new = len(due) - can, sum(card.memory is None for card in due)
+    if not stay:
+        return ""
+    kind = "new " if stay == new else ""
+    more = "" if stay == new else " not learnt yet"
+    return f"1 {kind}card{more} stays due" if stay == 1 else f"{stay} {kind}cards{more} stay due"
 
 
 def _top_aligned(widget: QWidget) -> QWidget:

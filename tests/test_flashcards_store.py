@@ -4,6 +4,7 @@ back a grade, and what happens to a card when its row is deleted, undone, restor
 from __future__ import annotations
 
 import sqlite3
+from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
@@ -168,6 +169,26 @@ def test_undo_takes_back_the_last_grade(repo: Repository, note: Note) -> None:
     assert repo.card_memory(row) is None and repo.card_grades(row) == []
     with pytest.raises(NotFoundError):
         repo.undo_review(row, None)
+
+
+def test_moving_a_date_changes_nothing_else(repo: Repository, note: Note) -> None:
+    one, two = _question(repo, note, "One?"), _question(repo, note, "Two?")
+    memory, other = _graded(repo, one), _graded(repo, two)
+    grades = repo.card_grades(one)
+    later = memory.due + timedelta(days=5)
+    repo.move_due({one: later})
+    assert repo.card_memory(one) == replace(memory, due=later)
+    assert repo.card_memory(two) == other and repo.card_grades(one) == grades
+    repo.move_due({one: memory.due})
+    assert repo.card_memory(one) == memory
+
+
+def test_dates_are_moved_all_or_none(repo: Repository, note: Note) -> None:
+    one, new = _question(repo, note, "One?"), _question(repo, note, "New?")
+    memory = _graded(repo, one)
+    with pytest.raises(NotFoundError):
+        repo.move_due({one: memory.due + timedelta(days=5), new: NOW})
+    assert repo.card_memory(one) == memory
 
 
 def test_a_row_that_is_gone_cannot_be_graded(repo: Repository, note: Note) -> None:

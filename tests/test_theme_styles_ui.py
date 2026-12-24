@@ -234,6 +234,17 @@ def test_about_credits_the_colour_schemes(app: App) -> None:
     assert "MIT License" in text
 
 
+def test_about_credits_the_ideas_behind_the_flashcards(app: App) -> None:
+    """Task 8.9: WordVault for Reschedule, FSRS for the dates."""
+    screen = _open(app)
+    screen.show_category("about")
+    texts = " ".join(label.text() for label in screen.flashcard_credits_row.findChildren(QLabel))
+    for name in ("WordVault", "César Del Solar", "aerolith.org", "FSRS"):
+        assert name in texts
+    QTest.keyClicks(screen.search, "wordvault")
+    assert screen.flashcard_credits_row in screen.matches
+
+
 def test_search_finds_a_style_by_name(app: App) -> None:
     screen = _open(app)
     QTest.keyClicks(screen.search, "papermint")

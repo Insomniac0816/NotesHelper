@@ -208,6 +208,10 @@ MOTION_TEXT: Final = (
 )
 TRUE_BLACK_TEXT: Final = "A black page for OLED screens, in the dark version of every style."
 CREDITS_TEXT: Final = "Styles based on open-source colour schemes, used under their licenses."
+FLASHCARD_CREDITS_TEXT: Final = (
+    "Reschedule is inspired by WordVault, by César Del Solar (aerolith.org). The dates come from"
+    " FSRS, by Open Spaced Repetition."
+)
 CREDITS_BUTTON_TEXT: Final = "Credits"
 RESET_TITLE: Final = "Reset every setting?"
 RESET_MESSAGE: Final = (
@@ -2329,6 +2333,11 @@ class SettingsScreen(QWidget):
                 # The changelog is found by the search too; its match opens the panel.
                 self._extra_search[row] = " ".join(release_text(r) for r in CHANGELOG)
         self._build_credits(about)
+        thanks = QLabel("WordVault and FSRS")
+        thanks.setObjectName("settingValue")
+        self.flashcard_credits_row = self._row(
+            about, "cards", "Flashcards", FLASHCARD_CREDITS_TEXT, thanks
+        )
         self._build_report(about)
 
     def _build_report(self, about: SettingsSection) -> None:
