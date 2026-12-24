@@ -1,10 +1,10 @@
 # Notes Helper
 
-An offline desktop notebook app for students. Import a lecture PDF and get a clean, editable
-tree of notes (chapters, headings, blocks, lines and pictures). Read it, search it, fix it up,
-and export it as Markdown or PDF.
+An offline desktop notebook app for students. Import a lecture (PDF, PowerPoint or Word) and get
+a clean, editable tree of notes (chapters, headings, blocks, lines and pictures). Read it, search
+it, fix it up, study from it with flashcards and concept maps, and export it as Markdown or PDF.
 
-**Version 1.2** for Windows; an experimental macOS build, not yet tested on a Mac. Free and open source
+**Version 1.3** for Windows; an experimental macOS build, not yet tested on a Mac. Free and open source
 ([MIT License](LICENSE)).
 Everything stays on your computer: no accounts, no internet, no telemetry.
 
@@ -12,40 +12,54 @@ Everything stays on your computer: no accounts, no internet, no telemetry.
 
 ## What it does
 
-- **Imports lecture PDFs** (slides or handouts) and turns them into a tree of notes, using
-  font size, numbering, bullets and indentation. Import several PDFs at once (new in 1.2), each
-  as its own note. Slides with the same title ("Memory",
-  "Memory (cont.)") become one heading. Every row remembers the page it came from.
-- **Cleans up the PDF**: it leaves out watermarks, headers, footers, page numbers, the table of
+- **Imports lectures**: PDFs (slides or handouts), and PowerPoint (.pptx) and Word (.docx) files
+  (new in 1.3). Each becomes a tree of notes, using the file's own titles or the font size,
+  numbering, bullets and indentation. Import several files at once, each as its own note. In a
+  PDF, slides with the same title ("Memory", "Memory (cont.)") become one heading, and every row
+  remembers the page it came from.
+- **Reads scanned PDFs** (new in 1.3): pages that are only pictures are read on your computer, in
+  printed English, Simplified Chinese and Traditional Chinese.
+- **Cleans up the file**: it leaves out watermarks, headers, footers, page numbers, the table of
   contents, and hidden text. Nothing is thrown away silently: the new note says how many items
-  were left out, and you can crop anything back from the original PDF, or turn on a review
-  screen to restore items before the note is saved.
-- **Keeps the original PDF** with the note, so you can show it beside the note (Split), across
-  the window (PDF only), or in your own PDF viewer.
-- **Reader** with a sidebar of notes, folding sections and search in the note.
+  were left out, and you can turn on a review screen to restore items before the note is saved.
+- **Keeps the original file** with the note. A PDF can be shown beside the note (Split), across
+  the window (PDF only), or in your own PDF viewer. New in 1.3: crop part of a page into the note
+  as a picture or as text, link a row to a page yourself, and let the note and the PDF scroll
+  together.
+- **Reader** with a sidebar of notes, folding sections and search in the note, or in every note
+  at once (new in 1.3).
 - **Editor**: type in place, indent and outdent, Move under…, drag to reorder, text size and
-  colour, pictures, undo and redo. Leaving a note saves it (from version 1.3).
-- **Formatting and tables** (new in 1.1): bold, italic, code and formulas inside a line,
-  highlights in five colours, tables, quick insert keys, and copy, cut and paste of rows.
-- **Focus mode and outline** (new in 1.1): show one part of a note on its own, or jump around
-  with an outline of its chapters and headings.
-- **Study mode** (new in 1.1): hide highlighted words and fill them in to test yourself.
-- **Version history** (new in 1.1): every Save keeps a version you can read or restore, and
-  undo goes back past a Save.
-- **Maths** (new in 1.2): subscripts and superscripts (H₂O, x²) from the PDF or typed, a
-  symbol picker for Greek letters, maths symbols and arrows, formulas in a maths font, and
-  typed equations written in LaTeX and drawn on their own row. Equations that plain text
-  cannot hold import as a picture from the page, with their text as a searchable caption.
-- **Blank notes**: write a note from scratch, with no PDF.
-- **Exports Markdown** with the pictures in an images folder, or **a PDF** (new in 1.2) that
-  looks like the note, with its colours, highlights, tables and equations.
+  colour, pictures, undo and redo. Leaving a note saves it.
+- **Formatting and tables**: bold, italic, code and formulas inside a line, highlights in five
+  colours, quick insert keys, and copy, cut and paste of rows. New in 1.3: callouts (a coloured
+  box for a note, definition, tip, important point or warning), and tables with columns you can
+  size and lines inside a cell.
+- **Focus mode and outline**: show one part of a note on its own, or jump around with an outline
+  of its chapters and headings.
+- **Study mode**: hide highlighted words and fill them in to test yourself.
+- **Workshop** (new in 1.3), a screen for studying:
+  - **Flashcards** made from the rows of your notes, with review dates that adapt to how well you
+    remember, drills, and Reschedule for a heavy week or an exam.
+  - **Concept maps**: lay out rows from your notes on a board and join them up.
+  - **Graph sketcher**: draw graphs from equations, with sliders, and put them in a note.
+- **Version history**: every save keeps a version you can read or restore, and undo goes back
+  past a save.
+- **Maths**: subscripts and superscripts (H₂O, x²) from the PDF or typed, a symbol picker for
+  Greek letters, maths symbols and arrows, formulas in a maths font, and typed equations written
+  in LaTeX and drawn on their own row. Equations that plain text cannot hold import as a picture
+  from the page, with their text as a searchable caption.
+- **Blank notes**: write a note from scratch, with no file.
+- **Exports Markdown** with the pictures in an images folder, or **a PDF** that looks like the
+  note, with its colours, highlights, tables and equations.
 - **Backups**: back up now or on a schedule, and restore from a backup.
-- **Your look**: eight colour styles (new in 1.2), each light and dark, with an accent colour;
-  themes imported from VS Code, base16 and more; panel tints and a colour for each notebook
-  card; notebook covers and wallpapers, which can rotate; the font of your notes; short
-  animations; and keys you can change. Settings has a search bar to find any setting.
+- **Bookmarks and tags** for notebooks (new in 1.3): keep some first, and filter the list.
+- **Your look**: eight colour styles, each light and dark, with an accent colour; themes imported
+  from VS Code, base16 and more; panel tints and a colour for each notebook card; notebook covers
+  and wallpapers, which can rotate; the font of your notes; short animations; a notemate, an
+  animated picture that keeps you company (new in 1.3); and keys you can change. Settings has a
+  search bar to find any setting.
 - **Getting started**: a sandbox notebook that shows every feature, which you can copy to your
-  own notebooks (new in 1.2).
+  own notebooks.
 
 | Review an import | Read | Edit |
 |---|---|---|
@@ -58,15 +72,15 @@ Download the installer for your computer from the
 
 | Computer | File |
 |----------|------|
-| Windows 10 or 11 (64-bit) | `NotesHelper-1.2.0-windows-x64-setup.exe` |
-| Mac with Apple silicon (M1 or later), macOS 14 Sonoma or later | `NotesHelper-1.2.0-macos-arm64.dmg` (experimental, untested on a Mac) |
-| Mac with an Intel processor, macOS 14 Sonoma or later | `NotesHelper-1.2.0-macos-x86_64.dmg` (experimental, untested on a Mac) |
+| Windows 10 or 11 (64-bit) | `NotesHelper-1.3.0-windows-x64-setup.exe` |
+| Mac with Apple silicon (M1 or later), macOS 14 Sonoma or later | `NotesHelper-1.3.0-macos-arm64.dmg` (experimental, untested on a Mac) |
+| Mac with an Intel processor, macOS 14 Sonoma or later | `NotesHelper-1.3.0-macos-x86_64.dmg` (experimental, untested on a Mac) |
 
-The app needs about 100 MB of disk space (about 200 MB from version 1.3), plus room for your notes.
+The app needs about 200 MB of disk space, plus room for your notes.
 
 ### Windows
 
-1. Run `NotesHelper-1.2.0-windows-x64-setup.exe`.
+1. Run `NotesHelper-1.3.0-windows-x64-setup.exe`.
 2. The app is not signed yet, so Windows may show **"Windows protected your PC"**. Choose
    **More info**, then **Run anyway**.
 3. Follow the installer. By default it installs for you only, with no administrator prompt.
@@ -83,7 +97,7 @@ you delete it yourself.
 
 The macOS version is built automatically on GitHub's Mac servers, but nobody has opened it on a
 real Mac yet. It is on a separate **pre-release** on the Releases page, named "experimental,
-untested on a Mac", not on the main 1.2.0 release. It may not start, and the macOS shortcuts
+untested on a Mac", not on the main 1.3.0 release. It may not start, and the macOS shortcuts
 (⌘ keys) are not checked yet. If you try it, please tell us how it went (see
 [Reporting problems](#reporting-problems)). Back up your notebooks first.
 
@@ -113,20 +127,18 @@ Getting started**. Try anything in it; it starts again clean each time you open 
 
 1. **Make a notebook.** A notebook is a subject, such as Physics. On the Notebooks screen,
    choose **+ New Notebook** (Ctrl+N; ⌘N on a Mac) and give it a name.
-2. **Import a PDF.** Open the notebook and drop a lecture PDF on the box there, or choose a
-   file: the import starts at once. In a notebook that has notes, drop the PDF anywhere on it,
-   or choose **+ > Import file…** and pick the file, then choose **Import**. The new note goes
-   into the open notebook. Drop or pick several PDFs to
-   import them at once: each becomes its own note. A big PDF takes a moment;
-   you can cancel at any time. From version 1.3, a scanned PDF
-   (pictures of pages, with no text you can select) imports too. It takes longer, as its text is
-   read from the pictures, on your computer, so check it against the original PDF. This works for
-   printed English, Simplified Chinese and Traditional Chinese, written left to right.
-   PowerPoint (.pptx) and Word (.docx) files import the same way from version 1.3. Their notes
-   have no Split view: **⋮ > Open original** opens the file in its own program.
+2. **Import a lecture.** Open the notebook and drop a PDF, PowerPoint (.pptx) or Word (.docx)
+   file on the box there, or choose a file: the import starts at once. In a notebook that has
+   notes, drop the file anywhere on it, or choose **+ > Import file…** and pick the file, then
+   choose **Import**. The new note goes into the open notebook. Drop or pick several files to
+   import them at once: each becomes its own note. A big PDF takes a moment; you can cancel at
+   any time. A scanned PDF (pictures of pages, with no text you can select) takes longer, as its
+   text is read from the pictures, so check it against the original. This works for printed
+   English, Simplified Chinese and Traditional Chinese, written left to right. A note from
+   PowerPoint or Word has no Split view: **⋮ > Open original** opens the file in its own program.
 3. **Check it.** The new note opens, and a message above it says how many items the import left
    out (watermarks, headers, page numbers, the contents page). If something is missing, press
-   Ctrl+Shift+R and draw a box around it on the original PDF. After several PDFs, a summary says
+   Ctrl+Shift+R and draw a box around it on the original PDF. After several files, a summary says
    what was imported: **Open notebook** opens the first note. To check each import before it is
    saved, turn on **Settings > Import > Review before saving**: the review screen shows the new
    tree, the original page and the list of what was left out, with **Restore** on each item.
@@ -134,24 +146,26 @@ Getting started**. Try anything in it; it starts again clean each time you open 
    in the search bar to highlight every match, then press Enter for the next match and
    Shift+Enter for the one before. A row's page tag shows its original page; Ctrl+\\ steps
    through Notes only, Split and PDF only.
-5. **Edit.** The import is a best guess, so expect to fix a few rows. Press **Edit** (Ctrl+E; a
-   pencil in version 1.2) and click any text to type. Select rows (click, Shift+click,
+5. **Edit.** The import is a best guess, so expect to fix a few rows. Press **Edit** (Ctrl+E)
+   and click any text to type. Select rows (click, Shift+click,
    Ctrl+click) and use the edit bar: Indent, Outdent, Move under…, text size and colour,
    Delete. Drag a row by its handle to move it. Ctrl+Z undoes; the editing guide (F1 while
    editing) lists every action. A draft is kept as you type, in case the app or the computer
    stops.
-6. **Save.** **Done** (Ctrl+S) saves your changes and leaves edit mode. From version 1.3, so
-   does leaving the note any other way, such as opening another note or closing the app.
-   Changed your mind? Press **Edit** again and undo (Ctrl+Z) goes back past the save, or
-   restore an older version in **⋮ > Version history**. Version 1.2 has **Save** and **Cancel**
-   buttons instead: Cancel puts the note back as it was at the last Save.
+6. **Save.** **Done** (Ctrl+S) saves your changes and leaves edit mode. So does leaving the
+   note any other way, such as opening another note or closing the app. Changed your mind? Press
+   **Edit** again and undo (Ctrl+Z) goes back past the save, or restore an older version in
+   **⋮ > Version history**.
 7. **Export.** In the sidebar, open the **⋮** menu beside the note's name and choose
    **Export…**. Choose Markdown or PDF, pick a name and folder and choose **Export**.
    Markdown gives a `.md` file and an images folder beside it, with no colours or text sizes.
    PDF gives one file that looks like the note on light paper. Keep working in the app: the
    export is a copy.
-8. **Back up.** Open **Settings** (the gear on the left, or Ctrl+,) **> Storage**. **Back
-   up…** saves your whole library (notebooks, PDFs, pictures and settings) as one `.zip`
+8. **Study.** Press Ctrl+Shift+D on a row to make it a flashcard: the row is the question and
+   the rows under it are the answer. Review your cards in the **Workshop**, below Notebooks on
+   the left. Concept maps and the graph sketcher are there too.
+9. **Back up.** Open **Settings** (the gear on the left, or Ctrl+,) **> Storage**. **Back
+   up…** saves your whole library (notebooks, original files, pictures and settings) as one `.zip`
    file. Under **Automatic backups**, choose Daily or Weekly and a folder. **Restore…**
    replaces your library with a backup and restarts the app.
 
@@ -162,14 +176,18 @@ On a Mac, use ⌘ wherever this README says Ctrl.
 | Keys (Windows) | Keys (macOS) | What they do |
 |----------------|--------------|--------------|
 | Ctrl+N | ⌘N | New notebook (on the Notebooks screen) |
+| Ctrl+Shift+F | ⇧⌘F | Search every note |
 | Enter / Shift+Enter | Return / Shift+Return | Next / previous search match |
 | Ctrl+E | ⌘E | Edit the note; again to save and stop |
 | Ctrl+S | ⌘S | Save changes and leave edit mode |
 | Ctrl+Z | ⌘Z | Undo |
 | Ctrl+Shift+Z or Ctrl+Y | ⇧⌘Z | Redo |
+| Ctrl+Shift+1 to 4 | ⌃⇧1 to 4 | Change the selected rows to a chapter, heading, block or line (in edit mode) |
 | Ctrl+Shift+M | ⇧⌘M | Move under… (choose a new parent for the selected rows) |
 | Ctrl+Shift+↑ / ↓ | ⇧⌘↑ / ↓ | Move the selected rows up or down |
 | Ctrl+\\ | ⌘\\ | Notes only, Split or PDF only |
+| Ctrl+Shift+L | ⇧⌘L | In Split: the note and the PDF scroll together, or stop |
+| Ctrl+Shift+R | ⇧⌘R | Crop part of a PDF page into the note |
 | Alt+→ / Alt+← | ⌥⌘→ / ⌥⌘← | Focus on the selected part / step back out |
 | Ctrl+Shift+O | ⇧⌘O | Show or hide the outline |
 | Ctrl+B, Ctrl+I | ⌘B, ⌘I | Bold, italic (in edit mode) |
@@ -177,6 +195,7 @@ On a Mac, use ⌘ wherever this README says Ctrl.
 | Ctrl+= / Ctrl+Shift+= | ⌘= / ⇧⌘= | Subscript / superscript (in edit mode) |
 | Ctrl+Shift+G | ⇧⌘G | Symbol picker: Greek letters, maths symbols, arrows (in edit mode) |
 | Ctrl+Shift+Q | ⇧⌘Q | Typed equation in LaTeX, on its own row (in edit mode) |
+| Ctrl+Shift+D | ⇧⌘D | Make the row a flashcard, or stop it being one |
 | Ctrl+PgUp / PgDn | ⌘PgUp / PgDn | Previous / next note |
 | Ctrl+, | ⌘, | Open Settings; again to go back |
 | F1 | F1 | Help; in edit mode, the editing guide |
@@ -184,13 +203,13 @@ On a Mac, use ⌘ wherever this README says Ctrl.
 Every shortcut is listed in **Help > Keyboard shortcuts**, and you can change them in
 **Settings > Shortcuts**.
 
-## Not in version 1.2
+## Not in version 1.3
 
-- **Scanned PDFs**: version 1.2 has no text recognition (OCR). Version 1.3 has it, but not for
-  vertical text (as in some Japanese and Taiwanese books), and handwriting is unreliable.
-- **PowerPoint (PPTX) and Word (DOCX) files**: version 1.2 imports only PDFs, so save them as PDF
-  first. Version 1.3 imports them directly. Older `.ppt` and `.doc` files must be saved as `.pptx`
-  or `.docx`.
+- **Vertical text and handwriting in scanned PDFs**: vertical text (as in some Japanese and
+  Taiwanese books) is not read, and handwriting is unreliable.
+- **Older PowerPoint and Word files** (`.ppt` and `.doc`): save them as `.pptx` or `.docx` first.
+- **Charts, and some pictures, in PowerPoint and Word files** (EMF and WMF): the app cannot draw
+  them. They are listed as left out; **⋮ > Open original** shows them.
 - **Sync between computers**: move your library with Back up and Restore instead.
 - **A tested macOS version**: the macOS build is experimental until it has been tried on a
   real Mac.
@@ -203,7 +222,7 @@ Notes Helper makes no network calls: no accounts, no sync, no updates check and 
 Your notes never leave your computer unless you export or back them up somewhere yourself.
 
 Everything the app keeps (the database with your notebooks and notes, a copy of each imported
-PDF, pictures and settings) is in one data folder:
+file, pictures and settings) is in one data folder:
 
 | System | Data folder |
 |--------|-------------|
@@ -221,15 +240,15 @@ Found a bug or want a feature? In the app, open Settings > About and press
 **Report a problem or request a feature**: it opens the
 [GitHub Issues page](https://github.com/Insomniac0816/NotesHelper/issues) in your browser.
 Say what you did, what you expected, and the version shown in About. Don't attach notebooks
-or PDFs that are private. The app sends nothing on its own.
+or lecture files that are private. The app sends nothing on its own.
 
 ## Licence
 
 Notes Helper is released under the [MIT License](LICENSE).
 
-The app bundles open-source libraries, among them Qt and PySide6 (LGPL 3.0) and PDFium with
-pypdfium2 (BSD and Apache 2.0). See [THIRD-PARTY-NOTICES.md](installers/THIRD-PARTY-NOTICES.md)
-for the full list. The licence texts are installed with the app, in the `licenses` folder of
+The app bundles open-source libraries, among them Qt and PySide6 (LGPL 3.0), PDFium with
+pypdfium2 (BSD and Apache 2.0) and ONNX Runtime (MIT). See
+[THIRD-PARTY-NOTICES.md](installers/THIRD-PARTY-NOTICES.md) for the full list. The licence texts are installed with the app, in the `licenses` folder of
 the install folder on Windows and in `Notes Helper.app/Contents/Resources/licenses` on macOS.
 
 ### Thanks

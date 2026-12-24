@@ -440,7 +440,7 @@ def app_version() -> str:
     try:
         return version("notes-helper")
     except PackageNotFoundError:
-        return "1.2.0"
+        return "1.3.0"
 
 
 def platform_name() -> str:

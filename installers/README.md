@@ -99,14 +99,17 @@ has no Windows Sandbox. A new user account on your own computer is a quick first
 is not clean: Python installed for all users is still there.
 
 1. Make the sample covers: `uv run python installers/sample_covers.py build/sample-covers`.
-2. Copy the installer (or DMG), the two sample covers and a lecture PDF of your own (not a
-   fixture) to the test machine.
+2. Copy the installer (or DMG), the two sample covers and lectures of your own (not fixtures) to
+   the test machine: a PDF, a scanned PDF, a PPTX and a DOCX.
 3. Check each item and note anything that fails:
    - [ ] The installer runs and ends with "Launch Notes Helper"; the app opens.
    - [ ] The Start menu (or Applications) entry, the window and the taskbar (or Dock) show the
      stack-of-books logo.
    - [ ] Settings > About shows the version from `pyproject.toml` (not a fallback).
-   - [ ] Import the PDF: progress shows, the review screen shows the pages, Confirm makes a note.
+   - [ ] Import the PDF in a notebook: progress shows, then the new note opens. With Settings >
+     Import > Review before saving on, the review screen comes first and shows the pages.
+   - [ ] Import a scanned PDF: its text is read, and the note says to check it.
+   - [ ] Import a PPTX and a DOCX: each becomes a note, and Open original opens the file.
    - [ ] Notebook cover: choose `animated-cover.gif`; it cycles colours. Then
      `animated-cover.webp`; it cycles too. (Settings > Play animations must be on.)
    - [ ] A wallpaper set to an animated file plays as well.
