@@ -24,7 +24,7 @@ Everything stays on your computer: no accounts, no internet, no telemetry.
   the window (PDF only), or in your own PDF viewer.
 - **Reader** with a sidebar of notes, folding sections and search in the note.
 - **Editor**: type in place, indent and outdent, Move under…, drag to reorder, text size and
-  colour, pictures, undo and redo, autosave, then Save or Cancel.
+  colour, pictures, undo and redo. Leaving a note saves it (from version 1.3).
 - **Formatting and tables** (new in 1.1): bold, italic, code and formulas inside a line,
   highlights in five colours, tables, quick insert keys, and copy, cut and paste of rows.
 - **Focus mode and outline** (new in 1.1): show one part of a note on its own, or jump around
@@ -130,13 +130,17 @@ Getting started**. Try anything in it; it starts again clean each time you open 
    in the search bar to highlight every match, then press Enter for the next match and
    Shift+Enter for the one before. A row's page tag shows its original page; Ctrl+\\ steps
    through Notes only, Split and PDF only.
-5. **Edit.** The import is a best guess, so expect to fix a few rows. Press the pencil (Ctrl+E)
-   and click any text to type. Select rows (click, Shift+click, Ctrl+click) and use the edit
-   bar: Indent, Outdent, Move under…, text size and colour, Delete. Drag a row by its handle
-   to move it. Ctrl+Z undoes; the editing guide (F1 while editing) lists every action.
-   Autosave keeps a draft as you type, so closing the app loses nothing.
-6. **Save or Cancel.** **Save** (Ctrl+S) keeps your changes and leaves edit mode. **Cancel**
-   puts the note back as it was at the last Save.
+5. **Edit.** The import is a best guess, so expect to fix a few rows. Press **Edit** (Ctrl+E; a
+   pencil in version 1.2) and click any text to type. Select rows (click, Shift+click,
+   Ctrl+click) and use the edit bar: Indent, Outdent, Move under…, text size and colour,
+   Delete. Drag a row by its handle to move it. Ctrl+Z undoes; the editing guide (F1 while
+   editing) lists every action. A draft is kept as you type, in case the app or the computer
+   stops.
+6. **Save.** **Done** (Ctrl+S) saves your changes and leaves edit mode. From version 1.3, so
+   does leaving the note any other way, such as opening another note or closing the app.
+   Changed your mind? Press **Edit** again and undo (Ctrl+Z) goes back past the save, or
+   restore an older version in **⋮ > Version history**. Version 1.2 has **Save** and **Cancel**
+   buttons instead: Cancel puts the note back as it was at the last Save.
 7. **Export.** In the sidebar, open the **⋮** menu beside the note's name and choose
    **Export…**. Choose Markdown or PDF, pick a name and folder and choose **Export**.
    Markdown gives a `.md` file and an images folder beside it, with no colours or text sizes.

@@ -226,6 +226,16 @@ def test_a_long_name_shows_whole_and_renaming_moves_nothing(app: App) -> None:
     assert reader.search.geometry() == search
 
 
+@THEMES
+def test_selected_text_in_a_field_can_be_read(app: App) -> None:
+    reader = _open_lecture(app)
+    assert reader.start_notebook_rename() and reader.name_edit.hasSelectedText()
+    field = reader.name_edit
+    colours = Painted(app.window).colours(field, field.rect().adjusted(0, 0, 0, -4))
+    # All of the name is selected, so its letters are the only text there.
+    assert {app.theme.accent_soft, app.theme.text} <= colours
+
+
 # Drop-downs
 
 
@@ -467,6 +477,7 @@ def test_fields_say_what_they_are(app: App) -> None:
     app.home.set_search_notes(False)
     assert app.home.search.accessibleName() == "Search notebooks"
     assert app.importer.notebook_combo.accessibleName() == "Notebook"
+    assert app.importer.notebook_name.accessibleName() == "Name of the new notebook"
 
 
 # The style sheet

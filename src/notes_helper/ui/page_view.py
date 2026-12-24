@@ -63,10 +63,6 @@ class PageImages:
             except Exception:
                 self._renderer = None
 
-    @property
-    def available(self) -> bool:
-        return self._renderer is not None
-
     def __len__(self) -> int:
         return 0 if self._renderer is None else len(self._renderer)
 

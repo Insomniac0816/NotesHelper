@@ -305,6 +305,7 @@ class ImportScreen(QWidget):
         self.notebook_combo.currentIndexChanged.connect(self._update_controls)
         self.notebook_name = QLineEdit()
         self.notebook_name.setPlaceholderText("Name of the new notebook")
+        self.notebook_name.setAccessibleName("Name of the new notebook")
         self.notebook_name.textChanged.connect(self._update_controls)
         self.notebook_name.returnPressed.connect(self.start_import)
         notebook_row = QHBoxLayout()

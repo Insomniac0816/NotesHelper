@@ -2596,9 +2596,6 @@ class SettingsScreen(QWidget):
             label.setTextFormat(Qt.TextFormat.AutoText)
         self._marked.clear()
 
-    def clear_search(self) -> None:
-        self.search.clear()
-
     # Following the settings
 
     def refresh(self) -> None:

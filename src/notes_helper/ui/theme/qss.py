@@ -142,6 +142,7 @@ QLineEdit {
     border-radius: 10px;
     padding: 6px 12px;
     selection-background-color: $accent_soft;
+    selection-color: $text;
 }
 QFrame[role="panel"] {
     background-color: $surface;

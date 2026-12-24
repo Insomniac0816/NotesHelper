@@ -616,11 +616,10 @@ LOOK_KEYS: Final = frozenset(
 VIEW_MODE_RADIUS: Final = 20.0  # the pill behind the view shown, as the buttons' corners
 
 
-def _round_button(name: str, tip: str, *, colour: str = "text") -> QToolButton:
-    """``colour`` is the icon's theme token."""
+def _round_button(name: str, tip: str) -> QToolButton:
     button = QToolButton()
     button.setProperty("role", "iconRound")
-    set_icon(button, name, colour)
+    set_icon(button, name, "text")
     button.setIconSize(QSize(22, 22))
     button.setFixedSize(48, 48)
     button.setToolTip(tip)
