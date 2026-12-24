@@ -61,7 +61,7 @@ def scan(setup: Setup, qtbot: QtBot) -> Iterator[Scan]:
     folder = note_dir(setup.folder, ids["note"])
     folder.mkdir(parents=True, exist_ok=True)
     shutil.copyfile(SCAN, folder / "source.pdf")
-    setup.repo.update_note(ids["note"], source_pdf=f"notes/{ids['note']}/source.pdf")
+    setup.repo.update_note(ids["note"], source_file=f"notes/{ids['note']}/source.pdf")
     _open(setup, ids)
     reader = setup.reader
     qtbot.waitUntil(lambda: reader.pdf_pages.load is Load.READY, timeout=WAIT_MS)

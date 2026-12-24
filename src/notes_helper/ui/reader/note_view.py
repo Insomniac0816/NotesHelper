@@ -564,6 +564,7 @@ class NoteView(QScrollArea):
         self._new_ids: set[int] = set()  # the nodes the last refresh added
         self._image_path: Callable[[str], Path] = Path
         self._text_size, self._show_pages = 16, False
+        self._pages_open = True
         self._font_family: str | None = None  # None: the default font (task 6.11)
         self._tags = TagMode.HOVER
         self._leading = LEADING
@@ -628,9 +629,11 @@ class NoteView(QScrollArea):
         *,
         text_size: int,
         show_pages: bool,
+        pages_open: bool = True,
         image_path: Callable[[str], Path] | None = None,
     ) -> None:
         """Show ``forest``. ``collapsed`` ids that no longer have children are dropped.
+        ``show_pages``: rows have page tags; ``pages_open``: a tag opens its page.
         ``image_path`` turns a stored image path into a file."""
         if image_path is not None:
             self._image_path = image_path
@@ -651,6 +654,7 @@ class NoteView(QScrollArea):
         self._collapsed = prune_collapsed(collapsed, forest) - {self._hoist}  # root stays open
         self._hidden = hidden_ids(self.shown_forest, self._collapsed)
         self._text_size, self._show_pages = text_size, show_pages
+        self._pages_open = pages_open
         self.note_nav.setParent(self)  # out of the page about to be deleted
         old = self.takeWidget()
         if old is not None:
@@ -1110,7 +1114,11 @@ class NoteView(QScrollArea):
     def _redraw_whole(self) -> None:
         """Draw the page again for another branch: from the top, selection cleared."""
         self.set_note(
-            self._forest, self._collapsed, text_size=self._text_size, show_pages=self._show_pages
+            self._forest,
+            self._collapsed,
+            text_size=self._text_size,
+            show_pages=self._show_pages,
+            pages_open=self._pages_open,
         )
         self.ensure_built()
         self.scroll_to_top()
@@ -1464,7 +1472,11 @@ class NoteView(QScrollArea):
         matches, current_match = self._matches, self._current_match
         peek = self._peek
         self.set_note(
-            forest, self._collapsed, text_size=self._text_size, show_pages=self._show_pages
+            forest,
+            self._collapsed,
+            text_size=self._text_size,
+            show_pages=self._show_pages,
+            pages_open=self._pages_open,
         )
         self._matches, self._current_match = matches, current_match
         self._peek = peek & self._collapsed
@@ -2637,6 +2649,9 @@ class NoteView(QScrollArea):
 
     def open_page(self, node_id: int) -> None:
         self.page_requested.emit(node_id)
+
+    def pages_open(self) -> bool:
+        return self._pages_open
 
     def move_focus(self, row: NodeRow, step: int) -> None:
         shown = self.visible_rows()

@@ -5,7 +5,7 @@ should produce.
 
 **The fixtures are not in git.** Lecture material is usually copyrighted and may show names of
 lecturers, universities or courses, and this repository is public. `.gitignore` excludes every
-PDF in this folder and every expected file in `expected/`, because those quote the lecture's
+PDF, PPTX and DOCX in this folder and every expected file in `expected/`, because those quote the lecture's
 text. Each developer keeps their own copies here. Tests that need a PDF skip when it is missing.
 
 What is committed: this README, the format in `expected/SCHEMA.md`, and the worked examples
@@ -66,3 +66,10 @@ your local files, so nothing about them needs to be written down here.
 - `fixture_names()` gives every fixture with an expected file.
 - `load_fixture(name)` returns the PDF path and the parsed expected file.
 - `require_fixture(name)` does the same, but skips the test if the PDF is not on this machine.
+
+## PowerPoint and Word files
+
+Copy a `.pptx` or `.docx` into this folder too: `tests/test_office_import.py` imports each one and
+checks that a note comes out. To check the whole note, write `expected/office/<file name>.json`
+(for example `week3.pptx.json`), with every slide in it, in the shape of the committed samples
+`tests/data/office-slides.json` and `office-handout.json`. They are not listed by the command above.

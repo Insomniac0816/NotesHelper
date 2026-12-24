@@ -92,7 +92,7 @@ SEARCH_DELAY_MS: Final = 200  # after the last key, before the notes are searche
 SEARCH_TEXT: Final = "Search notebooks"
 SEARCH_BOTH_TEXT: Final = "Search notebooks and notes"
 SEARCH_NOTES_TEXT: Final = "Search in notes"
-INTRO_TITLE: Final = "Turn lecture PDFs into clean notes you can edit, search and export."
+INTRO_TITLE: Final = "Turn lecture files into clean notes you can edit, search and export."
 INTRO_TEXT: Final = (
     "Make a notebook for each subject, then add your lectures to it. "
     "Everything stays on this computer."

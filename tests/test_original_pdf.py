@@ -94,7 +94,7 @@ def _kept_pdf(setup: Setup, note_id: int, pages: int = PAGES) -> Path:
         PageSpec(width=300 + n, height=400).text(f"Slide {n}", 40, 60) for n in range(1, pages + 1)
     ]
     path = build_pdf(folder / "source.pdf", specs)
-    setup.repo.update_note(note_id, source_pdf=f"notes/{note_id}/source.pdf")
+    setup.repo.update_note(note_id, source_file=f"notes/{note_id}/source.pdf")
     return path
 
 
@@ -625,7 +625,7 @@ def test_an_unreadable_pdf_disables_the_controls(qtbot: QtBot, setup: Setup) -> 
     folder = note_dir(setup.folder, ids["note"])
     folder.mkdir(parents=True)
     (folder / "source.pdf").write_bytes(b"%PDF- not really")
-    setup.repo.update_note(ids["note"], source_pdf=f"notes/{ids['note']}/source.pdf")
+    setup.repo.update_note(ids["note"], source_file=f"notes/{ids['note']}/source.pdf")
     setup.reader.state.set_pdf_mode(PdfMode.SPLIT)
     _open(setup, ids)
     qtbot.waitUntil(lambda: setup.reader.pdf_pages.load is Load.FAILED, timeout=WAIT_MS)

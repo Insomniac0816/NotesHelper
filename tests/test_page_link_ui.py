@@ -88,7 +88,7 @@ class App:
             self.pdf.parent.mkdir(parents=True, exist_ok=True)
             pages = [PageSpec(300, 400).text(f"Slide {n}", 40, 60) for n in range(1, PAGES + 1)]
             build_pdf(self.pdf, pages)
-            self.repo.update_note(self.note, source_pdf=f"notes/{self.note}/source.pdf")
+            self.repo.update_note(self.note, source_file=f"notes/{self.note}/source.pdf")
         self.open_window()
 
     def add(

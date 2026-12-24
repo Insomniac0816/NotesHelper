@@ -22,7 +22,7 @@ from notes_helper.importer.pipeline import (
     ImportDraft,
     ImportOutcome,
     ImportProgress,
-    read_pdf,
+    read_file,
     save_draft,
 )
 from notes_helper.ui.help.guide_notebook import guide_id
@@ -88,17 +88,15 @@ class Gate:
 
     def read(
         self,
-        pdf_path: Path,
+        path: Path,
         library_dir: Path,
         *,
         progress: ImportProgress | None = None,
         is_cancelled: Callable[[], bool] | None = None,
         keep: Collection[str] = (),
     ) -> ImportDraft:
-        self._wait(pdf_path.name, "read", is_cancelled)
-        return read_pdf(
-            pdf_path, library_dir, progress=progress, is_cancelled=is_cancelled, keep=keep
-        )
+        self._wait(path.name, "read", is_cancelled)
+        return read_file(path, library_dir, progress=progress, is_cancelled=is_cancelled, keep=keep)
 
     def save(
         self,
@@ -110,8 +108,8 @@ class Gate:
         progress: ImportProgress | None = None,
         is_cancelled: Callable[[], bool] | None = None,
     ) -> ImportOutcome:
-        self._wait(draft.pdf_path.name, "save", is_cancelled)
-        if draft.pdf_path.name == self.broken:
+        self._wait(draft.path.name, "save", is_cancelled)
+        if draft.path.name == self.broken:
             raise RuntimeError("disk full")
         return save_draft(
             draft, repo, notebook, library_dir, progress=progress, is_cancelled=is_cancelled

@@ -1,5 +1,6 @@
-"""Open in PDF viewer (task 5.8): a read-only copy of a note's kept PDF in a temporary
-folder, named after the note, for the system's PDF viewer. Annotating or saving there
+"""Open in PDF viewer (task 5.8) and Open original (task 8.5): a read-only copy of a note's
+kept PDF, PowerPoint or Word file in a temporary folder, named after the note, for the program
+the system opens it with. Annotating or saving there
 never changes the library copy. No Qt here: the reader opens the copy.
 
 Old copies are deleted at startup (``remove_old_copies``); one still open in a viewer
@@ -18,7 +19,7 @@ from pathlib import Path
 from typing import Final
 
 COPIES_FOLDER: Final = "notes-helper-pdf-copies"
-DEFAULT_NAME: Final = "Original PDF"
+DEFAULT_NAME: Final = "Original"
 MAX_NAME: Final = 100
 _UNSAFE: Final = re.compile(r'[<>:"/\\|?*\x00-\x1f]+')
 _RESERVED: Final = frozenset(
@@ -61,16 +62,17 @@ def _remove(path: Path) -> bool:
 
 
 def make_copy(source: Path, title: str, folder: Path | None = None) -> Path:
-    """Copy ``source`` to ``folder`` as ``<title>.pdf`` (made safe) and mark it read-only.
-    An older copy of that name is replaced, unless a viewer still has it open: then the
-    copy is ``<title> (2).pdf``, and so on. Raises ``OSError`` if the copy fails."""
+    """Copy ``source`` to ``folder`` as ``<title>.pdf`` (made safe; or its own ending) and
+    mark it read-only. An older copy of that name is replaced, unless a viewer still has it
+    open: then the copy is ``<title> (2).pdf``, and so on. Raises ``OSError`` if the copy fails."""
     folder = copies_folder() if folder is None else folder
     folder.mkdir(parents=True, exist_ok=True)
     name = safe_file_name(title)
-    target = folder / f"{name}.pdf"
+    ending = source.suffix.lower()
+    target = folder / f"{name}{ending}"
     number = 2
     while target.exists() and not _remove(target):
-        target = folder / f"{name} ({number}).pdf"
+        target = folder / f"{name} ({number}){ending}"
         number += 1
     shutil.copyfile(source, target)
     os.chmod(target, _READ_ONLY)

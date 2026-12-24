@@ -29,7 +29,7 @@ import pypdfium2 as pdfium  # noqa: E402
 from PySide6.QtWidgets import QApplication  # noqa: E402
 
 from notes_helper.db import Repository, connect  # noqa: E402
-from notes_helper.importer.pipeline import Stage, import_pdf, library_path  # noqa: E402
+from notes_helper.importer.pipeline import Stage, import_file, library_path  # noqa: E402
 from notes_helper.ui.reader.note_view import NoteView  # noqa: E402
 
 PAGES = 200
@@ -97,7 +97,7 @@ def main() -> None:
         library.mkdir()
         repo = Repository(connect(library / "library.sqlite3"))
         outcome = timed(
-            "import, total", rows, lambda: import_pdf(pdf, repo, "Big", library, progress=progress)
+            "import, total", rows, lambda: import_file(pdf, repo, "Big", library, progress=progress)
         )
         if last:
             stages[last[0][0]] = time.perf_counter() - last[0][1]

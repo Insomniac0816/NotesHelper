@@ -89,8 +89,8 @@ def duplicate_notebook(repo: Repository, notebook_id: int, library_dir: Path) ->
                 new = repo.create_note(copy.id, note.title)
                 prefixes = (f"{NOTES_DIR}/{note.id}/", f"{NOTES_DIR}/{new.id}/")
                 folders.append(prefixes)
-                if note.source_pdf is not None:
-                    repo.update_note(new.id, source_pdf=_moved(note.source_pdf, prefixes))
+                if note.source_file is not None:
+                    repo.update_note(new.id, source_file=_moved(note.source_file, prefixes))
                 for top in repo.load_tree(note.id):
                     _copy_subtree(repo, new.id, None, top, prefixes, rows)
                 repo.add_version(new.id)  # a fresh history: the copy as it starts (6.1)

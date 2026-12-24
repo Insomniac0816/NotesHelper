@@ -1,6 +1,6 @@
 """Run the steps of a PDF import off the UI thread and report them with signals.
 
-Reading the PDF (``read_pdf``) and saving the reviewed draft (``save_draft``) are each one
+Reading the PDF (``read_file``) and saving the reviewed draft (``save_draft``) are each one
 ``Task``; with no review, ``import_task`` does both in one. ``WorkerRunner`` runs one task
 at a time on its own thread. Backups (task 5.4) run on it too, with their own errors
 (``Errors``).
@@ -23,11 +23,11 @@ from notes_helper.importer.pipeline import (
     ImportOutcome,
     ImportProgress,
     PdfImportError,
-    read_pdf,
+    read_file,
     save_draft,
 )
 
-UNEXPECTED_MESSAGE = "Something went wrong while importing this PDF: {error}"
+UNEXPECTED_MESSAGE = "Something went wrong while importing this file: {error}"
 
 
 @dataclass(frozen=True)
@@ -66,7 +66,7 @@ class PendingImport:
 class ReadFunction(Protocol):
     def __call__(
         self,
-        pdf_path: Path,
+        path: Path,
         library_dir: Path,
         *,
         progress: ImportProgress | None = None,
@@ -89,19 +89,17 @@ class SaveFunction(Protocol):
 
 
 def read_task(
-    pdf_path: Path,
+    path: Path,
     library_dir: Path,
-    read_fn: ReadFunction = read_pdf,
+    read_fn: ReadFunction = read_file,
     keep: Collection[str] = (),
 ) -> Task:
-    """Read ``pdf_path`` into an ``ImportDraft``. ``keep``: the removal reasons whose
-    items stay in the note (see ``read_pdf``)."""
+    """Read ``path`` into an ``ImportDraft``. ``keep``: the removal reasons whose
+    items stay in the note (see ``read_file``)."""
     kept = frozenset(keep)
 
     def run(progress: ImportProgress, is_cancelled: Callable[[], bool]) -> object:
-        draft = read_fn(
-            pdf_path, library_dir, progress=progress, is_cancelled=is_cancelled, keep=kept
-        )
+        draft = read_fn(path, library_dir, progress=progress, is_cancelled=is_cancelled, keep=kept)
         if is_cancelled():  # cancelled just as reading ended: keep nothing
             draft.discard()
             raise ImportCancelledError()
@@ -137,17 +135,17 @@ def save_task(
 
 
 def import_task(
-    pdf_path: Path,
+    path: Path,
     notebook: int | str,
     db_path: Path,
     library_dir: Path,
-    read_fn: ReadFunction = read_pdf,
+    read_fn: ReadFunction = read_file,
     save_fn: SaveFunction = save_draft,
     keep: Collection[str] = (),
 ) -> Task:
-    """Read ``pdf_path`` and save it into ``notebook`` with no review between. Whether it
+    """Read ``path`` and save it into ``notebook`` with no review between. Whether it
     is saved or not, no draft is left behind."""
-    read = read_task(pdf_path, library_dir, read_fn, keep)
+    read = read_task(path, library_dir, read_fn, keep)
 
     def run(progress: ImportProgress, is_cancelled: Callable[[], bool]) -> object:
         draft = read(progress, is_cancelled)

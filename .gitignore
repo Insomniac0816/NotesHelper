@@ -26,6 +26,9 @@ htmlcov/
 # Only the format docs and the _example*.json files are committed. See fixtures/README.md.
 fixtures/**/*.pdf
 fixtures/**/*.PDF
+fixtures/**/*.[pP][pP][tT][xX]
+fixtures/**/*.[dD][oO][cC][xX]
+fixtures/expected/office/
 fixtures/expected/*.json
 !fixtures/expected/_example*.json
 # Golden Markdown exports of the fixtures (task 5.1) hold the same course text.

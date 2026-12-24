@@ -27,8 +27,8 @@ from notes_helper.importer.ocr import OcrText
 from notes_helper.importer.pipeline import (
     ImportCancelledError,
     PdfImportError,
-    import_pdf,
-    read_pdf,
+    import_file,
+    read_file,
 )
 from notes_helper.importer.scan import crop_text, read_scanned_pages
 from pdf_builder import PageSpec, build_pdf
@@ -125,7 +125,7 @@ def test_a_scan_is_read_with_no_network(monkeypatch: pytest.MonkeyPatch, tmp_pat
     monkeypatch.setattr(socket, "socket", refuse)
     monkeypatch.setattr(socket, "getaddrinfo", refuse)
     monkeypatch.setattr(ocr, "_engine", None)  # load the models here, not in a test before
-    assert read_pdf(SCAN, tmp_path / "library").pages == 4
+    assert read_file(SCAN, tmp_path / "library").pages == 4
 
 
 @pytest.mark.skipif(sys.platform != "win32", reason="Windows only")
@@ -283,7 +283,7 @@ def test_a_footer_misread_on_one_page_gets_the_usual_text(tmp_path: Path) -> Non
 
 def test_a_scan_imports_with_progress(tmp_path: Path, repo: Repository) -> None:
     seen: list[tuple[str, int, int]] = []
-    outcome = import_pdf(
+    outcome = import_file(
         SCAN, repo, "Geography", tmp_path / "library", progress=lambda *step: seen.append(step)
     )
     assert [step[1:] for step in seen if step[0] == "recognising"] == [(n, 4) for n in range(5)]
@@ -304,13 +304,13 @@ def test_cancel_while_reading_pictures_keeps_nothing(tmp_path: Path, repo: Repos
         cancelled = cancelled or (stage == "recognising" and done == 1)
 
     with pytest.raises(ImportCancelledError):
-        read_pdf(SCAN, library, progress=progress, is_cancelled=lambda: cancelled)
+        read_file(SCAN, library, progress=progress, is_cancelled=lambda: cancelled)
     assert files_in(library) == [] and repo.list_notebooks() == []
 
 
 def test_a_scan_with_no_text_says_so(tmp_path: Path, repo: Repository) -> None:
     with pytest.raises(PdfImportError, match=re.escape(SCANNED_MESSAGE)):
-        import_pdf(scanned_pdf(tmp_path), repo, "Book", tmp_path / "library")
+        import_file(scanned_pdf(tmp_path), repo, "Book", tmp_path / "library")
 
 
 # Text from picture

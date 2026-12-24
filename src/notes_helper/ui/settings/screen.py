@@ -219,25 +219,26 @@ RESET_MESSAGE: Final = (
     "cleared. Your notebooks, notes and wallpaper gallery stay."
 )
 DATA_FOLDER_TEXT: Final = (
-    "The files here are the app's own copies of your PDFs and pictures. Changing or "
-    "deleting them can break notes; your original PDFs are never touched. The folder "
+    "The files here are the app's own copies of your lectures and pictures. Changing or "
+    "deleting them can break notes; your original files are never touched. The folder "
     "can't be moved: a database in a cloud-synced folder can be corrupted."
 )
 WATERMARK_TEXT: Final = "Marks and credit lines repeated on every page."
 HEADERS_TEXT: Final = "Lines repeated at the top or bottom of each page."
 PAGE_NUMBERS_TEXT: Final = "The number printed on each page."
 CONTENTS_TEXT: Final = "Contents, Outline or Agenda pages."
+SPEAKER_NOTES_TEXT: Final = "The notes written under PowerPoint slides."
 REVIEW_TEXT: Final = "Check each import, and restore what was left out, before it becomes a note."
 CLEANUP_NOTE: Final = (
     "The new note says how many items were left out. Crop anything you miss from its original "
-    "PDF, or turn on Review before saving to restore items yourself. A type that is off stays "
-    "in the note."
+    "PDF, copy it from an original PowerPoint or Word file, or turn on Review before saving to "
+    "restore items yourself. A type that is off stays in the note."
 )
 NO_FOLDER_TEXT: Final = "None chosen"
 FOLDER_MISSING_TEXT: Final = "Folder missing — using the last folder used"
 CHOOSE_EXPORT_TITLE: Final = "Choose the export folder"
 BACKUP_NOW_TEXT: Final = (
-    "Save everything in one zip: notebooks, notes, pictures, kept PDFs, covers, wallpapers "
+    "Save everything in one zip: notebooks, notes, pictures, kept originals, covers, wallpapers "
     "and settings."
 )
 RESTORE_TEXT: Final = "Replace everything in this library with a backup. The app restarts."
@@ -1730,7 +1731,7 @@ class SettingsScreen(QWidget):
             page,
             "tag",
             "Page tags",
-            "The page number of the PDF beside each line.",
+            "The page or slide number beside each line.",
             self._segmented(
                 store.PAGE_TAGS,
                 [
@@ -1979,6 +1980,7 @@ class SettingsScreen(QWidget):
             (store.REMOVE_HEADERS, "header", "Remove headers and footers", HEADERS_TEXT),
             (store.REMOVE_PAGE_NUMBERS, "hash", "Remove page numbers", PAGE_NUMBERS_TEXT),
             (store.REMOVE_CONTENTS, "list", "Remove the table of contents", CONTENTS_TEXT),
+            (store.REMOVE_SPEAKER_NOTES, "edit", "Remove speaker notes", SPEAKER_NOTES_TEXT),
         ):
             self._row(cleanup, icon_name, title, description, self._toggle(setting, title))
         note = QLabel(CLEANUP_NOTE)

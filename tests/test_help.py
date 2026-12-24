@@ -347,7 +347,7 @@ def test_an_empty_notebook_offers_a_drop_zone_and_new_note(qtbot: QtBot, app: Ap
     reader = app.reader
     assert reader.is_empty()
     assert reader.drop_zone.isVisible() and reader.empty_new_button.isVisible()
-    assert "Drop a lecture PDF here or" in reader.drop_zone.label.text()
+    assert "Drop a lecture file here or" in reader.drop_zone.label.text()
     assert reader.empty_import_button.text() == "choose a file"
 
     assert not _drop(reader.drop_zone, app.folder / "notes.txt")  # only a PDF

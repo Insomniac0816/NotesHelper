@@ -567,6 +567,12 @@ CREATE TABLE card_reviews (
 CREATE INDEX card_reviews_card ON card_reviews(card_id);
 """
 
+# PPTX and DOCX import (task 8.5): the kept original is no longer always a PDF. Its ending says
+# which type it is.
+_M0018_SOURCE_FILE: Final = """
+ALTER TABLE notes RENAME COLUMN source_pdf TO source_file;
+"""
+
 MIGRATIONS: Final[tuple[str, ...]] = (
     _M0001_INITIAL,
     _M0002_IMAGE_PATH,
@@ -585,6 +591,7 @@ MIGRATIONS: Final[tuple[str, ...]] = (
     _M0015_GRAPHS,
     _M0016_BOARDS,
     _M0017_FLASHCARDS,
+    _M0018_SOURCE_FILE,
 )
 
 

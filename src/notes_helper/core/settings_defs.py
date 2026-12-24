@@ -330,6 +330,8 @@ REMOVE_WATERMARKS: Final = Setting("import/remove_watermarks", True, _bool)
 REMOVE_HEADERS: Final = Setting("import/remove_headers_footers", True, _bool)
 REMOVE_PAGE_NUMBERS: Final = Setting("import/remove_page_numbers", True, _bool)
 REMOVE_CONTENTS: Final = Setting("import/remove_contents", True, _bool)
+# The notes under PowerPoint slides (task 8.5).
+REMOVE_SPEAKER_NOTES: Final = Setting("import/remove_speaker_notes", True, _bool)
 # Off: an import is saved at once, and the new note says how many items were left out.
 REVIEW_IMPORTS: Final = Setting("import/review_before_saving", False, _bool)
 # Flashcards (task 8.8): a drilled card that is not due gets a new date too
@@ -469,6 +471,7 @@ CLEANUP: Final[tuple[tuple[Setting[bool], tuple[str, ...]], ...]] = (
     (REMOVE_HEADERS, ("header", "footer")),
     (REMOVE_PAGE_NUMBERS, ("page_number",)),
     (REMOVE_CONTENTS, ("table_of_contents",)),
+    (REMOVE_SPEAKER_NOTES, ("speaker_notes",)),
 )
 
 ALL_SETTINGS: Final[tuple[Setting[Any], ...]] = (
@@ -504,6 +507,7 @@ ALL_SETTINGS: Final[tuple[Setting[Any], ...]] = (
     REMOVE_HEADERS,
     REMOVE_PAGE_NUMBERS,
     REMOVE_CONTENTS,
+    REMOVE_SPEAKER_NOTES,
     REVIEW_IMPORTS,
     HISTORY_DAYS,
     HISTORY_MOST,

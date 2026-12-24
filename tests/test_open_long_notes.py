@@ -43,7 +43,7 @@ def _note(repo: Repository, notebook_id: int, title: str, lines: int) -> tuple[i
     """A note of a chapter, a block and ``lines`` lines, with a PDF. Returns its id and
     its node ids."""
     note = repo.create_note(notebook_id, title)
-    repo.update_note(note.id, source_pdf=f"notes/{note.id}/source.pdf")
+    repo.update_note(note.id, source_file=f"notes/{note.id}/source.pdf")
     top = repo.add_node(note.id, NodeType.CHAPTER, title, source_page=1)
     block = repo.add_node(note.id, NodeType.BLOCK, "Limits", parent_id=top.id, source_page=1)
     ids = {top.id, block.id}

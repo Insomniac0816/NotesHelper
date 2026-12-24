@@ -5,7 +5,7 @@ The header (task 8.27, ``ReaderHeader``, ``docs/design/Reader — Header.svg``) 
 notebook's name, the open note's reading time, the search bar, Study, Focus mode, the view
 buttons, ⋮ and Edit (task 4.1). ⋮ lists Collapse all, Expand all and Version history, and
 what a narrow window has no room for. "+" at the top of the sidebar adds a note (a menu: New
-note, task 4.6, or Import PDF…). The side rail goes back to the notebooks. Double-click the
+note, task 4.6, or Import file…). The side rail goes back to the notebooks. Double-click the
 name (or press Enter or F2 on it) to rename the notebook in place; not while a note is being
 edited.
 
@@ -29,7 +29,7 @@ opens here with the bar filled in and the focus on the row (``open_at_row``).
 A notebook opens on the note it was last left on, at the place that note was left, or on
 its first note at its first chapter the first time ("The first chapter" in Settings always
 opens the first note). A notebook with no notes shows a PDF drop zone instead (task 5.3):
-"Drop a lecture PDF here or choose a file" imports the PDFs (one or more, task 7.11) into the
+"Drop a lecture file here or choose a file" imports them (one or more, task 7.11) into the
 notebook at once (``pdf_import_requested``), and a New note button beside it starts a blank note.
 
 New note (task 4.6) makes an "Untitled note" with no PDF at once, after the notebook's
@@ -206,6 +206,7 @@ from notes_helper.core.search import (
     step,
 )
 from notes_helper.core.sections import limit_depth, section_at, sections
+from notes_helper.core.source_file import DIALOG_FILTER, is_pdf
 from notes_helper.core.study import BlankKey, StudySession
 from notes_helper.core.study import count_text as study_count_text
 from notes_helper.core.study import short_count_text as short_study_count_text
@@ -295,7 +296,7 @@ from notes_helper.ui.text_formats import load_maths_fonts, math_font_file
 from notes_helper.ui.themed import search_field_icons, set_icon, theme_signal
 
 NEW_NOTE_TEXT: Final = "New note"
-IMPORT_PDF_TEXT: Final = "Import PDF…"
+IMPORT_TEXT: Final = "Import file…"
 COPY_GUIDE_ERROR: Final = "The notebook could not be copied"
 EDIT_TEXT: Final = "Edit this note"
 STOP_EDIT_TEXT: Final = "Done"
@@ -358,6 +359,12 @@ PDF_UNREADABLE_MESSAGE: Final = (
     "The original PDF can't be read, so its pages can't be shown. The note itself is safe."
 )
 COPY_FAILED_MESSAGE: Final = "The PDF could not be copied for the PDF viewer."
+OPEN_ORIGINAL_TEXT: Final = "Open original"
+ORIGINAL_MISSING_MESSAGE: Final = (
+    "The original file is missing from the data folder. The note itself is safe."
+)
+ORIGINAL_COPY_FAILED_MESSAGE: Final = "The original file could not be copied to open it."
+NO_PROGRAM_MESSAGE: Final = "No program on this computer opens {ending} files."
 MIN_NOTE_WIDTH: Final = 360
 # The gap between the sidebar and the note, and between the note and the PDF pane in Split.
 PANE_GAP: Final = 16
@@ -425,8 +432,11 @@ def recovered_text(changes: EditSummary, renamed: bool) -> str:
     )
 
 
-def delete_note_message(title: str, *, has_pdf: bool = True) -> str:
-    what = f"“{title}” and its copy of the PDF" if has_pdf else f"“{title}”"
+def delete_note_message(title: str, source_file: str | None) -> str:
+    """``source_file``: the note's kept original, or None."""
+    what = f"“{title}”"
+    if source_file is not None:
+        what += f" and its copy of the {'PDF' if is_pdf(source_file) else 'original file'}"
     return f"{what} will be deleted. This cannot be undone."
 
 
@@ -612,7 +622,6 @@ class NotebookTitle(ElidedTitle):
 
 
 PICTURE_FILTER: Final = "Images (*.png *.jpg *.jpeg *.gif *.bmp *.webp);;All files (*)"
-PDF_FILTER: Final = "PDF files (*.pdf)"
 # Settings that change how the page is laid out (task 7.18): the note opens again on
 # leaving Settings after one changed, so it comes back at its saved place. Others (the
 # theme, Select whole blocks) apply in place.
@@ -795,6 +804,7 @@ class ReaderScreen(QWidget):
         self.expand_all_action = self._menu_action("expand_all", self.expand_all)
         self.drill_note_action = self._menu_action("cards", self.drill_note)
         self.drill_notebook_action = self._menu_action("cards", self.drill_notebook)
+        self.open_original_action = self._menu_action("open_external", self.open_original)
         self.history_action = self._menu_action("history", self._toggle_history)
         self.history_action.setCheckable(True)
         self.edit_button = EditButton()
@@ -831,7 +841,7 @@ class ReaderScreen(QWidget):
         self.add_menu = QMenu(self.add_button)
         self.add_menu.setObjectName("addMenu")
         self.new_note_action = self.add_menu.addAction(NEW_NOTE_TEXT, self.new_note)
-        self.import_action = self.add_menu.addAction(IMPORT_PDF_TEXT, self._on_add)
+        self.import_action = self.add_menu.addAction(IMPORT_TEXT, self._on_add)
         self.add_menu.aboutToHide.connect(self._later(self._after_add_menu))
         self.add_button.setMenu(self.add_menu)
         animate_icons(  # task 7.8: the icons play on hover
@@ -1116,7 +1126,7 @@ class ReaderScreen(QWidget):
         self.empty_import_button = self.drop_zone.choose_button
         self.empty_new_button = QPushButton(NEW_NOTE_TEXT)
         self.empty_new_button.setProperty("role", "primary")
-        self.empty_new_button.setToolTip("Write a note from scratch, with no PDF")
+        self.empty_new_button.setToolTip("Write a note from scratch, with no file")
         self.empty_new_button.clicked.connect(self.new_note)
         or_label = QLabel("or")
         or_label.setProperty("role", "muted")
@@ -1134,14 +1144,14 @@ class ReaderScreen(QWidget):
 
     @Slot()
     def choose_pdf(self) -> None:
-        """The drop zone's "choose a file": pick one or more PDFs (task 7.11), and import
+        """The drop zone's "choose a file": pick one or more files (task 7.11), and import
         them into this notebook."""
         paths = self._ask_pdfs()
         if paths:
             self._import_pdf(paths)
 
     def _ask_pdfs(self) -> list[Path]:
-        names, _ = QFileDialog.getOpenFileNames(self, "Choose PDFs", "", PDF_FILTER)
+        names, _ = QFileDialog.getOpenFileNames(self, "Choose files", "", DIALOG_FILTER)
         return [Path(name) for name in names]
 
     def _import_pdf(self, paths: list[Path]) -> None:
@@ -1240,7 +1250,9 @@ class ReaderScreen(QWidget):
         after a review, which showed them) and that the text of ``read`` of its ``pages``
         was read from pictures. It goes when dismissed, or when another note opens."""
         if self._note is not None:
-            self.left_out_banner.show_import(left_out, read, pages)
+            self.left_out_banner.show_import(
+                left_out, read, pages, crop=self.pdf_path() is not None
+            )
 
     def set_practice_banner(self, shown: bool) -> None:
         """Show the practice-notebook banner (in Getting started), or hide it. The notice
@@ -1504,7 +1516,8 @@ class ReaderScreen(QWidget):
             self._forest,
             self._state.collapsed(note.id) if remember else set(),
             text_size=self._prefs.get(store.TEXT_SIZE),
-            show_pages=note.source_pdf is not None,
+            show_pages=note.source_file is not None,
+            pages_open=self.pdf_path() is not None,
             image_path=lambda stored: library_path(self._library_dir, stored),
         )
         self._pages_stack.setCurrentWidget(self.note_view)
@@ -1814,10 +1827,12 @@ class ReaderScreen(QWidget):
         row = self.note_view.row(node_id)
         if note is None or row is None or row.page is None or popup_open(self):
             return None
+        if self.can_open_original():  # its slides have no pictures
+            return None
         if self.pdf_pane_shown():  # the pane shows it, beside the note
             self.pdf_pane.show_page(row.page)
             return None
-        pdf = library_path(self._library_dir, note.source_pdf) if note.source_pdf else None
+        pdf = self.pdf_path()
         if self._pages is None:
             self._pages = PageImages(pdf)
         image = self._pages.image(row.page)
@@ -1873,7 +1888,7 @@ class ReaderScreen(QWidget):
             note = next((n for n in self._notes if n.id == note_id), None)
         if note is None or self._notebook_id is None or popup_open(self):
             return None
-        message = delete_note_message(note.title, has_pdf=note.source_pdf is not None)
+        message = delete_note_message(note.title, note.source_file)
         popup = ConfirmPopup("Delete note?", message, "Delete note")
         popup.accepted.connect(lambda: self._delete_chosen(note))
         show_popup(self, popup)
@@ -3108,6 +3123,9 @@ class ReaderScreen(QWidget):
                 )
                 if count
             ],
+            [(self.open_original_action, OPEN_ORIGINAL_TEXT, None)]
+            if self.can_open_original()
+            else [],
             [(self.history_action, HISTORY_TIP, None)],
         )
         # Version history is ticked while its panel is open.
@@ -3452,7 +3470,8 @@ class ReaderScreen(QWidget):
             self._forest,
             set(),
             text_size=self._prefs.get(store.TEXT_SIZE),
-            show_pages=note.source_pdf is not None,
+            show_pages=note.source_file is not None,
+            pages_open=self.pdf_path() is not None,
             image_path=lambda stored: library_path(self._library_dir, stored),
         )
         self.reading_pill.set_stats(reading_stats(self._forest))
@@ -3492,12 +3511,23 @@ class ReaderScreen(QWidget):
     def pdf_pages(self) -> PdfPages:
         return self._pdf_pages
 
-    def pdf_path(self) -> Path | None:
-        """The open note's kept PDF, or None (no note, or a blank note)."""
+    def original_path(self) -> Path | None:
+        """The open note's kept original (a PDF, PowerPoint or Word file), or None (no note,
+        or a blank note)."""
         note = self._note
-        if note is None or not note.source_pdf:
+        if note is None or not note.source_file:
             return None
-        return library_path(self._library_dir, note.source_pdf)
+        return library_path(self._library_dir, note.source_file)
+
+    def pdf_path(self) -> Path | None:
+        """The original if it is a PDF, else None: everything about pages (the pane, the view
+        buttons, the crop tool, page links and previews) is only for a note that has one."""
+        path = self.original_path()
+        return path if path is not None and is_pdf(path) else None
+
+    def can_open_original(self) -> bool:
+        """The note is from a PowerPoint or Word file, which only its own program shows."""
+        return self.original_path() is not None and self.pdf_path() is None
 
     def pdf_problem(self) -> str | None:
         """Why the open note's PDF cannot be shown, or None if it can (or it has none)."""
@@ -4066,6 +4096,27 @@ class ReaderScreen(QWidget):
             return None
         self.url_opener(QUrl.fromLocalFile(str(copy)))
         return copy
+
+    @Slot()
+    def open_original(self) -> Path | None:
+        """Copy the kept PowerPoint or Word file, read-only, to a temporary folder and open the
+        copy in the program the system has for it. The library copy is never touched."""
+        note, path = self._note, self.original_path()
+        if note is None or path is None:
+            return None
+        problem, copy = ORIGINAL_MISSING_MESSAGE, None
+        if path.is_file():
+            try:
+                copy = make_copy(path, note.title)
+            except OSError:
+                problem = ORIGINAL_COPY_FAILED_MESSAGE
+        if copy is not None:
+            if self.url_opener(QUrl.fromLocalFile(str(copy))) is not False:
+                return copy
+            problem = NO_PROGRAM_MESSAGE.format(ending=copy.suffix)
+        corner = self.more_button.mapToGlobal(QPoint(0, self.more_button.height()))
+        QToolTip.showText(corner, problem, self.more_button)
+        return None
 
     # Keys
 

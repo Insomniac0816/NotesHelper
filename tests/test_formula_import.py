@@ -14,7 +14,7 @@ from notes_helper.importer.build import DraftNode, build_tree
 from notes_helper.importer.clean import clean
 from notes_helper.importer.extract import extract
 from notes_helper.importer.items import Line
-from notes_helper.importer.pipeline import import_pdf
+from notes_helper.importer.pipeline import import_file
 from pdf_builder import PageSpec, build_pdf
 
 STIX: Final = (
@@ -79,7 +79,7 @@ def test_joined_lines_shift_their_marks(tmp_path: Path) -> None:
 def test_the_saved_node_has_the_formula_mark(tmp_path: Path) -> None:
     pdf = build_pdf(tmp_path / "maths.pdf", [_page()])
     repo = Repository(connect())
-    outcome = import_pdf(pdf, repo, "Maths", tmp_path / "library")
+    outcome = import_file(pdf, repo, "Maths", tmp_path / "library")
     saved = [item.node for top in repo.load_tree(outcome.note.id) for item in top.walk()]
     area = next(n for n in saved if n.content.startswith("The area"))
     start = area.content.index("x+y=2")

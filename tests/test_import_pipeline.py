@@ -42,7 +42,7 @@ from notes_helper.importer.pipeline import (
     ImportCancelledError,
     PdfImportError,
     Stage,
-    import_pdf,
+    import_file,
     library_path,
 )
 from pdf_builder import PageSpec, build_pdf, encrypted_pdf
@@ -73,7 +73,7 @@ def pdf(tmp_path: Path) -> Path:
 def test_import_saves_the_tree_under_a_new_notebook(
     pdf: Path, repo: Repository, library: Path
 ) -> None:
-    outcome = import_pdf(pdf, repo, "Computer organisation", library)
+    outcome = import_file(pdf, repo, "Computer organisation", library)
 
     (notebook,) = repo.list_notebooks()
     assert notebook.name == outcome.notebook_name == "Computer organisation"
@@ -106,7 +106,7 @@ def test_import_saves_the_tree_under_a_new_notebook(
 
 def test_the_imported_version_is_never_pruned(pdf: Path, repo: Repository, library: Path) -> None:
     """Task 8.29: with the smallest cap Settings offers, and years later."""
-    note = import_pdf(pdf, repo, "Computer organisation", library).note
+    note = import_file(pdf, repo, "Computer organisation", library).note
     repo.retention = Retention(recent_days=min(RECENT_DAY_CHOICES), most=min(MOST_CHOICES))
     later = datetime.now(UTC) + timedelta(days=800)
     for hour in range(25):
@@ -119,10 +119,10 @@ def test_the_imported_version_is_never_pruned(pdf: Path, repo: Repository, libra
 def test_import_keeps_the_pdf_and_images_in_the_note_folder(
     pdf: Path, repo: Repository, library: Path
 ) -> None:
-    note = import_pdf(pdf, repo, "Notebook", library).note
+    note = import_file(pdf, repo, "Notebook", library).note
 
-    assert note.source_pdf == f"notes/{note.id}/source.pdf"
-    assert library_path(library, note.source_pdf).read_bytes() == pdf.read_bytes()
+    assert note.source_file == f"notes/{note.id}/source.pdf"
+    assert library_path(library, note.source_file).read_bytes() == pdf.read_bytes()
     images = [t.node for t in repo.load_tree(note.id)[0].walk() if t.node.type == NodeType.IMAGE]
     assert len(images) == 1
     stored = images[0].image_path
@@ -134,18 +134,18 @@ def test_import_keeps_the_pdf_and_images_in_the_note_folder(
 
 def test_import_into_an_existing_notebook(pdf: Path, repo: Repository, library: Path) -> None:
     book = repo.create_notebook("Existing")
-    first = import_pdf(pdf, repo, book.id, library).note
-    second = import_pdf(pdf, repo, book.id, library).note
+    first = import_file(pdf, repo, book.id, library).note
+    second = import_file(pdf, repo, book.id, library).note
 
     assert [n.id for n in repo.list_notes(book.id)] == [first.id, second.id]
     assert len(repo.list_notebooks()) == 1
     # Each note has its own folder; images are not shared between notes.
-    assert first.source_pdf != second.source_pdf
+    assert first.source_file != second.source_file
 
 
 def test_import_into_a_notebook_that_is_gone(pdf: Path, repo: Repository, library: Path) -> None:
     with pytest.raises(PdfImportError, match="no longer exists"):
-        import_pdf(pdf, repo, 42, library)
+        import_file(pdf, repo, 42, library)
     assert is_empty(repo)
     assert files_in(library) == []
 
@@ -154,7 +154,7 @@ def test_progress_runs_through_every_stage_in_order(
     pdf: Path, repo: Repository, library: Path
 ) -> None:
     seen: list[tuple[Stage, int, int]] = []
-    import_pdf(pdf, repo, "N", library, progress=lambda *args: seen.append(args))
+    import_file(pdf, repo, "N", library, progress=lambda *args: seen.append(args))
 
     stages = [stage for stage, _, _ in seen]
     assert stages == sorted(stages, key=["reading", "cleaning", "building", "saving"].index)
@@ -195,7 +195,7 @@ def test_cancel_at_any_stage_leaves_nothing_behind(
     flag, progress = _cancel_at(stage, done)
 
     with pytest.raises(ImportCancelledError):
-        import_pdf(pdf, repo, "New", library, progress=progress, is_cancelled=lambda: flag[0])
+        import_file(pdf, repo, "New", library, progress=progress, is_cancelled=lambda: flag[0])
 
     assert is_empty(repo)
     assert files_in(library) == []
@@ -205,12 +205,12 @@ def test_cancel_keeps_an_existing_notebook_and_its_notes(
     pdf: Path, repo: Repository, library: Path
 ) -> None:
     book = repo.create_notebook("Existing")
-    kept = import_pdf(pdf, repo, book.id, library).note
+    kept = import_file(pdf, repo, book.id, library).note
     before = files_in(library)
     flag, progress = _cancel_at("saving", 0)
 
     with pytest.raises(ImportCancelledError):
-        import_pdf(pdf, repo, book.id, library, progress=progress, is_cancelled=lambda: flag[0])
+        import_file(pdf, repo, book.id, library, progress=progress, is_cancelled=lambda: flag[0])
 
     assert repo.list_notebooks() == [book]
     assert repo.list_notes(book.id) == [kept]
@@ -219,7 +219,7 @@ def test_cancel_keeps_an_existing_notebook_and_its_notes(
 
 def test_cancel_before_starting(pdf: Path, repo: Repository, library: Path) -> None:
     with pytest.raises(ImportCancelledError):
-        import_pdf(pdf, repo, "New", library, is_cancelled=lambda: True)
+        import_file(pdf, repo, "New", library, is_cancelled=lambda: True)
     assert is_empty(repo)
     assert files_in(library) == []
 
@@ -233,7 +233,7 @@ def test_a_failure_while_copying_the_pdf_rolls_everything_back(
 
     monkeypatch.setattr(shutil, "copyfile", fail)
     with pytest.raises(OSError, match="disk full"):
-        import_pdf(pdf, repo, "New", library)
+        import_file(pdf, repo, "New", library)
     assert is_empty(repo)
     assert files_in(library) == [library / NOTES_DIR]
 
@@ -245,7 +245,7 @@ def test_a_left_over_folder_for_a_reused_note_id_is_replaced(
     stale.mkdir(parents=True)
     (stale / "old.png").write_bytes(b"old")
 
-    note = import_pdf(pdf, repo, "New", library).note
+    note = import_file(pdf, repo, "New", library).note
 
     assert note.id == 1
     assert not (stale / "old.png").exists()
@@ -279,7 +279,7 @@ def test_pdfs_that_cannot_be_imported_get_a_friendly_message(
     folder = tmp_path / "in"
     folder.mkdir()
     with pytest.raises(PdfImportError) as error:
-        import_pdf(make(folder), repo, "New", library)
+        import_file(make(folder), repo, "New", library)
     assert str(error.value) == message
     assert is_empty(repo)
     assert files_in(library) == []
@@ -296,7 +296,7 @@ def test_a_file_database_is_rolled_back_too(pdf: Path, tmp_path: Path, library: 
     flag, progress = _cancel_at("saving", LECTURE_NODES)
     try:
         with pytest.raises(ImportCancelledError):
-            import_pdf(
+            import_file(
                 pdf,
                 Repository(conn),
                 "New",
@@ -330,7 +330,7 @@ def test_fixture_imports_with_every_node_and_image(
     expected = sum(1 for top in drafts.nodes for _ in top.walk())
 
     # Pages that are only a picture stay pictures here: reading them is tested on its own.
-    outcome = import_pdf(fixture, repo, "Fixtures", library, reader=lambda picture, check=None: [])
+    outcome = import_file(fixture, repo, "Fixtures", library, reader=lambda picture, check=None: [])
 
     nodes = [t.node for top in repo.load_tree(outcome.note.id) for t in top.walk()]
     assert len(nodes) == outcome.nodes == expected
@@ -363,7 +363,7 @@ def _logo_pdf(folder: Path) -> Path:
 def test_reading_saves_nothing_until_the_draft_is_saved(
     pdf: Path, repo: Repository, library: Path
 ) -> None:
-    draft = pipeline.read_pdf(pdf, library)
+    draft = pipeline.read_file(pdf, library)
 
     assert is_empty(repo)
     assert draft.title == LECTURE_TITLE and draft.pages == LECTURE_PAGES
@@ -381,7 +381,7 @@ def test_reading_saves_nothing_until_the_draft_is_saved(
 
 
 def test_a_discarded_draft_leaves_nothing(pdf: Path, repo: Repository, library: Path) -> None:
-    draft = pipeline.read_pdf(pdf, library)
+    draft = pipeline.read_file(pdf, library)
     draft.discard()
     draft.discard()  # twice is fine
 
@@ -392,7 +392,7 @@ def test_a_discarded_draft_leaves_nothing(pdf: Path, repo: Repository, library: 
 def test_a_restored_item_is_saved_where_it_was_on_the_page(
     pdf: Path, repo: Repository, library: Path
 ) -> None:
-    draft = pipeline.read_pdf(pdf, library)
+    draft = pipeline.read_file(pdf, library)
     number = next(r for r in draft.review.left_out if r.page == 3)  # the "3" in the corner
     draft.review.restore(number)
 
@@ -410,7 +410,7 @@ def test_a_restored_item_is_saved_where_it_was_on_the_page(
 def test_only_pictures_the_note_uses_are_copied(
     tmp_path: Path, repo: Repository, library: Path
 ) -> None:
-    draft = pipeline.read_pdf(_logo_pdf(tmp_path / "in"), library)
+    draft = pipeline.read_file(_logo_pdf(tmp_path / "in"), library)
     logos = [r for r in draft.review.left_out if r.reason == "repeated_image"]
     assert len(logos) == 4
 
@@ -438,7 +438,7 @@ def test_only_pictures_the_note_uses_are_copied(
 def test_a_cancelled_save_keeps_the_draft_so_it_can_be_saved_again(
     pdf: Path, repo: Repository, library: Path
 ) -> None:
-    draft = pipeline.read_pdf(pdf, library)
+    draft = pipeline.read_file(pdf, library)
     staged = files_in(draft.staging)
 
     with pytest.raises(ImportCancelledError):
@@ -461,7 +461,7 @@ def test_a_save_into_a_deleted_notebook_fails_and_keeps_the_draft(
     pdf: Path, repo: Repository, library: Path
 ) -> None:
     book = repo.create_notebook("Gone soon")
-    draft = pipeline.read_pdf(pdf, library)
+    draft = pipeline.read_file(pdf, library)
     repo.delete_notebook(book.id)
 
     with pytest.raises(PdfImportError, match="no longer exists"):
@@ -483,7 +483,7 @@ def test_a_display_equation_is_saved_as_a_picture_found_by_search(
         .text("c", 137, 302)
         .text("Then more text follows here.", 50, 330)
     )
-    note = import_pdf(build_pdf(tmp_path / "fraction.pdf", [page]), repo, "Maths", library).note
+    note = import_file(build_pdf(tmp_path / "fraction.pdf", [page]), repo, "Maths", library).note
 
     (equation,) = repo.search("a+b")
     assert equation.type == NodeType.IMAGE

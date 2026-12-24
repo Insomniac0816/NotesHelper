@@ -28,7 +28,7 @@ from notes_helper.db import Repository, connect
 from notes_helper.ui.editor.inline_editor import InlineEditor
 from notes_helper.ui.overlay import Popup, PopupOverlay
 from notes_helper.ui.reader.reader_screen import (
-    IMPORT_PDF_TEXT,
+    IMPORT_TEXT,
     NEW_NOTE_TEXT,
     ReaderScreen,
     delete_note_message,
@@ -57,7 +57,7 @@ def _book(setup: Setup, *, lecture: bool = False) -> int:
     book = setup.repo.create_notebook("Biology")
     if lecture:  # an imported lecture to sit beside the new note
         ids = _lecture(setup.repo, book.id, "Lecture 1")
-        setup.repo.update_note(ids["note"], source_pdf=f"notes/{ids['note']}/source.pdf")
+        setup.repo.update_note(ids["note"], source_file=f"notes/{ids['note']}/source.pdf")
     assert setup.reader.show_notebook(book.id)
     return book.id
 
@@ -138,7 +138,7 @@ def test_the_add_menu_offers_new_note_and_import(setup: Setup) -> None:
     _book(setup)
     menu = setup.reader.add_button.menu()
     assert menu is not None
-    assert [a.text() for a in menu.actions()] == [NEW_NOTE_TEXT, IMPORT_PDF_TEXT]
+    assert [a.text() for a in menu.actions()] == [NEW_NOTE_TEXT, IMPORT_TEXT]
 
 
 def test_import_from_the_menu_asks_for_a_pdf(setup: Setup, qtbot: QtBot) -> None:
@@ -155,7 +155,7 @@ def test_new_note_puts_the_cursor_in_its_sidebar_title(setup: Setup) -> None:
     reader.new_note_action.trigger()
     assert not popup_shown(reader)  # no pop-up: the title is named in the sidebar
     note = reader.note
-    assert note is not None and note.title == DEFAULT_TITLE and note.source_pdf is None
+    assert note is not None and note.title == DEFAULT_TITLE and note.source_file is None
     assert _note_ids(setup, book_id) == [*before, note.id]  # after the other notes
     assert reader.is_editing() and reader.is_new_note()
     field = reader.sidebar.rename_field()
@@ -394,9 +394,10 @@ def test_deleting_a_blank_note_does_not_mention_a_pdf(qtbot: QtBot, setup: Setup
     setup.reader.save_edits()
     popup = setup.reader.delete_note()
     assert popup is not None
-    assert popup.message_label.text() == delete_note_message("Cells", has_pdf=False)
+    assert popup.message_label.text() == delete_note_message("Cells", None)
     assert "PDF" not in popup.message_label.text()
-    assert "PDF" in delete_note_message("Lecture")
+    assert "PDF" in delete_note_message("Lecture", "notes/1/source.pdf")
+    assert "original file" in delete_note_message("Slides", "notes/2/source.pptx")
     popup.reject()
 
 

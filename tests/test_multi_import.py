@@ -19,13 +19,13 @@ from pytestqt.qtbot import QtBot
 
 from import_helpers import files_in, is_empty, scanned_pdf
 from notes_helper.core.model import Note
+from notes_helper.core.source_file import why_not
 from notes_helper.db import Repository, connect
 from notes_helper.importer import pipeline
 from notes_helper.importer.items import SCANNED_MESSAGE
-from notes_helper.importer.pipeline import ImportDraft, ImportOutcome, ImportProgress, read_pdf
+from notes_helper.importer.pipeline import ImportDraft, ImportOutcome, ImportProgress, read_file
 from notes_helper.ui.library.import_screen import (
     CANCELLED_MESSAGE,
-    NOT_A_PDF_REASON,
     ImportScreen,
     batch_percent,
     batch_summary,
@@ -84,7 +84,7 @@ def make_window(qtbot: QtBot, library: Library, read_fn: Callable[..., ImportDra
 
 @pytest.fixture
 def window(qtbot: QtBot, library: Library) -> Iterator[MainWindow]:
-    win = make_window(qtbot, library, read_pdf)
+    win = make_window(qtbot, library, read_file)
     yield win
     win.close()
 
@@ -170,7 +170,7 @@ def test_several_pdfs_are_chosen_in_natural_order_and_other_files_named(
 ) -> None:
     folder = tmp_path / "Week 3"
     pdfs = [lecture(folder, n) for n in (10, 2, 1)]
-    word = folder / "notes.docx"
+    word = folder / "notes.txt"
     screen = _screen(window)
 
     assert screen.set_pdfs([*pdfs, word])
@@ -182,7 +182,7 @@ def test_several_pdfs_are_chosen_in_natural_order_and_other_files_named(
     ]
     assert screen.file_label.text() == "3 PDFs: Lecture 1.pdf, Lecture 2.pdf, Lecture 10.pdf"
     assert screen.notebook_name.text() == "Week 3"  # the folder they came from
-    assert "notes.docx" in screen.status_label.text()
+    assert "notes.txt" in screen.status_label.text()
     assert screen.import_button.isEnabled()
 
 
@@ -274,7 +274,7 @@ def test_a_bad_file_in_the_middle_is_reported_and_the_rest_imported(
     damaged = folder / "Lecture 3.pdf"
     damaged.write_bytes(b"%PDF-1.4 this is not really a PDF")
     last = lecture(folder, 4)
-    word = folder / "reading list.docx"
+    word = folder / "reading list.doc"
     word.write_text("not a pdf")
     book = library.repo.create_notebook("Physics")
     screen = _screen(window)
@@ -295,9 +295,9 @@ def test_a_bad_file_in_the_middle_is_reported_and_the_rest_imported(
     assert lines[0].startswith("Imported 2 of 5 files into Physics.")
     assert lines[1] == "Could not import:"
     failed = {line.split(":")[0] for line in lines[2:]}
-    assert failed == {"• Lecture 2.pdf", "• Lecture 3.pdf", "• reading list.docx"}
+    assert failed == {"• Lecture 2.pdf", "• Lecture 3.pdf", "• reading list.doc"}
     assert f"• Lecture 2.pdf: {SCANNED_MESSAGE}" in lines
-    assert f"• reading list.docx: {NOT_A_PDF_REASON}" in lines
+    assert f"• reading list.doc: {why_not(word)}" in lines
     assert screen.status_label.property("role") == ""
 
 
@@ -364,7 +364,7 @@ class SecondFileGate:
             deadline = time.monotonic() + WAIT_MS / 1000
             while not is_cancelled() and time.monotonic() < deadline:
                 time.sleep(0.01)
-        return read_pdf(pdf_path, library_dir, progress=progress, is_cancelled=is_cancelled)
+        return read_file(pdf_path, library_dir, progress=progress, is_cancelled=is_cancelled)
 
 
 def test_progress_shows_the_file_and_cancel_keeps_nothing(

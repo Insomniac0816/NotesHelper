@@ -39,7 +39,7 @@ def _note_with_files(repo: Repository, library: Path, notebook_id: int) -> int:
     (folder / "images").mkdir(parents=True)
     (folder / "source.pdf").write_bytes(b"%PDF-1.4")
     (folder / "images" / "a.png").write_bytes(b"png")
-    repo.update_note(note.id, source_pdf=f"notes/{note.id}/source.pdf")
+    repo.update_note(note.id, source_file=f"notes/{note.id}/source.pdf")
     top = repo.add_node(note.id, NodeType.CHAPTER, "Memory", source_page=1)
     repo.add_node(note.id, NodeType.LINE, "Cache", parent_id=top.id, style=Style(colour="red"))
     repo.add_node(
@@ -67,7 +67,7 @@ def test_duplicate_copies_notes_nodes_and_files(repo: Repository, tmp_path: Path
     copy = duplicate_notebook(repo, book.id, tmp_path)
     assert copy.name == "Computer (copy)" and copy.cover == "abc.jpg"
     [note] = repo.list_notes(copy.id)
-    assert note.id != old_note and note.source_pdf == f"notes/{note.id}/source.pdf"
+    assert note.id != old_note and note.source_file == f"notes/{note.id}/source.pdf"
     [top] = repo.load_tree(note.id)
     line, image = top.children
     assert line.node.style == Style(colour="red") and top.node.source_page == 1

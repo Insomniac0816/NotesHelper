@@ -34,7 +34,7 @@ from notes_helper.importer.pipeline import (
     ImportDraft,
     ImportOutcome,
     ImportProgress,
-    read_pdf,
+    read_file,
     save_draft,
 )
 from notes_helper.ui.library.import_screen import NOT_SAVED_MESSAGE, ImportScreen
@@ -78,7 +78,7 @@ def make_review(qtbot: QtBot, library: Library, pdf: Path) -> Iterator[Callable[
     screens: list[ReviewScreen] = []
 
     def make(notebook: int | str = "Computer", save_fn: SaveFunction = save_draft) -> ReviewScreen:
-        draft = read_pdf(pdf, library.folder)
+        draft = read_file(pdf, library.folder)
         name = notebook if isinstance(notebook, str) else "Existing"
         screen = ReviewScreen(
             PendingImport(draft, notebook, name), library.db_path, library.folder, save_fn=save_fn

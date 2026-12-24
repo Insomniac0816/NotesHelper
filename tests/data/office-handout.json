@@ -1,0 +1,95 @@
+{
+  "nodes": [
+    {
+      "type": "chapter",
+      "content": "Cell division",
+      "children": [
+        {
+          "type": "heading",
+          "content": "Mitosis",
+          "children": [
+            {
+              "type": "line",
+              "content": "One cell becomes two:",
+              "children": [
+                {
+                  "type": "line",
+                  "content": "1. The DNA is copied"
+                },
+                {
+                  "type": "line",
+                  "content": "2. The cell splits"
+                }
+              ]
+            },
+            {
+              "type": "block",
+              "content": "Why it matters",
+              "children": [
+                {
+                  "type": "line",
+                  "content": "Growth",
+                  "children": [
+                    {
+                      "type": "line",
+                      "content": "Of roots, above all"
+                    }
+                  ]
+                },
+                {
+                  "type": "line",
+                  "content": "Repair"
+                },
+                {
+                  "type": "line",
+                  "content": "The average time is t=(a+b)/2 hours."
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "heading",
+          "content": "Meiosis",
+          "children": [
+            {
+              "type": "line",
+              "content": "It needs H₂O."
+            },
+            {
+              "type": "table",
+              "content": [
+                [
+                  "Kind",
+                  "Cells made"
+                ],
+                [
+                  "Meiosis",
+                  "4"
+                ]
+              ]
+            },
+            {
+              "type": "image",
+              "content": "A cell splitting in two"
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "removed": [
+    {
+      "content": "BIO101 handout",
+      "reason": "header"
+    },
+    {
+      "content": "Contents",
+      "reason": "table_of_contents"
+    },
+    {
+      "content": "Page 1",
+      "reason": "page_number"
+    }
+  ]
+}

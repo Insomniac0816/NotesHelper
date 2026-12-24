@@ -18,7 +18,7 @@ from pytestqt.qtbot import QtBot
 
 from notes_helper.core.model import NodeType
 from notes_helper.db import Repository, connect
-from notes_helper.importer.pipeline import ImportOutcome, import_pdf, library_path
+from notes_helper.importer.pipeline import ImportOutcome, import_file, library_path
 from notes_helper.ui.reader.note_view import NoteView
 from pdf_builder import build_pdf, lecture_pages
 
@@ -39,7 +39,7 @@ def big(
     conn = connect(library / "library.sqlite3")
     repo = Repository(conn)
     start = time.perf_counter()
-    outcome = import_pdf(pdf, repo, "Big", library)
+    outcome = import_file(pdf, repo, "Big", library)
     seconds = time.perf_counter() - start
     yield repo, library, outcome, seconds
     conn.close()

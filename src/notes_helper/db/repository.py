@@ -463,18 +463,18 @@ class Repository:
 
     # Notes
 
-    def create_note(self, notebook_id: int, title: str, source_pdf: str | None = None) -> Note:
+    def create_note(self, notebook_id: int, title: str, source_file: str | None = None) -> Note:
         """A new note, after the notebook's other notes."""
         cur = self._conn.execute(
-            "INSERT INTO notes(notebook_id, title, source_pdf, position) VALUES (?, ?, ?,"
+            "INSERT INTO notes(notebook_id, title, source_file, position) VALUES (?, ?, ?,"
             " (SELECT COALESCE(MAX(position) + 1, 0) FROM notes WHERE notebook_id = ?))",
-            (notebook_id, title, source_pdf, notebook_id),
+            (notebook_id, title, source_file, notebook_id),
         )
         return self._require_note(_lastrowid(cur))
 
     def get_note(self, note_id: int) -> Note | None:
         row = self._conn.execute(
-            "SELECT id, notebook_id, title, source_pdf, created_at, updated_at"
+            "SELECT id, notebook_id, title, source_file, created_at, updated_at"
             " FROM notes WHERE id = ?",
             (note_id,),
         ).fetchone()
@@ -483,7 +483,7 @@ class Repository:
     def list_notes(self, notebook_id: int) -> list[Note]:
         """The notebook's notes in their order, without its boards (``list_boards``)."""
         rows = self._conn.execute(
-            "SELECT id, notebook_id, title, source_pdf, created_at, updated_at"
+            "SELECT id, notebook_id, title, source_file, created_at, updated_at"
             f" FROM notes WHERE notebook_id = ? AND {_NOT_A_BOARD} ORDER BY position, id",
             (notebook_id,),
         )
@@ -515,13 +515,13 @@ class Repository:
         *,
         notebook_id: int | _Unset = UNSET,
         title: str | _Unset = UNSET,
-        source_pdf: str | _Unset | None = UNSET,
+        source_file: str | _Unset | None = UNSET,
     ) -> Note:
         """Change the given fields. A note moved to another notebook goes after its notes."""
         fields: dict[str, object] = {
             "notebook_id": notebook_id,
             "title": title,
-            "source_pdf": source_pdf,
+            "source_file": source_file,
         }
         with self.transaction():
             if not isinstance(notebook_id, _Unset):

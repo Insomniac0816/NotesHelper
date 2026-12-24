@@ -121,6 +121,7 @@ def test_reset_restores_every_setting(tmp_path: Path) -> None:
         store.REMOVE_HEADERS: False,
         store.REMOVE_PAGE_NUMBERS: False,
         store.REMOVE_CONTENTS: False,
+        store.REMOVE_SPEAKER_NOTES: False,  # task 8.5
         store.REVIEW_IMPORTS: True,
         store.HISTORY_DAYS: 30,
         store.HISTORY_MOST: 50,
@@ -248,8 +249,8 @@ def test_a_folder_left_by_a_failed_delete_is_gone_after_the_next_start(
 def test_a_cleanup_toggle_that_is_off_keeps_those_items(tmp_path: Path) -> None:
     pdf = lecture_pdf(tmp_path / "in")
     library = tmp_path / "library"
-    plain = pipeline.read_pdf(pdf, library)
-    kept = pipeline.read_pdf(pdf, library, keep={"page_number"})
+    plain = pipeline.read_file(pdf, library)
+    kept = pipeline.read_file(pdf, library, keep={"page_number"})
     try:
         assert len(plain.review.left_out) == LECTURE_REMOVED
         numbers = [r for r in kept.review.removed if r.reason == "page_number"]

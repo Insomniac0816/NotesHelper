@@ -68,7 +68,7 @@ class App:
             library / "notes" / str(note) / "source.pdf",
             [PageSpec(width=300, height=400).text(f"Slide {n}", 40, 60) for n in range(1, 7)],
         )
-        self.repo.update_note(note, source_pdf=f"notes/{note}/source.pdf")
+        self.repo.update_note(note, source_file=f"notes/{note}/source.pdf")
         self.window = MainWindow(
             ImportScreen(self.repo, folder / "library.db", library, prefs=prefs),
             notebooks_screen=NotebooksScreen(self.repo, library, settings=settings),

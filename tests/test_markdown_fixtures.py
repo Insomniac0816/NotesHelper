@@ -26,7 +26,7 @@ from import_helpers import LECTURE_TITLE, lecture_pdf
 from markdown_check import expected_outline, rendered_outline
 from notes_helper.db import Repository, connect
 from notes_helper.db.export import export_note
-from notes_helper.importer.pipeline import import_pdf
+from notes_helper.importer.pipeline import import_file
 
 FIXTURE_GOLDEN_DIR: Final = FIXTURES_DIR / "expected" / "markdown"
 LECTURE_GOLDEN: Final = Path(__file__).resolve().parent / "golden" / "lecture.md"
@@ -37,7 +37,7 @@ def _export(pdf: Path, tmp_path: Path, name: str) -> str:
     that its pictures were copied. Returns the Markdown text."""
     library, out = tmp_path / "library", tmp_path / "out"
     repo = Repository(connect())
-    outcome = import_pdf(pdf, repo, "Golden", library)
+    outcome = import_file(pdf, repo, "Golden", library)
     result = export_note(repo, outcome.note.id, library, out, name)
     text = result.markdown.read_text(encoding="utf-8")
 

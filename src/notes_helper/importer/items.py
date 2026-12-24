@@ -29,6 +29,10 @@ Box = tuple[float, float, float, float]
 # Found when reading a page that is only a picture (scan.py, task 8.4):
 # scanned_page: the picture of a page whose text was read from it.
 # uncertain_text: text the OCR is not sure of, or that is turned or vertical.
+# Found when reading a PowerPoint or Word file (office/, task 8.5), besides those above:
+# speaker_notes: the notes under a slide; one item for the whole slide.
+# unsupported: a chart, or a picture in a format the app cannot draw (EMF, WMF, TIFF), as a line
+#   that names it.
 RemovedReason = Literal[
     "hidden_text",
     "hidden_image",
@@ -41,6 +45,8 @@ RemovedReason = Literal[
     "table_of_contents",
     "scanned_page",
     "uncertain_text",
+    "speaker_notes",
+    "unsupported",
 ]
 
 SCANNED_MESSAGE: Final = (

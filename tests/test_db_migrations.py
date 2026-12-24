@@ -149,3 +149,71 @@ def test_upgrade_adds_empty_tag_tables(tmp_path: Path) -> None:
     conn.execute("DELETE FROM notebooks")
     assert conn.execute("SELECT COUNT(*) FROM notebook_tags").fetchone() == (0,)
     conn.close()
+
+
+def _dump(conn: sqlite3.Connection) -> dict[str, list[tuple[object, ...]]]:
+    """Every row of every table, except the list of migrations."""
+    names = sorted(_tables(conn) - {"schema_migrations"})
+    return {n: sorted(conn.execute(f'SELECT * FROM "{n}"').fetchall(), key=repr) for n in names}
+
+
+def _version_17(path: Path) -> sqlite3.Connection:
+    """A library as task 8.9 left it: a PDF's note, a blank note, a board, a card, history."""
+    conn = sqlite3.connect(path, isolation_level=None)
+    conn.execute("PRAGMA foreign_keys = ON")
+    migrate(conn, MIGRATIONS[:17])
+    conn.executescript(
+        "INSERT INTO notebooks(name) VALUES ('Physics');"
+        "INSERT INTO notes(notebook_id, title, source_pdf, position) VALUES"
+        " (1, 'Waves', 'notes/1/source.pdf', 0), (1, 'Mine', NULL, 1), (1, 'Map', NULL, 2);"
+        "INSERT INTO nodes(note_id, parent_id, position, type, content, source_page, style)"
+        " VALUES (1, NULL, 0, 'chapter', 'Waves', 1, '{}'),"
+        " (1, 1, 0, 'line', 'A crest', 2, '{\"card\": true}'),"
+        " (2, NULL, 0, 'line', 'My own words', NULL, '{}'), (3, NULL, 0, 'line', 'x', NULL, '{}');"
+        "INSERT INTO boards(note_id) VALUES (3);"
+        "INSERT INTO board_cards(node_id, x, y, source_id) VALUES (4, 1.5, 2.5, 2);"
+        "INSERT INTO placed_rows(id, note_id, note_title, type, content)"
+        " VALUES (2, 1, 'Waves', 'line', 'A crest');"
+    )
+    return conn
+
+
+def test_upgrade_renames_the_source_file_and_changes_nothing_else(tmp_path: Path) -> None:
+    """Task 8.5: ``source_pdf`` is now ``source_file``; every value and row stays."""
+    path = tmp_path / "library.db"
+    conn = _version_17(path)
+    before = _dump(conn)
+    conn.close()
+
+    conn = connect(path)  # as the app opens it
+    try:
+        assert current_version(conn) == len(MIGRATIONS)
+        columns = [row[1] for row in conn.execute("PRAGMA table_info(notes)")]
+        assert "source_file" in columns and "source_pdf" not in columns
+        after = _dump(conn)
+        assert {name: after[name] for name in before} == before
+        files = conn.execute("SELECT source_file FROM notes ORDER BY id").fetchall()
+        assert [tuple(row) for row in files] == [("notes/1/source.pdf",), (None,), (None,)]
+        assert conn.execute("PRAGMA foreign_key_check").fetchall() == []
+        assert conn.execute("PRAGMA integrity_check").fetchone()[0] == "ok"
+        conn.execute("INSERT INTO nodes_fts(nodes_fts, rank) VALUES ('integrity-check', 1)")
+        hits = conn.execute("SELECT rowid FROM nodes_fts WHERE nodes_fts MATCH 'crest'").fetchall()
+        assert [tuple(row) for row in hits] == [(2,)]
+        conn.execute("UPDATE notes SET title = 'Ripples' WHERE id = 1")
+        conn.execute("DELETE FROM notes WHERE id = 1")  # the triggers on ``notes`` still run
+        kept = conn.execute("SELECT note_title, content FROM placed_rows").fetchone()
+        assert tuple(kept) == ("Ripples", "A crest")
+    finally:
+        conn.close()
+
+
+def test_a_failed_rename_leaves_the_library_as_it_was(tmp_path: Path) -> None:
+    conn = _version_17(tmp_path / "library.db")
+    before = _dump(conn)
+    broken = [*MIGRATIONS[:17], MIGRATIONS[17] + "INSERT INTO nowhere VALUES (1);"]
+    with pytest.raises(sqlite3.OperationalError):
+        migrate(conn, broken)
+    assert current_version(conn) == 17 and _dump(conn) == before
+    assert "source_pdf" in [row[1] for row in conn.execute("PRAGMA table_info(notes)")]
+    assert migrate(conn) == len(MIGRATIONS) - 17  # and it works the next time
+    conn.close()

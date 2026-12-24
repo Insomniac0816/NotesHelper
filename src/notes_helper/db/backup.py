@@ -80,7 +80,9 @@ BACKUP_PREFIX: Final = "Notes Helper backup "
 _NAME_FORMAT: Final = "%Y-%m-%d %H%M%S"
 _NAME_PATTERN: Final = re.compile(r"Notes Helper backup (\d{4}-\d{2}-\d{2} \d{6})(?: (\d+))?\.zip")
 # Already compressed: stored as they are, which is much faster and no bigger.
-_STORED: Final = frozenset({".pdf", ".png", ".jpg", ".jpeg", ".gif", ".webp", ".zip"})
+_STORED: Final = frozenset(
+    {".pdf", ".pptx", ".docx", ".png", ".jpg", ".jpeg", ".gif", ".webp", ".zip"}
+)
 
 NOT_A_BACKUP: Final = "This file is not a Notes Helper backup, or it is damaged."
 DAMAGED: Final = "This backup is damaged and can't be restored: {detail}"

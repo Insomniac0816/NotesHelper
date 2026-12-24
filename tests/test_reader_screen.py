@@ -420,7 +420,7 @@ def pdf_setup(setup: Setup) -> tuple[Setup, dict[str, int]]:
     folder.mkdir(parents=True)
     pages = [PageSpec(width=300 + n, height=400) for n in range(1, 7)]
     build_pdf(folder / "source.pdf", pages)
-    setup.repo.update_note(ids["note"], source_pdf=f"notes/{ids['note']}/source.pdf")
+    setup.repo.update_note(ids["note"], source_file=f"notes/{ids['note']}/source.pdf")
     _open(setup)
     return setup, ids
 
@@ -499,7 +499,7 @@ def test_a_missing_pdf_shows_a_message(
 
 def test_a_note_without_a_pdf_has_no_page_tags(setup: Setup) -> None:
     book = setup.repo.create_notebook("General Notes")
-    ids = _lecture(setup.repo, book.id)  # no source_pdf, like a blank note
+    ids = _lecture(setup.repo, book.id)  # no source_file, like a blank note
     _open(setup)
     row = setup.reader.note_view.row(ids["Capacity"])
     assert row is not None and row.page is None and row.page_tag() == ""

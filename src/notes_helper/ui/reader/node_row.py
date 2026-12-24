@@ -191,6 +191,10 @@ class RowHost(Protocol):
 
     def open_page(self, node_id: int) -> None: ...
 
+    def pages_open(self) -> bool:
+        """The note's original has pages to show. Not for slides (task 8.5): their page tags
+        only say the slide's number."""
+
     def move_focus(self, row: NodeRow, step: int) -> None: ...
 
     def focus_parent(self, row: NodeRow) -> None: ...
@@ -1311,7 +1315,8 @@ class NodeRow(QWidget):
             return "toggle"
         if self._collapsed and self.badge_rect().adjusted(-2, -2, 2, 2).contains(point):
             return "toggle"
-        if self.page is not None and self.tag_visible() and self.tag_rect().contains(point):
+        tagged = self.page is not None and self.tag_visible() and self._host.pages_open()
+        if tagged and self.tag_rect().contains(point):
             return "page"
         return ""
 
@@ -1466,7 +1471,11 @@ class NodeRow(QWidget):
                 self._host.toggle(self.node_id)
             elif self.has_children:
                 self._host.focus_first_child(self)
-        elif key in (Qt.Key.Key_Return, Qt.Key.Key_Enter) and self.page is not None:
+        elif (
+            key in (Qt.Key.Key_Return, Qt.Key.Key_Enter)
+            and self.page is not None
+            and self._host.pages_open()
+        ):
             self._host.open_page(self.node_id)
         elif key == Qt.Key.Key_Up:
             self._host.move_focus(self, -1)

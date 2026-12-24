@@ -194,7 +194,7 @@ class Note:
     id: int
     notebook_id: int
     title: str
-    source_pdf: str | None  # path to the kept copy of the original PDF
+    source_file: str | None  # path to the kept original: .pdf, .pptx or .docx
     created_at: str
     updated_at: str
 
@@ -210,7 +210,7 @@ class Node:
     # equation's LaTeX source.
     content: str
     style: Style
-    # The page of the original PDF, counting from 1. None: not linked to a page, which is
+    # The page of the original PDF (or the slide), from 1. None: not linked to a page, which is
     # how a node the student wrote starts (they can link it themselves, task 8.16).
     source_page: int | None
     image_path: str | None  # image nodes only: the picture file, never searchable

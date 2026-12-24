@@ -25,6 +25,7 @@ from import_helpers import (
     scanned_pdf,
 )
 from notes_helper.core.model import Note
+from notes_helper.core.source_file import CANNOT_IMPORT_MESSAGE
 from notes_helper.db import Repository, connect
 from notes_helper.importer.items import SCANNED_MESSAGE
 from notes_helper.importer.pipeline import (
@@ -32,12 +33,11 @@ from notes_helper.importer.pipeline import (
     ImportDraft,
     ImportOutcome,
     ImportProgress,
-    read_pdf,
+    read_file,
 )
 from notes_helper.ui.library.import_screen import (
     CANCELLED_MESSAGE,
     NEW_NOTEBOOK_LABEL,
-    NOT_A_PDF_MESSAGE,
     NOT_SAVED_MESSAGE,
     ImportScreen,
     files_from_mime,
@@ -82,7 +82,7 @@ def pdf(tmp_path: Path) -> Path:
 def make_screen(qtbot: QtBot, library: Library) -> Iterator[Callable[..., ImportScreen]]:
     screens: list[ImportScreen] = []
 
-    def make(read_fn: ReadFunction = read_pdf) -> ImportScreen:
+    def make(read_fn: ReadFunction = read_file) -> ImportScreen:
         screen = ImportScreen(library.repo, library.db_path, library.folder, read_fn=read_fn)
         qtbot.addWidget(screen)
         screens.append(screen)
@@ -107,7 +107,7 @@ class Gate:
 
     def __call__(
         self,
-        pdf_path: Path,
+        path: Path,
         library_dir: Path,
         *,
         progress: ImportProgress | None = None,
@@ -120,7 +120,7 @@ class Gate:
         deadline = time.monotonic() + WAIT_MS / 1000
         while not (self.release.is_set() or is_cancelled()) and time.monotonic() < deadline:
             time.sleep(0.01)
-        return read_pdf(pdf_path, library_dir, progress=progress, is_cancelled=is_cancelled)
+        return read_file(path, library_dir, progress=progress, is_cancelled=is_cancelled)
 
 
 # Pure helpers
@@ -241,8 +241,8 @@ def test_a_file_that_is_not_a_pdf_is_refused(
     make_screen: Callable[..., ImportScreen], tmp_path: Path
 ) -> None:
     screen = make_screen()
-    screen.set_pdf(tmp_path / "slides.pptx")
-    assert screen.status_label.text() == NOT_A_PDF_MESSAGE
+    screen.set_pdf(tmp_path / "table.xlsx")
+    assert screen.status_label.text() == CANNOT_IMPORT_MESSAGE
     assert screen.status_label.property("role") == "error"
     assert not screen.import_button.isEnabled()
 
@@ -381,7 +381,7 @@ def test_a_cancel_just_as_reading_ends_keeps_no_draft(tmp_path: Path, pdf: Path)
 def test_a_draft_read_as_the_window_closes_is_thrown_away(
     qtbot: QtBot, tmp_path: Path, pdf: Path
 ) -> None:
-    draft = read_pdf(pdf, tmp_path / "library")
+    draft = read_file(pdf, tmp_path / "library")
     abandoned: list[object] = []
 
     def abandon(result: object) -> None:
@@ -481,9 +481,9 @@ def test_dropping_a_pdf_on_the_window_chooses_it(
     _drop(window, _mime(pdf))
     assert screen.file_label.text() == "lecture.pdf"
 
-    word = tmp_path / "notes.docx"
-    _drop(window, _mime(word))
-    assert screen.status_label.text() == NOT_A_PDF_MESSAGE
+    sheet = tmp_path / "marks.xlsx"
+    _drop(window, _mime(sheet))
+    assert screen.status_label.text() == CANNOT_IMPORT_MESSAGE
     assert screen.file_label.text() == "lecture.pdf"
 
 

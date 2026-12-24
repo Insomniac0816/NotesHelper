@@ -299,7 +299,7 @@ def test_text_size_width_and_spacing_change_an_open_note_at_once(app: App) -> No
 def test_page_tags_follow_the_setting(app: App) -> None:
     book = app.repo.create_notebook("General Notes")
     ids = _lecture(app.repo, book.id)
-    app.repo.update_note(ids["note"], source_pdf=f"notes/{ids['note']}/source.pdf")
+    app.repo.update_note(ids["note"], source_file=f"notes/{ids['note']}/source.pdf")
     app.window.open_notebook(book.id, ids["note"])
     view = app.reader.note_view
     row = next(r for r in view.rows() if isinstance(r, NodeRow) and r.page_tag())
@@ -457,7 +457,7 @@ def test_tooltips_and_card_use_the_first_form() -> None:
 def test_a_note_whose_pdf_and_pictures_were_deleted_still_opens(qtbot: QtBot, app: App) -> None:
     book = app.repo.create_notebook("General Notes")
     ids = _lecture(app.repo, book.id)
-    app.repo.update_note(ids["note"], source_pdf=f"notes/{ids['note']}/source.pdf")
+    app.repo.update_note(ids["note"], source_file=f"notes/{ids['note']}/source.pdf")
     app.window.open_notebook(book.id, ids["note"])  # neither file exists
     reader = app.reader
     assert reader.note_id == ids["note"] and not reader.is_empty()

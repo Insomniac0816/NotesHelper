@@ -34,6 +34,8 @@ from PySide6.QtWidgets import (
 )
 
 from notes_helper.core.model import NodeType
+from notes_helper.core.source_file import is_pdf
+from notes_helper.core.table import Table
 from notes_helper.importer.build import DraftNode
 from notes_helper.importer.items import Image, Item, Page, Removed, RemovedReason
 from notes_helper.importer.pipeline import ImportOutcome, save_draft
@@ -60,6 +62,8 @@ REASON_LABELS: Final[dict[RemovedReason, str]] = {
     "table_of_contents": "Table of contents",
     "scanned_page": "Scanned page",
     "uncertain_text": "Unclear text",
+    "speaker_notes": "Speaker notes",
+    "unsupported": "Can't be shown",
 }
 REASON_HELP: Final[dict[RemovedReason, str]] = {
     "hidden_text": "Text you cannot see on the page: invisible, or covered by a picture.",
@@ -73,6 +77,9 @@ REASON_HELP: Final[dict[RemovedReason, str]] = {
     "table_of_contents": "A contents, outline or agenda page. Search finds topics instead.",
     "scanned_page": "The picture of a page whose text was read from it.",
     "uncertain_text": "Text in a picture that is unclear, very small, or on something in a photo.",
+    "speaker_notes": "The notes written under a slide.",
+    "unsupported": "A chart, or a picture in a format this app can't show. Restoring it adds a "
+    "line with its name.",
 }
 RESTORE_LABEL: Final = "Restore"
 REMOVE_AGAIN_LABEL: Final = "Remove again"
@@ -89,7 +96,7 @@ def batch_text(pending: PendingImport) -> str:
     """Which file of a batch this review is, or nothing outside a batch."""
     if not pending.in_batch:
         return ""
-    return f"File {pending.position} of {pending.count}: {pending.draft.pdf_path.name}"
+    return f"File {pending.position} of {pending.count}: {pending.draft.path.name}"
 
 
 def reason_label(removed: Removed) -> str:
@@ -101,7 +108,9 @@ def removed_summary(removed: Removed) -> str:
     item = removed.item
     if isinstance(item, Image):
         w, h = item.box[2] - item.box[0], item.box[3] - item.box[1]
-        text = f"Picture, {w:.0f} \u00d7 {h:.0f} pt"  # x as a multiplication sign
+        text = item.caption or "Picture"
+        if w > 0 and h > 0:
+            text = f"Picture, {w:.0f} \u00d7 {h:.0f} pt"  # x as a multiplication sign
     else:
         text = " ".join(item.text.split())
         if len(text) > SUMMARY_MAX_CHARS:
@@ -115,6 +124,8 @@ def removed_summary(removed: Removed) -> str:
 def node_label(node: DraftNode) -> str:
     if node.type == NodeType.IMAGE:
         return node.content or "Picture"
+    if node.type == NodeType.TABLE:
+        return "Table: " + " ".join(Table.from_json(node.content).cell_text().split())
     return node.content
 
 
@@ -131,15 +142,26 @@ def left_out_text(count: int) -> str:
 
 class RemovedRow(QFrame):
     """One left-out item: its page and reason (click to show it on the page), a Restore or
-    Remove again button, and its text underneath."""
+    Remove again button, and its text underneath. ``place`` is what its page is called:
+    "Page", "Slide", or nothing for a Word file. Only a PDF's pages can be shown (``drawn``)."""
 
-    def __init__(self, removed: Removed, parent: QWidget | None = None) -> None:
+    def __init__(
+        self,
+        removed: Removed,
+        parent: QWidget | None = None,
+        *,
+        place: str = "Page",
+        drawn: bool = True,
+    ) -> None:
         super().__init__(parent)
         self.setProperty("role", "removedRow")
         self.removed = removed
-        self.show_button = QPushButton(f"Page {removed.page} · {reason_label(removed)}")
+        where = f"{place} {removed.page} · " if place else ""
+        self.show_button = QPushButton(f"{where}{reason_label(removed)}")
         self.show_button.setProperty("role", "removedItem")
-        self.show_button.setToolTip(REASON_HELP[removed.reason] + " Click to show it on the page.")
+        self.show_button.setToolTip(
+            REASON_HELP[removed.reason] + (" Click to show it on the page." if drawn else "")
+        )
         self.show_button.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Fixed)
         self.action_button = QPushButton(RESTORE_LABEL)
         self.summary_label = QLabel(removed_summary(removed))
@@ -164,7 +186,7 @@ class RemovedRow(QFrame):
         tip = (
             "Take it out of the notes again"
             if restored
-            else "Put it back in the notes, where it was on the page"
+            else "Put it back in the notes, where it was"
         )
         self.action_button.setToolTip(tip)
 
@@ -198,8 +220,13 @@ class ReviewScreen(QWidget):
         self._save_fn = save_fn
         self._disposed = False
         self._pages: dict[int, Page] = {page.number: page for page in self._review.pages}
-        # A PDF moved or deleted since it was read gives a review without the pages.
-        self._page_images = PageImages(pending.draft.pdf_path)
+        # A PDF moved or deleted since it was read gives a review without the pages. Slides
+        # and Word files (task 8.5) have none: the app cannot draw them.
+        draft = pending.draft
+        self._drawn = is_pdf(draft.path)
+        self._numbered = draft.pages > 0  # a Word file has no page numbers either
+        self._unit = "page" if self._drawn else "slide"
+        self._page_images = PageImages(draft.path if self._drawn else None)
         self._page = 1
         self._focus: tuple[Item, ...] = ()
         self._focus_is_removed = False
@@ -255,6 +282,7 @@ class ReviewScreen(QWidget):
         page_layout.addLayout(nav)
         page_layout.addWidget(self.page_view, 1)
         page_panel = self._panel("Original page", page_box)
+        page_panel.setVisible(self._drawn)
 
         # Left out
         self.removed_title = QLabel()
@@ -521,7 +549,10 @@ class ReviewScreen(QWidget):
             item.setData(0, _NODE_ROLE, len(self._nodes))
             self._nodes.append(node)
             item.setToolTip(0, f"{node.type.value.capitalize()}: {node_label(node)}")
-            item.setToolTip(1, f"Page {page_label(node)}")
+            if self._numbered:
+                item.setToolTip(1, f"{self._unit.capitalize()} {page_label(node)}")
+            else:
+                item.setText(1, "")
             item.setTextAlignment(1, Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignTop)
             if node.type in (NodeType.CHAPTER, NodeType.HEADING, NodeType.BLOCK):
                 font = QFont(item.font(0))
@@ -546,7 +577,8 @@ class ReviewScreen(QWidget):
                 row.deleteLater()
             self._rows = {}
             for index, r in enumerate(removed):
-                row = RemovedRow(r)
+                place = self._unit.capitalize() if self._numbered else ""
+                row = RemovedRow(r, place=place, drawn=self._drawn)
                 row.show_button.clicked.connect(lambda _=False, r=r: self.show_removed(r))
                 row.action_button.clicked.connect(lambda _=False, r=r: self.toggle(r))
                 self._removed_layout.insertWidget(index, row)
@@ -564,9 +596,9 @@ class ReviewScreen(QWidget):
 
     def _update_summary(self) -> None:
         pages = self._pending.draft.pages
+        count = f"{pages} {self._unit}{'' if pages == 1 else 's'} · " if self._numbered else ""
         self.summary_label.setText(
-            f"{pages} {'page' if pages == 1 else 'pages'} · "
-            f"{left_out_text(len(self._review.left_out))} · "
+            f"{count}{left_out_text(len(self._review.left_out))} · "
             f"saving into {self._pending.notebook_name}. "
             "Nothing is saved until you choose Save note."
         )

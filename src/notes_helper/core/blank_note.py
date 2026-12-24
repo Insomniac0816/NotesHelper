@@ -26,7 +26,7 @@ BLOCK_ID: Final = -1  # new nodes have negative ids until Save
 
 def is_new_note(note: Note, stored: list[TreeNode]) -> bool:
     """True for a blank note not saved yet: no PDF, and ``stored`` (its nodes) is empty."""
-    return note.source_pdf is None and not stored
+    return note.source_file is None and not stored
 
 
 def starting_tree(note_id: int) -> Tree:

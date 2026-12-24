@@ -1,0 +1,210 @@
+{
+  "nodes": [
+    {
+      "type": "chapter",
+      "content": "Chapter 3: Cells",
+      "source_page": 1,
+      "children": [
+        {
+          "type": "line",
+          "content": "An invented lecture",
+          "source_page": 1
+        },
+        {
+          "type": "heading",
+          "content": "Inside the cell",
+          "source_page": 3,
+          "children": [
+            {
+              "type": "line",
+              "content": "What is in there",
+              "source_page": 3
+            },
+            {
+              "type": "block",
+              "content": "Cell parts",
+              "source_page": 4,
+              "children": [
+                {
+                  "type": "line",
+                  "content": "Nucleus",
+                  "source_page": 4,
+                  "children": [
+                    {
+                      "type": "line",
+                      "content": "Holds the DNA",
+                      "source_page": 4
+                    }
+                  ]
+                },
+                {
+                  "type": "line",
+                  "content": "Membrane",
+                  "source_page": 4,
+                  "children": [
+                    {
+                      "type": "line",
+                      "content": "Lets H₂O through",
+                      "source_page": 4
+                    }
+                  ]
+                },
+                {
+                  "type": "line",
+                  "content": "Ribosomes",
+                  "source_page": 5
+                }
+              ]
+            },
+            {
+              "type": "block",
+              "content": "Division",
+              "source_page": 6,
+              "children": [
+                {
+                  "type": "line",
+                  "content": "1. The DNA is copied",
+                  "source_page": 6
+                },
+                {
+                  "type": "line",
+                  "content": "2. The cell splits",
+                  "source_page": 6
+                }
+              ]
+            },
+            {
+              "type": "block",
+              "content": "Sizes of cells",
+              "source_page": 7,
+              "children": [
+                {
+                  "type": "table",
+                  "content": [
+                    [
+                      "Cell",
+                      "Size"
+                    ],
+                    [
+                      "Bacterium",
+                      "2 µm"
+                    ],
+                    [
+                      "Egg",
+                      "0.1 mm"
+                    ]
+                  ],
+                  "source_page": 7
+                }
+              ]
+            },
+            {
+              "type": "block",
+              "content": "Under the microscope",
+              "source_page": 8,
+              "children": [
+                {
+                  "type": "line",
+                  "content": "Left: what you do",
+                  "source_page": 8
+                },
+                {
+                  "type": "line",
+                  "content": "Right: what you see",
+                  "source_page": 8
+                },
+                {
+                  "type": "image",
+                  "content": "An onion cell, stained",
+                  "source_page": 8
+                }
+              ]
+            },
+            {
+              "type": "block",
+              "content": "Growth",
+              "source_page": 9
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "removed": [
+    {
+      "content": "BIO101 Cells",
+      "pages": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9
+      ],
+      "reason": "footer"
+    },
+    {
+      "content": "1",
+      "page": 1,
+      "reason": "page_number"
+    },
+    {
+      "content": "2",
+      "page": 2,
+      "reason": "page_number"
+    },
+    {
+      "content": "3",
+      "page": 3,
+      "reason": "page_number"
+    },
+    {
+      "content": "4",
+      "page": 4,
+      "reason": "page_number"
+    },
+    {
+      "content": "5",
+      "page": 5,
+      "reason": "page_number"
+    },
+    {
+      "content": "6",
+      "page": 6,
+      "reason": "page_number"
+    },
+    {
+      "content": "7",
+      "page": 7,
+      "reason": "page_number"
+    },
+    {
+      "content": "8",
+      "page": 8,
+      "reason": "page_number"
+    },
+    {
+      "content": "9",
+      "page": 9,
+      "reason": "page_number"
+    },
+    {
+      "content": "Outline",
+      "page": 2,
+      "reason": "table_of_contents"
+    },
+    {
+      "content": "Pass the model round",
+      "page": 4,
+      "reason": "speaker_notes"
+    },
+    {
+      "content": "Chart: Cells per day",
+      "page": 9,
+      "reason": "unsupported"
+    }
+  ]
+}

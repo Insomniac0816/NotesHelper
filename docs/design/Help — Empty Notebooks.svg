@@ -20,7 +20,7 @@
   <text x="1322" y="72" font-size="16" font-weight="600" fill="#102642" text-anchor="middle">+ New Notebook</text>
   <!-- Empty state: what the app does, where the guide is, and New Notebook -->
   <rect x="96" y="140" width="900" height="186" rx="20" fill="#1e2328"/>
-  <text x="128" y="186" font-size="20" font-weight="600" fill="#e8eaed">Turn lecture PDFs into clean notes you can edit, search and export.</text>
+  <text x="128" y="186" font-size="20" font-weight="600" fill="#e8eaed">Turn lecture files into clean notes you can edit, search and export.</text>
   <text x="128" y="218" font-size="15" fill="#bac1cb">Make a notebook for each subject, then add your lectures to it. Everything stays on this computer.</text>
   <text x="128" y="246" font-size="15" fill="#e8eaed">New here? Press ? at the bottom left, or F1, for the Getting started guide: a practice notebook where you can try everything.</text>
   <rect x="128" y="268" width="200" height="40" rx="20" fill="#a8c7fa"/>

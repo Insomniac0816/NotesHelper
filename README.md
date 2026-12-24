@@ -115,13 +115,15 @@ Getting started**. Try anything in it; it starts again clean each time you open 
    choose **+ New Notebook** (Ctrl+N; ⌘N on a Mac) and give it a name.
 2. **Import a PDF.** Open the notebook and drop a lecture PDF on the box there, or choose a
    file: the import starts at once. In a notebook that has notes, drop the PDF anywhere on it,
-   or choose **+ > Import PDF…** and pick the file, then choose **Import**. The new note goes
+   or choose **+ > Import file…** and pick the file, then choose **Import**. The new note goes
    into the open notebook. Drop or pick several PDFs to
    import them at once: each becomes its own note. A big PDF takes a moment;
    you can cancel at any time. From version 1.3, a scanned PDF
    (pictures of pages, with no text you can select) imports too. It takes longer, as its text is
    read from the pictures, on your computer, so check it against the original PDF. This works for
    printed English, Simplified Chinese and Traditional Chinese, written left to right.
+   PowerPoint (.pptx) and Word (.docx) files import the same way from version 1.3. Their notes
+   have no Split view: **⋮ > Open original** opens the file in its own program.
 3. **Check it.** The new note opens, and a message above it says how many items the import left
    out (watermarks, headers, page numbers, the contents page). If something is missing, press
    Ctrl+Shift+R and draw a box around it on the original PDF. After several PDFs, a summary says
@@ -186,7 +188,9 @@ Every shortcut is listed in **Help > Keyboard shortcuts**, and you can change th
 
 - **Scanned PDFs**: version 1.2 has no text recognition (OCR). Version 1.3 has it, but not for
   vertical text (as in some Japanese and Taiwanese books), and handwriting is unreliable.
-- **PowerPoint (PPTX) and Word (DOCX) files**: save them as PDF first, then import the PDF.
+- **PowerPoint (PPTX) and Word (DOCX) files**: version 1.2 imports only PDFs, so save them as PDF
+  first. Version 1.3 imports them directly. Older `.ppt` and `.doc` files must be saved as `.pptx`
+  or `.docx`.
 - **Sync between computers**: move your library with Back up and Restore instead.
 - **A tested macOS version**: the macOS build is experimental until it has been tried on a
   real Mac.
@@ -282,7 +286,7 @@ again, which is fine.
 | Path | What is there |
 |------|---------------|
 | `src/notes_helper/core/` | Node model, tree operations, undo history, help content (no Qt) |
-| `src/notes_helper/importer/` | PDF pipeline: extraction, clean-up, layout (no Qt) |
+| `src/notes_helper/importer/` | Import pipeline for PDF, PPTX and DOCX: extraction, clean-up, layout (no Qt) |
 | `src/notes_helper/db/` | SQLite storage, numbered migrations, export, backup |
 | `src/notes_helper/ui/` | Qt widgets: library, reader, editor, settings, help, theme |
 | `installers/` | PyInstaller specs, Inno Setup script, build scripts, licence notices |

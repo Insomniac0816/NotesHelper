@@ -69,7 +69,7 @@ def _long_note(window: MainWindow, notebook_id: int, title: str, *, pdf: bool = 
         folder = note_dir(window.notebooks_screen.library_dir, note.id)
         folder.mkdir(parents=True)
         build_pdf(folder / "source.pdf", [PageSpec(300, 400) for _ in range(6)])
-        repo.update_note(note.id, source_pdf=f"notes/{note.id}/source.pdf")
+        repo.update_note(note.id, source_file=f"notes/{note.id}/source.pdf")
     return note.id
 
 

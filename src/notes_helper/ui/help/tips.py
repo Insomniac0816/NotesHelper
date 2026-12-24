@@ -116,12 +116,17 @@ class TipBanner(NoticeBar):
         self.show_text(tip.message())
 
 
-def left_out_notice(count: int) -> str:
-    """What an import saved with no review left out, and how to get it back."""
+def left_out_notice(count: int, *, crop: bool = True) -> str:
+    """What an import saved with no review left out, and how to get it back: with the crop tool
+    (``crop``), or from the PowerPoint or Word file itself."""
     items = "1 item was" if count == 1 else f"{count} items were"
+    if crop:
+        back = f"Crop it from the original PDF ({tip_keys('pdf_crop')})."
+    else:
+        back = "Copy it from the original file: ⋮, then Open original."
     return (
         f"{items} left out of this import, such as page numbers, headers and decorations. "
-        f"Something missing? Crop it from the original PDF ({tip_keys('pdf_crop')})."
+        f"Something missing? {back}"
     )
 
 
@@ -141,11 +146,11 @@ class LeftOutBanner(NoticeBar):
     def __init__(self, parent: QWidget | None = None) -> None:
         super().__init__("leftOutBanner", "Dismiss the message", parent)
 
-    def show_import(self, left_out: int, read: int, pages: int) -> None:
+    def show_import(self, left_out: int, read: int, pages: int, *, crop: bool = True) -> None:
         """Nothing to say (0 and 0): not shown."""
         parts = [read_notice(read, pages)] if read else []
         if left_out:
-            parts.append(left_out_notice(left_out))
+            parts.append(left_out_notice(left_out, crop=crop))
         if parts:
             self.show_text(" ".join(parts))
 

@@ -151,7 +151,7 @@ def test_the_notebook_is_stored_as_real_nodes() -> None:
     stored = repo.list_notes(notebook.id)
     assert [n.title for n in stored] == [n.title for n in notes]
     for note, guide in zip(stored, notes, strict=True):
-        assert note.source_pdf is None
+        assert note.source_file is None
         forest = repo.load_tree(note.id)
         assert not is_new_note(note, forest)  # opens like any saved note
         assert _forest_texts(forest) == _texts(guide.nodes)  # same order, same nesting

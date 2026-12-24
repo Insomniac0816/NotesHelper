@@ -1,4 +1,5 @@
-"""Import screen: choose or drop PDFs for a notebook, and watch them being read.
+"""Import screen: choose or drop files (PDF, PowerPoint or Word, task 8.5) for a notebook, and
+watch them being read. "PDFs" in the names and comments here are any of these files.
 
 An import starts inside a notebook (task 8.32), so the screen only names it
 (``import_into``). Getting started is the exception, as nothing is imported into it: from
@@ -40,8 +41,17 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from notes_helper.core.source_file import (
+    CANNOT_IMPORT_MESSAGE,
+    DIALOG_FILTER,
+    PPTX,
+    can_import,
+    is_pdf,
+    suffix,
+    why_not,
+)
 from notes_helper.db import Repository
-from notes_helper.importer.pipeline import ImportDraft, ImportOutcome, read_pdf, save_draft
+from notes_helper.importer.pipeline import ImportDraft, ImportOutcome, read_file, save_draft
 from notes_helper.ui.dropdown import Dropdown
 from notes_helper.ui.help.guide_notebook import guide_id
 from notes_helper.ui.help.tips import read_notice
@@ -59,11 +69,10 @@ from notes_helper.ui.themed import set_icon
 
 NEW_NOTEBOOK_LABEL: Final = "New notebook…"
 CHOOSE_NOTEBOOK_TEXT: Final = "Choose a notebook"
-NOT_A_PDF_MESSAGE: Final = "Only PDF files can be imported. Choose a file that ends in .pdf."
 CANCELLED_MESSAGE: Final = "Import cancelled. Nothing was saved."
-NOT_SAVED_MESSAGE: Final = "The note was not saved. Import the PDF again to review it again."
-NOT_A_PDF_REASON: Final = "Not a PDF file."
+NOT_SAVED_MESSAGE: Final = "The note was not saved. Import the file again to review it again."
 CROP_BACK_TEXT: Final = "If something is missing, crop it from a note's original PDF."
+COPY_BACK_TEXT: Final = "If something is missing, copy it from a note's original file."
 NAMES_SHOWN: Final = 4  # files named on the file line before "and N more"
 # Share of the progress bar for each stage: reading pages takes nearly all of the time.
 _READ_END: Final = 80
@@ -79,10 +88,6 @@ def files_from_mime(mime: QMimeData) -> list[Path]:
     if not urls or not all(url.isLocalFile() for url in urls):
         return []
     return [Path(url.toLocalFile()) for url in urls]
-
-
-def is_pdf(path: Path) -> bool:
-    return path.suffix.lower() == ".pdf"
 
 
 def natural_key(path: Path) -> tuple[tuple[str | int, ...], str]:
@@ -114,11 +119,15 @@ def files_text(paths: Sequence[Path]) -> str:
     more = len(paths) - NAMES_SHOWN
     if more > 0:
         names += f" and {more} more"
-    return f"{len(paths)} PDFs: {names}"
+    what = "PDFs" if all(is_pdf(path) for path in paths) else "files"
+    return f"{len(paths)} {what}: {names}"
 
 
-def not_pdfs_text(paths: Sequence[Path]) -> str:
-    return "Not a PDF, so left out: " + ", ".join(path.name for path in paths) + "."
+def left_out_files_text(paths: Sequence[Path]) -> str:
+    """Files chosen with others that cannot be imported, and why (each reason once)."""
+    names = ", ".join(path.name for path in paths)
+    reasons = " ".join(dict.fromkeys(why_not(path) for path in paths))
+    return f"Left out: {names}. {reasons}"
 
 
 def batch_summary(
@@ -142,7 +151,8 @@ def batch_summary(
             items = "1 item" if removed == 1 else f"{removed} items"
             lines[0] += f" Left out {items} such as page numbers, headers and watermarks."
             if not reviewed:
-                lines[0] += f" {CROP_BACK_TEXT}"
+                pdfs = all(is_pdf(outcome.note.source_file or "") for outcome in saved)
+                lines[0] += f" {CROP_BACK_TEXT if pdfs else COPY_BACK_TEXT}"
         read = sum(outcome.read > 0 for outcome in saved)
         if read:
             lines[0] += f" {read_in_batch_text(read)}"
@@ -161,7 +171,9 @@ def batch_summary(
 def progress_percent(stage: str, done: int, total: int) -> int:
     """Where the whole import is, from 0 to 100, given one stage's progress."""
     share = done / total if total > 0 else 0.0
-    if stage in ("reading", "recognising"):  # a scan is gone through twice
+    if stage == "opening":
+        return 0
+    if stage in ("reading", "slides", "recognising"):  # a scan is gone through twice
         return round(_READ_END * share)
     if stage == "cleaning":
         return _CLEAN_AT
@@ -173,6 +185,10 @@ def progress_percent(stage: str, done: int, total: int) -> int:
 def progress_text(stage: str, done: int, total: int) -> str:
     if stage == "reading":
         return f"Reading page {done} of {total}"
+    if stage == "slides":
+        return f"Reading slide {done} of {total}"
+    if stage == "opening":
+        return "Reading the file"
     if stage == "recognising":
         return f"Reading the text in pictures: page {min(done + 1, total)} of {total}"
     if stage == "cleaning":
@@ -183,8 +199,11 @@ def progress_text(stage: str, done: int, total: int) -> str:
 
 
 def outcome_text(outcome: ImportOutcome) -> str:
-    pages = "1 page" if outcome.pages == 1 else f"{outcome.pages} pages"
-    text = f"Imported “{outcome.note.title}” into {outcome.notebook_name} ({pages})."
+    text = f"Imported “{outcome.note.title}” into {outcome.notebook_name}"
+    if outcome.pages:  # a Word file has none
+        unit = "slide" if suffix(outcome.note.source_file or "") == PPTX else "page"
+        text += f" ({outcome.pages} {unit}{'' if outcome.pages == 1 else 's'})"
+    text += "."
     if outcome.removed:
         items = "1 item" if outcome.removed == 1 else f"{outcome.removed} items"
         text += f" Left out {items} such as page numbers, headers and watermarks."
@@ -206,7 +225,7 @@ def _discard_draft(result: object) -> None:
 
 
 class ImportScreen(QWidget):
-    """Choose PDFs (button or drop), choose a notebook, read them with progress and Cancel.
+    """Choose files (button or drop), choose a notebook, read them with progress and Cancel.
 
     Reading runs on its own thread (``WorkerRunner``), so the window never waits on it.
     When it ends, ``drafted`` hands a ``PendingImport`` on for review; the review screen
@@ -239,7 +258,7 @@ class ImportScreen(QWidget):
         library_dir: Path,
         parent: QWidget | None = None,
         *,
-        read_fn: ReadFunction = read_pdf,
+        read_fn: ReadFunction = read_file,
         prefs: AppSettings | None = None,
     ) -> None:
         super().__init__(parent)
@@ -278,15 +297,19 @@ class ImportScreen(QWidget):
         self._runner.cancelled.connect(self._on_cancelled)
         self._runner.finished.connect(self._on_thread_finished)
 
-        title = QLabel("Import a lecture PDF")
+        title = QLabel("Import a lecture")
         title.setProperty("role", "title")
-        intro = QLabel("Turn a PDF into an editable tree of notes. The original PDF is kept.")
+        intro = QLabel(
+            "Turn a PDF, PowerPoint or Word file into an editable tree of notes. The original "
+            "file is kept."
+        )
+        intro.setWordWrap(True)
         intro.setProperty("role", "muted")
 
-        self.drop_hint = QLabel("Drop one or more PDFs anywhere on this window, or")
+        self.drop_hint = QLabel("Drop one or more files anywhere on this window, or")
         self.drop_hint.setProperty("role", "muted")
-        self.choose_button = QPushButton("Choose PDF…")
-        self.choose_button.setToolTip("Pick one or more PDF files to import")
+        self.choose_button = QPushButton("Choose files…")
+        self.choose_button.setToolTip("Pick one or more PDF, PowerPoint or Word files to import")
         self.choose_button.clicked.connect(self.choose_pdf)
         self.file_label = QLabel("No file chosen")
         self.file_label.setObjectName("importFile")
@@ -521,7 +544,7 @@ class ImportScreen(QWidget):
 
     @Slot()
     def choose_pdf(self) -> None:
-        names, _ = QFileDialog.getOpenFileNames(self, "Choose PDFs", "", "PDF files (*.pdf)")
+        names, _ = QFileDialog.getOpenFileNames(self, "Choose files", "", DIALOG_FILTER)
         if names:
             self.set_pdfs([Path(name) for name in names])
 
@@ -531,14 +554,15 @@ class ImportScreen(QWidget):
 
     def set_pdfs(self, paths: Sequence[Path]) -> bool:
         """Make ``paths`` the files to import, in natural order of their names. Files that
-        are not PDFs are left out, and said so; with no PDF at all, the choice stays.
+        cannot be imported are left out, and said why; with no other, the choice stays.
         True if the files were taken."""
         if self._busy():
             return False
-        pdfs = natural_sorted(path for path in paths if is_pdf(path))
-        others = [path for path in paths if not is_pdf(path)]
+        pdfs = natural_sorted(path for path in paths if can_import(path))
+        others = [path for path in paths if not can_import(path)]
         if not pdfs:
-            self._set_status(NOT_A_PDF_MESSAGE, error=True)
+            reasons = dict.fromkeys(why_not(path) for path in others)
+            self._set_status(" ".join(reasons) or CANNOT_IMPORT_MESSAGE, error=True)
             return False
         self._pdfs, self._not_pdfs = pdfs, others
         self.file_label.setText(files_text(pdfs))
@@ -547,7 +571,7 @@ class ImportScreen(QWidget):
             self._auto_name = _notebook_name_for(pdfs)
             self.notebook_name.setText(self._auto_name)
         if others:
-            self._set_status(not_pdfs_text(others), error=True)
+            self._set_status(left_out_files_text(others), error=True)
         else:
             self._set_status("", error=False)
         self._update_controls()
@@ -572,7 +596,7 @@ class ImportScreen(QWidget):
         self._queue = list(self._pdfs)
         self._batch_cancelled = False
         self._saved, self._skipped = [], []
-        self._failed = [(path.name, NOT_A_PDF_REASON) for path in self._not_pdfs]
+        self._failed = [(path.name, why_not(path)) for path in self._not_pdfs]
         self._set_status("", error=False)
         self.cancel_button.setEnabled(True)
         self._show_progress(True)
@@ -666,7 +690,7 @@ class ImportScreen(QWidget):
         path = self._queue.pop(0)
         self._reading = path
         self.progress_bar.setValue(0)
-        self.stage_label.setText("Opening the PDF")
+        self.stage_label.setText("Opening the file")
         if self._batch:
             position, count = self._read_position(), len(self._pdfs)
             self.batch_label.setText(batch_file_text(position, count, path.name))

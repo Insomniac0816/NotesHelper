@@ -57,11 +57,11 @@ def test_notebook_crud(repo: Repository) -> None:
 def test_note_crud(repo: Repository) -> None:
     a, b = repo.create_notebook("A"), repo.create_notebook("B")
     note = repo.create_note(a.id, "Lecture 1", "pdfs/l1.pdf")
-    assert (note.notebook_id, note.title, note.source_pdf) == (a.id, "Lecture 1", "pdfs/l1.pdf")
+    assert (note.notebook_id, note.title, note.source_file) == (a.id, "Lecture 1", "pdfs/l1.pdf")
     assert repo.list_notes(a.id) == [note]
 
     moved = repo.update_note(note.id, notebook_id=b.id, title="Lecture one")
-    assert (moved.notebook_id, moved.title, moved.source_pdf) == (
+    assert (moved.notebook_id, moved.title, moved.source_file) == (
         b.id,
         "Lecture one",
         "pdfs/l1.pdf",

@@ -54,7 +54,7 @@ from notes_helper.importer.build import BuildResult, DraftNode, build_tree, titl
 from notes_helper.importer.clean import clean
 from notes_helper.importer.extract import extract
 from notes_helper.importer.items import BuildConfig
-from notes_helper.importer.pipeline import import_pdf
+from notes_helper.importer.pipeline import import_file
 
 _QUOTES = str.maketrans("\u2018\u2019\u201c\u201d", "''\"\"")
 
@@ -326,7 +326,7 @@ def test_display_equations_import_as_pictures_found_by_search(name: str, tmp_pat
     connection = connect()
     try:
         repo = Repository(connection)
-        import_pdf(fixture.pdf_path, repo, "Fixture", tmp_path / "library")
+        import_file(fixture.pdf_path, repo, "Fixture", tmp_path / "library")
         for equation in fixture.expected.equations:
             found = [(node.type, node.source_page) for node in repo.search(equation.text)]
             assert (model.NodeType.IMAGE, equation.page) in found, equation

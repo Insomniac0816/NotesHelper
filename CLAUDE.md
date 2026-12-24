@@ -1,12 +1,13 @@
 # Notes Helper
 
-Offline desktop notebook app for students. Import a lecture PDF, get a clean, editable
+Offline desktop notebook app for students. Import a lecture (PDF, PPTX or DOCX), get a clean, editable
 tree of notes, and export it as Markdown.
 
 ## Stack
 - Python 3.12, PySide6 (Qt Widgets, styled with QSS)
 - SQLite through the built-in `sqlite3` module (FTS5 for search)
 - PDF extraction: `pypdfium2`, with `pdfplumber` if line or table detail is needed
+- PPTX and DOCX: read with `zipfile` and `xml.etree` only (`importer/office/`), no dependency
 - OCR for scanned pages: `onnxruntime` with two PP-OCRv6 models in `importer/models/`. Keep it at
   1.23.2: later macOS builds hold a telemetry uploader. See `docs/ocr-comparison.md`
 - `uv` for dependencies, `pytest` (+ `pytest-qt`), `ruff`, `mypy`
@@ -26,19 +27,20 @@ Installers: `installers\windows\build.ps1` on Windows, `installers/macos/build.s
 
 ## Layout
 - `src/notes_helper/core/` node model and tree operations, no Qt imports
-- `src/notes_helper/importer/` PDF pipeline, no Qt imports
+- `src/notes_helper/importer/` import pipeline (PDF; `office/` for PPTX and DOCX), no Qt imports
 - `src/notes_helper/db/` storage and migrations
 - `src/notes_helper/ui/` `library/`, `reader/`, `editor/`, `workshop/`, `settings/`, `theme/`
 - `fixtures/` sample PDFs with expected output
 - `docs/design/` UI mockups (the source of truth for visuals)
 
 ## Data model
-Notebook > Note (one per imported lecture, or written from scratch with no PDF) > Node tree.
+Notebook > Note (one per imported lecture, or written from scratch with no file) > Node tree.
 
 Node: `id, note_id, parent_id, position, type, content, style, source_page, image_path`
 - `type`: chapter, heading, block, line, image
 - `source_page` is NULL for a node not linked to a page, which is how a node the student wrote
-  starts, and `source_pdf` is NULL for a blank note
+  starts, and `source_file` (the kept original: `.pdf`, `.pptx` or `.docx`) is NULL for a blank
+  note. For a PPTX `source_page` is the slide's number; for a DOCX it is always NULL
 - `style`: text size and colour, `pill`, and `callout` (a box around a line or block and all under it;
   no callout inside a callout)
 - Image nodes: `content` is the caption (searchable), `image_path` the file (never indexed)
@@ -69,7 +71,12 @@ Node: `id, note_id, parent_id, position, type, content, style, source_page, imag
 - Never discard silently: flag removed items so the student can restore them on the review
   screen. That screen is off by default ("Review before saving", Settings > Import): the new note
   then says how many items were left out, and the crop tool brings them back from the original PDF.
-- Keep the original PDF, and `source_page` on every node.
+- Keep the original file, and `source_page` on every node (not for a DOCX).
+- PPTX and DOCX: the title of a slide or a Word heading style gives the level, never a guess when
+  the file says it. Footers, slide numbers, hidden text and speaker notes are flagged; so are charts
+  and pictures the app cannot draw (EMF, WMF), which restore as a line with their name.
+- Everything about pages (PDF pane, view buttons, crop tool, page links) is only for a note whose
+  original is a PDF: ask `ReaderScreen.pdf_path()`, not `source_file`. Other notes have Open original.
 - A page with no text layer is read by OCR (English, Simplified and Traditional Chinese, left to
   right), and the new note says to check it. In a PDF that is all scans the page picture is flagged
   as removed; in a mixed one it stays, under the slide's title. A PDF with no text even in its

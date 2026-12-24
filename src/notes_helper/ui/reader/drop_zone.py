@@ -1,11 +1,12 @@
-"""The PDF drop zone of an empty notebook (task 5.3, ``docs/design/Help — Empty
-notebook.svg``): "Drop a lecture PDF here or choose a file".
+"""The drop zone of an empty notebook (task 5.3, ``docs/design/Help — Empty
+notebook.svg``): "Drop a lecture file here or choose a file". PDF, PowerPoint and Word files
+(task 8.5) are all taken.
 
-PDFs dropped on it (``pdf_dropped``, one or more since task 7.11) or chosen with its link
+Files dropped on it (``pdf_dropped``, one or more since task 7.11) or chosen with its link
 (``choose_clicked``) are imported into the notebook at once. It accepts a drag of local files
-with at least one PDF among them, and lights up while one is over it; anything else goes on
-to the window, which explains what it takes. Other files in the drag are listed as not PDFs
-by the import screen.
+with at least one of these among them, and lights up while one is over it; anything else goes on
+to the window, which explains what it takes. The import screen says why any other files in
+the drag were left out.
 """
 
 from __future__ import annotations
@@ -16,12 +17,15 @@ from PySide6.QtCore import QSize, Qt, Signal
 from PySide6.QtGui import QDragEnterEvent, QDragLeaveEvent, QDropEvent
 from PySide6.QtWidgets import QFrame, QHBoxLayout, QLabel, QPushButton, QToolButton, QVBoxLayout
 
-from notes_helper.ui.library.import_screen import files_from_mime, is_pdf
+from notes_helper.core.source_file import can_import
+from notes_helper.ui.library.import_screen import files_from_mime
 from notes_helper.ui.themed import set_icon
 
-DROP_TEXT: Final = "Drop a lecture PDF here or"
+DROP_TEXT: Final = "Drop a lecture file here or"
 CHOOSE_TEXT: Final = "choose a file"
-DROP_HINT: Final = "It opens here as a note, and the original PDF is kept with it."
+DROP_HINT: Final = (
+    "PDF, PowerPoint or Word. It opens here as a note, and the original file is kept with it."
+)
 
 
 class PdfDropZone(QFrame):
@@ -41,15 +45,15 @@ class PdfDropZone(QFrame):
         arrow.setIconSize(QSize(36, 36))
         arrow.setFocusPolicy(Qt.FocusPolicy.NoFocus)
         arrow.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents)
-        arrow.setAccessibleName("Drop a PDF")
-        arrow.setToolTip("Drop a PDF")
+        arrow.setAccessibleName("Drop a file")
+        arrow.setToolTip("Drop a file")
         self.label = QLabel(DROP_TEXT)
         self.label.setObjectName("dropText")
         self.choose_button = QPushButton(CHOOSE_TEXT)
         self.choose_button.setObjectName("helpLink")
         self.choose_button.setFlat(True)
         self.choose_button.setCursor(Qt.CursorShape.PointingHandCursor)
-        self.choose_button.setToolTip("Pick a PDF file to import into this notebook")
+        self.choose_button.setToolTip("Pick a file to import into this notebook")
         self.choose_button.clicked.connect(self.choose_clicked)
         line = QHBoxLayout()
         line.setSpacing(4)
@@ -81,7 +85,7 @@ class PdfDropZone(QFrame):
         self.style().polish(self)
 
     def dragEnterEvent(self, event: QDragEnterEvent) -> None:
-        if any(is_pdf(path) for path in files_from_mime(event.mimeData())):
+        if any(can_import(path) for path in files_from_mime(event.mimeData())):
             event.acceptProposedAction()
             self._set_dragging(True)
         else:
@@ -94,7 +98,7 @@ class PdfDropZone(QFrame):
     def dropEvent(self, event: QDropEvent) -> None:
         self._set_dragging(False)
         paths = files_from_mime(event.mimeData())
-        if not any(is_pdf(path) for path in paths):
+        if not any(can_import(path) for path in paths):
             event.ignore()
             return
         event.acceptProposedAction()
