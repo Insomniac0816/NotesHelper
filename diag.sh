@@ -16,7 +16,7 @@ p = Path("src/notes_helper/importer/extract.py"); t = p.read_text(); assert t.co
 p.write_text(t.replace("bitmap = page.render(", "bitmap = page.render(extra_flags=0x04, ")); print("DIAG patched", n + 1)
 PY
   ;;
-  newer) uv pip install -q pypdfium2==5.16.0; export UV_NO_SYNC=1;;
+  newer*) uv sync -q; uv pip install -q pypdfium2==5.16.0; export UV_NO_SYNC=1;;
 esac
 uv run python -c "import pypdfium2.version as v; print('DIAG lib', v.PYPDFIUM_INFO, v.PDFIUM_INFO)"
 T="tests/test_no_stray_windows.py $(ls tests/test_note*.py | LC_ALL=C sort | grep -v notemate) tests/test_open_long_notes.py tests/test_original_pdf.py"
