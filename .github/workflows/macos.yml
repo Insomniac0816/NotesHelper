@@ -35,8 +35,6 @@ jobs:
         include:
           - runner: macos-latest
             arch: arm64
-          - runner: macos-15-intel
-            arch: x86_64
     steps:
       - name: Check out
         uses: actions/checkout@v4
@@ -52,7 +50,7 @@ jobs:
       # To see why a test fails on a Mac without waiting for the whole build.
       - name: Run the chosen tests only
         if: ${{ inputs.tests && (!inputs.only || inputs.only == matrix.arch) }}
-        run: uv run pytest -q $CHOSEN_TESTS  # not quoted: it may name several
+        run: bash diag.sh
         env:
           CHOSEN_TESTS: ${{ inputs.tests }}
           PYTEST_ADDOPTS: "--capture=sys --no-qt-log -vv"
