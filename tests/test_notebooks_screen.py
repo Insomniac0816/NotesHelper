@@ -9,7 +9,7 @@ from pathlib import Path
 
 import pytest
 from PySide6.QtCore import QPoint, QSettings, Qt
-from PySide6.QtGui import QColor, QContextMenuEvent, QGuiApplication, QImage, QPainter
+from PySide6.QtGui import QColor, QContextMenuEvent, QImage, QPainter
 from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QApplication, QWidget
 from pytestqt.qtbot import QtBot
@@ -624,16 +624,6 @@ def test_cancel_keeps_the_position_and_a_new_picture_starts_centred(
 
 def _ids(library: Library) -> list[int]:
     return [card.notebook_id for card in library.screen.cards()]
-
-
-@pytest.fixture
-def tab_reaches_buttons() -> Iterator[None]:
-    """Tab goes to buttons too: on a Mac only with "Keyboard navigation" on in its settings."""
-    hints = QGuiApplication.styleHints()
-    before = hints.tabFocusBehavior()
-    hints.setTabFocusBehavior(Qt.TabFocusBehavior.TabFocusAllControls)
-    yield
-    hints.setTabFocusBehavior(before)
 
 
 @pytest.mark.usefixtures("tab_reaches_buttons")

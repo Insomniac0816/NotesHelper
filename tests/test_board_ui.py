@@ -29,6 +29,7 @@ from notes_helper.ui.workshop.board_page import BoardPage
 from notes_helper.ui.workshop.canvas import BoardCanvas, rows_mime
 from notes_helper.ui.workshop.preview import PreviewPopup
 from notes_helper.ui.workshop.screen import NotebookRow, WorkshopScreen
+from screen_fit import needs_window
 
 LEFT = Qt.MouseButton.LeftButton
 Key = Qt.Key
@@ -314,6 +315,7 @@ def test_rows_are_ticked_with_the_mouse_and_not_placed_twice(app: App) -> None:
 
 
 def test_a_row_dropped_on_the_board_lands_there(app: App) -> None:
+    needs_window(app.window, 1280, 800)
     app.open(app.stored(app.mito))
     canvas, at = app.canvas, QPointF(120, 500)
     data = rows_mime([app.atp])
@@ -413,6 +415,7 @@ def test_keeping_a_deleted_row_as_an_own_card(app: App) -> None:
 
 
 def test_writing_a_card_with_a_double_click_and_an_input_method(app: App) -> None:
+    needs_window(app.window, 1280, 800)
     app.new_board()
     spot = QPoint(200, 420)
     QTest.mouseDClick(app.canvas, LEFT, pos=spot)

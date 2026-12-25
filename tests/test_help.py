@@ -67,6 +67,7 @@ from notes_helper.ui.settings.store import AppSettings
 from notes_helper.ui.shortcuts import SHORTCUTS, shown_forms, tip_keys
 from notes_helper.ui.side_rail import NOTEBOOKS
 from notes_helper.ui.theme import DARK
+from screen_fit import needs_window
 
 WAIT_MS = 10_000
 
@@ -371,6 +372,7 @@ def test_an_empty_notebook_offers_a_drop_zone_and_new_note(qtbot: QtBot, app: Ap
 
 def test_a_search_with_no_results_says_so(qtbot: QtBot, app: App) -> None:
     """The bar's own ✕ and Escape clear it: no Clear search button, in a note or on Home."""
+    needs_window(app.window, 1400, 860)
     _open_guide(app)
     reader = app.reader
     reader.search.setText("zzzz not in the guide")
