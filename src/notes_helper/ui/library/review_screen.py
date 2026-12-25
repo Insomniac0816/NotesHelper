@@ -245,7 +245,8 @@ class ReviewScreen(QWidget):
         self.batch_label = QLabel(batch_text(pending))
         self.batch_label.setObjectName("reviewBatch")
         self.batch_label.setProperty("role", "muted")
-        self.batch_label.setVisible(pending.in_batch)
+        if not pending.in_batch:  # only ever hidden here: shown with no parent, it is a window
+            self.batch_label.hide()
         self.summary_label = QLabel()
         self.summary_label.setProperty("role", "muted")
 
@@ -282,7 +283,8 @@ class ReviewScreen(QWidget):
         page_layout.addLayout(nav)
         page_layout.addWidget(self.page_view, 1)
         page_panel = self._panel("Original page", page_box)
-        page_panel.setVisible(self._drawn)
+        if not self._drawn:
+            page_panel.hide()
 
         # Left out
         self.removed_title = QLabel()

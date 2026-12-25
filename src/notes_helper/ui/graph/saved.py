@@ -318,8 +318,9 @@ class SavedGraphsPopup(Popup):
         strip.addWidget(self.undo_label)
         strip.addWidget(self.undo_button)
         self.undo_strip.hide()
-        for one in (self.rename_button, self.delete_button, self.insert_button):
-            one.setVisible(not self._in_note)
+        if self._in_note:  # only ever hidden here: shown with no parent, each is a window
+            for one in (self.rename_button, self.delete_button, self.insert_button):
+                one.hide()
         footer = QHBoxLayout()
         footer.setContentsMargins(0, 0, 12, 0)
         footer.setSpacing(12)

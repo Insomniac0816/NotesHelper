@@ -297,9 +297,10 @@ def test_a_ghost_of_the_row_follows_the_pointer(setup: Setup) -> None:
     source = _grab(setup, ids[CACHE])
     _drag_to(setup, source, ids[CAPACITY], 0.1)
     assert ghost.isVisible() and ghost.count == 2  # the selection, with its count
-    before = ghost.pos()
+    bar = view.verticalScrollBar()
+    before = ghost.pos().y() + bar.value()  # on the page, which scrolls to show the next row
     _drag_to(setup, source, ids[BYTES], 0.9)
-    assert ghost.pos().y() > before.y()
+    assert ghost.pos().y() + bar.value() > before
     assert ghost.height() <= source.height()
     QTest.keyClick(source, Qt.Key.Key_Escape)
     assert not ghost.isVisible()

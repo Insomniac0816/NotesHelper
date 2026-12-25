@@ -317,6 +317,7 @@ class NotebooksScreen(QWidget):
         content.setObjectName("notebookGridContent")
         content.installEventFilter(self)  # Down on a card that nothing is under
         self._content = content
+        self.search.installEventFilter(self)  # Down goes to what was found
         column = QVBoxLayout(content)
         column.setContentsMargins(0, 0, 0, 0)
         column.setSpacing(28)
@@ -600,10 +601,6 @@ class NotebooksScreen(QWidget):
         self.scroll_area.ensureWidgetVisible(row, 0, row.height())
 
     def keyPressEvent(self, event: QKeyEvent) -> None:
-        if event.key() == Qt.Key.Key_Down and self.search.hasFocus():
-            self.focus_found()
-            event.accept()
-            return
         if event.key() == Qt.Key.Key_Escape and self.search.hasFocus():
             self.back_requested.emit()  # the bar was empty: else it took the key itself
             event.accept()
@@ -611,7 +608,17 @@ class NotebooksScreen(QWidget):
         super().keyPressEvent(event)
 
     def eventFilter(self, watched: QObject, event: QEvent) -> bool:
-        """Down on a card of the last line goes on to the notes found under it."""
+        """Down in the search bar goes to what was found: caught before the field gets it, as
+        on a Mac a text field uses the key itself. Down on a card of the last line goes on to
+        the notes found under it."""
+        if (
+            watched is self.search
+            and isinstance(event, QKeyEvent)
+            and event.type() == QEvent.Type.KeyPress
+            and event.key() == Qt.Key.Key_Down
+        ):
+            self.focus_found()
+            return True
         if (
             watched is self._content
             and isinstance(event, QKeyEvent)

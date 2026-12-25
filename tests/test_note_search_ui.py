@@ -199,8 +199,12 @@ def test_a_matching_notebook_stays_first(app: App) -> None:
     [card] = app.home.cards()
     assert card.notebook_id == app.physics
     assert [r[0] for r in app.results()] == ["Decision trees"]
-    top = app.home.results.mapTo(app.home, app.home.results.rect().topLeft()).y()
-    assert card.mapTo(app.home, card.rect().bottomLeft()).y() < top
+
+    def above() -> bool:
+        top = app.home.results.mapTo(app.home, app.home.results.rect().topLeft()).y()
+        return bool(card.mapTo(app.home, card.rect().bottomLeft()).y() < top)
+
+    app.qtbot.waitUntil(above, timeout=WAIT_MS)  # once the page has laid itself out
 
 
 def test_the_notes_wait_for_a_pause_and_two_characters(app: App) -> None:

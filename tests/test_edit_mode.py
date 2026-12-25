@@ -830,8 +830,12 @@ def test_enter_on_the_last_row_leaves_no_ghost_row_while_the_page_scrolls(
         bar.setValue(bar.maximum())
         qtbot.wait(300)
         assert view.edit(view.visible_rows()[-1].node_id, None)
+        # Not quite at the end, so the new row is out of view whatever the font: it scrolls.
+        bar.setValue(bar.maximum() - 20)
+        before = bar.value()
         _key(_editor(setup), Qt.Key.Key_Return)
         qtbot.wait(60)
+        assert bar.value() > before
         overlays = [
             w for w in view.viewport().findChildren(QWidget, "motionSlide") if w.isVisible()
         ]

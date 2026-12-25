@@ -133,7 +133,8 @@ def test_text_from_picture_goes_into_the_note_as_one_undo_step(qtbot: QtBot, sca
     before = _saved_ids(setup, ids["note"])
     _pick_text_from_picture(qtbot, setup, TEXT_BOX)
     assert pane.crop_note.isVisible() and pane.crop_note.text() == READING_TEXT
-    qtbot.waitUntil(reader.is_editing, timeout=WAIT_MS)  # edit mode started for it
+    # Edit mode started for it, once the real models have read it (slow on a build machine).
+    qtbot.waitUntil(reader.is_editing, timeout=6 * WAIT_MS)
     editor = _editor(setup)
     new = [node for node in editor.tree.walk() if node.id not in before]
     assert [node.content for node in new] == READ

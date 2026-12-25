@@ -196,8 +196,9 @@ class ExportPopup(Popup):
         if self.format_choice.value is None:
             self.format_choice.set_value(MARKDOWN)
         self.format_choice.changed.connect(self._format_picked)
-        format_label.setVisible(export_pdf is not None)
-        self.format_choice.setVisible(export_pdf is not None)
+        if export_pdf is None:  # only ever hidden here: shown with no parent, each is a window
+            format_label.hide()
+            self.format_choice.hide()
         format_row = QHBoxLayout()
         format_row.addWidget(self.format_choice)
         format_row.addStretch()
@@ -236,7 +237,8 @@ class ExportPopup(Popup):
         self.editing_label = QLabel(EDITING_TEXT)
         self.editing_label.setWordWrap(True)
         self.editing_label.setProperty("role", "muted")
-        self.editing_label.setVisible(editing)
+        if not editing:
+            self.editing_label.hide()
         self.error_label = QLabel()
         self.error_label.setObjectName("exportError")
         self.error_label.setWordWrap(True)

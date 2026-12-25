@@ -26,7 +26,7 @@ from notes_helper.db import Repository, connect
 from notes_helper.ui.library.import_screen import ImportScreen
 from notes_helper.ui.library.notebooks_screen import NotebooksScreen
 from notes_helper.ui.main_window import MainWindow
-from notes_helper.ui.reader.header import NAME_MIN, SEARCH_MIN, EditButton
+from notes_helper.ui.reader.header import NAME_MIN, SEARCH_MIN, EditButton, EditState
 from notes_helper.ui.reader.pdf_place import PdfMode
 from notes_helper.ui.reader.reader_screen import HOIST_PICK_TEXT, ReaderScreen
 from notes_helper.ui.settings.store import AppSettings
@@ -253,6 +253,17 @@ def test_the_edit_button_is_an_icon_when_nothing_else_can_give_way(app: App) -> 
     header.resize(620, header.height())
     assert button.width() == 48
     assert button.toolButtonStyle() is Qt.ToolButtonStyle.ToolButtonIconOnly
+
+
+def test_the_edit_button_has_room_for_each_of_its_texts(app: App) -> None:
+    button = app.reader.edit_button
+    assert isinstance(button, EditButton)
+    width = button.full_width()
+    for state in EditState:
+        button.show_state(state)
+        assert button.full_width() == width >= button.sizeHint().width()
+    button.set_compact(True)
+    assert button.full_width() == width  # measured as if its text was there
 
 
 # Every action, with the mouse and with its keys

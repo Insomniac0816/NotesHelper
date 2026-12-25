@@ -46,7 +46,6 @@ PLACEHOLDER: Final = "Find block or keyword (Enter / Shift+Enter)"
 SHORT_PLACEHOLDER: Final = "Find block or keyword"
 TYPING_ROOM: Final = 190  # with less left for the text, "1 of 8" becomes "1/8"
 STEP_SIZE: Final = 26  # Previous and Next match
-EDIT_PADDING: Final = 24  # left and right together, as in qss.py
 TAIL_MARGIN: Final = 10  # after Next match, inside the box
 
 
@@ -184,6 +183,7 @@ class EditButton(QToolButton):
         self.setIconSize(QSize(20, 20))
         self.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextBesideIcon)
         self._state = EditState.READING
+        self._around = 0
         self.show_state(EditState.READING)
 
     @property
@@ -200,17 +200,25 @@ class EditButton(QToolButton):
         self._restyle()
 
     def full_width(self) -> int:
+        """The width that shows the longest of its texts, whichever it shows now."""
+        if not self.property("compact"):
+            self._measure()
+        return max(self._text_width(text) for text, _, _ in EDIT_LOOKS.values()) + self._around
+
+    def _text_width(self, text: str) -> int:
+        return self.fontMetrics().size(Qt.TextFlag.TextShowMnemonic, text).width()
+
+    def _measure(self) -> None:
+        """What Qt puts around the text (the icon, spaces, padding): not the same on a Mac."""
         self.ensurePolished()
-        texts, flag = self.fontMetrics(), Qt.TextFlag.TextShowMnemonic
-        widest = max(texts.size(flag, text).width() for text, _, _ in EDIT_LOOKS.values())
-        # As Qt adds it up: a space each side of the text, 4 px after the icon, 3 px, padding.
-        spaces = 2 * texts.horizontalAdvance(" ")
-        return widest + spaces + self.iconSize().width() + 7 + EDIT_PADDING
+        self._around = self.sizeHint().width() - self._text_width(self.text())
 
     def set_compact(self, compact: bool) -> None:
         """Only the icon, or the icon and its text."""
         if self.property("compact") is compact:
             return
+        if compact:
+            self._measure()  # while its text still shows
         self.setProperty("compact", compact)
         style = Qt.ToolButtonStyle
         self.setToolButtonStyle(

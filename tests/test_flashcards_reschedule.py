@@ -15,6 +15,7 @@ from PySide6.QtWidgets import QApplication
 
 from notes_helper.core.flashcards import Grade, Memory
 from notes_helper.core.settings_defs import WorkshopTool
+from notes_helper.ui import shortcuts
 from notes_helper.ui.side_rail import SETTINGS, WORKSHOP
 from notes_helper.ui.theme import DARK
 from notes_helper.ui.themed import apply_theme
@@ -132,8 +133,11 @@ def test_with_only_the_keyboard(app: App) -> None:
         QTest.keyClick(menu, Key.Key_Down)
         action = menu.activeAction()
         chosen.append(action.text() if action is not None else "")
-    assert chosen == ["Half (1)", "All (2)", "Half (1)"]
-    QTest.keyClick(menu, Key.Key_Up)
+    if shortcuts.is_mac():  # a Mac's menu stops at its last line, others start again
+        assert chosen == ["Half (1)", "All (2)", "All (2)"]
+    else:
+        assert chosen == ["Half (1)", "All (2)", "Half (1)"]
+        QTest.keyClick(menu, Key.Key_Up)
     QTest.keyClick(menu, Key.Key_Return)
     assert due(app) == set()
     assert app.shop.review_button.text() == NOTHING_DUE_TEXT
