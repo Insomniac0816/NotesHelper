@@ -36,7 +36,7 @@ from notes_helper.ui.settings.store import REVIEW_IMPORTS, AppSettings
 from notes_helper.ui.side_rail import NOTEBOOKS
 from pdf_builder import PageSpec, build_pdf
 
-WAIT_MS = 30_000
+WAIT_MS = 120_000  # a scan takes up to 40 s to read on a slow test Mac
 
 
 @dataclass
