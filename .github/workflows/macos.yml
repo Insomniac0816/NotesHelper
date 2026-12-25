@@ -26,7 +26,7 @@ permissions:
 
 jobs:
   build:
-    name: macOS ${{ matrix.arch }}
+    name: ${{ matrix.variant }}
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 120  # 1.3's tests alone take about an hour on the Intel runner
     strategy:
@@ -35,9 +35,24 @@ jobs:
         include:
           - runner: macos-15-intel
             arch: x86_64
+            variant: today
+          - runner: macos-15-intel
+            arch: x86_64
+            variant: no-stray
+          - runner: macos-15-intel
+            arch: x86_64
+            variant: old-code
+          - runner: macos-15-intel
+            arch: x86_64
+            variant: old-all
+          - runner: macos-15-intel
+            arch: x86_64
+            variant: no-notemate
     steps:
       - name: Check out
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
       - name: Install uv
         uses: astral-sh/setup-uv@v6
@@ -50,9 +65,9 @@ jobs:
       # To see why a test fails on a Mac without waiting for the whole build.
       - name: Run the chosen tests only
         if: ${{ inputs.tests && (!inputs.only || inputs.only == matrix.arch) }}
-        run: bash diag.sh
+        run: bash diag.sh ${{ matrix.variant }}
         env:
-          CHOSEN_TESTS: ${{ inputs.tests }}
+          OLD: 507b35aa5a6aabb9fb70621a865c47acbddb2d85
           PYTEST_ADDOPTS: "--capture=sys --no-qt-log -vv"
 
       # Runs the tests, the PyInstaller build, the --check-bundle step and makes the DMG.
