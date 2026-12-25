@@ -28,6 +28,7 @@ from notes_helper.ui.main_window import MainWindow
 from notes_helper.ui.reader.breadcrumb import SEPARATOR
 from notes_helper.ui.reader.reader_screen import ReaderScreen
 from notes_helper.ui.settings import store
+from notes_helper.ui.shortcuts import tip_text
 from notes_helper.ui.side_rail import NOTEBOOKS, SETTINGS, WORKSHOP
 from notes_helper.ui.theme import DARK
 from notes_helper.ui.themed import apply_theme
@@ -187,7 +188,7 @@ def test_a_notebook_without_cards_says_how_to_make_one(app: App) -> None:
     assert not app.shop.review_button.isEnabled()
     click(app.shop.rows[0])
     assert app.shop.cards_page.empty.isVisible()
-    assert app.shop.cards_page.empty.keys_label.text() == "Ctrl+Shift+D"
+    assert app.shop.cards_page.empty.keys_label.text() == tip_text("Ctrl+Shift+D")
     assert not app.shop.review_button.isEnabled() and not app.shop.drill_button.isVisible()
 
 

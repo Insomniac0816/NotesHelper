@@ -26,6 +26,7 @@ from notes_helper.ui.reader.linked_scroll import FOLLOW_MS
 from notes_helper.ui.reader.pdf_place import PdfMode, ScrollMode
 from notes_helper.ui.reader.reader_screen import ReaderScreen
 from notes_helper.ui.settings import store
+from notes_helper.ui.shortcuts import tip_text
 from test_reader_screen import Setup
 from test_reader_screen import _theme as _theme
 from test_reader_screen import setup as setup
@@ -104,7 +105,7 @@ def test_the_button_shows_in_split_only_and_is_off_at_first(qtbot: QtBot, lectur
         assert button.isVisibleTo(reader) is (mode is PdfMode.SPLIT)
     assert button.isEnabled() and not button.isChecked()
     assert not reader.scroll_linked()
-    assert "Ctrl+Shift+L" in button.toolTip()
+    assert tip_text("Ctrl+Shift+L") in button.toolTip()
 
 
 def test_the_button_and_the_key_toggle_it_and_keep_the_focus(

@@ -34,6 +34,7 @@ from notes_helper.ui.reader.reader_screen import PICK_A_CARD_TEXT, ReaderScreen
 LEFT = Qt.MouseButton.LeftButton
 CTRL = Qt.KeyboardModifier.ControlModifier
 SHIFT = Qt.KeyboardModifier.ShiftModifier
+CARD_KEYS = shortcuts.tip_text("Ctrl+Shift+D")  # as this system writes it
 
 # The commands
 
@@ -255,14 +256,14 @@ def test_the_row_menu_makes_drills_and_removes(app: App, qtbot: QtBot) -> None:
     row, heading = view.row(app.question), view.row(app.heading)
     assert row is not None and heading is not None
     menu = view.row_menu(row)
-    assert _menu_action(menu, "makeCard") == f"{CARD_LABEL}\tCtrl+Shift+D"
+    assert _menu_action(menu, "makeCard") == f"{CARD_LABEL}\t{CARD_KEYS}"
     assert _menu_action(menu, "drillBranch") is None
     next(a for a in menu.actions() if a.objectName() == "makeCard").trigger()
     qtbot.waitUntil(lambda: app.stored(app.question))
     assert app.focus_on(app.question)
     row = view.row(app.question)
     assert row is not None
-    assert _menu_action(view.row_menu(row), "makeCard") == f"{NO_CARD_LABEL}\tCtrl+Shift+D"
+    assert _menu_action(view.row_menu(row), "makeCard") == f"{NO_CARD_LABEL}\t{CARD_KEYS}"
     menu = view.row_menu(heading)
     assert _menu_action(menu, "drillBranch") == "Drill this branch\t1 card"
     asked: list[tuple[object, ...]] = []
