@@ -1,27 +1,27 @@
-# Temporary: does the crash stop without macOS's text drawing in pdfium? Never merged.
+# Temporary: stop at the moment memory is damaged. Never merged.
 D="$HOME/Library/Logs/DiagnosticReports"; mkdir -p "$D"; defaults write com.apple.CrashReporter DialogType none
-export MallocScribble=1 MallocPreScribble=1
-if [ "$1" = small ]; then
-  for m in native switch native switch; do uv run python -c "" ; uv run python stress.py $m > one.txt 2>&1; echo "DIAG small $m exit $? $(tail -1 one.txt | cut -c1-150)"; done; exit 0
-fi
+uv sync -q; PY=.venv/bin/python; O="--capture=sys --no-qt-log -v --no-header -p no:cacheprovider -p no:faulthandler --tb=line -o faulthandler_timeout=0"
+ORDER="tests/test_no_stray_windows.py $(ls tests/test_note*.py | LC_ALL=C sort | grep -v notemate) tests/test_open_long_notes.py tests/test_original_pdf.py"
+report() {
+  for n in $(seq 10); do ls "$D"/*.ips 2>/dev/null | grep -qi python && break; sleep 4; done
+  for i in $(ls "$D"/*.ips 2>/dev/null | grep -i python); do python3 - "$i" <<'P'
+import json, sys
+t = open(sys.argv[1]).read().split("\n", 1); b = json.loads(t[1]); im = b["usedImages"]
+print("DIAG report", b.get("exception"), b.get("asi"), b.get("vmRegionInfo", "")[:300].replace("\n", " "))
+for n, th in enumerate(b["threads"]):
+    if not (th.get("triggered") or "pdf" in str(th.get("name")) or n == 0): continue
+    print("DIAG thread", n, th.get("name"), "TRIGGERED" if th.get("triggered") else "")
+    for f in th["frames"][:70 if th.get("triggered") else 25]: print("DIAG    ", im[f["imageIndex"]].get("name"), f.get("symbol", hex(f["imageOffset"])))
+P
+  mv "$i" "$i.seen"; done
+}
+go() { n=$1; shift; "$@" > one.txt 2>&1; c=$?; echo "DIAG $n exit $c | $(grep -E '[0-9]+ (passed|failed)' one.txt | tail -1) | last: $(grep -E '^tests/.*::' one.txt | tail -1 | cut -c1-130)"; grep -iE "GuardMalloc|malloc.*(error|corrupt|check)|Debug memory|bad (leading|trailing)|FORBIDDEN|^(FAILED|ERROR)" one.txt | sort | uniq -c | sort -rn | head -14; [ $c -gt 100 ] && report; }
+G=/usr/lib/libgmalloc.dylib; STRIP="strip or page_tags or zooming or paging"
 case "$1" in
-  switch*) uv run python - <<'PY'
-from pathlib import Path
-import re
-n = 0
-for f, a in (("render", "scale=scale, rev_byteorder=True"), ("crop", "scale=crop_scale(clipped),"), ("scan", "pdf_page.render(scale=scale")):
-    p = Path(f"src/notes_helper/importer/{f}.py"); t = p.read_text(); assert t.count(a) == 1, f
-    p.write_text(t.replace(a, a.replace("scale=", "extra_flags=0x04, scale=", 1))); n += 1
-p = Path("src/notes_helper/importer/extract.py"); t = p.read_text(); assert t.count("bitmap = page.render(") == 1
-p.write_text(t.replace("bitmap = page.render(", "bitmap = page.render(extra_flags=0x04, ")); print("DIAG patched", n + 1)
-PY
-  ;;
-  newer*) uv sync -q; uv pip install -q pypdfium2==5.16.0; export UV_NO_SYNC=1;;
+  guard-strip)  export PYTHONMALLOC=malloc DYLD_INSERT_LIBRARIES=$G; go $1 $PY -m pytest $O tests/test_original_pdf.py -k "$STRIP";;
+  guard-before) export PYTHONMALLOC=malloc DYLD_INSERT_LIBRARIES=$G MALLOC_PROTECT_BEFORE=1; go $1 $PY -m pytest $O tests/test_original_pdf.py -k "$STRIP";;
+  guard-file)   export DYLD_INSERT_LIBRARIES=$G; go $1 $PY -m pytest $O tests/test_original_pdf.py;;
+  checkheap)    export MallocCheckHeapStart=2000000 MallocCheckHeapEach=20000 MallocCheckHeapAbort=1 MallocScribble=1; for n in 1 2 3; do go "$1 $n" $PY -m pytest $O $ORDER; done;;
+  pydebug)      export PYTHONMALLOC=debug MallocScribble=1; for n in 1 2 3 4; do go "$1 $n" $PY -m pytest $O $ORDER; done;;
 esac
-uv run python -c "import pypdfium2.version as v; print('DIAG lib', v.PYPDFIUM_INFO, v.PDFIUM_INFO)"
-T="tests/test_no_stray_windows.py $(ls tests/test_note*.py | LC_ALL=C sort | grep -v notemate) tests/test_open_long_notes.py tests/test_original_pdf.py"
-for n in 1 2 3 4; do
-  uv run pytest --capture=sys --no-qt-log -v --no-header -p no:cacheprovider -p no:faulthandler --tb=line $T > one.txt 2>&1; c=$?
-  echo "DIAG $1 try $n exit $c | $(grep -E '[0-9]+ passed' one.txt | tail -1) | last: $(grep -E '^tests/.*::' one.txt | tail -1 | cut -c1-120)"; grep -E "^(FAILED|ERROR) " one.txt | head -5
-done
 exit 0
