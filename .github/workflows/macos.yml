@@ -35,19 +35,19 @@ jobs:
         include:
           - runner: macos-15-intel
             arch: x86_64
-            variant: today
+            variant: control
           - runner: macos-15-intel
             arch: x86_64
-            variant: no-stray
+            variant: switch-1
           - runner: macos-15-intel
             arch: x86_64
-            variant: old-code
+            variant: switch-2
           - runner: macos-15-intel
             arch: x86_64
-            variant: old-all
+            variant: newer
           - runner: macos-15-intel
             arch: x86_64
-            variant: no-notemate
+            variant: small
     steps:
       - name: Check out
         uses: actions/checkout@v4
