@@ -599,17 +599,26 @@ class Session:
             self._queue.append(node_id)
         return Graded(node_id, grade, after)
 
+    @property
+    def last(self) -> Undone | None:
+        """What ``undo`` would take back; None if there is nothing."""
+        if not self._undo:
+            return None
+        last = self._undo[-1]
+        return Undone(last.node_id, last.memory, last.counted)
+
     def undo(self) -> Undone | None:
         """Take the last grade back: its card is the current one again. None if there is
         nothing to take back."""
-        if not self._undo:
+        undone = self.last
+        if undone is None:
             return None
         last = self._undo.pop()
         self._queue = deque(last.queue)
         self._memory[last.node_id] = last.memory
         if last.first:
             del self._first[last.node_id]
-        return Undone(last.node_id, last.memory, last.counted)
+        return undone
 
     def drop(self, node_id: int) -> None:
         """The card is gone (its row was deleted or is no card any more, while the review

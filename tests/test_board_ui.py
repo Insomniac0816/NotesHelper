@@ -18,11 +18,12 @@ from notes_helper.core.board import Arrow, Board, Card
 from notes_helper.core.model import NodeType
 from notes_helper.core.settings_defs import WorkshopTool
 from notes_helper.db import Repository, connect
+from notes_helper.db.files import delete_note, remove_leftovers
 from notes_helper.ui.library.import_screen import ImportScreen
 from notes_helper.ui.library.notebooks_screen import NotebooksScreen
 from notes_helper.ui.main_window import MainWindow
 from notes_helper.ui.more_menu import MoreMenu
-from notes_helper.ui.overlay import ConfirmPopup, NamePopup
+from notes_helper.ui.overlay import ConfirmPopup, MessagePopup, NamePopup
 from notes_helper.ui.reader.export_popup import ExportPopup
 from notes_helper.ui.side_rail import NOTEBOOKS, SETTINGS, WORKSHOP
 from notes_helper.ui.workshop.board_page import BoardPage
@@ -780,3 +781,72 @@ def test_export_writes_the_cards_and_the_lines(app: App, tmp_path: Path) -> None
     assert "Makes energy" in text and "Lines" in text
     export.reject()
     assert app.canvas.hasFocus()
+
+
+# Pictures (task 9.1)
+
+
+def _lost_picture(app: App) -> tuple[int, Path]:
+    """A board showing a picture whose row was deleted, open; and the picture's file."""
+    stored = f"notes/{app.note}/images/cell.png"
+    path = app.folder / stored
+    path.parent.mkdir(parents=True)
+    path.write_bytes(b"a picture")
+    picture = app.repo.add_node(app.note, NodeType.IMAGE, "A cell", image_path=stored)
+    board = app.stored(picture.id)
+    app.repo.delete_node(picture.id)
+    app.open(board)
+    app.canvas.focus_card(app.board.ids()[0])
+    return board, path
+
+
+def test_a_kept_picture_is_the_boards_own_with_undo_and_a_restart(app: App) -> None:
+    board, path = _lost_picture(app)
+    app.canvas.keep_own(app.board.ids()[0])
+    app.key(Key.Key_Z, CTRL)
+    assert app.board.cards[0].source is not None
+    app.key(Key.Key_Z, CTRL | SHIFT)
+    (card,) = app.board.cards
+    assert card.own and card.image_path == f"notes/{board}/images/cell.png"
+    assert app.canvas.hasFocus()
+    app.key(Key.Key_S, CTRL)
+    delete_note(app.repo, app.note, app.folder)
+    remove_leftovers(app.repo, app.folder)
+    assert not path.exists()
+    assert (app.folder / card.image_path).read_bytes() == b"a picture"
+
+
+def test_a_picture_that_cannot_be_copied_is_not_kept_and_says_so(
+    app: App, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _lost_picture(app)
+    before = app.board
+
+    def full(*_: object) -> None:
+        raise OSError("disk full")
+
+    with monkeypatch.context() as patch:
+        patch.setattr("notes_helper.db.files.shutil.copyfile", full)
+        app.canvas.keep_own(app.board.ids()[0])
+    assert app.board == before and app.canvas.hasFocus()
+    assert app.page.notice.isVisible() and "disk full" in app.page.notice.label.text()
+
+
+def test_deleting_a_board_deletes_its_folder(app: App) -> None:
+    board, _ = _lost_picture(app)
+    app.canvas.keep_own(app.board.ids()[0])
+    app.key(Key.Key_S, CTRL)
+    folder = app.folder / "notes" / str(board)
+    assert folder.is_dir()
+    ask = app.page.delete_board(board)
+    assert ask is not None
+    app.repo._conn.execute("PRAGMA query_only = 1")
+    click(ask.confirm_button)
+    app.repo._conn.execute("PRAGMA query_only = 0")
+    message = popup(app.window, MessagePopup)
+    assert app.page.note_id == board and folder.is_dir()  # it failed: all is still there
+    message.accept()
+    ask = app.page.delete_board(board)
+    assert ask is not None
+    click(ask.confirm_button)
+    assert not folder.exists() and app.repo.get_board(board) is None

@@ -644,3 +644,39 @@ def test_nothing_overlaps_in_the_header(app: App, width: int) -> None:
     check()
     click(app.shop.review_button)
     check()
+
+
+def test_after_an_undo_that_fails_the_next_grade_goes_to_the_card_on_screen(app: App) -> None:
+    _, ids = app.cards("Biology", "Cells", "One", "Two")
+    app.open_workshop()
+    click(app.shop.review_button)
+    app.key(Key.Key_Space)
+    app.key(Key.Key_3)
+    before = app.repo.card_memory(ids[0])
+    assert before is not None and app.question() == "Two"
+    app.repo._conn.execute("PRAGMA query_only = 1")
+    click(app.review.undo_button)
+    app.repo._conn.execute("PRAGMA query_only = 0")
+    assert "readonly" in app.review.note_label.text() and app.review.note_label.isVisible()
+    assert app.question() == "Two" and app.review.undo_button.isEnabled()
+    assert focused() is app.review.show_button
+    app.key(Key.Key_Space)
+    app.key(Key.Key_1)
+    assert app.repo.card_memory(ids[0]) == before
+    assert [g for _, g in app.repo.card_grades(ids[1])] == [Grade.MISSED]
+
+
+def test_the_end_does_not_count_cards_of_getting_started(app: App) -> None:
+    app.window.open_getting_started()
+    reader = app.reader
+    assert reader.note_id is not None
+    tree = Tree.from_forest(app.repo.load_tree(reader.note_id))
+    assert reader.toggle_card([next(n.id for n in tree.walk() if tree.children(n.id))])
+    app.cards("Biology", "Cells", "One")
+    click(app.window.side_rail.button(NOTEBOOKS))  # type: ignore[union-attr]
+    app.open_workshop()
+    click(app.shop.review_button)
+    app.key(Key.Key_Space)
+    app.key(Key.Key_4)
+    assert "still due" not in app.review.end_text.text()
+    assert app.review.end_text.text().startswith("Next: 1 card")

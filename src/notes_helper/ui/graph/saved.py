@@ -42,9 +42,9 @@ from notes_helper.core.dates import day_text
 from notes_helper.core.graph import Graph, description
 from notes_helper.core.model import SavedGraph
 from notes_helper.core.versions import parse_time
-from notes_helper.db.repository import Repository
+from notes_helper.db.repository import SAVE_ERRORS, Repository
 from notes_helper.ui.graph.painter import GraphLook, paint_graph
-from notes_helper.ui.overlay import NamePopup, Popup, show_popup
+from notes_helper.ui.overlay import NamePopup, Popup, show_not_saved, show_popup
 from notes_helper.ui.theme import current_tokens
 from notes_helper.ui.themed import search_field_icons, set_icon, theme_signal
 
@@ -425,7 +425,11 @@ class SavedGraphsPopup(Popup):
         popup = SaveGraphPopup(card.saved.name, "Rename graph", "Rename")
 
         def take() -> None:
-            self._repo.rename_saved_graph(card.saved.id, popup.graph_name)
+            try:
+                self._repo.rename_saved_graph(card.saved.id, popup.graph_name)
+            except SAVE_ERRORS as error:
+                show_not_saved(self, error)
+                return
             self._fill(card.saved.id)
             self.changed.emit()
 
@@ -439,8 +443,12 @@ class SavedGraphsPopup(Popup):
         if card is None or self._in_note:
             return
         place = self.cards.index(card)
+        try:
+            self._repo.delete_saved_graph(card.saved.id)
+        except SAVE_ERRORS as error:
+            show_not_saved(self, error)
+            return
         self._deleted.append(card.saved)
-        self._repo.delete_saved_graph(card.saved.id)
         near = self.cards[place + 1 :] or self.cards[:place][-1:]
         self._fill(near[0].saved.id if near else None)
         self._show_deleted()
@@ -451,7 +459,12 @@ class SavedGraphsPopup(Popup):
     def undo_delete(self) -> None:
         if not self._deleted:
             return
-        saved = self._repo.restore_saved_graph(self._deleted.pop())
+        try:
+            saved = self._repo.restore_saved_graph(self._deleted[-1])
+        except SAVE_ERRORS as error:
+            show_not_saved(self, error)
+            return
+        self._deleted.pop()
         if not all(w in saved.name.casefold() for w in self.search.text().casefold().split()):
             self.search.clear()
         self._fill(saved.id)

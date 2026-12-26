@@ -237,7 +237,13 @@ from notes_helper.ui.help.practice_banner import PracticeBanner
 from notes_helper.ui.help.tips import EDIT_TIP, LeftOutBanner, NoticeBar, offer_tip
 from notes_helper.ui.icon_motion import animate_icons
 from notes_helper.ui.note_font import resolve_family
-from notes_helper.ui.overlay import ConfirmPopup, MessagePopup, popup_open, show_popup
+from notes_helper.ui.overlay import (
+    ConfirmPopup,
+    MessagePopup,
+    popup_open,
+    show_not_saved,
+    show_popup,
+)
 from notes_helper.ui.page_view import PageImages
 from notes_helper.ui.reader.breadcrumb import HoistBar
 from notes_helper.ui.reader.drop_zone import PdfDropZone
@@ -311,6 +317,12 @@ NOT_SAVED_TEXT: Final = "This note could not be saved ({error}). "
 DRAFT_KEPT_TEXT: Final = "A draft of your changes is kept."
 NO_DRAFT_TEXT: Final = "Your changes are only in this window: closing it loses them."
 TRY_AGAIN_TEXT: Final = " Press \u2713 to try again."
+NO_DRAFT_NOW_TEXT: Final = (  # the timed draft (task 9.1)
+    "A draft of your changes could not be kept ({error}). Press \u2713 to save the note."
+)
+NOT_RESTORED_TEXT: Final = (
+    "This version could not be restored ({error}). The note is as it was. Try again."
+)
 PICK_A_CARD_TEXT: Final = "Click the row with the question first, then make it a flashcard."
 CARD_NOT_SAVED_TEXT: Final = "The flashcard could not be saved ({error})."
 DRILL_NOTE_TEXT: Final = "Drill this note"  # in the menu of the header (task 8.8)
@@ -713,6 +725,7 @@ class ReaderScreen(QWidget):
         self._reopen = False  # leaving saved an edit the page still shows (task 8.29)
         self._new_ids: dict[int, int] = {}  # the last save's: new nodes' real ids
         self.save_problem = ""  # why the note being edited could not be saved, if so
+        self._draft_failing = False  # the timed draft cannot be stored, which the banner said
         self._round_open = False  # study mode: a blank is still covered (task 8.22)
         self._pdf_pages = PdfPages(self)  # the open note's PDF, drawn on a worker (5.8)
         self._pdf_mode = self._state.pdf_mode()
@@ -1520,6 +1533,7 @@ class ReaderScreen(QWidget):
         if not again:
             self.left_out_banner.hide()  # it was about the note before
             self.card_notice.hide()
+            self.save_banner.hide()
         self._viewing = None
         self._shown_id = note.id
         self._note = note
@@ -1571,7 +1585,7 @@ class ReaderScreen(QWidget):
         edit included, for ``resume``. The draft is written now, in case of a crash."""
         if self._editor is not None:
             self.sidebar.commit_rename()
-            self._editor.autosave_now()
+            self._editor.keep_draft()
         self.save_view_state()
 
     def resume(self, notebook_id: int, note_id: int | None) -> bool:
@@ -1999,7 +2013,11 @@ class ReaderScreen(QWidget):
         if self._note is not None and self._note.id == note.id:
             self._remove_note(note)
             return
-        self._forget(note)
+        try:
+            self._forget(note)
+        except SAVE_ERRORS as error:
+            show_not_saved(self, error)
+            return
         self._show_sidebar()
         self.note_deleted.emit(note.id)
 
@@ -2014,7 +2032,12 @@ class ReaderScreen(QWidget):
         following = rest[min(index, len(rest) - 1)] if rest else None
         self._end_edit_mode()  # the draft goes with the note
         self._close_pages()
-        self._forget(note)
+        try:
+            self._forget(note)
+        except SAVE_ERRORS as error:  # a picture a board still shows could not be copied
+            self.show_notebook(self._notebook_id, note.id)
+            show_not_saved(self, error).closed.connect(self.focus_note)
+            return
         self.show_notebook(self._notebook_id, following)
         self.note_deleted.emit(note.id)
 
@@ -2129,7 +2152,10 @@ class ReaderScreen(QWidget):
         editor.edited.connect(self._on_edited)
         editor.save_requested.connect(self.save_edits)
         editor.undone.connect(self._on_undone)
+        editor.draft_failed.connect(self._on_draft_failed)
+        editor.draft_stored.connect(self._on_draft_stored)
         self._editor = editor
+        self.save_banner.hide()  # a restore that failed, while reading
         self._forest = editor.forest
         self._apply_view_settings()
         handles = self._prefs.get(store.DRAG_HANDLES)
@@ -2530,7 +2556,15 @@ class ReaderScreen(QWidget):
         if notebook_id is None or not name or name == self._notebook_name:
             self.name_edit.set_title(self._notebook_name)
             return False
-        self._repo.update_notebook(notebook_id, name=name)
+        try:
+            self._repo.update_notebook(notebook_id, name=name)
+        except SAVE_ERRORS as error:
+            self.name_edit.set_title(self._notebook_name)
+            message = show_not_saved(self, error)
+            message.closed.connect(
+                lambda: self.title_label.setFocus(Qt.FocusReason.OtherFocusReason)
+            )
+            return False
         self._notebook_name = name
         self.name_edit.set_title(name)
         self._set_title(name)
@@ -2668,8 +2702,10 @@ class ReaderScreen(QWidget):
         try:
             editor.autosave_now()
         except SAVE_ERRORS:
+            self._draft_failing = True
             self.save_problem = NOT_SAVED_TEXT.format(error=error) + NO_DRAFT_TEXT
         else:
+            self._draft_failing = False
             self.save_problem = NOT_SAVED_TEXT.format(error=error) + DRAFT_KEPT_TEXT
         self._hide_saved()  # the save before this one
         self.save_banner.show_text(self.save_problem + TRY_AGAIN_TEXT)
@@ -2677,6 +2713,32 @@ class ReaderScreen(QWidget):
             self.set_pdf_mode(PdfMode.SPLIT)
         if self.isVisible() and not popup_open(self):
             self.focus_note()
+
+    @Slot(str)
+    def _on_draft_failed(self, error: str) -> None:
+        """Say once that no draft can be kept, not again at each try (task 9.1). A note that
+        could not be saved says so already: only its draft is out of date."""
+        if self._draft_failing:
+            return
+        self._draft_failing = True
+        if self.save_problem:
+            self.save_problem = self.save_problem.replace(DRAFT_KEPT_TEXT, NO_DRAFT_TEXT)
+            self.save_banner.show_text(self.save_problem + TRY_AGAIN_TEXT)
+        else:
+            self.save_banner.show_text(NO_DRAFT_NOW_TEXT.format(error=error))
+
+    @Slot()
+    def _on_draft_stored(self) -> None:
+        """A draft is kept again: the message that none could be is over."""
+        if not self._draft_failing:
+            return
+        self._draft_failing = False
+        if self.save_problem:
+            self.save_problem = self.save_problem.replace(NO_DRAFT_TEXT, DRAFT_KEPT_TEXT)
+            if self.save_banner.isVisibleTo(self):
+                self.save_banner.show_text(self.save_problem + TRY_AGAIN_TEXT)
+        else:
+            self.save_banner.hide()
 
     def says_saved(self) -> bool:
         """The Edit button says "Saved" now."""
@@ -2714,6 +2776,7 @@ class ReaderScreen(QWidget):
         self.save_banner.hide()
         self.card_notice.hide()
         self.save_problem = ""
+        self._draft_failing = False
         self._show_edit_ui(False)
 
     def _keep_history(self, note_id: int, editor: NoteEditor) -> None:
@@ -3519,13 +3582,19 @@ class ReaderScreen(QWidget):
 
     @Slot(int)
     def restore_version(self, version_id: int) -> bool:
-        """Copy a version back as the note, recorded as a new version. Not in edit mode."""
+        """Copy a version back as the note, recorded as a new version. Not in edit mode. If
+        that fails the note stays as it is, undo included, and the banner says so."""
         note = self._note
         version = self._repo.get_version(version_id)
         if note is None or version is None or version.note_id != note.id or self._editor:
             return False
+        try:
+            self._repo.restore_version(version_id)
+        except SAVE_ERRORS as error:
+            self.save_banner.show_text(NOT_RESTORED_TEXT.format(error=error))
+            return False
+        self.save_banner.hide()  # a restore that failed before
         self._kept.drop(note.id)  # undo across Save ends here (task 6.10)
-        self._repo.restore_version(version_id)
         self.reload_note()  # the note, its title in the sidebar and the history again
         return True
 
@@ -4048,7 +4117,11 @@ class ReaderScreen(QWidget):
         popup = SaveGraphPopup(node.content.strip() or suggested_name(Graph.from_json(source)))
 
         def take() -> None:
-            saved = self._repo.add_saved_graph(popup.graph_name, source)
+            try:
+                saved = self._repo.add_saved_graph(popup.graph_name, source)
+            except SAVE_ERRORS as error:
+                show_not_saved(self, error)
+                return
             self.edit_status.setText(f"“{saved.name}” is in Saved graphs now.")
 
         popup.accepted.connect(take)

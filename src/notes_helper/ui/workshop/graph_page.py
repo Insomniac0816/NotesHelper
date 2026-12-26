@@ -19,7 +19,7 @@ from notes_helper.core.graph import Graph
 from notes_helper.core.graph_edit import Sketch
 from notes_helper.core.graph_tikz import to_tikz
 from notes_helper.core.model import GraphPlane, SavedGraph
-from notes_helper.db.repository import Repository
+from notes_helper.db.repository import SAVE_ERRORS, Repository
 from notes_helper.ui import shortcuts
 from notes_helper.ui.graph.saved import (
     UNNAMED,
@@ -31,7 +31,7 @@ from notes_helper.ui.graph.sketcher import FIX_FIRST, GraphSketcher
 from notes_helper.ui.library.notebook_card import ElidedLabel
 from notes_helper.ui.library.notebooks_screen import PressButton
 from notes_helper.ui.more_menu import MenuAction, MoreMenu
-from notes_helper.ui.overlay import popup_open, show_popup
+from notes_helper.ui.overlay import popup_open, show_not_saved, show_popup
 from notes_helper.ui.reader.note_nav import NavButton
 from notes_helper.ui.themed import set_icon
 
@@ -208,7 +208,12 @@ class GraphPage(QWidget):
         if self._saved is None:
             self.save_as()
             return
-        self._saved = self._repo.update_saved_graph(self._saved.id, self.sketcher.graph.to_json())
+        graph = self.sketcher.graph.to_json()
+        try:
+            self._saved = self._repo.update_saved_graph(self._saved.id, graph)
+        except SAVE_ERRORS as error:
+            show_not_saved(self, error)
+            return
         self.keep()
         self._show_state()
         self._refocus()
@@ -223,7 +228,11 @@ class GraphPage(QWidget):
         popup = SaveGraphPopup(name)
 
         def take() -> None:
-            saved = self._repo.add_saved_graph(popup.graph_name, graph.to_json())
+            try:
+                saved = self._repo.add_saved_graph(popup.graph_name, graph.to_json())
+            except SAVE_ERRORS as error:
+                show_not_saved(self, error)
+                return
             self._saved = saved
             self.sketcher.saved_as(saved.id)
             self.keep()
@@ -240,7 +249,11 @@ class GraphPage(QWidget):
         popup = SaveGraphPopup(saved.name, "Rename graph", "Rename")
 
         def take() -> None:
-            self._saved = self._repo.rename_saved_graph(saved.id, popup.graph_name)
+            try:
+                self._saved = self._repo.rename_saved_graph(saved.id, popup.graph_name)
+            except SAVE_ERRORS as error:
+                show_not_saved(self, error)
+                return
             self._show_state()
 
         popup.accepted.connect(take)

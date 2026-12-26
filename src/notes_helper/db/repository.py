@@ -10,7 +10,7 @@ from __future__ import annotations
 import json
 import sqlite3
 from collections import defaultdict
-from collections.abc import Collection, Iterator, Mapping
+from collections.abc import Callable, Collection, Iterator, Mapping
 from contextlib import contextmanager
 from dataclasses import replace
 from datetime import UTC, datetime
@@ -83,6 +83,8 @@ _NODE_COLUMNS: Final = (
 
 # For a query on ``notes``: leaves out the ones that hold a board (task 8.11).
 _NOT_A_BOARD: Final = "notes.id NOT IN (SELECT note_id FROM boards)"
+# For a query on something with a ``note_id``: only what belongs to a board.
+_ON_A_BOARD: Final = "note_id IN (SELECT note_id FROM boards)"
 # For a query on ``nodes``: the rows that are flashcards (written as in the index of migration
 # 17, or SQLite does not use it).
 _IS_CARD: Final = "json_extract(style, '$.card') = 1"
@@ -1104,9 +1106,12 @@ class Repository:
             )
             self._remember_rows([new_id])
 
-    def copy_lost_row(self, source: int) -> int | None:
+    def copy_lost_row(
+        self, source: int, picture: Callable[[str | None], str | None] = lambda path: path
+    ) -> int | None:
         """A copy of a deleted row's last text, for a card in a copied notebook; its id is
-        no node's (negative). None if nothing is known of the row."""
+        no node's (negative). ``picture`` gives its picture's path there. None if nothing is
+        known of the row."""
         row = self._placed_row(source)
         if row is None:
             return None
@@ -1122,11 +1127,90 @@ class Repository:
                 row.type.value,
                 row.content,
                 row.source_page,
-                row.image_path,
+                picture(row.image_path),
                 row.graph,
             ),
         )
         return new_id
+
+    def board_pictures(self) -> dict[str, int]:
+        """Every picture path a board needs, with the board's note: its own cards' and the
+        last ones of the rows placed on it, now, in its versions and in its draft (task 9.1).
+        A path several boards need comes with one of them."""
+        found: dict[str, int] = {}
+        for path, note_id in self._conn.execute(
+            "SELECT image_path, note_id FROM nodes"
+            f" WHERE image_path IS NOT NULL AND {_ON_A_BOARD}"
+            " UNION SELECT json_extract(item.value, '$.image_path'), note_id"
+            " FROM note_versions, json_each(note_versions.data, '$.nodes') AS item"
+            f" WHERE {_ON_A_BOARD} AND json_extract(item.value, '$.image_path') IS NOT NULL"
+            " UNION SELECT json_extract(item.value, '$.image_path'), note_id"
+            " FROM note_drafts, json_each(note_drafts.nodes) AS item"
+            f" WHERE {_ON_A_BOARD} AND json_extract(item.value, '$.image_path') IS NOT NULL"
+        ):
+            found.setdefault(path, note_id)
+        known = {
+            row_id: (path, came_back)
+            for row_id, path, came_back in self._conn.execute(
+                "SELECT id, image_path, came_back_as FROM placed_rows"
+            )
+        }
+        for source, note_id in self._conn.execute(
+            "SELECT source_id, note_id FROM board_cards JOIN nodes ON nodes.id = node_id"
+            " WHERE source_id IS NOT NULL"
+            " UNION SELECT json_extract(card.value, '$[3]'), note_id"
+            " FROM note_versions, json_each(note_versions.data, '$.board.cards') AS card"
+            f" WHERE {_ON_A_BOARD}"
+            " UNION SELECT json_extract(card.value, '$[3]'), note_id"
+            " FROM note_drafts, json_each(note_drafts.board, '$.cards') AS card"
+        ):
+            seen: set[int] = set()
+            while source in known and source not in seen:
+                seen.add(source)
+                path, source = known[source]
+                if path is not None:
+                    found.setdefault(path, note_id)
+        return found
+
+    def move_board_pictures(self, moved: Mapping[str, str]) -> None:
+        """Pictures boards need are at another path now (old: new): the boards' own cards,
+        the rows placed on them that are gone, and the boards' versions and drafts follow."""
+        if not moved:
+            return
+
+        def renamed(nodes: list[dict[str, Any]]) -> bool:
+            hit = [item for item in nodes if item.get("image_path") in moved]
+            for item in hit:
+                item["image_path"] = moved[item["image_path"]]
+            return bool(hit)
+
+        with self.transaction():
+            for old, new in moved.items():
+                self._conn.execute(
+                    f"UPDATE nodes SET image_path = ? WHERE image_path = ? AND {_ON_A_BOARD}",
+                    (new, old),
+                )
+                self._conn.execute(
+                    "UPDATE placed_rows SET image_path = ? WHERE image_path = ?", (new, old)
+                )
+            for version_id, text in self._conn.execute(
+                f"SELECT id, data FROM note_versions WHERE {_ON_A_BOARD}"
+            ).fetchall():
+                data = json.loads(text)
+                if renamed(data["nodes"]):
+                    self._conn.execute(
+                        "UPDATE note_versions SET data = ? WHERE id = ?",
+                        (json.dumps(data), version_id),
+                    )
+            for note_id, text in self._conn.execute(
+                f"SELECT note_id, nodes FROM note_drafts WHERE {_ON_A_BOARD}"
+            ).fetchall():
+                nodes = json.loads(text)
+                if renamed(nodes):
+                    self._conn.execute(
+                        "UPDATE note_drafts SET nodes = ? WHERE note_id = ?",
+                        (json.dumps(nodes), note_id),
+                    )
 
     def forget_unplaced_rows(self) -> int:
         """Drop the last texts no board, version of one or draft needs any more. For startup:

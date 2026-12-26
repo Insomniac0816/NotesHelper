@@ -17,7 +17,7 @@ released; their task lists are in Git history.
 
 
 ## 9. Version 1.4 (from LATER.md, the cleanup audit v3 and the UI review v2)
-- [ ] 9.1 Data safety and error messages.
+- [x] 9.1 Data safety and error messages.
 - [ ] 9.20 Find and fix the macOS crash.
 - [ ] 9.2 Faster start and Flashcards page.
 - [ ] 9.3 Small windows and visual fixes.

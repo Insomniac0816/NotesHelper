@@ -117,6 +117,7 @@ from notes_helper.core.versions import MOST_CHOICES, RECENT_DAY_CHOICES
 from notes_helper.db.backup import BackupError, Schedule, backup_file_name, read_manifest
 from notes_helper.db.repository import Repository
 from notes_helper.db.themes import ThemeStore, export_to, theme_choices
+from notes_helper.error_log import ERROR_LOG_NAME
 from notes_helper.ui import shortcuts
 from notes_helper.ui.dropdown import Dropdown
 from notes_helper.ui.help.menu import SHOW_TIPS_TEXT
@@ -277,6 +278,10 @@ REPORT_TEXT: Final = "Report a problem or request a feature"
 REPORT_HINT: Final = (
     "Opens the GitHub Issues page. For a problem, say what you did, what you expected, and "
     "the version above. Don't attach notebooks or PDFs that are private."
+)
+ERROR_LOG_HINT: Final = (  # task 9.1
+    "If the app said that something went wrong, the details are in {path}. The app never sends "
+    "this file. It can hold file names, so look through it before you share it."
 )
 COLUMN_GAP: Final = 32  # between the section list and the page
 SCROLL_MARGIN: Final = 8  # room above a category or section scrolled to the top
@@ -2460,7 +2465,11 @@ class SettingsScreen(QWidget):
         self.report_button.setToolTip(f"Opens {ISSUES_URL} in your browser")
         self.report_button.clicked.connect(lambda: self._open_issues(self.report_button))
         self.report_row = self._row(
-            about, "info", "Problems and ideas", REPORT_HINT, self.report_button
+            about,
+            "info",
+            "Problems and ideas",
+            f"{REPORT_HINT}\n{ERROR_LOG_HINT.format(path=self._library_dir / ERROR_LOG_NAME)}",
+            self.report_button,
         )
 
     def _open_issues(self, button: QPushButton) -> None:

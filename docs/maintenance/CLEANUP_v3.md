@@ -103,7 +103,7 @@ until each task's plan is approved.
 - **Possible fix:** a small `errors.log` in the data folder (time, version, traceback; limited in
   size), and one message, "Something went wrong". It stays on the computer, so the "no telemetry"
   promise holds. A traceback can hold file names, so the student should be told before sharing it.
-- **Decided by the user (2026-12-24):** yes, keep the log. Not built yet.
+- **Decided by the user (2026-12-24):** yes, keep the log. Built in task 9.1.
 
 ## 6. Start-up grows with the version history (P2, performance)
 

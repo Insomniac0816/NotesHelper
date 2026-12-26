@@ -15,14 +15,19 @@ import that never finished, at the next start. It also deletes pictures no node 
 draft uses any more (task 5.10): a picture block deleted in an edit session after its
 picture was saved leaves its file behind, and every backup would carry it.
 
+A concept map board (task 8.11) has a folder like a note's, for the pictures it keeps: a row's
+picture is copied there when its card is made the board's own, and before the note it belongs
+to is deleted (task 9.1).
+
 Paths stored in the database are relative to the library folder, with forward slashes.
 """
 
 from __future__ import annotations
 
 import contextlib
+import filecmp
 import shutil
-from collections.abc import Mapping
+from collections.abc import Callable, Collection, Mapping
 from dataclasses import replace
 from pathlib import Path, PurePosixPath
 from typing import Final
@@ -85,24 +90,34 @@ def duplicate_notebook(repo: Repository, notebook_id: int, library_dir: Path) ->
                 repo.set_notebook_tag(copy.id, tag.id, True)
             rows: dict[int, int] = {}  # each copied row's id, by its original's
             folders: list[tuple[str, str]] = []
+
+            def copy_files(old_id: int, new_id: int) -> tuple[str, str]:
+                prefixes = (f"{NOTES_DIR}/{old_id}/", f"{NOTES_DIR}/{new_id}/")
+                folders.append(prefixes)
+                src_dir = note_dir(library_dir, old_id)
+                if src_dir.is_dir():
+                    dst_dir = note_dir(library_dir, new_id)
+                    # A folder left by an earlier note with this id (deleted since) is not ours.
+                    shutil.rmtree(dst_dir, ignore_errors=True)
+                    copied.append(dst_dir)
+                    shutil.copytree(src_dir, dst_dir)
+                return prefixes
+
             for note in repo.list_notes(notebook_id):
                 new = repo.create_note(copy.id, note.title)
-                prefixes = (f"{NOTES_DIR}/{note.id}/", f"{NOTES_DIR}/{new.id}/")
-                folders.append(prefixes)
+                prefixes = copy_files(note.id, new.id)
                 if note.source_file is not None:
                     repo.update_note(new.id, source_file=_moved(note.source_file, prefixes))
                 for top in repo.load_tree(note.id):
                     _copy_subtree(repo, new.id, None, top, prefixes, rows)
                 repo.add_version(new.id)  # a fresh history: the copy as it starts (6.1)
-                src_dir = note_dir(library_dir, note.id)
-                if src_dir.is_dir():
-                    dst_dir = note_dir(library_dir, new.id)
-                    # A folder left by an earlier note with this id (deleted since) is not ours.
-                    shutil.rmtree(dst_dir, ignore_errors=True)
-                    copied.append(dst_dir)
-                    shutil.copytree(src_dir, dst_dir)
+            boards = []
             for board in reversed(repo.list_boards(notebook_id)):  # the last changed last
-                _copy_board(repo, board.note_id, copy.id, rows, folders)
+                new_id = repo.create_board(copy.id, board.title).note_id
+                copy_files(board.note_id, new_id)
+                boards.append((board.note_id, new_id))
+            for old_id, new_id in boards:  # one may show a picture in another's folder
+                _copy_board(repo, old_id, new_id, rows, folders)
             return repo.get_notebook(copy.id) or copy
     except BaseException:
         for folder in copied:
@@ -139,17 +154,17 @@ def _copy_subtree(
 def _copy_board(
     repo: Repository,
     note_id: int,
-    notebook_id: int,
+    new_id: int,
     rows: Mapping[int, int],
     folders: list[tuple[str, str]],
 ) -> None:
-    """Copy a board into the copied notebook. A placed card points at the copy of its row, or
-    keeps the last text of a row that is gone."""
+    """Copy a board onto ``new_id``, an empty one in the copied notebook. A placed card points
+    at the copy of its row, or keeps the last text of a row that is gone."""
     board = repo.load_board(note_id)
     known = repo.placed_rows(board.sources())
 
     def picture(path: str | None) -> str | None:
-        for prefixes in folders:  # a picture kept from a note that was copied with it
+        for prefixes in folders:  # in the folder of a note or board that was copied too
             if (moved := _moved(path, prefixes)) != path:
                 return moved
         return path
@@ -159,7 +174,7 @@ def _copy_board(
         if row is not None and row.node_id in rows:
             return rows[row.node_id]
         # Gone, or in another notebook: a copy points at nothing outside itself.
-        return repo.copy_lost_row(source)
+        return repo.copy_lost_row(source, picture)
 
     cards = tuple(
         replace(
@@ -172,8 +187,7 @@ def _copy_board(
     )
     ids = {card.id: new.id for card, new in zip(board.cards, cards, strict=True)}
     lines = tuple(replace(ln, start=ids[ln.start], end=ids[ln.end]) for ln in board.lines)
-    new = repo.create_board(notebook_id, board.title)
-    repo.save_board(new.note_id, Board(board.title, cards, lines))
+    repo.save_board(new_id, Board(board.title, cards, lines))
 
 
 def _moved(path: str | None, prefixes: tuple[str, str]) -> str | None:
@@ -228,15 +242,54 @@ def _normal(path: str) -> str:
     return str(PurePosixPath(path.replace("\\", "/")))
 
 
-def delete_notebook(repo: Repository, notebook_id: int, library_dir: Path) -> None:
-    """Delete a notebook, its notes and their files. Its cover photo stays in the gallery."""
-    note_ids = [note.id for note in repo.list_notes(notebook_id)]
-    repo.delete_notebook(notebook_id)
+def copy_picture(library_dir: Path, stored: str, note_id: int) -> str:
+    """Copy the picture ``stored`` into the note's (or board's) own folder, and return its
+    path there. A picture that is there already, or whose file is gone, stays as it is."""
+    source = library_dir / PurePosixPath(_normal(stored))
+    folder = PurePosixPath(NOTES_DIR, str(note_id), IMAGES_DIR)
+    if PurePosixPath(_normal(stored)).is_relative_to(folder) or not source.is_file():
+        return stored
+    target, number = library_dir / folder / source.name, 2
+    while target.exists() and not filecmp.cmp(source, target, shallow=False):
+        target = target.with_name(f"{source.stem}-{number}{source.suffix}")
+        number += 1
+    if not target.exists():
+        target.parent.mkdir(parents=True, exist_ok=True)
+        try:
+            shutil.copyfile(source, target)
+        except OSError:
+            target.unlink(missing_ok=True)  # half a picture is none
+            raise
+    return str(folder / target.name)
+
+
+def _delete_with_files(
+    repo: Repository, delete: Callable[[], None], note_ids: Collection[int], library_dir: Path
+) -> None:
+    """``delete`` the notes and boards ``note_ids``, then their folders. First the pictures
+    that boards still there show are copied into those boards' folders (task 9.1). If that
+    fails, nothing is deleted."""
+    folders = [PurePosixPath(NOTES_DIR, str(note_id)) for note_id in note_ids]
+    with repo.transaction():
+        delete()  # first: a placed row leaves its last picture as it goes
+        moved = {
+            stored: copy_picture(library_dir, stored, board_id)
+            for stored, board_id in repo.board_pictures().items()
+            if any(PurePosixPath(_normal(stored)).is_relative_to(folder) for folder in folders)
+        }
+        repo.move_board_pictures({old: new for old, new in moved.items() if old != new})
     for note_id in note_ids:
         shutil.rmtree(note_dir(library_dir, note_id), ignore_errors=True)
 
 
+def delete_notebook(repo: Repository, notebook_id: int, library_dir: Path) -> None:
+    """Delete a notebook, its notes and boards, and their files. Its cover photo stays in the
+    gallery."""
+    ids = [note.id for note in repo.list_notes(notebook_id)]
+    ids += [board.note_id for board in repo.list_boards(notebook_id)]
+    _delete_with_files(repo, lambda: repo.delete_notebook(notebook_id), ids, library_dir)
+
+
 def delete_note(repo: Repository, note_id: int, library_dir: Path) -> None:
-    """Delete a note, its nodes and its files (the kept PDF and its pictures)."""
-    repo.delete_note(note_id)
-    shutil.rmtree(note_dir(library_dir, note_id), ignore_errors=True)
+    """Delete a note or a board, its nodes and its files (the kept original, its pictures)."""
+    _delete_with_files(repo, lambda: repo.delete_note(note_id), [note_id], library_dir)

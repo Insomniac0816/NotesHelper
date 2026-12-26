@@ -98,6 +98,11 @@ Node: `id, note_id, parent_id, position, type, content, style, source_page, imag
   in edit mode, with a draft, and says so.
 - The first version is named ("Imported note", "Before first edit"), so pruning never takes it.
 
+## Errors
+- An unexpected error goes to `errors.log` in the data folder (`error_log.py`; limited in size, not in
+  backups, never sent) and shows one message for each run. An expected failure of a write
+  (`SAVE_ERRORS`) says so itself: the note's or board's banner, else `show_not_saved` (`ui/overlay.py`).
+
 ## UI
 - Follow `docs/design/`. Dark theme first; all colours are theme tokens used to build the QSS so Light and System work.
 - Shortcuts: Enter / Shift+Enter (next / previous match), Ctrl/Cmd+S (save), Ctrl/Cmd+Z (undo),

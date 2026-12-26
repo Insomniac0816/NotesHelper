@@ -56,7 +56,7 @@ from notes_helper.core.library import (
 from notes_helper.core.model import NotebookSummary, Tag
 from notes_helper.core.note_search import FoundNotes, searchable
 from notes_helper.db.files import COVERS_DIR, delete_notebook, duplicate_notebook
-from notes_helper.db.repository import Repository
+from notes_helper.db.repository import SAVE_ERRORS, Repository
 from notes_helper.ui.colour_menu import AskColour, ColourMenu, ask_colour
 from notes_helper.ui.flow_layout import FlowLayout
 from notes_helper.ui.icon_motion import animate_icons
@@ -80,7 +80,13 @@ from notes_helper.ui.library.notebook_card import (
     tag_pill_style,
 )
 from notes_helper.ui.library.tags_popup import TagsPopup, colour_dot
-from notes_helper.ui.overlay import ConfirmPopup, NamePopup, popup_open, show_popup
+from notes_helper.ui.overlay import (
+    ConfirmPopup,
+    NamePopup,
+    popup_open,
+    show_not_saved,
+    show_popup,
+)
 from notes_helper.ui.search_field import SearchField
 from notes_helper.ui.shortcuts import bind, set_tip, tip_keys
 from notes_helper.ui.theme import current_tokens
@@ -801,7 +807,11 @@ class NotebooksScreen(QWidget):
         return popup
 
     def _create(self, typed: str) -> None:
-        notebook = self._repo.create_notebook(notebook_name(typed))
+        try:
+            notebook = self._repo.create_notebook(notebook_name(typed))
+        except SAVE_ERRORS as error:
+            show_not_saved(self, error)
+            return
         self._changed(notebook.id)
         self.open_requested.emit(notebook.id)
 
@@ -832,7 +842,11 @@ class NotebooksScreen(QWidget):
 
         def apply() -> None:
             if popup.name and popup.name != summary.notebook.name:
-                self._repo.update_notebook(notebook_id, name=popup.name)
+                try:
+                    self._repo.update_notebook(notebook_id, name=popup.name)
+                except SAVE_ERRORS as error:
+                    show_not_saved(self, error)
+                    return
                 self._changed(notebook_id)
 
         popup.accepted.connect(apply)
@@ -937,7 +951,11 @@ class NotebooksScreen(QWidget):
         notebook = self._repo.get_notebook(notebook_id)
         if notebook is None:
             return
-        self._repo.set_pinned(notebook_id, not notebook.pinned)
+        try:
+            self._repo.set_pinned(notebook_id, not notebook.pinned)
+        except SAVE_ERRORS as error:
+            show_not_saved(self, error)
+            return
         self._changed(notebook_id)
 
     def duplicate(self, notebook_id: int) -> None:
@@ -958,7 +976,11 @@ class NotebooksScreen(QWidget):
         popup = ConfirmPopup("Delete notebook?", delete_message(summary), "Delete notebook")
 
         def apply() -> None:
-            delete_notebook(self._repo, notebook_id, self._library_dir)
+            try:
+                delete_notebook(self._repo, notebook_id, self._library_dir)
+            except SAVE_ERRORS as error:  # a picture a board still shows could not be copied
+                show_not_saved(self, error)
+                return
             self._changed()
 
         popup.accepted.connect(apply)

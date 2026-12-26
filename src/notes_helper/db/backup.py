@@ -204,11 +204,13 @@ def create_backup(
     if not target.parent.is_dir():
         raise BackupError(NOT_FOUND.format(folder=target.parent))
     partial = target.with_name(target.name + PART_SUFFIX)
-    files = list(_library_files(library_dir))
     try:
         with tempfile.TemporaryDirectory(prefix="notes-helper-backup-") as temp:
             db_copy = Path(temp) / DATABASE
             schema = snapshot_database(library_dir / DATABASE, db_copy)
+            # After the copy (task 9.1): a note saved in between is in neither, or only its
+            # files are, which the next start clears. Before it, the note would lack its PDF.
+            files = list(_library_files(library_dir))
             stamp = (now or datetime.now(UTC)).astimezone(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
             fmt = _format_for(name for _path, name in files)
             manifest = Manifest(fmt, schema, app_version, stamp)

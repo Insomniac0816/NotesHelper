@@ -18,14 +18,17 @@ from notes_helper.db import Repository, connect
 from notes_helper.db.backup import RestoreResult, apply_pending_restore
 from notes_helper.db.files import remove_leftovers
 from notes_helper.db.themes import Loaded, ThemeStore
+from notes_helper.error_log import ERROR_LOG_NAME, ErrorLog
 from notes_helper.single_instance import SingleInstance
 from notes_helper.ui import icons, shortcuts
+from notes_helper.ui.error_report import ErrorReporter
 from notes_helper.ui.help.guide_notebook import reset_guide
 from notes_helper.ui.library.import_screen import ImportScreen
 from notes_helper.ui.library.notebooks_screen import NotebooksScreen
 from notes_helper.ui.main_window import APP_TITLE, MainWindow
 from notes_helper.ui.reader.pdf_copy import remove_old_copies
 from notes_helper.ui.settings import store
+from notes_helper.ui.settings.screen import app_version
 from notes_helper.ui.settings.store import AppSettings, keep_local_values, local_values
 from notes_helper.ui.text_formats import load_maths_fonts
 from notes_helper.ui.themed import apply_theme
@@ -150,6 +153,8 @@ def run(argv: Sequence[str] | None = None) -> int:
         instance.notify_running()
         return 0
     restart = False
+    errors = ErrorReporter(ErrorLog(folder / ERROR_LOG_NAME, app_version()))
+    errors.install()  # an error at the start is written down too (task 9.1)
     try:
         apply_theme(app)
         load_maths_fonts()  # the formula fonts (task 7.23)
@@ -174,6 +179,7 @@ def run(argv: Sequence[str] | None = None) -> int:
             window.apply_app_settings()
             set_fallback_icon(window)  # before it shows: the taskbar reads it then
             window.show()
+            errors.window = window
             window.prepare_settings()  # ready before it is opened
             instance.activated.connect(lambda: bring_to_front(window))
             if restored is not None:

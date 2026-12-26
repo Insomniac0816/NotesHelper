@@ -234,13 +234,19 @@ file, pictures and settings) is in one data folder:
 folder you choose in Settings, which keeps the most recent ones and deletes older automatic
 backups there. Uninstalling the app does not delete the data folder.
 
+If something unexpected goes wrong, the app writes the details to `errors.log` in the data
+folder: the time, the app's version and where in the code it happened. The file stays small,
+is never sent and is not part of a backup.
+
 ## Reporting problems
 
 Found a bug or want a feature? In the app, open Settings > About and press
 **Report a problem or request a feature**: it opens the
 [GitHub Issues page](https://github.com/Insomniac0816/NotesHelper/issues) in your browser.
 Say what you did, what you expected, and the version shown in About. Don't attach notebooks
-or lecture files that are private. The app sends nothing on its own.
+or lecture files that are private. If the app said "Something went wrong", `errors.log` in the
+data folder helps to find the cause. It can hold file names, so look through it before you
+share it. The app sends nothing on its own.
 
 ## Licence
 

@@ -67,7 +67,7 @@ from notes_helper.core.marks import Format, Marks
 from notes_helper.core.model import Node, NodeType, Note, Style, TreeNode
 from notes_helper.core.table import Table, Widths, node_text
 from notes_helper.core.tree import Tree, TreeError, diff
-from notes_helper.db.repository import Repository
+from notes_helper.db.repository import SAVE_ERRORS, Repository
 from notes_helper.ui.editor.inline_editor import SYMBOL_LABEL
 from notes_helper.ui.reader.note_view import NoteView
 
@@ -104,6 +104,8 @@ def _change_end(old: str, new: str) -> int:
 class NoteEditor(QObject):
     edited = Signal(bool)  # True if the note's title changed
     save_requested = Signal()
+    draft_failed = Signal(str)  # the timed draft could not be stored, and why
+    draft_stored = Signal()
     undone = Signal(str)  # the label of the step undone, "(before last Save)" included
 
     def __init__(
@@ -142,7 +144,7 @@ class NoteEditor(QObject):
         self._autosave = QTimer(self)
         self._autosave.setSingleShot(True)
         self._autosave.setInterval(autosave_ms)
-        self._autosave.timeout.connect(self.autosave_now)
+        self._autosave.timeout.connect(self.keep_draft)
         view.editor_host = self
         view.drop_host = self
         view.set_changed_ids(self.session.summary().marked)
@@ -203,6 +205,18 @@ class NoteEditor(QObject):
             self._repo.save_draft(self._note_id, self.session.title, self.session.tree)
         else:
             self._repo.delete_draft(self._note_id)
+
+    @Slot()
+    def keep_draft(self) -> bool:
+        """``autosave_now`` while the student works: a draft that cannot be stored is told by
+        ``draft_failed``, and the edit goes on (task 9.1)."""
+        try:
+            self.autosave_now()
+        except SAVE_ERRORS as error:
+            self.draft_failed.emit(str(error))
+            return False
+        self.draft_stored.emit()
+        return True
 
     def stop(self) -> None:
         """Edit mode ends: no more autosaves, and the page is no longer ours."""
