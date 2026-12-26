@@ -259,9 +259,9 @@ the install folder on Windows and in `Notes Helper.app/Contents/Resources/licens
 
 ### Thanks
 
-Rescheduling flashcards is inspired by [WordVault](https://aerolith.org/wordvault), by César Del
-Solar. The review dates come from [FSRS](https://github.com/open-spaced-repetition), by Open Spaced
-Repetition.
+Rescheduling flashcards and the Card box's graph are inspired by
+[WordVault](https://aerolith.org/wordvault), by César Del Solar. The review dates come from
+[FSRS](https://github.com/open-spaced-repetition), by Open Spaced Repetition.
 
 ---
 

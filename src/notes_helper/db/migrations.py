@@ -573,6 +573,14 @@ _M0018_SOURCE_FILE: Final = """
 ALTER TABLE notes RENAME COLUMN source_pdf TO source_file;
 """
 
+# Paused flashcards (task 9.12), by the id of the row, as a new card has no row in ``cards``. No
+# foreign key to ``nodes``, as for ``card_rows``: a deleted row that comes back is still paused.
+_M0019_PAUSED_CARDS: Final = """
+CREATE TABLE paused_cards (
+    node_id INTEGER PRIMARY KEY
+);
+"""
+
 MIGRATIONS: Final[tuple[str, ...]] = (
     _M0001_INITIAL,
     _M0002_IMAGE_PATH,
@@ -592,6 +600,7 @@ MIGRATIONS: Final[tuple[str, ...]] = (
     _M0016_BOARDS,
     _M0017_FLASHCARDS,
     _M0018_SOURCE_FILE,
+    _M0019_PAUSED_CARDS,
 )
 
 

@@ -471,6 +471,121 @@ QPushButton#drillButton:focus, QPushButton#openInNote:focus, QPushButton#noticeB
 QPushButton#rescheduleUndo:focus {
     border-color: $accent;
 }
+QFrame#boxCard {
+    background-color: $surface;
+    border-radius: 20px;
+}
+QFrame#boxCard QStackedWidget, QFrame#boxCard QLabel, QWidget#boxNothing,
+QWidget#boxHeader, QWidget#daysGraph,
+QListView#boxList {
+    background-color: transparent;
+    border: none;
+}
+QListView#boxList {
+    outline: none;
+}
+QFrame#boxCard QScrollBar:vertical {
+    background: $surface;
+}
+QPushButton[role="plainLarge"][iconOnly="true"] {
+    padding: 0;
+    min-width: 42px;
+}
+QLabel#boxTitle, QWidget#boxNothing QLabel#workshopEmptyTitle {
+    font-size: 17px;
+    font-weight: 600;
+}
+QFrame#boxCard QLabel[role="muted"] {
+    font-size: 14px;
+}
+QFrame#boxLine {
+    background-color: $border;
+}
+QLineEdit#boxSearch {
+    background-color: $surface;
+    border: 1px solid $border;
+    border-radius: 20px;
+    padding: 0 10px;
+    min-height: 38px;
+    font-size: 15px;
+}
+QLineEdit#boxSearch:focus {
+    border-color: $accent;
+}
+QComboBox#boxFilter {
+    background-color: $surface_raised;
+    border: 2px solid transparent;
+    border-radius: 20px;
+    padding: 0 10px 0 14px;
+    min-height: 36px;
+    font-size: 14px;
+    font-weight: 600;
+}
+QComboBox#boxFilter:hover {
+    background-color: $accent_soft;
+}
+QComboBox#boxFilter:focus, QComboBox#boxFilter:on {
+    border-color: $accent;
+}
+QLabel#boxColumn {
+    color: $text_muted;
+    font-size: 13px;
+    font-weight: 600;
+}
+QPushButton#boxSort {
+    background-color: transparent;
+    color: $text_muted;
+    border: 2px solid transparent;
+    border-radius: 10px;
+    padding: 3px 8px;
+    font-size: 13px;
+    font-weight: 600;
+}
+QPushButton#boxSort[lit="true"] {
+    color: $accent;
+}
+QPushButton#boxSort:hover {
+    background-color: $surface_raised;
+}
+QPushButton#boxSort:focus {
+    border-color: $accent;
+}
+QPushButton#boxAction, QPushButton#boxDay, QPushButton#dayPickerButton {
+    background-color: $surface_raised;
+    border: 2px solid transparent;
+    border-radius: 18px;
+    padding: 0 14px;
+    min-height: 32px;
+    font-size: 14px;
+    font-weight: 600;
+}
+QPushButton#boxDay {
+    background-color: $accent_soft;
+    color: $accent;
+    border-radius: 20px;
+    min-height: 36px;
+}
+QPushButton#boxAction:hover, QPushButton#dayPickerButton:hover {
+    background-color: $accent_soft;
+}
+QPushButton#boxAction:focus, QPushButton#boxDay:focus, QPushButton#dayPickerButton:focus {
+    border-color: $accent;
+}
+QPushButton#boxAction:disabled, QPushButton#dayPickerButton:disabled {
+    color: $text_muted;
+}
+QFrame#dayPicker {
+    background-color: $surface;
+    border: 1px solid $border;
+    border-radius: 16px;
+}
+QFrame#dayPicker QLabel, QWidget#monthGrid {
+    background-color: transparent;
+}
+QLabel#dayPickerMonth {
+    font-size: 15px;
+    font-weight: 600;
+}
 QPushButton[role="plainLarge"]:disabled {
     color: $text_muted;
 }
@@ -1805,13 +1920,13 @@ QLabel#practiceText {
     font-size: 13px;
 }
 QFrame#tipBanner, QFrame#leftOutBanner, QFrame#saveBanner, QFrame#cardNotice,
-QFrame#reviewNotice {
+QFrame#reviewNotice, QFrame#boxNotice {
     background-color: $accent_soft;
     border: 1px solid $border;
     border-radius: 12px;
 }
 QFrame#tipBanner QLabel, QFrame#leftOutBanner QLabel, QFrame#saveBanner QLabel,
-QFrame#cardNotice QLabel, QFrame#reviewNotice QLabel {
+QFrame#cardNotice QLabel, QFrame#reviewNotice QLabel, QFrame#boxNotice QLabel {
     background-color: transparent;
     color: $text;
     font-size: 13px;
@@ -1981,7 +2096,7 @@ QToolTip {
     background-color: $surface_raised;
 }
 QMenu, QComboBox QAbstractItemView, QFrame#cardMenuPopup, QFrame#colourMenu,
-QFrame#popover, QFrame[role="popup"] {
+QFrame#popover, QFrame#dayPicker, QFrame[role="popup"] {
     background-color: $surface;
 }
 QLabel[role="screenTitle"] {

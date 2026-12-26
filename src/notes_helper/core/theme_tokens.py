@@ -12,6 +12,12 @@ from dataclasses import dataclass, fields
 
 _HEX_COLOUR = re.compile(r"^#[0-9a-fA-F]{6}$")
 
+# Task 9.12: the parts of a bar, in this order. The note colours are made for text, and in Light
+# they are too close to each other side by side. These stay apart also for colour-blind eyes,
+# in this order only, and on the card colour of every style; so a style has no set of its own.
+CHART_DARK = ("#338ced", "#e76624", "#00a888", "#d28e05", "#e24d8b", "#0aac23", "#9887ef")
+CHART_LIGHT = ("#257de0", "#f47230", "#00b894", "#f2a600", "#ee7fac", "#008a17", "#6a4ce2")
+
 
 @dataclass(frozen=True, slots=True)
 class ThemeTokens:
@@ -68,6 +74,13 @@ class ThemeTokens:
         if not 0.0 <= self.scrim_opacity <= 1.0:
             raise ValueError(f"scrim_opacity must be between 0 and 1, got {self.scrim_opacity}")
 
+    @property
+    def chart_colours(self) -> tuple[str, ...]:
+        """The colours of a chart's parts, to use from the first on. What has none left is
+        ``text_muted``."""
+        light = _brightness(self.surface) > _brightness(self.text)
+        return CHART_LIGHT if light else CHART_DARK
+
     def panel(self, name: str) -> str | None:
         """The student's colour for panel ``name`` (see ``panels``), or None."""
         return dict(self.panels).get(name)
@@ -75,6 +88,10 @@ class ThemeTokens:
     def colours(self) -> dict[str, str]:
         """Return every colour token as ``{token_name: value}``."""
         return {name: getattr(self, name) for name in _colour_names(self)}
+
+
+def _brightness(colour: str) -> int:
+    return sum(int(colour[i : i + 2], 16) for i in (1, 3, 5))
 
 
 def _colour_names(tokens: ThemeTokens) -> list[str]:

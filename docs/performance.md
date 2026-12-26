@@ -350,3 +350,24 @@ Same machine (2026-12-26), `uv run python tools/perf_start.py`, off screen. "Bef
 - **The cards are counted once** (`core.flashcards.count_by_note`) and the result shared out by
   note, instead of going through all of them for each note. `tests/test_card_counts.py` compares
   the numbers with the old way of counting.
+
+# Card box (task 9.12)
+
+Same machine (2026-12-26), `uv run python tools/perf_start.py --box`, off screen: a library of
+6,000 cards (4,000 of them learnt) in 70 notes and 10 notebooks. Medians of 3.
+
+| | Time |
+|---|---:|
+| Opened, from the click until it is painted | **247 ms** |
+| A letter searched | 12 ms |
+| Sorted by a column | 17 ms |
+| All cards selected | 23 ms |
+| Another notebook picked | 26 ms |
+| A bar of the graph picked | 7 ms |
+| A day of cards paused, stored and read again | 230 ms |
+
+- **One query reads every card with its dates** (`Repository.list_cards`), not one for each card.
+- **Only the lines in view are drawn**: a list view with a delegate, not a widget for each card.
+- **The search text of a card is made once**, in lower case and without accents, when it is read.
+
+`tests/test_card_box_ui.py` fails if opening it, or selecting and searching, takes over 2 seconds.

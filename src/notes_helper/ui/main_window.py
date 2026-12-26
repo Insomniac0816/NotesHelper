@@ -85,8 +85,8 @@ class ReturnPlace:
     it was opened from, the rail icon that screen had, for the reader the notebook and
     note it showed and the widget that had the focus in it (task 7.18), and for Settings,
     where Settings itself goes back to. For the Workshop (task 8.7): the notebook it showed
-    (None for every notebook), the board open in it (as ``note_id``, task 8.11) and where its
-    "Back to notes" goes."""
+    (None for every notebook), the board open in it (as ``note_id``, task 8.11), whether the
+    Card box was open (task 9.12) and where its "Back to notes" goes."""
 
     page: QWidget
     rail_key: str
@@ -95,6 +95,7 @@ class ReturnPlace:
     settings: ReturnPlace | None = None
     focus: QWidget | None = None
     notes: ReturnPlace | None = None
+    box: bool = False
 
 
 SETTINGS_PREPARE_DELAY_MS = 1500
@@ -305,6 +306,7 @@ class MainWindow(QMainWindow):
         workshop.notebooks_requested.connect(self.show_notebooks)
         page.drill_requested.connect(self.drill)
         page.review_requested.connect(self.open_workshop)
+        page.box_requested.connect(self.back_to_box)
         self._workshop = workshop
         for widget in (notebooks, page, workshop):
             self._stack.addWidget(widget)  # Settings is built when first opened
@@ -559,6 +561,7 @@ class MainWindow(QMainWindow):
         page = self._reader
         if page is None or not self._leave_reader():
             return
+        page.show_from_box(False)
         if not page.show_notebook(notebook_id, note_id):
             self.show_notebooks()
             return
@@ -710,6 +713,7 @@ class MainWindow(QMainWindow):
                 workshop.board_id,
                 focus=focus,
                 notes=self._workshop_notes,
+                box=workshop.box_open,
             )
         return ReturnPlace(current, rail_key)
 
@@ -750,7 +754,9 @@ class MainWindow(QMainWindow):
             self._show_settings(back.settings)
             return
         elif back is not None and back.page is self._workshop:
-            self._show_workshop(back.notebook_id, back.notes, back.focus, board=back.note_id)
+            self._show_workshop(
+                back.notebook_id, back.notes, back.focus, board=back.note_id, box=back.box
+            )
             return
         self.show_notebooks()
         focus = back.focus if back is not None and back.page is self._notebooks else None
@@ -818,10 +824,11 @@ class MainWindow(QMainWindow):
         *,
         board: int | None = None,
         card: int | None = None,
+        box: bool = False,
     ) -> None:
         """Show the Workshop for ``notebook_id`` (None: every notebook), "Back to notes"
         going to ``notes``: not shown once that notebook is gone. ``board``: with that board
-        open, on ``card``."""
+        open, on ``card``. ``box``: with the Card box as it was left."""
         workshop, home = self._workshop, self._notebooks
         if workshop is None or home is None:
             return
@@ -832,7 +839,8 @@ class MainWindow(QMainWindow):
         self._workshop_notes = notes
         if self._reader is not None:
             self._reader.show_review_waits(None)
-        workshop.open(notebook_id, back=notes is not None, board=board, card=card)
+            self._reader.show_from_box(False)
+        workshop.open(notebook_id, back=notes is not None, board=board, card=card, box=box)
         self._stack.setCurrentWidget(workshop)
         if self._rail is not None:
             self._rail.set_current(WORKSHOP)
@@ -866,6 +874,14 @@ class MainWindow(QMainWindow):
                 page.note_view.focus_row(row)
             if self._workshop is not None:
                 page.show_review_waits(self._workshop.review_left)
+                page.show_from_box(self._workshop.box_open)
+
+    @Slot()
+    def back_to_box(self) -> None:
+        """From a card's note to the Card box it was opened from, as it was left (task 9.12)."""
+        workshop, page = self._workshop, self._reader
+        if workshop is not None and page is not None:
+            self._show_workshop(workshop.notebook_id, self._note_place(page), box=True)
 
     @Slot(object)
     def insert_graph(self, graph: object) -> None:

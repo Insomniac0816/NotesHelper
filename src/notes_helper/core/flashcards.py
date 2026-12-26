@@ -15,7 +15,10 @@ stored apart, by the row's id, and is kept when the row goes.
 - Reschedule (task 8.9) only moves due dates: Postpone puts due cards off, Bring forward makes
   coming ones due today. FSRS counts from the last review, so the next grade allows for the
   longer or shorter wait. The ideas come from WordVault by César Del Solar (aerolith.org),
-  adapted to notebooks of notes; none of its code is used.
+  adapted to notebooks of notes; none of its code is used. The Card box (``core.card_box``)
+  moves cards the student picks.
+- A paused card (task 9.12) is left out before anything here sees it: of the cards the
+  repository gives, only the Card box asks for the paused ones too.
 """
 
 from __future__ import annotations
@@ -88,6 +91,7 @@ class CardRow:
     note_id: int
     notebook_id: int
     memory: Memory | None = None
+    paused: bool = False
 
 
 @dataclass(frozen=True)
@@ -369,6 +373,21 @@ def _days_ahead(
             queue = queue[most:]
 
 
+def days_ahead(
+    cards: Sequence[CardRow], now: datetime, days: int, rules: Rules = DEFAULT_RULES
+) -> list[list[CardRow]]:
+    """The learnt cards that come on each of the next ``days`` days, today (with the overdue
+    ones) first, as the Workshop will really give them: a card over the number of reviews a
+    day waits for the next. Pass every card of the notebooks concerned."""
+    today = local_day(now)
+    found: list[list[CardRow]] = [[] for _ in range(days)]
+    found[0] += _known_today(cards, today, rules)[0]
+    for _, day, coming in _days_ahead(cards, today, rules):
+        if (place := (day - today).days) < days:
+            found[place] += coming
+    return found
+
+
 # Reschedule (task 8.9)
 
 
@@ -427,22 +446,38 @@ def postpone(
     ``among`` (every card there is; None: ``cards``). The least likely to be known come back
     first."""
     chosen = postponable(cards, now, rules)[: max(number, 0)]
-    today = local_day(now)
-    load = {today + DAY * n: 0 for n in range(1, POSTPONE_DAYS + 1)}
-    for card in cards if among is None else among:
-        if card.memory is not None and (day := local_day(card.memory.due)) in load:
+    first = local_day(now) + DAY
+    return share_out(chosen, first, POSTPONE_DAYS, cards if among is None else among)
+
+
+def share_out(
+    chosen: Sequence[CardRow], first: date, days: int, among: Iterable[CardRow]
+) -> list[Moved]:
+    """New dates for the ``chosen`` cards over ``days`` days from ``first`` on: the days with
+    the fewest cards of ``among`` are filled first, not counting the chosen ones. The last of
+    ``chosen`` come back first."""
+    moving = {card.node_id for card in chosen}
+    load = {first + DAY * n: 0 for n in range(days)}
+    for card in among:
+        if card.memory is None or card.node_id in moving:
+            continue
+        if (day := local_day(card.memory.due)) in load:
             load[day] += 1
-    days: list[date] = []
+    taken: list[date] = []
     for _ in chosen:
         day = min(load, key=lambda d: (load[d], d))
         load[day] += 1
-        days.append(day)
+        taken.append(day)
     moved: list[Moved] = []
-    for card, day in zip(chosen, sorted(days, reverse=True), strict=True):
+    for card, day in zip(chosen, sorted(taken, reverse=True), strict=True):
         assert card.memory is not None
-        noon = datetime.combine(day, time(12)).astimezone(UTC)  # that day, also in summer time
-        moved.append(Moved(card.node_id, card.memory.due, noon))
+        moved.append(Moved(card.node_id, card.memory.due, noon(day)))
     return moved
+
+
+def noon(day: date) -> datetime:
+    """The time a card moved to ``day`` is due: that day in local time, also in summer time."""
+    return datetime.combine(day, time(12)).astimezone(UTC)
 
 
 def postpone_choices(number: int) -> list[tuple[str, int]]:
@@ -456,15 +491,19 @@ def postpone_choices(number: int) -> list[tuple[str, int]]:
 def postponed_text(moved: Sequence[Moved], today: date) -> str:
     """ "5 cards postponed, back 26 to 30 Dec", "1 card postponed, back tomorrow"."""
     days = [local_day(m.after) for m in moved]
-    first, last = min(days), max(days)
-    if first == last:
-        text = day_text(first, today)
-        back = text if text == "tomorrow" else f"on {text}"
-    elif (first.year, first.month) == (last.year, last.month):
-        back = f"{first.day} to {last.day} {last:%b}"
-    else:
-        back = f"{first.day} {first:%b} to {last.day} {last:%b}"
+    back = span_text(min(days), max(days), today)
+    if min(days) == max(days) and back != "tomorrow":
+        back = f"on {back}"
     return f"{_several(len(moved), 'card')} postponed, back {back}"
+
+
+def span_text(first: date, last: date, today: date) -> str:
+    """ "26 to 30 Dec", "30 Dec to 5 Jan", or one day as ``day_text`` says it."""
+    if first == last:
+        return day_text(first, today)
+    if (first.year, first.month) == (last.year, last.month):
+        return f"{first.day} to {last.day} {last:%b}"
+    return f"{first.day} {first:%b} to {last.day} {last:%b}"
 
 
 def _coming(cards: Iterable[CardRow], days: int, now: datetime) -> list[tuple[int, Memory]]:

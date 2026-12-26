@@ -29,7 +29,7 @@ released; their task lists are in Git history.
 - [ ] 9.9 Links between notes and backlinks.
 - [ ] 9.10 Long notes open faster.
 - [ ] 9.11 Notes side by side or in tabs.
-- [ ] 9.12 Card box.
+- [x] 9.12 Card box.
 - [ ] 9.21 Charts in notes.
 - [x] 9.23 Shade the area under a graph.
 - [ ] 9.24 Line of best fit and normal curve.

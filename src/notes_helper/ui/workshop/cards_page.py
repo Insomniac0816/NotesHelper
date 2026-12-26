@@ -7,7 +7,7 @@ The page only shows and asks (``drill_requested``): the Workshop screen starts t
 
 from __future__ import annotations
 
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from datetime import date, datetime
 from typing import Final
 
@@ -52,8 +52,8 @@ def cards_text(count: int) -> str:
     return "1 card" if count == 1 else f"{count} cards"
 
 
-def summary_text(count: DueCount, today: date) -> str:
-    """ "48 cards · 12 due, 3 of them new · 5 more tomorrow"."""
+def summary_text(count: DueCount, today: date, paused: int = 0) -> str:
+    """ "48 cards · 12 due, 3 of them new · 5 more tomorrow · 2 paused"."""
     due = f"{count.due} due" if count.due else "none due"
     if count.new:
         due += f", {count.new} of them new" if count.new < count.due else ", all new"
@@ -61,6 +61,8 @@ def summary_text(count: DueCount, today: date) -> str:
     if count.next_day is not None:
         more = " more" if count.due else ""
         parts.append(f"{count.next_count}{more} {on_day(count.next_day, today)}")
+    if paused:
+        parts.append(f"{paused} paused")
     return "  ·  ".join(parts)
 
 
@@ -105,16 +107,20 @@ class DueLabel(QWidget):
 
 
 class NoteRow(QFrame):
-    """A note of the notebook: its cards, how many are due, and Drill."""
+    """A note of the notebook: its cards, how many are due, and Drill. ``paused``: its cards
+    that are paused, which are not among those of ``count``."""
 
-    def __init__(self, note: Note, count: DueCount, today: date) -> None:
+    def __init__(self, note: Note, count: DueCount, today: date, paused: int = 0) -> None:
         super().__init__()
         self.setObjectName("cardNoteRow")
         self.note_id = note.id
         self.setFixedHeight(NOTE_ROW_HEIGHT)
         self.name_label = ElidedLabel(note.title)
         self.name_label.setProperty("role", "cardTitle" if count.cards else "muted")
-        self.cards_label = QLabel(cards_text(count.cards) if count.cards else NO_CARDS_TEXT)
+        text = cards_text(count.cards) if count.cards else NO_CARDS_TEXT
+        if not count.cards and paused:
+            text = f"{cards_text(paused)} paused"
+        self.cards_label = QLabel(text)
         self.cards_label.setProperty("role", "muted")
         self.due = DueLabel()
         self.due.show_count(count, today, number=False)
@@ -230,8 +236,11 @@ class CardsPage(QStackedWidget):
         cards: Sequence[CardRow],
         now: datetime,
         rules: Rules = DEFAULT_RULES,
+        paused: Mapping[int, int] | None = None,
     ) -> None:
-        """``cards``: every card of the notebook."""
+        """``cards``: every card of the notebook but the paused ones. ``paused``: how many of
+        those each note has, by its id."""
+        paused = paused or {}
         today = local_day(now)
         self.due_count = count_due(cards, now, rules)
         for old in self.rows:
@@ -239,14 +248,14 @@ class CardsPage(QStackedWidget):
             old.hide()
             old.deleteLater()
         self.rows = []
-        if not cards:
+        if not cards and not paused:
             self.empty.show_keys()
             self.setCurrentWidget(self._nothing)
             return
-        self.summary_label.setText(summary_text(self.due_count, today))
+        self.summary_label.setText(summary_text(self.due_count, today, sum(paused.values())))
         counts = count_by_note(cards, now, rules)
         for index, note in enumerate(notes):
-            row = NoteRow(note, counts.get(note.id, DueCount()), today)
+            row = NoteRow(note, counts.get(note.id, DueCount()), today, paused.get(note.id, 0))
             row.drill_button.clicked.connect(
                 lambda _checked=False, note_id=note.id: self.drill_requested.emit(note_id)
             )

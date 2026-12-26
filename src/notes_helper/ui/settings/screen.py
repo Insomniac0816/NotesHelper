@@ -210,8 +210,8 @@ MOTION_TEXT: Final = (
 TRUE_BLACK_TEXT: Final = "A black page for OLED screens, in the dark version of every style."
 CREDITS_TEXT: Final = "Styles based on open-source colour schemes, used under their licenses."
 FLASHCARD_CREDITS_TEXT: Final = (
-    "Reschedule is inspired by WordVault, by César Del Solar (aerolith.org). The dates come from"
-    " FSRS, by Open Spaced Repetition."
+    "Reschedule and the graph of the Card box are inspired by WordVault, by César Del Solar"
+    " (aerolith.org). The dates come from FSRS, by Open Spaced Repetition."
 )
 OCR_CREDITS_TEXT: Final = (
     "Text in scanned pages is read on this computer with the PP-OCRv6 models of PaddleOCR (Apache"

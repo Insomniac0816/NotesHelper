@@ -24,6 +24,9 @@ Flashcards, Concept maps or Graph sketcher. The tool last used is kept.
   Postpone puts off the due ones best remembered, Bring forward makes coming ones due today.
   Undo waits in a strip beside the switch, until a review or drill starts or the Workshop is
   left.
+- The Card box (task 9.12, ``box_page``) opens from Flashcards: the coming days and every
+  card. What it does with cards (another day, pause, start again as new) is stored here, and
+  is a step for the same Undo. A card opened in its note has its way back there.
 
 "Back to notes" shows when the Workshop was opened from a notebook, and then a graph can go
 into that note. The window knows where that was: the screen only asks (``back_requested``,
@@ -33,14 +36,15 @@ the window calls ``leave_board`` before any other screen shows.
 
 from __future__ import annotations
 
-from collections.abc import Callable
-from datetime import UTC, datetime
+from collections import Counter
+from collections.abc import Callable, Sequence
+from datetime import UTC, date, datetime
 from pathlib import Path
 from random import Random
 from typing import Final, NamedTuple
 
 from PySide6.QtCore import QEvent, QPoint, QSettings, QSize, Qt, Signal, Slot
-from PySide6.QtGui import QKeyEvent, QResizeEvent
+from PySide6.QtGui import QIcon, QKeyEvent, QResizeEvent
 from PySide6.QtWidgets import (
     QApplication,
     QFrame,
@@ -57,6 +61,17 @@ from PySide6.QtWidgets import (
 )
 
 from notes_helper.core.board import DEFAULT_TITLE, BoardInfo
+from notes_helper.core.card_box import (
+    box_cards,
+    movable,
+    move_to,
+    moved_text,
+    new_again_text,
+    paused_text,
+    spread,
+    spread_start,
+    spread_text,
+)
 from notes_helper.core.flashcards import (
     CardRow,
     Moved,
@@ -94,10 +109,11 @@ from notes_helper.ui.reader.state import ReaderState
 from notes_helper.ui.settings import store
 from notes_helper.ui.settings.store import AppSettings
 from notes_helper.ui.theme import current_tokens
-from notes_helper.ui.themed import set_icon, theme_signal
+from notes_helper.ui.themed import ICON_PROPERTY, set_icon, theme_signal
 from notes_helper.ui.workshop import boards_page
 from notes_helper.ui.workshop.board_page import BoardPage
 from notes_helper.ui.workshop.boards_page import BoardsList
+from notes_helper.ui.workshop.box_page import BoxPage
 from notes_helper.ui.workshop.cards_page import CardsPage, DueLabel, cards_text
 from notes_helper.ui.workshop.graph_page import GraphPage
 from notes_helper.ui.workshop.picture import PictureLabel
@@ -111,6 +127,8 @@ MIXED_TIP: Final = "Learnt and new cards, mixed"
 NOTHING_DUE_TEXT: Final = "Nothing due"
 DRILL_ALL_TEXT: Final = "Drill all"
 RESCHEDULE_TEXT: Final = "Reschedule"
+BOX_TEXT: Final = "Card box"
+BOX_TIP: Final = "Every card, and the days they come back"
 RESCHEDULE_TIP: Final = "Put due cards off, or bring coming ones forward"
 NOTHING_TO_MOVE_TIP: Final = "No learnt card is due, and none comes back in the next 7 days"
 POSTPONE_HEAD: Final = "Postpone, best remembered first"
@@ -118,6 +136,7 @@ NOTHING_LEARNT_TEXT: Final = "No learnt card is due"
 FORWARD_HEAD: Final = "Bring forward to today"
 NOTHING_COMING_TEXT: Final = "No card comes back in the next 7 days"
 NOT_MOVED_TEXT: Final = "The dates could not be saved. Try again."
+NOT_STORED_TEXT: Final = "This could not be saved. Try again."
 EVERY_NOTEBOOK: Final = "All notebooks"
 INSERT_TEXT: Final = "Insert into note"
 INSERT_TIP: Final = "Insert this graph into the note you came from"
@@ -138,9 +157,10 @@ PILL_RADIUS: Final = 20
 
 
 class _Move(NamedTuple):
-    """One use of Reschedule, for Undo: the dates it moved, and what the strip says."""
+    """One use of Reschedule, or one step in the Card box, for Undo: what takes it back, and
+    what the strip says."""
 
-    moved: list[Moved]
+    undo: Callable[[], None]
     text: str
     short: str  # where the whole text has no room
 
@@ -271,9 +291,14 @@ class NotebookRow(NavButton):
         self.status_label.setText(text)
         self.setAccessibleName(f"{self._name}: {text}")
 
-    def set_cards(self, cards: list[CardRow] | None, now: datetime, rules: Rules) -> None:
-        """The notebook's flashcards; None for another tool."""
+    def set_cards(
+        self, cards: list[CardRow] | None, now: datetime, rules: Rules, paused: int = 0
+    ) -> None:
+        """The notebook's flashcards; None for another tool. ``paused``: how many more it has
+        that are paused."""
         self.due.setVisible(bool(cards))
+        if cards is not None and not cards and paused:
+            self.set_status(f"{cards_text(paused)} paused")
         if cards:
             count, today = count_due(cards, now, rules), local_day(now)
             self.due.show_count(count, today)
@@ -417,6 +442,8 @@ class WorkshopScreen(QWidget):
         self._state = ReaderState(settings)
         self.board_page: BoardPage | None = None  # built when first shown
         self._board_open = False
+        self.box_page: BoxPage | None = None  # built when first shown
+        self._box_open = False
         self.editing_note: Callable[[], int | None] = lambda: None  # the reader's open edit
         self._back = False  # there is a note to go back to
         self._opened = False
@@ -425,7 +452,9 @@ class WorkshopScreen(QWidget):
         self._prefs = prefs
         self.rng = Random()
         self._summaries: list[NotebookSummary] = []
-        self._cards: list[CardRow] = []  # flashcards, every notebook's, in the rows' order
+        self._every_card: list[CardRow] = []  # every notebook's flashcards, in the rows' order
+        self._cards: list[CardRow] = []  # the ones not paused
+        self._paused: list[CardRow] = []  # the paused ones, which only the Card box shows
         self._moves: list[_Move] = []  # what Undo can take back, the latest last
         self.clock: Callable[[], datetime] = lambda: datetime.now(UTC)
         self.review = ReviewPage(repo, library_dir, prefs)
@@ -497,6 +526,12 @@ class WorkshopScreen(QWidget):
         self.drill_button.setProperty("role", "plainLarge")
         self.drill_button.setToolTip("Go through every card of this notebook")
         self.drill_button.clicked.connect(self._on_drill_all)
+        self.box_button = NavButton(BOX_TEXT)
+        self.box_button.setAccessibleName(BOX_TEXT)
+        self.box_button.setProperty("role", "plainLarge")
+        self.box_button.setIconSize(QSize(20, 20))
+        self.box_button.setToolTip(BOX_TIP)
+        self.box_button.clicked.connect(self.show_box)
         self.reschedule_button = NavButton(f"{RESCHEDULE_TEXT} ")  # a little room before the arrow
         self.reschedule_button.setAccessibleName(RESCHEDULE_TEXT)
         self.reschedule_button.setProperty("role", "plainLarge")
@@ -533,6 +568,7 @@ class WorkshopScreen(QWidget):
         header.addWidget(self.name_field, 1)
         header.addStretch()
         header.addWidget(self.back_button)
+        header.addWidget(self.box_button)
         header.addWidget(self.drill_button)
         header.addWidget(self.reschedule_button)
         header.addWidget(self.review_button)
@@ -552,7 +588,7 @@ class WorkshopScreen(QWidget):
         self.reschedule_undo.setObjectName("rescheduleUndo")
         self.reschedule_undo.setAccessibleName("Undo reschedule")
         self.reschedule_undo.setFixedHeight(36)
-        shortcuts.set_tip(self.reschedule_undo, "undo", "Give the cards their old dates ({keys})")
+        shortcuts.set_tip(self.reschedule_undo, "undo", "Put the cards back as they were ({keys})")
         self.reschedule_undo.clicked.connect(self.undo_reschedule)
         row = QHBoxLayout(self.reschedule_strip)
         row.setContentsMargins(18, 0, 4, 0)
@@ -649,6 +685,11 @@ class WorkshopScreen(QWidget):
         return self._tool
 
     @property
+    def box_open(self) -> bool:
+        """The Card box is open, or a card of it in its note."""
+        return self._box_open
+
+    @property
     def board_id(self) -> int | None:
         """The board open now, or None."""
         page = self.board_page
@@ -661,11 +702,12 @@ class WorkshopScreen(QWidget):
         back: bool,
         board: int | None = None,
         card: int | None = None,
+        box: bool = False,
     ) -> None:
         """Read the notebooks again and show ``notebook_id``, or every notebook (None, or
         one that is not listed). ``back``: there are notes to go back to. ``board``: open
-        that board of the notebook, with the focus on ``card``. A review that waits shows
-        again, whichever notebook is asked for."""
+        that board of the notebook, with the focus on ``card``. ``box``: the Card box again, as
+        it was left. A review that waits shows again, whichever notebook is asked for."""
         self._summaries = self._read_notebooks()
         self._moves = []
         if board is not None:
@@ -674,6 +716,9 @@ class WorkshopScreen(QWidget):
             notebook_id = self.review.scope.notebook_id
             self.review.resume()  # it ends here if every card is gone
         self._board_open = False
+        self._box_open = (
+            box and self.box_page is not None and self._tool is WorkshopTool.FLASHCARDS
+        ) and not self.reviewing
         self._notebook_id = notebook_id if self._summary(notebook_id) is not None else None
         self._back, self._opened = back, True
         self.back_button.setVisible(back)
@@ -712,7 +757,8 @@ class WorkshopScreen(QWidget):
         maps = self._tool is WorkshopTool.CONCEPT_MAPS and not reviewing
         graphs = self._tool is WorkshopTool.GRAPH_SKETCHER and not reviewing
         board = self.board_page if maps and self._board_open and summary is not None else None
-        named = summary is not None or self.reviewing
+        box = flashcards and self._box_open
+        named = summary is not None or self.reviewing or box
         self.title_label.setVisible(not named)
         for widget in (self.crumb_button, self._separator):
             widget.setVisible(named)
@@ -724,11 +770,14 @@ class WorkshopScreen(QWidget):
         self.name_label.setVisible(named and self.name_field.isHidden())
         if self.reviewing:
             name = self.review.scope.title
+        elif box:
+            name = BOX_TEXT
         self.name_label.set_full_text(name if board is None else board.canvas.board.title)
         metrics = self.book_button.fontMetrics()
         self.book_button.setText(metrics.elidedText(name, Qt.TextElideMode.ElideRight, 260))
         self.book_button.setToolTip(f"Every board of {name}")
-        self._show_due(flashcards, summary)
+        self._show_due(flashcards and not box, summary)
+        self._show_box_button(flashcards and not box, summary)
         self._show_reschedule(flashcards)
         self.insert_button.setVisible(graphs)
         self.new_board_button.setVisible(maps and summary is not None and board is None)
@@ -747,7 +796,9 @@ class WorkshopScreen(QWidget):
             self._fit_graph_bar()
         if self.reviewing:
             self.pages.setCurrentWidget(self.review)
-        if graphs or self.reviewing:
+        if box and not self.reviewing:
+            self._fill_box()
+        if graphs or self.reviewing or box:
             return
         self.empty_page.show_tool(self._tool)
         boards: dict[int, list[BoardInfo]] = {}
@@ -758,18 +809,25 @@ class WorkshopScreen(QWidget):
         for row in self.rows:
             row.set_status(TOOLS[self._tool].empty)
             row.set_boards(boards.get(row.notebook_id, []) if maps else None)
-            row.set_cards(self._cards_of(row.notebook_id) if flashcards else None, now, rules)
+            mine = self._cards_of(row.notebook_id) if flashcards else None
+            row.set_cards(mine, now, rules, sum(self._paused_of(row.notebook_id).values()))
         if board is not None:
             self.pages.setCurrentWidget(board)
         elif summary is not None and flashcards:
             notes = self._repo.list_notes(summary.notebook.id)
-            self.cards_page.show_cards(notes, self._cards_of(summary.notebook.id), now, rules)
+            self.cards_page.show_cards(
+                notes,
+                self._cards_of(summary.notebook.id),
+                now,
+                rules,
+                self._paused_of(summary.notebook.id),
+            )
             self.pages.setCurrentWidget(self.cards_page)
         elif summary is not None:
-            mine = boards.get(summary.notebook.id, [])
-            if mine:
-                self.boards_list.show_boards(mine)
-            self.pages.setCurrentWidget(self.boards_list if mine else self._empty_host)
+            its_boards = boards.get(summary.notebook.id, [])
+            if its_boards:
+                self.boards_list.show_boards(its_boards)
+            self.pages.setCurrentWidget(self.boards_list if its_boards else self._empty_host)
         elif self._summaries:
             self.pages.setCurrentWidget(self.rows_area)
         else:
@@ -782,6 +840,16 @@ class WorkshopScreen(QWidget):
         crowded = self._board_open or not self.drill_button.isHidden()
         narrow = crowded and self.width() < NARROW
         self.back_button.setText("" if narrow else f" {BACK_TEXT}")
+        if narrow:  # so many buttons leave no room for its name
+            set_icon(self.box_button, "archive", "text", 20)
+        else:
+            self.box_button.setProperty(ICON_PROPERTY, None)
+            self.box_button.setIcon(QIcon())
+        self.box_button.setText("" if narrow else BOX_TEXT)
+        self.box_button.setProperty("iconOnly", narrow)
+        self.box_button.style().unpolish(self.box_button)
+        self.box_button.style().polish(self.box_button)
+        self.box_button.setToolTip(f"{BOX_TEXT}: {BOX_TIP.lower()}" if narrow else BOX_TIP)
         self.review.undo_button.setText("" if self.width() < NARROW else f" {UNDO_TEXT}")
 
     def resizeEvent(self, event: QResizeEvent) -> None:
@@ -805,11 +873,24 @@ class WorkshopScreen(QWidget):
     def _read_cards(self) -> None:
         """Every card of the notebooks listed, in their order."""
         place = {s.notebook.id: n for n, s in enumerate(self._summaries)}
-        cards = [c for c in self._repo.list_cards() if c.notebook_id in place]
-        self._cards = sorted(cards, key=lambda c: place[c.notebook_id])
+        cards = [c for c in self._repo.list_cards(paused=True) if c.notebook_id in place]
+        cards.sort(key=lambda c: place[c.notebook_id])
+        self._every_card = cards
+        self._cards = [c for c in cards if not c.paused]
+        self._paused = [c for c in cards if c.paused]
 
     def _cards_of(self, notebook_id: int | None) -> list[CardRow]:
         return [c for c in self._cards if notebook_id in (None, c.notebook_id)]
+
+    def _paused_of(self, notebook_id: int) -> Counter[int]:
+        """How many paused cards each note of the notebook has."""
+        return Counter(c.note_id for c in self._paused if c.notebook_id == notebook_id)
+
+    def _scope_id(self) -> int | None:
+        """The notebook whose cards Reschedule moves: in the Card box, the one picked there."""
+        if self._box_open and self.box_page is not None:
+            return self.box_page.notebook_id
+        return self._notebook_id
 
     def _rules(self) -> Rules:
         """How cards are scheduled, from Settings > Flashcards."""
@@ -853,6 +934,7 @@ class WorkshopScreen(QWidget):
         self._prefs.set(store.WORKSHOP_TOOL, self._tool)
         self._check_tool()
         self._moves = []
+        self._box_open = False
         self.review.start(session, scope)
 
     def _check_tool(self) -> None:
@@ -878,7 +960,7 @@ class WorkshopScreen(QWidget):
 
     def _show_reschedule(self, flashcards: bool) -> None:
         """The button, greyed out when no date can be moved, and the strip with Undo."""
-        cards = self._cards_of(self._notebook_id) if flashcards else []
+        cards = self._cards_of(self._scope_id()) if flashcards else []
         now = self.clock()
         can = bool(postponable(cards, now, self._rules()) or forward_choices(cards, now))
         self.reschedule_button.setVisible(bool(cards))
@@ -926,7 +1008,7 @@ class WorkshopScreen(QWidget):
     def _open_reschedule_menu(self) -> None:
         """What can be put off or brought forward, each with its number of cards."""
         self._read_cards()
-        cards, now = self._cards_of(self._notebook_id), self.clock()
+        cards, now = self._cards_of(self._scope_id()), self.clock()
         can, coming = len(postponable(cards, now, self._rules())), forward_choices(cards, now)
         if not can and not coming:  # a day began or ended meanwhile
             self._show()
@@ -966,39 +1048,41 @@ class WorkshopScreen(QWidget):
         """Put off ``number`` due cards of the notebooks on screen, the best remembered."""
         self._read_cards()
         now = self.clock()
-        cards = self._cards_of(self._notebook_id)
+        cards = self._cards_of(self._scope_id())
         moved = postpone(cards, number, now, self._rules(), among=self._cards)
         if moved:
             text = postponed_text(moved, local_day(now))
-            self._move(_Move(moved, text, text.split(",")[0]))
+            self._move(moved, text, text.split(",")[0])
 
     def bring_forward(self, days: int) -> None:
         """Make the cards of the next ``days`` days due today, in the notebooks on screen."""
         self._read_cards()
-        moved = bring_forward(self._cards_of(self._notebook_id), days, self.clock())
+        moved = bring_forward(self._cards_of(self._scope_id()), days, self.clock())
         if moved:
             cards = cards_text(len(moved))
-            self._move(_Move(moved, forward_text(moved), f"{cards} now due"))
+            self._move(moved, forward_text(moved), f"{cards} now due")
 
-    def _move(self, move: _Move) -> None:
-        if self._store_dates({m.node_id: m.after for m in move.moved}):
-            self._moves.append(move)
+    def _move(self, moved: list[Moved], text: str, short: str) -> None:
+        """Store the new dates, as a step for Undo."""
+        after = {m.node_id: m.after for m in moved}
+        before = {m.node_id: m.before for m in moved}
+        if self._stored(lambda: self._repo.move_due(after)):
+            self._moves.append(_Move(lambda: self._repo.move_due(before), text, short))
             self._dates_moved()
 
     @Slot()
     def undo_reschedule(self) -> None:
-        """The cards moved last get their old dates back."""
-        if not self._moves:
-            return
-        if self._store_dates({m.node_id: m.before for m in self._moves[-1].moved}):
+        """The last step is taken back: the cards have their old dates, go on, or know again
+        what they had learnt."""
+        if self._moves and self._stored(self._moves[-1].undo):
             self._moves.pop()
             self._dates_moved()
 
-    def _store_dates(self, dates: dict[int, datetime]) -> bool:
+    def _stored(self, store_it: Callable[[], None], problem: str = NOT_MOVED_TEXT) -> bool:
         try:
-            self._repo.move_due(dates)
+            store_it()
         except SAVE_ERRORS as error:
-            self.reschedule_label.setText(NOT_MOVED_TEXT)
+            self.reschedule_label.setText(problem)
             self.reschedule_label.setToolTip(str(error))
             self.reschedule_strip.show()
             return False
@@ -1006,13 +1090,103 @@ class WorkshopScreen(QWidget):
 
     def _dates_moved(self) -> None:
         """Show the new counts. The focus stays on Reschedule, or goes to Undo if no other
-        date can be moved."""
+        date can be moved. In the Card box it is on the list, unless Reschedule was used."""
+        in_box = self._box_open and not self.reschedule_button.hasFocus()
         self.review.stop()  # what came of the last review, if it still shows, is out of date
         self._read_cards()
         self._show()
+        if in_box and self.box_page is not None:
+            self.box_page.focus_start()
+            return
         can = self.reschedule_button.isEnabled()
         target = self.reschedule_button if can else self.reschedule_undo
         target.setFocus(Qt.FocusReason.OtherFocusReason)
+
+    # The Card box (task 9.12)
+
+    def _box_page(self) -> BoxPage:
+        if self.box_page is None:
+            page = BoxPage()
+            page.open_requested.connect(self.row_open_requested)
+            page.left.connect(self.close_box)
+            page.scope_changed.connect(lambda: self._show_reschedule(True))
+            page.move_requested.connect(self.move_cards)
+            page.spread_requested.connect(self.spread_cards)
+            page.pause_requested.connect(self.pause_cards)
+            page.new_requested.connect(self.forget_cards)
+            self.pages.addWidget(page)
+            self.box_page = page
+        return self.box_page
+
+    def _show_box_button(self, shown: bool, summary: NotebookSummary | None) -> None:
+        """The button is there once there is a card, also a paused one."""
+        book = summary.notebook.id if summary is not None else None
+        some = any(book in (None, c.notebook_id) for c in self._every_card)
+        self.box_button.setVisible(shown and some)
+
+    def _fill_box(self) -> None:
+        page = self._box_page()
+        books = [(s.notebook.id, s.notebook.name) for s in self._summaries]
+        shown = box_cards(self._every_card, self._repo.card_texts())
+        page.show_cards(shown, books, self.clock(), self._rules())
+        self.pages.setCurrentWidget(page)
+
+    @Slot()
+    def show_box(self) -> None:
+        """The Card box, with the cards of the notebook shown or of every notebook."""
+        self.review.stop()
+        self._read_cards()
+        self._box_page().show_only(self._notebook_id)
+        self._box_open = True
+        self._show()
+        self.focus_start()
+
+    @Slot()
+    def close_box(self) -> None:
+        """Back to the page the Card box was opened from, on its button."""
+        self._box_open = False
+        self._show()
+        if self.box_button.isVisibleTo(self):
+            self.box_button.setFocus(Qt.FocusReason.OtherFocusReason)
+        else:
+            self.focus_start()
+
+    def move_cards(self, cards: Sequence[CardRow], day: date) -> None:
+        """Give the cards another day."""
+        now = self.clock()
+        if moved := move_to(cards, day, now):
+            text = moved_text(moved, day, local_day(now))
+            self._move(moved, text, text)
+        else:
+            self._dates_moved()  # they come that day already
+
+    def spread_cards(self, cards: Sequence[CardRow]) -> None:
+        """Share the cards out over a week, the lightest days first."""
+        now = self.clock()
+        first = spread_start(cards, now)
+        moved = spread(cards, now, self._rules(), among=self._cards)
+        if first is not None and moved:
+            text = spread_text(len(movable(cards)), first, local_day(now))
+            self._move(moved, text, text.split(",")[0])
+        else:
+            self._dates_moved()
+
+    def pause_cards(self, cards: Sequence[CardRow], paused: bool) -> None:
+        ids = [c.node_id for c in cards]
+        if self._stored(lambda: self._repo.pause_cards(ids, paused), NOT_STORED_TEXT):
+            text = paused_text(len(ids), paused)
+            undo = _Move(lambda: self._repo.pause_cards(ids, not paused), text, text)
+            self._moves.append(undo)
+            self._dates_moved()
+
+    def forget_cards(self, cards: Sequence[CardRow]) -> None:
+        """Start the cards again as new."""
+        links: list[tuple[int, int]] = []
+        ids = [c.node_id for c in cards]
+        if self._stored(lambda: links.extend(self._repo.forget_cards(ids)), NOT_STORED_TEXT):
+            text = new_again_text(len(ids))
+            self._moves.append(_Move(lambda: self._repo.remember_cards(links), text, text))
+            self._dates_moved()
 
     @Slot()
     def _on_drill_all(self) -> None:
@@ -1305,6 +1479,9 @@ class WorkshopScreen(QWidget):
             return
         target: QWidget = self.tool_buttons[self._tool]
         shown = self.pages.currentWidget()
+        if self.box_page is not None and shown is self.box_page:
+            self.box_page.focus_start()
+            return
         if shown is self.rows_area:
             target = next((r for r in self.rows if r.notebook_id == notebook_id), self.rows[0])
         elif shown is self._none_host:
@@ -1343,7 +1520,7 @@ class WorkshopScreen(QWidget):
         """Every notebook, on the tool in use; the focus goes to the notebook left."""
         if not self.leave_board():
             return
-        self._board_open = False
+        self._board_open = self._box_open = False
         self.review.stop()
         self._read_cards()
         left, self._notebook_id = self._notebook_id, None
@@ -1363,6 +1540,9 @@ class WorkshopScreen(QWidget):
         if self.reviewing:  # it shows what came of a review: that is over now
             self.review.stop()
             self._read_cards()
+            self._show()
+        if self._box_open:  # Flashcards itself leads out of the Card box too
+            self._box_open = False
             self._show()
         if tool is self._tool:
             return

@@ -55,6 +55,7 @@ Node: `id, note_id, parent_id, position, type, content, style, source_page, imag
 - A flashcard is a row with `card` in its `style`: the row is the question, the rows under it the
   answer (none: no card for now). FSRS dates and the review log are in tables of their own by node
   id, with no foreign key, so a row that undo or a restore brings back still has its dates.
+  `list_cards` leaves out paused cards (`paused_cards`): only the Card box asks for them.
 - **The node tree in SQLite is the source of truth. Markdown is an export format.**
   Markdown cannot hold colour, size or stable node ids, so never round-trip through it.
 

@@ -10,7 +10,7 @@ from __future__ import annotations
 import json
 import sqlite3
 from collections import defaultdict
-from collections.abc import Callable, Collection, Iterator, Mapping
+from collections.abc import Callable, Collection, Iterable, Iterator, Mapping
 from contextlib import contextmanager
 from dataclasses import replace
 from datetime import UTC, datetime
@@ -24,6 +24,7 @@ from notes_helper.core.board import (
     BoardInfo,
     PlacedRow,
     board_from,
+    card_name,
 )
 from notes_helper.core.flashcards import CardRow, Grade, Memory, Phase
 from notes_helper.core.marks import Marks, from_json, to_json
@@ -94,6 +95,12 @@ _IS_CARD: Final = "json_extract(style, '$.card') = 1"
 _MEMORY_COLUMNS: Final = (  # Memory
     "phase, step, stability, difficulty, due, last_review, first_review, lapses"
 )
+# Every row that is, or was, the card of a row: it has a new id each time it comes back.
+_SAME_CARD: Final = (
+    "SELECT same.node_id FROM card_rows AS same JOIN card_rows AS this"
+    " ON this.card_id = same.card_id WHERE this.node_id = ?"
+)
+CARD_TEXT_LENGTH: Final = 400  # of a card in the Card box's list, which its search reads too
 _SAVED_GRAPH_COLUMNS: Final = "id, name, graph, created_at, updated_at"  # SavedGraph
 
 
@@ -1297,29 +1304,55 @@ class Repository:
     # Flashcards (task 8.8)
 
     def list_cards(
-        self, notebook_id: int | None = None, *, without: Collection[int] = ()
+        self,
+        notebook_id: int | None = None,
+        *,
+        without: Collection[int] = (),
+        paused: bool = False,
     ) -> list[CardRow]:
         """The cards of a notebook, or of every notebook but ``without``: rows that are cards
-        and have something under them. By notebook, then note, then place in the note."""
+        and have something under them. By notebook, then note, then place in the note.
+        ``paused``: with the paused ones, which nothing but the Card box shows."""
         where = "" if notebook_id is None else " AND notes.notebook_id = ?"
+        if not paused:
+            where += " AND paused_cards.node_id IS NULL"
+        memory = ", ".join(f"cards.{name}" for name in _MEMORY_COLUMNS.split(", "))
         rows = self._conn.execute(
-            "SELECT nodes.id, nodes.note_id, notes.notebook_id"
+            f"SELECT nodes.id, nodes.note_id, notes.notebook_id, paused_cards.node_id, {memory}"
             " FROM nodes JOIN notes ON notes.id = nodes.note_id"
+            " LEFT JOIN card_rows ON card_rows.node_id = nodes.id"
+            " LEFT JOIN cards ON cards.id = card_rows.card_id"
+            " LEFT JOIN paused_cards ON paused_cards.node_id = nodes.id"
             f" WHERE {_IS_CARD} AND {_NOT_A_BOARD}{where}"
             " AND EXISTS (SELECT 1 FROM nodes AS under WHERE under.parent_id = nodes.id)"
             " ORDER BY notes.notebook_id, notes.position, notes.id",
             () if notebook_id is None else (notebook_id,),
         ).fetchall()
-        by_note: dict[int, dict[int, int]] = {}  # each note's cards, with their notebook
-        for node_id, note_id, book_id in rows:
+        by_note: dict[int, dict[int, CardRow]] = {}
+        for node_id, note_id, book_id, is_paused, *learnt in rows:
             if book_id not in without:
-                by_note.setdefault(note_id, {})[node_id] = book_id
+                known = None if learnt[0] is None else _memory(tuple(learnt))
+                card = CardRow(node_id, note_id, book_id, known, is_paused is not None)
+                by_note.setdefault(note_id, {})[node_id] = card
         return [
-            CardRow(node_id, note_id, cards[node_id], self.card_memory(node_id))
+            cards[node_id]
             for note_id, cards in by_note.items()
             for node_id in self._reading_order(note_id)
             if node_id in cards
         ]
+
+    def card_texts(self) -> dict[int, tuple[str, str]]:
+        """What the Card box lists for each card, by node id: its row in one line, and its
+        note's title."""
+        rows = self._conn.execute(
+            "SELECT nodes.id, nodes.type, nodes.content, notes.title"
+            " FROM nodes JOIN notes ON notes.id = nodes.note_id"
+            f" WHERE {_IS_CARD} AND {_NOT_A_BOARD}"
+        )
+        return {
+            node_id: (card_name(NodeType(kind), content, CARD_TEXT_LENGTH), title)
+            for node_id, kind, content, title in rows
+        }
 
     def _reading_order(self, note_id: int) -> list[int]:
         """The note's node ids from top to bottom."""
@@ -1396,6 +1429,45 @@ class Repository:
                     "UPDATE cards SET due = ? WHERE id = ?", (format_time(due), card_id)
                 )
 
+    def pause_cards(self, node_ids: Collection[int], paused: bool) -> None:
+        """Pause cards, or let them go on. Their dates stay as they are."""
+        with self.transaction():
+            for node_id in node_ids:
+                if paused:
+                    self._require_node(node_id)
+                    self._conn.execute(
+                        "INSERT OR IGNORE INTO paused_cards(node_id) VALUES (?)", (node_id,)
+                    )
+                else:
+                    self._conn.execute(
+                        f"DELETE FROM paused_cards WHERE node_id = ? OR node_id IN ({_SAME_CARD})",
+                        (node_id, node_id),
+                    )
+
+    def forget_cards(self, node_ids: Collection[int]) -> list[tuple[int, int]]:
+        """Make cards new again: their rows no longer lead to what they learnt. Returns what
+        ``remember_cards`` needs to take it back; the grades themselves are kept."""
+        links: list[tuple[int, int]] = []
+        with self.transaction():
+            for node_id in node_ids:
+                found = self._conn.execute(
+                    "SELECT node_id, card_id FROM card_rows WHERE card_id ="
+                    " (SELECT card_id FROM card_rows WHERE node_id = ?)",
+                    (node_id,),
+                ).fetchall()
+                links += [(int(row), int(card)) for row, card in found]
+                self._conn.executemany(
+                    "DELETE FROM card_rows WHERE node_id = ?", [(row,) for row, _ in found]
+                )
+        return links
+
+    def remember_cards(self, links: Iterable[tuple[int, int]]) -> None:
+        """Take ``forget_cards`` back: the cards are as they were."""
+        with self.transaction():
+            self._conn.executemany(
+                "INSERT OR REPLACE INTO card_rows(node_id, card_id) VALUES (?, ?)", links
+            )
+
     def card_grades(self, node_id: int) -> list[tuple[datetime, Grade]]:
         """Every grade the row's card got, the first one first."""
         rows = self._conn.execute(
@@ -1426,6 +1498,13 @@ class Repository:
             " (SELECT 1 FROM card_rows AS other JOIN nodes ON nodes.id = other.node_id"
             " WHERE other.card_id = was.card_id)",
             (new_id, old_id),
+        )
+        self._conn.execute(  # still paused, if it was
+            "INSERT OR IGNORE INTO paused_cards(node_id) SELECT ? WHERE EXISTS"
+            f" (SELECT 1 FROM paused_cards WHERE node_id = ? OR node_id IN ({_SAME_CARD}))"
+            " AND NOT EXISTS (SELECT 1 FROM nodes WHERE id <> ?"
+            f" AND (id = ? OR id IN ({_SAME_CARD})))",
+            (new_id, old_id, old_id, new_id, old_id, old_id),
         )
 
     # The graph sketcher (task 8.10): saved graphs, for the whole app, and the Workshop's plane

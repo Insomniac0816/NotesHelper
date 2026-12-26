@@ -1,10 +1,11 @@
-"""Time the start of the app and the Flashcards page (task 9.2).
+"""Time the start of the app, the Flashcards page (task 9.2) and the Card box (task 9.12).
 
 Usage::
 
-    uv run python tools/perf_start.py            # both
+    uv run python tools/perf_start.py            # all
     uv run python tools/perf_start.py --start    # the start only
     uv run python tools/perf_start.py --cards    # the Flashcards page only
+    uv run python tools/perf_start.py --box      # the Card box only
 
 Everything runs off screen, on libraries in a temporary folder that is deleted at the end.
 Record the numbers in ``docs/performance.md``.
@@ -15,6 +16,8 @@ Record the numbers in ``docs/performance.md``.
   median of 3 starts, after one that is not counted.
 - **Flashcards page**: ``CardsPage.show_cards`` for a notebook of 1,000 cards in 20 notes, and
   one of 6,000 cards in 70 notes. The median of 3.
+- **Card box**: a library of 6,000 cards in 70 notes and 10 notebooks, from a click on its
+  button until it is painted, then what is done there. The median of 3.
 """
 
 from __future__ import annotations
@@ -27,24 +30,29 @@ import subprocess
 import sys
 import tempfile
 import time
+from collections.abc import Callable
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from random import Random
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
-from PySide6.QtCore import QTimer
+from PySide6.QtCore import QSettings, QTimer
 from PySide6.QtWidgets import QApplication
 
 from notes_helper import app as notes_app
 from notes_helper.core.board import Board, Card
-from notes_helper.core.flashcards import CardRow, Memory, Phase
-from notes_helper.core.model import NodeType, Note
+from notes_helper.core.card_box import Sort
+from notes_helper.core.flashcards import CardRow, Grade, Memory, Phase
+from notes_helper.core.model import NodeType, Note, Style
 from notes_helper.db import Repository, connect
 from notes_helper.ui.main_window import MainWindow
+from notes_helper.ui.settings.store import AppSettings
 from notes_helper.ui.workshop.cards_page import CardsPage
+from notes_helper.ui.workshop.screen import WorkshopScreen
 
 RUNS = 3
+INI = QSettings.Format.IniFormat
 NOTES = 40
 BLOCKS = 100  # of five lines: 601 rows a note
 PICTURES = 10  # of each note
@@ -189,19 +197,86 @@ def time_cards() -> None:
         print(f"{count} cards in {used} notes: {statistics.median(times) * 1000:.0f} ms")
 
 
+def time_box() -> None:
+    app = QApplication.instance() or QApplication([])
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as temp:
+        conn = connect(Path(temp) / "library.db")
+        repo = Repository(conn)
+        with repo.transaction():
+            books = [repo.create_notebook(f"Notebook {n + 1}").id for n in range(10)]
+            notes = [repo.create_note(books[n % 10], f"Lecture {n + 1}").id for n in range(70)]
+            for card in make_cards(6000, 70):
+                text = f"What does part {card.node_id} of the memory hierarchy do?"
+                row = repo.add_node(
+                    notes[card.note_id - 1], NodeType.BLOCK, text, style=Style(card=True)
+                )
+                repo.add_node(row.note_id, NodeType.LINE, "The answer", parent_id=row.id)
+                if card.memory is not None:
+                    repo.record_review(row.id, Grade.GOOD, card.memory)
+        settings = QSettings(str(Path(temp) / "s.ini"), INI)
+        prefs = AppSettings(settings)
+        shop = WorkshopScreen(repo.notebook_summaries, prefs, repo, Path(temp), settings)
+        shop.resize(1280, 800)
+        shop.show()
+        shop.open(None, back=False)
+        app.processEvents()
+
+        def timed(name: str, *steps: Callable[[], object]) -> None:
+            """The median time of the steps, each followed by its paint."""
+            times = []
+            for step in steps:
+                begin = time.perf_counter()
+                step()
+                app.processEvents()
+                times.append(time.perf_counter() - begin)
+            print(f"Card box, 6,000 cards, {name}: {statistics.median(times) * 1000:.0f} ms")
+
+        def reopen() -> None:
+            shop.box_button.click()
+
+        times = []
+        for _ in range(RUNS):
+            begin = time.perf_counter()
+            reopen()
+            app.processEvents()
+            times.append(time.perf_counter() - begin)
+            shop.close_box()
+            app.processEvents()
+        print(f"Card box, 6,000 cards, opened: {statistics.median(times) * 1000:.0f} ms")
+        reopen()
+        page = shop.box_page
+        assert page is not None
+        timed("a letter searched", *(lambda t=t: page.search.setText(t) for t in ("1", "12", "2")))
+        page.search.clear()
+        timed("sorted", *(lambda s=s: page.sort_by(s) for s in Sort))
+        timed("all selected", page.list.selectAll)
+        timed(
+            "a notebook picked",
+            *(lambda n=n: page.book_filter.setCurrentIndex(n) for n in (1, 2, 0)),
+        )
+        timed("a bar picked", *(lambda n=n: page.graph.pick(n) for n in (1, 2, 3)))
+        timed("a day of cards paused", page.pause_button.click)
+        shop.close()
+        conn.close()
+
+
 def main() -> None:
-    parser = argparse.ArgumentParser(description="Time the start and the Flashcards page.")
+    parser = argparse.ArgumentParser(description="Time the start and the flashcards.")
     parser.add_argument("--start", action="store_true")
     parser.add_argument("--cards", action="store_true")
+    parser.add_argument("--box", action="store_true")
     parser.add_argument("--one", type=Path, help=argparse.SUPPRESS)
     args = parser.parse_args()
     if args.one is not None:
         start_once(args.one)
         return
-    if args.start or not args.cards:
+    every = not (args.start or args.cards or args.box)
+    if args.start or every:
         time_starts()
-    if args.cards or not args.start:
+    if args.cards or every:
         time_cards()
+    if args.box or every:
+        time_box()
 
 
 if __name__ == "__main__":

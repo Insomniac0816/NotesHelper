@@ -332,6 +332,8 @@ CARD_NOT_SAVED_TEXT: Final = "The flashcard could not be saved ({error})."
 DRILL_NOTE_TEXT: Final = "Drill this note"  # in the menu of the header (task 8.8)
 DRILL_NOTEBOOK_TEXT: Final = "Drill this notebook"
 BACK_TO_REVIEW_TEXT: Final = "Back to review"
+FROM_BOX_TEXT: Final = "Opened from the Card box."
+BACK_TO_BOX_TEXT: Final = "Back to the Card box"
 RENAME_NOTEBOOK_TIP: Final = "Double-click to rename the notebook"
 RENAME_BLOCKED_TIP: Final = "Press \u2713 first to rename the notebook"
 READING_TIP: Final = "Reading time for this note"
@@ -693,6 +695,7 @@ class ReaderScreen(QWidget):
     # that note (or None); and go back to the review that waits.
     drill_requested = Signal(int, object, object)
     review_requested = Signal()
+    box_requested = Signal()  # back to the Card box (task 9.12)
     study_round_finished = Signal()  # the last covered blank was answered (8.22)
 
     def __init__(
@@ -956,7 +959,11 @@ class ReaderScreen(QWidget):
         self.review_button = self.review_notice.add_button(BACK_TO_REVIEW_TEXT)
         self.review_button.clicked.connect(self.review_requested)
         self.review_notice.dismissed.connect(self.focus_note)
-        for notice in (self.review_notice, self.card_notice):
+        self.box_notice = NoticeBar("boxNotice", "Dismiss the message")  # task 9.12
+        self.box_button = self.box_notice.add_button(BACK_TO_BOX_TEXT)
+        self.box_button.clicked.connect(self.box_requested)
+        self.box_notice.dismissed.connect(self.focus_note)
+        for notice in (self.review_notice, self.box_notice, self.card_notice):
             notice_row = QHBoxLayout()
             notice_row.setContentsMargins(PAGE_BAR_MARGIN, 0, 18, 0)
             notice_row.addWidget(notice)
@@ -3156,6 +3163,13 @@ class ReaderScreen(QWidget):
             self.review_notice.show_text(f"Review paused, {cards_text(left)} left.")
         else:
             self.review_notice.show_text("Review finished.")
+
+    def show_from_box(self, on: bool) -> None:
+        """The strip above a note opened from the Card box (task 9.12), with the way back."""
+        if on:
+            self.box_notice.show_text(FROM_BOX_TEXT)
+        else:
+            self.box_notice.hide()
 
     def toggle_pill(self) -> bool:
         """Turn the selected lines into pills, or back into plain text if the first of

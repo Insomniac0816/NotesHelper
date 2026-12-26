@@ -91,6 +91,7 @@ _SHAPES: Final[dict[str, str]] = {
         '<circle cx="12" cy="12" r="1.6" fill="C"/>'
     ),
     "chevron_down": '<path d="m6 9.5 6 6 6-6"/>',
+    "chevron_up": '<path d="m6 14.5 6-6 6 6"/>',
     "chevron_left": '<path d="m14.5 6-6 6 6 6"/>',
     # The original PDF (task 5.8): the reader's three views and the pane's toolbar.
     "view_notes": (
