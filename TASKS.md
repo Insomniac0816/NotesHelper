@@ -47,7 +47,7 @@ Git history.
 - [x] 8.32 Import only from inside a notebook.
 - [x] 8.33 Faster style switch with an ink blot.
 - [x] 8.18 v1.3 Settings, guide and changelog.
-- [ ] 8.19 Release 1.3.0.
+- [x] 8.19 Release 1.3.0.
 
 ## Later
 See `LATER.md` (grouped by priority).
