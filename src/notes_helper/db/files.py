@@ -10,10 +10,8 @@ The library folder sits next to the database and holds:
 - ``.importing/``: pictures of an import being read, until it is saved or thrown away
 
 A failed delete (a file locked by a sync tool or antivirus on Windows) can leave a note's
-folder behind; ``remove_leftovers()`` clears such folders, and the staging folder of an
-import that never finished, at the next start. It also deletes pictures no node and no
-draft uses any more (task 5.10): a picture block deleted in an edit session after its
-picture was saved leaves its file behind, and every backup would carry it.
+folder behind, and a deleted picture leaves its file: ``db.cleanup`` clears them at the next
+start, while the app is already in use. ``FILES_LOCK`` keeps it away from a file being reused.
 
 A concept map board (task 8.11) has a folder like a note's, for the pictures it keeps: a row's
 picture is copied there when its card is made the board's own, and before the note it belongs
@@ -26,7 +24,9 @@ from __future__ import annotations
 
 import contextlib
 import filecmp
+import os
 import shutil
+import threading
 from collections.abc import Callable, Collection, Mapping
 from dataclasses import replace
 from pathlib import Path, PurePosixPath
@@ -44,6 +44,9 @@ THEMES_DIR: Final = "themes"
 NOTEMATE_DIR: Final = "notemate"
 STAGING_DIR: Final = ".importing"
 COPY_SUFFIX: Final = " (copy)"
+# Held while files are reused or made without a write to the database under way, and by the
+# clean-up at the start while it deletes some. Taken after the database's lock, never before.
+FILES_LOCK: Final = threading.Lock()
 
 
 def note_dir(library_dir: Path, note_id: int) -> Path:
@@ -198,68 +201,33 @@ def _moved(path: str | None, prefixes: tuple[str, str]) -> str | None:
     return new + path.removeprefix(old)
 
 
-def remove_leftovers(repo: Repository, library_dir: Path) -> list[Path]:
-    """At startup: delete every ``notes/<id>/`` folder whose note no longer exists, the
-    ``.importing/`` staging folder (no import runs yet), and every file in a note's
-    ``images/`` folder that no node and no draft refers to. Startup has no live undo
-    history, so no Undo can bring such a picture back. Files still locked stay, to be
-    tried again next time. The last texts of deleted rows that no board shows any more go
-    too (task 8.11). Returns the folders and pictures found."""
-    repo.forget_unplaced_rows()
-    found: list[Path] = []
-    unused: list[Path] = []
-    notes = library_dir / NOTES_DIR
-    if notes.is_dir():
-        known = repo.note_ids()
-        used = {_normal(path) for path in repo.image_paths()}
-        for folder in notes.iterdir():
-            if not folder.is_dir() or not folder.name.isdigit():
-                continue
-            if int(folder.name) not in known:
-                found.append(folder)
-                continue
-            images = folder / IMAGES_DIR
-            if images.is_dir():
-                stored = PurePosixPath(NOTES_DIR, folder.name, IMAGES_DIR)
-                unused += [
-                    file
-                    for file in images.iterdir()
-                    if file.is_file() and str(stored / file.name) not in used
-                ]
-    staging = library_dir / STAGING_DIR
-    if staging.is_dir():
-        found.append(staging)
-    for folder in found:
-        shutil.rmtree(folder, ignore_errors=True)
-    for file in unused:
-        with contextlib.suppress(OSError):  # locked: next time
-            file.unlink()
-    return found + unused
-
-
-def _normal(path: str) -> str:
-    """A stored path in the form ``remove_leftovers`` compares: forward slashes."""
+def normal_path(path: str) -> str:
+    """A stored path in the form the clean-up compares: forward slashes."""
     return str(PurePosixPath(path.replace("\\", "/")))
 
 
 def copy_picture(library_dir: Path, stored: str, note_id: int) -> str:
     """Copy the picture ``stored`` into the note's (or board's) own folder, and return its
     path there. A picture that is there already, or whose file is gone, stays as it is."""
-    source = library_dir / PurePosixPath(_normal(stored))
+    source = library_dir / PurePosixPath(normal_path(stored))
     folder = PurePosixPath(NOTES_DIR, str(note_id), IMAGES_DIR)
-    if PurePosixPath(_normal(stored)).is_relative_to(folder) or not source.is_file():
+    if PurePosixPath(normal_path(stored)).is_relative_to(folder) or not source.is_file():
         return stored
-    target, number = library_dir / folder / source.name, 2
-    while target.exists() and not filecmp.cmp(source, target, shallow=False):
-        target = target.with_name(f"{source.stem}-{number}{source.suffix}")
-        number += 1
-    if not target.exists():
-        target.parent.mkdir(parents=True, exist_ok=True)
-        try:
-            shutil.copyfile(source, target)
-        except OSError:
-            target.unlink(missing_ok=True)  # half a picture is none
-            raise
+    with FILES_LOCK:
+        target, number = library_dir / folder / source.name, 2
+        while target.exists() and not filecmp.cmp(source, target, shallow=False):
+            target = target.with_name(f"{source.stem}-{number}{source.suffix}")
+            number += 1
+        if target.exists():  # maybe unused until now: a new date keeps the clean-up off it
+            with contextlib.suppress(OSError):
+                os.utime(target)
+        else:
+            target.parent.mkdir(parents=True, exist_ok=True)
+            try:
+                shutil.copyfile(source, target)
+            except OSError:
+                target.unlink(missing_ok=True)  # half a picture is none
+                raise
     return str(folder / target.name)
 
 
@@ -275,7 +243,7 @@ def _delete_with_files(
         moved = {
             stored: copy_picture(library_dir, stored, board_id)
             for stored, board_id in repo.board_pictures().items()
-            if any(PurePosixPath(_normal(stored)).is_relative_to(folder) for folder in folders)
+            if any(PurePosixPath(normal_path(stored)).is_relative_to(folder) for folder in folders)
         }
         repo.move_board_pictures({old: new for old, new in moved.items() if old != new})
     for note_id in note_ids:

@@ -15,7 +15,8 @@ from notes_helper.core.model import NodeType
 from notes_helper.core.tree import Tree, drop_block, set_content
 from notes_helper.core.versions import NoteVersion, Retention, format_time, versions_to_keep
 from notes_helper.db import NotFoundError, Repository, connect
-from notes_helper.db.files import duplicate_notebook, note_dir, remove_leftovers
+from notes_helper.db.cleanup import Leftovers
+from notes_helper.db.files import duplicate_notebook, note_dir
 from notes_helper.ui.reader.history_panel import item_text, restored_text
 from notes_helper.ui.settings.screen import SettingsScreen, history_text
 from notes_helper.ui.settings.store import AppSettings
@@ -209,7 +210,7 @@ def test_pictures_only_an_old_version_uses_survive_cleanup(
     )
     repo.add_version(note_id)
     repo.delete_node(picture.id)  # no node uses it now, only the version
-    removed = remove_leftovers(repo, tmp_path)
+    removed = Leftovers(repo, tmp_path).remove()
     assert images / "unused.png" in removed
     assert (images / "old.png").exists()
 

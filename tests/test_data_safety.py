@@ -14,12 +14,12 @@ from notes_helper.core.board import Board, Card
 from notes_helper.core.model import Node, NodeType
 from notes_helper.db import Repository, backup, connect
 from notes_helper.db.backup import create_backup
+from notes_helper.db.cleanup import Leftovers
 from notes_helper.db.files import (
     copy_picture,
     delete_note,
     delete_notebook,
     duplicate_notebook,
-    remove_leftovers,
 )
 from notes_helper.error_log import ERROR_LOG_NAME, ErrorLog
 
@@ -66,7 +66,7 @@ class Library:
     def restart(self) -> None:
         self.repo._conn.close()
         self.repo = Repository(connect(self.folder / "library.db"))
-        remove_leftovers(self.repo, self.folder)
+        Leftovers(self.repo, self.folder).remove()
 
     def keep(self, board_id: int, *, copy: bool = True) -> None:
         """ "Keep as my own card" on the first card, saved. ``copy`` False: as 1.3 did it."""

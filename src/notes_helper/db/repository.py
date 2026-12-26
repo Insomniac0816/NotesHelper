@@ -86,6 +86,7 @@ _NODE_COLUMNS: Final = (
 # For a query on ``notes``: leaves out the ones that hold a board (task 8.11).
 _NOT_A_BOARD: Final = "notes.id NOT IN (SELECT note_id FROM boards)"
 # For a query on something with a ``note_id``: only what belongs to a board.
+_STEPS_BETWEEN_CHECKS: Final = 20_000  # of SQLite: about a millisecond
 _ON_A_BOARD: Final = "note_id IN (SELECT note_id FROM boards)"
 # For a query on ``nodes``: the rows that are flashcards (written as in the index of migration
 # 17, or SQLite does not use it).
@@ -235,6 +236,38 @@ class Repository:
                 self._conn.execute(f"ROLLBACK TO {name}")
                 self._conn.execute(f"RELEASE {name}")
             raise
+
+    # The clean-up at the start (db.cleanup)
+
+    def hold_view(self) -> None:
+        """Until ``release_view``, read the library as it is now, whatever other connections
+        write. Only for a connection of its own, which must not write meanwhile."""
+        self._conn.execute("BEGIN")
+        self._conn.execute("SELECT COUNT(*) FROM notes").fetchone()  # the first read fixes it
+
+    def release_view(self) -> None:
+        if self._conn.in_transaction:
+            self._conn.execute("ROLLBACK")
+
+    @contextmanager
+    def write_lock(self) -> Iterator[None]:
+        """Run the block as one transaction that no other connection can write during, not
+        even between its first read and its first write."""
+        self._conn.execute("BEGIN IMMEDIATE")
+        try:
+            yield
+            self._conn.execute("COMMIT")
+        except BaseException:
+            if self._conn.in_transaction:
+                self._conn.execute("ROLLBACK")
+            raise
+
+    def stop_when(self, stopped: Callable[[], bool]) -> None:
+        """End a statement that is running once ``stopped()``, with an ``OperationalError``."""
+        self._conn.set_progress_handler(stopped, _STEPS_BETWEEN_CHECKS)
+
+    def close(self) -> None:
+        self._conn.close()
 
     # Notebooks
 
@@ -1214,15 +1247,16 @@ class Repository:
                         (json.dumps(nodes), note_id),
                     )
 
-    def forget_unplaced_rows(self) -> int:
-        """Drop the last texts no board, version of one or draft needs any more. For startup:
-        no undo step is alive then. Returns how many went."""
+    def unplaced_rows(self) -> set[int]:
+        """The rows whose last text no board, version of one or draft needs any more. Only
+        for the clean-up at the start: an undo step may still need one."""
         needed = {
             row[0]
             for row in self._conn.execute(
                 "SELECT source_id FROM board_cards WHERE source_id IS NOT NULL"
                 " UNION SELECT json_extract(card.value, '$[3]')"
                 " FROM note_versions, json_each(note_versions.data, '$.board.cards') AS card"
+                f" WHERE {_ON_A_BOARD}"  # a long history of notes is not read
                 " UNION SELECT json_extract(card.value, '$[3]')"
                 " FROM note_drafts, json_each(note_drafts.board, '$.cards') AS card"
             )
@@ -1233,9 +1267,13 @@ class Repository:
             while source in known and source not in keep:
                 keep.add(source)
                 source = known[source]
-        gone = [(row_id,) for row_id in known if row_id not in keep]
-        self._conn.executemany("DELETE FROM placed_rows WHERE id = ?", gone)
-        return len(gone)
+        return known.keys() - keep
+
+    def forget_rows(self, row_ids: Collection[int]) -> None:
+        """Drop the last texts of these rows (``unplaced_rows``)."""
+        self._conn.executemany(
+            "DELETE FROM placed_rows WHERE id = ?", [(row_id,) for row_id in row_ids]
+        )
 
     def _write_layout(self, board: Board) -> None:
         """Where the board's cards are and what they point at, and its lines."""
@@ -1466,10 +1504,11 @@ class Repository:
             (plane.graph, plane.saved_id, plane.latex),
         )
 
-    def image_paths(self) -> set[str]:
+    def image_paths(self, *, versions: bool = True, without: Collection[int] = ()) -> set[str]:
         """Every picture path a node, an autosaved draft, a version or a deleted row still on
         a board refers to (task 5.10: the pictures not in this set are unused; task 6.1 keeps
-        old versions' pictures so a restore can bring them back)."""
+        old versions' pictures so a restore can bring them back). ``versions`` False leaves the
+        versions out, which are slow to read; ``without``: deleted rows to leave out."""
         found = {
             row[0]
             for row in self._conn.execute(
@@ -1477,15 +1516,18 @@ class Repository:
             )
         }
         found.update(
-            row[0]
-            for row in self._conn.execute(
-                "SELECT image_path FROM placed_rows WHERE image_path IS NOT NULL"
+            path
+            for row_id, path in self._conn.execute(
+                "SELECT id, image_path FROM placed_rows WHERE image_path IS NOT NULL"
             )
+            if row_id not in without
         )
         for (nodes,) in self._conn.execute("SELECT nodes FROM note_drafts"):
             found.update(
                 str(item["image_path"]) for item in json.loads(nodes) if item.get("image_path")
             )
+        if not versions:
+            return found
         found.update(
             row[0]
             for row in self._conn.execute(

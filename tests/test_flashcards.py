@@ -21,6 +21,7 @@ from notes_helper.core.flashcards import (
     Session,
     all_due,
     bring_forward,
+    count_by_note,
     count_due,
     drill_cards,
     due_cards,
@@ -171,7 +172,8 @@ def test_counts_of_the_notes_add_up_to_the_notebook() -> None:
     ]
     rules = Rules(new_a_day=2)
     whole = count_due(cards, NOW, rules)
-    one, two = (count_due(cards, NOW, rules, note_id=n) for n in (1, 2))
+    notes = count_by_note(cards, NOW, rules)
+    one, two = notes[1], notes[2]
     assert (whole.cards, whole.due, whole.new) == (7, 4, 2)
     assert (one.cards, one.due, one.new) == (4, 3, 2)
     assert (two.cards, two.due, two.new) == (3, 1, 0)
@@ -218,9 +220,10 @@ def test_cards_over_the_daily_number_are_next_tomorrow() -> None:
     count = count_due(cards, NOW, rules)
     tomorrow = local_day(NOW) + timedelta(days=1)
     assert (count.due, count.next_day, count.next_count) == (2, tomorrow, 2)
-    last = count_due(cards, NOW, rules, note_id=1)  # the least overdue: in two days
+    notes = count_by_note(cards, NOW, rules)
+    last = notes[1]  # the least overdue: in two days
     assert (last.due, last.next_day) == (0, tomorrow + timedelta(days=1))
-    assert sum(count_due(cards, NOW, rules, note_id=n).due for n in range(1, 6)) == 2
+    assert len(notes) == 5 and sum(count.due for count in notes.values()) == 2
 
 
 def test_a_mixed_session_has_the_same_cards_in_another_order() -> None:

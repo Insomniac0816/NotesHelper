@@ -20,8 +20,8 @@ stored apart, by the row's id, and is kept when the row goes.
 
 from __future__ import annotations
 
-from collections import deque
-from collections.abc import Collection, Iterable, Sequence
+from collections import Counter, defaultdict, deque
+from collections.abc import Collection, Iterable, Iterator, Sequence
 from dataclasses import dataclass, replace
 from datetime import UTC, date, datetime, time, timedelta
 from enum import IntEnum
@@ -288,32 +288,57 @@ def drill_cards(scope: Sequence[CardRow], due: Collection[CardRow]) -> list[Card
     return first + [card for card in scope if card.node_id not in done]
 
 
-def count_due(
-    cards: Sequence[CardRow],
-    now: datetime,
-    rules: Rules = DEFAULT_RULES,
-    *,
-    note_id: int | None = None,
-) -> DueCount:
-    """The counts for ``cards`` (every card of one or more notebooks), or for the ones of one
-    note of them. The notes' numbers due add up to their notebook's."""
+def count_due(cards: Sequence[CardRow], now: datetime, rules: Rules = DEFAULT_RULES) -> DueCount:
+    """The counts for ``cards``: every card of one or more notebooks."""
     today = local_day(now)
     due = due_cards(cards, now, rules)
-    if note_id is not None:
-        due = [card for card in due if card.note_id == note_id]
-    shown = [card for card in cards if note_id is None or card.note_id == note_id]
-    later = _next_reviews(cards, today, rules, {card.node_id for card in shown})
-    if note_id is None:
-        waiting = _new_today(cards, today, rules)[1]
-        fresh = sum(min(number, rules.new_a_day) for number in waiting.values())
-    else:  # which of its new cards come tomorrow depends on the notes before it
-        fresh = _fresh_tomorrow(cards, today, rules, note_id)
+    later: dict[date, int] = {}
+    done: set[int] = set()  # the notebooks whose next day is found
+    for book, day, coming in _days_ahead(cards, today, rules):
+        if book not in done:
+            done.add(book)
+            later[day] = later.get(day, 0) + len(coming)
+    waiting = _new_today(cards, today, rules)[1]
+    fresh = sum(min(number, rules.new_a_day) for number in waiting.values())
+    return _due_count(len(cards), due, later, fresh, today)
+
+
+def count_by_note(
+    cards: Sequence[CardRow], now: datetime, rules: Rules = DEFAULT_RULES
+) -> dict[int, DueCount]:
+    """The counts of each note that has cards, by its id, from one look at ``cards`` (every
+    card of one or more notebooks). The numbers due add up to their notebook's."""
+    today = local_day(now)
+    numbers = Counter(card.note_id for card in cards)
+    due: defaultdict[int, list[CardRow]] = defaultdict(list)
+    for card in due_cards(cards, now, rules):
+        due[card.note_id].append(card)
+    later: dict[int, dict[date, int]] = {}  # a note's next day only
+    for _, day, coming in _days_ahead(cards, today, rules):
+        for note_id, number in Counter(card.note_id for card in coming).items():
+            later.setdefault(note_id, {day: number})
+        if len(later) == len(numbers):
+            break
+    # Which of a note's new cards come tomorrow depends on the notes before it.
+    now_new = {card.node_id for card in _new_today(cards, today, rules)[0]}
+    left = [c for c in cards if c.memory is None and c.node_id not in now_new]
+    fresh = Counter(card.note_id for card in _new_today(left, today, rules)[0])
+    return {
+        note_id: _due_count(number, due[note_id], later.get(note_id, {}), fresh[note_id], today)
+        for note_id, number in numbers.items()
+    }
+
+
+def _due_count(
+    cards: int, due: Sequence[CardRow], later: dict[date, int], fresh: int, today: date
+) -> DueCount:
+    """``later``: learnt cards by the day they come; ``fresh``: tomorrow's new ones."""
     if fresh:
         tomorrow = today + DAY
         later[tomorrow] = later.get(tomorrow, 0) + fresh
     next_day = min(later, default=None)
     return DueCount(
-        cards=len(shown),
+        cards=cards,
         due=len(due),
         new=sum(card.memory is None for card in due),
         next_day=next_day,
@@ -321,37 +346,27 @@ def count_due(
     )
 
 
-def _next_reviews(
-    cards: Sequence[CardRow], today: date, rules: Rules, shown: Collection[int]
-) -> dict[date, int]:
-    """For each notebook, the next day after today with learnt cards of ``shown`` (node ids)
-    and how many, once today's are done. Cards over the number a day wait for the next."""
-    waiting = _known_today(cards, today, rules)[1]
+def _days_ahead(
+    cards: Sequence[CardRow], today: date, rules: Rules
+) -> Iterator[tuple[int, date, list[CardRow]]]:
+    """For each notebook, the days after today with learnt cards and which ones, once today's
+    are done. Cards over the number a day wait for the next."""
+    queues: defaultdict[int, list[CardRow]] = defaultdict(list)
+    for card in _known_today(cards, today, rules)[1]:
+        queues[card.notebook_id].append(card)
+    ahead: defaultdict[int, dict[date, list[CardRow]]] = defaultdict(dict)
     coming = [c for c in cards if c.memory is not None and not _is_due(c.memory, today)]
-    found: dict[date, int] = {}
-    for book in {card.notebook_id for card in cards}:
-        queue = [c for c in waiting if c.notebook_id == book]
-        by_day: dict[date, list[CardRow]] = {}
-        for card in sorted((c for c in coming if c.notebook_id == book), key=_by_date):
-            by_day.setdefault(local_day(_by_date(card)), []).append(card)
+    for card in sorted(coming, key=_by_date):
+        ahead[card.notebook_id].setdefault(local_day(_by_date(card)), []).append(card)
+    for book in queues.keys() | ahead.keys():
+        queue, by_day = queues[book], ahead[book]
         day = today
         while queue or by_day:
             day = day + DAY if queue else min(by_day)
-            queue += by_day.pop(day, [])
+            queue = queue + by_day.pop(day, [])
             most = rules.reviews_a_day or len(queue)
-            count = sum(card.node_id in shown for card in queue[:most])
+            yield book, day, queue[:most]
             queue = queue[most:]
-            if count:
-                found[day] = found.get(day, 0) + count
-                break
-    return found
-
-
-def _fresh_tomorrow(cards: Sequence[CardRow], today: date, rules: Rules, note_id: int) -> int:
-    """How many of the note's new cards are among tomorrow's, once today's are done."""
-    now_new = {card.node_id for card in _new_today(cards, today, rules)[0]}
-    left = [c for c in cards if c.memory is None and c.node_id not in now_new]
-    return sum(card.note_id == note_id for card in _new_today(left, today, rules)[0])
 
 
 # Reschedule (task 8.9)

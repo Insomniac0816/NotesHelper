@@ -24,7 +24,7 @@ Each edge case on the list was checked against the code. Task 5.10 fixed the rea
 - **Memory for large PDFs**: `ui/page_view.py` `PageImages` keeps at most `CACHED_PAGES`
   rendered pages, removing the oldest first.
 - **Files of deleted notes and notebooks**: `db/files.py` `delete_note` and
-  `delete_notebook`, plus `remove_leftovers` at startup (folders of deleted notes and
+  `delete_notebook`, plus `db/cleanup.py` at startup (folders of deleted notes and
   import staging). In edit mode, pasted pictures are synced against the tree (`core/toolbar.py` `sync`).
 
 ## Minor
@@ -45,5 +45,6 @@ Each edge case on the list was checked against the code. Task 5.10 fixed the rea
    folder and listens on a `QLocalServer`. A second launch asks the first copy to bring its
    window to the front, then exits. A lock left by a crash is taken over; the lock is let go
    before a restore restarts the app.
-3. **Unused pictures pile up**: `db/files.py` `remove_leftovers` also deletes, at startup,
-   the files in `notes/<id>/images/` that no node and no draft refers to.
+3. **Unused pictures pile up**: `db/cleanup.py` also deletes, at startup, the files in
+   `notes/<id>/images/` that no node, draft or version refers to. Since task 9.2 it runs in a
+   worker while the app is in use, and takes only what was there and unused at the start.

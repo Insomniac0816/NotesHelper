@@ -18,7 +18,8 @@ from notes_helper.core.board import Arrow, Board, Card
 from notes_helper.core.model import NodeType
 from notes_helper.core.settings_defs import WorkshopTool
 from notes_helper.db import Repository, connect
-from notes_helper.db.files import delete_note, remove_leftovers
+from notes_helper.db.cleanup import Leftovers
+from notes_helper.db.files import delete_note
 from notes_helper.ui.library.import_screen import ImportScreen
 from notes_helper.ui.library.notebooks_screen import NotebooksScreen
 from notes_helper.ui.main_window import MainWindow
@@ -811,7 +812,7 @@ def test_a_kept_picture_is_the_boards_own_with_undo_and_a_restart(app: App) -> N
     assert app.canvas.hasFocus()
     app.key(Key.Key_S, CTRL)
     delete_note(app.repo, app.note, app.folder)
-    remove_leftovers(app.repo, app.folder)
+    Leftovers(app.repo, app.folder).remove()
     assert not path.exists()
     assert (app.folder / card.image_path).read_bytes() == b"a picture"
 

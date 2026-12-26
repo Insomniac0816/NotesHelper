@@ -28,6 +28,7 @@ from notes_helper.core.flashcards import (
     CardRow,
     DueCount,
     Rules,
+    count_by_note,
     count_due,
     day_text,
     local_day,
@@ -243,8 +244,9 @@ class CardsPage(QStackedWidget):
             self.setCurrentWidget(self._nothing)
             return
         self.summary_label.setText(summary_text(self.due_count, today))
+        counts = count_by_note(cards, now, rules)
         for index, note in enumerate(notes):
-            row = NoteRow(note, count_due(cards, now, rules, note_id=note.id), today)
+            row = NoteRow(note, counts.get(note.id, DueCount()), today)
             row.drill_button.clicked.connect(
                 lambda _checked=False, note_id=note.id: self.drill_requested.emit(note_id)
             )
