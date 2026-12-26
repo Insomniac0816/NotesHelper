@@ -21,9 +21,12 @@ from notes_helper.core.model import NodeType
 MIN_QUERY: Final = 2  # characters: one letter starts too many words to be of use
 RESULT_LIMIT: Final = 50  # rows listed in all
 PER_NOTE: Final = 5  # rows listed for one note, so a long note leaves room for the others
+SHORT_WORDS: Final = 3  # a row of no more says too little alone: its heading shows (task 9.3)
+SHORT_CHARACTERS: Final = 12  # the same for Chinese and Japanese, written without spaces
 
 _WORD: Final = re.compile(r"[^\W_]+")
 _GAP: Final = r"(?:(?!\n)[\W_])+"  # between two words, on one line: the find box holds one
+_NO_SPACES: Final = re.compile(r"[\u3040-\u30ff\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff]")
 
 
 @dataclass(frozen=True)
@@ -32,6 +35,7 @@ class FoundRow:
     type: NodeType
     text: str  # as shown: a table's cell text, never its JSON
     source_page: int | None
+    heading: str = ""  # for a very short row: the heading above it, if there is one
 
 
 @dataclass(frozen=True)
@@ -74,6 +78,19 @@ class Marked:
 def searchable(query: str) -> bool:
     """True if ``query`` is long enough to look for in the notes."""
     return len(query.strip()) >= MIN_QUERY
+
+
+def very_short(text: str) -> bool:
+    """True if a row says so little that a result needs the heading above it too."""
+    if _NO_SPACES.search(text):
+        return sum(not char.isspace() for char in text) <= SHORT_CHARACTERS
+    return len(text.split()) <= SHORT_WORDS
+
+
+def says_more(heading: str, text: str) -> bool:
+    """True if ``heading`` has something to add to ``text``: not blank, nor the same."""
+    words = heading.casefold().split()
+    return bool(words) and words != text.casefold().split()
 
 
 def found_label(found: FoundNotes) -> str:

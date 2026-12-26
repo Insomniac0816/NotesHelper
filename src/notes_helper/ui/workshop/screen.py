@@ -744,6 +744,7 @@ class WorkshopScreen(QWidget):
             self.pages.setCurrentWidget(page)
         if self.graph_page is not None:
             self.graph_page.bar.setVisible(graphs)
+            self._fit_graph_bar()
         if self.reviewing:
             self.pages.setCurrentWidget(self.review)
         if graphs or self.reviewing:
@@ -787,6 +788,7 @@ class WorkshopScreen(QWidget):
         super().resizeEvent(event)
         self._show_back()
         self._fit_reschedule_strip()
+        self._fit_graph_bar()
 
     # Flashcards (task 8.8)
 
@@ -892,16 +894,24 @@ class WorkshopScreen(QWidget):
         if not self._moves:
             return
         _, full, short = self._moves[-1]
-        used = self.tool_switch.sizeHint().width() + self._tool_row.spacing()
-        outer = self.layout()
-        if outer is not None:
-            used += outer.contentsMargins().left() + outer.contentsMargins().right()
-        room = self.width() - used
+        room = self._room_beside_switch()
         self.reschedule_label.setText(full)
         fits = self.reschedule_strip.sizeHint().width() <= room
         if not fits:
             self.reschedule_label.setText(short)
         self.reschedule_label.setToolTip("" if fits else full)
+
+    def _room_beside_switch(self) -> int:
+        """How wide what is beside the tools can be with every tool's name in full."""
+        used = self.tool_switch.sizeHint().width() + self._tool_row.spacing()
+        outer = self.layout()
+        if outer is not None:
+            used += outer.contentsMargins().left() + outer.contentsMargins().right()
+        return self.width() - used
+
+    def _fit_graph_bar(self) -> None:
+        if self.graph_page is not None:
+            self.graph_page.fit_bar(self._room_beside_switch())
 
     def _light_reschedule(self, lit: bool) -> None:
         """The button is lit while its menu is open."""

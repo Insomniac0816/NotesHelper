@@ -20,7 +20,7 @@ released; their task lists are in Git history.
 - [x] 9.1 Data safety and error messages.
 - [ ] 9.20 Find and fix the macOS crash.
 - [ ] 9.2 Faster start and Flashcards page.
-- [ ] 9.3 Small windows and visual fixes.
+- [x] 9.3 Small windows and visual fixes.
 - [ ] 9.4 Words broken at ligatures.
 - [ ] 9.5 Credit-line watermarks imported as lines.
 - [ ] 9.6 Home cards that say more.

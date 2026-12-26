@@ -123,7 +123,7 @@ from notes_helper.ui.dropdown import Dropdown
 from notes_helper.ui.help.menu import SHOW_TIPS_TEXT
 from notes_helper.ui.help.tips import ALL_TIPS_ON_TEXT, tips_again_text
 from notes_helper.ui.note_font import PREVIEW_TEXT, installed_families, resolve_family
-from notes_helper.ui.notemate.controls import CornerPicker, NotemateStrip
+from notes_helper.ui.notemate.controls import CornerPicker, NotemateSet, NotemateStrip
 from notes_helper.ui.notemate.files import FILE_FILTER as NOTEMATE_FILTER
 from notes_helper.ui.notemate.files import NotemateFileError, NotemateFiles, problem_text
 from notes_helper.ui.notemate.view import BROKEN_TEXT as NOTEMATE_BROKEN_TEXT
@@ -426,6 +426,7 @@ class NotemateSetRow:
     row: SettingRow
     add: QPushButton
     strip: NotemateStrip
+    panel: NotemateSet
     use_main: QPushButton
     remove: QPushButton
 
@@ -1009,6 +1010,10 @@ class SettingsScreen(QWidget):
             )
         )
         self.accent_row = self._row(theme, "sparkle", "Accent", ACCENT_TEXT, self.accent_picker)
+        # Both know the page's width by the style cards: they need about the same room.
+        self.style_picker.columns_changed.connect(
+            lambda columns: self.accent_picker.set_wrapped(columns == 1)
+        )
         self.accent_row.add_details(name_panel(self.accent_picker.name_label))
         self.accent_row.set_details_open(True)
         self._extra_search[self.accent_row] = " ".join(a.label for a in ACCENTS.values())
@@ -1465,8 +1470,6 @@ class SettingsScreen(QWidget):
         strip.picked.connect(lambda _index: self._show_notemate_buttons(state))
         strip.remove_asked.connect(lambda: self.remove_notemate_picture(state))
         idle = state is State.IDLE
-        hint = QLabel(NOTEMATE_HINT_TEXT if idle else NOTEMATE_REACTION_HINT_TEXT)
-        hint.setObjectName("notemateHint")
         use_main = QPushButton("Use as main")
         use_main.setObjectName("useNotemateAsMain")
         use_main.setAccessibleName(f"Use the picked {lower} picture as the main one")
@@ -1475,20 +1478,13 @@ class SettingsScreen(QWidget):
         remove.setObjectName("removeNotemate")
         remove.setAccessibleName(f"Remove the picked {lower} picture")
         remove.clicked.connect(lambda: self.remove_notemate_picture(state))
-        holder = QWidget()
-        holder.setObjectName("notemateSet")
-        row_layout = QHBoxLayout(holder)
-        row_layout.setContentsMargins(0, 0, 0, 0)
-        row_layout.setSpacing(18)
-        row_layout.addWidget(strip, 0, Qt.AlignmentFlag.AlignVCenter)
-        row_layout.addWidget(hint, 1, Qt.AlignmentFlag.AlignVCenter)
-        row_layout.addWidget(use_main, 0, Qt.AlignmentFlag.AlignVCenter)
-        row_layout.addWidget(remove, 0, Qt.AlignmentFlag.AlignVCenter)
+        hint = NOTEMATE_HINT_TEXT if idle else NOTEMATE_REACTION_HINT_TEXT
+        holder = NotemateSet(strip, hint, (use_main, remove))
         row = self._row(
             section, NOTEMATE_STATE_ICONS[state], label, NOTEMATE_STATE_TEXTS[state], add
         )
         row.add_details(holder)
-        built = NotemateSetRow(state, row, add, strip, use_main, remove)
+        built = NotemateSetRow(state, row, add, strip, holder, use_main, remove)
         self.notemate_sets[state] = built
         return built
 
@@ -1500,6 +1496,7 @@ class SettingsScreen(QWidget):
         for state, built in self.notemate_sets.items():
             names = prefs.notemate_pictures(state)
             oks = built.strip.set_paths([self.notemate_files.path(n) for n in names])
+            built.panel.fit()
             built.row.set_details_open(bool(names))
             built.add.setEnabled(len(names) < add_limit(state))
             self._show_notemate_buttons(state)
@@ -2683,6 +2680,8 @@ class SettingsScreen(QWidget):
             background = tokens.match_current_bg if current else tokens.match_bg
             colour = tokens.on_match_current if current else tokens.text
             for label in (row.title_label, row.description_label):
+                if label.shortened:
+                    continue  # the row's tint says it matches
                 plain = self._marked.get(label, (label.text(), ""))[0]
                 marked = _marked_html(plain, query, background, colour)
                 if marked is None:

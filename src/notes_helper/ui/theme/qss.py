@@ -117,7 +117,7 @@ QPushButton#studyToggle:checked {
 }
 QPushButton#studyToggle:disabled {
     background-color: transparent;
-    color: $border;
+    color: $text_muted;
     border: 1px dashed $border;
     padding: 5px 13px;
 }
@@ -261,8 +261,8 @@ QLabel#noteResultTitle {
 QLabel#noteResultNotebook {
     background-color: $accent_soft;
     color: $accent;
-    border-radius: 13px;
-    padding: 4px 11px;
+    border-radius: 13px; /* half its fixed height */
+    padding: 0 11px;
     font-size: 13px;
 }
 QWidget#noteResult {
@@ -1577,7 +1577,8 @@ QFrame#settingRow QFrame#stylePicker, QFrame#settingRow QWidget#accentPicker,
 QFrame#settingRow QFrame#accentGap, QFrame#settingRow QWidget#accentNamePanel,
 QFrame#settingRow QWidget#creditsPanel, QSlider#wallpaperSlider, QSlider#tintSlider,
 QFrame#settingRow QWidget#cornerPicker,
-QFrame#settingRow QWidget#notemateStrip, QFrame#settingRow QWidget#notemateSet {
+QFrame#settingRow QWidget#notemateStrip, QFrame#settingRow QWidget#notemateSet,
+QFrame#settingRow QWidget#notemateSide {
     background-color: transparent;
 }
 QLabel#notemateTileName, QLabel#notemateHint {

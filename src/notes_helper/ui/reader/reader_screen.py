@@ -104,6 +104,10 @@ else uses it) steps out one level. Search stays in the branch and the bar says h
 matches are outside. The hoist is view state, kept per note with the scroll position;
 deleting the hoisted node leaves the reader on its parent.
 
+The sidebar (task 9.3) closes by itself while Split, Version history or the editing guide
+does not fit beside it, and opens again when there is room. Once the student opens or closes
+it, it stays as they put it until a notebook is next opened from the Notebooks screen.
+
 The outline (task 6.3, ``docs/design/Reader — Sidebar outline.svg``): the open note's
 chapters and headings fold out in the sidebar under its title (``SidebarOutline``), in
 every view mode. Outline in a note's ⋮ menu (or a right-click on the note) turns it on or
@@ -277,7 +281,7 @@ from notes_helper.ui.reader.pdf_pane import (
 )
 from notes_helper.ui.reader.pdf_place import PdfMode, PdfPlace, clamp_share, next_mode
 from notes_helper.ui.reader.selection_count import SelectionCount
-from notes_helper.ui.reader.sidebar import ChapterSidebar, SidebarNote
+from notes_helper.ui.reader.sidebar import SIDEBAR_WIDTH, ChapterSidebar, SidebarNote
 from notes_helper.ui.reader.sidebar_outline import SidebarOutline
 from notes_helper.ui.reader.state import ReaderState
 from notes_helper.ui.reader.view_sync import (
@@ -875,6 +879,9 @@ class ReaderScreen(QWidget):
         )
         self.sidebar.set_open(self._state.sidebar_open())
         self.sidebar.open_changed.connect(self._state.set_sidebar_open)
+        self.sidebar.open_changed.connect(self._on_sidebar_by_hand)
+        self._sidebar_by_hand = False  # the student opened or closed it: leave it (task 9.3)
+        self._sidebar_made_room = False  # closed by the app, to open again
         self.sidebar.note_requested.connect(self._on_sidebar_note)
         self.sidebar.note_moved.connect(self.move_note)
         self.sidebar.rename_requested.connect(self.rename_from_sidebar)
@@ -1365,6 +1372,35 @@ class ReaderScreen(QWidget):
             self.sidebar.set_open(False)
         else:
             self.sidebar.set_open(self._state.sidebar_open())
+        self._sidebar_by_hand = self._sidebar_made_room = False
+        self._fit_sidebar()
+
+    @Slot(bool)
+    def _on_sidebar_by_hand(self, _open: bool) -> None:
+        self._sidebar_by_hand, self._sidebar_made_room = True, False
+
+    def _fit_sidebar(self) -> None:
+        """Close the sidebar when what is open beside it does not fit, and open it again
+        when there is room (task 9.3). Not once the student has opened or closed it, until
+        a notebook is next opened; and never remembered as their choice."""
+        layout = self.layout()
+        if self._sidebar_by_hand or layout is None or not self.isVisible():
+            return
+        page = self.note_panel.layout()
+        if page is not None:
+            page.activate()  # measured with a panel just shown or hidden
+        margins = layout.contentsMargins()
+        room = self.width() - margins.left() - margins.right() - SIDEBAR_WIDTH - PANE_GAP
+        fits = self.splitter.minimumSizeHint().width() <= room
+        if self.sidebar.is_open and not fits:
+            focus = QApplication.focusWidget()
+            if focus is not None and self.sidebar.list_scroll.isAncestorOf(focus):
+                self.focus_note()  # its title or its outline is about to go
+            self._sidebar_made_room = True
+            self.sidebar.set_open(False)
+        elif fits and self._sidebar_made_room:
+            self._sidebar_made_room = False
+            self.sidebar.set_open(True)
 
     # What is open
 
@@ -1821,8 +1857,13 @@ class ReaderScreen(QWidget):
         if not event.spontaneous() and self._note is not None:
             self._pdf_pages.open(self.pdf_path())  # let go of while hidden
             self._apply_pdf_mode()
+        self._fit_sidebar()
         if self._pending_scroll:
             QTimer.singleShot(0, self._apply_scroll)
+
+    def resizeEvent(self, event: QResizeEvent) -> None:
+        super().resizeEvent(event)
+        self._fit_sidebar()
 
     # Collapse
 
@@ -2122,6 +2163,7 @@ class ReaderScreen(QWidget):
         open_ = self._prefs.get(store.EDITING_GUIDE_OPEN)
         shown = open_ and (self._editor is not None or self._guide_while_reading)
         self.editing_guide.setVisible(shown)
+        self._fit_sidebar()
 
     def enter_edit_mode(self, *, draft: tuple[Tree, str] | None = None) -> bool:
         """Edit the open note. With ``draft`` (autosaved earlier), carry on with it and
@@ -3531,6 +3573,7 @@ class ReaderScreen(QWidget):
         if not open_:
             self.view_current()
         self.history_panel.setVisible(open_)
+        self._fit_sidebar()
         self.history_action.setChecked(open_)
         if open_:
             self._show_versions()
@@ -3703,6 +3746,7 @@ class ReaderScreen(QWidget):
         self.pdf_pane.set_link_visible(mode is PdfMode.SPLIT)
         self.pdf_pane.setVisible(show_pdf)
         self.note_panel.setVisible(show_note)
+        self._fit_sidebar()
         if mode is PdfMode.SPLIT:
             self._apply_split_share(self._state.split_share())
         self._show_mode_buttons()

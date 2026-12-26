@@ -39,6 +39,8 @@ KEEP_MS: Final = 400  # after the last change, the plane is written down
 NEW, RENAME, SAVE_AS, COPY = "new", "rename", "save_as", "copy"
 EDITED_TEXT: Final = "Edited since it was saved"
 COPIED_TEXT: Final = "LaTeX copied"
+SAVED_TEXT: Final = "Saved graphs"
+NAME_ROOM: Final = 100  # px the graph's name keeps before "Saved graphs" is an icon
 NOTHING_TIP: Final = "Draw something first"
 SAVED_TIP: Final = "Nothing to save"
 
@@ -88,7 +90,8 @@ class GraphPage(QWidget):
         names.addWidget(self.status_label)
         names.addStretch()
         self.save_button = NavButton("Save")
-        self.saved_button = NavButton("Saved graphs")
+        self.saved_button = NavButton(SAVED_TEXT)
+        self.saved_button.setAccessibleName(SAVED_TEXT)
         self.saved_button.setIconSize(QSize(20, 20))
         set_icon(self.saved_button, "folder", "text")
         for button in (self.save_button, self.saved_button):
@@ -114,6 +117,19 @@ class GraphPage(QWidget):
         row.addWidget(self.saved_button)
         row.addWidget(self.more_button)
         return bar
+
+    def fit_bar(self, room: int) -> None:
+        """Fit the bar in ``room`` px: "Saved graphs" is its folder alone when there is no
+        room for the words, so the tool names and the graph's own name stay readable (task
+        9.3)."""
+        self.saved_button.setText(SAVED_TEXT)
+        layout = self.bar.layout()
+        used = NAME_ROOM + (3 * layout.spacing() if layout is not None else 0)
+        for button in (self.save_button, self.saved_button, self.more_button):
+            used += button.sizeHint().expandedTo(button.minimumSize()).width()
+        whole = used <= room
+        self.saved_button.setText(SAVED_TEXT if whole else "")
+        self.saved_button.setToolTip("" if whole else SAVED_TEXT)
 
     # State
 

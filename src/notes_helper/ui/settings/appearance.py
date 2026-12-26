@@ -26,11 +26,13 @@ from PySide6.QtGui import (
     QColor,
     QContextMenuEvent,
     QFont,
+    QFontMetrics,
     QKeyEvent,
     QPainter,
     QPainterPath,
     QPaintEvent,
     QPen,
+    QResizeEvent,
 )
 from PySide6.QtWidgets import (
     QAbstractButton,
@@ -62,7 +64,10 @@ TILE_HEIGHT: Final = 72
 PREVIEW_SIZE: Final = QSize(132, 56)
 SWATCH: Final = 30  # a swatch's diameter, with room for the ring around the chosen one
 COLUMNS: Final = 2
+TILE_MIN: Final = 370  # a narrower tile cuts its description short: one column then (9.3)
+LINE_HEIGHT: Final = 17  # what a second line of the description adds to every tile
 MENU_BUTTON: Final = 26  # the ⋮ button on a tile
+TICK_SIZE: Final = 22  # the chosen tile's tick, above the ⋮ button
 IMPORT_TEXT: Final = "Import theme…"
 IMPORT_DETAIL: Final = (
     "A VS Code theme, a base16 or base24 scheme, a Zevarix palette or a shared style"
@@ -83,6 +88,24 @@ def _check(painter: QPainter, centre: QPointF, size: float, colour: str) -> None
     painter.setPen(pen)
     painter.setBrush(Qt.BrushStyle.NoBrush)
     painter.drawPath(path)
+
+
+def two_lines(text: str, metrics: QFontMetrics, width: int) -> list[str]:
+    """``text`` on one line if it fits ``width``, else on two, the second ending in "…" if
+    there is still more."""
+    if metrics.horizontalAdvance(text) <= width:
+        return [text]
+    first, words = "", text.split()
+    while words and metrics.horizontalAdvance(f"{first} {words[0]}".strip()) <= width:
+        first = f"{first} {words.pop(0)}".strip()
+    rest = metrics.elidedText(" ".join(words), Qt.TextElideMode.ElideRight, width)
+    return [first, rest] if first else [rest]
+
+
+def _small(font: QFont) -> QFont:
+    small = QFont(font)
+    small.setPixelSize(13)
+    return small
 
 
 def paint_preview(painter: QPainter, rect: QRectF, tokens: ThemeTokens) -> None:
@@ -132,10 +155,12 @@ class StyleTile(QAbstractButton):
         self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
         self.menu_button = QToolButton(self)
         self.menu_button.setObjectName("styleMenuButton")
+        self.menu_button.setProperty("role", "cardMenu")  # as on the notebook cards
         self.menu_button.setFixedSize(MENU_BUTTON, MENU_BUTTON)
         self.menu_button.setFocusPolicy(Qt.FocusPolicy.NoFocus)  # Shift+F10 on the tile
         self.menu_button.setCursor(Qt.CursorShape.PointingHandCursor)
-        set_icon(self.menu_button, "more", "text_muted", 16)
+        set_icon(self.menu_button, "more", "text")
+        self.menu_button.setIconSize(QSize(16, 16))
         self.menu_button.clicked.connect(self._menu_from_button)
         self.set_style(style)
 
@@ -150,10 +175,22 @@ class StyleTile(QAbstractButton):
         self.update()
 
     def sizeHint(self) -> QSize:
-        return QSize(360, TILE_HEIGHT)
+        return QSize(360, self.minimumHeight())
+
+    def lines(self, width: int | None = None) -> list[str]:
+        """The description as drawn in a tile ``width`` px wide (as wide as it is)."""
+        wide = self.width() if width is None else width
+        room = wide - 44 - 9 - PREVIEW_SIZE.width() - 16  # the ⋮ button, and the preview
+        return two_lines(self.style_.description, QFontMetrics(_small(self.font())), room)
 
     def resizeEvent(self, event: object) -> None:
         self.menu_button.move(self.width() - MENU_BUTTON - 8, self.height() - MENU_BUTTON - 6)
+
+    def set_menu_open(self, is_open: bool) -> None:
+        """The ⋮ button stays lit while its menu is open."""
+        self.menu_button.setProperty("open", is_open)
+        self.menu_button.style().unpolish(self.menu_button)
+        self.menu_button.style().polish(self.menu_button)
 
     def _menu_from_button(self) -> None:
         self.setFocus(Qt.FocusReason.MouseFocusReason)
@@ -206,18 +243,17 @@ class StyleTile(QAbstractButton):
         label = painter.fontMetrics().elidedText(
             self.style_.label, Qt.TextElideMode.ElideRight, int(right - left)
         )
-        painter.drawText(QRectF(left, 10, right - left, 22), Qt.AlignmentFlag.AlignVCenter,
+        lines = self.lines()
+        extra = LINE_HEIGHT * (len(lines) - 1)
+        top = (self.height() - TILE_HEIGHT - extra) / 2  # one line in a tile made for two
+        painter.drawText(QRectF(left, top + 10, right - left, 22), Qt.AlignmentFlag.AlignVCenter,
                          label)  # fmt: skip
-        small = QFont(self.font())
-        small.setPixelSize(13)
+        small = _small(self.font())
         painter.setFont(small)
         painter.setPen(QColor(tokens.text_muted))
-        metrics = painter.fontMetrics()
-        description = metrics.elidedText(
-            self.style_.description, Qt.TextElideMode.ElideRight, int(right - left)
-        )
-        painter.drawText(QRectF(left, 32, right - left, 18), Qt.AlignmentFlag.AlignVCenter,
-                         description)  # fmt: skip
+        for number, line in enumerate(lines):
+            painter.drawText(QRectF(left, top + 32 + number * LINE_HEIGHT, right - left, 18),
+                             Qt.AlignmentFlag.AlignVCenter, line)  # fmt: skip
         credit = self.credit_text()
         if credit:
             small.setPixelSize(11)
@@ -225,14 +261,14 @@ class StyleTile(QAbstractButton):
             credit = painter.fontMetrics().elidedText(
                 credit, Qt.TextElideMode.ElideRight, int(right - left)
             )
-            painter.drawText(QRectF(left, 50, right - left, 14), Qt.AlignmentFlag.AlignVCenter,
-                             credit)  # fmt: skip
+            painter.drawText(QRectF(left, top + 50 + extra, right - left, 14),
+                             Qt.AlignmentFlag.AlignVCenter, credit)  # fmt: skip
         if chosen:
-            centre = QPointF(self.width() - 26, 24)
+            centre = QPointF(self.menu_button.geometry().center().x() + 0.5, 20)
             painter.setPen(Qt.PenStyle.NoPen)
             painter.setBrush(QColor(tokens.accent))
-            painter.drawEllipse(centre, 11, 11)
-            _check(painter, centre, 11, tokens.on_accent)
+            painter.drawEllipse(centre, TICK_SIZE / 2, TICK_SIZE / 2)
+            _check(painter, centre, TICK_SIZE / 2, tokens.on_accent)
         painter.end()
 
     def credit_text(self) -> str:
@@ -269,7 +305,12 @@ class ImportTile(QAbstractButton):
         self.setToolTip(IMPORT_DETAIL)
 
     def sizeHint(self) -> QSize:
-        return QSize(360, TILE_HEIGHT)
+        return QSize(360, self.minimumHeight())
+
+    def lines(self, width: int | None = None) -> list[str]:
+        """What can be imported, as drawn in a tile ``width`` px wide (as wide as it is)."""
+        room = (self.width() if width is None else width) - 64 - 14
+        return two_lines(IMPORT_DETAIL, QFontMetrics(_small(self.font())), room)
 
     def keyPressEvent(self, event: QKeyEvent) -> None:
         if event.key() in (Qt.Key.Key_Return, Qt.Key.Key_Enter):
@@ -302,29 +343,29 @@ class ImportTile(QAbstractButton):
         name.setWeight(QFont.Weight.DemiBold)
         painter.setFont(name)
         painter.setPen(QColor(tokens.accent))
-        painter.drawText(QRectF(left, 14, right - left, 22), Qt.AlignmentFlag.AlignVCenter,
+        lines = self.lines()
+        top = (self.height() - 44 - LINE_HEIGHT * (len(lines) - 1)) / 2
+        painter.drawText(QRectF(left, top, right - left, 22), Qt.AlignmentFlag.AlignVCenter,
                          IMPORT_TEXT)  # fmt: skip
-        small = QFont(self.font())
-        small.setPixelSize(13)
-        painter.setFont(small)
+        painter.setFont(_small(self.font()))
         painter.setPen(QColor(tokens.text_muted))
-        detail = painter.fontMetrics().elidedText(
-            IMPORT_DETAIL, Qt.TextElideMode.ElideRight, int(right - left)
-        )
-        painter.drawText(QRectF(left, 36, right - left, 18), Qt.AlignmentFlag.AlignVCenter,
-                         detail)  # fmt: skip
+        for number, line in enumerate(lines):
+            painter.drawText(QRectF(left, top + 22 + number * LINE_HEIGHT, right - left, 18),
+                             Qt.AlignmentFlag.AlignVCenter, line)  # fmt: skip
         painter.end()
 
 
 class StylePicker(QFrame):
-    """Every style as a tile, two to a row, then Import theme…. ``picked(name)`` fires on
-    a new choice; the other signals ask the Settings screen to act on a style."""
+    """Every style as a tile, two to a row (one in a narrow window), then Import theme….
+    ``picked(name)`` fires on a new choice; the other signals ask the Settings screen to act
+    on a style."""
 
     picked = Signal(str)
     import_requested = Signal()
     export_requested = Signal(str)
     rename_requested = Signal(str)
     remove_requested = Signal(str)
+    columns_changed = Signal(int)
 
     def __init__(self, parent: QWidget | None = None) -> None:
         super().__init__(parent)
@@ -335,6 +376,7 @@ class StylePicker(QFrame):
         self.tiles: dict[str, StyleTile] = {}
         self.menu: MoreMenu | None = None  # a tile's menu, while open
         self._light = False
+        self.columns = COLUMNS
         self._grid = QGridLayout(self)
         self._grid.setContentsMargins(0, 0, 0, 0)
         self._grid.setHorizontalSpacing(8)
@@ -368,14 +410,38 @@ class StylePicker(QFrame):
             elif kept.style_ != style:
                 kept.set_style(style)
         self.tiles = {name: self.tiles[name] for name in wanted}  # in the order given
-        self._grid.removeWidget(self.import_tile)
-        widgets: list[QWidget] = [*self.tiles.values(), self.import_tile]
-        for index, widget in enumerate(widgets):
-            self._grid.addWidget(widget, index // COLUMNS, index % COLUMNS)
-            if self.isVisible():
-                widget.show()  # now, not when the layout gets to it: it may take the focus
+        self._place_tiles()
+        self._fit_heights()
         if chosen in self.tiles:
             self.tiles[chosen].setChecked(True)
+
+    def _place_tiles(self) -> None:
+        widgets: list[QWidget] = [*self.tiles.values(), self.import_tile]
+        for widget in widgets:
+            self._grid.removeWidget(widget)
+        for index, widget in enumerate(widgets):
+            self._grid.addWidget(widget, index // self.columns, index % self.columns)
+            if self.isVisible():
+                widget.show()  # now, not when the layout gets to it: it may take the focus
+
+    def resizeEvent(self, event: QResizeEvent) -> None:
+        super().resizeEvent(event)
+        two = COLUMNS * TILE_MIN + self._grid.horizontalSpacing()
+        columns = COLUMNS if self.contentsRect().width() >= two else 1  # without the indent
+        if columns != self.columns:
+            self.columns = columns
+            self._place_tiles()
+            self.columns_changed.emit(columns)
+        self._fit_heights()
+
+    def _fit_heights(self) -> None:
+        """Every tile as tall as two lines of description need, if one needs them."""
+        gaps = self._grid.horizontalSpacing() * (self.columns - 1)
+        width = (self.contentsRect().width() - gaps) // self.columns
+        tiles: list[StyleTile | ImportTile] = [*self.tiles.values(), self.import_tile]
+        two = any(len(tile.lines(width)) > 1 for tile in tiles)
+        for tile in tiles:
+            tile.setMinimumHeight(TILE_HEIGHT + (LINE_HEIGHT if two else 0))
 
     @property
     def value(self) -> str | None:
@@ -426,6 +492,7 @@ class StylePicker(QFrame):
 
         def closed() -> None:
             self.menu = None
+            tile.set_menu_open(False)
             if not chosen and name in self.tiles:
                 self.tiles[name].setFocus(Qt.FocusReason.PopupFocusReason)
 
@@ -438,6 +505,7 @@ class StylePicker(QFrame):
         menu.chosen.connect(choose)
         menu.closed.connect(closed)
         self.menu = menu
+        tile.set_menu_open(True)
         menu.popup_at(point)
         return menu
 
@@ -454,8 +522,8 @@ class StylePicker(QFrame):
         steps = {
             Qt.Key.Key_Left: -1,
             Qt.Key.Key_Right: 1,
-            Qt.Key.Key_Up: -COLUMNS,
-            Qt.Key.Key_Down: COLUMNS,
+            Qt.Key.Key_Up: -self.columns,
+            Qt.Key.Key_Down: self.columns,
         }
         if key not in steps and key not in (Qt.Key.Key_Home, Qt.Key.Key_End):
             super().keyPressEvent(event)
@@ -519,7 +587,8 @@ class Swatch(QAbstractButton):
 
 
 class AccentPicker(QWidget):
-    """The accent swatches, the style's own first. ``picked(name)`` fires on a new one."""
+    """The accent swatches, the style's own first; in two lines in a narrow window
+    (``set_wrapped``). ``picked(name)`` fires on a new one."""
 
     picked = Signal(str)
 
@@ -532,9 +601,15 @@ class AccentPicker(QWidget):
         self._style = STYLES[StyleName.DEFAULT]
         self._light = False
         self.swatches: dict[AccentName, Swatch] = {}
-        row = QHBoxLayout(self)
-        row.setContentsMargins(0, 0, 0, 0)
-        row.setSpacing(2)
+        self.wrapped = False
+        lines = QVBoxLayout(self)
+        lines.setContentsMargins(0, 0, 0, 0)
+        lines.setSpacing(2)
+        self._lines = QHBoxLayout(), QHBoxLayout()
+        for line in self._lines:
+            line.setSpacing(2)
+            lines.addLayout(line)
+        row = self._lines[0]
         for name in AccentName:
             swatch = Swatch(name)
             swatch.clicked.connect(lambda _=False, n=name: self._chosen(n))
@@ -549,6 +624,17 @@ class AccentPicker(QWidget):
         self.name_label = QLabel()
         self.name_label.setObjectName("accentName")
         self._show_colours()
+
+    def set_wrapped(self, wrapped: bool) -> None:
+        """The second half of the swatches on a line of their own, or all on one line."""
+        if wrapped == self.wrapped:
+            return
+        self.wrapped = wrapped
+        swatches = list(self.swatches.values())
+        first, second = self._lines
+        for swatch in swatches[len(swatches) // 2 :]:
+            (first if wrapped else second).removeWidget(swatch)
+            (second if wrapped else first).addWidget(swatch)
 
     @property
     def value(self) -> AccentName | None:

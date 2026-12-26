@@ -8,6 +8,7 @@ is described in ``screen.py``).
 - ``PercentField``: a slider with a field for typing its percentage.
 - ``KeyCaps``: a shortcut's keys as caps, joined by "+" on Windows (not on macOS).
 - ``ShortcutRecorder``: a shortcut's keys, with Change to record new ones and Reset.
+- ``SettingText``: a row's text; a path or word too long for it is shortened in its middle.
 - ``SettingRow``: one setting as a tile: icon, title, muted description, control at right.
   Clicking the tile toggles a switch or a two-choice ``SegmentedControl``.
 - ``SettingsSection``: a small accent label over a stack of rows with rounded outer corners.
@@ -16,18 +17,23 @@ is described in ``screen.py``).
 
 from __future__ import annotations
 
+import re
 from collections.abc import Sequence
-from typing import Final
+from pathlib import PurePath
+from typing import Final, override
 
 from PySide6.QtCore import QEvent, QRectF, QSize, Qt, Signal, Slot
 from PySide6.QtGui import (
     QColor,
+    QContextMenuEvent,
     QFocusEvent,
     QKeyEvent,
+    QKeySequence,
     QPainter,
     QPaintEvent,
     QPen,
     QPixmap,
+    QResizeEvent,
     QTextDocumentFragment,
 )
 from PySide6.QtWidgets import (
@@ -38,6 +44,7 @@ from PySide6.QtWidgets import (
     QFrame,
     QHBoxLayout,
     QLabel,
+    QMenu,
     QPushButton,
     QSizePolicy,
     QSlider,
@@ -447,6 +454,85 @@ def _joiner(text: str) -> QLabel:
     return label
 
 
+class SettingText(QLabel):
+    """A row's title or description (task 9.3). A folder's path, or any word too long for
+    the row, is shortened in its middle, so it never widens the page; the tooltip and Copy
+    give all of it, and so does ``text()``."""
+
+    def __init__(self, text: str = "", parent: QWidget | None = None) -> None:
+        super().__init__(parent)
+        self._full = ""
+        self.shortened = False
+        self.setWordWrap(True)
+        self.setMinimumWidth(1)  # else the longest word would set the page's width
+        self.setText(text)
+
+    def text(self) -> str:
+        return self._full
+
+    def setText(self, text: str) -> None:
+        self._full = text
+        self._fit()
+
+    @override
+    def setTextFormat(self, form: Qt.TextFormat) -> None:
+        super().setTextFormat(form)
+        self._fit()
+
+    def _fit(self) -> None:
+        shown = self._full
+        if self.textFormat() is not Qt.TextFormat.RichText:  # rich: a search marks it
+            shown = "\n".join(self._fit_line(line) for line in shown.split("\n"))
+        if shown != super().text():
+            super().setText(shown)
+        shortened = shown != self._full
+        if shortened or self.shortened:
+            self.setToolTip(self._full if shortened else "")
+        self.shortened = shortened
+
+    def _fit_line(self, line: str) -> str:
+        width = max(self.contentsRect().width() - 2, 1)  # 2: or it could still wrap
+        metrics = self.fontMetrics()
+        if metrics.horizontalAdvance(line) <= width:
+            return line
+
+        def cut(text: str) -> str:
+            return metrics.elidedText(text, Qt.TextElideMode.ElideMiddle, width)
+
+        if PurePath(line).is_absolute():
+            return cut(line)
+        return re.sub(r"\S+", lambda word: cut(word[0]), line)
+
+    def resizeEvent(self, event: QResizeEvent) -> None:
+        super().resizeEvent(event)
+        self._fit()
+
+    def changeEvent(self, event: QEvent) -> None:
+        super().changeEvent(event)
+        if event.type() == QEvent.Type.FontChange:
+            self._fit()
+
+    def _copy(self) -> None:
+        QApplication.clipboard().setText(self._full)
+
+    def keyPressEvent(self, event: QKeyEvent) -> None:
+        if self.shortened and event.matches(QKeySequence.StandardKey.Copy):
+            self._copy()  # what is selected may hold the "…"
+            event.accept()
+            return
+        super().keyPressEvent(event)
+
+    def contextMenuEvent(self, event: QContextMenuEvent) -> None:
+        selectable = self.textInteractionFlags() & Qt.TextInteractionFlag.TextSelectableByMouse
+        if not self.shortened or not selectable:
+            super().contextMenuEvent(event)
+            return
+        menu = QMenu(self)
+        menu.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose)
+        menu.addAction("Copy", self._copy)
+        menu.popup(event.globalPos())
+
+
 class SettingRow(QFrame):
     """One setting as a tile. Clicking the tile (not on the control) gives the control
     the focus, or toggles a ``ToggleSwitch``."""
@@ -466,10 +552,10 @@ class SettingRow(QFrame):
         self.icon_label.setObjectName("settingIcon")
         self.icon_label.setFixedSize(ROW_ICON_SIZE + 6, ROW_ICON_SIZE + 6)
         self._icon_name = icon_name
-        self.title_label = QLabel(title)
+        self.title_label = SettingText(title)
         self.title_label.setObjectName("settingTitle")
         self.title_label.setWordWrap(True)
-        self.description_label = QLabel(description)
+        self.description_label = SettingText(description)
         self.description_label.setObjectName("settingDescription")
         self.description_label.setWordWrap(True)
         if not description:  # hide only: showing a widget with no parent yet opens a window

@@ -51,6 +51,8 @@ from notes_helper.core.note_search import (
     FoundNote,
     FoundNotes,
     FoundRow,
+    says_more,
+    very_short,
 )
 from notes_helper.core.table import node_text
 from notes_helper.core.tags import TAG_COLOUR_NAMES, find_tag, tag_name
@@ -1577,7 +1579,9 @@ class Repository:
         shown = 0
         for note_id, title, notebook_id, notebook, in_note, _, _, board, *columns in rows:
             node = _node(tuple(columns))
-            row = FoundRow(node.id, node.type, node_text(node), node.source_page)
+            text = node_text(node)
+            heading = self._heading_above(node, text) if very_short(text) else ""
+            row = FoundRow(node.id, node.type, text, node.source_page, heading)
             last = found[-1] if found and found[-1].note_id == note_id else None
             if shown < limit and (last is None or len(last.rows) < per_note):
                 shown += 1
@@ -1592,6 +1596,18 @@ class Repository:
         return FoundNotes(tuple(found), total, note_total)
 
     # Helpers
+
+    def _heading_above(self, node: Node, text: str) -> str:
+        """The nearest chapter or heading ``node`` is under whose text is not ``text``
+        again, on one line; empty if there is none."""
+        parent = node.parent_id
+        while parent is not None:
+            parent, kind, content = self._conn.execute(
+                "SELECT parent_id, type, content FROM nodes WHERE id = ?", (parent,)
+            ).fetchone()
+            if kind in (NodeType.CHAPTER, NodeType.HEADING) and says_more(content, text):
+                return " ".join(content.split())
+        return ""
 
     def _check_no_cycle(self, node_id: int, new_parent_id: int) -> None:
         ancestor: int | None = new_parent_id

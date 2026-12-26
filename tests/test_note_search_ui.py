@@ -193,6 +193,20 @@ def test_a_word_only_in_a_note_is_found_with_its_note_and_notebook(app: App) -> 
     assert "Lecture 4" in row.accessibleName() and "page 7" in row.accessibleName()
 
 
+def test_a_very_short_row_shows_the_heading_above_it(app: App) -> None:
+    app.type_search("words")
+    [card] = app.home.results.cards
+    [row] = card.rows
+    assert row.shown_text()[0] == "Last words" and row.shown_heading() == "  ·  Second law"
+    assert "under Second law" in row.accessibleName()
+    app.repo.update_node(app.chapter, content="Second law of thermodynamics " * 20)
+    app.type_search("word")
+    [row] = app.home.results.cards[0].rows
+    assert row.shown_heading().endswith("…")  # cut where the page number starts
+    app.type_search("entropy")
+    assert all(not r.shown_heading() for c in app.home.results.cards for r in c.rows)
+
+
 def test_a_matching_notebook_stays_first(app: App) -> None:
     app.repo.add_node(app.trees, NodeType.BLOCK, "Physics uses it too")
     app.type_search("physics")
