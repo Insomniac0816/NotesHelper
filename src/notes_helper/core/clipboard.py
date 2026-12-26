@@ -27,9 +27,8 @@ from dataclasses import dataclass
 from typing import Any, Final
 
 from notes_helper.core import marks as fmt
+from notes_helper.core.drawing import description, read_drawing
 from notes_helper.core.editing import pasted_lines
-from notes_helper.core.graph import Graph
-from notes_helper.core.graph_shade import description
 from notes_helper.core.marks import Marks
 from notes_helper.core.model import Node, NodeType, Style
 from notes_helper.core.table import Table
@@ -53,7 +52,7 @@ class CopiedNode:
     source_page: int | None
     image_path: str | None
     image: bytes | None = None  # the picture file, if it could be read
-    graph: str | None = None  # a graph's source (task 8.10)
+    graph: str | None = None  # the source of a graph (task 8.10) or a chart (9.21)
 
 
 @dataclass(frozen=True)
@@ -132,8 +131,8 @@ def _spreadsheet_cell(text: str) -> str:
 
 
 def _picture_text(node: CopiedNode) -> str:
-    """A picture without a caption, or a graph, which can say what it draws."""
-    return IMAGE_TEXT if node.graph is None else f"[{description(Graph.from_json(node.graph))}]"
+    """A picture without a caption, or a graph or chart, which can say what it draws."""
+    return IMAGE_TEXT if node.graph is None else f"[{description(read_drawing(node.graph))}]"
 
 
 def to_json(copied: Copied) -> str:
@@ -206,7 +205,7 @@ def _node(item: Any) -> CopiedNode:
         image_path=path if kind is NodeType.IMAGE else None,
         image=base64.b64decode(image, validate=True) if isinstance(image, str) else None,
         # Read and written again: the database refuses a source that is not JSON.
-        graph=Graph.from_json(graph).to_json()
+        graph=read_drawing(graph).to_json()
         if kind is NodeType.IMAGE and isinstance(graph, str)
         else None,
     )

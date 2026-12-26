@@ -190,6 +190,8 @@ from notes_helper.core.blank_note import (
     starting_tree,
 )
 from notes_helper.core.callout import Callout
+from notes_helper.core.chart import Chart, from_table
+from notes_helper.core.drawing import is_chart
 from notes_helper.core.editing import EditSummary
 from notes_helper.core.graph import Graph
 from notes_helper.core.guide import GUIDE_LINKS
@@ -220,6 +222,7 @@ from notes_helper.core.study import BlankKey, StudySession
 from notes_helper.core.study import count_text as study_count_text
 from notes_helper.core.study import short_count_text as short_study_count_text
 from notes_helper.core.symbols import read_recent, with_recent
+from notes_helper.core.table import Table
 from notes_helper.core.tree import Tree, TreeError
 from notes_helper.db.export import ExportResult, write_markdown
 from notes_helper.db.files import delete_note, duplicate_notebook
@@ -227,13 +230,15 @@ from notes_helper.db.repository import SAVE_ERRORS, Repository
 from notes_helper.importer.crop import crop_png
 from notes_helper.importer.pipeline import library_path
 from notes_helper.ui import motion, shortcuts
+from notes_helper.ui.chart.drawing import drawing_png
+from notes_helper.ui.chart.popup import ChartPopup
 from notes_helper.ui.editor.inline_editor import InlineEditor
 from notes_helper.ui.editor.move_picker import MovePickerPopup
 from notes_helper.ui.editor.note_editor import KeptEdit, NoteEditor
 from notes_helper.ui.editor.page_link import PageLinkPopup
 from notes_helper.ui.editor.symbol_picker import SymbolPickerPopup
 from notes_helper.ui.editor.toolbar import FORMAT_SHORTCUTS, EditToolbar
-from notes_helper.ui.graph.painter import GraphLook, graph_png
+from notes_helper.ui.graph.painter import GraphLook
 from notes_helper.ui.graph.popup import GraphPopup
 from notes_helper.ui.graph.saved import SaveGraphPopup, suggested_name
 from notes_helper.ui.help.editing_guide import EditingGuidePanel
@@ -917,6 +922,9 @@ class ReaderScreen(QWidget):
         self.note_view.graph_requested.connect(self._later(self.edit_graph))
         self.note_view.new_graph_requested.connect(self._later(self.new_graph))
         self.note_view.graph_save_requested.connect(self._later(self.save_graph_copy))
+        self.note_view.chart_requested.connect(self._later(self.edit_chart))
+        self.note_view.new_chart_requested.connect(self._later(self.new_chart))
+        self.note_view.table_chart_requested.connect(self._later(self.chart_from_table))
         self.note_view.can_link_pages = self.can_link_pages
         self.note_view.link_requested.connect(self._later(self.link_page))
         self.note_view.unlink_requested.connect(self._later(self.unlink_page))
@@ -1243,6 +1251,7 @@ class ReaderScreen(QWidget):
         bar.insert_chosen.connect(self.insert_node)
         # After the menu has closed and given the focus back to the row.
         bar.graph_clicked.connect(lambda: QTimer.singleShot(0, self.new_graph))
+        bar.chart_clicked.connect(lambda: QTimer.singleShot(0, self.new_chart))
         self.note_view.current_changed.connect(self._show_selection)
         self.note_view.selection_changed.connect(self._show_selection)
         bar.hide()
@@ -2000,7 +2009,7 @@ class ReaderScreen(QWidget):
             )
             forest = self._repo.load_tree(note.id)
             return write_markdown(
-                forest, self._library_dir, target, lambda graph: graph_png(graph, paper)
+                forest, self._library_dir, target, lambda graph: drawing_png(graph, paper)
             )
 
         def export_pdf(target: Path) -> Callable[[], ExportResult]:
@@ -4205,6 +4214,62 @@ class ReaderScreen(QWidget):
         if done and current is not None:
             self._reveal_on_settle = current.node_id  # the page is only being shown again
         return done
+
+    # Charts (task 9.21)
+
+    def new_chart(self, after_id: int | None = None) -> ChartPopup | None:
+        """Chart... (Insert or a row's menu): the chart pop-up, for a new chart after row
+        ``after_id``, else after the row in use."""
+        if self._editor is None or popup_open(self):
+            return None
+        return self._insert_from(
+            ChartPopup(), after_id if after_id is not None else self._crop_row()
+        )
+
+    def chart_from_table(self, node_id: int) -> ChartPopup | None:
+        """Make chart... (a table's row menu): a new chart after the table, starting from a
+        copy of its cells."""
+        editor = self._editor
+        if editor is None or popup_open(self) or node_id not in editor.tree:
+            return None
+        node = editor.tree[node_id]
+        if node.type is not NodeType.TABLE:
+            return None
+        chart, left_out = from_table(Table.from_json(node.content))
+        self._focus_menu_row(node_id)  # the pop-up gives the focus back to it
+        return self._insert_from(ChartPopup(chart, notice=left_out), node_id)
+
+    def _insert_from(self, popup: ChartPopup, row: int | None) -> ChartPopup:
+        """Show ``popup``; its chart goes after ``row``, as one undo step."""
+        editor = self._editor
+
+        def insert(chart: object) -> None:
+            if editor is not None and self._editor is editor and isinstance(chart, Chart):
+                at = row if row is not None and row in editor.tree else None
+                editor.insert_graph(at, chart.to_json())
+
+        popup.finished_chart.connect(insert)
+        show_popup(self, popup)
+        return popup
+
+    def edit_chart(self, node_id: int) -> ChartPopup | None:
+        """Edit chart... (Enter, a double-click or the menu): the pop-up on the chart of row
+        ``node_id``. Update changes the note in one undo step."""
+        editor = self._editor
+        if editor is None or popup_open(self) or node_id not in editor.tree:
+            return None
+        source = editor.tree[node_id].graph
+        if not is_chart(source):
+            return None
+        popup = ChartPopup(Chart.from_json(source or ""), new=False)
+
+        def update(chart: object) -> None:
+            if self._editor is editor and isinstance(chart, Chart):
+                editor.edit_graph(node_id, chart.to_json())
+
+        popup.finished_chart.connect(update)
+        show_popup(self, popup)
+        return popup
 
     # Links to a page of the PDF (task 8.16)
 

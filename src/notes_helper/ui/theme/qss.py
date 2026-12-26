@@ -953,6 +953,85 @@ QPushButton#graphButton:focus {
 QPushButton#graphButton[role="primary"]:focus {
     border-color: $text;
 }
+QScrollArea#chartCells, QScrollArea#chartCells > QWidget#qt_scrollarea_viewport {
+    background-color: transparent;
+}
+QWidget#chartClear, QWidget#chartClear QLabel {
+    background-color: transparent;
+}
+QScrollArea#chartCells QScrollBar:horizontal {
+    background: transparent;
+    height: 8px;
+}
+QScrollArea#chartCells QScrollBar::handle:horizontal {
+    background: $border;
+    border-radius: 4px;
+    min-width: 24px;
+}
+QScrollArea#chartCells QScrollBar::add-line:horizontal,
+QScrollArea#chartCells QScrollBar::sub-line:horizontal {
+    width: 0;
+}
+QScrollArea#chartCells::corner, QScrollArea#chartCells QScrollBar::add-page:horizontal,
+QScrollArea#chartCells QScrollBar::sub-page:horizontal {
+    background: transparent;
+}
+QFrame#chartTable {
+    background-color: $border; /* the lines between the cells */
+    border-radius: 12px;
+}
+QLineEdit#chartCell {
+    background-color: $surface_sunken;
+    border: 2px solid $surface_sunken;
+    border-radius: 0;
+    padding: 0 9px;
+    font-size: 14px;
+    selection-background-color: $accent;
+    selection-color: $on_accent;
+}
+QLineEdit#chartCell[head="true"] {
+    background-color: $surface_raised;
+    border-color: $surface_raised;
+    font-weight: 600;
+}
+QLineEdit#chartCell[corner="top-left"] {
+    border-top-left-radius: 11px;
+}
+QLineEdit#chartCell[corner="top-right"] {
+    border-top-right-radius: 11px;
+}
+QLineEdit#chartCell[corner="bottom-left"] {
+    border-bottom-left-radius: 11px;
+}
+QLineEdit#chartCell[corner="bottom-right"] {
+    border-bottom-right-radius: 11px;
+}
+QLineEdit#chartCell[unused="true"] {
+    color: $text_muted;
+}
+QLineEdit#chartCell[wrong="true"] {
+    border-color: $danger;
+}
+QLineEdit#chartCell:focus {
+    border-color: $accent;
+}
+QPushButton#chartButton {
+    border: 2px solid transparent;
+    border-radius: 18px;
+    padding: 0 14px 0 12px;
+    font-size: 14px;
+    font-weight: 600;
+}
+QPushButton#chartButton:focus {
+    border-color: $accent;
+}
+QLabel#chartMessage {
+    font-size: 14px;
+}
+QLabel#chartHint {
+    color: $text_muted;
+    font-size: 13px;
+}
 QFrame#graphUndo {
     background-color: $surface_raised;
     border-radius: 20px;

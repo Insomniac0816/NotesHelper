@@ -33,7 +33,8 @@ from notes_helper.db.files import copy_picture, delete_note
 from notes_helper.db.repository import SAVE_ERRORS, Repository
 from notes_helper.importer.pipeline import library_path
 from notes_helper.ui import shortcuts
-from notes_helper.ui.graph.painter import GraphLook, graph_png
+from notes_helper.ui.chart.drawing import drawing_png
+from notes_helper.ui.graph.painter import GraphLook
 from notes_helper.ui.help.tips import NoticeBar
 from notes_helper.ui.library.notebooks_screen import PressButton
 from notes_helper.ui.more_menu import MenuAction, MoreMenu
@@ -793,7 +794,7 @@ class BoardPage(QWidget):
                 paper_tokens(self._prefs.get(store.STYLE), self._prefs.get(store.ACCENT))
             )
             return write_markdown(
-                forest, self._library_dir, target, lambda graph: graph_png(graph, paper)
+                forest, self._library_dir, target, lambda graph: drawing_png(graph, paper)
             )
 
         folder = self._prefs.export_folder(self._state.export_folder())

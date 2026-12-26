@@ -46,6 +46,8 @@ Node: `id, note_id, parent_id, position, type, content, style, source_page, imag
 - Image nodes: `content` is the caption (searchable), `image_path` the file (never indexed)
 - A graph is an image node with its source in `graph` (JSON, never indexed) and no
   `image_path`: the app draws it. Saved graphs and the Workshop's plane have their own tables.
+- A chart (bar, line, pie) is kept the same way, in `graph` too: its JSON has a `chart` key, a
+  graph's never does. Read either with `core/drawing.py`. It has its own copy of its numbers.
 - A table's `content` is JSON: its cells (plain text, with line breaks) and, once a column was
   sized by hand, `widths` as multiples of the text size.
 - A concept map board is backed by a note of its own (a row in `boards`), kept out of the sidebar

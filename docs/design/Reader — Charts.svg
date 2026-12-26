@@ -1,0 +1,831 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="2560" height="3280" viewBox="0 0 2560 3280" font-family="Segoe UI, Helvetica, Arial, sans-serif">
+<title>Task 9.21 mockup: charts in notes</title>
+<!--
+       Task 9.21. Bar, line and pie charts made from a small table of numbers. The pop-up has the
+       frame of the graph sketcher over a note (Workshop - Graph sketcher.svg, frame 4).
+       Colours: the note colours in the order blue, green, white (neutral), yellow, red. In the
+       light styles yellow, green and red are too close for a colour-blind student, in any
+       order, so every chart has a second sign: names beside slices, markers on lines, bars in
+       the order of the legend. The rest of a pie ("Other") is text_muted, half see-through.
+       All sample numbers are made up.
+-->
+<rect width="2560" height="3280" fill="#050607"/>
+<text x="40.0" y="52.0" font-size="20" font-weight="600" fill="#e8eaed" text-anchor="start" xml:space="preserve">1  The pop-up: numbers on the left, the chart drawn live on the right</text>
+<rect x="40.0" y="70.0" width="1220.0" height="800.0" rx="0" fill="#131618" />
+<rect x="110.0" y="110.0" width="1080.0" height="720.0" rx="24" fill="#1e2328" stroke="#39414d"/>
+<text x="138.0" y="157.0" font-size="22" font-weight="600" fill="#e8eaed" text-anchor="start" xml:space="preserve">New chart</text>
+<rect x="1122.0" y="130.0" width="40.0" height="40.0" rx="20" fill="#2a3038" />
+<g transform="translate(1132.0 140.0) scale(0.8333)" fill="none" stroke="#e8eaed" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/></g>
+<rect x="138.0" y="190.0" width="258.0" height="40.0" rx="20" fill="#2a3038" />
+<rect x="141.0" y="193.0" width="84.0" height="34.0" rx="17" fill="#1f3043" />
+<g transform="translate(160.1 201.0) scale(0.7500)" fill="none" stroke="#a8c7fa" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 4v15.5H20"/><path d="M8.8 16v-4M13 16V7.5M17.2 16v-6"/></g>
+<text x="185.1" y="215.0" font-size="14" font-weight="600" fill="#a8c7fa" text-anchor="start" xml:space="preserve">Bar</text>
+<g transform="translate(241.5 201.0) scale(0.7500)" fill="none" stroke="#e8eaed" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 4v15.5H20"/><path d="m7.5 14.5 3.5-4 3.5 2.5 4.5-6"/></g>
+<text x="266.5" y="215.0" font-size="14" font-weight="600" fill="#e8eaed" text-anchor="start" xml:space="preserve">Line</text>
+<g transform="translate(328.9 201.0) scale(0.7500)" fill="none" stroke="#e8eaed" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5a7.5 7.5 0 1 0 8 8h-8z"/><path d="M14.5 3.8a7 7 0 0 1 5.7 5.7h-5.7z"/></g>
+<text x="353.9" y="215.0" font-size="14" font-weight="600" fill="#e8eaed" text-anchor="start" xml:space="preserve">Pie</text>
+<rect x="442.0" y="190.0" width="40.0" height="40.0" rx="20" fill="#2a3038" />
+<g transform="translate(452.0 200.0) scale(0.8333)" fill="none" stroke="#e8eaed" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 13.5 4.5 9 9 4.5"/><path d="M4.5 9h10a5 5 0 0 1 0 10H11"/></g>
+<g opacity=".45">
+<rect x="486.0" y="190.0" width="40.0" height="40.0" rx="20" fill="#2a3038" />
+<g transform="translate(496.0 200.0) scale(0.8333)" fill="none" stroke="#e8eaed" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m15 13.5 4.5-4.5L15 4.5"/><path d="M19.5 9h-10a5 5 0 0 0 0 10H13"/></g>
+</g>
+<rect x="138.0" y="246.0" width="388.0" height="190.0" rx="12" fill="#131618" />
+<path d="M138 284V258a12 12 0 0 1 12 -12H514a12 12 0 0 1 12 12V284z" fill="#2a3038"/>
+<path d="M138 284.5h388" stroke="#39414d"/>
+<path d="M138 322.5h388" stroke="#39414d"/>
+<path d="M138 360.5h388" stroke="#39414d"/>
+<path d="M138 398.5h388" stroke="#39414d"/>
+<path d="M290.5 246v190" stroke="#39414d"/>
+<path d="M408.5 246v190" stroke="#39414d"/>
+<rect x="138.5" y="246.5" width="387.0" height="189.0" rx="12" fill="none" stroke="#39414d"/>
+<text x="150.0" y="270.0" font-size="14.5" font-weight="600" fill="#e8eaed" text-anchor="start" xml:space="preserve">Class</text>
+<text x="396.0" y="270.0" font-size="14.5" font-weight="600" fill="#e8eaed" text-anchor="end" xml:space="preserve">Before</text>
+<text x="514.0" y="270.0" font-size="14.5" font-weight="600" fill="#e8eaed" text-anchor="end" xml:space="preserve">After</text>
+<text x="150.0" y="308.0" font-size="14.5" font-weight="400" fill="#e8eaed" text-anchor="start" xml:space="preserve">9A</text>
+<text x="396.0" y="308.0" font-size="14.5" font-weight="400" fill="#e8eaed" text-anchor="end" xml:space="preserve">58</text>
+<text x="514.0" y="308.0" font-size="14.5" font-weight="400" fill="#e8eaed" text-anchor="end" xml:space="preserve">71</text>
+<text x="150.0" y="346.0" font-size="14.5" font-weight="400" fill="#e8eaed" text-anchor="start" xml:space="preserve">9B</text>
+<text x="396.0" y="346.0" font-size="14.5" font-weight="400" fill="#e8eaed" text-anchor="end" xml:space="preserve">64</text>
+<text x="514.0" y="346.0" font-size="14.5" font-weight="400" fill="#e8eaed" text-anchor="end" xml:space="preserve">69</text>
+<text x="150.0" y="384.0" font-size="14.5" font-weight="400" fill="#e8eaed" text-anchor="start" xml:space="preserve">9C</text>
+<text x="396.0" y="384.0" font-size="14.5" font-weight="400" fill="#e8eaed" text-anchor="end" xml:space="preserve">49</text>
+<rect x="410.0" y="362.0" width="115.0" height="35.0" rx="7" fill="#131618" stroke="#a8c7fa" stroke-width="2"/>
+<text x="514.0" y="384.0" font-size="14.5" font-weight="400" fill="#e8eaed" text-anchor="end" xml:space="preserve">66</text>
+<path d="M515.5 370.0v18" stroke="#a8c7fa" stroke-width="1.5"/>
+<text x="150.0" y="422.0" font-size="14.5" font-weight="400" fill="#e8eaed" text-anchor="start" xml:space="preserve">9D</text>
+<text x="396.0" y="422.0" font-size="14.5" font-weight="400" fill="#e8eaed" text-anchor="end" xml:space="preserve">72</text>
+<text x="514.0" y="422.0" font-size="14.5" font-weight="400" fill="#e8eaed" text-anchor="end" xml:space="preserve">78</text>
+<rect x="138.0" y="450.0" width="92.0" height="36.0" rx="18.0" fill="#2a3038" />
+<g transform="translate(156.1 458.0) scale(0.8333)" fill="none" stroke="#e8eaed" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14"/></g>
+<text x="184.1" y="473.0" font-size="14" font-weight="600" fill="#e8eaed" text-anchor="start" xml:space="preserve">Row</text>
+<rect x="238.0" y="450.0" width="118.0" height="36.0" rx="18.0" fill="#2a3038" />
+<g transform="translate(258.3 458.0) scale(0.8333)" fill="none" stroke="#e8eaed" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14"/></g>
+<text x="286.3" y="473.0" font-size="14" font-weight="600" fill="#e8eaed" text-anchor="start" xml:space="preserve">Column</text>
+<rect x="364.0" y="450.0" width="104.0" height="36.0" rx="18.0" fill="#2a3038" />
+<text x="385.5" y="473.0" font-size="14" font-weight="600" fill="#e8eaed" text-anchor="start" xml:space="preserve">Delete</text>
+<g transform="translate(440.0 459.0) scale(0.7500)" fill="none" stroke="#bac1cb" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m7 10 5 5 5-5"/></g>
+<text x="138.0" y="518.0" font-size="13" font-weight="400" fill="#bac1cb" text-anchor="start" xml:space="preserve">The first column names the bars. The top row names the numbers.</text>
+<text x="138.0" y="536.2" font-size="13" font-weight="400" fill="#bac1cb" text-anchor="start" xml:space="preserve">An empty cell is left out.</text>
+<rect x="550.5" y="190.5" width="611.0" height="559.0" rx="24" fill="#131618" stroke="#39414d"/>
+<rect x="568.0" y="206.0" width="11.0" height="11.0" rx="3" fill="#7aa7f7" />
+<text x="586.0" y="216.0" font-size="13" font-weight="400" fill="#e8eaed" text-anchor="start" xml:space="preserve">Before</text>
+<rect x="641.2" y="206.0" width="11.0" height="11.0" rx="3" fill="#6ee0b0" />
+<text x="659.2" y="216.0" font-size="13" font-weight="400" fill="#e8eaed" text-anchor="start" xml:space="preserve">After</text>
+<path d="M591.0 698.5H1144.0" stroke="#bac1cb" stroke-width="1"/>
+<text x="583.0" y="702.5" font-size="12" font-weight="400" fill="#bac1cb" text-anchor="end" xml:space="preserve">0</text>
+<path d="M591.0 582.5H1144.0" stroke="#2a3038" stroke-width="1"/>
+<text x="583.0" y="586.5" font-size="12" font-weight="400" fill="#bac1cb" text-anchor="end" xml:space="preserve">20</text>
+<path d="M591.0 466.5H1144.0" stroke="#2a3038" stroke-width="1"/>
+<text x="583.0" y="470.5" font-size="12" font-weight="400" fill="#bac1cb" text-anchor="end" xml:space="preserve">40</text>
+<path d="M591.0 350.5H1144.0" stroke="#2a3038" stroke-width="1"/>
+<text x="583.0" y="354.5" font-size="12" font-weight="400" fill="#bac1cb" text-anchor="end" xml:space="preserve">60</text>
+<path d="M591.0 234.5H1144.0" stroke="#2a3038" stroke-width="1"/>
+<text x="583.0" y="238.5" font-size="12" font-weight="400" fill="#bac1cb" text-anchor="end" xml:space="preserve">80</text>
+<path d="M635.1 698.0V365.6q0 -4.0 4.0 -4.0h16.0q4.0 0 4.0 4.0V698.0z" fill="#7aa7f7"/>
+<path d="M661.1 698.0V290.2q0 -4.0 4.0 -4.0h16.0q4.0 0 4.0 4.0V698.0z" fill="#6ee0b0"/>
+<path d="M773.4 698.0V330.8q0 -4.0 4.0 -4.0h16.0q4.0 0 4.0 4.0V698.0z" fill="#7aa7f7"/>
+<path d="M799.4 698.0V301.8q0 -4.0 4.0 -4.0h16.0q4.0 0 4.0 4.0V698.0z" fill="#6ee0b0"/>
+<path d="M911.6 698.0V417.8q0 -4.0 4.0 -4.0h16.0q4.0 0 4.0 4.0V698.0z" fill="#7aa7f7"/>
+<path d="M937.6 698.0V319.2q0 -4.0 4.0 -4.0h16.0q4.0 0 4.0 4.0V698.0z" fill="#6ee0b0"/>
+<path d="M1049.9 698.0V284.4q0 -4.0 4.0 -4.0h16.0q4.0 0 4.0 4.0V698.0z" fill="#7aa7f7"/>
+<path d="M1075.9 698.0V249.6q0 -4.0 4.0 -4.0h16.0q4.0 0 4.0 4.0V698.0z" fill="#6ee0b0"/>
+<path d="M591.0 698.5H1144.0" stroke="#bac1cb"/>
+<text x="660.1" y="716.0" font-size="12.5" font-weight="400" fill="#bac1cb" text-anchor="middle" xml:space="preserve">9A</text>
+<text x="798.4" y="716.0" font-size="12.5" font-weight="400" fill="#bac1cb" text-anchor="middle" xml:space="preserve">9B</text>
+<text x="936.6" y="716.0" font-size="12.5" font-weight="400" fill="#bac1cb" text-anchor="middle" xml:space="preserve">9C</text>
+<text x="1074.9" y="716.0" font-size="12.5" font-weight="400" fill="#bac1cb" text-anchor="middle" xml:space="preserve">9D</text>
+<text x="867.5" y="737.0" font-size="13" font-weight="600" fill="#bac1cb" text-anchor="middle" xml:space="preserve">Class</text>
+<rect x="950.0" y="770.0" width="96.0" height="40.0" rx="20.0" fill="#2a3038" />
+<text x="975.6" y="795.0" font-size="15" font-weight="600" fill="#e8eaed" text-anchor="start" xml:space="preserve">Cancel</text>
+<rect x="1058.0" y="770.0" width="104.0" height="40.0" rx="20.0" fill="#a8c7fa" />
+<text x="1090.8" y="795.0" font-size="15" font-weight="600" fill="#102642" text-anchor="start" xml:space="preserve">Insert</text>
+<text x="1300.0" y="52.0" font-size="20" font-weight="600" fill="#e8eaed" text-anchor="start" xml:space="preserve">2  A pie shows one column: “Slices from” picks it</text>
+<rect x="1300.0" y="70.0" width="1220.0" height="800.0" rx="0" fill="#131618" />
+<rect x="1370.0" y="110.0" width="1080.0" height="720.0" rx="24" fill="#1e2328" stroke="#39414d"/>
+<text x="1398.0" y="157.0" font-size="22" font-weight="600" fill="#e8eaed" text-anchor="start" xml:space="preserve">Edit chart</text>
+<rect x="2382.0" y="130.0" width="40.0" height="40.0" rx="20" fill="#2a3038" />
+<g transform="translate(2392.0 140.0) scale(0.8333)" fill="none" stroke="#e8eaed" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/></g>
+<rect x="1398.0" y="190.0" width="258.0" height="40.0" rx="20" fill="#2a3038" />
+<g transform="translate(1420.1 201.0) scale(0.7500)" fill="none" stroke="#e8eaed" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 4v15.5H20"/><path d="M8.8 16v-4M13 16V7.5M17.2 16v-6"/></g>
+<text x="1445.1" y="215.0" font-size="14" font-weight="600" fill="#e8eaed" text-anchor="start" xml:space="preserve">Bar</text>
+<g transform="translate(1501.5 201.0) scale(0.7500)" fill="none" stroke="#e8eaed" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 4v15.5H20"/><path d="m7.5 14.5 3.5-4 3.5 2.5 4.5-6"/></g>
+<text x="1526.5" y="215.0" font-size="14" font-weight="600" fill="#e8eaed" text-anchor="start" xml:space="preserve">Line</text>
+<rect x="1569.0" y="193.0" width="84.0" height="34.0" rx="17" fill="#1f3043" />
+<g transform="translate(1588.9 201.0) scale(0.7500)" fill="none" stroke="#a8c7fa" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5a7.5 7.5 0 1 0 8 8h-8z"/><path d="M14.5 3.8a7 7 0 0 1 5.7 5.7h-5.7z"/></g>
+<text x="1613.9" y="215.0" font-size="14" font-weight="600" fill="#a8c7fa" text-anchor="start" xml:space="preserve">Pie</text>
+<rect x="1702.0" y="190.0" width="40.0" height="40.0" rx="20" fill="#2a3038" />
+<g transform="translate(1712.0 200.0) scale(0.8333)" fill="none" stroke="#e8eaed" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 13.5 4.5 9 9 4.5"/><path d="M4.5 9h10a5 5 0 0 1 0 10H11"/></g>
+<g opacity=".45">
+<rect x="1746.0" y="190.0" width="40.0" height="40.0" rx="20" fill="#2a3038" />
+<g transform="translate(1756.0 200.0) scale(0.8333)" fill="none" stroke="#e8eaed" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m15 13.5 4.5-4.5L15 4.5"/><path d="M19.5 9h-10a5 5 0 0 0 0 10H13"/></g>
+</g>
+<text x="1398.0" y="271.0" font-size="14" font-weight="600" fill="#bac1cb" text-anchor="start" xml:space="preserve">Slices from</text>
+<rect x="1494.0" y="246.0" width="120.0" height="38.0" rx="19" fill="#2a3038" />
+<text x="1512.0" y="270.0" font-size="14" font-weight="600" fill="#e8eaed" text-anchor="start" xml:space="preserve">2025</text>
+<g transform="translate(1584.0 256.0) scale(0.7500)" fill="none" stroke="#bac1cb" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m7 10 5 5 5-5"/></g>
+<rect x="1398.0" y="300.0" width="388.0" height="190.0" rx="12" fill="#131618" />
+<path d="M1398 338V312a12 12 0 0 1 12 -12H1774a12 12 0 0 1 12 12V338z" fill="#2a3038"/>
+<path d="M1398 338.5h388" stroke="#39414d"/>
+<path d="M1398 376.5h388" stroke="#39414d"/>
+<path d="M1398 414.5h388" stroke="#39414d"/>
+<path d="M1398 452.5h388" stroke="#39414d"/>
+<path d="M1550.5 300v190" stroke="#39414d"/>
+<path d="M1668.5 300v190" stroke="#39414d"/>
+<rect x="1398.5" y="300.5" width="387.0" height="189.0" rx="12" fill="none" stroke="#39414d"/>
+<text x="1410.0" y="324.0" font-size="14.5" font-weight="600" fill="#e8eaed" text-anchor="start" xml:space="preserve">Travel</text>
+<text x="1656.0" y="324.0" font-size="14.5" font-weight="600" fill="#e8eaed" text-anchor="end" opacity=".5" xml:space="preserve">2024</text>
+<text x="1774.0" y="324.0" font-size="14.5" font-weight="600" fill="#e8eaed" text-anchor="end" xml:space="preserve">2025</text>
+<text x="1410.0" y="362.0" font-size="14.5" font-weight="400" fill="#e8eaed" text-anchor="start" xml:space="preserve">Walk</text>
+<text x="1656.0" y="362.0" font-size="14.5" font-weight="400" fill="#e8eaed" text-anchor="end" opacity=".5" xml:space="preserve">11</text>
+<text x="1774.0" y="362.0" font-size="14.5" font-weight="400" fill="#e8eaed" text-anchor="end" xml:space="preserve">12</text>
+<text x="1410.0" y="400.0" font-size="14.5" font-weight="400" fill="#e8eaed" text-anchor="start" xml:space="preserve">Bus</text>
+<text x="1656.0" y="400.0" font-size="14.5" font-weight="400" fill="#e8eaed" text-anchor="end" opacity=".5" xml:space="preserve">13</text>
+<text x="1774.0" y="400.0" font-size="14.5" font-weight="400" fill="#e8eaed" text-anchor="end" xml:space="preserve">9</text>
+<text x="1410.0" y="438.0" font-size="14.5" font-weight="400" fill="#e8eaed" text-anchor="start" xml:space="preserve">Car</text>
+<text x="1656.0" y="438.0" font-size="14.5" font-weight="400" fill="#e8eaed" text-anchor="end" opacity=".5" xml:space="preserve">8</text>
+<text x="1774.0" y="438.0" font-size="14.5" font-weight="400" fill="#e8eaed" text-anchor="end" xml:space="preserve">5</text>
+<text x="1410.0" y="476.0" font-size="14.5" font-weight="400" fill="#e8eaed" text-anchor="start" xml:space="preserve">Bike</text>
+<text x="1656.0" y="476.0" font-size="14.5" font-weight="400" fill="#e8eaed" text-anchor="end" opacity=".5" xml:space="preserve">2</text>
+<text x="1774.0" y="476.0" font-size="14.5" font-weight="400" fill="#e8eaed" text-anchor="end" xml:space="preserve">4</text>
+<rect x="1398.0" y="504.0" width="92.0" height="36.0" rx="18.0" fill="#2a3038" />
+<g transform="translate(1416.1 512.0) scale(0.8333)" fill="none" stroke="#e8eaed" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14"/></g>
+<text x="1444.1" y="527.0" font-size="14" font-weight="600" fill="#e8eaed" text-anchor="start" xml:space="preserve">Row</text>
+<rect x="1498.0" y="504.0" width="118.0" height="36.0" rx="18.0" fill="#2a3038" />
+<g transform="translate(1518.3 512.0) scale(0.8333)" fill="none" stroke="#e8eaed" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14"/></g>
+<text x="1546.3" y="527.0" font-size="14" font-weight="600" fill="#e8eaed" text-anchor="start" xml:space="preserve">Column</text>
+<rect x="1624.0" y="504.0" width="104.0" height="36.0" rx="18.0" fill="#2a3038" />
+<text x="1645.5" y="527.0" font-size="14" font-weight="600" fill="#e8eaed" text-anchor="start" xml:space="preserve">Delete</text>
+<g transform="translate(1700.0 513.0) scale(0.7500)" fill="none" stroke="#bac1cb" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m7 10 5 5 5-5"/></g>
+<text x="1398.0" y="572.0" font-size="13" font-weight="400" fill="#bac1cb" text-anchor="start" xml:space="preserve">The other columns are kept, for when you go back to Bar or Line.</text>
+<rect x="1810.5" y="190.5" width="611.0" height="559.0" rx="24" fill="#131618" stroke="#39414d"/>
+<text x="1828.0" y="216.0" font-size="13" font-weight="600" fill="#bac1cb" text-anchor="start" xml:space="preserve">2025</text>
+<path d="M2116.0 480.0L2116.0 280.3A199.7 199.7 0 0 1 2233.4 641.6z" fill="#7aa7f7" stroke="#131618" stroke-width="2.5" stroke-linejoin="round"/>
+<path d="M2116.0 480.0L2233.4 641.6A199.7 199.7 0 0 1 1926.1 541.7z" fill="#6ee0b0" stroke="#131618" stroke-width="2.5" stroke-linejoin="round"/>
+<path d="M2116.0 480.0L1926.1 541.7A199.7 199.7 0 0 1 1967.6 346.4z" fill="#e8eaed" stroke="#131618" stroke-width="2.5" stroke-linejoin="round"/>
+<path d="M2116.0 480.0L1967.6 346.4A199.7 199.7 0 0 1 2116.0 280.3z" fill="#fcc45a" stroke="#131618" stroke-width="2.5" stroke-linejoin="round"/>
+<path d="M2308.8 417.4L2321.2 413.3H2331.2" fill="none" stroke="#bac1cb" stroke-width="1"/>
+<text x="2337.2" y="417.8" font-size="13.5" font-weight="600" fill="#e8eaed" text-anchor="start" xml:space="preserve">Walk</text>
+<text x="2373.8" y="417.8" font-size="13.5" font-weight="400" fill="#bac1cb" text-anchor="start" xml:space="preserve">40%</text>
+<path d="M2033.5 294.8L2028.3 282.9H2018.3" fill="none" stroke="#bac1cb" stroke-width="1"/>
+<text x="1954.8" y="287.4" font-size="13.5" font-weight="600" fill="#e8eaed" text-anchor="start" xml:space="preserve">Bike</text>
+<text x="1986.6" y="287.4" font-size="13.5" font-weight="400" fill="#bac1cb" text-anchor="start" xml:space="preserve">13%</text>
+<path d="M1917.7 437.9L1905.0 435.2H1895.0" fill="none" stroke="#bac1cb" stroke-width="1"/>
+<text x="1837.0" y="439.7" font-size="13.5" font-weight="600" fill="#e8eaed" text-anchor="start" xml:space="preserve">Car</text>
+<text x="1863.4" y="439.7" font-size="13.5" font-weight="400" fill="#bac1cb" text-anchor="start" xml:space="preserve">17%</text>
+<path d="M2053.4 672.8L2049.3 685.2H2039.3" fill="none" stroke="#bac1cb" stroke-width="1"/>
+<text x="1980.0" y="689.7" font-size="13.5" font-weight="600" fill="#e8eaed" text-anchor="start" xml:space="preserve">Bus</text>
+<text x="2007.7" y="689.7" font-size="13.5" font-weight="400" fill="#bac1cb" text-anchor="start" xml:space="preserve">30%</text>
+<rect x="2210.0" y="770.0" width="96.0" height="40.0" rx="20.0" fill="#2a3038" />
+<text x="2235.7" y="795.0" font-size="15" font-weight="600" fill="#e8eaed" text-anchor="start" xml:space="preserve">Cancel</text>
+<rect x="2318.0" y="770.0" width="104.0" height="40.0" rx="20.0" fill="#a8c7fa" />
+<text x="2345.2" y="795.0" font-size="15" font-weight="600" fill="#102642" text-anchor="start" xml:space="preserve">Update</text>
+<text x="40.0" y="932.0" font-size="20" font-weight="600" fill="#e8eaed" text-anchor="start" xml:space="preserve">3  Two ways to make one: “Make chart” on a table, “Chart…” in + Insert</text>
+<rect x="40.0" y="950.0" width="1220.0" height="620.0" rx="0" fill="#131618" />
+<rect x="64.0" y="974.0" width="1172.0" height="572.0" rx="24" fill="#1e2328" />
+<rect x="84.0" y="994.0" width="700.0" height="532.0" rx="18" fill="#131618" />
+<text x="108.0" y="1032.0" font-size="16" font-weight="600" fill="#a8c7fa" text-anchor="start" xml:space="preserve">Test scores before and after the revision week</text>
+<rect x="100.0" y="1052.0" width="668.0" height="224.0" rx="12" fill="#1f3043" stroke="#a8c7fa" stroke-width="2"/>
+<rect x="116.0" y="1068.0" width="636.0" height="190.0" rx="12" fill="#131618" />
+<path d="M116 1106V1080a12 12 0 0 1 12 -12H740a12 12 0 0 1 12 12V1106z" fill="#2a3038"/>
+<path d="M116 1106.5h636" stroke="#39414d"/>
+<path d="M116 1144.5h636" stroke="#39414d"/>
+<path d="M116 1182.5h636" stroke="#39414d"/>
+<path d="M116 1220.5h636" stroke="#39414d"/>
+<path d="M336.5 1068v190" stroke="#39414d"/>
+<path d="M544.5 1068v190" stroke="#39414d"/>
+<rect x="116.5" y="1068.5" width="635.0" height="189.0" rx="12" fill="none" stroke="#39414d"/>
+<text x="128.0" y="1092.0" font-size="14.5" font-weight="600" fill="#e8eaed" text-anchor="start" xml:space="preserve">Class</text>
+<text x="532.0" y="1092.0" font-size="14.5" font-weight="600" fill="#e8eaed" text-anchor="end" xml:space="preserve">Before</text>
+<text x="740.0" y="1092.0" font-size="14.5" font-weight="600" fill="#e8eaed" text-anchor="end" xml:space="preserve">After</text>
+<text x="128.0" y="1130.0" font-size="14.5" font-weight="400" fill="#e8eaed" text-anchor="start" xml:space="preserve">9A</text>
+<text x="532.0" y="1130.0" font-size="14.5" font-weight="400" fill="#e8eaed" text-anchor="end" xml:space="preserve">58</text>
+<text x="740.0" y="1130.0" font-size="14.5" font-weight="400" fill="#e8eaed" text-anchor="end" xml:space="preserve">71</text>
+<text x="128.0" y="1168.0" font-size="14.5" font-weight="400" fill="#e8eaed" text-anchor="start" xml:space="preserve">9B</text>
+<text x="532.0" y="1168.0" font-size="14.5" font-weight="400" fill="#e8eaed" text-anchor="end" xml:space="preserve">64</text>
+<text x="740.0" y="1168.0" font-size="14.5" font-weight="400" fill="#e8eaed" text-anchor="end" xml:space="preserve">69</text>
+<text x="128.0" y="1206.0" font-size="14.5" font-weight="400" fill="#e8eaed" text-anchor="start" xml:space="preserve">9C</text>
+<text x="532.0" y="1206.0" font-size="14.5" font-weight="400" fill="#e8eaed" text-anchor="end" xml:space="preserve">49</text>
+<text x="740.0" y="1206.0" font-size="14.5" font-weight="400" fill="#e8eaed" text-anchor="end" xml:space="preserve">66</text>
+<text x="128.0" y="1244.0" font-size="14.5" font-weight="400" fill="#e8eaed" text-anchor="start" xml:space="preserve">9D</text>
+<text x="532.0" y="1244.0" font-size="14.5" font-weight="400" fill="#e8eaed" text-anchor="end" xml:space="preserve">72</text>
+<text x="740.0" y="1244.0" font-size="14.5" font-weight="400" fill="#e8eaed" text-anchor="end" xml:space="preserve">78</text>
+<rect x="412.0" y="1176.0" width="270.0" height="306.0" rx="14" fill="#1e2328" stroke="#39414d"/>
+<text x="458.0" y="1206.0" font-size="14" font-weight="400" fill="#e8eaed" text-anchor="start" xml:space="preserve">Insert row above</text>
+<text x="458.0" y="1240.0" font-size="14" font-weight="400" fill="#e8eaed" text-anchor="start" xml:space="preserve">Insert row below</text>
+<text x="458.0" y="1274.0" font-size="14" font-weight="400" fill="#e8eaed" text-anchor="start" xml:space="preserve">Delete row</text>
+<text x="458.0" y="1308.0" font-size="14" font-weight="400" fill="#e8eaed" text-anchor="start" xml:space="preserve">Insert column left</text>
+<text x="458.0" y="1342.0" font-size="14" font-weight="400" fill="#e8eaed" text-anchor="start" xml:space="preserve">Insert column right</text>
+<text x="458.0" y="1376.0" font-size="14" font-weight="400" fill="#e8eaed" text-anchor="start" xml:space="preserve">Delete column</text>
+<path d="M422 1392.5h250" stroke="#39414d"/>
+<rect x="418.0" y="1397.0" width="258.0" height="34.0" rx="9" fill="#1f3043" />
+<g transform="translate(428.0 1405.0) scale(0.7500)" fill="none" stroke="#e8eaed" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 4v15.5H20"/><path d="M8.8 16v-4M13 16V7.5M17.2 16v-6"/></g>
+<text x="458.0" y="1419.0" font-size="14" font-weight="400" fill="#e8eaed" text-anchor="start" xml:space="preserve">Make chart…</text>
+<path d="M422 1435.5h250" stroke="#39414d"/>
+<g transform="translate(428.0 1448.0) scale(0.7500)" fill="none" stroke="#e8eaed" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/><rect x="9" y="4" width="6" height="5" rx="1"/><rect x="9" y="15" width="6" height="5" rx="1"/></g>
+<text x="458.0" y="1462.0" font-size="14" font-weight="400" fill="#e8eaed" text-anchor="start" xml:space="preserve">Equation…</text>
+<text x="108.0" y="1322.0" font-size="14" font-weight="400" fill="#bac1cb" text-anchor="start" xml:space="preserve">Row menu of a table. The pop-up opens with</text>
+<text x="108.0" y="1342.3" font-size="14" font-weight="400" fill="#bac1cb" text-anchor="start" xml:space="preserve">the table’s numbers and header row. The</text>
+<text x="108.0" y="1362.6" font-size="14" font-weight="400" fill="#bac1cb" text-anchor="start" xml:space="preserve">chart goes in after the table and keeps its</text>
+<text x="108.0" y="1382.9" font-size="14" font-weight="400" fill="#bac1cb" text-anchor="start" xml:space="preserve">own copy.</text>
+<text x="816.0" y="1032.0" font-size="16" font-weight="600" fill="#e8eaed" text-anchor="start" xml:space="preserve">+ Insert</text>
+<rect x="816.0" y="1052.0" width="390.0" height="288.0" rx="14" fill="#1e2328" stroke="#39414d"/>
+<text x="862.0" y="1082.0" font-size="14" font-weight="400" fill="#e8eaed" text-anchor="start" xml:space="preserve">Chapter</text>
+<text x="1190.0" y="1082.0" font-size="13" font-weight="400" fill="#bac1cb" text-anchor="end" xml:space="preserve">Ctrl+Alt+1</text>
+<text x="862.0" y="1116.0" font-size="14" font-weight="400" fill="#e8eaed" text-anchor="start" xml:space="preserve">Heading</text>
+<text x="1190.0" y="1116.0" font-size="13" font-weight="400" fill="#bac1cb" text-anchor="end" xml:space="preserve">Ctrl+Alt+2</text>
+<text x="862.0" y="1150.0" font-size="14" font-weight="400" fill="#e8eaed" text-anchor="start" xml:space="preserve">Block</text>
+<text x="1190.0" y="1150.0" font-size="13" font-weight="400" fill="#bac1cb" text-anchor="end" xml:space="preserve">Ctrl+Alt+3</text>
+<text x="862.0" y="1184.0" font-size="14" font-weight="400" fill="#e8eaed" text-anchor="start" xml:space="preserve">Line</text>
+<text x="1190.0" y="1184.0" font-size="13" font-weight="400" fill="#bac1cb" text-anchor="end" xml:space="preserve">Ctrl+Alt+4</text>
+<text x="862.0" y="1218.0" font-size="14" font-weight="400" fill="#e8eaed" text-anchor="start" xml:space="preserve">Image</text>
+<text x="862.0" y="1252.0" font-size="14" font-weight="400" fill="#e8eaed" text-anchor="start" xml:space="preserve">Table</text>
+<text x="1190.0" y="1252.0" font-size="13" font-weight="400" fill="#bac1cb" text-anchor="end" xml:space="preserve">Ctrl+Shift+T</text>
+<text x="862.0" y="1286.0" font-size="14" font-weight="400" fill="#e8eaed" text-anchor="start" xml:space="preserve">Graph…</text>
+<rect x="822.0" y="1298.0" width="378.0" height="34.0" rx="9" fill="#1f3043" />
+<text x="862.0" y="1320.0" font-size="14" font-weight="400" fill="#e8eaed" text-anchor="start" xml:space="preserve">Chart…</text>
+<text x="816.0" y="1378.0" font-size="14" font-weight="400" fill="#bac1cb" text-anchor="start" xml:space="preserve">Opens the pop-up empty. “Chart…” is also in every row’s</text>
+<text x="816.0" y="1398.3" font-size="14" font-weight="400" fill="#bac1cb" text-anchor="start" xml:space="preserve">menu, under “Graph…”.</text>
+<text x="1300.0" y="932.0" font-size="20" font-weight="600" fill="#e8eaed" text-anchor="start" xml:space="preserve">4  What cannot be drawn is said under the numbers; Insert waits until it is fixed</text>
+<rect x="1300.0" y="950.0" width="1220.0" height="620.0" rx="0" fill="#131618" />
+<rect x="1320.0" y="970.0" width="584.0" height="284.0" rx="20" fill="#1e2328" />
+<text x="1338.0" y="1000.0" font-size="15" font-weight="600" fill="#e8eaed" text-anchor="start" xml:space="preserve">A cell that is not a number</text>
+<rect x="1338.0" y="1016.0" width="214.0" height="120.0" rx="12" fill="#131618" />
+<path d="M1338 1046V1028a12 12 0 0 1 12 -12H1540a12 12 0 0 1 12 12V1046z" fill="#2a3038"/>
+<path d="M1338 1046.5h214" stroke="#39414d"/>
+<path d="M1338 1076.5h214" stroke="#39414d"/>
+<path d="M1338 1106.5h214" stroke="#39414d"/>
+<path d="M1442.5 1016v120" stroke="#39414d"/>
+<rect x="1338.5" y="1016.5" width="213.0" height="119.0" rx="12" fill="none" stroke="#39414d"/>
+<text x="1350.0" y="1036.0" font-size="14.5" font-weight="600" fill="#e8eaed" text-anchor="start" xml:space="preserve">Month</text>
+<text x="1540.0" y="1036.0" font-size="14.5" font-weight="600" fill="#e8eaed" text-anchor="end" xml:space="preserve">Rain (mm)</text>
+<text x="1350.0" y="1066.0" font-size="14.5" font-weight="400" fill="#e8eaed" text-anchor="start" xml:space="preserve">Jan</text>
+<text x="1540.0" y="1066.0" font-size="14.5" font-weight="400" fill="#e8eaed" text-anchor="end" xml:space="preserve">52</text>
+<text x="1350.0" y="1096.0" font-size="14.5" font-weight="400" fill="#e8eaed" text-anchor="start" xml:space="preserve">Feb</text>
+<rect x="1444.0" y="1078.0" width="107.0" height="27.0" rx="7" fill="none" stroke="#f87171" stroke-width="2"/>
+<text x="1540.0" y="1096.0" font-size="14.5" font-weight="400" fill="#e8eaed" text-anchor="end" xml:space="preserve">none</text>
+<text x="1350.0" y="1126.0" font-size="14.5" font-weight="400" fill="#e8eaed" text-anchor="start" xml:space="preserve">Mar</text>
+<text x="1540.0" y="1126.0" font-size="14.5" font-weight="400" fill="#e8eaed" text-anchor="end" xml:space="preserve">44</text>
+<g transform="translate(1338.0 1147.0) scale(0.8333)" fill="none" stroke="#f87171" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4.5 3.5 19h17z"/><path d="M12 10v4.5"/><path d="M12 17v.01"/></g>
+<text x="1366.0" y="1162.0" font-size="14" font-weight="400" fill="#e8eaed" text-anchor="start" xml:space="preserve">“none” in Feb is not a</text>
+<text x="1366.0" y="1181.6" font-size="14" font-weight="400" fill="#e8eaed" text-anchor="start" xml:space="preserve">number. Type a number, or</text>
+<text x="1366.0" y="1201.2" font-size="14" font-weight="400" fill="#e8eaed" text-anchor="start" xml:space="preserve">leave the cell empty.</text>
+<rect x="1568.5" y="1016.5" width="317.0" height="175.0" rx="12" fill="#131618" stroke="#39414d"/>
+<text x="1586.0" y="1042.0" font-size="13" font-weight="600" fill="#bac1cb" text-anchor="start" xml:space="preserve">Rain (mm)</text>
+<path d="M1609.0 1160.5H1868.0" stroke="#bac1cb" stroke-width="1"/>
+<text x="1601.0" y="1164.5" font-size="12" font-weight="400" fill="#bac1cb" text-anchor="end" xml:space="preserve">0</text>
+<path d="M1609.0 1127.5H1868.0" stroke="#2a3038" stroke-width="1"/>
+<text x="1601.0" y="1131.5" font-size="12" font-weight="400" fill="#bac1cb" text-anchor="end" xml:space="preserve">20</text>
+<path d="M1609.0 1093.5H1868.0" stroke="#2a3038" stroke-width="1"/>
+<text x="1601.0" y="1097.5" font-size="12" font-weight="400" fill="#bac1cb" text-anchor="end" xml:space="preserve">40</text>
+<path d="M1609.0 1060.5H1868.0" stroke="#2a3038" stroke-width="1"/>
+<text x="1601.0" y="1064.5" font-size="12" font-weight="400" fill="#bac1cb" text-anchor="end" xml:space="preserve">60</text>
+<path d="M1637.1 1160.0V1077.3q0 -4.0 4.0 -4.0h22.0q4.0 0 4.0 4.0V1160.0z" fill="#7aa7f7"/>
+<text x="1652.1" y="1067.3" font-size="13" font-weight="600" fill="#e8eaed" text-anchor="middle" xml:space="preserve">52</text>
+<path d="M1809.8 1160.0V1090.7q0 -4.0 4.0 -4.0h22.0q4.0 0 4.0 4.0V1160.0z" fill="#7aa7f7"/>
+<text x="1824.8" y="1080.7" font-size="13" font-weight="600" fill="#e8eaed" text-anchor="middle" xml:space="preserve">44</text>
+<path d="M1609.0 1160.5H1868.0" stroke="#bac1cb"/>
+<text x="1652.1" y="1178.0" font-size="12.5" font-weight="400" fill="#bac1cb" text-anchor="middle" xml:space="preserve">Jan</text>
+<text x="1738.5" y="1178.0" font-size="12.5" font-weight="400" fill="#bac1cb" text-anchor="middle" xml:space="preserve">Feb</text>
+<text x="1824.8" y="1178.0" font-size="12.5" font-weight="400" fill="#bac1cb" text-anchor="middle" xml:space="preserve">Mar</text>
+<g opacity=".45">
+<rect x="1794.0" y="1204.0" width="92.0" height="36.0" rx="18.0" fill="#a8c7fa" />
+<text x="1822.1" y="1227.0" font-size="14" font-weight="600" fill="#102642" text-anchor="start" xml:space="preserve">Insert</text>
+</g>
+<rect x="1916.0" y="970.0" width="584.0" height="284.0" rx="20" fill="#1e2328" />
+<text x="1934.0" y="1000.0" font-size="15" font-weight="600" fill="#e8eaed" text-anchor="start" xml:space="preserve">A pie with a negative value</text>
+<rect x="1934.0" y="1016.0" width="214.0" height="120.0" rx="12" fill="#131618" />
+<path d="M1934 1046V1028a12 12 0 0 1 12 -12H2136a12 12 0 0 1 12 12V1046z" fill="#2a3038"/>
+<path d="M1934 1046.5h214" stroke="#39414d"/>
+<path d="M1934 1076.5h214" stroke="#39414d"/>
+<path d="M1934 1106.5h214" stroke="#39414d"/>
+<path d="M2038.5 1016v120" stroke="#39414d"/>
+<rect x="1934.5" y="1016.5" width="213.0" height="119.0" rx="12" fill="none" stroke="#39414d"/>
+<text x="1946.0" y="1036.0" font-size="14.5" font-weight="600" fill="#e8eaed" text-anchor="start" xml:space="preserve">Item</text>
+<text x="2136.0" y="1036.0" font-size="14.5" font-weight="600" fill="#e8eaed" text-anchor="end" xml:space="preserve">Change</text>
+<text x="1946.0" y="1066.0" font-size="14.5" font-weight="400" fill="#e8eaed" text-anchor="start" xml:space="preserve">Sales</text>
+<text x="2136.0" y="1066.0" font-size="14.5" font-weight="400" fill="#e8eaed" text-anchor="end" xml:space="preserve">40</text>
+<text x="1946.0" y="1096.0" font-size="14.5" font-weight="400" fill="#e8eaed" text-anchor="start" xml:space="preserve">Costs</text>
+<rect x="2040.0" y="1078.0" width="107.0" height="27.0" rx="7" fill="none" stroke="#f87171" stroke-width="2"/>
+<text x="2136.0" y="1096.0" font-size="14.5" font-weight="400" fill="#e8eaed" text-anchor="end" xml:space="preserve">−25</text>
+<text x="1946.0" y="1126.0" font-size="14.5" font-weight="400" fill="#e8eaed" text-anchor="start" xml:space="preserve">Grants</text>
+<text x="2136.0" y="1126.0" font-size="14.5" font-weight="400" fill="#e8eaed" text-anchor="end" xml:space="preserve">10</text>
+<g transform="translate(1934.0 1147.0) scale(0.8333)" fill="none" stroke="#f87171" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4.5 3.5 19h17z"/><path d="M12 10v4.5"/><path d="M12 17v.01"/></g>
+<text x="1962.0" y="1162.0" font-size="14" font-weight="400" fill="#e8eaed" text-anchor="start" xml:space="preserve">A pie cannot show a value</text>
+<text x="1962.0" y="1181.6" font-size="14" font-weight="400" fill="#e8eaed" text-anchor="start" xml:space="preserve">below 0: Costs is −25. Use Bar</text>
+<text x="1962.0" y="1201.2" font-size="14" font-weight="400" fill="#e8eaed" text-anchor="start" xml:space="preserve">or Line, or change the</text>
+<text x="1962.0" y="1220.8" font-size="14" font-weight="400" fill="#e8eaed" text-anchor="start" xml:space="preserve">number.</text>
+<rect x="2164.5" y="1016.5" width="317.0" height="175.0" rx="12" fill="#131618" stroke="#39414d"/>
+<text x="2323.0" y="1108.0" font-size="14" font-weight="400" fill="#bac1cb" text-anchor="middle" xml:space="preserve">No pie to show</text>
+<g opacity=".45">
+<rect x="2390.0" y="1204.0" width="92.0" height="36.0" rx="18.0" fill="#a8c7fa" />
+<text x="2418.1" y="1227.0" font-size="14" font-weight="600" fill="#102642" text-anchor="start" xml:space="preserve">Insert</text>
+</g>
+<rect x="1320.0" y="1266.0" width="584.0" height="284.0" rx="20" fill="#1e2328" />
+<text x="1338.0" y="1296.0" font-size="15" font-weight="600" fill="#e8eaed" text-anchor="start" xml:space="preserve">Nothing typed yet</text>
+<rect x="1338.0" y="1312.0" width="214.0" height="120.0" rx="12" fill="#131618" />
+<path d="M1338 1342V1324a12 12 0 0 1 12 -12H1540a12 12 0 0 1 12 12V1342z" fill="#2a3038"/>
+<path d="M1338 1342.5h214" stroke="#39414d"/>
+<path d="M1338 1372.5h214" stroke="#39414d"/>
+<path d="M1338 1402.5h214" stroke="#39414d"/>
+<path d="M1442.5 1312v120" stroke="#39414d"/>
+<rect x="1338.5" y="1312.5" width="213.0" height="119.0" rx="12" fill="none" stroke="#39414d"/>
+<text x="1350.0" y="1332.0" font-size="14.5" font-weight="600" fill="#bac1cb" text-anchor="start" xml:space="preserve">Name</text>
+<text x="1540.0" y="1332.0" font-size="14.5" font-weight="600" fill="#bac1cb" text-anchor="end" xml:space="preserve">Numbers</text>
+<rect x="1340.0" y="1344.0" width="101.0" height="27.0" rx="7" fill="#131618" stroke="#a8c7fa" stroke-width="2"/>
+<text x="1350.0" y="1362.0" font-size="14.5" font-weight="400" fill="#e8eaed" text-anchor="start" xml:space="preserve"></text>
+<path d="M1351.5 1348.0v18" stroke="#a8c7fa" stroke-width="1.5"/>
+<text x="1540.0" y="1362.0" font-size="14.5" font-weight="400" fill="#e8eaed" text-anchor="end" xml:space="preserve"></text>
+<text x="1350.0" y="1392.0" font-size="14.5" font-weight="400" fill="#e8eaed" text-anchor="start" xml:space="preserve"></text>
+<text x="1540.0" y="1392.0" font-size="14.5" font-weight="400" fill="#e8eaed" text-anchor="end" xml:space="preserve"></text>
+<text x="1350.0" y="1422.0" font-size="14.5" font-weight="400" fill="#e8eaed" text-anchor="start" xml:space="preserve"></text>
+<text x="1540.0" y="1422.0" font-size="14.5" font-weight="400" fill="#e8eaed" text-anchor="end" xml:space="preserve"></text>
+<rect x="1568.5" y="1312.5" width="317.0" height="175.0" rx="12" fill="#131618" stroke="#39414d"/>
+<text x="1727.0" y="1404.0" font-size="14" font-weight="400" fill="#bac1cb" text-anchor="middle" xml:space="preserve">Type a number to see the chart</text>
+<g opacity=".45">
+<rect x="1794.0" y="1500.0" width="92.0" height="36.0" rx="18.0" fill="#a8c7fa" />
+<text x="1822.1" y="1523.0" font-size="14" font-weight="600" fill="#102642" text-anchor="start" xml:space="preserve">Insert</text>
+</g>
+<rect x="1916.0" y="1266.0" width="584.0" height="284.0" rx="20" fill="#1e2328" />
+<text x="1934.0" y="1296.0" font-size="15" font-weight="600" fill="#e8eaed" text-anchor="start" xml:space="preserve">A table with more than 5 columns of numbers</text>
+<rect x="1934.0" y="1312.0" width="264.0" height="90.0" rx="12" fill="#131618" />
+<path d="M1934 1342V1324a12 12 0 0 1 12 -12H2186a12 12 0 0 1 12 12V1342z" fill="#2a3038"/>
+<path d="M1934 1342.5h264" stroke="#39414d"/>
+<path d="M1934 1372.5h264" stroke="#39414d"/>
+<path d="M1998.5 1312v90" stroke="#39414d"/>
+<path d="M2038.5 1312v90" stroke="#39414d"/>
+<path d="M2078.5 1312v90" stroke="#39414d"/>
+<path d="M2118.5 1312v90" stroke="#39414d"/>
+<path d="M2158.5 1312v90" stroke="#39414d"/>
+<rect x="1934.5" y="1312.5" width="263.0" height="89.0" rx="12" fill="none" stroke="#39414d"/>
+<text x="1946.0" y="1332.0" font-size="14.5" font-weight="600" fill="#e8eaed" text-anchor="start" xml:space="preserve">Trial</text>
+<text x="2026.0" y="1332.0" font-size="14.5" font-weight="600" fill="#e8eaed" text-anchor="end" xml:space="preserve">A</text>
+<text x="2066.0" y="1332.0" font-size="14.5" font-weight="600" fill="#e8eaed" text-anchor="end" xml:space="preserve">B</text>
+<text x="2106.0" y="1332.0" font-size="14.5" font-weight="600" fill="#e8eaed" text-anchor="end" xml:space="preserve">C</text>
+<text x="2146.0" y="1332.0" font-size="14.5" font-weight="600" fill="#e8eaed" text-anchor="end" xml:space="preserve">D</text>
+<text x="2186.0" y="1332.0" font-size="14.5" font-weight="600" fill="#e8eaed" text-anchor="end" xml:space="preserve">E</text>
+<text x="1946.0" y="1362.0" font-size="14.5" font-weight="400" fill="#e8eaed" text-anchor="start" xml:space="preserve">1</text>
+<text x="2026.0" y="1362.0" font-size="14.5" font-weight="400" fill="#e8eaed" text-anchor="end" xml:space="preserve">4</text>
+<text x="2066.0" y="1362.0" font-size="14.5" font-weight="400" fill="#e8eaed" text-anchor="end" xml:space="preserve">6</text>
+<text x="2106.0" y="1362.0" font-size="14.5" font-weight="400" fill="#e8eaed" text-anchor="end" xml:space="preserve">3</text>
+<text x="2146.0" y="1362.0" font-size="14.5" font-weight="400" fill="#e8eaed" text-anchor="end" xml:space="preserve">7</text>
+<text x="2186.0" y="1362.0" font-size="14.5" font-weight="400" fill="#e8eaed" text-anchor="end" xml:space="preserve">5</text>
+<text x="1946.0" y="1392.0" font-size="14.5" font-weight="400" fill="#e8eaed" text-anchor="start" xml:space="preserve">2</text>
+<text x="2026.0" y="1392.0" font-size="14.5" font-weight="400" fill="#e8eaed" text-anchor="end" xml:space="preserve">5</text>
+<text x="2066.0" y="1392.0" font-size="14.5" font-weight="400" fill="#e8eaed" text-anchor="end" xml:space="preserve">8</text>
+<text x="2106.0" y="1392.0" font-size="14.5" font-weight="400" fill="#e8eaed" text-anchor="end" xml:space="preserve">4</text>
+<text x="2146.0" y="1392.0" font-size="14.5" font-weight="400" fill="#e8eaed" text-anchor="end" xml:space="preserve">9</text>
+<text x="2186.0" y="1392.0" font-size="14.5" font-weight="400" fill="#e8eaed" text-anchor="end" xml:space="preserve">6</text>
+<g transform="translate(1934.0 1413.0) scale(0.8333)" fill="none" stroke="#bac1cb" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.5"/><path d="M12 11v5.5"/><path d="M12 7.6v.01"/></g>
+<text x="1962.0" y="1428.0" font-size="14" font-weight="400" fill="#e8eaed" text-anchor="start" xml:space="preserve">A chart holds 5 columns of numbers.</text>
+<text x="1962.0" y="1447.6" font-size="14" font-weight="400" fill="#e8eaed" text-anchor="start" xml:space="preserve">F and G of the table were left out.</text>
+<rect x="2214.5" y="1312.5" width="267.0" height="175.0" rx="12" fill="#131618" stroke="#39414d"/>
+<rect x="2232.0" y="1328.0" width="11.0" height="11.0" rx="3" fill="#7aa7f7" />
+<text x="2250.0" y="1338.0" font-size="13" font-weight="400" fill="#e8eaed" text-anchor="start" xml:space="preserve">A</text>
+<rect x="2276.4" y="1328.0" width="11.0" height="11.0" rx="3" fill="#6ee0b0" />
+<text x="2294.4" y="1338.0" font-size="13" font-weight="400" fill="#e8eaed" text-anchor="start" xml:space="preserve">B</text>
+<rect x="2319.9" y="1328.0" width="11.0" height="11.0" rx="3" fill="#e8eaed" />
+<text x="2337.9" y="1338.0" font-size="13" font-weight="400" fill="#e8eaed" text-anchor="start" xml:space="preserve">C</text>
+<rect x="2363.9" y="1328.0" width="11.0" height="11.0" rx="3" fill="#fcc45a" />
+<text x="2381.9" y="1338.0" font-size="13" font-weight="400" fill="#e8eaed" text-anchor="start" xml:space="preserve">D</text>
+<rect x="2409.0" y="1328.0" width="11.0" height="11.0" rx="3" fill="#f87171" />
+<text x="2427.0" y="1338.0" font-size="13" font-weight="400" fill="#e8eaed" text-anchor="start" xml:space="preserve">E</text>
+<path d="M2255.0 1456.5H2464.0" stroke="#bac1cb" stroke-width="1"/>
+<text x="2247.0" y="1460.5" font-size="12" font-weight="400" fill="#bac1cb" text-anchor="end" xml:space="preserve">0</text>
+<path d="M2255.0 1436.5H2464.0" stroke="#2a3038" stroke-width="1"/>
+<text x="2247.0" y="1440.5" font-size="12" font-weight="400" fill="#bac1cb" text-anchor="end" xml:space="preserve">2</text>
+<path d="M2255.0 1416.5H2464.0" stroke="#2a3038" stroke-width="1"/>
+<text x="2247.0" y="1420.5" font-size="12" font-weight="400" fill="#bac1cb" text-anchor="end" xml:space="preserve">4</text>
+<path d="M2255.0 1396.5H2464.0" stroke="#2a3038" stroke-width="1"/>
+<text x="2247.0" y="1400.5" font-size="12" font-weight="400" fill="#bac1cb" text-anchor="end" xml:space="preserve">6</text>
+<path d="M2255.0 1376.5H2464.0" stroke="#2a3038" stroke-width="1"/>
+<text x="2247.0" y="1380.5" font-size="12" font-weight="400" fill="#bac1cb" text-anchor="end" xml:space="preserve">8</text>
+<path d="M2255.0 1356.5H2464.0" stroke="#2a3038" stroke-width="1"/>
+<text x="2247.0" y="1360.5" font-size="12" font-weight="400" fill="#bac1cb" text-anchor="end" xml:space="preserve">10</text>
+<path d="M2268.5 1456.0V1420.0q0 -4.0 4.0 -4.0h5.9q4.0 0 4.0 4.0V1456.0z" fill="#7aa7f7"/>
+<path d="M2284.4 1456.0V1400.0q0 -4.0 4.0 -4.0h5.9q4.0 0 4.0 4.0V1456.0z" fill="#6ee0b0"/>
+<path d="M2300.3 1456.0V1430.0q0 -4.0 4.0 -4.0h5.9q4.0 0 4.0 4.0V1456.0z" fill="#e8eaed"/>
+<path d="M2316.2 1456.0V1390.0q0 -4.0 4.0 -4.0h5.9q4.0 0 4.0 4.0V1456.0z" fill="#fcc45a"/>
+<path d="M2332.0 1456.0V1410.0q0 -4.0 4.0 -4.0h5.9q4.0 0 4.0 4.0V1456.0z" fill="#f87171"/>
+<path d="M2373.1 1456.0V1410.0q0 -4.0 4.0 -4.0h5.9q4.0 0 4.0 4.0V1456.0z" fill="#7aa7f7"/>
+<path d="M2388.9 1456.0V1380.0q0 -4.0 4.0 -4.0h5.9q4.0 0 4.0 4.0V1456.0z" fill="#6ee0b0"/>
+<path d="M2404.8 1456.0V1420.0q0 -4.0 4.0 -4.0h5.9q4.0 0 4.0 4.0V1456.0z" fill="#e8eaed"/>
+<path d="M2420.7 1456.0V1370.0q0 -4.0 4.0 -4.0h5.9q4.0 0 4.0 4.0V1456.0z" fill="#fcc45a"/>
+<path d="M2436.5 1456.0V1400.0q0 -4.0 4.0 -4.0h5.9q4.0 0 4.0 4.0V1456.0z" fill="#f87171"/>
+<path d="M2255.0 1456.5H2464.0" stroke="#bac1cb"/>
+<text x="2307.2" y="1474.0" font-size="12.5" font-weight="400" fill="#bac1cb" text-anchor="middle" xml:space="preserve">1</text>
+<text x="2411.7" y="1474.0" font-size="12.5" font-weight="400" fill="#bac1cb" text-anchor="middle" xml:space="preserve">2</text>
+<rect x="2390.0" y="1500.0" width="92.0" height="36.0" rx="18.0" fill="#a8c7fa" />
+<text x="2418.1" y="1523.0" font-size="14" font-weight="600" fill="#102642" text-anchor="start" xml:space="preserve">Insert</text>
+<text x="40.0" y="1632.0" font-size="20" font-weight="600" fill="#e8eaed" text-anchor="start" xml:space="preserve">5  In a note: bar, line and pie, each with its caption</text>
+<rect x="40.0" y="1650.0" width="1220.0" height="1220.0" rx="0" fill="#131618" />
+<rect x="64.0" y="1674.0" width="1172.0" height="1172.0" rx="24" fill="#1e2328" />
+<rect x="84.0" y="1694.0" width="1132.0" height="1132.0" rx="18" fill="#131618" />
+<rect x="100.0" y="1710.0" width="1100.0" height="362.0" rx="12" fill="#1f3043" stroke="#a8c7fa" stroke-width="2"/>
+<rect x="116.5" y="1724.5" width="479.0" height="299.0" rx="12" fill="#131618" stroke="#39414d"/>
+<text x="134.0" y="1750.0" font-size="13" font-weight="600" fill="#bac1cb" text-anchor="start" xml:space="preserve">Rate (units per minute)</text>
+<path d="M157.0 1972.5H578.0" stroke="#bac1cb" stroke-width="1"/>
+<text x="149.0" y="1976.5" font-size="12" font-weight="400" fill="#bac1cb" text-anchor="end" xml:space="preserve">0</text>
+<path d="M157.0 1921.5H578.0" stroke="#2a3038" stroke-width="1"/>
+<text x="149.0" y="1925.5" font-size="12" font-weight="400" fill="#bac1cb" text-anchor="end" xml:space="preserve">20</text>
+<path d="M157.0 1870.5H578.0" stroke="#2a3038" stroke-width="1"/>
+<text x="149.0" y="1874.5" font-size="12" font-weight="400" fill="#bac1cb" text-anchor="end" xml:space="preserve">40</text>
+<path d="M157.0 1819.5H578.0" stroke="#2a3038" stroke-width="1"/>
+<text x="149.0" y="1823.5" font-size="12" font-weight="400" fill="#bac1cb" text-anchor="end" xml:space="preserve">60</text>
+<path d="M157.0 1768.5H578.0" stroke="#2a3038" stroke-width="1"/>
+<text x="149.0" y="1772.5" font-size="12" font-weight="400" fill="#bac1cb" text-anchor="end" xml:space="preserve">80</text>
+<path d="M177.0 1972.0V1955.6q0 -4.0 4.0 -4.0h22.0q4.0 0 4.0 4.0V1972.0z" fill="#7aa7f7"/>
+<text x="192.0" y="1945.6" font-size="13" font-weight="600" fill="#e8eaed" text-anchor="middle" xml:space="preserve">8</text>
+<path d="M247.2 1972.0V1922.5q0 -4.0 4.0 -4.0h22.0q4.0 0 4.0 4.0V1972.0z" fill="#7aa7f7"/>
+<text x="262.2" y="1912.5" font-size="13" font-weight="600" fill="#e8eaed" text-anchor="middle" xml:space="preserve">21</text>
+<path d="M317.4 1972.0V1858.7q0 -4.0 4.0 -4.0h22.0q4.0 0 4.0 4.0V1972.0z" fill="#7aa7f7"/>
+<text x="332.4" y="1848.7" font-size="13" font-weight="600" fill="#e8eaed" text-anchor="middle" xml:space="preserve">46</text>
+<path d="M387.6 1972.0V1792.4q0 -4.0 4.0 -4.0h22.0q4.0 0 4.0 4.0V1972.0z" fill="#7aa7f7"/>
+<text x="402.6" y="1782.4" font-size="13" font-weight="600" fill="#e8eaed" text-anchor="middle" xml:space="preserve">72</text>
+<path d="M457.7 1972.0V1828.1q0 -4.0 4.0 -4.0h22.0q4.0 0 4.0 4.0V1972.0z" fill="#7aa7f7"/>
+<text x="472.7" y="1818.1" font-size="13" font-weight="600" fill="#e8eaed" text-anchor="middle" xml:space="preserve">58</text>
+<path d="M527.9 1972.0V1914.8q0 -4.0 4.0 -4.0h22.0q4.0 0 4.0 4.0V1972.0z" fill="#7aa7f7"/>
+<text x="542.9" y="1904.8" font-size="13" font-weight="600" fill="#e8eaed" text-anchor="middle" xml:space="preserve">24</text>
+<path d="M157.0 1972.5H578.0" stroke="#bac1cb"/>
+<text x="192.0" y="1990.0" font-size="12.5" font-weight="400" fill="#bac1cb" text-anchor="middle" xml:space="preserve">4</text>
+<text x="262.2" y="1990.0" font-size="12.5" font-weight="400" fill="#bac1cb" text-anchor="middle" xml:space="preserve">5</text>
+<text x="332.4" y="1990.0" font-size="12.5" font-weight="400" fill="#bac1cb" text-anchor="middle" xml:space="preserve">6</text>
+<text x="402.6" y="1990.0" font-size="12.5" font-weight="400" fill="#bac1cb" text-anchor="middle" xml:space="preserve">7</text>
+<text x="472.7" y="1990.0" font-size="12.5" font-weight="400" fill="#bac1cb" text-anchor="middle" xml:space="preserve">8</text>
+<text x="542.9" y="1990.0" font-size="12.5" font-weight="400" fill="#bac1cb" text-anchor="middle" xml:space="preserve">9</text>
+<text x="367.5" y="2011.0" font-size="13" font-weight="600" fill="#bac1cb" text-anchor="middle" xml:space="preserve">pH</text>
+<text x="118.0" y="2052.0" font-size="14.5" font-weight="400" fill="#bac1cb" text-anchor="start" xml:space="preserve">The enzyme works fastest near pH 7</text>
+<rect x="116.5" y="2092.5" width="479.0" height="299.0" rx="12" fill="#131618" stroke="#39414d"/>
+<path d="M134.0 2113.5h22" stroke="#7aa7f7" stroke-width="2.5" stroke-linecap="round"/>
+<circle cx="145.0" cy="2113.5" r="4.5" fill="#7aa7f7" stroke="#131618" stroke-width="1.5" paint-order="stroke"/>
+<text x="163.0" y="2118.0" font-size="13" font-weight="400" fill="#e8eaed" text-anchor="start" xml:space="preserve">Full light</text>
+<path d="M230.3 2113.5h22" stroke="#6ee0b0" stroke-width="2.5" stroke-linecap="round"/>
+<rect x="237.1" y="2109.4" width="8.3" height="8.3" rx="1" fill="#6ee0b0" stroke="#131618" stroke-width="1.5" paint-order="stroke"/>
+<text x="259.3" y="2118.0" font-size="13" font-weight="400" fill="#e8eaed" text-anchor="start" xml:space="preserve">Shade</text>
+<path d="M312.6 2113.5h22" stroke="#e8eaed" stroke-width="2.5" stroke-linecap="round"/>
+<path d="M323.6 2107.9l5.4 9.5h-10.8z" fill="#e8eaed" stroke="#131618" stroke-width="1.5" paint-order="stroke"/>
+<text x="341.6" y="2118.0" font-size="13" font-weight="400" fill="#e8eaed" text-anchor="start" xml:space="preserve">Dark</text>
+<path d="M157.0 2340.5H578.0" stroke="#bac1cb" stroke-width="1"/>
+<text x="149.0" y="2344.5" font-size="12" font-weight="400" fill="#bac1cb" text-anchor="end" xml:space="preserve">0</text>
+<path d="M157.0 2299.5H578.0" stroke="#2a3038" stroke-width="1"/>
+<text x="149.0" y="2303.5" font-size="12" font-weight="400" fill="#bac1cb" text-anchor="end" xml:space="preserve">5</text>
+<path d="M157.0 2258.5H578.0" stroke="#2a3038" stroke-width="1"/>
+<text x="149.0" y="2262.5" font-size="12" font-weight="400" fill="#bac1cb" text-anchor="end" xml:space="preserve">10</text>
+<path d="M157.0 2218.5H578.0" stroke="#2a3038" stroke-width="1"/>
+<text x="149.0" y="2222.5" font-size="12" font-weight="400" fill="#bac1cb" text-anchor="end" xml:space="preserve">15</text>
+<path d="M157.0 2177.5H578.0" stroke="#2a3038" stroke-width="1"/>
+<text x="149.0" y="2181.5" font-size="12" font-weight="400" fill="#bac1cb" text-anchor="end" xml:space="preserve">20</text>
+<path d="M157.0 2136.5H578.0" stroke="#2a3038" stroke-width="1"/>
+<text x="149.0" y="2140.5" font-size="12" font-weight="400" fill="#bac1cb" text-anchor="end" xml:space="preserve">25</text>
+<polyline points="192.0,2323.7 262.2,2303.3 332.4,2273.1 402.6,2238.8 472.7,2201.3 542.9,2164.6" fill="none" stroke="#7aa7f7" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="192.0" cy="2323.7" r="4.5" fill="#7aa7f7" stroke="#131618" stroke-width="1.5" paint-order="stroke"/>
+<circle cx="262.2" cy="2303.3" r="4.5" fill="#7aa7f7" stroke="#131618" stroke-width="1.5" paint-order="stroke"/>
+<circle cx="332.4" cy="2273.1" r="4.5" fill="#7aa7f7" stroke="#131618" stroke-width="1.5" paint-order="stroke"/>
+<circle cx="402.6" cy="2238.8" r="4.5" fill="#7aa7f7" stroke="#131618" stroke-width="1.5" paint-order="stroke"/>
+<circle cx="472.7" cy="2201.3" r="4.5" fill="#7aa7f7" stroke="#131618" stroke-width="1.5" paint-order="stroke"/>
+<circle cx="542.9" cy="2164.6" r="4.5" fill="#7aa7f7" stroke="#131618" stroke-width="1.5" paint-order="stroke"/>
+<polyline points="192.0,2323.7 262.2,2309.0 332.4,2291.0" fill="none" stroke="#6ee0b0" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>
+<polyline points="472.7,2251.9 542.9,2233.9" fill="none" stroke="#6ee0b0" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>
+<rect x="187.9" y="2319.5" width="8.3" height="8.3" rx="1" fill="#6ee0b0" stroke="#131618" stroke-width="1.5" paint-order="stroke"/>
+<rect x="258.1" y="2304.9" width="8.3" height="8.3" rx="1" fill="#6ee0b0" stroke="#131618" stroke-width="1.5" paint-order="stroke"/>
+<rect x="328.3" y="2286.9" width="8.3" height="8.3" rx="1" fill="#6ee0b0" stroke="#131618" stroke-width="1.5" paint-order="stroke"/>
+<rect x="468.6" y="2247.7" width="8.3" height="8.3" rx="1" fill="#6ee0b0" stroke="#131618" stroke-width="1.5" paint-order="stroke"/>
+<rect x="538.8" y="2229.8" width="8.3" height="8.3" rx="1" fill="#6ee0b0" stroke="#131618" stroke-width="1.5" paint-order="stroke"/>
+<polyline points="192.0,2323.7 262.2,2314.7 332.4,2307.4 402.6,2304.1 472.7,2303.3 542.9,2303.3" fill="none" stroke="#e8eaed" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M192.0 2318.1l5.4 9.5h-10.8z" fill="#e8eaed" stroke="#131618" stroke-width="1.5" paint-order="stroke"/>
+<path d="M262.2 2309.1l5.4 9.5h-10.8z" fill="#e8eaed" stroke="#131618" stroke-width="1.5" paint-order="stroke"/>
+<path d="M332.4 2301.7l5.4 9.5h-10.8z" fill="#e8eaed" stroke="#131618" stroke-width="1.5" paint-order="stroke"/>
+<path d="M402.6 2298.5l5.4 9.5h-10.8z" fill="#e8eaed" stroke="#131618" stroke-width="1.5" paint-order="stroke"/>
+<path d="M472.7 2297.7l5.4 9.5h-10.8z" fill="#e8eaed" stroke="#131618" stroke-width="1.5" paint-order="stroke"/>
+<path d="M542.9 2297.7l5.4 9.5h-10.8z" fill="#e8eaed" stroke="#131618" stroke-width="1.5" paint-order="stroke"/>
+<text x="192.0" y="2358.0" font-size="12.5" font-weight="400" fill="#bac1cb" text-anchor="middle" xml:space="preserve">0</text>
+<text x="262.2" y="2358.0" font-size="12.5" font-weight="400" fill="#bac1cb" text-anchor="middle" xml:space="preserve">3</text>
+<text x="332.4" y="2358.0" font-size="12.5" font-weight="400" fill="#bac1cb" text-anchor="middle" xml:space="preserve">6</text>
+<text x="402.6" y="2358.0" font-size="12.5" font-weight="400" fill="#bac1cb" text-anchor="middle" xml:space="preserve">9</text>
+<text x="472.7" y="2358.0" font-size="12.5" font-weight="400" fill="#bac1cb" text-anchor="middle" xml:space="preserve">12</text>
+<text x="542.9" y="2358.0" font-size="12.5" font-weight="400" fill="#bac1cb" text-anchor="middle" xml:space="preserve">15</text>
+<text x="367.5" y="2379.0" font-size="13" font-weight="600" fill="#bac1cb" text-anchor="middle" xml:space="preserve">Day</text>
+<text x="118.0" y="2420.0" font-size="14.5" font-weight="400" fill="#bac1cb" text-anchor="start" xml:space="preserve">Seedling height in cm. Day 9 in the shade was not measured</text>
+<rect x="116.5" y="2460.5" width="479.0" height="299.0" rx="12" fill="#131618" stroke="#39414d"/>
+<text x="134.0" y="2486.0" font-size="13" font-weight="600" fill="#bac1cb" text-anchor="start" xml:space="preserve">A month (£)</text>
+<path d="M356.0 2620.0L356.0 2517.1A102.9 102.9 0 1 1 352.9 2722.9z" fill="#7aa7f7" stroke="#131618" stroke-width="2.5" stroke-linejoin="round"/>
+<path d="M356.0 2620.0L352.9 2722.9A102.9 102.9 0 0 1 256.5 2646.4z" fill="#6ee0b0" stroke="#131618" stroke-width="2.5" stroke-linejoin="round"/>
+<path d="M356.0 2620.0L256.5 2646.4A102.9 102.9 0 0 1 256.5 2593.6z" fill="#e8eaed" stroke="#131618" stroke-width="2.5" stroke-linejoin="round"/>
+<path d="M356.0 2620.0L256.5 2593.6A102.9 102.9 0 0 1 267.4 2567.6z" fill="#fcc45a" stroke="#131618" stroke-width="2.5" stroke-linejoin="round"/>
+<path d="M356.0 2620.0L267.4 2567.6A102.9 102.9 0 0 1 307.7 2529.1z" fill="#f87171" stroke="#131618" stroke-width="2.5" stroke-linejoin="round"/>
+<path d="M356.0 2620.0L307.7 2529.1A102.9 102.9 0 0 1 356.0 2517.1z" fill="#bac1cb" fill-opacity=".5" stroke="#131618" stroke-width="2.5" stroke-linejoin="round"/>
+<path d="M461.9 2621.6L474.9 2621.8H484.9" fill="none" stroke="#bac1cb" stroke-width="1"/>
+<text x="490.9" y="2626.3" font-size="13.5" font-weight="600" fill="#e8eaed" text-anchor="start" xml:space="preserve">Rent</text>
+<text x="525.1" y="2626.3" font-size="13.5" font-weight="400" fill="#bac1cb" text-anchor="start" xml:space="preserve">50%</text>
+<path d="M330.4 2517.2L327.3 2504.6H317.3" fill="none" stroke="#bac1cb" stroke-width="1"/>
+<text x="231.7" y="2509.1" font-size="13.5" font-weight="600" fill="#e8eaed" text-anchor="start" xml:space="preserve">Other (3)</text>
+<text x="292.9" y="2509.1" font-size="13.5" font-weight="400" fill="#bac1cb" text-anchor="start" xml:space="preserve">8%</text>
+<path d="M282.8 2543.4L273.9 2534.0H263.9" fill="none" stroke="#bac1cb" stroke-width="1"/>
+<text x="172.1" y="2538.5" font-size="13.5" font-weight="600" fill="#e8eaed" text-anchor="start" xml:space="preserve">Going out</text>
+<text x="239.5" y="2538.5" font-size="13.5" font-weight="400" fill="#bac1cb" text-anchor="start" xml:space="preserve">9%</text>
+<path d="M258.3 2579.1L246.3 2574.1H236.3" fill="none" stroke="#bac1cb" stroke-width="1"/>
+<text x="160.3" y="2578.6" font-size="13.5" font-weight="600" fill="#e8eaed" text-anchor="start" xml:space="preserve">Clothes</text>
+<text x="211.9" y="2578.6" font-size="13.5" font-weight="400" fill="#bac1cb" text-anchor="start" xml:space="preserve">4%</text>
+<path d="M250.1 2620.0L237.1 2620.0H227.1" fill="none" stroke="#bac1cb" stroke-width="1"/>
+<text x="159.7" y="2624.5" font-size="13.5" font-weight="600" fill="#e8eaed" text-anchor="start" xml:space="preserve">Travel</text>
+<text x="202.7" y="2624.5" font-size="13.5" font-weight="400" fill="#bac1cb" text-anchor="start" xml:space="preserve">8%</text>
+<path d="M290.1 2703.0L282.1 2713.1H272.1" fill="none" stroke="#bac1cb" stroke-width="1"/>
+<text x="203.4" y="2717.6" font-size="13.5" font-weight="600" fill="#e8eaed" text-anchor="start" xml:space="preserve">Food</text>
+<text x="240.4" y="2717.6" font-size="13.5" font-weight="400" fill="#bac1cb" text-anchor="start" xml:space="preserve">20%</text>
+<text x="118.0" y="2788.0" font-size="14.5" font-weight="400" fill="#bac1cb" text-anchor="start" xml:space="preserve">Where a student’s money goes</text>
+<rect x="640.0" y="1746.0" width="292.0" height="238.0" rx="14" fill="#1e2328" stroke="#39414d"/>
+<text x="686.0" y="1776.0" font-size="14" font-weight="400" fill="#e8eaed" text-anchor="start" xml:space="preserve">Focus on section</text>
+<path d="M650 1792.5h272" stroke="#39414d"/>
+<rect x="646.0" y="1797.0" width="280.0" height="34.0" rx="9" fill="#1f3043" />
+<g transform="translate(656.0 1805.0) scale(0.7500)" fill="none" stroke="#e8eaed" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 4v15.5H20"/><path d="M8.8 16v-4M13 16V7.5M17.2 16v-6"/></g>
+<text x="686.0" y="1819.0" font-size="14" font-weight="400" fill="#e8eaed" text-anchor="start" xml:space="preserve">Edit chart…</text>
+<text x="916.0" y="1819.0" font-size="13" font-weight="400" fill="#bac1cb" text-anchor="end" xml:space="preserve">Enter</text>
+<g transform="translate(656.0 1839.0) scale(0.7500)" fill="none" stroke="#e8eaed" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M15.5 4.5l4 4L9 19H5v-4z"/><path d="m13.5 6.5 4 4"/></g>
+<text x="686.0" y="1853.0" font-size="14" font-weight="400" fill="#e8eaed" text-anchor="start" xml:space="preserve">Edit caption</text>
+<text x="916.0" y="1853.0" font-size="13" font-weight="400" fill="#bac1cb" text-anchor="end" xml:space="preserve">F2</text>
+<path d="M650 1869.5h272" stroke="#39414d"/>
+<g transform="translate(656.0 1882.0) scale(0.7500)" fill="none" stroke="#e8eaed" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/><rect x="9" y="4" width="6" height="5" rx="1"/><rect x="9" y="15" width="6" height="5" rx="1"/></g>
+<text x="686.0" y="1896.0" font-size="14" font-weight="400" fill="#e8eaed" text-anchor="start" xml:space="preserve">Equation…</text>
+<g transform="translate(656.0 1916.0) scale(0.7500)" fill="none" stroke="#e8eaed" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 4v15.5H20"/><path d="M7 16c2.5 0 3-9 6-9s3 5.5 6.5 5.5"/></g>
+<text x="686.0" y="1930.0" font-size="14" font-weight="400" fill="#e8eaed" text-anchor="start" xml:space="preserve">Graph…</text>
+<text x="686.0" y="1964.0" font-size="14" font-weight="400" fill="#e8eaed" text-anchor="start" xml:space="preserve">Chart…</text>
+<text x="640.0" y="2120.0" font-size="15" font-weight="600" fill="#e8eaed" text-anchor="start" xml:space="preserve">More than one column</text>
+<text x="640.0" y="2144.0" font-size="14" font-weight="400" fill="#bac1cb" text-anchor="start" xml:space="preserve">A legend in the order of the columns. Each line also has its own marker, and bars</text>
+<text x="640.0" y="2164.3" font-size="14" font-weight="400" fill="#bac1cb" text-anchor="start" xml:space="preserve">always stand in legend order, so colour is never the only sign.</text>
+<text x="640.0" y="2190.6" font-size="14" font-weight="400" fill="#bac1cb" text-anchor="start" xml:space="preserve">An empty cell breaks the line. The gap is never filled in.</text>
+<text x="640.0" y="2488.0" font-size="15" font-weight="600" fill="#e8eaed" text-anchor="start" xml:space="preserve">A pie with many rows</text>
+<text x="640.0" y="2512.0" font-size="14" font-weight="400" fill="#bac1cb" text-anchor="start" xml:space="preserve">Names and shares stand beside the slices, so a pie needs no legend.</text>
+<text x="640.0" y="2538.3" font-size="14" font-weight="400" fill="#bac1cb" text-anchor="start" xml:space="preserve">There are five note colours, so the five largest slices keep their own and the rest join as</text>
+<text x="640.0" y="2558.6" font-size="14" font-weight="400" fill="#bac1cb" text-anchor="start" xml:space="preserve">a grey “Other (3)”. The slices stay in the order of the table. With six rows, the sixth keeps</text>
+<text x="640.0" y="2578.9" font-size="14" font-weight="400" fill="#bac1cb" text-anchor="start" xml:space="preserve">its name in grey.</text>
+<text x="1300.0" y="1632.0" font-size="20" font-weight="600" fill="#e8eaed" text-anchor="start" xml:space="preserve">6  Default Light, High contrast dark and High contrast light</text>
+<rect x="1300.0" y="1650.0" width="1220.0" height="406.7" rx="0" fill="#f6f7f9" />
+<rect x="1316.0" y="1662.0" width="1188.0" height="382.7" rx="20" fill="#ffffff" stroke="#c9cfd8"/>
+<text x="1340.0" y="1692.0" font-size="14" font-weight="600" fill="#5a6470" text-anchor="start" xml:space="preserve">Default Light</text>
+<rect x="1340.5" y="1708.5" width="555.0" height="321.0" rx="12" fill="#f6f7f9" stroke="#c9cfd8"/>
+<path d="M1358.0 1729.5h22" stroke="#1f5fd1" stroke-width="2.5" stroke-linecap="round"/>
+<circle cx="1369.0" cy="1729.5" r="4.5" fill="#1f5fd1" stroke="#f6f7f9" stroke-width="1.5" paint-order="stroke"/>
+<text x="1387.0" y="1734.0" font-size="13" font-weight="400" fill="#1b1f24" text-anchor="start" xml:space="preserve">Bean</text>
+<path d="M1433.2 1729.5h22" stroke="#1a7a50" stroke-width="2.5" stroke-linecap="round"/>
+<rect x="1440.1" y="1725.4" width="8.3" height="8.3" rx="1" fill="#1a7a50" stroke="#f6f7f9" stroke-width="1.5" paint-order="stroke"/>
+<text x="1462.2" y="1734.0" font-size="13" font-weight="400" fill="#1b1f24" text-anchor="start" xml:space="preserve">Pea</text>
+<path d="M1500.9 1729.5h22" stroke="#3c4450" stroke-width="2.5" stroke-linecap="round"/>
+<path d="M1511.9 1723.9l5.4 9.5h-10.8z" fill="#3c4450" stroke="#f6f7f9" stroke-width="1.5" paint-order="stroke"/>
+<text x="1529.9" y="1734.0" font-size="13" font-weight="400" fill="#1b1f24" text-anchor="start" xml:space="preserve">Cress</text>
+<path d="M1578.2 1729.5h22" stroke="#865c00" stroke-width="2.5" stroke-linecap="round"/>
+<path d="M1589.2 1723.4l6.1 6.1l-6.1 6.1l-6.1 -6.1z" fill="#865c00" stroke="#f6f7f9" stroke-width="1.5" paint-order="stroke"/>
+<text x="1607.2" y="1734.0" font-size="13" font-weight="400" fill="#1b1f24" text-anchor="start" xml:space="preserve">Maize</text>
+<path d="M1659.2 1729.5h22" stroke="#c62828" stroke-width="2.5" stroke-linecap="round"/>
+<circle cx="1670.2" cy="1729.5" r="3.8" fill="#f6f7f9" stroke="#c62828" stroke-width="2.4"/>
+<text x="1688.2" y="1734.0" font-size="13" font-weight="400" fill="#1b1f24" text-anchor="start" xml:space="preserve">Moss</text>
+<path d="M1381.0 1978.5H1878.0" stroke="#5a6470" stroke-width="1"/>
+<text x="1373.0" y="1982.5" font-size="12" font-weight="400" fill="#5a6470" text-anchor="end" xml:space="preserve">0</text>
+<path d="M1381.0 1903.5H1878.0" stroke="#e3e7ec" stroke-width="1"/>
+<text x="1373.0" y="1907.5" font-size="12" font-weight="400" fill="#5a6470" text-anchor="end" xml:space="preserve">10</text>
+<path d="M1381.0 1827.5H1878.0" stroke="#e3e7ec" stroke-width="1"/>
+<text x="1373.0" y="1831.5" font-size="12" font-weight="400" fill="#5a6470" text-anchor="end" xml:space="preserve">20</text>
+<path d="M1381.0 1752.5H1878.0" stroke="#e3e7ec" stroke-width="1"/>
+<text x="1373.0" y="1756.5" font-size="12" font-weight="400" fill="#5a6470" text-anchor="end" xml:space="preserve">30</text>
+<polyline points="1430.7,1955.4 1530.1,1925.3 1629.5,1895.1 1728.9,1857.5 1828.3,1812.3" fill="none" stroke="#1f5fd1" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="1430.7" cy="1955.4" r="4.5" fill="#1f5fd1" stroke="#f6f7f9" stroke-width="1.5" paint-order="stroke"/>
+<circle cx="1530.1" cy="1925.3" r="4.5" fill="#1f5fd1" stroke="#f6f7f9" stroke-width="1.5" paint-order="stroke"/>
+<circle cx="1629.5" cy="1895.1" r="4.5" fill="#1f5fd1" stroke="#f6f7f9" stroke-width="1.5" paint-order="stroke"/>
+<circle cx="1728.9" cy="1857.5" r="4.5" fill="#1f5fd1" stroke="#f6f7f9" stroke-width="1.5" paint-order="stroke"/>
+<circle cx="1828.3" cy="1812.3" r="4.5" fill="#1f5fd1" stroke="#f6f7f9" stroke-width="1.5" paint-order="stroke"/>
+<polyline points="1430.7,1947.9 1530.1,1917.7 1629.5,1872.5 1728.9,1834.9 1828.3,1782.1" fill="none" stroke="#1a7a50" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>
+<rect x="1426.5" y="1943.7" width="8.3" height="8.3" rx="1" fill="#1a7a50" stroke="#f6f7f9" stroke-width="1.5" paint-order="stroke"/>
+<rect x="1525.9" y="1913.6" width="8.3" height="8.3" rx="1" fill="#1a7a50" stroke="#f6f7f9" stroke-width="1.5" paint-order="stroke"/>
+<rect x="1625.3" y="1868.4" width="8.3" height="8.3" rx="1" fill="#1a7a50" stroke="#f6f7f9" stroke-width="1.5" paint-order="stroke"/>
+<rect x="1724.7" y="1830.7" width="8.3" height="8.3" rx="1" fill="#1a7a50" stroke="#f6f7f9" stroke-width="1.5" paint-order="stroke"/>
+<rect x="1824.2" y="1778.0" width="8.3" height="8.3" rx="1" fill="#1a7a50" stroke="#f6f7f9" stroke-width="1.5" paint-order="stroke"/>
+<polyline points="1430.7,1962.9 1530.1,1947.9 1629.5,1932.8 1728.9,1914.0 1828.3,1895.1" fill="none" stroke="#3c4450" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M1430.7 1957.3l5.4 9.5h-10.8z" fill="#3c4450" stroke="#f6f7f9" stroke-width="1.5" paint-order="stroke"/>
+<path d="M1530.1 1942.2l5.4 9.5h-10.8z" fill="#3c4450" stroke="#f6f7f9" stroke-width="1.5" paint-order="stroke"/>
+<path d="M1629.5 1927.2l5.4 9.5h-10.8z" fill="#3c4450" stroke="#f6f7f9" stroke-width="1.5" paint-order="stroke"/>
+<path d="M1728.9 1908.3l5.4 9.5h-10.8z" fill="#3c4450" stroke="#f6f7f9" stroke-width="1.5" paint-order="stroke"/>
+<path d="M1828.3 1889.5l5.4 9.5h-10.8z" fill="#3c4450" stroke="#f6f7f9" stroke-width="1.5" paint-order="stroke"/>
+<polyline points="1430.7,1951.6 1530.1,1921.5 1629.5,1880.1 1728.9,1819.8 1828.3,1759.5" fill="none" stroke="#865c00" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M1430.7 1945.6l6.1 6.1l-6.1 6.1l-6.1 -6.1z" fill="#865c00" stroke="#f6f7f9" stroke-width="1.5" paint-order="stroke"/>
+<path d="M1530.1 1915.4l6.1 6.1l-6.1 6.1l-6.1 -6.1z" fill="#865c00" stroke="#f6f7f9" stroke-width="1.5" paint-order="stroke"/>
+<path d="M1629.5 1874.0l6.1 6.1l-6.1 6.1l-6.1 -6.1z" fill="#865c00" stroke="#f6f7f9" stroke-width="1.5" paint-order="stroke"/>
+<path d="M1728.9 1813.7l6.1 6.1l-6.1 6.1l-6.1 -6.1z" fill="#865c00" stroke="#f6f7f9" stroke-width="1.5" paint-order="stroke"/>
+<path d="M1828.3 1753.5l6.1 6.1l-6.1 6.1l-6.1 -6.1z" fill="#865c00" stroke="#f6f7f9" stroke-width="1.5" paint-order="stroke"/>
+<polyline points="1430.7,1970.5 1530.1,1962.9 1629.5,1959.2 1728.9,1955.4 1828.3,1955.4" fill="none" stroke="#c62828" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="1430.7" cy="1970.5" r="3.8" fill="#f6f7f9" stroke="#c62828" stroke-width="2.4"/>
+<circle cx="1530.1" cy="1962.9" r="3.8" fill="#f6f7f9" stroke="#c62828" stroke-width="2.4"/>
+<circle cx="1629.5" cy="1959.2" r="3.8" fill="#f6f7f9" stroke="#c62828" stroke-width="2.4"/>
+<circle cx="1728.9" cy="1955.4" r="3.8" fill="#f6f7f9" stroke="#c62828" stroke-width="2.4"/>
+<circle cx="1828.3" cy="1955.4" r="3.8" fill="#f6f7f9" stroke="#c62828" stroke-width="2.4"/>
+<text x="1430.7" y="1996.0" font-size="12.5" font-weight="400" fill="#5a6470" text-anchor="middle" xml:space="preserve">1</text>
+<text x="1530.1" y="1996.0" font-size="12.5" font-weight="400" fill="#5a6470" text-anchor="middle" xml:space="preserve">2</text>
+<text x="1629.5" y="1996.0" font-size="12.5" font-weight="400" fill="#5a6470" text-anchor="middle" xml:space="preserve">3</text>
+<text x="1728.9" y="1996.0" font-size="12.5" font-weight="400" fill="#5a6470" text-anchor="middle" xml:space="preserve">4</text>
+<text x="1828.3" y="1996.0" font-size="12.5" font-weight="400" fill="#5a6470" text-anchor="middle" xml:space="preserve">5</text>
+<text x="1629.5" y="2017.0" font-size="13" font-weight="600" fill="#5a6470" text-anchor="middle" xml:space="preserve">Week</text>
+<rect x="1924.5" y="1708.5" width="555.0" height="321.0" rx="12" fill="#f6f7f9" stroke="#c9cfd8"/>
+<text x="1942.0" y="1734.0" font-size="13" font-weight="600" fill="#5a6470" text-anchor="start" xml:space="preserve">A month (£)</text>
+<path d="M2202.0 1879.0L2202.0 1762.0A117.0 117.0 0 1 1 2198.4 1995.9z" fill="#1f5fd1" stroke="#f6f7f9" stroke-width="2.5" stroke-linejoin="round"/>
+<path d="M2202.0 1879.0L2198.4 1995.9A117.0 117.0 0 0 1 2088.9 1909.0z" fill="#1a7a50" stroke="#f6f7f9" stroke-width="2.5" stroke-linejoin="round"/>
+<path d="M2202.0 1879.0L2088.9 1909.0A117.0 117.0 0 0 1 2088.9 1849.0z" fill="#3c4450" stroke="#f6f7f9" stroke-width="2.5" stroke-linejoin="round"/>
+<path d="M2202.0 1879.0L2088.9 1849.0A117.0 117.0 0 0 1 2101.3 1819.5z" fill="#865c00" stroke="#f6f7f9" stroke-width="2.5" stroke-linejoin="round"/>
+<path d="M2202.0 1879.0L2101.3 1819.5A117.0 117.0 0 0 1 2147.1 1775.7z" fill="#c62828" stroke="#f6f7f9" stroke-width="2.5" stroke-linejoin="round"/>
+<path d="M2202.0 1879.0L2147.1 1775.7A117.0 117.0 0 0 1 2202.0 1762.0z" fill="#5a6470" fill-opacity=".5" stroke="#f6f7f9" stroke-width="2.5" stroke-linejoin="round"/>
+<path d="M2322.0 1880.8L2335.0 1881.0H2345.0" fill="none" stroke="#5a6470" stroke-width="1"/>
+<text x="2351.0" y="1885.5" font-size="13.5" font-weight="600" fill="#1b1f24" text-anchor="start" xml:space="preserve">Rent</text>
+<text x="2385.2" y="1885.5" font-size="13.5" font-weight="400" fill="#5a6470" text-anchor="start" xml:space="preserve">50%</text>
+<path d="M2173.0 1762.6L2169.9 1749.9H2159.9" fill="none" stroke="#5a6470" stroke-width="1"/>
+<text x="2074.3" y="1754.4" font-size="13.5" font-weight="600" fill="#1b1f24" text-anchor="start" xml:space="preserve">Other (3)</text>
+<text x="2135.5" y="1754.4" font-size="13.5" font-weight="400" fill="#5a6470" text-anchor="start" xml:space="preserve">8%</text>
+<path d="M2119.1 1792.2L2110.1 1782.8H2100.1" fill="none" stroke="#5a6470" stroke-width="1"/>
+<text x="2008.3" y="1787.3" font-size="13.5" font-weight="600" fill="#1b1f24" text-anchor="start" xml:space="preserve">Going out</text>
+<text x="2075.8" y="1787.3" font-size="13.5" font-weight="400" fill="#5a6470" text-anchor="start" xml:space="preserve">9%</text>
+<path d="M2091.3 1832.7L2079.3 1827.6H2069.3" fill="none" stroke="#5a6470" stroke-width="1"/>
+<text x="1993.3" y="1832.1" font-size="13.5" font-weight="600" fill="#1b1f24" text-anchor="start" xml:space="preserve">Clothes</text>
+<text x="2045.0" y="1832.1" font-size="13.5" font-weight="400" fill="#5a6470" text-anchor="start" xml:space="preserve">4%</text>
+<path d="M2082.0 1879.0L2069.0 1879.0H2059.0" fill="none" stroke="#5a6470" stroke-width="1"/>
+<text x="1991.7" y="1883.5" font-size="13.5" font-weight="600" fill="#1b1f24" text-anchor="start" xml:space="preserve">Travel</text>
+<text x="2034.6" y="1883.5" font-size="13.5" font-weight="400" fill="#5a6470" text-anchor="start" xml:space="preserve">8%</text>
+<path d="M2127.4 1973.0L2119.3 1983.2H2109.3" fill="none" stroke="#5a6470" stroke-width="1"/>
+<text x="2040.6" y="1987.7" font-size="13.5" font-weight="600" fill="#1b1f24" text-anchor="start" xml:space="preserve">Food</text>
+<text x="2077.7" y="1987.7" font-size="13.5" font-weight="400" fill="#5a6470" text-anchor="start" xml:space="preserve">20%</text>
+<rect x="1300.0" y="2056.7" width="1220.0" height="406.7" rx="0" fill="#000000" />
+<rect x="1316.0" y="2068.7" width="1188.0" height="382.7" rx="20" fill="#0a0a0a" stroke="#c0c0c0"/>
+<text x="1340.0" y="2098.7" font-size="14" font-weight="600" fill="#e0e0e0" text-anchor="start" xml:space="preserve">High contrast, dark</text>
+<rect x="1340.5" y="2115.2" width="555.0" height="321.0" rx="12" fill="#000000" stroke="#c0c0c0"/>
+<rect x="1358.0" y="2130.7" width="11.0" height="11.0" rx="3" fill="#6cb6ff" />
+<text x="1376.0" y="2140.7" font-size="13" font-weight="400" fill="#ffffff" text-anchor="start" xml:space="preserve">Group 1</text>
+<rect x="1440.8" y="2130.7" width="11.0" height="11.0" rx="3" fill="#4dff88" />
+<text x="1458.8" y="2140.7" font-size="13" font-weight="400" fill="#ffffff" text-anchor="start" xml:space="preserve">Group 2</text>
+<rect x="1523.6" y="2130.7" width="11.0" height="11.0" rx="3" fill="#ffffff" />
+<text x="1541.6" y="2140.7" font-size="13" font-weight="400" fill="#ffffff" text-anchor="start" xml:space="preserve">Group 3</text>
+<path d="M1381.0 2385.5H1878.0" stroke="#e0e0e0" stroke-width="1"/>
+<text x="1373.0" y="2389.5" font-size="12" font-weight="400" fill="#e0e0e0" text-anchor="end" xml:space="preserve">0</text>
+<path d="M1381.0 2309.5H1878.0" stroke="#1f1f1f" stroke-width="1"/>
+<text x="1373.0" y="2313.5" font-size="12" font-weight="400" fill="#e0e0e0" text-anchor="end" xml:space="preserve">10</text>
+<path d="M1381.0 2234.5H1878.0" stroke="#1f1f1f" stroke-width="1"/>
+<text x="1373.0" y="2238.5" font-size="12" font-weight="400" fill="#e0e0e0" text-anchor="end" xml:space="preserve">20</text>
+<path d="M1381.0 2159.5H1878.0" stroke="#1f1f1f" stroke-width="1"/>
+<text x="1373.0" y="2163.5" font-size="12" font-weight="400" fill="#e0e0e0" text-anchor="end" xml:space="preserve">30</text>
+<path d="M1405.1 2384.7V2283.2q0 -4.0 4.0 -4.0h16.0q4.0 0 4.0 4.0V2384.7z" fill="#6cb6ff"/>
+<path d="M1431.1 2384.7V2253.1q0 -4.0 4.0 -4.0h16.0q4.0 0 4.0 4.0V2384.7z" fill="#4dff88"/>
+<path d="M1457.1 2384.7V2305.8q0 -4.0 4.0 -4.0h16.0q4.0 0 4.0 4.0V2384.7z" fill="#ffffff"/>
+<path d="M1529.3 2384.7V2260.6q0 -4.0 4.0 -4.0h16.0q4.0 0 4.0 4.0V2384.7z" fill="#6cb6ff"/>
+<path d="M1555.3 2384.7V2230.5q0 -4.0 4.0 -4.0h16.0q4.0 0 4.0 4.0V2384.7z" fill="#4dff88"/>
+<path d="M1581.3 2384.7V2298.3q0 -4.0 4.0 -4.0h16.0q4.0 0 4.0 4.0V2384.7z" fill="#ffffff"/>
+<path d="M1653.6 2384.7V2245.5q0 -4.0 4.0 -4.0h16.0q4.0 0 4.0 4.0V2384.7z" fill="#6cb6ff"/>
+<path d="M1679.6 2384.7V2192.8q0 -4.0 4.0 -4.0h16.0q4.0 0 4.0 4.0V2384.7z" fill="#4dff88"/>
+<path d="M1705.6 2384.7V2268.1q0 -4.0 4.0 -4.0h16.0q4.0 0 4.0 4.0V2384.7z" fill="#ffffff"/>
+<path d="M1777.9 2384.7V2207.9q0 -4.0 4.0 -4.0h16.0q4.0 0 4.0 4.0V2384.7z" fill="#6cb6ff"/>
+<path d="M1803.9 2384.7V2177.7q0 -4.0 4.0 -4.0h16.0q4.0 0 4.0 4.0V2384.7z" fill="#4dff88"/>
+<path d="M1829.9 2384.7V2275.7q0 -4.0 4.0 -4.0h16.0q4.0 0 4.0 4.0V2384.7z" fill="#ffffff"/>
+<path d="M1381.0 2385.5H1878.0" stroke="#e0e0e0"/>
+<text x="1443.1" y="2402.7" font-size="12.5" font-weight="400" fill="#e0e0e0" text-anchor="middle" xml:space="preserve">1</text>
+<text x="1567.3" y="2402.7" font-size="12.5" font-weight="400" fill="#e0e0e0" text-anchor="middle" xml:space="preserve">2</text>
+<text x="1691.6" y="2402.7" font-size="12.5" font-weight="400" fill="#e0e0e0" text-anchor="middle" xml:space="preserve">3</text>
+<text x="1815.9" y="2402.7" font-size="12.5" font-weight="400" fill="#e0e0e0" text-anchor="middle" xml:space="preserve">4</text>
+<text x="1629.5" y="2423.7" font-size="13" font-weight="600" fill="#e0e0e0" text-anchor="middle" xml:space="preserve">Trial</text>
+<rect x="1924.5" y="2115.2" width="555.0" height="321.0" rx="12" fill="#000000" stroke="#c0c0c0"/>
+<text x="1942.0" y="2140.7" font-size="13" font-weight="600" fill="#e0e0e0" text-anchor="start" xml:space="preserve">Mean temperature (°C)</text>
+<path d="M1973.1 2385.5H2462.0" stroke="#1f1f1f" stroke-width="1"/>
+<text x="1965.1" y="2389.5" font-size="12" font-weight="400" fill="#e0e0e0" text-anchor="end" xml:space="preserve">−10</text>
+<path d="M1973.1 2309.5H2462.0" stroke="#e0e0e0" stroke-width="1"/>
+<text x="1965.1" y="2313.5" font-size="12" font-weight="400" fill="#e0e0e0" text-anchor="end" xml:space="preserve">0</text>
+<path d="M1973.1 2234.5H2462.0" stroke="#1f1f1f" stroke-width="1"/>
+<text x="1965.1" y="2238.5" font-size="12" font-weight="400" fill="#e0e0e0" text-anchor="end" xml:space="preserve">10</text>
+<path d="M1973.1 2159.5H2462.0" stroke="#1f1f1f" stroke-width="1"/>
+<text x="1965.1" y="2163.5" font-size="12" font-weight="400" fill="#e0e0e0" text-anchor="end" xml:space="preserve">20</text>
+<path d="M1998.9 2309.3V2350.5q0 4.0 4.0 4.0h22.0q4.0 0 4.0 -4.0V2309.3z" fill="#6cb6ff"/>
+<text x="2013.9" y="2369.5" font-size="13" font-weight="600" fill="#ffffff" text-anchor="middle" xml:space="preserve">−6</text>
+<path d="M2080.3 2309.3V2320.4q0 4.0 4.0 4.0h22.0q4.0 0 4.0 -4.0V2309.3z" fill="#6cb6ff"/>
+<text x="2095.3" y="2339.4" font-size="13" font-weight="600" fill="#ffffff" text-anchor="middle" xml:space="preserve">−2</text>
+<path d="M2161.8 2309.3V2245.5q0 -4.0 4.0 -4.0h22.0q4.0 0 4.0 4.0V2309.3z" fill="#6cb6ff"/>
+<text x="2176.8" y="2235.5" font-size="13" font-weight="600" fill="#ffffff" text-anchor="middle" xml:space="preserve">9</text>
+<path d="M2243.3 2309.3V2185.3q0 -4.0 4.0 -4.0h22.0q4.0 0 4.0 4.0V2309.3z" fill="#6cb6ff"/>
+<text x="2258.3" y="2175.3" font-size="13" font-weight="600" fill="#ffffff" text-anchor="middle" xml:space="preserve">17</text>
+<path d="M2324.8 2309.3V2253.1q0 -4.0 4.0 -4.0h22.0q4.0 0 4.0 4.0V2309.3z" fill="#6cb6ff"/>
+<text x="2339.8" y="2243.1" font-size="13" font-weight="600" fill="#ffffff" text-anchor="middle" xml:space="preserve">8</text>
+<path d="M2406.3 2309.3V2327.9q0 4.0 4.0 4.0h22.0q4.0 0 4.0 -4.0V2309.3z" fill="#6cb6ff"/>
+<text x="2421.3" y="2346.9" font-size="13" font-weight="600" fill="#ffffff" text-anchor="middle" xml:space="preserve">−3</text>
+<path d="M1973.1 2309.5H2462.0" stroke="#e0e0e0"/>
+<text x="2013.9" y="2402.7" font-size="12.5" font-weight="400" fill="#e0e0e0" text-anchor="middle" xml:space="preserve">Jan</text>
+<text x="2095.3" y="2402.7" font-size="12.5" font-weight="400" fill="#e0e0e0" text-anchor="middle" xml:space="preserve">Mar</text>
+<text x="2176.8" y="2402.7" font-size="12.5" font-weight="400" fill="#e0e0e0" text-anchor="middle" xml:space="preserve">May</text>
+<text x="2258.3" y="2402.7" font-size="12.5" font-weight="400" fill="#e0e0e0" text-anchor="middle" xml:space="preserve">Jul</text>
+<text x="2339.8" y="2402.7" font-size="12.5" font-weight="400" fill="#e0e0e0" text-anchor="middle" xml:space="preserve">Sep</text>
+<text x="2421.3" y="2402.7" font-size="12.5" font-weight="400" fill="#e0e0e0" text-anchor="middle" xml:space="preserve">Nov</text>
+<text x="2217.6" y="2423.7" font-size="13" font-weight="600" fill="#e0e0e0" text-anchor="middle" xml:space="preserve">Month</text>
+<rect x="1300.0" y="2463.3" width="1220.0" height="406.7" rx="0" fill="#ffffff" />
+<rect x="1316.0" y="2475.3" width="1188.0" height="382.7" rx="20" fill="#ffffff" stroke="#1a1a1a"/>
+<text x="1340.0" y="2505.3" font-size="14" font-weight="600" fill="#262626" text-anchor="start" xml:space="preserve">High contrast, light</text>
+<rect x="1340.5" y="2521.8" width="555.0" height="321.0" rx="12" fill="#ffffff" stroke="#1a1a1a"/>
+<rect x="1358.0" y="2537.3" width="11.0" height="11.0" rx="3" fill="#0037a8" />
+<text x="1376.0" y="2547.3" font-size="13" font-weight="400" fill="#000000" text-anchor="start" xml:space="preserve">Before</text>
+<rect x="1431.2" y="2537.3" width="11.0" height="11.0" rx="3" fill="#006b2e" />
+<text x="1449.2" y="2547.3" font-size="13" font-weight="400" fill="#000000" text-anchor="start" xml:space="preserve">After</text>
+<path d="M1381.0 2791.5H1878.0" stroke="#262626" stroke-width="1"/>
+<text x="1373.0" y="2795.5" font-size="12" font-weight="400" fill="#262626" text-anchor="end" xml:space="preserve">0</text>
+<path d="M1381.0 2735.5H1878.0" stroke="#e0e0e0" stroke-width="1"/>
+<text x="1373.0" y="2739.5" font-size="12" font-weight="400" fill="#262626" text-anchor="end" xml:space="preserve">20</text>
+<path d="M1381.0 2678.5H1878.0" stroke="#e0e0e0" stroke-width="1"/>
+<text x="1373.0" y="2682.5" font-size="12" font-weight="400" fill="#262626" text-anchor="end" xml:space="preserve">40</text>
+<path d="M1381.0 2622.5H1878.0" stroke="#e0e0e0" stroke-width="1"/>
+<text x="1373.0" y="2626.5" font-size="12" font-weight="400" fill="#262626" text-anchor="end" xml:space="preserve">60</text>
+<path d="M1381.0 2565.5H1878.0" stroke="#e0e0e0" stroke-width="1"/>
+<text x="1373.0" y="2569.5" font-size="12" font-weight="400" fill="#262626" text-anchor="end" xml:space="preserve">80</text>
+<path d="M1418.1 2791.3V2631.5q0 -4.0 4.0 -4.0h16.0q4.0 0 4.0 4.0V2791.3z" fill="#0037a8"/>
+<path d="M1444.1 2791.3V2594.8q0 -4.0 4.0 -4.0h16.0q4.0 0 4.0 4.0V2791.3z" fill="#006b2e"/>
+<path d="M1542.3 2791.3V2614.5q0 -4.0 4.0 -4.0h16.0q4.0 0 4.0 4.0V2791.3z" fill="#0037a8"/>
+<path d="M1568.3 2791.3V2600.4q0 -4.0 4.0 -4.0h16.0q4.0 0 4.0 4.0V2791.3z" fill="#006b2e"/>
+<path d="M1666.6 2791.3V2656.9q0 -4.0 4.0 -4.0h16.0q4.0 0 4.0 4.0V2791.3z" fill="#0037a8"/>
+<path d="M1692.6 2791.3V2608.9q0 -4.0 4.0 -4.0h16.0q4.0 0 4.0 4.0V2791.3z" fill="#006b2e"/>
+<path d="M1790.9 2791.3V2591.9q0 -4.0 4.0 -4.0h16.0q4.0 0 4.0 4.0V2791.3z" fill="#0037a8"/>
+<path d="M1816.9 2791.3V2575.0q0 -4.0 4.0 -4.0h16.0q4.0 0 4.0 4.0V2791.3z" fill="#006b2e"/>
+<path d="M1381.0 2791.5H1878.0" stroke="#262626"/>
+<text x="1443.1" y="2809.3" font-size="12.5" font-weight="400" fill="#262626" text-anchor="middle" xml:space="preserve">9A</text>
+<text x="1567.3" y="2809.3" font-size="12.5" font-weight="400" fill="#262626" text-anchor="middle" xml:space="preserve">9B</text>
+<text x="1691.6" y="2809.3" font-size="12.5" font-weight="400" fill="#262626" text-anchor="middle" xml:space="preserve">9C</text>
+<text x="1815.9" y="2809.3" font-size="12.5" font-weight="400" fill="#262626" text-anchor="middle" xml:space="preserve">9D</text>
+<text x="1629.5" y="2830.3" font-size="13" font-weight="600" fill="#262626" text-anchor="middle" xml:space="preserve">Class</text>
+<rect x="1924.5" y="2521.8" width="555.0" height="321.0" rx="12" fill="#ffffff" stroke="#1a1a1a"/>
+<path d="M1942.0 2542.8333333333335h22" stroke="#0037a8" stroke-width="2.5" stroke-linecap="round"/>
+<circle cx="1953.0" cy="2542.8" r="4.5" fill="#0037a8" stroke="#ffffff" stroke-width="1.5" paint-order="stroke"/>
+<text x="1971.0" y="2547.3" font-size="13" font-weight="400" fill="#000000" text-anchor="start" xml:space="preserve">Full light</text>
+<path d="M2038.3 2542.8333333333335h22" stroke="#006b2e" stroke-width="2.5" stroke-linecap="round"/>
+<rect x="2045.1" y="2538.7" width="8.3" height="8.3" rx="1" fill="#006b2e" stroke="#ffffff" stroke-width="1.5" paint-order="stroke"/>
+<text x="2067.3" y="2547.3" font-size="13" font-weight="400" fill="#000000" text-anchor="start" xml:space="preserve">Shade</text>
+<path d="M2120.6 2542.8333333333335h22" stroke="#1a1a1a" stroke-width="2.5" stroke-linecap="round"/>
+<path d="M2131.6 2537.2l5.4 9.5h-10.8z" fill="#1a1a1a" stroke="#ffffff" stroke-width="1.5" paint-order="stroke"/>
+<text x="2149.6" y="2547.3" font-size="13" font-weight="400" fill="#000000" text-anchor="start" xml:space="preserve">Dark</text>
+<path d="M1965.0 2791.5H2462.0" stroke="#262626" stroke-width="1"/>
+<text x="1957.0" y="2795.5" font-size="12" font-weight="400" fill="#262626" text-anchor="end" xml:space="preserve">0</text>
+<path d="M1965.0 2746.5H2462.0" stroke="#e0e0e0" stroke-width="1"/>
+<text x="1957.0" y="2750.5" font-size="12" font-weight="400" fill="#262626" text-anchor="end" xml:space="preserve">5</text>
+<path d="M1965.0 2701.5H2462.0" stroke="#e0e0e0" stroke-width="1"/>
+<text x="1957.0" y="2705.5" font-size="12" font-weight="400" fill="#262626" text-anchor="end" xml:space="preserve">10</text>
+<path d="M1965.0 2656.5H2462.0" stroke="#e0e0e0" stroke-width="1"/>
+<text x="1957.0" y="2660.5" font-size="12" font-weight="400" fill="#262626" text-anchor="end" xml:space="preserve">15</text>
+<path d="M1965.0 2611.5H2462.0" stroke="#e0e0e0" stroke-width="1"/>
+<text x="1957.0" y="2615.5" font-size="12" font-weight="400" fill="#262626" text-anchor="end" xml:space="preserve">20</text>
+<path d="M1965.0 2565.5H2462.0" stroke="#e0e0e0" stroke-width="1"/>
+<text x="1957.0" y="2569.5" font-size="12" font-weight="400" fill="#262626" text-anchor="end" xml:space="preserve">25</text>
+<polyline points="2006.4,2773.3 2089.2,2750.7 2172.1,2717.2 2254.9,2679.2 2337.7,2637.7 2420.6,2597.0" fill="none" stroke="#0037a8" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="2006.4" cy="2773.3" r="4.5" fill="#0037a8" stroke="#ffffff" stroke-width="1.5" paint-order="stroke"/>
+<circle cx="2089.2" cy="2750.7" r="4.5" fill="#0037a8" stroke="#ffffff" stroke-width="1.5" paint-order="stroke"/>
+<circle cx="2172.1" cy="2717.2" r="4.5" fill="#0037a8" stroke="#ffffff" stroke-width="1.5" paint-order="stroke"/>
+<circle cx="2254.9" cy="2679.2" r="4.5" fill="#0037a8" stroke="#ffffff" stroke-width="1.5" paint-order="stroke"/>
+<circle cx="2337.7" cy="2637.7" r="4.5" fill="#0037a8" stroke="#ffffff" stroke-width="1.5" paint-order="stroke"/>
+<circle cx="2420.6" cy="2597.0" r="4.5" fill="#0037a8" stroke="#ffffff" stroke-width="1.5" paint-order="stroke"/>
+<polyline points="2006.4,2773.3 2089.2,2757.0 2172.1,2737.1" fill="none" stroke="#006b2e" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>
+<polyline points="2337.7,2693.7 2420.6,2673.8" fill="none" stroke="#006b2e" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>
+<rect x="2002.2" y="2769.1" width="8.3" height="8.3" rx="1" fill="#006b2e" stroke="#ffffff" stroke-width="1.5" paint-order="stroke"/>
+<rect x="2085.1" y="2752.8" width="8.3" height="8.3" rx="1" fill="#006b2e" stroke="#ffffff" stroke-width="1.5" paint-order="stroke"/>
+<rect x="2167.9" y="2733.0" width="8.3" height="8.3" rx="1" fill="#006b2e" stroke="#ffffff" stroke-width="1.5" paint-order="stroke"/>
+<rect x="2333.6" y="2689.6" width="8.3" height="8.3" rx="1" fill="#006b2e" stroke="#ffffff" stroke-width="1.5" paint-order="stroke"/>
+<rect x="2416.4" y="2669.7" width="8.3" height="8.3" rx="1" fill="#006b2e" stroke="#ffffff" stroke-width="1.5" paint-order="stroke"/>
+<polyline points="2006.4,2773.3 2089.2,2763.3 2172.1,2755.2 2254.9,2751.6 2337.7,2750.7 2420.6,2750.7" fill="none" stroke="#1a1a1a" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M2006.4 2767.6l5.4 9.5h-10.8z" fill="#1a1a1a" stroke="#ffffff" stroke-width="1.5" paint-order="stroke"/>
+<path d="M2089.2 2757.7l5.4 9.5h-10.8z" fill="#1a1a1a" stroke="#ffffff" stroke-width="1.5" paint-order="stroke"/>
+<path d="M2172.1 2749.5l5.4 9.5h-10.8z" fill="#1a1a1a" stroke="#ffffff" stroke-width="1.5" paint-order="stroke"/>
+<path d="M2254.9 2745.9l5.4 9.5h-10.8z" fill="#1a1a1a" stroke="#ffffff" stroke-width="1.5" paint-order="stroke"/>
+<path d="M2337.7 2745.0l5.4 9.5h-10.8z" fill="#1a1a1a" stroke="#ffffff" stroke-width="1.5" paint-order="stroke"/>
+<path d="M2420.6 2745.0l5.4 9.5h-10.8z" fill="#1a1a1a" stroke="#ffffff" stroke-width="1.5" paint-order="stroke"/>
+<text x="2006.4" y="2809.3" font-size="12.5" font-weight="400" fill="#262626" text-anchor="middle" xml:space="preserve">0</text>
+<text x="2089.2" y="2809.3" font-size="12.5" font-weight="400" fill="#262626" text-anchor="middle" xml:space="preserve">3</text>
+<text x="2172.1" y="2809.3" font-size="12.5" font-weight="400" fill="#262626" text-anchor="middle" xml:space="preserve">6</text>
+<text x="2254.9" y="2809.3" font-size="12.5" font-weight="400" fill="#262626" text-anchor="middle" xml:space="preserve">9</text>
+<text x="2337.7" y="2809.3" font-size="12.5" font-weight="400" fill="#262626" text-anchor="middle" xml:space="preserve">12</text>
+<text x="2420.6" y="2809.3" font-size="12.5" font-weight="400" fill="#262626" text-anchor="middle" xml:space="preserve">15</text>
+<text x="2213.5" y="2830.3" font-size="13" font-weight="600" fill="#262626" text-anchor="middle" xml:space="preserve">Day</text>
+<text x="40.0" y="2932.0" font-size="20" font-weight="600" fill="#e8eaed" text-anchor="start" xml:space="preserve">7  How it behaves</text>
+<rect x="40.0" y="2950.0" width="2480.0" height="290.0" rx="0" fill="#1e2328" />
+<text x="72.0" y="2994.0" font-size="17" font-weight="600" fill="#a8c7fa" text-anchor="start" xml:space="preserve">In the pop-up</text>
+<text x="72.0" y="3026.0" font-size="15" font-weight="400" fill="#e8eaed" text-anchor="start" xml:space="preserve">Tab goes to the next cell, Enter to the one below; Enter in the last row adds a row.</text>
+<text x="72.0" y="3058.3" font-size="15" font-weight="400" fill="#e8eaed" text-anchor="start" xml:space="preserve">Ctrl/Cmd+Z undoes inside the pop-up. Insert or Update is then one undo step in the</text>
+<text x="72.0" y="3079.6" font-size="15" font-weight="400" fill="#e8eaed" text-anchor="start" xml:space="preserve">note.</text>
+<text x="72.0" y="3111.9" font-size="15" font-weight="400" fill="#e8eaed" text-anchor="start" xml:space="preserve">Delete has “Row” and “Column”, for the cell with the cursor. A right-click has the</text>
+<text x="72.0" y="3133.2" font-size="15" font-weight="400" fill="#e8eaed" text-anchor="start" xml:space="preserve">same choices as a table.</text>
+<text x="72.0" y="3165.5" font-size="15" font-weight="400" fill="#e8eaed" text-anchor="start" xml:space="preserve">Esc or Cancel changes nothing. A click beside the pop-up is ignored once something</text>
+<text x="72.0" y="3186.8" font-size="15" font-weight="400" fill="#e8eaed" text-anchor="start" xml:space="preserve">was typed.</text>
+<text x="684.0" y="2994.0" font-size="17" font-weight="600" fill="#a8c7fa" text-anchor="start" xml:space="preserve">Numbers</text>
+<text x="684.0" y="3026.0" font-size="15" font-weight="400" fill="#e8eaed" text-anchor="start" xml:space="preserve">1,200 and 1200 are the same, and 35% is read as 35. Anything else with letters in it is</text>
+<text x="684.0" y="3047.3" font-size="15" font-weight="400" fill="#e8eaed" text-anchor="start" xml:space="preserve">not a number.</text>
+<text x="684.0" y="3079.6" font-size="15" font-weight="400" fill="#e8eaed" text-anchor="start" xml:space="preserve">Up to 5 columns of numbers and 50 rows. When the names do not all fit, every</text>
+<text x="684.0" y="3100.9" font-size="15" font-weight="400" fill="#e8eaed" text-anchor="start" xml:space="preserve">second or third one shows.</text>
+<text x="684.0" y="3133.2" font-size="15" font-weight="400" fill="#e8eaed" text-anchor="start" xml:space="preserve">Bars and lines always show 0 on the scale. The steps are round numbers.</text>
+<text x="684.0" y="3165.5" font-size="15" font-weight="400" fill="#e8eaed" text-anchor="start" xml:space="preserve">A line’s points are evenly spaced, one for each row. For true x and y values there is</text>
+<text x="684.0" y="3186.8" font-size="15" font-weight="400" fill="#e8eaed" text-anchor="start" xml:space="preserve">the graph sketcher.</text>
+<text x="1296.0" y="2994.0" font-size="17" font-weight="600" fill="#a8c7fa" text-anchor="start" xml:space="preserve">In the note</text>
+<text x="1296.0" y="3026.0" font-size="15" font-weight="400" fill="#e8eaed" text-anchor="start" xml:space="preserve">Enter or a double-click opens the chart; F2 or a click on the caption edits the</text>
+<text x="1296.0" y="3047.3" font-size="15" font-weight="400" fill="#e8eaed" text-anchor="start" xml:space="preserve">caption. The focus comes back to the chart’s row.</text>
+<text x="1296.0" y="3079.6" font-size="15" font-weight="400" fill="#e8eaed" text-anchor="start" xml:space="preserve">No own shortcut, and no “Save to Saved graphs”: those are for the sketcher.</text>
+<text x="1296.0" y="3111.9" font-size="15" font-weight="400" fill="#e8eaed" text-anchor="start" xml:space="preserve">A screen reader hears the kind, the names and the numbers: “Bar chart of Rate, by</text>
+<text x="1296.0" y="3133.2" font-size="15" font-weight="400" fill="#e8eaed" text-anchor="start" xml:space="preserve">pH: 4, 8; 5, 21; …”.</text>
+<text x="1296.0" y="3165.5" font-size="15" font-weight="400" fill="#e8eaed" text-anchor="start" xml:space="preserve">A later change in the table does not change the chart.</text>
+<text x="1908.0" y="2994.0" font-size="17" font-weight="600" fill="#a8c7fa" text-anchor="start" xml:space="preserve">Everywhere else</text>
+<text x="1908.0" y="3026.0" font-size="15" font-weight="400" fill="#e8eaed" text-anchor="start" xml:space="preserve">Copy and paste, undo, version history and backup keep the numbers, not a picture.</text>
+<text x="1908.0" y="3058.3" font-size="15" font-weight="400" fill="#e8eaed" text-anchor="start" xml:space="preserve">The PDF has the chart in the colours of the Light paper; Markdown gets a picture file,</text>
+<text x="1908.0" y="3079.6" font-size="15" font-weight="400" fill="#e8eaed" text-anchor="start" xml:space="preserve">as for a graph.</text>
+<text x="1908.0" y="3111.9" font-size="15" font-weight="400" fill="#e8eaed" text-anchor="start" xml:space="preserve">On a concept map a chart’s card shows the chart.</text>
+<text x="1908.0" y="3144.2" font-size="15" font-weight="400" fill="#e8eaed" text-anchor="start" xml:space="preserve">The colours are the note colours, in one fixed order: blue, green, neutral, yellow, red.</text>
+<text x="1908.0" y="3165.5" font-size="15" font-weight="400" fill="#e8eaed" text-anchor="start" xml:space="preserve">A style recolours them.</text>
+</svg>

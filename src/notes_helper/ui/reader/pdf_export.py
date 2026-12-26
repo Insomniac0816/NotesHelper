@@ -8,7 +8,8 @@ page open a card; lines indent their children), and printed with ``QPdfWriter``.
 Kept: node types and indentation, text size and colour, bold, italic, code and formulas
 (6.4, 7.23), highlights (6.16), tables (6.9), pictures with their captions, the note font
 (6.11), typed equations (7.24) and callouts (8.13). Study mode's hidden highlights (6.17) are
-printed as plain highlights: a blank is never exported blank. Graphs (8.10) are drawn as lines.
+printed as plain highlights: a blank is never exported blank. Graphs (8.10) and charts (9.21)
+are drawn as lines and text.
 
 Colours are the Light version of the student's style, for paper (``paper_tokens``). The page
 size follows the system locale (Letter where inches are used, else A4), with 2 cm margins
@@ -70,8 +71,8 @@ from PySide6.QtGui import (
 from PySide6.QtSvg import QSvgRenderer
 
 from notes_helper.core.callout import Callout, callout_of, tone
+from notes_helper.core.drawing import read_drawing
 from notes_helper.core.equation import render
-from notes_helper.core.graph import Graph
 from notes_helper.core.marks import Format, Marks, highlight_of, runs
 from notes_helper.core.model import NodeType, TreeNode
 from notes_helper.core.pill import shows_as_pill
@@ -80,7 +81,8 @@ from notes_helper.core.theme_styles import AccentName, resolve
 from notes_helper.core.toolbar import size_scale
 from notes_helper.db.export import ExportResult, file_stem
 from notes_helper.ui.callouts import CALLOUT_ICONS, ICON_SIZE, paint_box
-from notes_helper.ui.graph.painter import GraphLook, note_size, paint_graph
+from notes_helper.ui.chart.drawing import drawing_size, paint_drawing
+from notes_helper.ui.graph.painter import GraphLook
 from notes_helper.ui.icons import svg
 from notes_helper.ui.reader.node_row import (
     CALLOUT_SPACE,
@@ -208,8 +210,8 @@ class EquationObject(QPyTextObject):
 
 
 class GraphObject(QPyTextObject):
-    """Draws a graph (task 8.10) into the document from its source, as lines and text, so
-    it is sharp at any zoom."""
+    """Draws a graph (task 8.10) or a chart (task 9.21) into the document from its source, as
+    lines and text, so it is sharp at any zoom."""
 
     def __init__(self, look: GraphLook, parent: QTextDocument) -> None:
         super().__init__(parent)
@@ -219,8 +221,8 @@ class GraphObject(QPyTextObject):
         self, doc: QTextDocument, pos_in_document: int, format: QTextFormat
     ) -> QSizeF:
         room = float(format.property(ROOM_PROPERTY))
-        graph = Graph.from_json(str(format.property(GRAPH_PROPERTY)))
-        return note_size(graph, room) * device_scale(doc)
+        drawing = read_drawing(str(format.property(GRAPH_PROPERTY)))
+        return drawing_size(drawing, room) * device_scale(doc)
 
     def drawObject(  # noqa: N802 (Qt's name)
         self,
@@ -231,13 +233,13 @@ class GraphObject(QPyTextObject):
         format: QTextFormat,
     ) -> None:
         rect, scale = QRectF(rect), device_scale(doc)
-        graph = Graph.from_json(str(format.property(GRAPH_PROPERTY)))
+        drawing = read_drawing(str(format.property(GRAPH_PROPERTY)))
         painter.save()
         try:
             painter.translate(rect.topLeft())
             painter.scale(scale, scale)
             place = QRectF(0, 0, rect.width() / scale, rect.height() / scale)
-            paint_graph(painter, place, graph, self._look)
+            paint_drawing(painter, place, drawing, self._look, doc.defaultFont())
         finally:
             painter.restore()
 

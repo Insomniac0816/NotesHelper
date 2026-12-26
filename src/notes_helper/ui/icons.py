@@ -321,6 +321,11 @@ _SHAPES: Final[dict[str, str]] = {
     ),
     "minus": '<path d="M5 12h14"/>',
     "graph": '<path d="M4.5 4v15.5H20"/><path d="M7 16c2.5 0 3-9 6-9s3 5.5 6.5 5.5"/>',
+    "chart": '<path d="M4.5 4v15.5H20"/><path d="M8.8 16v-4M13 16V7.5M17.2 16v-6"/>',
+    "chart_line": '<path d="M4.5 4v15.5H20"/><path d="m7.5 14.5 3.5-4 3.5 2.5 4.5-6"/>',
+    "chart_pie": (
+        '<path d="M11 5a7.5 7.5 0 1 0 8 8h-8z"/><path d="M14.5 3.8a7 7 0 0 1 5.7 5.7h-5.7z"/>'
+    ),
     "clock": '<circle cx="12" cy="12" r="8"/><path d="M12 7.5V12l3 2"/>',
     "open_external": (
         '<path d="M14 4.5h5.5V10"/><path d="M19.5 4.5 11 13"/>'

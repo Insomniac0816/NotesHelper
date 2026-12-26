@@ -3,8 +3,8 @@ lines, drawn in board units on whatever painter is given. The board (``canvas``)
 small pictures of the boards list (``boards_page``) share it.
 
 ``CardArt`` measures and draws one card: a placed row with the note it comes from, one of the
-board's own, or a picture, graph, table or equation, which shows itself. A placed row that was
-deleted is faint, with its last text.
+board's own, or a picture, graph, chart, table or equation, which shows itself. A placed row
+that was deleted is faint, with its last text.
 """
 
 from __future__ import annotations
@@ -33,11 +33,13 @@ from PySide6.QtGui import (
 from PySide6.QtSvg import QSvgRenderer
 
 from notes_helper.core.board import Arrow, Board, Card, PlacedRow, card_name
+from notes_helper.core.chart import Chart
+from notes_helper.core.drawing import Drawing, read_drawing
 from notes_helper.core.equation import render
-from notes_helper.core.graph import Graph
 from notes_helper.core.model import NodeType
 from notes_helper.core.table import Table
-from notes_helper.ui.graph.painter import GraphLook, note_size, paint_graph
+from notes_helper.ui.chart.drawing import drawing_size, paint_drawing
+from notes_helper.ui.graph.painter import GraphLook
 from notes_helper.ui.icons import icon
 from notes_helper.ui.theme import ThemeTokens, current_tokens
 
@@ -48,6 +50,7 @@ TEXT_WIDTH: Final = 190.0  # the widest a card's text gets before it wraps
 MIN_WIDTH: Final = 84.0
 MAX_LINES: Final = 6  # the rest is in the preview, or shows while the card is written in
 PICTURE: Final = QSizeF(168, 120)
+CHART_WIDTH: Final = 240.0  # wider than a picture: a chart has more words in it
 TABLE_ROWS: Final = 4
 TABLE_COLUMNS: Final = 3
 TEXT_SIZE: Final = 15
@@ -137,7 +140,7 @@ class CardArt:
         self._base = base
         self._bold = self.type in HEADINGS and not card.own
         self._picture: QPixmap | None = None
-        self._graph: Graph | None = None
+        self._graph: Drawing | None = None
         self._equation: QSvgRenderer | None = None
         self._cells: list[list[str]] = []
         self._widths: list[float] = []
@@ -149,8 +152,9 @@ class CardArt:
         graph = card.graph if card.own else (row.graph if row is not None else None)
         if self.type is NodeType.IMAGE:
             if graph is not None:
-                self._graph = Graph.from_json(graph)
-                self._art = note_size(self._graph, PICTURE.width())
+                self._graph = read_drawing(graph)
+                wide = CHART_WIDTH if isinstance(self._graph, Chart) else PICTURE.width()
+                self._art = drawing_size(self._graph, wide)
             elif image is not None:
                 self._load(image_path(image))
             if self._art.isEmpty():
@@ -306,7 +310,7 @@ class CardArt:
             painter.drawPixmap(rect, self._picture, QRectF(self._picture.rect()))
             painter.restore()
         elif self._graph is not None:
-            paint_graph(painter, rect, self._graph, GraphLook.of(tokens))
+            paint_drawing(painter, rect, self._graph, GraphLook.of(tokens), self._base)
         elif self._equation is not None:
             self._equation.render(painter, rect)
         elif self._cells:

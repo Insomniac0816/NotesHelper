@@ -58,9 +58,8 @@ from collections.abc import Mapping, Sequence
 from typing import Final
 
 from notes_helper.core.callout import callout_of
+from notes_helper.core.drawing import description, read_drawing
 from notes_helper.core.equation import markdown_lines
-from notes_helper.core.graph import Graph
-from notes_helper.core.graph_shade import description
 from notes_helper.core.marks import HIGHLIGHTS, Format, FormatSet, Marks, formats_per_char
 from notes_helper.core.model import Node, NodeType, TreeNode
 from notes_helper.core.table import Table
@@ -250,7 +249,7 @@ def pipe_table(table: Table) -> list[str]:
 
 def picture_key(node: Node) -> str | None:
     """What ``to_markdown``'s ``images`` holds a picture's link under: its stored path, or
-    for a graph (task 8.10), which has no file of its own, its node."""
+    for a graph or chart, which has no file of its own, its node."""
     return f"graph:{node.id}" if node.graph is not None else node.image_path
 
 
@@ -296,7 +295,7 @@ class _Writer:
             return _wrapped([f"{MISSING_PICTURE}: {caption[0]}", *caption[1:]], "*")
         said = " ".join(caption)
         if not said and node.graph is not None:
-            said = description(Graph.from_json(node.graph))
+            said = description(read_drawing(node.graph))
         alt = escape(said, line_start=False)
         link = f"![{alt}]({_link_target(target)})"
         if not caption:
