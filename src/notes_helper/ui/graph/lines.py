@@ -54,6 +54,7 @@ from notes_helper.core.graph import (
     slider_value,
 )
 from notes_helper.core.graph_expr import MAX_LENGTH, ExprError, constant, number_text, parse
+from notes_helper.core.graph_shade import notes, shaded
 from notes_helper.ui.graph.menus import COLOUR_NAMES, STYLE_NAMES
 from notes_helper.ui.graph.painter import MINUS, code_families, curve_pen, maths_font
 from notes_helper.ui.icons import icon
@@ -86,12 +87,15 @@ class KeyButton(QAbstractButton):
         self._line = GraphLine()
         self._point = False
         self._wrong = False
+        self._shaded = False
 
-    def show_line(self, line: GraphLine, *, point: bool, wrong: bool) -> None:
-        self._line, self._point, self._wrong = line, point, wrong
+    def show_line(self, line: GraphLine, *, point: bool, wrong: bool, shaded: bool = False) -> None:
+        self._line, self._point, self._wrong, self._shaded = line, point, wrong, shaded
         look = COLOUR_NAMES[line.colour]
         if not point:
             look += f", {STYLE_NAMES[line.style].lower()}"
+        if shaded:
+            look += ", shaded"
         if line.hidden:
             look += ", hidden"
         self.setToolTip("Colour and line")
@@ -121,6 +125,13 @@ class KeyButton(QAbstractButton):
             painter.setBrush(QColor(colour))
             painter.drawEllipse(middle, 6, 6)
             return
+        if self._shaded:
+            middle -= QPointF(0, 3)
+            fill = QColor(colour)
+            fill.setAlphaF(0.35)
+            painter.setPen(Qt.PenStyle.NoPen)
+            painter.setBrush(fill)
+            painter.drawRoundedRect(QRectF(middle.x() - 10, middle.y(), 20, 12), 3, 3)
         pen = curve_pen(colour, LineStyle.SOLID, 4)
         if self._line.style is not LineStyle.SOLID:
             dashed = self._line.style is LineStyle.DASHED
@@ -436,13 +447,18 @@ class LineRow(QFrame):
         sliding.addWidget(self.high_field)
         layout.addWidget(self.slider_box, 1, 0, 1, 3)
         layout.addWidget(self.error_label, 1, 1, 1, 2)
+        self.note_label = QLabel()
+        self.note_label.setObjectName("graphShadeNote")
+        self.note_label.setWordWrap(True)
+        layout.addWidget(self.note_label, 2, 1, 1, 2)
         layout.setRowMinimumHeight(0, 36)
         self.field.setMinimumHeight(36)
         self.show_line(self.line, self.read, "")
         self.show_focus()
 
-    def show_line(self, line: GraphLine, read: Read, value: str) -> None:
-        """``value``: what a line such as ``b = 2a`` comes to."""
+    def show_line(self, line: GraphLine, read: Read, value: str, note: str = "") -> None:
+        """``value``: what a line such as ``b = 2a`` comes to. ``note``: why its shade has
+        no number."""
         self.line, self.read = line, read
         if self.field.text() != line.text:
             at = self.field.cursorPosition()
@@ -451,7 +467,12 @@ class LineRow(QFrame):
         wrong = read.kind is LineKind.ERROR
         slider = read.kind is LineKind.SLIDER
         self.field.set_maths("" if wrong else read.latex() + value)
-        self.key_button.show_line(line, point=read.kind is LineKind.POINTS, wrong=wrong)
+        self.key_button.show_line(
+            line,
+            point=read.kind is LineKind.POINTS,
+            wrong=wrong,
+            shaded=shaded(line, read) is not None,
+        )
         # A slider has no colour; its place stays, so every line starts at the same one.
         given = read.kind in (LineKind.SLIDER, LineKind.VALUE)
         self.key_button.setVisible(not given)
@@ -463,7 +484,9 @@ class LineRow(QFrame):
             self.high_field.show_value(high)
         self.error_label.setText(read.error)
         self.error_label.setVisible(wrong)
-        self.field.setAccessibleDescription(read.error)
+        self.note_label.setText(note)
+        self.note_label.setVisible(bool(note))
+        self.field.setAccessibleDescription(read.error or note)
         self.update()
 
     def restyle(self) -> None:
@@ -564,11 +587,13 @@ class LinesPanel(QScrollArea):
             row.deleteLater()
         while len(self.rows) < len(graph.lines):
             self._add_row()
-        for row, line, said in zip(self.rows, graph.lines, read.lines, strict=True):
+        why = notes(graph, read)
+        lines = zip(self.rows, graph.lines, read.lines, strict=True)
+        for index, (row, line, said) in enumerate(lines):
             value = ""
             if said.kind is LineKind.VALUE and said.name in read.values:
                 value = f" = {number_text(round(read.values[said.name], 4))}"
-            row.show_line(line, said, value)
+            row.show_line(line, said, value, why.get(index, ""))
         blank = graph.is_blank()
         if self.rows:
             self.rows[0].field.setPlaceholderText(PLACEHOLDER if blank else "")

@@ -31,7 +31,7 @@ released; their task lists are in Git history.
 - [ ] 9.11 Notes side by side or in tabs.
 - [ ] 9.12 Card box.
 - [ ] 9.21 Charts in notes.
-- [ ] 9.23 Shade the area under a graph.
+- [x] 9.23 Shade the area under a graph.
 - [ ] 9.24 Line of best fit and normal curve.
 - [ ] 9.13 Group left-out items by reason.
 - [ ] 9.14 Notemate follow-up.

@@ -25,7 +25,8 @@ from PySide6.QtGui import (
 )
 from PySide6.QtWidgets import QLabel, QToolButton, QWidget
 
-from notes_helper.core.graph import Graph, GraphRead, View, description, read_graph
+from notes_helper.core.graph import Graph, GraphRead, View, read_graph
+from notes_helper.core.graph_shade import description
 from notes_helper.ui.graph.painter import PLANE_LINE, GraphLook, paint_graph
 from notes_helper.ui.theme import ThemeTokens, current_tokens
 from notes_helper.ui.themed import set_icon, theme_signal

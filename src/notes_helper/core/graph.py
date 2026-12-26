@@ -5,6 +5,8 @@ and whether it is hidden, the part of the plane shown (``View``), the axis label
 grid. ``to_json`` / ``from_json`` write it to the ``graph`` column of an image node and to
 the saved graphs.
 
+A curve may have the area under it shaded (``Shade``): ``core.graph_shade`` works that out.
+
 A line is one of:
 
 - a curve: ``y = x^2``, ``x^2``, ``f(x) = x^2``, or ``x = y^2``
@@ -64,6 +66,27 @@ class LineStyle(StrEnum):
     DOTTED = "dotted"
 
 
+class ShadeValue(StrEnum):
+    """The number shown with a shade: what is below the x-axis counts as negative in an
+    integral, and as positive in an area."""
+
+    NONE = "none"
+    INTEGRAL = "integral"
+    AREA = "area"
+
+
+@dataclass(frozen=True)
+class Shade:
+    """The area between a curve and the x-axis, or line ``to`` of the graph, filled."""
+
+    to: int | None = None
+    value: ShadeValue = ShadeValue.NONE
+
+    def __post_init__(self) -> None:
+        if self.to is not None and self.value is ShadeValue.INTEGRAL:
+            object.__setattr__(self, "value", ShadeValue.AREA)  # two curves have only an area
+
+
 @dataclass(frozen=True)
 class GraphLine:
     text: str = ""
@@ -72,6 +95,7 @@ class GraphLine:
     hidden: bool = False
     low: float = SLIDER_LOW  # a slider's ends
     high: float = SLIDER_HIGH
+    shade: Shade | None = None
 
 
 # The part of the plane shown
@@ -175,13 +199,28 @@ class Graph:
         return self.with_line(index, replace(self.lines[index], text=text))
 
     def without_line(self, index: int) -> Graph:
-        return replace(self, lines=(*self.lines[:index], *self.lines[index + 1 :]))
+        return self.arranged([i for i in range(len(self.lines)) if i != index])
+
+    def arranged(self, order: Sequence[int]) -> Graph:
+        """Only the lines at ``order``, in that order. A shade follows its other line, and
+        goes when that line does."""
+        places = {old: new for new, old in enumerate(order)}
+
+        def moved(index: int) -> GraphLine:
+            line = self.lines[index]
+            if line.shade is None or line.shade.to is None:
+                return line
+            to = places.get(line.shade.to) if line.shade.to != index else None
+            return replace(line, shade=None if to is None else replace(line.shade, to=to))
+
+        return replace(self, lines=tuple(moved(i) for i in order))
 
     def with_new_line(self, index: int | None = None, text: str = "") -> Graph:
         """A new line at ``index`` (None: the end), in the note colour used the least."""
         at = len(self.lines) if index is None else index
-        line = GraphLine(text, self.next_colour())
-        return replace(self, lines=(*self.lines[:at], line, *self.lines[at:]))
+        count = len(self.lines)
+        longer = replace(self, lines=(*self.lines, GraphLine(text, self.next_colour())))
+        return longer.arranged([*range(at), count, *range(at, count)])
 
     def next_colour(self) -> str:
         used = [
@@ -226,17 +265,16 @@ class Graph:
             view = read if read.usable() else view
         if not (isinstance(labels, list) and len(labels) == 2):
             labels = ["x", "y"]
-        return cls(
-            tuple(
-                line
-                for line in map(_line_from, lines if isinstance(lines, list) else [])
-                if line is not None
-            )[:MAX_LINES],
+        read_lines = [_line_from(line) for line in (lines if isinstance(lines, list) else [])]
+        graph = cls(
+            tuple(line or GraphLine() for line in read_lines),
             view,
             str(labels[0])[:MAX_LABEL],
             str(labels[1])[:MAX_LABEL],
             data.get("grid") is not False,
         )
+        kept = [i for i, line in enumerate(read_lines) if line is not None]
+        return graph.arranged(kept[:MAX_LINES])
 
 
 def _is_number(value: object) -> bool:
@@ -249,7 +287,22 @@ def _line_data(line: GraphLine) -> dict[str, object]:
         data["hidden"] = True
     if (line.low, line.high) != (SLIDER_LOW, SLIDER_HIGH):
         data["range"] = [line.low, line.high]
+    if line.shade is not None:
+        shade: dict[str, object] = {"value": line.shade.value.value}
+        if line.shade.to is not None:
+            shade["to"] = line.shade.to
+        data["shade"] = shade
     return data
+
+
+def _shade_from(data: object) -> Shade | None:
+    if not isinstance(data, dict):
+        return None
+    to, value = data.get("to"), data.get("value")
+    if to is not None and (not isinstance(to, int) or isinstance(to, bool)):
+        return None
+    known = {one.value: one for one in ShadeValue}
+    return Shade(to, known.get(str(value), ShadeValue.NONE))
 
 
 def _line_from(data: object) -> GraphLine | None:
@@ -273,6 +326,7 @@ def _line_from(data: object) -> GraphLine | None:
         data.get("hidden") is True,
         low,
         high,
+        _shade_from(data.get("shade")),
     )
 
 
@@ -798,9 +852,9 @@ def _allowed(limits: Sequence[Limit], values: Mapping[str, float]) -> Function |
     return allowed
 
 
-def _curve(
-    read: Read, values: Mapping[str, float], view: View, width: float, height: float
-) -> tuple[Path, ...]:
+def curve_value(read: Read, values: Mapping[str, float]) -> Callable[[float], float]:
+    """A curve's height at each x (or, for ``x = y^2``, its x at each y): NaN where it has
+    none or its limits leave it out."""
     assert read.tree is not None
     function = compiled(read.tree, values)
     allowed = _allowed(read.limits, values)
@@ -812,7 +866,14 @@ def _curve(
             return v
         return v if (allowed(t, v) if across else allowed(v, t)) == 1.0 else math.nan
 
-    if across:
+    return value
+
+
+def _curve(
+    read: Read, values: Mapping[str, float], view: View, width: float, height: float
+) -> tuple[Path, ...]:
+    value = curve_value(read, values)
+    if read.kind is LineKind.CURVE:
         sampler = _Sampler(value, view.x_min, view.x_max, width, view.y_min, view.y_max, height)
         return tuple(sampler.paths_of())
     sampler = _Sampler(value, view.y_min, view.y_max, height, view.x_min, view.x_max, width)
@@ -992,13 +1053,18 @@ def _limited(path: Path, allowed: Function) -> Iterator[Path]:
         yield tuple(part)
 
 
+def known(read: Read, values: Mapping[str, float]) -> tuple[tuple[str, float], ...]:
+    """The values a line needs, to remember what was worked out with them."""
+    return tuple(sorted((name, values[name]) for name in read.uses()))
+
+
 @lru_cache(maxsize=128)
-def _paths(
+def paths(
     read: Read, values: tuple[tuple[str, float], ...], view: View, width: float, height: float
 ) -> tuple[Path, ...]:
-    known = dict(values)
+    """Where a curve or an equation goes, in graph coordinates."""
     draw = _equation if read.kind is LineKind.EQUATION else _curve
-    return draw(read, known, view, width, height)
+    return draw(read, dict(values), view, width, height)
 
 
 def draw(
@@ -1015,25 +1081,9 @@ def draw(
             points = tuple(p for p in pairs if math.isfinite(p[0]) and math.isfinite(p[1]))
             drawn.append(Drawn(index, line.colour, line.style, points=points))
             continue
-        needed = tuple(sorted((n, read.values[n]) for n in said.uses()))
-        paths = _paths(said, needed, view, width, height)
-        drawn.append(Drawn(index, line.colour, line.style, paths))
+        found = paths(said, known(said, read.values), view, width, height)
+        drawn.append(Drawn(index, line.colour, line.style, found))
     return tuple(drawn)
-
-
-def description(graph: Graph) -> str:
-    """The graph in words, for a screen reader: "Graph of y = x^2 and (1, 2)"."""
-    read = read_graph(graph)
-    shown = [
-        line.text.strip()
-        for line, said in zip(graph.lines, read.lines, strict=True)
-        if said.drawn() and not line.hidden
-    ]
-    if not shown:
-        return "Empty graph"
-    if len(shown) == 1:
-        return f"Graph of {shown[0]}"
-    return f"Graph of {', '.join(shown[:-1])} and {shown[-1]}"
 
 
 __all__ = [
@@ -1046,10 +1096,14 @@ __all__ = [
     "LineKind",
     "LineStyle",
     "Read",
+    "Shade",
+    "ShadeValue",
     "Ticks",
     "View",
-    "description",
+    "curve_value",
     "draw",
+    "known",
+    "paths",
     "read_graph",
     "read_line",
     "slider_step",

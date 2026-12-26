@@ -39,7 +39,8 @@ from PySide6.QtWidgets import (
 )
 
 from notes_helper.core.dates import day_text
-from notes_helper.core.graph import Graph, description
+from notes_helper.core.graph import Graph
+from notes_helper.core.graph_shade import description
 from notes_helper.core.model import SavedGraph
 from notes_helper.core.versions import parse_time
 from notes_helper.db.repository import SAVE_ERRORS, Repository

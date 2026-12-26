@@ -7,13 +7,17 @@ r"""A graph as pgfplots code, and back (task 8.10). No Qt, and no TeX: we read i
   ``\addplot[...] coordinates {(1,2) (3,4)};``
 - axis options: ``xmin xmax ymin ymax domain xlabel ylabel grid declare function``
   ``trig format plots`` and some that only change how LaTeX draws it (``samples`` ...)
-- plot options: a colour, ``dashed``, ``dotted``, ``domain``, ``only marks``
+- plot options: a colour, ``dashed``, ``dotted``, ``domain``, ``only marks``, ``name path``
+- a shade (task 9.23): ``\addplot[draw=none, fill=blue] {x^2} \closedcycle;`` for the area
+  to the x-axis, ``\addplot[fill=blue] fill between[of=A and B];`` for the one between two
+  named plots, each with the number to show in a comment after it: ``% Area``
 
 Anything else is not dropped silently: ``Problem`` names the line and what is wrong with it.
 The lines pgfplots cannot draw, such as ``x^2 + y^2 = 4``, are written as comments
 (``% line: x^2 + y^2 = 4 (yellow, dashed)``) and read back, so switching between Lines and
-LaTeX never loses one. Angles are in radians in the app; pgfplots has them in degrees
-unless the axis says ``trig format plots=rad``, and both are read.
+LaTeX never loses one. So is the shade of such a line: ``% shade: A to B (Area)``. Angles are
+in radians in the app; pgfplots has them in degrees unless the axis says
+``trig format plots=rad``, and both are read.
 """
 
 from __future__ import annotations
@@ -30,9 +34,12 @@ from notes_helper.core.graph import (
     SLIDER_LOW,
     Graph,
     GraphLine,
+    GraphRead,
     LineKind,
     LineStyle,
     Read,
+    Shade,
+    ShadeValue,
     View,
     read_graph,
     read_line,
@@ -65,6 +72,11 @@ _TO_TEX["white"] = "black"
 _FROM_TEX: Final = {tex: colour for colour, tex in _TO_TEX.items()} | {"white": "white"}
 _MIXED: Final = re.compile(r"^([a-z]+)!\S+$")  # green!60!black
 
+
+SHADE_OPACITY: Final = 0.25
+FILL_BETWEEN: Final = r"% needs \usepgfplotslibrary{fillbetween}"
+_AXIS_NAME: Final = "x-axis"
+_WORDS: Final = {ShadeValue.INTEGRAL: "Integral", ShadeValue.AREA: "Area"}
 
 _GIVEN: Final = (LineKind.SLIDER, LineKind.VALUE)  # lines that give a letter its value
 
@@ -100,7 +112,9 @@ def to_tikz(graph: Graph) -> str:
     declared: list[str] = []
     ranges: list[str] = []
     body: list[str] = []
-    for line, said in zip(graph.lines, read.lines, strict=True):
+    named = _path_names(graph, read.lines)
+    plotted: set[int] = set()
+    for index, (line, said) in enumerate(zip(graph.lines, read.lines, strict=True)):
         plain = all(map(_plain_name, (said.name, *said.uses())))
         if said.kind in _GIVEN and said.tree is not None and plain:
             declared.append(f"{pgf_name(said.name)}={to_pgf(said.tree)};")
@@ -109,7 +123,24 @@ def to_tikz(graph: Graph) -> str:
             continue
         if said.kind is LineKind.EMPTY:
             continue
-        body.append(_plot(line, said, view) or _comment(line))
+        plot = _plot(line, said, view, named.get(index, ""))
+        if plot is not None:
+            plotted.add(index)
+        body.append(plot or _comment(line, named.get(index, "")))
+    for index, line in enumerate(graph.lines):
+        if line.shade is None or read.lines[index].kind is LineKind.EMPTY:
+            continue
+        to = line.shade.to
+        if index not in plotted or read.lines[index].kind is not LineKind.CURVE:
+            body.append(_shade_comment(graph, read.lines, named, index))
+        elif to is None:
+            body.append(_shade_to_axis(line, read.lines[index], line.shade))
+        elif to in plotted and read.lines[to].kind is LineKind.CURVE:
+            body.append(_shade_between(line, line.shade, named[index], named[to], read, index))
+        else:
+            body.append(_shade_comment(graph, read.lines, named, index))
+    if any("name path=" in row for row in body):
+        body.insert(0, FILL_BETWEEN)
     options = [
         f"  xmin={number_text(view.x_min)}, xmax={number_text(view.x_max)},"
         f" ymin={number_text(view.y_min)}, ymax={number_text(view.y_max)},",
@@ -152,11 +183,79 @@ def _look(line: GraphLine) -> list[str]:
     return look
 
 
-def _plot(line: GraphLine, said: Read, view: View) -> str | None:
-    r"""The line as an ``\addplot``; None if pgfplots has no way to draw it."""
+def _path_names(graph: Graph, reads: tuple[Read, ...]) -> dict[int, str]:
+    """A name for each line a shade has to speak of: A, B, C and so on."""
+    wanted: set[int] = set()
+    for index, line in enumerate(graph.lines):
+        if line.shade is None:
+            continue
+        if line.shade.to is not None:
+            wanted |= {index, line.shade.to}
+        elif line.hidden or _plot(line, reads[index], graph.view) is None:
+            wanted.add(index)
+    wanted -= {i for i in wanted if reads[i].kind in _GIVEN}
+    letters = "ABCDEFGHIJKLMNOPQRSTUVWXYZ"
+    return {
+        index: letters[n % 26] + (str(n // 26) if n >= 26 else "")
+        for n, index in enumerate(sorted(wanted))
+    }
+
+
+def _number_note(shade: Shade) -> str:
+    return f" % {_WORDS[shade.value]}" if shade.value in _WORDS else ""
+
+
+def _fill(line: GraphLine) -> str:
+    return f"draw=none, fill={_TO_TEX[line.colour]}"
+
+
+def _shade_to_axis(line: GraphLine, said: Read, shade: Shade) -> str:
+    assert said.tree is not None
+    ends = f", domain={_ends(said)}" if said.limits else ""
+    return (
+        f"\\addplot[{_fill(line)},\n  fill opacity={SHADE_OPACITY}{ends}]\n"
+        f"  {{{to_pgf(said.tree)}}} \\closedcycle;{_number_note(shade)}"
+    )
+
+
+def _shade_between(
+    line: GraphLine, shade: Shade, name: str, other: str, read: GraphRead, index: int
+) -> str:
+    assert shade.to is not None
+    ends = [_two_ends(read.lines[i]) for i in (index, shade.to) if read.lines[i].limits]
+    pairs = [pair for pair in ends if pair is not None]
+    clip = ""
+    if pairs:
+        low, high = pairs[0]
+        for one, two in pairs[1:]:
+            low = low if one == low else f"max({low},{one})"
+            high = high if two == high else f"min({high},{two})"
+        clip = f",\n  soft clip={{domain={low}:{high}}}"
+    return (
+        f"\\addplot[{_fill(line)}, fill opacity={SHADE_OPACITY}]\n"
+        f"  fill between[of={name} and {other}{clip}];{_number_note(shade)}"
+    )
+
+
+def _shade_comment(graph: Graph, reads: tuple[Read, ...], named: dict[int, str], index: int) -> str:
+    """A shade pgfplots cannot draw, or that waits for its line to be a curve again."""
+
+    def name(at: int) -> str:
+        return named[at] if at in named else f"value {reads[at].name}"
+
+    shade = graph.lines[index].shade
+    assert shade is not None
+    to = _AXIS_NAME if shade.to is None else name(shade.to)
+    word = f" ({_WORDS[shade.value]})" if shade.value in _WORDS else ""
+    return f"% shade: {name(index)} to {to}{word}"
+
+
+def _plot(line: GraphLine, said: Read, view: View, name: str = "") -> str | None:
+    r"""The line as an ``\addplot``; None if pgfplots has no way to draw it. ``name``: of
+    its path, for a shade."""
     if line.hidden or not all(_plain_name(name) for name in said.uses()):
         return None
-    look = _look(line)
+    look = [*([f"name path={name}"] if name else []), *_look(line)]
     if said.kind is LineKind.POINTS:
         places = [_place(x, y) for x, y in said.points]
         if any(place is None for place in places):
@@ -184,20 +283,25 @@ def _place(x: Expr, y: Expr) -> str | None:
 
 def _ends(said: Read) -> str | None:
     """``{0 < x < 3}`` as ``0:3``; None for any other limit."""
+    pair = _two_ends(said)
+    return None if pair is None else f"{pair[0]}:{pair[1]}"
+
+
+def _two_ends(said: Read) -> tuple[str, str] | None:
     if len(said.limits) != 1 or len(said.limits[0].parts) != 3:
         return None
     limit = said.limits[0]
     low, middle, high = limit.parts
-    if middle != Var("x") or names(low) | names(high):
+    if middle != Var("x") or (names(low) | names(high)) & {"x", "y"}:
         return None
     if {sign[0] for sign in limit.signs} == {">"}:
         low, high = high, low
     elif {sign[0] for sign in limit.signs} != {"<"}:
         return None
-    return f"{to_pgf(low)}:{to_pgf(high)}"
+    return to_pgf(low), to_pgf(high)
 
 
-def _comment(line: GraphLine) -> str:
+def _comment(line: GraphLine, name: str = "") -> str:
     look = [line.colour]
     if line.style is not LineStyle.SOLID:
         look.append(line.style.value)
@@ -205,12 +309,18 @@ def _comment(line: GraphLine) -> str:
         look.append("hidden")
     if (line.low, line.high) != (SLIDER_LOW, SLIDER_HIGH):
         look.append(f"{number_text(line.low)} to {number_text(line.high)}")
+    if name:
+        look.append(f"path {name}")
     return f"% line: {line.text.strip()} ({', '.join(look)})"
 
 
 # Reading
 
 _KEPT: Final = re.compile(r"^%\s*line:\s*(.*?)\s*(?:\(([^()]*)\))?\s*$")
+_KEPT_SHADE: Final = re.compile(r"^%\s*shade:\s*(.+?)\s+to\s+(.+?)\s*(?:\((\w+)\))?\s*$")
+_BETWEEN: Final = re.compile(r"fill\s+between\b")
+_OF: Final = re.compile(r"(.+?)\s+and\s+(.+)")
+_WORD_AFTER: Final = re.compile(r"[ \t]*%\s*(\w+)\s*$")
 _RANGE: Final = re.compile(r"(-?[\d.]+)\s+to\s+(-?[\d.]+)")
 _COMMAND: Final = re.compile(r"\\([A-Za-z]+)(\d?)")
 _NUMBER_OPTIONS: Final = ("xmin", "xmax", "ymin", "ymax")
@@ -258,7 +368,7 @@ _NOT_DRAWN: Final = {
     "addplot3": r"is not supported: \addplot3 draws in 3D.",
     "node": r"is not supported: \node puts text on the plane.",
     "draw": r"is not supported: \draw. Use \addplot.",
-    "fill": r"is not supported: \fill. Areas are not drawn.",
+    "fill": r"is not supported: \fill. Use \addplot with \closedcycle or fill between.",
     "legend": r"is not supported: \legend. Colours tell the lines apart.",
     "addlegendentry": r"is not supported: \addlegendentry. Colours tell the lines apart.",
     "foreach": r"is not supported: \foreach. Write each line out.",
@@ -270,6 +380,25 @@ class _UnsupportedError(Exception):
     """The message of a ``Problem``: "is not supported: ..." or "is not right: ..."."""
 
 
+@dataclass(frozen=True)
+class _ShadeRead:
+    """A shade as the code has it, at ``at``. ``who`` and ``to``: the name of a path, or
+    ``value a``; ``to`` is None for the x-axis. ``plot``: what ``\\closedcycle`` is after,
+    in place of a name. ``colour``: of its fill, "" for none given."""
+
+    at: int
+    who: str
+    to: str | None
+    value: ShadeValue
+    colour: str = ""
+    plot: str | None = None
+
+
+def _value_of(word: str | None) -> ShadeValue:
+    known = {name.lower(): value for value, name in _WORDS.items()}
+    return known.get((word or "").lower(), ShadeValue.NONE)
+
+
 class _Reader:
     def __init__(self, source: str) -> None:
         self.source = source
@@ -278,6 +407,8 @@ class _Reader:
         self.kept: list[int] = []
         self.comments: set[int] = set()  # where the lines kept as comments start
         self.lines: list[tuple[int, GraphLine]] = []  # with where each starts
+        self.paths: dict[str, int] = {}  # the names of lines, with where each starts
+        self.shades: list[_ShadeRead] = []
         self.options: dict[str, tuple[int, str]] = {}
         self.ranges: list[tuple[int, float, float]] = []
         self.degrees = True
@@ -310,12 +441,18 @@ class _Reader:
         return len(self.source) if end < 0 else end
 
     def _read_comment(self, comment: str) -> None:
+        if "axis" not in self.begun:
+            return
+        if shade := _KEPT_SHADE.match(comment):
+            to = None if shade[2] == _AXIS_NAME else shade[2]
+            self.shades.append(_ShadeRead(self.at, shade[1], to, _value_of(shade[3])))
+            return
         match = _KEPT.match(comment)
-        if match is None or "axis" not in self.begun:
+        if match is None:
             return
         text, look = match[1], match[2] or ""
         line = GraphLine(text)
-        known = False
+        known, name = False, ""
         for part in (p.strip() for p in look.split(",")):
             if part in COLOURS:
                 line, known = replace(line, colour=part), True
@@ -325,12 +462,16 @@ class _Reader:
                 line, known = replace(line, hidden=True), True
             elif ends := _RANGE.fullmatch(part):
                 line = replace(line, low=float(ends[1]), high=float(ends[2]))
+            elif part.startswith("path "):
+                name = part.removeprefix("path ").strip()
         if look and not known:  # the brackets are the line's own: (1, 2)
             line = replace(line, text=f"{text} ({look})".strip())
         if line.text:
             if read_line(line.text).drawn() and not line.hidden:
                 self.kept.append(self.number(self.at))
             self.comments.add(self.at)
+            if name:
+                self.paths[name] = self.at
             self.lines.append((self.at, line))
 
     def check(self, graph: Graph) -> None:
@@ -411,7 +552,7 @@ class _Reader:
             self._environment(name)
         elif name == "addplot":
             self._addplot(match.start())
-        elif name in ("usepackage", "documentclass", "pgfplotsset", "centering"):
+        elif name in ("usepackage", "documentclass", "centering", "usepgfplotslibrary"):
             raise _UnsupportedError(rf"is not supported: \{name}. Only the picture goes here.")
         else:
             raise _UnsupportedError(_NOT_DRAWN.get(name, rf"is not supported: \{name}"))
@@ -498,13 +639,23 @@ class _Reader:
         self._spaces()
         look = GraphLine(colour="", text="")
         marks, domain = False, None
+        name, fill, drawn = "", None, True
+        seen_opacity: int | None = None
         if self.source.startswith("[", self.at):
             options_at = self.at + 1
             for at, key, value in _options(self.group("[", "]"), options_at):
-                name = value if key in ("color", "draw") else key
-                mixed = _MIXED.match(name)
-                colour = mixed[1] if mixed else name
-                if colour in _FROM_TEX:
+                said = value if key in ("color", "draw") else key
+                mixed = _MIXED.match(said)
+                colour = mixed[1] if mixed else said
+                if key == "draw" and value == "none":
+                    drawn = False
+                elif key == "fill":
+                    fill = self._fill_colour(at, value)
+                elif key in ("fill opacity", "opacity"):
+                    seen_opacity = at if key == "opacity" else seen_opacity
+                elif key == "name path":
+                    name = value
+                elif colour in _FROM_TEX:
                     look = replace(look, colour=_FROM_TEX[colour])
                 elif key in ("dashed", "dotted", "solid"):
                     look = replace(look, style=LineStyle(key))
@@ -515,10 +666,16 @@ class _Reader:
                 elif key == "domain":
                     domain = value
                 elif key in ("color", "draw") or colour in _OTHER_COLOURS:
-                    self.problem(at, f"is not supported: {name[:40]}. {_USE_COLOURS}")
+                    self.problem(at, f"is not supported: {said[:40]}. {_USE_COLOURS}")
                 elif key not in _IGNORED:
                     self.problem(at, f"is not supported: {key[:40]}")
         self._spaces()
+        if between := _BETWEEN.match(self.source, self.at):
+            self.at = between.end()
+            self._between(start, look.colour if fill is None else fill)
+            return
+        if seen_opacity is not None and fill is None:
+            self.problem(seen_opacity, "is not supported: opacity")
         if self.source.startswith("coordinates", self.at):
             self.at += len("coordinates")
             self._spaces()
@@ -530,14 +687,120 @@ class _Reader:
         else:
             word = self.source[self.at : self._line_end(self.at)].split() or ["nothing"]
             raise _UnsupportedError(rf"is not supported: \addplot with {word[0][:40]}")
-        self.lines.append((start, replace(look, text=text)))
         self.skip()
+        closed = self.source.startswith(r"\closedcycle", self.at)
+        if closed:
+            self.at += len(r"\closedcycle")
+            self._spaces()
+            if fill is None:
+                raise _UnsupportedError("is not right: a shade needs a colour, such as fill=blue")
+        elif fill is not None:
+            raise _UnsupportedError(r"is not supported: fill without \closedcycle at the end")
+        elif not drawn:
+            raise _UnsupportedError("is not supported: draw=none without a fill")
+        if not closed or drawn:
+            self.lines.append((start, replace(look, text=text)))
+            if name:
+                self.paths[name] = start
         if self.source.startswith(";", self.at):
             self.at += 1
+            if closed:
+                value = self._value_after()
+                shade = _ShadeRead(start, "", None, value, fill or "", text)
+                self.shades.append(shade)
         elif self.source.startswith("node", self.at):
             raise _UnsupportedError("is not supported: node puts text on the plane.")
         else:
             raise _UnsupportedError("is not right: it needs a ; at the end")
+
+    def _fill_colour(self, at: int, value: str) -> str:
+        mixed = _MIXED.match(value)
+        colour = mixed[1] if mixed else value
+        if colour not in _FROM_TEX:
+            self.problem(at, f"is not supported: fill={value[:40]}. {_USE_COLOURS}")
+            return ""
+        return _FROM_TEX[colour]
+
+    def _value_after(self) -> ShadeValue:
+        """The number a shade shows, from the comment after its ``;``."""
+        end = self._line_end(self.at)
+        match = _WORD_AFTER.match(self.source[self.at : end])
+        return _value_of(match[1]) if match else ShadeValue.NONE
+
+    def _between(self, start: int, colour: str) -> None:
+        self._spaces()
+        if not self.source.startswith("[", self.at):
+            raise _UnsupportedError("is not right: write fill between[of=A and B]")
+        at = self.at + 1
+        of: re.Match[str] | None = None
+        for place, key, value in _options(self.group("[", "]"), at):
+            if key == "of":
+                of = _OF.fullmatch(value.strip("{} "))
+            elif key != "soft clip":
+                self.problem(place, f"is not supported: {key[:40]}")
+        if of is None:
+            raise _UnsupportedError("is not right: write fill between[of=A and B]")
+        self.skip()
+        if not self.source.startswith(";", self.at):
+            raise _UnsupportedError("is not right: it needs a ; at the end")
+        self.at += 1
+        value = self._value_after()
+        self.shades.append(_ShadeRead(start, of[1].strip(), of[2].strip(), value, colour))
+
+    def _shaded(self, lines: list[tuple[int, GraphLine]]) -> list[GraphLine]:
+        """``lines``, in their order, with the shades the code gives them."""
+        done = [line for _, line in lines]
+        reads = [read_line(line.text) for line in done]
+        places = {at: index for index, (at, _) in enumerate(lines)}
+
+        def named(name: str) -> int:
+            if name.startswith("value "):
+                letter = name.removeprefix("value ").strip()
+                for index, said in enumerate(reads):
+                    if said.kind in _GIVEN and said.name == letter:
+                        return index
+            if (at := self.paths.get(name)) is None:
+                raise _UnsupportedError(
+                    f"is not right: no plot is named {name[:20]}. Add name path={name[:20]}"
+                )
+            return places[at]
+
+        def of_plot(shade: _ShadeRead) -> int:
+            assert shade.plot is not None
+            wanted = read_line(shade.plot)
+            same = [i for i, said in enumerate(reads) if said == wanted and not done[i].hidden]
+            free = [i for i in same if done[i].shade is None]
+            alike = [i for i in free if done[i].colour in (shade.colour, "")]
+            if not same:
+                raise _UnsupportedError(
+                    "is not right: it shades a curve that is not here. Leave out draw=none,"
+                    " or give the curve its own \\addplot"
+                )
+            return (alike or free or same)[0]
+
+        for shade in self.shades:
+            try:
+                who = named(shade.who) if shade.plot is None else of_plot(shade)
+                to = None if shade.to is None else named(shade.to)
+                its_own = done[who].colour == shade.colour or not shade.colour
+                if to is not None and not its_own and done[to].colour == shade.colour:
+                    who, to = to, who  # it is the other line's shade
+                if to == who:
+                    raise _UnsupportedError("is not right: a shade needs two different plots")
+                if done[who].shade is not None:
+                    raise _UnsupportedError("is not supported: two shades for one line")
+                if not done[who].colour:
+                    done[who] = replace(done[who], colour=shade.colour)
+                elif shade.colour and done[who].colour != shade.colour:
+                    tex = _TO_TEX[done[who].colour]
+                    raise _UnsupportedError(
+                        f"is not supported: a shade in another colour than its line. Use fill={tex}"
+                    )
+            except _UnsupportedError as wrong:
+                self.problem(shade.at, str(wrong))
+                continue
+            done[who] = replace(done[who], shade=Shade(to, shade.value))
+        return done
 
     def _coordinates(self, marks: bool) -> str:
         if not self.source.startswith("{", self.at):
@@ -580,7 +843,10 @@ class _Reader:
         if len(parts) != 2:
             return None
         try:
-            low, high = (parse(p, pgf=True) for p in parts)
+            low, high = (_app_names(parse(p, pgf=True)) for p in parts)
+            letters = names(low) | names(high)
+            if letters and "x" not in letters and "y" not in letters:
+                return low, high  # a slider's: which end is less can change
             return (low, high) if constant(low) < constant(high) else None
         except ExprError:
             return None
@@ -640,12 +906,14 @@ class _Reader:
             self.problem(at, f"is not right: {key} must be less than {key[0]}max")
             view = start
         self.lines.sort(key=lambda item: item[0])
-        lines = [line for _, line in self.lines]
+        lines = self._shaded(self.lines)
         if "domain" in self.options:
             at, value = self.options["domain"]
             ends = self._domain(value)
             if ends is None:
                 self.problem(at, "is not right: write the domain as domain=0:4")
+            elif any(names(end) for end in ends):
+                self.problem(at, "is not supported: letters in the domain of the axis")
             elif constant(ends[0]) > view.x_min or constant(ends[1]) < view.x_max:
                 lines = [_within(line, ends) for line in lines]
         if len(lines) > MAX_LINES:
@@ -653,12 +921,12 @@ class _Reader:
         grid = self.options.get("grid", (0, "none"))[1]
         return _coloured(
             Graph(
-                tuple(lines[:MAX_LINES]),
+                tuple(lines),
                 view,
                 _label_text(self.options.get("xlabel", (0, ""))[1]),
                 _label_text(self.options.get("ylabel", (0, ""))[1]),
                 grid != "none",
-            )
+            ).arranged(range(min(len(lines), MAX_LINES)))
         )
 
 
@@ -761,9 +1029,11 @@ def _as_typed(graph: Graph, before: Graph) -> Graph:
     """``graph`` with each line's text as it was in ``before``, where it says the same. The
     values, all at the start of the code, go back to their places between the lines."""
     waiting = list(range(len(before.lines)))
-    lines: list[tuple[int | None, GraphLine]] = []  # with the index in ``before``
-    values: list[tuple[int | None, GraphLine]] = []
-    for line in graph.lines:
+    # Each with its index in ``before``, if it was there, and in ``graph``.
+    lines: list[tuple[int | None, int]] = []
+    values: list[tuple[int | None, int]] = []
+    typed = list(graph.lines)
+    for now, line in enumerate(graph.lines):
         same = next((i for i in waiting if _same(line, before.lines[i], graph.view)), None)
         if same is not None:
             waiting.remove(same)
@@ -776,15 +1046,16 @@ def _as_typed(graph: Graph, before: Graph) -> Graph:
                 waiting.remove(same)
         if given and same is not None:
             line = replace(line, colour=before.lines[same].colour)
-        (values if given else lines).append((same, line))
-    for index, line in values:
+        typed[now] = line
+        (values if given else lines).append((same, now))
+    for index, now in values:
         at = 0
         if index is not None:
             for place, (other, _) in enumerate(lines, start=1):
                 if other is not None and other < index:
                     at = place
-        lines.insert(at, (index, line))
-    return replace(graph, lines=tuple(line for _, line in lines))
+        lines.insert(at, (index, now))
+    return replace(graph, lines=tuple(typed)).arranged([now for _, now in lines])
 
 
 def _gives(line: GraphLine, name: str) -> bool:

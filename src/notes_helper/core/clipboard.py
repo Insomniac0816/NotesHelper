@@ -28,7 +28,8 @@ from typing import Any, Final
 
 from notes_helper.core import marks as fmt
 from notes_helper.core.editing import pasted_lines
-from notes_helper.core.graph import Graph, description
+from notes_helper.core.graph import Graph
+from notes_helper.core.graph_shade import description
 from notes_helper.core.marks import Marks
 from notes_helper.core.model import Node, NodeType, Style
 from notes_helper.core.table import Table

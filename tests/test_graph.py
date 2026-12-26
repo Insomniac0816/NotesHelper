@@ -18,7 +18,6 @@ from notes_helper.core.graph import (
     LineKind,
     LineStyle,
     View,
-    description,
     draw,
     read_graph,
     read_line,
@@ -26,6 +25,7 @@ from notes_helper.core.graph import (
     slider_value,
     ticks,
 )
+from notes_helper.core.graph_shade import description
 
 
 def graph(*lines: str) -> Graph:

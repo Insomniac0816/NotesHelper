@@ -1,0 +1,565 @@
+"""The area under a curve of the graph sketcher, or between two (task 9.23). No Qt.
+
+``shades`` gives what to fill, as the heights of both edges along x. ``value_label`` is the
+number beside it: the integral, where what is below the x-axis counts as negative, or the
+area, where it counts as positive. ``notes`` says, for a line's row, why there is no shade or
+no number.
+
+The number is worked out from the curve itself, not from what shows, so it is the same at any
+zoom. A curve that is not whole between its limits gets none: a gap (1/x over 0), an end
+(sqrt x below 0) or a place it never reaches. Better no number than a wrong one.
+"""
+
+from __future__ import annotations
+
+import math
+from collections.abc import Callable, Mapping, Sequence
+from dataclasses import dataclass
+from functools import lru_cache
+from itertools import pairwise
+from typing import Final
+
+from notes_helper.core.graph import (
+    Graph,
+    GraphLine,
+    GraphRead,
+    LineKind,
+    Read,
+    Shade,
+    ShadeValue,
+    View,
+    curve_value,
+    known,
+    paths,
+    read_graph,
+)
+from notes_helper.core.graph_expr import Var, compiled, constant, names, number_text
+
+type Height = Callable[[float], float]
+type Values = tuple[tuple[str, float], ...]
+
+WORDS: Final = {ShadeValue.INTEGRAL: "Integral", ShadeValue.AREA: "Area"}
+EXAMPLE: Final = "{0 < x < 3}"
+
+# The limits and the number
+
+
+@dataclass(frozen=True)
+class Found:
+    """What a shade comes to, or ``reason``: why it has no number. ``bare``: the reason is
+    that there are no limits."""
+
+    integral: float = math.nan
+    area: float = math.nan
+    reason: str = ""
+    bare: bool = False
+
+
+class _NoValueError(Exception):
+    """Its text is a ``reason``."""
+
+
+def _bounds(reads: Sequence[Read], values: Mapping[str, float]) -> tuple[float, float]:
+    """The least and the greatest x the limits of every curve allow."""
+    low, high = -math.inf, math.inf
+    x = Var("x")
+    for limit in (limit for read in reads for limit in read.limits):
+        for left, sign, right in zip(limit.parts, limit.signs, limit.parts[1:], strict=False):
+            if left == x and not names(right) & {"x", "y"}:
+                end, above = constant(right, values), sign[0] == "<"
+            elif right == x and not names(left) & {"x", "y"}:
+                end, above = constant(left, values), sign[0] == ">"
+            else:
+                end, above = math.nan, False
+            if not math.isfinite(end):
+                raise _NoValueError(f"the limits must be numbers for x, such as {EXAMPLE}")
+            if above:
+                high = min(high, end)
+            else:
+                low = max(low, end)
+    return low, high
+
+
+CELLS: Final = 256  # the pieces a curve is looked at in
+BUDGET: Final = 20_000  # how often one curve is worked out, at the most
+DEEPEST: Final = 40  # halvings of one piece
+UNEVEN: Final = 1e-3  # of the curve's height: a piece this straight has no gap
+TOO_WILD: Final = "changes too fast to work it out"
+
+
+class _Curve:
+    """One edge of a shade, looked at from ``low`` to ``high`` for places it is not whole."""
+
+    def __init__(self, height: Height, low: float, high: float, name: str) -> None:
+        self._height = height
+        self.low, self.high, self.span = low, high, high - low
+        self.name = name
+        self.left = BUDGET
+
+    def fault(self, said: str) -> _NoValueError:
+        return _NoValueError(f"{self.name} {said}")
+
+    def place(self, x: float) -> str:
+        """``x`` as a message has it: to a ten-thousandth of the limits."""
+        return number_text(round(x, max(4 - math.floor(math.log10(self.span)), 0)) + 0.0)
+
+    def at(self, x: float) -> float:
+        """The height at ``x``: NaN also where it is endless."""
+        self.left -= 1
+        if self.left < 0:
+            raise self.fault(TOO_WILD)
+        value = self._height(x)
+        return value if math.isfinite(value) else math.nan
+
+    def beside(self, x: float, way: int) -> float:
+        """The height the curve comes to at ``x`` from one side (``way``: 1 is the right),
+        NaN if it comes to none."""
+        first, second, third = (self.at(x + way * self.span * d) for d in (1e-2, 1e-3, 1e-4))
+        near = abs(third - second) <= 0.6 * abs(second - first) + 1e-9 * abs(third)
+        return third if near else math.nan
+
+    def through(self, x: float) -> float:
+        """The height at a single place without one, as sin(x)/x has at 0. NaN: a gap."""
+        left, right = self.beside(x, -1), self.beside(x, 1)
+        apart = abs(self.at(x - 1e-4 * self.span) - self.at(x - 1e-3 * self.span))
+        apart += abs(self.at(x + 1e-4 * self.span) - self.at(x + 1e-3 * self.span))
+        whole = abs(left - right) <= 4 * apart + 1e-9 * abs(left)
+        return (left + right) / 2 if whole else math.nan
+
+    def edge(self, has: float, none: float) -> float:
+        """The last place with a height between ``has`` (one) and ``none`` (none)."""
+        for _ in range(60):
+            middle = (has + none) / 2
+            v = self.at(middle)
+            if v == v:
+                has = middle
+            else:
+                none = middle
+        return has
+
+    def check(self) -> list[float]:
+        """The heights at every ``CELLS``-th of the way, once the curve is known to be
+        whole. Raises ``_NoValueError`` if it is not."""
+        places = [self.low + self.span * i / CELLS for i in range(CELLS)] + [self.high]
+        heights = [self.at(x) for x in places]
+        there = [i for i, v in enumerate(heights) if v == v]
+        if not there:
+            raise _NoValueError(f"{self.name} is not between the limits")
+        first, last = there[0], there[-1]
+        for i, way in ((0, 1), (CELLS, -1)):
+            if heights[i] == heights[i]:
+                continue
+            inside = (heights[i + way], self.at(places[i] + way * 1e-4 * self.span))
+            if any(v != v for v in inside):
+                near = places[first if way == 1 else last]
+                word = "only starts" if way == 1 else "ends"
+                raise self.fault(f"{word} at x = {self.place(self.edge(near, places[i]))}")
+            heights[i] = self.beside(places[i], way)
+            if heights[i] != heights[i]:
+                raise self.fault(f"never reaches x = {self.place(places[i])}")
+        for i in range(1, CELLS):
+            if heights[i] != heights[i]:
+                heights[i] = self.through(places[i])
+                if heights[i] != heights[i]:
+                    alone = heights[i + 1] == heights[i + 1]
+                    x = places[i] if alone else self.edge(places[i - 1], places[i])
+                    raise self.fault(f"has a gap at x = {self.place(x)}")
+        top = max(range(CELLS + 1), key=lambda i: abs(heights[i]))
+        if 0 < top < CELLS:
+            self._climb(places[top - 1], places[top + 1], abs(heights[top]))
+        fair = UNEVEN * max(abs(v) for v in heights)
+        for (x0, v0), (x1, v1) in pairwise(zip(places, heights, strict=True)):
+            self._look(x0, v0, x1, v1, fair)
+        return heights
+
+    def _climb(self, low: float, high: float, height: float) -> None:
+        """Go to the highest place between two: 1/x^2 goes up on both sides of its gap, and
+        looking at everything around it would take long."""
+        for _ in range(80):
+            one, other = low + (high - low) * 0.382, low + (high - low) * 0.618
+            first, second = abs(self.at(one)), abs(self.at(other))
+            if not max(first, second) <= 1e6 * height:
+                raise self.fault(f"has a gap at x = {self.place((low + high) / 2)}")
+            low, high = (low, other) if first > second else (one, high)
+
+    def _look(self, x0: float, v0: float, x1: float, v1: float, fair: float) -> None:
+        """Halve a piece until each part is straight. A corner gets there; a jump, or a line
+        the curve runs up to, never does."""
+        waiting = [(x0, v0, x1, v1, 0, 0.0)]
+        while waiting:
+            x0, v0, x1, v1, depth, start = waiting.pop()
+            middle = (x0 + x1) / 2
+            v = self.at(middle)
+            if v != v:
+                v = self.through(middle)
+                if v != v:
+                    raise self.fault(f"has a gap at x = {self.place(middle)}")
+            off = abs(v - (v0 + v1) / 2)
+            if off <= fair:
+                continue
+            start = start or off
+            if depth >= DEEPEST or middle in (x0, x1):
+                if off > start / 2:
+                    self._gap(middle)
+                continue
+            halves = [(x0, v0, middle, v, depth + 1, start), (middle, v, x1, v1, depth + 1, start)]
+            # The steeper half first: a gap is found at once, not after all that is around it.
+            waiting += halves if abs(v1 - v) > abs(v - v0) else reversed(halves)
+
+    def _gap(self, x: float) -> None:
+        near = 1e-6 * self.span
+        for end, way in ((self.low, 1), (self.high, -1)):
+            if abs(x - end) <= near:  # a step at the very end takes nothing away
+                height = self.beside(end, way)
+                if height == height:
+                    return
+                raise self.fault(f"never reaches x = {self.place(end)}")
+        raise self.fault(f"has a gap at x = {self.place(x)}")
+
+
+# Gauss and Kronrod's places and weights, for 7 and 15 of them.
+_PLACES: Final = (
+    0.991455371120812639206854697526329,
+    0.949107912342758524526189684047851,
+    0.864864423359769072789712788640926,
+    0.741531185599394439863864773280788,
+    0.586087235467691130294144691693013,
+    0.405845151377397166906606412076961,
+    0.207784955007898467600689403773245,
+    0.0,
+)
+_FINE: Final = (
+    0.022935322010529224963732008058970,
+    0.063092092629978553290700663189204,
+    0.104790010322250183839876322541518,
+    0.140653259715525918745189590510238,
+    0.169004726639267902826583426598550,
+    0.190350578064785409913256402421014,
+    0.204432940075298892414161999234649,
+    0.209482141084727828012999174891714,
+)
+_ROUGH: Final = {
+    1: 0.129484966168869693270611432679082,
+    3: 0.279705391489276667901467771423780,
+    5: 0.381830050505118944950369775488975,
+    7: 0.417959183673469387755102040816327,
+}
+
+
+def _panel(height: Height, low: float, high: float) -> tuple[float, float]:
+    """The integral from ``low`` to ``high``, and how far off it may be."""
+    middle, half = (low + high) / 2, (high - low) / 2
+    fine = rough = 0.0
+    for i, place in enumerate(_PLACES):
+        both = height(middle + half * place)
+        if place:
+            both += height(middle - half * place)
+        fine += _FINE[i] * both
+        rough += _ROUGH.get(i, 0.0) * both
+    return fine * half, abs(fine - rough) * half
+
+
+def _integral(height: Height, low: float, high: float, size: float) -> tuple[float, float]:
+    """The same, halved until it is right to a very small part of ``size``."""
+    total = off = 0.0
+    waiting = [(low, high, 0)]
+    while waiting:
+        a, b, depth = waiting.pop()
+        value, error = _panel(height, a, b)
+        if error <= 1e-12 * size or depth >= DEEPEST:
+            total, off = total + value, off + error
+            continue
+        middle = (a + b) / 2
+        waiting += [(a, middle, depth + 1), (middle, b, depth + 1)]
+    return total, off
+
+
+PANELS: Final = 16
+
+
+@lru_cache(maxsize=256)
+def found(read: Read, other: Read | None, values: Values) -> Found:
+    """The integral and the area between the curve ``read`` and ``other`` (None: the
+    x-axis), or why there is none."""
+    given = dict(values)
+    reads = [read] if other is None else [read, other]
+    try:
+        low, high = _bounds(reads, given)
+        if low >= high:
+            raise _NoValueError("nothing is between the limits")
+        if not math.isfinite(high - low):
+            return Found(reason="no limits", bare=True)
+        curves: list[_Curve] = []
+        for one, name in zip(reads, ("the curve", "the other curve"), strict=False):
+            assert one.tree is not None
+            curve = compiled(one.tree, given)
+            curves.append(_Curve(lambda x, f=curve: f(x, 0.0), low, high, name))  # type: ignore[misc]
+        return _measured(curves)
+    except _NoValueError as why:
+        return Found(reason=str(why))
+
+
+def _measured(curves: Sequence[_Curve]) -> Found:
+    top, bottom = curves[0], curves[1] if len(curves) > 1 else None
+    low, high, span = top.low, top.high, top.span
+    heights = top.check()
+    if bottom is not None:
+        heights = [a - b for a, b in zip(heights, bottom.check(), strict=True)]
+    size = sum(abs(v) for v in heights) / len(heights) * span
+    if size == 0:
+        return Found(0.0, 0.0)
+
+    def height(x: float) -> float:
+        value = top.at(x) - (bottom.at(x) if bottom is not None else 0.0)
+        if value != value:  # a single place without a height
+            x += 1e-7 * span
+            value = top.at(x) - (bottom.at(x) if bottom is not None else 0.0)
+            if value != value:
+                raise top.fault(TOO_WILD)
+        return value
+
+    # Cut where the curves cross, so each part is all above or all below.
+    cuts = {low + span * i / PANELS for i in range(PANELS)} | {high}
+    for i, (a, b) in enumerate(pairwise(heights)):
+        if a * b < 0:
+            has, end = low + span * i / CELLS, low + span * (i + 1) / CELLS
+            for _ in range(50):
+                middle = (has + end) / 2
+                if (height(middle) < 0) == (a < 0):
+                    has = middle
+                else:
+                    end = middle
+            cuts.add(has)
+    parts = [_integral(height, a, b, size) for a, b in pairwise(sorted(cuts))]
+    if sum(off for _, off in parts) > 1e-7 * size:
+        raise top.fault(TOO_WILD)
+    return Found(math.fsum(v for v, _ in parts), math.fsum(abs(v) for v, _ in parts))
+
+
+def _number(value: float, size: float) -> str:
+    """``= 4.5``, or ``≈ 7.667`` for a number that had to be rounded. ``size``: the area,
+    against which a tiny error is measured."""
+
+    def digits(count: int) -> float:
+        return round(value, count - 1 - math.floor(math.log10(abs(value))))
+
+    if abs(value) <= 1e-9 * size or value == 0:
+        return "= 0"
+    if abs(value - digits(6)) <= 1e-9 * size:
+        return f"= {number_text(digits(6))}"
+    return f"\u2248 {number_text(digits(4) if abs(value) < 1000 else round(value))}"
+
+
+# The shades of a graph
+
+
+def shaded(line: GraphLine, read: Read) -> Shade | None:
+    """The shade a line has now: one that is no curve ``y = ...`` waits with it."""
+    return line.shade if read.kind is LineKind.CURVE and not line.hidden else None
+
+
+def _other(shade: Shade, read: GraphRead) -> Read | None:
+    """The line at the other edge; None for the x-axis."""
+    return None if shade.to is None else read.lines[shade.to]
+
+
+def _together(read: Read, other: Read | None, values: Mapping[str, float]) -> Values:
+    return tuple(sorted({*known(read, values), *(known(other, values) if other else ())}))
+
+
+def _curves(
+    graph: Graph, read: GraphRead, index: int
+) -> tuple[Shade, Read, Read | None, Values] | None:
+    """Line ``index``'s shade and its edges, if it can be shaded now."""
+    said = read.lines[index]
+    shade = shaded(graph.lines[index], said)
+    if shade is None:
+        return None
+    other = _other(shade, read)
+    if other is not None and other.kind is not LineKind.CURVE:
+        return None
+    return shade, said, other, _together(said, other, read.values)
+
+
+def value_label(graph: Graph, read: GraphRead, index: int) -> tuple[str, str] | None:
+    """What line ``index``'s shade says: ``("Area", "= 9")``. None: it says nothing."""
+    here = _curves(graph, read, index)
+    if here is None or here[0].value is ShadeValue.NONE:
+        return None
+    shade, said, other, values = here
+    result = found(said, other, values)
+    if result.reason:
+        return None
+    value = result.area if shade.value is ShadeValue.AREA else result.integral
+    return WORDS[shade.value], _number(value, result.area)
+
+
+def notes(graph: Graph, read: GraphRead) -> dict[int, str]:
+    """Why a line has no shade or no number, for its row."""
+    said: dict[int, str] = {}
+    for index, line in enumerate(graph.lines):
+        shade = shaded(line, read.lines[index])
+        if shade is None:
+            continue
+        here = _curves(graph, read, index)
+        if here is None:
+            assert shade.to is not None
+            said[index] = (
+                f"Not shaded: line {shade.to + 1}, its other edge, is not a curve y = \u2026"
+            )
+        elif shade.value is not ShadeValue.NONE:
+            result = found(*here[1:])
+            word = WORDS[shade.value].lower()
+            if result.bare:
+                said[index] = f"No {word} without limits. Add them, such as {EXAMPLE}"
+            elif result.reason:
+                said[index] = f"No {word}: {result.reason}"
+    return said
+
+
+# Drawing
+
+STEP: Final = 3.0  # pixels between the places a shade's edges are worked out at
+STEEP: Final = 4.0  # pixels up from one place of a curve to the next: more places there
+type Column = tuple[float, float, float]  # x, and the heights of the two edges there
+
+
+@dataclass(frozen=True)
+class Shaded:
+    """The shade of line ``index``, in graph coordinates: its parts, and the straight sides
+    where the limits cut it. ``crosses``: its edges change places."""
+
+    index: int
+    colour: str
+    parts: tuple[tuple[Column, ...], ...]
+    sides: tuple[Column, ...]
+    crosses: bool
+
+
+@lru_cache(maxsize=64)
+def _areas(
+    read: Read, other: Read | None, values: Values, view: View, width: float, height: float
+) -> tuple[tuple[tuple[Column, ...], ...], tuple[Column, ...]]:
+    given = dict(values)
+    reads = [read] if other is None else [read, other]
+    edges = [curve_value(one, given) for one in reads]
+    whole = [compiled(one.tree, given) for one in reads if one.tree is not None]
+    # A curve goes far out of sight beside a pole: a painter cannot take such numbers.
+    least, most = view.y_min - view.height, view.y_max + view.height
+
+    def column(x: float) -> Column | None:
+        heights = [edge(x) for edge in edges]
+        if any(v != v for v in heights):
+            return None
+        held = [min(max(v, least), most) for v in heights]
+        return x, held[0], held[1] if len(held) > 1 else 0.0
+
+    # Where a curve is steep, also the places it was drawn through, so the shade meets it.
+    count = max(int(width / STEP), 8)
+    step = view.width / count
+    rise = STEEP * view.height / height
+    places = {view.x_min + k * step for k in range(-1, count + 2)}
+    for one in reads:
+        needed = known(one, given)
+        for path in paths(one, needed, view, width, height):
+            for a, b in pairwise(path):
+                if abs(b[1] - a[1]) > rise:
+                    places |= {a[0], b[0]}
+
+    def edge_between(has: Column, none: float) -> Column:
+        for _ in range(50):
+            middle = (has[0] + none) / 2
+            there = column(middle)
+            if there is None:
+                none = middle
+            else:
+                has = there
+        return has
+
+    parts: list[tuple[Column, ...]] = []
+    sides: list[Column] = []
+    part: list[Column] = []
+
+    def end(place: Column, way: float) -> None:
+        """A straight side where the limits cut, not where the curve itself ends."""
+        beyond = place[0] + way * step * 1e-3
+        if all(math.isfinite(f(beyond, 0.0)) for f in whole):
+            sides.append(place)
+
+    before: tuple[float, Column | None] | None = None
+    for x in sorted(places):
+        here = column(x)
+        if here is None:
+            if part and before is not None:
+                last = edge_between(part[-1], x)
+                part.append(last)
+                end(last, 1.0)
+                parts.append(tuple(part))
+                part = []
+        else:
+            if not part and before is not None:
+                first = edge_between(here, before[0])
+                part.append(first)
+                end(first, -1.0)
+            part.append(here)
+        before = (x, here)
+    if len(part) > 1:
+        parts.append(tuple(part))
+    return tuple(parts), tuple(sides)
+
+
+def shades(
+    graph: Graph, read: GraphRead, view: View, width: float, height: float
+) -> tuple[Shaded, ...]:
+    """What is shaded in ``view`` on a picture ``width`` by ``height`` pixels."""
+    done: list[Shaded] = []
+    for index, line in enumerate(graph.lines):
+        here = _curves(graph, read, index)
+        if here is None:
+            continue
+        _, said, other, values = here
+        parts, sides = _areas(said, other, values, view, width, height)
+        signs = {a > b for part in parts for _, a, b in part if abs(a - b) > 1e-9 * view.height}
+        if parts:
+            done.append(Shaded(index, line.colour, parts, sides, len(signs) > 1))
+    return tuple(done)
+
+
+# In words
+
+
+def description(graph: Graph) -> str:
+    """The graph in words, for a screen reader: "Graph of y = x^2 and (1, 2)"."""
+    read = read_graph(graph)
+    shown: list[str] = []
+    for index, (line, said) in enumerate(zip(graph.lines, read.lines, strict=True)):
+        if not said.drawn() or line.hidden:
+            continue
+        text = line.text.strip()
+        here = _curves(graph, read, index)
+        if here is not None:
+            to = here[0].to
+            text += f", shaded to {'the x-axis' if to is None else graph.lines[to].text.strip()}"
+            if label := value_label(graph, read, index):
+                word, number = label
+                number = number.removeprefix("= ").replace("\u2248", "about")
+                text += f", {word.lower()} {number}"
+        shown.append(text)
+    if not shown:
+        return "Empty graph"
+    if len(shown) == 1:
+        return f"Graph of {shown[0]}"
+    return f"Graph of {', '.join(shown[:-1])} and {shown[-1]}"
+
+
+__all__ = [
+    "WORDS",
+    "Found",
+    "Shaded",
+    "description",
+    "found",
+    "notes",
+    "shaded",
+    "shades",
+    "value_label",
+]

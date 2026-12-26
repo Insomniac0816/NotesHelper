@@ -770,6 +770,11 @@ QLabel#graphError {
     font-size: 13px;
     padding-bottom: 6px;
 }
+QLabel#graphShadeNote {
+    color: $text_muted;
+    font-size: 13px;
+    padding: 2px 0 6px 0;
+}
 QPushButton#graphAdd {
     background-color: transparent;
     color: $accent;
@@ -870,7 +875,8 @@ QFrame#graphMenu {
     border: 1px solid $border;
     border-radius: 12px;
 }
-QFrame#graphMenu QLabel, QFrame#graphMenu QCheckBox {
+QFrame#graphMenu QLabel, QFrame#graphMenu QCheckBox, QFrame#graphMenu QWidget#graphMenuClear,
+QScrollArea#graphMenuClear > QWidget#qt_scrollarea_viewport {
     background-color: transparent;
 }
 QFrame#graphMenu QLabel#graphMenuLabel {

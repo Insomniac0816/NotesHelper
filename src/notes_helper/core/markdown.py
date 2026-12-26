@@ -59,7 +59,8 @@ from typing import Final
 
 from notes_helper.core.callout import callout_of
 from notes_helper.core.equation import markdown_lines
-from notes_helper.core.graph import Graph, description
+from notes_helper.core.graph import Graph
+from notes_helper.core.graph_shade import description
 from notes_helper.core.marks import HIGHLIGHTS, Format, FormatSet, Marks, formats_per_char
 from notes_helper.core.model import Node, NodeType, TreeNode
 from notes_helper.core.table import Table

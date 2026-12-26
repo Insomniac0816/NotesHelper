@@ -12,7 +12,8 @@ from PySide6.QtCore import QPointF, QRectF, QSize, Qt
 from PySide6.QtGui import QKeyEvent, QMouseEvent, QPainter, QPixmap
 from PySide6.QtWidgets import QWidget
 
-from notes_helper.core.graph import Graph, description
+from notes_helper.core.graph import Graph
+from notes_helper.core.graph_shade import description
 from notes_helper.core.model import Node, TreeNode
 from notes_helper.ui.graph.painter import GraphLook, note_size, paint_graph
 from notes_helper.ui.reader.node_row import IMAGE_GAP, LEADING, ImageRow, RowHost, TagMode
