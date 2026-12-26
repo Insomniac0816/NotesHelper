@@ -1,5 +1,5 @@
 # Later
-Features not yet in a version, grouped by priority (v1.4's are tasks 9.1-9.24 in `TASKS.md`).
+Features not yet in a version, grouped by priority (v1.4's are tasks 9.1-9.25 in `TASKS.md`).
 Within a group, items are in suggested build order.
 
 Every High and Medium item was moved to v1.4 on 2026-12-24, except the ones below. An item with a
@@ -61,6 +61,10 @@ programming). Left out of task 9.23, which shades areas for integrals; build on 
 **More statistics in the graph sketcher.** Other distributions (binomial, Poisson, t, chi-squared), and curved
 fits (quadratic, exponential). Left out of task 9.24, which has the normal curve and the straight line of best
 fit; build on both. The discrete ones (binomial, Poisson) need bars, not a curve: see the charts of 9.21.
+
+**More geometry.** Constructions that follow their points (midpoint, perpendicular, bisector, tangent), measured
+lengths and angles, 3D solids, and more of TikZ. Left out of task 9.25, which draws points, lines, circles and
+angle marks; build on its named points.
 
 ## Deferred: sync
 On hold since 2026-12-16, with the mobile app's sync. Every way to sync a phone had a cost not
