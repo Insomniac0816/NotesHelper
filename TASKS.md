@@ -30,9 +30,12 @@ released; their task lists are in Git history.
 - [ ] 9.10 Long notes open faster.
 - [ ] 9.11 Notes side by side or in tabs.
 - [ ] 9.12 Card box.
+- [ ] 9.21 Charts in notes.
+- [ ] 9.23 Shade the area under a graph.
 - [ ] 9.13 Group left-out items by reason.
 - [ ] 9.14 Notemate follow-up.
 - [ ] 9.15 Import accuracy and speed.
+- [ ] 9.22 Import charts from PowerPoint and Word.
 - [ ] 9.16 One scale for corners and text.
 - [ ] 9.17 Final clean-up and smoothness.
 - [ ] 9.18 v1.4 Settings, guide and changelog.

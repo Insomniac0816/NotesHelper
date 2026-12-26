@@ -1,5 +1,5 @@
 # Later
-Features not yet in a version, grouped by priority (v1.4's are tasks 9.1-9.20 in `TASKS.md`).
+Features not yet in a version, grouped by priority (v1.4's are tasks 9.1-9.23 in `TASKS.md`).
 Within a group, items are in suggested build order.
 
 Every High and Medium item was moved to v1.4 on 2026-12-24, except the ones below. An item with a
@@ -54,6 +54,9 @@ in this order:
   (the notemate becomes a rectangle) and needs a muted, looping, pausing player. Worth it only if
   students ask for it; ask before adding it, as it grows the installer.
 - **APNG:** Qt has no APNG plugin; supporting it means a decoder dependency (ask first).
+
+**Inequalities in the graph sketcher.** Shade a region such as `y < x`, and where several overlap (linear
+programming). Left out of task 9.23, which shades areas for integrals; build on its drawing.
 
 ## Deferred: sync
 On hold since 2026-12-16, with the mobile app's sync. Every way to sync a phone had a cost not
