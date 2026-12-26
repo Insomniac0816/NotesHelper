@@ -1,63 +1,12 @@
 # Later
-Features not yet in a version, grouped by priority (v1.3's are tasks 8.1-8.30 in `TASKS.md`).
+Features not yet in a version, grouped by priority (v1.4's are tasks 9.1-9.20 in `TASKS.md`).
 Within a group, items are in suggested build order.
 
-## High priority
-Planned for 1.3, moved here on 2026-12-23 to make room for the Workshop tasks, which took over
-their numbers (8.7-8.12). Each has a full task file in `tasks/later/`: when one comes back, give
-it a new task number, move its file back to `tasks/`, update its number and its "Depends on",
-and add it to `TASKS.md`.
+Every High and Medium item was moved to v1.4 on 2026-12-24, except the ones below. An item with a
+task file here keeps it in `tasks/later/`: when it comes back, give it a new task number, move its
+file to `tasks/`, update its number and its "Depends on", and add it to `TASKS.md`.
 
-**Fonts per language** (`tasks/later/T8.7-fonts-per-language.md`). A list in Settings, under the
-note font, of writing systems (Chinese, Arabic, Cyrillic, ...) and the font each one uses, so
-mixed-language rows draw each character in its language's font.
-
-**Font per notebook** (`tasks/later/T8.8-font-per-notebook.md`, after fonts per language). An
-optional font for a whole notebook, set from its ⋮ menu. A migration adds a nullable column on
-`notebooks`.
-
-**Cover initials for numbered names** (`tasks/later/T8.9-cover-initials.md`). "Programming II"
-gives "PR", not the same "PI" as "Physics I".
-
-**Credit-line watermarks imported as lines** (`tasks/later/T8.10-credit-line-watermarks.md`). Find
-why a student's repeated credit line failed the repeat test, and flag it as a watermark. Needs
-their PDF as a fixture first.
-
-**Links between notes and backlinks** (`tasks/later/T8.11-note-links.md`). `[[…]]` links to
-another node, following its title, with a list of the places that reference a heading.
-
-**Notes side by side or in tabs** (`tasks/later/T8.12-notes-side-by-side.md`, after live linked
-scrolling, 8.6). Two notes open at once; side by side turns off the note/PDF split. Plain Ctrl+1
-to 5 are kept free for tabs.
-
-The next two come from the UI review of 2026-12-23 (`docs/maintenance/UI_REVIEW_v1.md`, findings
-7 and 8; the rest are tasks 8.23-8.30, or under Medium priority below). They have no task file yet.
-
-**Words broken at ligatures.** In LaTeX PDFs, "fi", "ff" and "ffi" split a word, often over two
-rows ("dif" / "ferent"). It shows on the first screen of fixtures F and G, so it is the first thing
-those students see. Listed in `docs/known-import-issues.md` (task 7.2). Join the pieces in the
-extractor, raise the `min_score` floors of F, G and H, and check that B and E do not change. Taken
-out of "Import accuracy" (under Optimisation) to come first.
-
-**Home cards that say more.** A mockup first. A card is mostly a large blank cover, with a date that
-does not say what it is for. Show the number of notes (the card already has it) and "Changed 23 Dec",
-give notebooks without a cover a plain colour from their initials, and make cards smaller, or add a
-compact size, so eight notebooks fit on a 1536 × 816 window. Goes with "Cover initials for numbered
-names".
-
-## Medium priority
-
-**Card box** (asked 2026-12-24; a mockup first). A place in the Workshop to look after the flashcards
-of every notebook, and to see what is coming.
-- A simple graph of the coming days: a bar a day with how many cards come back, for every notebook
-  or one. It shows a heavy day before it arrives, and what Reschedule (8.9) did.
-  WordVault (https://aerolith.org/wordvault, by César Del Solar; credit him) has a good model: 30 days
-  of bars, coloured by deck, and a chart by week. Here the colours would be the notebooks. Its code is
-  AGPL: take the idea, not the code.
-- Reschedule single cards or one day from there. Postpone and Bring forward (8.9) move them in bulk.
-- One list of all cards: search, sort by due date, stability or times missed, filter by notebook
-  and note, and open a card in its note.
-- Maybe: pause a card without removing it, and start a card again as new.
+## Planned for v1.5
 
 **Drawing annotations** with a pen tablet, touch or the mouse (Qt `QTabletEvent` gives
 pressure, tilt and the eraser end). Four ways to draw, all wanted, on one shared core, built
@@ -93,44 +42,9 @@ in this order:
   touchscreens needs a device).
 - About the size of task 5.8: split into tasks along the steps above.
 
-**Group left-out items by reason** (`tasks/later/T8.26-group-left-out-items.md`, moved here from 1.3 on
-2026-12-24). On the import review screen, one closed group for each reason with its count and Restore
-all, in place of one flat list (714 rows for fixture B). That screen is off by default since "Review
-before saving" (Settings > Import). When it comes back, follow the steps under High priority.
+## Medium priority
 
-**Optimisation** (last in Medium priority: do it after everything above). A final pass over
-what is already built, with no new features.
-- UI/UX: fix rough edges and inconsistencies across screens, themes, menus, focus and shortcuts.
-  From the UI review (`docs/maintenance/UI_REVIEW_v1.md`, findings 11 and 12):
-  - One scale for corners and text: `qss.py` uses 18 corner radii and 14 font sizes. Pick about
-    five of each, as tokens, with a before and after of every screen.
-  - Reader width starts as Wide, which gives lines of about 140 characters. Decide whether Narrow
-    should be the default for new installs, leaving a student's own choice alone.
-- Responsiveness: find what makes the student wait (startup, opening and editing large notes,
-  search, import) and speed it up, measured before and after.
-- Smoothness: remove stutter in scrolling, dragging, resizing and animations.
-- Codebase: final cleanup of dead code, duplication, oversized modules and slow or flaky tests.
-- Import accuracy: make the parsed note much more accurate. Run the fixtures and any real
-  lecture PDFs the student has trouble with, list where the tree is wrong (levels, merged or
-  split lines, missed or wrongly removed headers, footers, watermarks and contents pages,
-  reading order, tables, bullets), and fix the most common cases first. Keep a score per
-  fixture (`min_score` floors) so accuracy only goes up, and add a fixture for each fix.
-- Import speed: measure large PDFs before and after; keep import in the worker, with progress.
-- Opening long notes: make only the rows near the view, and the rest as the student scrolls
-  (a virtual list), so any note opens at once, however long. Task 7.21 took the quick wins,
-  but every row is still a widget made and laid out when the note opens, so the time still
-  grows with the note: 1.9 s for fixture F's 8,657 rows (`docs/performance.md`), and 2.5 s for
-  the 5,728 rows it imported as in the UI review of 2026-12-23. The window does not answer
-  meanwhile. Find,
-  selection, drag, edit mode, study mode, focus, scroll position, the outline and the PDF
-  sync all assume every row exists: each needs a test with real input, and the numbers
-  before and after.
-
-**Notemate, next steps** (the first version, task 8.20, is one global GIF/WebP overlay;
-states and idle variants, and reactions, are tasks 8.21 and 8.22).
-- **Sprite sheets** in place of one file per state: needs the student to give the frame grid
-  and timing; GIF and WebP cover the same need.
-- Maybe: a Liveliness setting (calm, normal, lively) that scales 8.21's variant timing.
+**Notemate, what is left** (the rest is task 9.14).
 - Maybe: one rule for every loop length in place of 8.21's 10 s split (a timer for short
   loops, a growing coin for long ones): at each loop end past the minimum, a chance from
   the loop's length plus a bonus that grows with the time played. Simpler to explain, but
@@ -140,7 +54,6 @@ states and idle variants, and reactions, are tasks 8.21 and 8.22).
   (the notemate becomes a rectangle) and needs a muted, looping, pausing player. Worth it only if
   students ask for it; ask before adding it, as it grows the installer.
 - **APNG:** Qt has no APNG plugin; supporting it means a decoder dependency (ask first).
-- Maybe: notemate picks from a few bundled originals, so no file is needed.
 
 ## Deferred: sync
 On hold since 2026-12-16, with the mobile app's sync. Every way to sync a phone had a cost not
