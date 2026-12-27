@@ -434,17 +434,19 @@ def test_a_hoisted_branch_is_edited_in_place(window: Window) -> None:
     assert_matches_rebuild(view)
 
 
-def test_many_new_rows_draw_the_page_again(window: Window, monkeypatch: pytest.MonkeyPatch) -> None:
-    """Past ``REFRESH_MAX_NEW_ROWS`` the page is drawn from scratch: the same page."""
-    monkeypatch.setattr(note_view_module, "REFRESH_MAX_NEW_ROWS", 0)
+def test_many_new_rows_keep_the_rows_there_were(window: Window) -> None:
+    """However many rows an edit adds, those there were are kept (since task 9.10 the new
+    ones are made only near the view)."""
     view = window.view
     window.select(CACHE)
     before = _widgets(view)
-    window.key(Qt.Key.Key_4, CTRL | ALT)  # Insert a line
-    (new_id,) = window.reader.selected_ids()
-    after = _widgets(view)
-    assert all(after[i] is not before[i] for i in before)  # all made again
-    window.assert_on(new_id, typing=True)
+    QApplication.clipboard().setText("\n".join(f"Pasted {n}" for n in range(300)))
+    window.key(Qt.Key.Key_F2)
+    window.key(Qt.Key.Key_End, CTRL)
+    window.key(Qt.Key.Key_V, CTRL)
+    assert len(view.shown_ids()) >= len(before) + 299
+    assert len(view.made_ids()) < len(before) + 200
+    assert all(view.row(i) is row for i, row in before.items())
     assert_matches_rebuild(view)
 
 

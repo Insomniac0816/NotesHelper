@@ -114,6 +114,8 @@ Node: `id, note_id, parent_id, position, type, content, style, source_page, imag
 - Keep the keyboard focus on the note after every action (button, menu, shortcut, delete,
   undo, hoist), above all in edit mode: on the row acted on, else the nearest row still
   shown. Never leave it on nothing, so the student goes on without clicking the page again.
+- Only the rows of a note near the view are widgets (`NoteView`, `reader/filler.py`): ask for ids
+  (`shown_ids`, `has`) or for one `row`, which makes it. `rows()` makes them all: tests only.
 - Test buttons and focus with real input (`QTest.mouseClick`, `QTest.keyClick`) and assert
   where the focus ends up: calling a slot or `button.click()` skips the focus changes.
 

@@ -27,7 +27,7 @@ released; their task lists are in Git history.
 - [x] 9.7 Fonts per language.
 - [x] 9.8 Font per notebook.
 - [ ] 9.9 Links between notes and backlinks.
-- [ ] 9.10 Long notes open faster.
+- [x] 9.10 Long notes open faster.
 - [ ] 9.11 Notes side by side or in tabs.
 - [ ] 9.26 Full screen for reading and the graph sketcher.
 - [x] 9.12 Card box.

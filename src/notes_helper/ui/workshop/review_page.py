@@ -110,7 +110,7 @@ class _Rows(NoteView):
         self, forest: list[TreeNode], text_size: int, image_path: Callable[[str], Path]
     ) -> None:
         self.set_note(forest, set(), text_size=text_size, show_pages=False, image_path=image_path)
-        self.ensure_built()
+        self.rows()  # all of them made: ``page_height`` must be right
         content = self.widget()
         if content is not None:  # a click goes to the view, which leaves the focus alone
             content.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents)

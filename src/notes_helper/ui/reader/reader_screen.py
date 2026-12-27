@@ -1907,8 +1907,8 @@ class ReaderScreen(QWidget):
         if not inside or node_id is None or not view.is_hidden(node_id):
             return
         for node in reversed(path_to(view.shown_forest, node_id)):
-            row = view.row(node.id)
-            if row is not None and not view.is_hidden(node.id):
+            row = view.row(node.id) if not view.is_hidden(node.id) else None
+            if row is not None:
                 view.focus_row(row)
                 return
 
@@ -3477,7 +3477,7 @@ class ReaderScreen(QWidget):
             editor.setFocus(Qt.FocusReason.OtherFocusReason)
             return
         row = view.current_row
-        if row is None or row not in view.rows() or view.is_hidden(row.node_id):
+        if row is None or not view.holds(row) or view.is_hidden(row.node_id):
             row = view.row_at_top()
         if row is not None:
             view.focus_row(row)
@@ -3878,9 +3878,7 @@ class ReaderScreen(QWidget):
             return None
         whole = (item.node for root in view.forest for item in root.walk())
         parents = {node.id: node.parent_id for node in whole}
-        node_id = shown_node(
-            node_id, parents, lambda i: view.row(i) is not None and not view.is_hidden(i)
-        )
+        node_id = shown_node(node_id, parents, lambda i: view.has(i) and not view.is_hidden(i))
         return view.row(node_id) if node_id is not None else None
 
     def _page_for_row(self, node_id: int) -> int | None:
@@ -4024,9 +4022,10 @@ class ReaderScreen(QWidget):
         if self.effective_pdf_mode() is PdfMode.PDF:
             self.pdf_pane.focus_page()
         elif self._editor is None:
-            rows = self.note_view.visible_rows()
-            if rows:
-                self.note_view.focus_row(rows[0])
+            shown = self.note_view.shown_ids()
+            first = self.note_view.row(shown[0]) if shown else None
+            if first is not None:
+                self.note_view.focus_row(first)
             else:
                 self.note_view.setFocus(Qt.FocusReason.OtherFocusReason)
         return True

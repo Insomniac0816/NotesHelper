@@ -371,3 +371,36 @@ Same machine (2026-12-26), `uv run python tools/perf_start.py --box`, off screen
 - **The search text of a card is made once**, in lower case and without accents, when it is read.
 
 `tests/test_card_box_ui.py` fails if opening it, or selecting and searching, takes over 2 seconds.
+
+# Long notes open faster (task 9.10)
+
+Same machine (2026-12-28), off screen: `tools/perf_open.py` with fixture F and an ordinary
+lecture PDF. "Before" is commit `e172f69`. Open is the median of 5 times from Home; the others
+are one run each, so allow for some noise.
+
+| | Fixture F, before | after | Ordinary, before | after |
+|---|---:|---:|---:|---:|
+| Rows in the note | 5,728 | 5,728 | 850 | 850 |
+| Rows made when it opens | 5,728 | **35** | 850 | **31** |
+| Open | 3,093 ms | **224 ms** | 449 ms | **71 ms** |
+| Edit mode on | 3,085 ms | **169 ms** | 364 ms | **126 ms** |
+| Edit mode off | 6,169 ms | **335 ms** | 745 ms | **127 ms** |
+| Indent | 190 ms | 94 ms | 20 ms | 12 ms |
+| Undo | 213 ms | 51 ms | 23 ms | 15 ms |
+| Scroll step, median | 1.9 ms | 0.5 ms | 1.4 ms | 0.5 ms |
+| Scroll step, slowest | 9 ms | 24 ms | 7 ms | 15 ms |
+| Go to the end | 2 ms | 16 ms | 4 ms | 27 ms |
+| Go to the middle | 2 ms | 51 ms | 3 ms | 64 ms |
+
+(Fixture F gave 8,657 rows when task 7.21 measured it; the import has changed since.)
+
+- **Only the rows near the view are made** (`NoteView`, `ui/reader/filler.py`), and more as the
+  student scrolls. The others keep their room at a guessed height. A guess that is off moves the
+  scroll bar, not the text in view.
+- **What costs more now**: about one scroll step in ten makes the next rows, and a jump makes
+  those around where it lands. Over 300 steps through fixture F, 1 in 20 took over 16 ms, the
+  slowest 30 ms. Over a quarter of the profiled time was the first read of each picture's size:
+  1 to 3 ms just after the import, 0.1 ms from then on.
+- **With a screen reader** (`ui/screen_reader.py`) the note opens as fast, then the other rows are
+  made in steps of about 50 ms: 79 of them for fixture F. After that, edits take as long as before.
+- `tests/test_rows_near_view.py` fails if opening a note of 1,200 rows makes 150 or more.

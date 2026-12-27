@@ -28,11 +28,10 @@ typed in gives one menu, the text box's actions and then the table's.
 An edit that changes the tree's shape shows the new tree with ``refresh`` (task 7.18): the
 rows of nodes still there are kept, placed again and moved between cards as needed, and
 only new nodes get new rows, so an edit on a long note stays quick. ``rebuild`` draws the
-whole page from scratch (entering or leaving edit mode, Cancel, and an edit that would
-need many new rows). Either keeps what is collapsed, the scroll position, the selection,
-the focus and the search matches (the reader finds again right after). Nodes that differ
-from the saved note are marked (``set_changed_ids``); a collapsed row is marked when it
-hides one.
+whole page from scratch (entering or leaving edit mode, and Cancel). Either keeps what is
+collapsed, the scroll position, the selection, the focus and the search matches (the reader
+finds again right after). Nodes that differ from the saved note are marked
+(``set_changed_ids``); a collapsed row is marked when it hides one.
 
 The selection (task 4.3) is kept here: a plain click or an arrow key selects the row it
 lands on; Ctrl/Cmd+click adds or removes a row and Shift+click (or Shift+Up/Down) selects
@@ -66,6 +65,15 @@ dropped row settles into its place. Where
 cursor says no. Near the top or bottom edge the page scrolls. Letting go asks ``drop_host``
 to move the nodes (one undo step); Escape, or anything that redraws the page, cancels with
 no change.
+
+Rows not made yet (task 9.10): a long note has thousands of rows, so only those near the
+view are widgets, and the rest are made as the student scrolls to them. ``_slots`` holds every
+row of the page, made or not; a ``Filler`` keeps the room of those that are not, at a guessed
+height. So nothing here may take a row's absence from ``_by_id`` for its absence from the
+page: ``row`` makes the one asked for, and order, hidden rows, selection, matches and marks
+are kept by id. A row once made stays until the page is drawn again, so the focus is safe on a
+row scrolled away. A guess that was off moves the scroll bar, never what is in view
+(``_still``). While a screen reader runs, the rest is made too, a few rows at a time.
 
 Hoisting (task 6.2): with a hoisted node (``set_hoist``) the page shows only it and its
 subtree, as if it were the whole note; ``forest`` stays the whole note, so the reader and
@@ -107,8 +115,10 @@ from __future__ import annotations
 
 import bisect
 import math
-from collections.abc import Callable, Collection, Sequence
+from collections.abc import Callable, Collection, Iterable, Iterator, Mapping, Sequence
+from contextlib import contextmanager
 from dataclasses import dataclass
+from itertools import islice
 from pathlib import Path
 from typing import Final, Protocol
 
@@ -188,6 +198,7 @@ from notes_helper.ui.editor.equation_editor import EquationEditor
 from notes_helper.ui.editor.inline_editor import InlineEditor
 from notes_helper.ui.note_font import NoteFonts
 from notes_helper.ui.reader.blank_editor import BlankEditor
+from notes_helper.ui.reader.filler import Filler, RowLook, expected_height
 from notes_helper.ui.reader.graph_row import GraphRow
 from notes_helper.ui.reader.node_row import (
     CALLOUT_INSET,
@@ -205,6 +216,7 @@ from notes_helper.ui.reader.node_row import (
 )
 from notes_helper.ui.reader.note_nav import NoteNav
 from notes_helper.ui.reader.table_row import TableRow
+from notes_helper.ui.screen_reader import listening
 from notes_helper.ui.shortcuts import tip_keys
 from notes_helper.ui.text_formats import math_font_file
 from notes_helper.ui.theme import current_tokens
@@ -231,9 +243,15 @@ GHOST_MAX: Final = 160  # px: the ghost of a taller row is cut off here
 GHOST_OPACITY: Final = 0.55
 PARENT_MARK_ALPHA: Final = 40  # of 255: the tint on the row the drop goes under
 NARROW_WIDTH: Final = 760  # the page's widest with Reader width set to Narrow
-# ``refresh`` draws the page again from scratch when an edit needs more new rows than this
-# (a long paste, undoing a big drop): then making every row costs about the same.
-REFRESH_MAX_NEW_ROWS: Final = 150
+# Rows are made when they are nearer the view than ``FILL_FROM`` view heights, and then up to
+# ``FILL_TO`` heights away, so that a few rows of scrolling need none (task 9.10).
+FILL_FROM: Final = 0.5
+FILL_TO: Final = 1.25
+MIN_FILL: Final = 400  # px: the view's height counts as at least this
+FILL_PASSES: Final = 12  # a limit only: two or three are usual
+JUMP_VIEWS: Final = 2  # a jump over rows not made scrolls smoothly over this many heights
+REST_MS: Final = 40  # for a screen reader, the other rows are made this often,
+REST_AT_ONCE: Final = 60  # and this many at a time
 WIDTH_STEP: Final = 1.5  # Column width > Narrower or Wider, times the text size
 
 
@@ -546,11 +564,25 @@ class NoteView(QScrollArea):
         self._hoist_path: list[int] = []  # its ancestors from the top, then itself
         self._hoist_position = 0  # its place among its siblings, for the focus if it goes
         self._focus_hint: int | None = None  # where the focus goes if its row went (6.2)
-        self._rows: list[NodeRow] = []  # reading order
-        self._by_id: dict[int, NodeRow] = {}
-        self._parent_of: dict[int, int | None] = {}
-        self._cards: dict[int, Card] = {}
-        self._callouts: dict[int, CalloutBox] = {}  # the callout each node shows in (8.13)
+        # Every row of the page, made or not, in reading order (task 9.10): only the ones
+        # that were near the view, or asked for, are widgets.
+        self._slots: dict[int, _Slot] = {}
+        self._page_ids: list[int] = []  # what the page holds: rows, and blocks by their id
+        self._members: dict[int, list[int]] = {}  # each block's rows, its title first
+        self._shown: list[int] = []  # the rows no collapsed node hides
+        self._shown_at: dict[int, int] = {}  # each one's place in ``_shown``
+        self._by_id: dict[int, NodeRow] = {}  # the rows made
+        self._cards: dict[int, Card] = {}  # the blocks with a row made
+        self._fillers: set[Filler] = set()  # the room of the others
+        self._filler_of: dict[int, Filler] = {}
+        self._heights: dict[int, int] = {}  # expected, of rows not made
+        self._look: RowLook | None = None  # what ``_heights`` were worked out with
+        self._arranging = False  # inside ``_one_layout``: positions are not to be read
+        self._filling = False
+        self._no_build = False  # ``set_note`` leaves the page to its caller
+        self._rest_timer = QTimer(self)  # the other rows, for a screen reader
+        self._rest_timer.setInterval(REST_MS)
+        self._rest_timer.timeout.connect(self._make_some)
         self._counts: dict[int, int] = {}
         self._collapsed: set[int] = set()
         self._hidden: set[int] = set()
@@ -565,7 +597,9 @@ class NoteView(QScrollArea):
         self._last_focused: int | None = None
         self._matches: list[Match] = []
         self._current_match: int | None = None
-        self._lit: set[int] = set()  # ids of rows showing matches
+        # The matches by row, and which of a row's is the current one.
+        self._match_spans: dict[int, list[tuple[int, int]]] = {}
+        self._match_at: dict[int, int] = {}
         self._peek: set[int] = set()  # nodes opened only to show the current match
         self._content: QWidget | None = None
         self._page_layout: QVBoxLayout | None = None
@@ -657,16 +691,21 @@ class NoteView(QScrollArea):
         self._release_editor()
         self._drop_equation_editor()
         self._release_blank()
-        self._rows, self._by_id, self._cards, self._parent_of = [], {}, {}, {}
-        self._callouts = {}
+        self._slots, self._page_ids, self._members = {}, [], {}
+        self._shown, self._shown_at = [], {}
+        self._by_id, self._cards = {}, {}
+        self._fillers, self._filler_of = set(), {}
+        self._rest_timer.stop()
         self._set_current(None)
         self._framed = None
         self._set_selection(Selection())
-        self._matches, self._current_match, self._lit, self._peek = [], None, set(), set()
+        self._matches, self._current_match, self._peek = [], None, set()
+        self._match_spans, self._match_at = {}, {}
         self._counts = hidden_counts(forest)
         self._collapsed = prune_collapsed(collapsed, forest) - {self._hoist}  # root stays open
         self._hidden = hidden_ids(self.shown_forest, self._collapsed)
         self._text_size, self._show_pages = text_size, show_pages
+        self._forget_heights()
         self._pages_open = pages_open
         self.note_nav.setParent(self)  # out of the page about to be deleted
         old = self.takeWidget()
@@ -676,7 +715,7 @@ class NoteView(QScrollArea):
         self._built = False
         if fonts is not None:
             self.set_fonts(fonts)
-        if self.isVisible():
+        if self.isVisible() and not self._no_build:
             self.ensure_built()
         if hoist_changed:
             self.hoist_changed.emit()
@@ -703,9 +742,10 @@ class NoteView(QScrollArea):
         )
         self.note_nav.setVisible(shown)
 
-    def ensure_built(self) -> None:
-        """Make the rows now. Otherwise they are made when the view is first shown, at
-        its real width, so every row is laid out once instead of at each passing size."""
+    def ensure_built(self, *, fill: bool = True) -> None:
+        """Lay out the page now, with the rows near the view (not with ``fill`` off: the
+        caller scrolls first). Otherwise it is done when the view is first shown, at its real
+        width, so every row is laid out once instead of at each passing size."""
         if self._built:
             return
         self._built = True
@@ -718,54 +758,351 @@ class NoteView(QScrollArea):
         )
         page.setSpacing(CARD_GAP)
         self._page_layout = page
-        self._page_widgets = []
-        # Rows and cards start at the width they will have (Qt's default is 640), so each
-        # is laid out once. The page goes into the scroll area last, which shows it and all
-        # its rows in one go.
         content.resize(self.viewport().width(), self.viewport().height())
-        self._card_width = max(content.width() - 2 * PAGE_MARGIN_X - 8 - 2 * side, 100)
-        for slot in self._plan(self.shown_forest):
-            node_id = slot.item.node.id
-            row = self._row(slot.item, slot.kind, slot.indent)
-            row.resize(self._row_width(slot), 10)
-            if slot.card is None:
-                page.addWidget(row)
-                self._page_widgets.append(row)
-            else:
-                card = self._cards.get(slot.card)
-                if card is None:
-                    card = self._cards[slot.card] = self._new_card(slot.card)
-                    page.addWidget(card)
-                    self._page_widgets.append(card)
-                if slot.card == node_id:
-                    card.set_callout(slot.callout.preset if slot.callout is not None else None)
-                card.rows.addWidget(row)
-                card.widgets.append(row)
-            self._rows.append(row)
-            self._by_id[node_id] = row
-            self._parent_of[node_id] = slot.parent_id
-            if slot.callout is not None:
-                self._callouts[node_id] = slot.callout
+        self._content = content
+        self._take_plan(self._plan(self.shown_forest))
+        self._page_widgets = []
+        if self._page_ids:
+            filler = self._new_filler(list(self._page_ids), content)
+            page.addWidget(filler)
+            self._page_widgets.append(filler)
         page.addStretch(1)
         page.addWidget(self.note_nav)
         self._show_nav()
-        for node_id in self._collapsed:
-            self._by_id[node_id].set_collapsed(True, self._counts.get(node_id, 0))
-        for node_id in self._hidden:  # shown is the default: only hide
-            self._by_id[node_id].hide()
-            card = self._cards.get(node_id)
-            if card is not None:
-                card.hide()
-        for row in self._rows:
-            self._paint_row_study(row)
-        self._place_callouts()
-        self._paint_matches()
-        self._paint_selection()
-        self._marked = set()
-        self._paint_changes()
+        self._read_matches()
+        self._marked = self._ids_to_mark()
         self.setWidget(content)
-        self._content = content
+        with self._one_layout():
+            self._measure_fillers()
+        if fill:
+            self._fill_view()
+        self._watch_screen_reader()
+
+    # Rows made as they come near the view (task 9.10)
+
+    def _take_plan(self, slots: list[_Slot]) -> None:
+        """Where every row goes, made or not, and which are shown."""
+        self._slots = {slot.item.node.id: slot for slot in slots}
+        self._page_ids, self._members = [], {}
+        for node_id, slot in self._slots.items():
+            if slot.card is None:
+                self._page_ids.append(node_id)
+                continue
+            if slot.card not in self._members:
+                self._members[slot.card] = []
+                self._page_ids.append(slot.card)
+            self._members[slot.card].append(node_id)
+        self._find_shown()
+
+    def _find_shown(self) -> None:
+        self._hidden = hidden_ids(self.shown_forest, self._collapsed)
+        self._shown = [i for i in self._slots if i not in self._hidden]
+        self._shown_at = {node_id: at for at, node_id in enumerate(self._shown)}
+
+    def _new_filler(self, ids: list[int], parent: QWidget) -> Filler:
+        filler = Filler(ids, self._fill_soon, parent)
+        self._fillers.add(filler)
+        for node_id in ids:
+            self._filler_of[node_id] = filler
+        return filler
+
+    def _fill_soon(self) -> None:
+        """Empty room is on screen (what is in view shrank): rows go there next."""
+        QTimer.singleShot(0, self, self._fill_view)
+
+    def _expected(self, node_id: int) -> int:
+        """About how tall row ``node_id`` will be."""
+        height = self._heights.get(node_id)
+        if height is None:
+            slot = self._slots[node_id]
+            look = self._look
+            if look is None:
+                look = self._look = RowLook(
+                    self._text_size,
+                    self._leading,
+                    self._fonts.families(self.font().families()),
+                    self._editing,
+                    self._show_pages and self._tags is not TagMode.NEVER,
+                )
+            height = self._heights[node_id] = expected_height(
+                slot.item.node, slot.kind, slot.indent, self._row_width(slot), look
+            )
+        return height
+
+    def _expected_entry(self, node_id: int, filler: Filler) -> int | None:
+        """The height of a row or, on the page, of a block not made yet; None: not shown."""
+        if node_id in self._hidden:
+            return None
+        if filler.parentWidget() is self._content and node_id in self._members:
+            rows = [i for i in self._members[node_id] if i not in self._hidden]
+            return 2 * CARD_PAD_Y + sum(self._expected(i) for i in rows)
+        return self._expected(node_id)
+
+    def _measure_fillers(self) -> None:
+        """Make each filler as tall as the rows it stands in for (inside ``_one_layout``)."""
+        for filler in self._fillers:
+            self._measure(filler)
+
+    def _measure(self, filler: Filler) -> None:
+        on_page = filler.parentWidget() is self._content
+        heights = [self._expected_entry(i, filler) for i in filler.ids]
+        filler.measure(heights, CARD_GAP if on_page else 0)
+
+    def _forget_heights(self) -> None:
+        """Something every row's height depends on changed (width, text size, font)."""
+        self._heights, self._look = {}, None
+
+    @contextmanager
+    def _one_layout(self) -> Iterator[None]:
+        """Change rows with the page's layouts off, then lay the page out once: showing a
+        widget lays out every layout above it at once. Inside another one, it is laid out
+        when that one ends."""
+        content, page = self._content, self._page_layout
+        if self._arranging or content is None or page is None:
+            yield
+            return
+        self._arranging = True
+        updates = content.updatesEnabled()
+        content.setUpdatesEnabled(False)
+        for layout in [page, *(card.rows for card in self._cards.values())]:
+            layout.setEnabled(False)
+        try:
+            yield
+        finally:
+            self._arranging = False
+            for layout in [page, *(card.rows for card in self._cards.values())]:
+                layout.setEnabled(True)
+            self._settle()
+            content.setUpdatesEnabled(updates)
+
+    def _make(self, ids: Iterable[int]) -> None:
+        """Make the rows ``ids`` that are not made yet, in place of their empty room. What is
+        in view may move: see ``_still``."""
+        wanted = [i for i in ids if i in self._slots and i not in self._by_id]
+        wanted += {
+            root
+            for i in wanted
+            if (root := self._band_root(i)) is not None and root not in self._by_id
+        } - set(wanted)  # a row draws the band of its block from the block's first row
+        if not wanted:
+            return
+        with self._one_layout():
+            cards = dict.fromkeys(
+                card
+                for i in wanted
+                if (card := self._slots[i].card) is not None and card not in self._cards
+            )
+            self._replace_room({i: self._open_card(i) for i in cards})
+            for i in cards:
+                self._cards[i].setVisible(i not in self._hidden)
+            made: dict[int, QWidget] = {}
+            for node_id in wanted:
+                slot = self._slots[node_id]
+                row = self._row(slot.item, slot.kind, slot.indent)
+                row.resize(self._row_width(slot), 10)  # so it is laid out once
+                self._by_id[node_id] = row
+                made[node_id] = row
+            self._replace_room(made)
+            for node_id in wanted:
+                row = self._by_id[node_id]
+                self._dress(row)
+                row.setVisible(node_id not in self._hidden)
+
+    def _open_card(self, node_id: int) -> Card:
+        """The card of a block, with room for its rows."""
+        card = self._cards[node_id] = self._new_card(node_id)
+        callout = self._slots[node_id].callout
+        card.set_callout(callout.preset if callout is not None else None)
+        card.rows.setEnabled(False)  # until ``_one_layout`` ends
+        return card
+
+    def _replace_room(self, made: Mapping[int, QWidget]) -> None:
+        """Put the widgets ``made`` where the fillers keep their room, each filler split
+        around them."""
+        by_filler: dict[Filler, set[int]] = {}
+        for node_id in made:
+            by_filler.setdefault(self._filler_of[node_id], set()).add(node_id)
+        for filler, here in by_filler.items():
+            parent = filler.parentWidget()
+            card = parent if isinstance(parent, Card) else None
+            layout = card.rows if card is not None else self._page_layout
+            assert layout is not None and parent is not None
+            widgets: list[QWidget] = []
+            run: list[int] = []
+            for node_id in filler.ids:
+                if node_id not in here:
+                    run.append(node_id)
+                    continue
+                if run:
+                    widgets.append(self._new_filler(run, parent))
+                    run = []
+                del self._filler_of[node_id]
+                widgets.append(made[node_id])
+            if run:
+                widgets.append(self._new_filler(run, parent))
+            held = card.widgets if card is not None else self._page_widgets
+            at = next(i for i, widget in enumerate(held) if widget is filler)
+            held[at : at + 1] = widgets
+            at = layout.indexOf(filler)  # a drag's open gap is in the layout alone
+            self._drop_filler(filler, layout)
+            for i, widget in enumerate(widgets):
+                layout.insertWidget(at + i, widget)
+                if isinstance(widget, Filler):
+                    self._measure(widget)
+        for node_id, widget in made.items():
+            if isinstance(widget, Card) and not widget.widgets:  # just opened
+                room = self._new_filler(list(self._members[node_id]), widget)
+                widget.rows.addWidget(room)
+                widget.widgets.append(room)
+                self._measure(room)
+
+    def _drop_filler(self, filler: Filler, layout: QVBoxLayout | None = None) -> None:
+        self._fillers.discard(filler)
+        if layout is not None:
+            layout.removeWidget(filler)
+        filler.hide()
+        filler.deleteLater()
+
+    def _dress(self, row: NodeRow) -> None:
+        """Everything the page shows on a row besides its node: a row just made gets what it
+        would have if it had been there all along."""
+        node_id = row.node_id
+        if node_id in self._collapsed:
+            row.set_collapsed(True, self._counts.get(node_id, 0))
+        self._paint_row_study(row)
+        self._paint_callout(row)
+        self._paint_row_matches(row)
+        row.set_changed(node_id in self._marked)
+        self._paint_row_selection(row)
+
+    @contextmanager
+    def _still(self) -> Iterator[None]:
+        """Whatever rows are made or change height in here, what is in view stays where it is
+        on the screen."""
+        spot = None if self._arranging else self._spot()
+        bar = self.verticalScrollBar()
+        at_end = spot is not None and spot[2] and bar.maximum() > 0 and bar.value() == bar.maximum()
+        yield
+        if spot is None:
+            return
         self._settle()
+        node_id, offset, _ = spot
+        y = self._y_of(node_id)
+        if at_end:
+            bar.setValue(bar.maximum())  # the End key: the end is where it was asked for
+        elif y is not None:
+            bar.setValue(y + offset)
+
+    def _made_shown(self) -> list[NodeRow]:
+        """The rows made and shown, in reading order."""
+        return [row for i in self._shown if (row := self._by_id.get(i)) is not None]
+
+    def _spot(self) -> tuple[int, int, bool] | None:
+        """What holds the view in place: the first row in it, how far the top of the view is
+        past it, and whether it is only expected there (True: not made yet)."""
+        bar = self.verticalScrollBar()
+        top = bar.value()
+        made = self._made_shown()
+        at = bisect.bisect_right(made, top, key=lambda row: self.row_y(row) + row.height())
+        if at < len(made) and self.row_y(made[at]) < top + self.viewport().height():
+            return made[at].node_id, top - self.row_y(made[at]), False
+        for filler, y in self._filler_places():
+            node_id = filler.at(top - y)
+            if node_id is not None:
+                return node_id, top - y - filler.top_of(node_id), True
+        return None
+
+    def _filler_places(self) -> list[tuple[Filler, int]]:
+        """The fillers that take up room, each with its top in page coordinates."""
+        content = self._content
+        if content is None:
+            return []
+        places = []
+        for filler in self._fillers:
+            parent = filler.parentWidget()
+            if filler.isHidden() or (isinstance(parent, Card) and parent.isHidden()):
+                continue
+            places.append((filler, filler.mapTo(content, QPoint(0, 0)).y()))
+        return places
+
+    def _y_of(self, node_id: int) -> int | None:
+        """The top of a row in page coordinates, or where it is expected."""
+        row = self._by_id.get(node_id)
+        if row is not None:
+            return self.row_y(row)
+        filler = self._filler_of.get(node_id)
+        if filler is None or self._content is None:  # in a card that is not made
+            slot = self._slots.get(node_id)
+            filler = self._filler_of.get(slot.card) if slot and slot.card is not None else None
+            if slot is None or filler is None or self._content is None:
+                return None
+            node_id = slot.card if slot.card is not None else node_id
+        return filler.mapTo(self._content, QPoint(0, 0)).y() + filler.top_of(node_id)
+
+    def _missing(self, margin: int) -> list[int]:
+        """The rows not made yet that are expected in the view, or ``margin`` px around it."""
+        top = self.verticalScrollBar().value() - margin
+        bottom = self.verticalScrollBar().value() + self.viewport().height() + margin
+        missing: list[int] = []
+        for filler, y in self._filler_places():
+            on_page = filler.parentWidget() is self._content
+            for node_id in filler.between(top - y, bottom - y):
+                if not on_page or node_id not in self._members:
+                    missing.append(node_id)
+                    continue
+                at = y + filler.top_of(node_id) + CARD_PAD_Y  # a block: its rows in view
+                found = [node_id]  # at least its title, so the block is made
+                for i in self._members[node_id]:
+                    if i in self._hidden:
+                        continue
+                    height = self._expected(i)
+                    if at + height > top and at < bottom and i != node_id:
+                        found.append(i)
+                    at += height
+                missing += found
+        return missing
+
+    @Slot()
+    def _fill_view(self) -> None:
+        """Make the rows in view, and some above and below it so that the next scroll finds
+        them there. What is in view stays where it is."""
+        if not self._built or self._filling or self._arranging or not self._fillers:
+            return
+        height = max(self.viewport().height(), MIN_FILL)
+        self._filling = True
+        try:
+            for _ in range(FILL_PASSES):  # rows shorter than expected leave room for more
+                if not self._missing(round(height * FILL_FROM)):
+                    break
+                with self._still():
+                    self._make(self._missing(round(height * FILL_TO)))
+        finally:
+            self._filling = False
+
+    def _make_rest(self) -> None:
+        """Every row not made yet (whoever asks for all of them)."""
+        self.ensure_built()
+        if self._fillers:
+            with self._still():
+                self._make(list(self._slots))
+
+    # Screen readers find a row only if it is a widget (task 9.10): while one is running, the
+    # rows out of view are made too, some at a time, so the note still opens at once.
+
+    def _watch_screen_reader(self) -> None:
+        if self._built and self._fillers and not self._rest_timer.isActive() and listening():
+            self._rest_timer.start()
+
+    @Slot()
+    def _make_some(self) -> None:
+        if not self._built or not self._fillers or not listening():
+            self._rest_timer.stop()
+            return
+        if self.dragging or motion.is_running(self.verticalScrollBar(), "scroll"):
+            return  # the next tick
+        rest = (i for i in self._slots if i not in self._by_id)
+        with self._still():
+            self._make(list(islice(rest, REST_AT_ONCE)))
 
     def showEvent(self, event: QShowEvent) -> None:
         super().showEvent(event)
@@ -910,19 +1247,22 @@ class NoteView(QScrollArea):
         for child in item.children:
             self._plan_node(child, item, None, indent + step, slots)
 
-    def _place_callouts(self) -> set[QWidget | None]:
-        """Tell each row shown the callout it is in, and whether it is the first or last row
-        shown there (folding changes that). Returns the parents of the rows it changed."""
-        touched: set[QWidget | None] = set()
-        shown = [row for row in self._rows if row.node_id not in self._hidden]
-        boxes = [self._callouts.get(row.node_id) for row in shown]
-        for i, (row, box) in enumerate(zip(shown, boxes, strict=True)):
-            last = box is not None and (i + 1 == len(boxes) or boxes[i + 1] != box)
-            if row.set_callout(
-                box, top=box is not None and box.root_id == row.node_id, bottom=last
-            ):
-                touched.add(row.parentWidget())
-        return touched
+    def _paint_callout(self, row: NodeRow) -> None:
+        """Tell a row shown the callout it is in, and whether it is the first or last row
+        shown there (folding changes that)."""
+        at = self._shown_at.get(row.node_id)
+        if at is None:
+            return
+        box = self._slots[row.node_id].callout
+        after = self._shown[at + 1] if at + 1 < len(self._shown) else None
+        last = box is not None and (after is None or self._slots[after].callout != box)
+        first = box is not None and box.root_id == row.node_id
+        row.set_callout(box, top=first, bottom=last)
+
+    def _place_callouts(self) -> None:
+        """``_paint_callout`` for every row (inside ``_one_layout``)."""
+        for row in self._by_id.values():
+            self._paint_callout(row)
 
     def _row_width(self, slot: _Slot) -> int:
         """The width a new row starts at (Qt's default is 640), so it is laid out once."""
@@ -937,10 +1277,10 @@ class NoteView(QScrollArea):
     def set_text_size(self, size: int) -> None:
         if size == self._text_size:
             return  # unchanged: a note opening applies every setting (task 7.21)
-        self._text_size = size
-        for row in self._rows:
-            row.set_text_size(size)
-        self._relayout()
+        with self._new_look():
+            self._text_size = size
+            for row in self._by_id.values():
+                row.set_text_size(size)
 
     @property
     def text_size(self) -> int:
@@ -951,18 +1291,18 @@ class NoteView(QScrollArea):
         ``note_font.resolve_fonts``)."""
         if fonts == self._fonts:
             return
-        self._fonts = fonts
-        for row in self._rows:
-            row.set_fonts(fonts)
-        for each in (self._text_editor, self._cell_editor):
-            if each is not None:
-                each.fonts = fonts
-        editor, open_row = self._editor, self._editor_row
-        if isinstance(open_row, TableRow) and editor is not None:
-            editor.set_font(open_row.cell_font(open_row.cell[0]))
-        elif editor is not None and open_row is not None:
-            editor.set_font(open_row.text_font)
-        self._relayout()
+        with self._new_look():
+            self._fonts = fonts
+            for row in self._by_id.values():
+                row.set_fonts(fonts)
+            for each in (self._text_editor, self._cell_editor):
+                if each is not None:
+                    each.fonts = fonts
+            editor, open_row = self._editor, self._editor_row
+            if isinstance(open_row, TableRow) and editor is not None:
+                editor.set_font(open_row.cell_font(open_row.cell[0]))
+            elif editor is not None and open_row is not None:
+                editor.set_font(open_row.text_font)
 
     @property
     def font_family(self) -> str | None:
@@ -975,10 +1315,10 @@ class NoteView(QScrollArea):
     def set_tag_mode(self, mode: TagMode) -> None:
         if mode == self._tags:
             return
-        self._tags = mode
-        for row in self._rows:
-            row.set_tag_mode(mode)
-        self._relayout()
+        with self._new_look():
+            self._tags = mode
+            for row in self._by_id.values():
+                row.set_tag_mode(mode)
 
     @property
     def line_spacing(self) -> float:
@@ -987,10 +1327,10 @@ class NoteView(QScrollArea):
     def set_line_spacing(self, leading: float) -> None:
         if leading == self._leading:
             return
-        self._leading = leading
-        for row in self._rows:
-            row.set_line_spacing(leading)
-        self._relayout()
+        with self._new_look():
+            self._leading = leading
+            for row in self._by_id.values():
+                row.set_line_spacing(leading)
 
     @property
     def narrow(self) -> bool:
@@ -998,8 +1338,8 @@ class NoteView(QScrollArea):
 
     def set_reader_width(self, *, narrow: bool) -> None:
         if narrow != self._narrow:
-            self._narrow = narrow
-            self._relayout()
+            with self._new_look():
+                self._narrow = narrow
 
     def page_width(self) -> int:
         """How wide the page's rows and cards are laid out, gutters included."""
@@ -1011,7 +1351,7 @@ class NoteView(QScrollArea):
 
     def restyle(self) -> None:
         """The theme changed: draw every row again in its colours."""
-        for row in self._rows:
+        for row in self._by_id.values():
             row.restyle()
         self._restyle_equation_editor()
         self.viewport().update()
@@ -1022,12 +1362,18 @@ class NoteView(QScrollArea):
             return 0
         return max((width - NARROW_WIDTH) // 2, 0)
 
-    def _relayout(self) -> None:
+    @contextmanager
+    def _new_look(self) -> Iterator[None]:
+        """Change what every row's height depends on: the row at the top stays there."""
         anchor = self._anchor() if self._built and self.isVisible() else None
-        self._settle()
+        yield
+        self._forget_heights()
+        with self._one_layout():
+            self._measure_fillers()
         self.sync_editor()
         if anchor is not None:
             self.scroll_to(*anchor)
+        self._fill_view()
 
     # Edit mode
 
@@ -1052,12 +1398,12 @@ class NoteView(QScrollArea):
         row, else the first selected; None if none."""
         focused = QApplication.focusWidget()
         while focused is not None and focused is not self:
-            if isinstance(focused, NodeRow) and focused in self._rows:
+            if isinstance(focused, NodeRow) and self.holds(focused):
                 return focused.node_id
             focused = focused.parentWidget()
-        if self._framed is not None and self._framed in self._by_id:
+        if self._framed is not None and self._framed in self._slots:
             return self._framed
-        if self._current is not None and self._current in self._rows:
+        if self._current is not None and self.holds(self._current):
             return self._current.node_id
         selected = self.selected_ids
         return selected[0] if selected else None
@@ -1101,7 +1447,7 @@ class NoteView(QScrollArea):
         parent = self._hoist_path[-2] if len(self._hoist_path) > 1 else None
         node_id = self._hoist
         self.set_hoist(parent)
-        row = self._by_id.get(node_id)
+        row = self.row(node_id)
         if row is not None:
             self.focus_row(row)  # where the student was, now among its siblings
         return True
@@ -1467,7 +1813,7 @@ class NoteView(QScrollArea):
         row = self._editor_row if self._editor is not None else None
         if row is None:
             row = self.current_row
-        if row is None or row not in self._rows or self.is_hidden(row.node_id):
+        if row is None or not self.holds(row) or self.is_hidden(row.node_id):
             return False
         below = row.editor_rect().bottomLeft().toPoint()
         self._exec_row_menu(row, row.mapToGlobal(below))
@@ -1477,9 +1823,9 @@ class NoteView(QScrollArea):
         """The lines among ``ids`` (shown rows) and the look that toggles them: plain
         text if the first of them is a pill now, else a pill."""
         lines = tuple(
-            i for i in ids if i in self._by_id and self._by_id[i].item.node.type is NodeType.LINE
+            i for i in ids if i in self._slots and self._slots[i].item.node.type is NodeType.LINE
         )
-        first = self._by_id[lines[0]] if lines else None
+        first = self._slots[lines[0]] if lines else None
         return lines, not (first is not None and first.kind is RowKind.CHIP)
 
     def contextMenuEvent(self, event: QContextMenuEvent) -> None:
@@ -1487,7 +1833,7 @@ class NoteView(QScrollArea):
         Shift+F10) opens the current row's, below the start of its text."""
         if event.reason() is QContextMenuEvent.Reason.Keyboard:
             row = self.current_row
-            if row is None or row not in self._rows or self.is_hidden(row.node_id):
+            if row is None or not self.holds(row) or self.is_hidden(row.node_id):
                 super().contextMenuEvent(event)
                 return
             below = row.editor_rect().bottomLeft().toPoint()
@@ -1498,7 +1844,7 @@ class NoteView(QScrollArea):
         widget = viewport.childAt(viewport.mapFromGlobal(event.globalPos()))
         while widget is not None and not isinstance(widget, NodeRow):
             widget = widget.parentWidget()
-        if widget is None or widget not in self._rows:
+        if widget is None or not self.holds(widget):
             super().contextMenuEvent(event)
             return
         if isinstance(widget, TableRow) and self._editing:
@@ -1550,26 +1896,30 @@ class NoteView(QScrollArea):
         before = self._before_redraw()
         matches, current_match = self._matches, self._current_match
         peek = self._peek
-        self.set_note(
-            forest,
-            self._collapsed,
-            text_size=self._text_size,
-            show_pages=self._show_pages,
-            pages_open=self._pages_open,
-        )
+        built, self._no_build = self._no_build, True  # not at the top: at the place kept
+        try:
+            self.set_note(
+                forest,
+                self._collapsed,
+                text_size=self._text_size,
+                show_pages=self._show_pages,
+                pages_open=self._pages_open,
+            )
+        finally:
+            self._no_build = built
         self._matches, self._current_match = matches, current_match
         self._peek = peek & self._collapsed
-        self.ensure_built()
+        self.ensure_built(fill=before.anchor is None)
         self._after_redraw(before)
 
     def refresh(self, forest: list[TreeNode]) -> None:
         """``rebuild`` after an edit (task 7.18), changing only what differs: rows whose
-        node is still there are kept and moved, placed again and told their new node; only
-        new nodes (or ones that need another kind of row) get a new row, and only the
-        layouts whose order changed are filled again. The page then matches a rebuild:
-        collapsed nodes, badges, changed marks, matches, selection, scroll and focus.
-        Falls back to ``rebuild`` before the page is built, when the hoisted node went, or
-        when too many rows would be new (``REFRESH_MAX_NEW_ROWS``)."""
+        node is still there are kept and moved, placed again and told their new node, and
+        only the layouts whose order changed are filled again. New nodes (and ones that need
+        another kind of row) get a row if they are near the view (task 9.10). The page then
+        matches a rebuild: collapsed nodes, badges, changed marks, matches, selection, scroll
+        and focus. Falls back to ``rebuild`` before the page is built, or when the hoisted
+        node went."""
         content, page = self._content, self._page_layout
         hoist = self._hoist
         if (
@@ -1581,14 +1931,6 @@ class NoteView(QScrollArea):
             self.rebuild(forest)
             return
         slots = self._plan(branch_forest(forest, hoist))
-        reused = {
-            slot.item.node.id: row
-            for slot in slots
-            if (row := self._by_id.get(slot.item.node.id)) is not None and _fits(row, slot)
-        }
-        if len(slots) - len(reused) > REFRESH_MAX_NEW_ROWS:
-            self.rebuild(forest)
-            return
         rows_slide = self._start_rows_slide(slots)
         before = self._before_redraw()
         self._forest = forest
@@ -1598,73 +1940,45 @@ class NoteView(QScrollArea):
         self._release_editor()
         self._drop_equation_editor()
         self._release_blank()
-        old_rows, old_cards = self._rows, self._cards
-        homes = {row: row.parentWidget() for row in reused.values()}
-        # Showing a widget lays out every layout above it at once: with the page's
-        # layouts off, the page is laid out once at the end instead of per row shown.
-        layouts = [page, *(card.rows for card in old_cards.values())]
-        content.setUpdatesEnabled(False)
-        for layout in layouts:
-            layout.setEnabled(False)
-        try:
-            created, touched = self._arrange(slots, reused, page)
-            had = set(old_cards.values())
-            new_cards = [c for c in self._cards.values() if c not in had]
-            for card in new_cards:
-                card.rows.setEnabled(False)
+        with self._one_layout():
+            old_rows, old_cards = self._by_id, self._cards
+            homes = {row: row.parentWidget() for row in old_rows.values()}
             self._counts = hidden_counts(forest)
             self._collapsed = prune_collapsed(self._collapsed, forest) - {self._hoist}
-            self._hidden = hidden_ids(self.shown_forest, self._collapsed)
+            self._arrange(slots, content, page)
             self._peek &= self._collapsed
-            for row in self._rows:
-                node_id = row.node_id
-                if node_id in self._collapsed:
-                    badge = row.set_collapsed(True, self._counts.get(node_id, 0))
-                else:
-                    badge = row.collapsed and row.set_collapsed(False, 0)
-                if badge:
-                    touched.add(row.parentWidget())
+            for node_id, row in self._by_id.items():
+                folded = node_id in self._collapsed
+                row.set_collapsed(folded, self._counts.get(node_id, 0) if folded else 0)
                 shown = node_id not in self._hidden
-                # A new or moved widget waits for its layout to show it: say now.
-                moved = node_id in created or homes.get(row) is not row.parentWidget()
-                if moved or row.isHidden() == shown:
+                # A moved widget waits for its layout to show it: say now.
+                if homes[row] is not row.parentWidget() or row.isHidden() == shown:
                     row.setVisible(shown)
-                    touched.add(row.parentWidget())
-            touched |= self._place_callouts()
+            self._place_callouts()
             for node_id, card in self._cards.items():
                 shown = node_id not in self._hidden
-                if card in new_cards or card.isHidden() == shown:
+                if old_cards.get(node_id) is not card or card.isHidden() == shown:
                     card.setVisible(shown)
-            kept_rows, kept_cards = set(self._rows), set(self._cards.values())
-            for row in old_rows:
-                if row not in kept_rows:
+            for node_id, row in old_rows.items():
+                if self._by_id.get(node_id) is not row:
                     row.hide()
                     row.deleteLater()
-            for card in old_cards.values():
-                if card not in kept_cards:
+            for node_id, card in old_cards.items():
+                if self._cards.get(node_id) is not card:
                     card.hide()
                     card.deleteLater()
-            if self._framed not in self._by_id:
+            if self._framed not in self._slots:
                 self._framed = None
-            self._marked -= created  # a new row shows no mark yet
-            self._lit -= created
             if self._study is not None:
-                for row in self._rows:
+                for row in self._by_id.values():
                     self._paint_row_study(row)
             self._paint_matches()
             self._paint_changes()
             self._show_nav()
-        finally:
-            page.setEnabled(True)
-            for card in self._cards.values():
-                card.rows.setEnabled(True)
-                if card in touched:  # lay out now what changed, for positions below
-                    card.rows.activate()
-            self._settle()
-            content.setUpdatesEnabled(True)
         self._after_redraw(before)
         if rows_slide is not None:
             self._play_rows_slide(*rows_slide)
+        self._watch_screen_reader()
         self.tree_shown.emit()
 
     def _top_in_view(self, node_id: int) -> int | None:
@@ -1685,7 +1999,7 @@ class NoteView(QScrollArea):
         if not motion.slides() or not self.isVisible():
             return None
         new_ids = {slot.item.node.id for slot in slots}
-        old_ids = set(self._by_id)
+        old_ids = set(self._slots)
         inserted, deleted = new_ids - old_ids, old_ids - new_ids
         if bool(inserted) == bool(deleted):
             return None
@@ -1717,84 +2031,120 @@ class NoteView(QScrollArea):
         if top is not None:
             slide.play(top, self._page_height() - height)
 
-    def _arrange(
-        self, slots: list[_Slot], reused: dict[int, NodeRow], page: QVBoxLayout
-    ) -> tuple[set[int], set[QWidget | None]]:
-        """Put a row for each slot where it goes: ``reused`` rows placed again, new ones
-        made. Only a layout whose widgets or order changed is filled again. Returns the
-        ids of the new rows, and the cards whose rows changed (others may be in it too)."""
-        rows: list[NodeRow] = []
-        by_id: dict[int, NodeRow] = {}
-        parent_of: dict[int, int | None] = {}
-        callouts: dict[int, CalloutBox] = {}
+    def _arrange(self, slots: list[_Slot], content: QWidget, page: QVBoxLayout) -> None:
+        """Take a new plan (inside ``_one_layout``): the rows made that still fit are placed
+        again, and the others leave room for a new one. Only a layout whose widgets or order
+        changed is filled again."""
+        was, had = self._slots, self._by_id
+        self._take_plan(slots)
+        self._new_ids = {i for i in self._slots if i not in was}  # inserted nodes (7.8)
+        self._heights = {
+            i: height
+            for i, height in self._heights.items()
+            if (slot := self._slots.get(i)) is not None and _as_tall(slot, was[i])
+        }
+        rows: dict[int, NodeRow] = {}
         cards: dict[int, Card] = {}
-        on_page: list[QWidget] = []
-        in_card: dict[int, list[QWidget]] = {}
-        created: set[int] = set()
-        touched: set[QWidget | None] = set()
-        for slot in slots:
-            node_id = slot.item.node.id
-            row = reused.get(node_id)
-            if row is None:
-                row = self._row(slot.item, slot.kind, slot.indent)
-                row.resize(self._row_width(slot), 10)
-                created.add(node_id)
-            else:  # a picture or a table has a kind of its own
-                kind = slot.kind if type(row) is NodeRow else row.kind
-                if row.set_place(slot.item, kind, slot.indent):
-                    touched.add(row.parentWidget())
-            if slot.card is None:
-                on_page.append(row)
-            else:
-                card = cards.get(slot.card)
-                if card is None:
-                    card = self._cards.get(slot.card) or self._new_card(slot.card)
-                    cards[slot.card] = card
-                    on_page.append(card)
-                    in_card[slot.card] = []
-                if slot.card == node_id:
-                    card.set_callout(slot.callout.preset if slot.callout is not None else None)
-                in_card[slot.card].append(row)
-            rows.append(row)
-            by_id[node_id] = row
-            parent_of[node_id] = slot.parent_id
-            if slot.callout is not None:
-                callouts[node_id] = slot.callout
-        _fill(page, self._page_widgets, on_page, tail=self.note_nav)
-        self._page_widgets = on_page
+        for node_id, slot in self._slots.items():
+            row = had.get(node_id)
+            if row is None or not _fits(row, slot):
+                continue
+            rows[node_id] = row  # a picture or a table has a kind of its own
+            kind = slot.kind if type(row) is NodeRow else row.kind
+            row.set_place(slot.item, kind, slot.indent)
+            if slot.card is not None and slot.card not in cards:
+                cards[slot.card] = self._cards.get(slot.card) or self._new_card(slot.card)
+        for node_id in self._members:
+            if node_id not in cards and (old := self._cards.get(node_id)) is not None:
+                cards[node_id] = old
+        self._by_id, self._cards = rows, cards
+        old_fillers, self._fillers = self._fillers, set()
+        old_of, self._filler_of = self._filler_of, {}
         for node_id, card in cards.items():
-            if _fill(card.rows, card.widgets, in_card[node_id]):
-                touched.add(card)
-            card.widgets = in_card[node_id]
-        self._new_ids = {i for i in by_id if i not in self._by_id}  # inserted nodes (7.8)
-        self._rows, self._by_id, self._parent_of, self._cards = rows, by_id, parent_of, cards
-        self._callouts = callouts
-        return created, touched
+            card.rows.setEnabled(False)
+            callout = self._slots[node_id].callout
+            card.set_callout(callout.preset if callout is not None else None)
+            held = self._with_room(self._members[node_id], rows, card, old_of)
+            _fill(card.rows, card.widgets, held)
+            card.widgets = held
+        on_page: dict[int, QWidget] = {i: rows[i] for i in self._page_ids if i in rows}
+        on_page.update(cards)
+        held = self._with_room(self._page_ids, on_page, content, old_of)
+        _fill(page, self._page_widgets, held, tail=self.note_nav)
+        self._page_widgets = held
+        for filler in old_fillers - self._fillers:
+            self._drop_filler(filler)
+        self._measure_fillers()
+
+    def _with_room(
+        self,
+        ids: list[int],
+        made: Mapping[int, QWidget],
+        parent: QWidget,
+        old: Mapping[int, Filler],
+    ) -> list[QWidget]:
+        """What a layout holds for ``ids``: the widgets ``made``, and a filler for each run of
+        the others. The filler that had a run's place stays, so nothing moves."""
+        widgets: list[QWidget] = []
+        run: list[int] = []
+
+        def end_run() -> None:
+            nonlocal run
+            if not run:
+                return
+            filler = next(
+                (
+                    f
+                    for i in (run[0], run[-1])
+                    if (f := old.get(i)) is not None
+                    and f not in self._fillers
+                    and f.parentWidget() is parent
+                ),
+                None,
+            )
+            if filler is None:
+                widgets.append(self._new_filler(run, parent))
+            else:
+                filler.ids = run
+                self._fillers.add(filler)
+                self._filler_of.update(dict.fromkeys(run, filler))
+                widgets.append(filler)
+            run = []
+
+        for node_id in ids:
+            widget = made.get(node_id)
+            if widget is None:
+                run.append(node_id)
+            else:
+                end_run()
+                widgets.append(widget)
+        end_run()
+        return widgets
 
     def _before_redraw(self) -> _Kept:
         """What a redraw keeps, taken before it: see ``_after_redraw``."""
         focus = self._focus_spot()
         anchor = self._anchor() if self._built else None
-        need_shown = focus is not None or anchor is not None
-        shown = [row.node_id for row in self.visible_rows()] if need_shown else []
         current = self._current.node_id if self._current is not None else None
-        return _Kept(focus, anchor, shown, current, self._selection.ids, self._selection.anchor)
+        ids = self._selection.ids
+        return _Kept(focus, anchor, self._shown, current, ids, self._selection.anchor)
 
     def _after_redraw(self, kept: _Kept) -> None:
         """After a redraw: the selected nodes still there, the current row, the scroll
         position and the focus, as they were before it."""
         selection = Selection()
         selection.restore(kept.selected, kept.selection_anchor)
-        selection.retain(self._by_id)
+        selection.retain(self._slots)
+        if kept.anchor is not None:
+            self._scroll_back(kept.anchor, kept.shown)
+        self._fill_view()
         self._selecting = True
         try:
             if kept.current is not None:
-                self._set_current(self._by_id.get(kept.current))
+                self._set_current(self.row(kept.current))
         finally:
             self._selecting = False
         self._set_selection(selection)
-        if kept.anchor is not None:
-            self._scroll_back(kept.anchor, kept.shown)
         if kept.focus is not None:
             self._restore_focus(kept.focus, kept.shown)
 
@@ -1839,25 +2189,23 @@ class NoteView(QScrollArea):
         node_id, position = spot
         self._selecting = True
         try:
-            if node_id is not None and node_id in self._by_id:
+            if node_id is not None and (row := self.row(node_id)) is not None:
                 if position is None or not self.edit(node_id, position):
-                    self.focus_row(self._by_id[node_id])
+                    self.focus_row(row)
                 return
             if node_id is not None and node_id in shown:
                 index = shown.index(node_id)
                 for other in [*shown[index + 1 :], *reversed(shown[:index])]:
-                    row = self._by_id.get(other)
-                    if row is not None and other not in self._hidden:
+                    if other in self._shown_at and (row := self.row(other)) is not None:
                         self.focus_row(row)
                         return
             # Nothing near survived (a hoisted branch went with its rows): the row that
             # took its place, else the first row shown. Never nowhere: the keyboard
             # carries on without a click.
             hint, self._focus_hint = self._focus_hint, None
-            row = self._by_id.get(hint) if hint is not None else None
+            row = self.row(hint) if hint is not None else None
             if row is None or hint in self._hidden:
-                visible = self.visible_rows()
-                row = visible[0] if visible else None
+                row = self.row(self._shown[0]) if self._shown else None
             if row is not None:
                 self.focus_row(row)
             else:
@@ -1913,9 +2261,8 @@ class NoteView(QScrollArea):
         """Edit the node's text with the cursor at ``position`` (None: the end), or on
         its first (or ``last_line``) line nearest ``x``. Collapsed nodes above it open.
         False if the note has no such node or the view is not in edit mode."""
-        self.ensure_built()
-        row = self._by_id.get(node_id)
-        if row is None or not self._editing:
+        row = self.row(node_id) if self._editing else None
+        if row is None:
             return False
         if node_id in self._hidden:
             self.set_collapsed_ids(self._collapsed - self._ancestors(node_id))
@@ -1964,7 +2311,7 @@ class NoteView(QScrollArea):
 
     def edit_table(self, node_id: int) -> bool:
         """Edit the cell of a table edited last. Nothing moves if it is edited now."""
-        row = self._by_id.get(node_id)
+        row = self.row(node_id)
         if isinstance(row, TableRow) and self._editor_row is row and self._editor is not None:
             self._editor.setFocus(Qt.FocusReason.OtherFocusReason)
             return True
@@ -1972,7 +2319,7 @@ class NoteView(QScrollArea):
 
     def edit_cell(self, node_id: int, row: int, column: int, at: int | None = None) -> bool:
         """Edit a table's cell, the cursor at ``at`` in its text (None: the end)."""
-        table_row = self._by_id.get(node_id)
+        table_row = self.row(node_id)
         if not isinstance(table_row, TableRow):
             return False
         table = table_row.table
@@ -2060,7 +2407,7 @@ class NoteView(QScrollArea):
         if isinstance(row, TableRow):
             self._ensure_cell_visible(row)
         else:
-            self.ensureWidgetVisible(row, 0, 48)
+            self._bring_row(row)
         return editor
 
     def _ensure_cell_visible(self, row: TableRow) -> None:
@@ -2159,7 +2506,7 @@ class NoteView(QScrollArea):
     def new_equation(self, after_id: int) -> bool:
         """Equation... on a row (menu, toolbar or key): the editor under it, empty; Enter
         inserts the equation after it. On an equation row, its own source instead."""
-        row = self._by_id.get(after_id)
+        row = self.row(after_id)
         if isinstance(row, EquationRow):
             return self.open_equation_editor(after_id, row.text, node_id=after_id)
         return self.open_equation_editor(after_id, "", node_id=None)
@@ -2167,7 +2514,7 @@ class NoteView(QScrollArea):
     def type_picture_equation(self, node_id: int) -> bool:
         """Type this equation... on an imported equation picture: the editor on its
         caption (close to LaTeX, rarely quite it). Enter makes the picture an equation."""
-        row = self._by_id.get(node_id)
+        row = self.row(node_id)
         if row is None:
             return False
         return self.open_equation_editor(node_id, row.text, node_id=node_id, picture=True)
@@ -2178,8 +2525,7 @@ class NoteView(QScrollArea):
         """Open the equation editor under row ``host_id`` on ``source``: changing equation
         ``node_id``, or a new one (None) to go after the row. The keyboard goes into its
         source box. False if not in edit mode or the row is not shown."""
-        self.ensure_built()
-        row = self._by_id.get(host_id)
+        row = self.row(host_id)
         if row is None or not self._editing or self.editor_host is None:
             return False
         if host_id in self._hidden:
@@ -2272,7 +2618,7 @@ class NoteView(QScrollArea):
             self._focus_after_equation(row.node_id)
 
     def _focus_after_equation(self, node_id: int) -> None:
-        row = self._by_id.get(node_id)
+        row = self.row(node_id)
         if row is not None and node_id not in self._hidden:
             self.focus_row(row)
         else:
@@ -2320,86 +2666,138 @@ class NoteView(QScrollArea):
         hiding one."""
         return set(self._marked)
 
-    def _paint_changes(self) -> None:
+    def _ids_to_mark(self) -> set[int]:
         marked: set[int] = set()
         for node_id in self._changed:
             shown: int | None = node_id
             while shown is not None and shown in self._hidden:
-                shown = self._parent_of.get(shown)
-            if shown is not None and shown in self._by_id:
+                shown = self._parent_id(shown)
+            if shown is not None and shown in self._slots:
                 marked.add(shown)
-        for node_id in self._marked - marked:
-            row = self._by_id.get(node_id)
-            if row is not None:
-                row.set_changed(False)
-        for node_id in marked - self._marked:
-            self._by_id[node_id].set_changed(True)
-        self._marked = marked
+        return marked
+
+    def _paint_changes(self) -> None:
+        self._marked = self._ids_to_mark()
+        for node_id, row in self._by_id.items():
+            row.set_changed(node_id in self._marked)
 
     def first_changed(self) -> int | None:
         """The first changed node in reading order, if any."""
         self.ensure_built()
-        return next((row.node_id for row in self._rows if row.node_id in self._changed), None)
+        return next((i for i in self._slots if i in self._changed), None)
 
     def reveal(self, node_id: int) -> bool:
         """Open the collapsed nodes above ``node_id`` and scroll its row into view, about
         a third of the way down. False if the note has no such node."""
         self.ensure_built()
-        row = self._by_id.get(node_id)
-        if row is None:
+        if node_id not in self._slots:
             return False
         if node_id in self._hidden:
             self.set_collapsed_ids(self._collapsed - self._ancestors(node_id))
-        self._settle()
-        y = self.row_y(row)
-        self.ensureVisible(0, y, 0, max(self.viewport().height() // 3, 24))
+        row = self.row(node_id)
+        if row is None:
+            return False
+        self._bring(row, 0, max(self.viewport().height() // 3, 24))
         return True
+
+    def _bring(self, row: NodeRow, down: int, margin: int) -> None:
+        """Scroll so the place ``down`` px into ``row`` is in view, ``margin`` px from the
+        edges. Again if rows were made around it: they may be taller than expected."""
+        for _ in range(FILL_PASSES):
+            made = len(self._by_id)
+            self._settle()
+            self.ensureVisible(0, self.row_y(row) + down, 0, margin)
+            self._fill_view()
+            if len(self._by_id) == made:
+                return
+
+    def _bring_row(self, row: NodeRow) -> None:
+        """``ensureWidgetVisible`` for a row, however many rows are made around it."""
+        for _ in range(FILL_PASSES):
+            made = len(self._by_id)
+            self.ensureWidgetVisible(row, 0, 48)
+            self._fill_view()
+            if len(self._by_id) == made:
+                return
 
     def neighbour(self, node_id: int, step: int) -> NodeRow | None:
         """The row shown ``step`` places above (negative) or below the node's row."""
-        shown = self.visible_rows()
-        ids = [row.node_id for row in shown]
-        if node_id not in ids:
+        at = self._shown_at.get(node_id)
+        if at is None or not 0 <= at + step < len(self._shown):
             return None
-        index = ids.index(node_id) + step
-        return shown[index] if 0 <= index < len(shown) else None
+        return self.row(self._shown[at + step])
 
     def _settle(self) -> None:
         """Lay the page out now, so positions are right before anything scrolls."""
-        content = self._content
-        if content is None:
+        content, page = self._content, self._page_layout
+        if content is None or page is None or self._arranging:
             return
         width = self.viewport().width()
-        page = self._page_layout
-        if page is not None:
-            side = self._side_margin(width)
-            margins = page.contentsMargins()
-            if margins.left() != PAGE_MARGIN_X + side:
-                page.setContentsMargins(
-                    PAGE_MARGIN_X + side, PAGE_MARGIN_Y, PAGE_MARGIN_X + 8 + side, PAGE_MARGIN_Y
-                )
-        layout = content.layout()
-        if layout is not None:
-            layout.activate()
+        side = self._side_margin(width)
+        margins = page.contentsMargins()
+        if margins.left() != PAGE_MARGIN_X + side:
+            page.setContentsMargins(
+                PAGE_MARGIN_X + side, PAGE_MARGIN_Y, PAGE_MARGIN_X + 8 + side, PAGE_MARGIN_Y
+            )
+        card_width = max(width - 2 * PAGE_MARGIN_X - 8 - 2 * side, 100)
+        if card_width != self._card_width:
+            self._card_width = card_width
+            self._forget_heights()
+            with self._one_layout():  # which settles again
+                self._measure_fillers()
+            return
+        for card in self._cards.values():  # those whose rows changed: at once, not later
+            card.rows.activate()
+        page.activate()
         content.resize(width, max(content.heightForWidth(width), self.viewport().height()))
 
     # Reading
 
     def rows(self) -> list[NodeRow]:
-        self.ensure_built()
-        return list(self._rows)
+        """Every row, in reading order. It makes the ones not made yet, which takes seconds
+        on a long note: the app asks for ``row`` or for ids instead."""
+        self._make_rest()
+        return [self._by_id[i] for i in self._slots]
 
     def row(self, node_id: int) -> NodeRow | None:
+        """The row of a node, made now if it was not (task 9.10). None if it is not on the
+        page. To ask only that, ``has`` and ``is_hidden`` make nothing."""
         self.ensure_built()
+        if node_id not in self._by_id and node_id in self._slots:
+            with self._still():
+                self._make([node_id])
         return self._by_id.get(node_id)
 
-    def card(self, node_id: int) -> Card | None:
+    def has(self, node_id: int) -> bool:
+        """Whether the node is on the page, made or not, shown or hidden."""
         self.ensure_built()
+        return node_id in self._slots
+
+    def holds(self, row: NodeRow | None) -> bool:
+        """Whether ``row`` is a row of the page now."""
+        return row is not None and self._by_id.get(row.node_id) is row
+
+    def shown_ids(self) -> list[int]:
+        """The rows shown (no collapsed node hides them), in reading order."""
+        self.ensure_built()
+        return list(self._shown)
+
+    def made_ids(self) -> set[int]:
+        """The rows that are widgets by now."""
+        return set(self._by_id)
+
+    def card(self, node_id: int) -> Card | None:
+        if self.has(node_id) and node_id in self._members and node_id not in self._cards:
+            self.row(node_id)
         return self._cards.get(node_id)
 
     def visible_rows(self) -> list[NodeRow]:
+        """The rows no collapsed node hides, all made: see ``rows``, and ``shown_ids``."""
         self.ensure_built()
-        return [row for row in self._rows if row.node_id not in self._hidden]
+        if any(i not in self._by_id for i in self._shown):
+            with self._still():
+                self._make(self._shown)
+        return [self._by_id[i] for i in self._shown]
 
     def is_hidden(self, node_id: int) -> bool:
         return node_id in self._hidden
@@ -2443,19 +2841,16 @@ class NoteView(QScrollArea):
         anchor = self._anchor()
         changed = ids ^ self._collapsed
         fold = self._start_fold(changed) if animate else None
-        self._collapsed = ids
-        hidden = hidden_ids(self.shown_forest, ids)
-        flipped = hidden ^ self._hidden
-        self._hidden = hidden
-        content = self._content
-        if content is not None:
-            content.setUpdatesEnabled(False)
-        try:
+        with self._one_layout():
+            was_hidden = self._hidden
+            self._collapsed = ids
+            self._find_shown()
+            hidden = self._hidden
             for node_id in changed:
                 row = self._by_id.get(node_id)
                 if row is not None:
                     row.set_collapsed(node_id in ids, self._counts.get(node_id, 0))
-            for node_id in flipped:
+            for node_id in hidden ^ was_hidden:
                 row = self._by_id.get(node_id)
                 if row is not None:
                     row.setVisible(node_id not in hidden)
@@ -2463,14 +2858,12 @@ class NoteView(QScrollArea):
                 if card is not None:
                     card.setVisible(node_id not in hidden)
             self._place_callouts()
-            self._settle()
+            self._measure_fillers()
             self._paint_changes()
             self._paint_selection()  # a block's band follows the rows shown
-        finally:
-            if content is not None:
-                content.setUpdatesEnabled(True)
         if anchor is not None and anchor[0] not in hidden:
             self.scroll_to(*anchor)  # what was at the top stays there
+        self._fill_view()
         if fold is not None:
             self._play_fold(*fold)
         self.collapsed_changed.emit()
@@ -2520,23 +2913,23 @@ class NoteView(QScrollArea):
         if self._built:
             self._paint_matches()
 
-    def _paint_matches(self) -> None:
-        spans: dict[int, list[tuple[int, int]]] = {}
-        current: dict[int, int] = {}
+    def _read_matches(self) -> None:
+        """Sort the matches out by row."""
+        self._match_spans, self._match_at = {}, {}
         for index, match in enumerate(self._matches):
-            here = spans.setdefault(match.node_id, [])
+            here = self._match_spans.setdefault(match.node_id, [])
             if index == self._current_match:
-                current[match.node_id] = len(here)
+                self._match_at[match.node_id] = len(here)
             here.append((match.start, match.length))
-        for node_id in self._lit - spans.keys():
-            row = self._by_id.get(node_id)
-            if row is not None:
-                row.set_highlights([])
-        for node_id, row_spans in spans.items():
-            row = self._by_id.get(node_id)
-            if row is not None:
-                row.set_highlights(row_spans, current.get(node_id))
-        self._lit = set(spans) & self._by_id.keys()
+
+    def _paint_row_matches(self, row: NodeRow) -> None:
+        node_id = row.node_id
+        row.set_highlights(self._match_spans.get(node_id, ()), self._match_at.get(node_id))
+
+    def _paint_matches(self) -> None:
+        self._read_matches()
+        for row in self._by_id.values():
+            self._paint_row_matches(row)
         self._paint_editor_matches()
 
     def _paint_editor_matches(self) -> None:
@@ -2553,12 +2946,17 @@ class NoteView(QScrollArea):
         """Leave what search opened open, as if the student had: the search ended."""
         self._peek = set()
 
+    def _parent_id(self, node_id: int) -> int | None:
+        """The node above ``node_id`` on the page, or None (it is at the top, or not here)."""
+        slot = self._slots.get(node_id)
+        return slot.parent_id if slot is not None else None
+
     def _ancestors(self, node_id: int) -> set[int]:
         above: set[int] = set()
-        parent = self._parent_of.get(node_id)
+        parent = self._parent_id(node_id)
         while parent is not None:
             above.add(parent)
-            parent = self._parent_of.get(parent)
+            parent = self._parent_id(parent)
         return above
 
     def _peek_at(self, node_id: int) -> None:
@@ -2579,16 +2977,18 @@ class NoteView(QScrollArea):
         if not 0 <= index < len(self._matches):
             return False
         match = self._matches[index]
-        row = self._by_id.get(match.node_id)
-        if row is None:
+        if match.node_id not in self._slots:
             return False
         self._current_match = index
         self._paint_matches()
         self._peek_at(match.node_id)
+        row = self.row(match.node_id)
+        if row is None:
+            return False
         self._settle()
         rect = row.span_rect(row.text_place(match.start), match.length)
-        y = self.row_y(row) + (round(rect.center().y()) if not rect.isNull() else 0)
-        self.ensureVisible(0, y, 0, max(self.viewport().height() // 3, 24))
+        down = round(rect.center().y()) if not rect.isNull() else 0
+        self._bring(row, down, max(self.viewport().height() // 3, 24))
         return True
 
     # Study mode (task 6.17)
@@ -2626,11 +3026,12 @@ class NoteView(QScrollArea):
             self._blank_keys = note_blanks(self._forest)
         return list(self._blank_keys)
 
-    @staticmethod
-    def _row_blanks(row: NodeRow) -> list[Blank]:
-        if isinstance(row, (TableRow, ImageRow, EquationRow)) or not row.marks:
+    def _row_blanks(self, node_id: int) -> list[Blank]:
+        """The blanks to type in of a row, made or not."""
+        node = self._slots[node_id].item.node
+        if node.type in (NodeType.TABLE, NodeType.IMAGE, NodeType.EQUATION) or not node.marks:
             return []
-        return blanks(row.text, row.marks)
+        return blanks(node.content, node.marks)
 
     def equation_study_keys(self) -> list[BlankKey]:
         """Study mode: every hidden equation (task 7.24), for Reveal all. Not typed into,
@@ -2643,7 +3044,7 @@ class NoteView(QScrollArea):
             covered = session is not None and session.state((row.node_id, 0)).covered
             row.set_covered(covered and bool(blanks(row.text, row.marks)))
             return
-        spans = self._row_blanks(row) if session is not None else []
+        spans = self._row_blanks(row.node_id) if session is not None else []
         if session is None or not spans:
             row.set_study(None)
             return
@@ -2651,19 +3052,20 @@ class NoteView(QScrollArea):
         row.set_study(display(row.text, spans, states, answer_length=session.answer_length))
 
     def _paint_study(self) -> None:
-        for row in self._rows:
-            self._paint_row_study(row)
-        self._settle()
+        with self._still():
+            for row in self._by_id.values():
+                self._paint_row_study(row)
+        self._fill_view()
 
     def _release_blank(self) -> None:
         self._blank_editor.finish(self)
 
-    def _shown_blanks(self) -> list[tuple[NodeRow, int, BlankKey]]:
-        """The blanks in rows shown, in reading order: (row, index in the row, key)."""
+    def _shown_blanks(self) -> list[tuple[int, BlankKey]]:
+        """The blanks in rows shown, in reading order: (index in the row, key)."""
         return [
-            (row, index, (row.node_id, blank.start))
-            for row in self.visible_rows()
-            for index, blank in enumerate(self._row_blanks(row))
+            (index, (node_id, blank.start))
+            for node_id in self._shown
+            for index, blank in enumerate(self._row_blanks(node_id))
         ]
 
     def _covered(self, key: BlankKey) -> bool:
@@ -2673,18 +3075,19 @@ class NoteView(QScrollArea):
         """Put the blank editor over covered blank ``key`` and the keyboard in it. False if
         it is not a covered blank shown."""
         session = self._study
-        if session is None or not self._covered(key):
+        if session is None or not self._covered(key) or key[0] not in self._shown_at:
             return False
-        for row, index, found in self._shown_blanks():
-            if found == key:
-                self._set_current(row)
-                self.ensureWidgetVisible(row, 0, 48)
-                self._blank_editor.start(row, index, key, session.state(key).typed)
-                return True
-        return False
+        starts = [blank.start for blank in self._row_blanks(key[0])]
+        row = self.row(key[0]) if key[1] in starts else None
+        if row is None:
+            return False
+        self._set_current(row)
+        self._bring_row(row)
+        self._blank_editor.start(row, starts.index(key[1]), key, session.state(key).typed)
+        return True
 
     def _covered_after(self, key: BlankKey, *, forward: bool) -> BlankKey | None:
-        keys = [k for _, _, k in self._shown_blanks()]
+        keys = [k for _, k in self._shown_blanks()]
         if key not in keys:
             return None
         at = keys.index(key)
@@ -2694,13 +3097,11 @@ class NoteView(QScrollArea):
     def _covered_from_row(self, row: NodeRow, *, forward: bool) -> BlankKey | None:
         """Tab from a row: the first covered blank in it or after it (Shift+Tab: the last
         before it)."""
-        shown = self.visible_rows()
-        if row not in shown:
+        at = self._shown_at.get(row.node_id)
+        if at is None:
             return None
-        at = shown.index(row)
-        rows = shown[at:] if forward else list(reversed(shown[:at]))
-        for other in rows:
-            keys = [(other.node_id, b.start) for b in self._row_blanks(other)]
+        for node_id in self._shown[at:] if forward else reversed(self._shown[:at]):
+            keys = [(node_id, b.start) for b in self._row_blanks(node_id)]
             for key in keys if forward else reversed(keys):
                 if self._covered(key):
                     return key
@@ -2708,8 +3109,9 @@ class NoteView(QScrollArea):
 
     def first_covered_blank(self) -> BlankKey | None:
         """The first covered blank from the row in use (or the top of the page in view)."""
-        row = self.current_row if self.current_row in self.visible_rows() else None
-        row = row or self.row_at_top()
+        row = self._current
+        if row is None or not self.holds(row) or row.node_id in self._hidden:
+            row = self.row_at_top()
         return self._covered_from_row(row, forward=True) if row is not None else None
 
     def _answered(self, key: BlankKey, *, move: bool) -> None:
@@ -2742,7 +3144,9 @@ class NoteView(QScrollArea):
         session, row = self._study, self._by_id.get(key[0])
         if session is None or row is None:
             return
-        answer = row.text[key[1] : next(b.end for b in self._row_blanks(row) if b.start == key[1])]
+        answer = row.text[
+            key[1] : next(b.end for b in self._row_blanks(key[0]) if b.start == key[1])
+        ]
         if text.strip():
             session.check(key, text, answer)
         else:
@@ -2770,7 +3174,7 @@ class NoteView(QScrollArea):
             focus_before.setFocus(Qt.FocusReason.OtherFocusReason)
 
     def blank_clicked(self, row: NodeRow, blank: int) -> None:
-        spans = self._row_blanks(row)
+        spans = self._row_blanks(row.node_id)
         if 0 <= blank < len(spans):
             self.focus_blank((row.node_id, spans[blank].start))
 
@@ -2779,7 +3183,7 @@ class NoteView(QScrollArea):
         before), if there is one; otherwise as usual."""
         if self._study is not None:
             focus = QApplication.focusWidget()
-            if isinstance(focus, NodeRow) and focus in self._rows:
+            if isinstance(focus, NodeRow) and self.holds(focus):
                 target = self._covered_from_row(focus, forward=next)
                 if target is not None and self.focus_blank(target):
                     return True
@@ -2793,23 +3197,29 @@ class NoteView(QScrollArea):
     def pages_open(self) -> bool:
         return self._pages_open
 
+    def _step_from(self, row: NodeRow, step: int) -> NodeRow | None:
+        """The row ``step`` places from ``row`` among those shown, or the first or last."""
+        at = self._shown_at.get(row.node_id)
+        if at is None:
+            return None
+        return self.row(self._shown[min(max(at + step, 0), len(self._shown) - 1)])
+
     def move_focus(self, row: NodeRow, step: int) -> None:
-        shown = self.visible_rows()
-        if row not in shown:
-            return
-        index = min(max(shown.index(row) + step, 0), len(shown) - 1)
-        self._select_only(shown[index])
-        self.focus_row(shown[index])
+        target = self._step_from(row, step)
+        if target is not None:
+            self._select_only(target)
+            self.focus_row(target)
 
     def focus_parent(self, row: NodeRow) -> None:
-        parent = self._parent_of.get(row.node_id)
-        if parent is not None and parent in self._by_id:
-            self._select_only(self._by_id[parent])
-            self.focus_row(self._by_id[parent])
+        parent_id = self._parent_id(row.node_id)
+        parent = self.row(parent_id) if parent_id is not None else None
+        if parent is not None:
+            self._select_only(parent)
+            self.focus_row(parent)
 
     def focus_first_child(self, row: NodeRow) -> None:
         if row.item.children:
-            child = self._by_id.get(row.item.children[0].node.id)
+            child = self.row(row.item.children[0].node.id)
             if child is not None:
                 self._select_only(child)
                 self.focus_row(child)
@@ -2819,10 +3229,9 @@ class NoteView(QScrollArea):
         hidden, else None. Unlike ``current_row`` (edit mode), it is kept while reading
         too, and after the focus went elsewhere (the PDF pane)."""
         node_id = self._last_focused
-        row = self._by_id.get(node_id) if node_id is not None else None
-        if row is None or node_id in self._hidden:
+        if node_id is None or node_id in self._hidden:
             return None
-        return row
+        return self.row(node_id)
 
     def _set_current(self, row: NodeRow | None) -> None:
         if row is not self._current:
@@ -2841,7 +3250,9 @@ class NoteView(QScrollArea):
     @property
     def selected_ids(self) -> tuple[int, ...]:
         """The selected nodes, in reading order."""
-        return tuple(i for i in self._by_id if i in self._selection)
+        if not self._selection.ids:
+            return ()
+        return tuple(i for i in self._slots if i in self._selection)
 
     @property
     def selection(self) -> Selection:
@@ -2872,55 +3283,71 @@ class NoteView(QScrollArea):
             self._select_blocks = on
             self._paint_selection()
 
+    def _band_roots(self) -> Collection[int]:
+        """Block mode: the rows whose block shares their tint (selected, in edit mode) or
+        their frame (focused, reading)."""
+        if not self._select_blocks:
+            return ()
+        if self._editing:
+            return self._selection.ids
+        return () if self._framed is None else (self._framed,)
+
+    def _band_root(self, node_id: int) -> int | None:
+        """The outermost row whose band ``node_id`` is in, or None."""
+        roots = self._band_roots()
+        if not roots:
+            return None
+        root: int | None = None
+        walk: int | None = node_id
+        while walk is not None:
+            if walk in roots and walk in self._slots:
+                root = walk
+            walk = self._parent_id(walk)
+        return root
+
+    def _paint_row_selection(self, row: NodeRow) -> None:
+        """Whether the row is selected, and its part of its block's band: it joins the row
+        shown above or below if that one is in the same block and the same card (a gap
+        between cards breaks it)."""
+        node_id = row.node_id
+        row.set_selected(node_id in self._selection)
+        at = self._shown_at.get(node_id)
+        root = self._band_root(node_id) if at is not None else None
+        if at is None or root is None:
+            row.set_band(None)
+            return
+        card = self._slots[node_id].card
+
+        def joins(other: int) -> bool:
+            return self._slots[other].card == card and self._band_root(other) == root
+
+        above = at > 0 and joins(self._shown[at - 1])
+        below = at + 1 < len(self._shown) and joins(self._shown[at + 1])
+        row.set_band(self._by_id[root], top=not above, bottom=not below)
+
     def _paint_selection(self) -> None:
-        for node_id, row in self._by_id.items():
-            row.set_selected(node_id in self._selection)
-        bands = self._bands()
-        shown = self.visible_rows() if self._built else []
-        for i, row in enumerate(shown):
-            root = bands.get(row.node_id)
-            if root is None:
-                row.set_band(None)
-                continue
-            # The band joins the row shown above or below if it is in the same block and
-            # the same card (a gap between cards breaks it).
-            above = i > 0 and _same_band(bands, row, shown[i - 1])
-            below = i < len(shown) - 1 and _same_band(bands, row, shown[i + 1])
-            row.set_band(root, top=not above, bottom=not below)
-        for node_id in self._hidden:
-            hidden = self._by_id.get(node_id)
-            if hidden is not None:
-                hidden.set_band(None)
+        if self._built and self._band_roots():
+            missing = {
+                root
+                for i in self._by_id
+                if (root := self._band_root(i)) is not None and root not in self._by_id
+            }
+            if missing:
+                with self._still():
+                    self._make(missing)
+        for row in self._by_id.values():
+            self._paint_row_selection(row)
 
     def focus_changed(self, row: NodeRow) -> None:
         """RowHost: when reading, the focused row is framed with its block."""
         if row.hasFocus():
             self._framed = row.node_id
             self._last_focused = row.node_id
+            self._watch_screen_reader()  # it may have been started since
         elif self._framed == row.node_id:
             self._framed = None
         if not self._editing and self._select_blocks:
             self._paint_selection()
-
-    def _bands(self) -> dict[int, NodeRow]:
-        """Block mode: each row inside a selected (edit mode) or focused (reading) node's
-        block, and the outermost such row whose band it shares."""
-        if not self._select_blocks:
-            return {}
-        roots = self._selection.ids if self._editing else {self._framed} - {None}
-        if not roots:
-            return {}
-        bands: dict[int, NodeRow] = {}
-        for node_id in self._by_id:
-            root: int | None = None
-            walk: int | None = node_id
-            while walk is not None:
-                if walk in roots:
-                    root = walk
-                walk = self._parent_of.get(walk)
-            if root is not None:
-                bands[node_id] = self._by_id[root]
-        return bands
 
     def _change_selection(self, change: Callable[[Selection], None]) -> None:
         new = Selection()
@@ -2937,16 +3364,14 @@ class NoteView(QScrollArea):
         if mode is SelectMode.TOGGLE:
             self._change_selection(lambda s: s.toggle(row.node_id))
         else:
-            order = [r.node_id for r in self.visible_rows()]
-            self._change_selection(lambda s: s.extend(order, row.node_id))
+            self._change_selection(lambda s: s.extend(self._shown, row.node_id))
         self._focus_keeping_selection(row)
 
     def extend_focus(self, row: NodeRow, step: int) -> None:
         """RowHost: Shift+Up/Down moves to the next row shown and selects the range."""
-        shown = self.visible_rows()
-        if row not in shown:
+        target = self._step_from(row, step)
+        if target is None:
             return
-        target = shown[min(max(shown.index(row) + step, 0), len(shown) - 1)]
         if self._selection.anchor is None:
             self._change_selection(lambda s: s.click(row.node_id))
         self.select_row(target, SelectMode.RANGE)
@@ -2958,14 +3383,16 @@ class NoteView(QScrollArea):
         """Edit mode: select the rows ``ids`` and focus the first (pasted rows, task 6.5),
         opening a collapsed parent so it shows. False if none of them is on the page."""
         wanted = set(ids)
-        shown = [i for i in self._by_id if i in wanted]
-        if not self._editing or not shown:
+        found = [i for i in self._slots if i in wanted]
+        if not self._editing or not found:
             return False
-        self.reveal(shown[0])
+        self.reveal(found[0])
         chosen = Selection()
-        chosen.restore(shown, shown[0])
+        chosen.restore(found, found[0])
         self._set_selection(chosen)
-        self._focus_keeping_selection(self._by_id[shown[0]])
+        first = self.row(found[0])
+        if first is not None:
+            self._focus_keeping_selection(first)
         return True
 
     def escape_row(self, row: NodeRow) -> None:
@@ -2990,8 +3417,8 @@ class NoteView(QScrollArea):
             event.accept()  # reading, or the page itself in edit mode: out one level
             return
         if self._editing and not mods and event.key() in (Qt.Key.Key_Up, Qt.Key.Key_Down):
-            row = self._left_row if self._left_row in self._rows else self._current
-            if row is None or row.node_id in self._hidden or row not in self._rows:
+            row = self._left_row if self.holds(self._left_row) else self._current
+            if row is None or row.node_id in self._hidden or not self.holds(row):
                 row = self.row_at_top()
             if row is not None:
                 self._left_row = None
@@ -3011,7 +3438,7 @@ class NoteView(QScrollArea):
         """Focus the row; unless it is selected already, it is now the selection."""
         self._set_current(row)
         row.setFocus(Qt.FocusReason.OtherFocusReason)
-        self.ensureWidgetVisible(row, 0, 48)
+        self._bring_row(row)
 
     def focusInEvent(self, event: QFocusEvent) -> None:
         """Tab into the page focuses the row last used, or the first one in view. Focus
@@ -3071,18 +3498,14 @@ class NoteView(QScrollArea):
         """RowHost: the first call starts the drag, carrying the selection if the row is
         in it, else the row alone."""
         if self._drag_source is None:
-            if not self._editing or self.drop_host is None or row not in self._rows:
+            if not self._editing or self.drop_host is None or not self.holds(row):
                 row.end_drag()
                 return
             self._drag_source = row
             selected = row.node_id in self._selection
             self._drag_ids = self.selected_ids if selected else (row.node_id,)
             dragged = set(self._drag_ids)
-            self._moving = {
-                r.node_id
-                for r in self._rows
-                if r.node_id in dragged or self._ancestors(r.node_id) & dragged
-            }
+            self._moving = {i for i in self._slots if i in dragged or self._ancestors(i) & dragged}
             viewport = self.viewport()
             point = viewport.mapFromGlobal(pos.toPoint())
             origin = row.mapTo(viewport, QPoint(0, 0))
@@ -3190,32 +3613,31 @@ class NoteView(QScrollArea):
             shift = span[1] - span[0]
             if y >= span[1]:
                 y -= shift
-        rows = self.visible_rows()
+        self._fill_view()  # the rows in view are all made: the pointer is over one of them
+        rows = self._made_shown()
         if not rows:
             return None
-        index = len(rows)
-        for k, row in enumerate(rows):
+        index = self._shown_at[rows[-1].node_id] + 1
+        for row in rows:
             top = row.mapTo(viewport, QPoint(0, 0)).y()
             if span is not None and top >= span[0]:
                 top -= shift
             if y < top + row.height() / 2:
-                index = k
+                index = self._shown_at[row.node_id]
                 break
-        moving = self._moving
-        above = next((r.node_id for r in reversed(rows[:index]) if r.node_id not in moving), None)
-        below = next((r.node_id for r in rows[index:] if r.node_id not in moving), None)
+        moving, shown = self._moving, self._shown
+        above = next((i for i in reversed(shown[:index]) if i not in moving), None)
+        below = next((i for i in shown[index:] if i not in moving), None)
         if above is None and below is None:
             return None
         return above, below
 
-    def _between(self, gap: tuple[int | None, int | None]) -> list[NodeRow]:
+    def _between(self, gap: tuple[int | None, int | None]) -> list[int]:
         """The rows shown strictly between the gap's two rows (dragged rows only)."""
         above, below = gap
-        rows = self.visible_rows()
-        ids = [r.node_id for r in rows]
-        start = ids.index(above) + 1 if above in ids else 0
-        end = ids.index(below) if below in ids else len(rows)
-        return rows[start:end]
+        start = self._shown_at[above] + 1 if above in self._shown_at else 0
+        end = self._shown_at[below] if below in self._shown_at else len(self._shown)
+        return self._shown[start:end]
 
     def _open_gap(self, gap: tuple[int | None, int | None] | None) -> None:
         """Move the open space to ``gap`` (None: close it). No space opens where the
@@ -3236,16 +3658,16 @@ class NoteView(QScrollArea):
             above, below = gap
             anchor: QWidget
             if below is not None:
-                anchor, after = self._by_id[below], False
-                card = anchor.parentWidget()
-                if isinstance(card, Card) and card.rows.indexOf(anchor) == 0:
-                    anchor = card
+                row, after = self.row(below), False
+                assert row is not None
+                card = row.parentWidget()
+                anchor = card if isinstance(card, Card) and self._is_card_title(row) else row
             else:
                 assert above is not None
-                anchor, after = self._by_id[above], True
-                card = anchor.parentWidget()
-                if isinstance(card, Card):
-                    anchor = card
+                row, after = self.row(above), True
+                assert row is not None
+                card = row.parentWidget()
+                anchor = card if isinstance(card, Card) else row
             parent = anchor.parentWidget()
             layout = parent.layout() if parent is not None else None
             if isinstance(layout, QVBoxLayout) and parent is not None:
@@ -3294,7 +3716,7 @@ class NoteView(QScrollArea):
         viewport = self.viewport()
         pairs: list[tuple[DropLevel, int]] = []
         for level in reversed(levels):  # deepest first
-            row = self._by_id.get(level.target_id)
+            row = self.row(level.target_id)
             if row is None:
                 continue
             left = row.mapTo(viewport, QPoint(0, 0)).x() + round(row.outline_rect().left())
@@ -3317,8 +3739,8 @@ class NoteView(QScrollArea):
         if drop.place is DropPlace.INSIDE:
             parent_id: int | None = drop.node_id
         else:
-            parent_id = self._parent_of.get(drop.node_id)
-        row = self._by_id.get(parent_id) if parent_id is not None else None
+            parent_id = self._parent_id(drop.node_id)
+        row = self.row(parent_id) if parent_id is not None else None
         if parent_id is None or row is None or not row.isVisible():
             self._parent_mark.clear()
             return
@@ -3327,8 +3749,7 @@ class NoteView(QScrollArea):
         self._indicator.raise_()
 
     def _is_card_title(self, row: NodeRow) -> bool:
-        card = row.parentWidget()
-        return isinstance(card, Card) and card.rows.indexOf(row) == 0
+        return self._slots[row.node_id].card == row.node_id
 
     def _show_drop(self, left: int) -> None:
         drop, indicator, gap = self._drop, self._indicator, self._gap
@@ -3344,15 +3765,14 @@ class NoteView(QScrollArea):
         else:
             between = self._between(gap)
             above, below = gap
-            if between:
-                y = between[0].mapTo(viewport, QPoint(0, 0)).y()
-            elif below is not None:
-                y = self._by_id[below].mapTo(viewport, QPoint(0, 0)).y()
-            else:
-                assert above is not None
-                row = self._by_id[above]
-                y = row.mapTo(viewport, QPoint(0, row.height())).y()
-        row = self._by_id[drop.node_id]
+            first = between[0] if between else below
+            place = first if first is not None else above
+            row = self.row(place) if place is not None else None
+            assert row is not None
+            down = 0 if first is not None else row.height()
+            y = row.mapTo(viewport, QPoint(0, down)).y()
+        row = self.row(drop.node_id)
+        assert row is not None
         origin = row.mapTo(viewport, QPoint(0, 0))
         right = origin.x() + round(row.outline_rect().right())
         indicator.show_line(left, max(right, left + 40), y)
@@ -3378,8 +3798,10 @@ class NoteView(QScrollArea):
 
     def row_at_top(self) -> NodeRow | None:
         """The first row whose bottom is below the top of the page in view."""
+        self.ensure_built()
+        self._fill_view()  # so it is made
         top = self.verticalScrollBar().value()
-        shown = self.visible_rows()
+        shown = self._made_shown()
         if not shown:
             return None
         # Rows shown go down the page in reading order: only the ones looked at are mapped.
@@ -3405,36 +3827,65 @@ class NoteView(QScrollArea):
         row glows. The focus is in place from the start, and a key finishes the scroll."""
         bar = self.verticalScrollBar()
         motion.finish(bar, "scroll")
-        start = bar.value()
+        start, spot = bar.value(), self._spot()
         if not move():
             return False
-        end = bar.value()
-        if end != start and motion.slides() and self.isVisible():
-            bar.setValue(start)
-            motion.smooth_scroll(bar, end, name="jump")
+        end = self._spot()
+        if spot is not None and end is not None and motion.slides() and self.isVisible():
+            self._scroll_smoothly(start, spot, end)
         row = self._by_id.get(node_id)
         if row is not None and node_id not in self._hidden:
             motion.glow(row)
         return True
 
+    def _scroll_smoothly(
+        self, start: int, spot: tuple[int, int, bool], end: tuple[int, int, bool]
+    ) -> None:
+        """Scroll from ``spot`` (it was at ``start``) to ``end``, where the page is now. Both
+        are places in rows, not on the scroll bar: rows made on the way move those. Over
+        rows not made yet only the last stretch is shown: the rest would go by unseen, and
+        every row of it would have to be made."""
+        bar = self.verticalScrollBar()
+        target = bar.value()
+        y = self._y_of(spot[0])
+        start = y + spot[1] if y is not None else start
+        if start == target:
+            return
+        near = JUMP_VIEWS * max(self.viewport().height(), MIN_FILL)
+        low, high = min(start, target), max(start, target)
+        if high - low > near and any(
+            top < high and top + filler.height() > low for filler, top in self._filler_places()
+        ):
+            start = target - near if start < target else target + near
+        way = start - target
+
+        def step(t: float) -> None:
+            y = self._y_of(end[0])
+            if y is not None:
+                bar.setValue(round(y + end[1] + way * (1 - t)))
+
+        step(0.0)
+        motion.tween(bar, motion.LONG_MS, step, key="scroll", name="jump")
+
     def scroll_to(self, node_id: int, offset: int = 0) -> bool:
         """Scroll so the row of ``node_id`` is at the top, ``offset`` px past it. False if
         the node is not shown."""
-        row = self._by_id.get(node_id)
-        if row is None or node_id in self._hidden:
+        row = self.row(node_id) if node_id not in self._hidden else None
+        if row is None:
             return False
-        self._settle()
-        self.verticalScrollBar().setValue(self.row_y(row) + offset)
+        bar = self.verticalScrollBar()
+        for _ in range(FILL_PASSES):  # rows made around it may be taller than expected
+            made = len(self._by_id)
+            self._settle()
+            bar.setValue(self.row_y(row) + offset)
+            self._fill_view()
+            if len(self._by_id) == made:
+                break
         return True
 
     def scroll_to_chapter(self, node_id: int) -> bool:
         """Bring a chapter to the top, a little below the edge."""
-        row = self._by_id.get(node_id)
-        if row is None or node_id in self._hidden:
-            return False
-        self._settle()
-        self.verticalScrollBar().setValue(max(self.row_y(row) - PAGE_MARGIN_Y, 0))
-        return True
+        return self.scroll_to(node_id, -PAGE_MARGIN_Y)
 
     def scroll_to_top(self) -> None:
         self.verticalScrollBar().setValue(0)
@@ -3442,7 +3893,9 @@ class NoteView(QScrollArea):
     @Slot(int)
     def _on_scrolled(self, value: int) -> None:
         self._save_timer.start()
-        if self._drag_source is not None:
+        self._fill_view()
+        self._watch_screen_reader()
+        if self._drag_source is not None and not self._filling:
             self._update_drop()
 
     @Slot()
@@ -3456,12 +3909,17 @@ class NoteView(QScrollArea):
         self._save_scroll()
 
     def resizeEvent(self, event: QResizeEvent) -> None:
-        anchor = self._anchor() if self._built else None
-        super().resizeEvent(event)
-        self._settle()  # the page's height depends on its width
-        self.sync_editor()
+        filling, self._filling = self._filling, True  # not at the width before
+        try:
+            anchor = self._anchor() if self._built else None
+            super().resizeEvent(event)
+            self._settle()  # the page's height depends on its width
+            self.sync_editor()
+        finally:
+            self._filling = filling
         if anchor is not None and self.isVisible():
             self.scroll_to(*anchor)
+        self._fill_view()
 
 
 def _remove_spacer(spacer: QWidget) -> None:
@@ -3516,5 +3974,13 @@ def _fill(
     return True
 
 
-def _same_band(bands: dict[int, NodeRow], row: NodeRow, other: NodeRow) -> bool:
-    return bands.get(other.node_id) is bands.get(row.node_id) and other.parent() is row.parent()
+def _as_tall(slot: _Slot, old: _Slot) -> bool:
+    """Whether a row is expected to be as tall as before an edit."""
+    node, was = slot.item.node, old.item.node
+    return (
+        slot.kind is old.kind
+        and slot.indent == old.indent
+        and node.type is was.type
+        and node.content == was.content
+        and node.style.size == was.style.size
+    )
