@@ -577,6 +577,7 @@ def test_in_pdf_only_an_entry_with_no_page_shows_the_note(qtbot: QtBot, setup: S
 def test_the_outline_shows_in_split(qtbot: QtBot, setup: Setup) -> None:
     ids = _start(setup)
     reader = setup.reader
+    reader.setMinimumWidth(1500)  # room for the sidebar, also on a smaller screen
     _kept_pdf(setup, ids["note"])
     reader.reload_note()
     _ready(qtbot, reader)

@@ -121,8 +121,10 @@ def test_importing_a_theme_makes_it_the_style_and_reports_the_fixes(
 def test_arrow_keys_reach_import_without_opening_it_and_enter_opens_it(
     app: App, monkeypatch: pytest.MonkeyPatch
 ) -> None:
+    app.window.setMinimumWidth(1400)  # two styles to a row, also on a smaller screen
     screen = _open(app)
     picker = screen.style_picker
+    assert picker.columns == 2
     asked: list[str] = []
 
     def ask(start: str) -> str:

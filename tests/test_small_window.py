@@ -280,7 +280,7 @@ def _add_notemates(app: App, screen: SettingsScreen, folder: Path, count: int) -
 
 @pytest.mark.parametrize("pictures", [1, 3, 6])
 def test_a_notemates_pictures_never_push_the_controls_out(
-    app: App, tmp_path: Path, pictures: int
+    app: App, qtbot: QtBot, tmp_path: Path, pictures: int
 ) -> None:
     """They made the whole page wider than the window: every control at its right end was
     out of reach. Made smaller step by step, and straight to the smallest."""
@@ -289,9 +289,10 @@ def test_a_notemates_pictures_never_push_the_controls_out(
     _add_notemates(app, screen, tmp_path, pictures)
     for width in (*range(1500, SMALLEST, -90), SMALLEST, 1500, SMALLEST):
         app.wide(width)
-        QApplication.processEvents()
-        page = screen.page_scroll.widget()
-        assert page is not None and page.width() == screen.page_scroll.viewport().width(), width
+        page, view = screen.page_scroll.widget(), screen.page_scroll.viewport()
+        assert page is not None
+        # Not always at once: what wraps is laid out again after the page has its new width.
+        qtbot.waitUntil(lambda page=page: page.width() == view.width())
         assert cut_off(app.window) == [], width
     panel = screen.notemate_sets[State.IDLE].panel
     assert panel.stacked or pictures == 1  # one picture may fit beside its buttons
