@@ -11,7 +11,6 @@ from dataclasses import dataclass
 from itertools import pairwise
 from pathlib import Path
 
-import pypdfium2 as pdfium
 import pytest
 from PySide6.QtCore import QSettings, QStandardPaths, Qt, QTimer
 from PySide6.QtTest import QTest
@@ -37,6 +36,7 @@ from notes_helper.ui.reader.export_popup import (
 from notes_helper.ui.reader.reader_screen import ReaderScreen
 from notes_helper.ui.reader.state import EXPORT_FOLDER_SETTING, ReaderState
 from notes_helper.ui.theme import DARK
+from pdf_builder import open_pdf
 
 WAIT_MS = 5_000
 PDF_WAIT_MS = 30_000  # a PDF is written on a worker: allow for a busy test machine
@@ -269,11 +269,8 @@ def test_exported_message_counts_pictures(tmp_path: Path) -> None:
 
 
 def _pdf_words(path: Path) -> list[str]:
-    document = pdfium.PdfDocument(str(path))
-    try:
+    with open_pdf(path) as document:
         return [w for page in document for w in page.get_textpage().get_text_range().split()]
-    finally:
-        document.close()
 
 
 def _pick_pdf(popup: ExportPopup) -> None:

@@ -2131,6 +2131,7 @@ class ReaderScreen(QWidget):
             self._pdf_pages.close()
 
     def closeEvent(self, event: QCloseEvent) -> None:
+        self._close_pages()  # now, not when Python frees it: the worker may be drawing then
         self.pdf_pane.shutdown()  # the worker threads must end before the reader goes
         self._pdf_pages.shutdown()
         super().closeEvent(event)

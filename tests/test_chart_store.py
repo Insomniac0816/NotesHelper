@@ -8,7 +8,6 @@ import json
 import re
 from pathlib import Path
 
-import pypdfium2 as pdfium
 import pypdfium2.raw as raw
 import pytest
 from PySide6.QtCore import QRectF
@@ -35,6 +34,7 @@ from notes_helper.ui.graph.painter import GraphLook
 from notes_helper.ui.reader.pdf_export import PdfLook, paper_tokens, write_pdf
 from notes_helper.ui.text_formats import load_maths_fonts, math_font_file
 from notes_helper.ui.workshop.card_art import CHART_WIDTH, CardArt
+from pdf_builder import open_pdf
 
 TABLE = Table((("pH", "Rate"), ("4", "8"), ("7", "72"), ("9", "24")))
 BARS = Chart(ChartKind.BAR, TABLE).to_json()
@@ -168,10 +168,10 @@ def test_pdf_export_draws_it_as_lines_and_text(
 ) -> None:
     target = tmp_path / "n.pdf"
     assert not write_pdf(repo.load_tree(note), tmp_path, target, _look()).missing
-    page = pdfium.PdfDocument(str(target))[0]
-    kinds = [item.type for item in page.get_objects(max_depth=10)]
+    with open_pdf(target) as document:
+        kinds = [item.type for item in document[0].get_objects(max_depth=10)]
+        text = document[0].get_textpage().get_text_range()
     assert raw.FPDF_PAGEOBJ_IMAGE not in kinds  # never a picture: sharp at any zoom
-    text = page.get_textpage().get_text_range()
     assert "72" in text and "Rate" in text and "pH" in text
     assert text.index("Before") < text.index("72") < text.index("Fastest") < text.index("After")
 

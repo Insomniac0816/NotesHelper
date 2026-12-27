@@ -13,11 +13,11 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { name: arm-1, runner: macos-latest, cmds: "collide 0 8;collide 1 8;eight 0 14" }
-          - { name: intel-1, runner: macos-15-intel, cmds: "collide 0 8;collide 1 8;eight 0 12" }
-          - { name: intel-2, runner: macos-15-intel, cmds: "eight 0 14" }
-          - { name: intel-3, runner: macos-15-intel, cmds: "long 0 12;books 0 12;edit 0 12;pdf 0 6" }
-          - { name: arm-3, runner: macos-latest, cmds: "long 0 12;books 0 12;edit 0 12;pdf 0 6" }
+          - { name: arm-pdf, runner: macos-latest, cmds: "pdf 1 60" }
+          - { name: intel-pdf-a, runner: macos-15-intel, cmds: "pdf 1 30" }
+          - { name: intel-pdf-b, runner: macos-15-intel, cmds: "pdf 1 30" }
+          - { name: intel-eight, runner: macos-15-intel, cmds: "eight 1 11" }
+          - { name: arm-eight, runner: macos-latest, cmds: "eight 1 30" }
     steps:
       - uses: actions/checkout@v4
       - uses: astral-sh/setup-uv@v6

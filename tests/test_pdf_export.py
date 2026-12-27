@@ -7,7 +7,6 @@ import time
 from dataclasses import dataclass
 from pathlib import Path
 
-import pypdfium2 as pdfium
 import pypdfium2.raw as raw
 import pytest
 from PySide6.QtCore import QLocale, QMarginsF
@@ -47,6 +46,7 @@ from notes_helper.ui.reader.pdf_export import (
     write_pdf,
 )
 from notes_helper.ui.text_formats import load_maths_fonts, math_font_file
+from pdf_builder import open_pdf
 
 EQUATION = r"E = mc^{2}"
 BROKEN_EQUATION = r"\frac{a}{"
@@ -132,11 +132,8 @@ def sample(qapp: QApplication, tmp_path: Path) -> Sample:
 
 
 def _pages(path: Path) -> list[str]:
-    document = pdfium.PdfDocument(str(path))
-    try:
+    with open_pdf(path) as document:
         return [page.get_textpage().get_text_range() for page in document]
-    finally:
-        document.close()
 
 
 def _words(text: str) -> list[str]:
@@ -190,11 +187,8 @@ def test_the_pdf_reads_back_every_row_in_order(sample: Sample, tmp_path: Path) -
 def test_pictures_and_equations_are_drawn(sample: Sample, tmp_path: Path) -> None:
     target = tmp_path / "out.pdf"
     write_pdf(sample.repo.load_tree(sample.note_id), sample.library, target, _look())
-    document = pdfium.PdfDocument(str(target))
-    try:
+    with open_pdf(target) as document:
         kinds = [obj.type for page in document for obj in page.get_objects(max_depth=15)]
-    finally:
-        document.close()
     assert kinds.count(raw.FPDF_PAGEOBJ_IMAGE) == 1  # the one picture whose file is there
     assert raw.FPDF_PAGEOBJ_PATH in kinds  # the equation, drawn as shapes (and the cards)
 
@@ -285,11 +279,8 @@ def test_the_page_size_follows_the_locale(sample: Sample, tmp_path: Path) -> Non
     for page, width in ((QPageSize.PageSizeId.Letter, 612), (QPageSize.PageSizeId.A4, 595)):
         target = tmp_path / f"{page.name}.pdf"
         write_pdf(forest, sample.library, target, _look(page))
-        document = pdfium.PdfDocument(str(target))
-        try:
+        with open_pdf(target) as document:
             assert round(document[0].get_width()) == width
-        finally:
-            document.close()
 
 
 def test_a_pdf_name_is_made_safe(tmp_path: Path) -> None:

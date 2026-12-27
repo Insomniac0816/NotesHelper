@@ -135,7 +135,8 @@ def _extract_pages(
     try:
         pages: list[Page] = []
         removed: list[Removed] = []
-        total = len(pdf)
+        with PDFIUM_LOCK:
+            total = len(pdf)
         plain: dict[str, float] = {}  # plain share by image digest, to decode each once
         for index in range(total):
             with PDFIUM_LOCK:  # a page at a time, so the reader can draw in between
