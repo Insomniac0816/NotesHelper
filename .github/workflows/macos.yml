@@ -1,0 +1,105 @@
+# Build the macOS DMGs (task 7.15). It only builds: no secrets, no signing identity (the app
+# is signed ad hoc), no notarisation, and nothing is published. The DMGs and bundle-check
+# reports are uploaded as workflow artifacts; a person attaches them to a GitHub pre-release.
+#
+# One DMG per architecture, since pypdfium2 has no universal2 build: arm64 on macos-latest
+# (Apple silicon) and x86_64 on macos-15-intel (macos-13 has been retired).
+name: macOS build
+
+on:
+  workflow_dispatch:
+    inputs:
+      probe:
+        description: "Temporary: the short set on Apple silicon only"
+        required: false
+        default: ""
+      only:
+        description: "Build one architecture only (arm64 or x86_64); empty for both"
+        required: false
+        default: ""
+      tests:
+        description: "Run only these tests, without building (such as tests/test_a.py tests/test_b.py)"
+        required: false
+        default: ""
+
+permissions:
+  contents: read
+
+jobs:
+  probe:
+    if: ${{ inputs.probe }}
+    name: ${{ matrix.name }}
+    runs-on: macos-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: arm-pdf-a, cmd: "pdf 1 30" }
+          - { name: arm-pdf-b, cmd: "pdf 1 30" }
+          - { name: arm-eight, cmd: "eight 1 20" }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+      - run: for i in 1 2 3 4; do uv sync -q && exit 0; sleep 20; done; exit 1
+      - run: bash probe.sh ${{ matrix.cmd }}
+  build:
+    if: ${{ !inputs.probe }}
+    name: macOS ${{ matrix.arch }}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 120  # 1.3's tests alone take about an hour on the Intel runner
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: macos-latest
+            arch: arm64
+          - runner: macos-15-intel
+            arch: x86_64
+    steps:
+      - name: Check out
+        uses: actions/checkout@v4
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v6
+
+      - name: Check the runner's architecture
+        run: |
+          echo "Runner architecture: $(uname -m)"
+          test "$(uname -m)" = "${{ matrix.arch }}"
+
+      # To see why a test fails on a Mac without waiting for the whole build.
+      - name: Run the chosen tests only
+        if: ${{ inputs.tests && (!inputs.only || inputs.only == matrix.arch) }}
+        run: uv run pytest -q $CHOSEN_TESTS  # not quoted: it may name several
+        env:
+          CHOSEN_TESTS: ${{ inputs.tests }}
+          PYTEST_ADDOPTS: "--capture=sys --no-qt-log -vv"
+
+      # Runs the tests, the PyInstaller build, the --check-bundle step and makes the DMG.
+      # The sample lecture PDFs are not in git, so the tests that need them are skipped.
+      - name: Build (tests, app, bundle check, DMG)
+        if: ${{ !inputs.tests && (!inputs.only || inputs.only == matrix.arch) }}
+        run: bash installers/macos/build.sh
+        env:
+          # Name each test (build.sh passes -q), and let Qt's own messages reach the log:
+          # a Qt abort prints why, which pytest and pytest-qt would otherwise hold.
+          PYTEST_ADDOPTS: "--capture=sys --no-qt-log -vv"
+
+      - name: Upload the DMG
+        if: ${{ !inputs.tests && (!inputs.only || inputs.only == matrix.arch) }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: NotesHelper-macos-${{ matrix.arch }}-dmg
+          path: dist/macos/NotesHelper-*-macos-${{ matrix.arch }}.dmg
+          if-no-files-found: error
+
+      - name: Upload the bundle check
+        if: ${{ always() && !inputs.tests && (!inputs.only || inputs.only == matrix.arch) }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: bundle-check-macos-${{ matrix.arch }}
+          path: |
+            build/bundle-check.txt
+            build/pyinstaller-macos/notes_helper/warn-notes_helper.txt
+          if-no-files-found: warn
