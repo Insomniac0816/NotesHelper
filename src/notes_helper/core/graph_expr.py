@@ -10,6 +10,7 @@ What is understood:
 - ``+ - * / ^``, brackets, ``|x|``, numbers, one-letter names (``a``, ``x_1``), ``pi``, ``e``
 - multiplication left out: ``2x``, ``a sin(x)``, ``(x+1)(x-1)``, ``xy``
 - functions, with or without brackets: ``sin x``, ``sin 2x``, ``sin^2 x``, ``log_2(x)``
+- the normal curve: ``normal(m, s)``, with its mean and its standard deviation
 - typed symbols such as ``×``, ``−``, ``²``, ``π``, ``√``, and the full-width brackets and
   signs a Chinese keyboard types
 
@@ -98,6 +99,14 @@ def _power(base: float, exponent: float) -> float:
         return -math.inf if base < 0 and exponent % 2 else math.inf
 
 
+def _normal(x: float, mean: float, deviation: float) -> float:
+    """The height of the normal curve; none for a standard deviation of 0 or less."""
+    if not deviation > 0:
+        return NAN
+    away = (x - mean) / deviation
+    return math.exp(-away * away / 2) / (deviation * _ROOT_TWO_PI)
+
+
 def _sign(value: float) -> float:
     return float((value > 0) - (value < 0))
 
@@ -141,9 +150,13 @@ _SPELLINGS: Final[Mapping[str, str]] = {
     "sgn": "sign",
 }
 _TYPED_PAIRS: Final = ("min", "max")
+# The normal curve (task 9.24), typed normal(m, s). Its first argument is always x, so it is a
+# curve like any other: pgfplots has it written out, normal(x,m,s).
+NORMAL: Final = "normal"
+_ROOT_TWO_PI: Final = math.sqrt(2 * math.pi)
 _PGF_ONLY: Final = ("deg", "rad", "log10", "log2")
 _WORDS: Final = tuple(
-    sorted((*FUNCTIONS, *_TYPED_PAIRS, *_SPELLINGS, *CONSTANTS), key=len, reverse=True)
+    sorted((*FUNCTIONS, *_TYPED_PAIRS, NORMAL, *_SPELLINGS, *CONSTANTS), key=len, reverse=True)
 )
 
 
@@ -254,7 +267,8 @@ def _tokens(text: str, pgf: bool) -> list[_Token]:
             at = match.end()
             for word in words:
                 name = _SPELLINGS.get(word, word)
-                known = name in FUNCTIONS or name in _TYPED_PAIRS or (pgf and name in _PGF_ONLY)
+                known = name in FUNCTIONS or name in (*_TYPED_PAIRS, NORMAL)
+                known = known or (pgf and name in _PGF_ONLY)
                 tokens.append(_Token("func" if known else "name", name, spaced))
                 spaced = False
             if sub := _SUBSCRIPT.match(text, at):
@@ -288,8 +302,9 @@ def _tokens(text: str, pgf: bool) -> list[_Token]:
 
 
 class _Parser:
-    def __init__(self, tokens: list[_Token]) -> None:
+    def __init__(self, tokens: list[_Token], pgf: bool = False) -> None:
         self.tokens = tokens
+        self.pgf = pgf
         self.at = 0
         self.depth = 0
         self.bars = 0  # open |...|: the next | closes one
@@ -428,7 +443,27 @@ class _Parser:
         name = "a closing bracket" if sign == ")" else "a closing |"
         raise ExprError(f"Add {name} after {self._before()}")
 
+    def _normal_curve(self) -> Expr:
+        """``normal(m, s)``, or ``normal(x,m,s)`` in pgfplots."""
+        args: list[Expr] = []
+        if self.kind() == "(":
+            bars, self.bars = self.bars, 0
+            while not args or self.kind() == ",":
+                self.take()
+                args.append(self.sum())
+            self.bars = bars
+            self._close(")")
+        if self.pgf:
+            if len(args) != 3 or args[0] != Var("x"):
+                raise ExprError(f"{NORMAL} needs x and two values, such as {NORMAL}(x,0,1)")
+            return Call(NORMAL, tuple(args))
+        if len(args) != 2:
+            raise ExprError(f"{NORMAL} needs two values, such as {NORMAL}(0, 1)")
+        return Call(NORMAL, (Var("x"), *args))
+
     def _function(self, name: str) -> Expr:
+        if name == NORMAL:
+            return self._normal_curve()
         base: Expr | None = None
         if name.startswith("log_"):
             digits = name[4:]
@@ -497,7 +532,7 @@ def parse(text: str, *, pgf: bool = False) -> Expr:
     tokens = _tokens(normalise(text), pgf)
     if not tokens:
         raise ExprError("There is nothing here yet")
-    return _Parser(tokens).whole()
+    return _Parser(tokens, pgf).whole()
 
 
 # Using a tree
@@ -537,6 +572,14 @@ def rebuilt(tree: Expr, change: Callable[[Expr], Expr]) -> Expr:
         case _:
             pass
     return change(tree)
+
+
+def normals(tree: Expr) -> tuple[tuple[Expr, Expr], ...]:
+    """The mean and the standard deviation of every normal curve in ``tree``."""
+    inside = tuple(pair for child in children(tree) for pair in normals(child))
+    if isinstance(tree, Call) and tree.name == NORMAL:
+        return ((tree.args[1], tree.args[2]), *inside)
+    return inside
 
 
 type Function = Callable[[float, float], float]
@@ -587,6 +630,9 @@ def _build(tree: Expr, values: Mapping[str, float]) -> Function:
                 pair = PAIR_FUNCTIONS[name]
                 first, second = (_closure(a, values) for a in args)
                 return lambda x, y: pair(first(x, y), second(x, y))
+            if name == NORMAL:
+                at, mean, deviation = (_closure(a, values) for a in args)
+                return lambda x, y: _normal(at(x, y), mean(x, y), deviation(x, y))
             function = FUNCTIONS[name]
             argument = _closure(args[0], values)
             return lambda x, y: function(argument(x, y))
@@ -611,6 +657,8 @@ def compiled(tree: Expr, values: Mapping[str, float] | None = None) -> Function:
 
 def constant(tree: Expr, values: Mapping[str, float] | None = None) -> float:
     """The value of ``tree``. NaN if it has none, as when it depends on x or y."""
+    if isinstance(tree, Num):
+        return tree.value
     if names(tree) & {"x", "y"}:
         return math.nan
     return compiled(tree, values)(0.0, 0.0)
@@ -674,6 +722,8 @@ def to_text(tree: Expr) -> str:
             return f"{wrapped(left, 1)} {op} {wrapped(right, 2)}"
         case Call("logb", (base, arg)):
             return f"log_{to_text(base)}({to_text(arg)})"
+        case Call("normal", (_, mean, deviation)):
+            return f"{NORMAL}({to_text(mean)}, {to_text(deviation)})"
         case Call(name, args):
             return f"{name}({', '.join(to_text(a) for a in args)})"
 
@@ -740,7 +790,8 @@ def to_latex(tree: Expr) -> str:
         case Bin("*", left, right):
             second = wrapped(right, 3)
             joint = r" \cdot " if _starts_with_digit(right) else r"\,"
-            if isinstance(left, Num) and joint == r"\,":
+            named = isinstance(right, Call) and right.name == NORMAL  # 40 normal, not 40normal
+            if isinstance(left, Num) and joint == r"\," and not named:
                 joint = " "
             return f"{wrapped(left, 2)}{joint}{second}"
         case Bin("/", left, right):
@@ -753,6 +804,9 @@ def to_latex(tree: Expr) -> str:
             return rf"\left|{to_latex(arg)}\right|"
         case Call("logb", (base, arg)):
             return rf"\log_{{{to_latex(base)}}}\left({to_latex(arg)}\right)"
+        case Call("normal", (_, mean, deviation)):
+            inside = f"{to_latex(mean)}, {to_latex(deviation)}"
+            return rf"{_function_latex(NORMAL)}\left({inside}\right)"
         case Call(name, args):
             inside = ", ".join(to_latex(a) for a in args)
             return rf"{_function_latex(name)}\left({inside}\right)"

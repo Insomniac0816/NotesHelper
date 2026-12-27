@@ -33,13 +33,16 @@ from notes_helper.core.graph import (
     SLIDER_HIGH,
     SLIDER_LOW,
     Graph,
+    GraphLine,
     LineKind,
     LineStyle,
     View,
     read_graph,
     slider_text,
+    with_normal_curve,
 )
 from notes_helper.core.graph_edit import GraphSession, Sketch
+from notes_helper.core.graph_paste import Columns, with_columns
 from notes_helper.core.graph_tikz import Code, from_tikz, to_tikz, with_view
 from notes_helper.ui import motion
 from notes_helper.ui.graph.latex import LatexPanel, problem_text
@@ -77,6 +80,8 @@ class GraphSketcher(QWidget):
         self._before: Graph | None = None  # the graph when LaTeX was opened
         self._last_line: int | None = None  # typed in last
         self._moved_code = False  # the last change to the code was the plane moving
+        # What to say about the points pasted last, and the lines it is about.
+        self._pasted: tuple[int, str, tuple[GraphLine, ...]] | None = None
 
         self.panel = QFrame()
         self.panel.setObjectName("graphPanel")
@@ -102,6 +107,8 @@ class GraphSketcher(QWidget):
         lines = self.lines
         lines.text_changed.connect(self._set_text)
         lines.added.connect(self.add_line)
+        lines.normal_added.connect(self.add_normal_curve)
+        lines.columns_pasted.connect(self.paste_columns)
         lines.removed.connect(self.remove_line)
         lines.look_requested.connect(self.open_look_menu)
         lines.value_changed.connect(self._set_value)
@@ -229,7 +236,10 @@ class GraphSketcher(QWidget):
     def _refresh(self) -> None:
         graph = self.session.graph
         read = read_graph(graph)
-        self.lines.set_graph(graph, read)
+        pasted = self._pasted
+        if pasted is not None and pasted[2] != graph.lines:
+            pasted = self._pasted = None  # something else was done since
+        self.lines.set_graph(graph, read, pasted[:2] if pasted is not None else None)
         self.plane.set_graph(graph, read)
         self.plane.set_line(self.lines.current_line())
         self._show_history()
@@ -261,6 +271,32 @@ class GraphSketcher(QWidget):
             return
         self._change(graph.with_new_line(index))
         self.lines.focus_line(index)
+
+    @Slot()
+    def add_normal_curve(self) -> None:
+        """A normal curve with its two sliders, and the plane on it; the cursor in its line."""
+        graph, index = with_normal_curve(self.session.graph)
+        if len(graph.lines) > MAX_LINES:
+            return
+        self._change(graph)
+        self.plane.set_start(graph.view)
+        self.lines.focus_line(index, end=True)
+
+    @Slot(int, object)
+    def paste_columns(self, index: int, columns: object) -> None:
+        """Two columns pasted into line ``index``: points there or in a line below."""
+        if not isinstance(columns, Columns):
+            return
+        before = self.session.graph
+        done = with_columns(before, index, columns)
+        self._pasted = done.line, done.note, done.graph.lines
+        if done.graph == before:
+            self._refresh()
+        else:
+            self._change(done.graph)
+        if done.graph.view != before.view:
+            self.plane.set_start(done.graph.view)
+        self.lines.focus_line(done.line, end=True)
 
     @Slot(int)
     def remove_line(self, index: int) -> None:
@@ -315,6 +351,7 @@ class GraphSketcher(QWidget):
         menu.colour_picked.connect(lambda colour: look(colour=colour))
         menu.style_picked.connect(pick_style)
         menu.shade_picked.connect(lambda shade: look(shade=shade))
+        menu.fit_picked.connect(lambda fit: look(fit=fit))
         menu.hide_toggled.connect(lambda: look(hidden=not self.session.graph.lines[index].hidden))
         menu.closed.connect(lambda: button.setFocus(Qt.FocusReason.PopupFocusReason))
         menu.popup_at(button.mapToGlobal(QPoint(-6, button.height() + 10)))

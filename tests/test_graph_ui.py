@@ -248,7 +248,8 @@ def test_a_point_has_no_line_style(sketcher: GraphSketcher) -> None:
     start(sketcher, GraphLine("(1, 2)"))
     QTest.mouseClick(row(sketcher, 0).key_button, LEFT)
     menu = QApplication.activePopupWidget()
-    assert isinstance(menu, LineLookMenu) and not menu.style_buttons
+    assert isinstance(menu, LineLookMenu)
+    assert not any(b.isVisible() for b in menu.style_buttons.values())  # until it has a line
     menu.close()
 
 

@@ -58,6 +58,11 @@ _SHAPES: Final[dict[str, str]] = {
         '<path d="M6.5 6.5l1 13h9l1-13"/><path d="M10.5 10.5v6M13.5 10.5v6"/>'
     ),
     "plus": '<path d="M12 5v14M5 12h14"/>',
+    # "Add normal curve" in the graph sketcher (task 9.24).
+    "normal_curve": (
+        '<path d="M3 19c5 0 5.5-13 9-13s4 13 9 13"/>'
+        '<path d="M12 10.5V19" stroke-dasharray="1.5 3"/>'
+    ),
     "crop": '<path d="M7 3v14h14"/><path d="M3 7h14v14"/>',
     "hoist": (
         '<rect x="4.5" y="4.5" width="15" height="15" rx="2"/>'

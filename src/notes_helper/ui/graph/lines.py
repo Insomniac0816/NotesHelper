@@ -3,7 +3,8 @@ colour, and under it a slider (``a = 2``) or what is wrong with it.
 
 The line being typed shows as typed; the others are typeset as maths. Enter goes on to a
 new line below, Up and Down go to the line above and below, Backspace in an empty line
-removes it. Ctrl/Cmd+Z and Ctrl/Cmd+Y are the sketcher's, not one field's.
+removes it. Ctrl/Cmd+Z and Ctrl/Cmd+Y are the sketcher's, not one field's. Two columns
+pasted into a line become points (task 9.24); other text is pasted as in any field.
 
 The panel only shows a graph and says what the student did: the sketcher makes the change
 and hands the new graph back with ``set_graph``.
@@ -15,7 +16,9 @@ from typing import Final
 
 from PySide6.QtCore import QByteArray, QEvent, QPointF, QRectF, QSize, QSizeF, Qt, Signal, Slot
 from PySide6.QtGui import (
+    QAction,
     QColor,
+    QContextMenuEvent,
     QEnterEvent,
     QFocusEvent,
     QKeyEvent,
@@ -43,17 +46,23 @@ from PySide6.QtWidgets import (
 
 from notes_helper.core.equation import render
 from notes_helper.core.graph import (
+    LINE_LENGTH,
     MAX_LINES,
+    NORMAL_LINES,
+    POINTS_SHOWN,
     Graph,
     GraphLine,
     GraphRead,
     LineKind,
     LineStyle,
     Read,
+    fit_of,
     slider_step,
     slider_value,
 )
-from notes_helper.core.graph_expr import MAX_LENGTH, ExprError, constant, number_text, parse
+from notes_helper.core.graph_expr import ExprError, constant, number_text, parse
+from notes_helper.core.graph_fit import BestFit, Pieces, equation, r_squared
+from notes_helper.core.graph_paste import read_columns
 from notes_helper.core.graph_shade import notes, shaded
 from notes_helper.ui.graph.menus import COLOUR_NAMES, STYLE_NAMES
 from notes_helper.ui.graph.painter import MINUS, code_families, curve_pen, maths_font
@@ -64,14 +73,34 @@ from notes_helper.ui.themed import set_icon, theme_signal
 
 MATHS_SIZE: Final = 19
 TYPED_SIZE: Final = 18
+RIGHT: Final = Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter
 PLACEHOLDER: Final = "y = x^2"
+FIT_SIZE: Final = 16
 ADD_TEXT: Final = "Add line"
+NORMAL_TEXT: Final = "Add normal curve"
 EXAMPLES: Final = (
     ("a curve", "x^2 + y^2 = 4"),
     ("a point", "(1, 2)"),
     ("a slider", "a = 2"),
     ("part of a line", "y = x {0 < x < 3}"),
 )
+
+
+def fit_html(fit: BestFit) -> str:
+    """The equation of a line of best fit and its r\u00b2, for a label."""
+
+    def html(pieces: Pieces) -> str:
+        return "".join(
+            f'<span style="{_families(italic)}">{text}</span>' for text, italic in pieces
+        )
+
+    return "&nbsp;&nbsp;&nbsp; ".join(filter(None, (html(equation(fit)), html(r_squared(fit)))))
+
+
+def _families(italic: bool) -> str:
+    font = maths_font(FIT_SIZE, italic=italic)
+    names = ", ".join(f"'{name}'" for name in font.families())
+    return f"font-family: {names}; font-style: {'italic' if italic else 'normal'}"
 
 
 class KeyButton(QAbstractButton):
@@ -92,7 +121,9 @@ class KeyButton(QAbstractButton):
     def show_line(self, line: GraphLine, *, point: bool, wrong: bool, shaded: bool = False) -> None:
         self._line, self._point, self._wrong, self._shaded = line, point, wrong, shaded
         look = COLOUR_NAMES[line.colour]
-        if not point:
+        if point and line.fit is not None:
+            look += f", {STYLE_NAMES[line.style].lower()} line of best fit"
+        elif not point:
             look += f", {STYLE_NAMES[line.style].lower()}"
         if shaded:
             look += ", shaded"
@@ -120,6 +151,14 @@ class KeyButton(QAbstractButton):
             )
             return
         colour = str(getattr(tokens, f"note_{self._line.colour}"))
+        if self._point and self._line.fit is not None:
+            painter.setPen(curve_pen(colour, LineStyle.SOLID, 2.5))
+            painter.drawLine(middle + QPointF(-12, 7), middle + QPointF(12, -7))
+            painter.setPen(Qt.PenStyle.NoPen)
+            painter.setBrush(QColor(colour))
+            for x, y in ((-7, -3), (1, 6), (8, -10)):
+                painter.drawEllipse(middle + QPointF(x, y), 3, 3)
+            return
         if self._point:
             painter.setPen(Qt.PenStyle.NoPen)
             painter.setBrush(QColor(colour))
@@ -149,12 +188,13 @@ class LineField(QLineEdit):
     undo_requested = Signal()
     redo_requested = Signal()
     focused = Signal()
+    columns_pasted = Signal(object)  # Columns
 
     def __init__(self, parent: QWidget | None = None) -> None:
         super().__init__(parent)
         self.setObjectName("graphLine")
         self.setFont(maths_font(TYPED_SIZE))
-        self.setMaxLength(MAX_LENGTH)
+        self.setMaxLength(LINE_LENGTH)
         self.setFrame(False)
         self._maths = ""
         self._drawn_key: tuple[str, str] = ("", "")
@@ -224,8 +264,28 @@ class LineField(QLineEdit):
             self.step_requested.emit(1 if key == Qt.Key.Key_Down else -1)
         elif key == Qt.Key.Key_Backspace and not self.text():
             self.remove_requested.emit()
+        elif event.matches(QKeySequence.StandardKey.Paste):
+            self.paste_text()
         else:
             super().keyPressEvent(event)
+
+    @Slot()
+    def paste_text(self) -> None:
+        """Paste: two columns as points, anything else as the text it is."""
+        columns = read_columns(QApplication.clipboard().text())
+        if columns is None:
+            self.paste()
+        else:
+            self.columns_pasted.emit(columns)
+
+    def contextMenuEvent(self, event: QContextMenuEvent) -> None:
+        menu = self.createStandardContextMenu()
+        menu.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose)
+        paste = menu.findChild(QAction, "edit-paste")
+        if isinstance(paste, QAction):
+            paste.triggered.disconnect()
+            paste.triggered.connect(self.paste_text)
+        menu.popup(event.globalPos())
 
     def focusInEvent(self, event: QFocusEvent) -> None:
         super().focusInEvent(event)
@@ -413,6 +473,9 @@ class LineRow(QFrame):
         self.remove_button.setFocusPolicy(Qt.FocusPolicy.TabFocus)
         self.remove_button.clicked.connect(self.remove_requested)
         set_icon(self.remove_button, "close", "text_muted", 18)
+        self.count_label = QLabel()
+        self.count_label.setObjectName("graphCount")
+        self.count_label.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents)
         for button in (self.key_button, self.remove_button):
             kept = button.sizePolicy()
             kept.setRetainSizeWhenHidden(True)
@@ -436,7 +499,7 @@ class LineRow(QFrame):
         layout.setColumnStretch(1, 1)
         layout.addWidget(self.key_button, 0, 0)
         layout.addWidget(self.field, 0, 1)
-        layout.addWidget(self.remove_button, 0, 2, Qt.AlignmentFlag.AlignVCenter)
+        layout.addWidget(self.remove_button, 0, 2, RIGHT)
         self.slider_box = QWidget()
         self.slider_box.setObjectName("graphClear")
         sliding = QHBoxLayout(self.slider_box)
@@ -447,18 +510,33 @@ class LineRow(QFrame):
         sliding.addWidget(self.high_field)
         layout.addWidget(self.slider_box, 1, 0, 1, 3)
         layout.addWidget(self.error_label, 1, 1, 1, 2)
+        self.fit_label = QLabel()
+        self.fit_label.setObjectName("graphFit")
+        self.fit_label.setTextFormat(Qt.TextFormat.RichText)
+        self.fit_label.setFont(maths_font(FIT_SIZE))
+        self.fit_label.setWordWrap(True)
+        layout.addWidget(self.fit_label, 2, 1, 1, 2)
         self.note_label = QLabel()
         self.note_label.setObjectName("graphShadeNote")
         self.note_label.setWordWrap(True)
-        layout.addWidget(self.note_label, 2, 1, 1, 2)
+        layout.addWidget(self.note_label, 3, 1, 1, 2)
+        layout.addWidget(self.count_label, 0, 2, RIGHT)
         layout.setRowMinimumHeight(0, 36)
         self.field.setMinimumHeight(36)
         self.show_line(self.line, self.read, "")
         self.show_focus()
 
-    def show_line(self, line: GraphLine, read: Read, value: str, note: str = "") -> None:
+    def show_line(
+        self,
+        line: GraphLine,
+        read: Read,
+        value: str,
+        note: str = "",
+        fit: BestFit | None = None,
+    ) -> None:
         """``value``: what a line such as ``b = 2a`` comes to. ``note``: why its shade has
-        no number."""
+        no number, or what a paste left out. ``fit``: the line of best fit to put in
+        numbers."""
         self.line, self.read = line, read
         if self.field.text() != line.text:
             at = self.field.cursorPosition()
@@ -484,6 +562,11 @@ class LineRow(QFrame):
             self.high_field.show_value(high)
         self.error_label.setText(read.error)
         self.error_label.setVisible(wrong)
+        self.fit_label.setText(fit_html(fit) if fit is not None else "")
+        self.fit_label.setVisible(fit is not None)
+        many = len(read.points) if len(read.points) > POINTS_SHOWN else 0
+        self.count_label.setText(f"{many} points" if many else "")
+        self.show_focus()
         self.note_label.setText(note)
         self.note_label.setVisible(bool(note))
         self.field.setAccessibleDescription(read.error or note)
@@ -504,8 +587,10 @@ class LineRow(QFrame):
 
     def show_focus(self) -> None:
         """The outline and the remove button are for the line in use; the button's place
-        stays, so nothing moves."""
-        self.remove_button.setVisible(self.underMouse() or self.in_use())
+        stays, so nothing moves. Else how many points there are has that place."""
+        in_use = self.underMouse() or self.in_use()
+        self.remove_button.setVisible(in_use)
+        self.count_label.setVisible(not in_use and bool(self.count_label.text()))
         self.update()
 
     def in_use(self) -> bool:
@@ -532,11 +617,24 @@ class LineRow(QFrame):
         painter.drawRoundedRect(rect, 14, 14)
 
 
+def _add_button(text: str, name: str) -> QPushButton:
+    button = QPushButton(f"  {text}")
+    button.setObjectName("graphAdd")
+    button.setAccessibleName(text)
+    button.setIconSize(QSize(20, 20))
+    button.setAutoDefault(False)
+    button.setCursor(Qt.CursorShape.PointingHandCursor)
+    set_icon(button, name, "accent")
+    return button
+
+
 class LinesPanel(QScrollArea):
     """All the lines, "Add line", and a few examples while the graph is empty."""
 
     text_changed = Signal(int, str)
     added = Signal(int)  # a new line wanted at this index
+    normal_added = Signal()  # a normal curve with its sliders wanted
+    columns_pasted = Signal(int, object)  # Columns, into this line
     removed = Signal(int)
     look_requested = Signal(int)
     value_changed = Signal(int, float)
@@ -559,16 +657,13 @@ class LinesPanel(QScrollArea):
         self._layout = QVBoxLayout(host)
         self._layout.setContentsMargins(0, 0, 0, 8)
         self._layout.setSpacing(8)
-        self.add_button = QPushButton(f"  {ADD_TEXT}")
-        self.add_button.setObjectName("graphAdd")
-        self.add_button.setAccessibleName(ADD_TEXT)
-        self.add_button.setIconSize(QSize(20, 20))
-        self.add_button.setAutoDefault(False)
-        self.add_button.setCursor(Qt.CursorShape.PointingHandCursor)
-        set_icon(self.add_button, "plus", "accent")
+        self.add_button = _add_button(ADD_TEXT, "plus")
         self.add_button.clicked.connect(lambda: self.added.emit(len(self.rows)))
+        self.normal_button = _add_button(NORMAL_TEXT, "normal_curve")
+        self.normal_button.clicked.connect(lambda: self.normal_added.emit())
         self.examples = _Examples()
         self._layout.addWidget(self.add_button, 0, Qt.AlignmentFlag.AlignLeft)
+        self._layout.addWidget(self.normal_button, 0, Qt.AlignmentFlag.AlignLeft)
         self._layout.addWidget(self.examples)
         self._layout.addStretch()
         self.setWidget(host)
@@ -579,7 +674,10 @@ class LinesPanel(QScrollArea):
         for row in self.rows:
             row.restyle()
 
-    def set_graph(self, graph: Graph, read: GraphRead) -> None:
+    def set_graph(
+        self, graph: Graph, read: GraphRead, pasted: tuple[int, str] | None = None
+    ) -> None:
+        """``pasted``: a line, and what to say about the points just pasted into it."""
         while len(self.rows) > len(graph.lines):
             row = self.rows.pop()
             self._layout.removeWidget(row)
@@ -588,17 +686,22 @@ class LinesPanel(QScrollArea):
         while len(self.rows) < len(graph.lines):
             self._add_row()
         why = notes(graph, read)
+        if pasted is not None:
+            why[pasted[0]] = pasted[1]
         lines = zip(self.rows, graph.lines, read.lines, strict=True)
         for index, (row, line, said) in enumerate(lines):
             value = ""
             if said.kind is LineKind.VALUE and said.name in read.values:
                 value = f" = {number_text(round(read.values[said.name], 4))}"
-            row.show_line(line, said, value, why.get(index, ""))
+            fit = fit_of(line, said, read.values)
+            shown = fit if fit is not None and fit.ok else None
+            row.show_line(line, said, value, why.get(index, ""), shown)
         blank = graph.is_blank()
         if self.rows:
             self.rows[0].field.setPlaceholderText(PLACEHOLDER if blank else "")
         self.examples.setVisible(blank)
         self.add_button.setEnabled(len(graph.lines) < MAX_LINES)
+        self.normal_button.setEnabled(len(graph.lines) <= MAX_LINES - NORMAL_LINES)
 
     def _add_row(self) -> None:
         row = LineRow()
@@ -619,6 +722,7 @@ class LinesPanel(QScrollArea):
         field.undo_requested.connect(self.undo_requested)
         field.redo_requested.connect(self.redo_requested)
         field.focused.connect(lambda: self.line_focused.emit(index))
+        field.columns_pasted.connect(lambda found: self.columns_pasted.emit(index, found))
         row.show()  # now, not at Qt's next turn: the cursor may go into it at once
 
     def show_focus(self) -> None:

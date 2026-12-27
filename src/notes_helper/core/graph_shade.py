@@ -3,7 +3,7 @@
 ``shades`` gives what to fill, as the heights of both edges along x. ``value_label`` is the
 number beside it: the integral, where what is below the x-axis counts as negative, or the
 area, where it counts as positive. ``notes`` says, for a line's row, why there is no shade or
-no number.
+no number, and the same for a line of best fit and a normal curve (task 9.24).
 
 The number is worked out from the curve itself, not from what shows, so it is the same at any
 zoom. A curve that is not whole between its limits gets none: a gap (1/x over 0), an end
@@ -20,6 +20,7 @@ from itertools import pairwise
 from typing import Final
 
 from notes_helper.core.graph import (
+    POINTS_SHOWN,
     Graph,
     GraphLine,
     GraphRead,
@@ -28,12 +29,17 @@ from notes_helper.core.graph import (
     Shade,
     ShadeValue,
     View,
+    around_peaks,
     curve_value,
+    fit_of,
     known,
     paths,
+    peaks,
     read_graph,
+    spread_fault,
 )
 from notes_helper.core.graph_expr import Var, compiled, constant, names, number_text
+from notes_helper.core.graph_fit import ABOUT, equation, r_squared, short, text
 
 type Height = Callable[[float], float]
 type Values = tuple[tuple[str, float], ...]
@@ -90,8 +96,11 @@ TOO_WILD: Final = "changes too fast to work it out"
 class _Curve:
     """One edge of a shade, looked at from ``low`` to ``high`` for places it is not whole."""
 
-    def __init__(self, height: Height, low: float, high: float, name: str) -> None:
+    def __init__(
+        self, height: Height, low: float, high: float, name: str, extra: Sequence[float] = ()
+    ) -> None:
         self._height = height
+        self.extra = extra  # places that are not to be missed between two others
         self.low, self.high, self.span = low, high, high - low
         self.name = name
         self.left = BUDGET
@@ -164,11 +173,14 @@ class _Curve:
                     alone = heights[i + 1] == heights[i + 1]
                     x = places[i] if alone else self.edge(places[i - 1], places[i])
                     raise self.fault(f"has a gap at x = {self.place(x)}")
-        top = max(range(CELLS + 1), key=lambda i: abs(heights[i]))
-        if 0 < top < CELLS:
-            self._climb(places[top - 1], places[top + 1], abs(heights[top]))
-        fair = UNEVEN * max(abs(v) for v in heights)
-        for (x0, v0), (x1, v1) in pairwise(zip(places, heights, strict=True)):
+        seen = dict(zip(places, heights, strict=True))
+        seen |= {x: self.through(x) if v != v else v for x in self.extra for v in (self.at(x),)}
+        along = sorted((x, v) for x, v in seen.items() if v == v)
+        top = max(range(len(along)), key=lambda i: abs(along[i][1]))
+        if 0 < top < len(along) - 1:
+            self._climb(along[top - 1][0], along[top + 1][0], abs(along[top][1]))
+        fair = UNEVEN * max(abs(v) for _, v in along)
+        for (x0, v0), (x1, v1) in pairwise(along):
             self._look(x0, v0, x1, v1, fair)
         return heights
 
@@ -290,10 +302,12 @@ def found(read: Read, other: Read | None, values: Values) -> Found:
         if not math.isfinite(high - low):
             return Found(reason="no limits", bare=True)
         curves: list[_Curve] = []
+        peaked = [peak for one in reads for peak in peaks(one, given)]
+        extra = around_peaks(peaked, low, high)
         for one, name in zip(reads, ("the curve", "the other curve"), strict=False):
             assert one.tree is not None
             curve = compiled(one.tree, given)
-            curves.append(_Curve(lambda x, f=curve: f(x, 0.0), low, high, name))  # type: ignore[misc]
+            curves.append(_Curve(lambda x, f=curve: f(x, 0.0), low, high, name, extra))  # type: ignore[misc]
         return _measured(curves)
     except _NoValueError as why:
         return Found(reason=str(why))
@@ -301,13 +315,11 @@ def found(read: Read, other: Read | None, values: Values) -> Found:
 
 def _measured(curves: Sequence[_Curve]) -> Found:
     top, bottom = curves[0], curves[1] if len(curves) > 1 else None
-    low, high, span = top.low, top.high, top.span
+    low, high, span, extra = top.low, top.high, top.span, top.extra
     heights = top.check()
     if bottom is not None:
         heights = [a - b for a, b in zip(heights, bottom.check(), strict=True)]
     size = sum(abs(v) for v in heights) / len(heights) * span
-    if size == 0:
-        return Found(0.0, 0.0)
 
     def height(x: float) -> float:
         value = top.at(x) - (bottom.at(x) if bottom is not None else 0.0)
@@ -318,11 +330,16 @@ def _measured(curves: Sequence[_Curve]) -> Found:
                 raise top.fault(TOO_WILD)
         return value
 
+    places = [(low + span * i / CELLS, v) for i, v in enumerate(heights)]
+    if extra:
+        places = sorted({**dict(places), **{x: height(x) for x in extra}}.items())
+        size = max(size, sum(abs(a[1] + b[1]) / 2 * (b[0] - a[0]) for a, b in pairwise(places)))
+    if size == 0:
+        return Found(0.0, 0.0)
     # Cut where the curves cross, so each part is all above or all below.
-    cuts = {low + span * i / PANELS for i in range(PANELS)} | {high}
-    for i, (a, b) in enumerate(pairwise(heights)):
+    cuts = {low + span * i / PANELS for i in range(PANELS)} | {high, *extra}
+    for (has, a), (end, b) in pairwise(places):
         if a * b < 0:
-            has, end = low + span * i / CELLS, low + span * (i + 1) / CELLS
             for _ in range(50):
                 middle = (has + end) / 2
                 if (height(middle) < 0) == (a < 0):
@@ -339,15 +356,8 @@ def _measured(curves: Sequence[_Curve]) -> Found:
 def _number(value: float, size: float) -> str:
     """``= 4.5``, or ``≈ 7.667`` for a number that had to be rounded. ``size``: the area,
     against which a tiny error is measured."""
-
-    def digits(count: int) -> float:
-        return round(value, count - 1 - math.floor(math.log10(abs(value))))
-
-    if abs(value) <= 1e-9 * size or value == 0:
-        return "= 0"
-    if abs(value - digits(6)) <= 1e-9 * size:
-        return f"= {number_text(digits(6))}"
-    return f"\u2248 {number_text(digits(4) if abs(value) < 1000 else round(value))}"
+    number, exact = short(value, size)
+    return f"{'=' if exact else ABOUT} {number}"
 
 
 # The shades of a graph
@@ -395,9 +405,17 @@ def value_label(graph: Graph, read: GraphRead, index: int) -> tuple[str, str] | 
 
 
 def notes(graph: Graph, read: GraphRead) -> dict[int, str]:
-    """Why a line has no shade or no number, for its row."""
+    """Why a line has no shade, no number, no best fit or no curve, for its row."""
     said: dict[int, str] = {}
     for index, line in enumerate(graph.lines):
+        if not line.hidden and (fault := spread_fault(read.lines[index], read.values)):
+            said[index] = fault
+            continue
+        fit = fit_of(line, read.lines[index], read.values)
+        if fit is not None and fit.reason:
+            said[index] = f"No line of best fit: {fit.reason}"
+        elif fit is not None and fit.r2 is None:
+            said[index] = "r\u00b2 is not defined: every y is the same"
         shade = shaded(line, read.lines[index])
         if shade is None:
             continue
@@ -535,16 +553,23 @@ def description(graph: Graph) -> str:
     for index, (line, said) in enumerate(zip(graph.lines, read.lines, strict=True)):
         if not said.drawn() or line.hidden:
             continue
-        text = line.text.strip()
+        name = line.text.strip()
+        if len(said.points) > POINTS_SHOWN:
+            name = f"{len(said.points)} points"
+        fit = fit_of(line, said, read.values)
+        if fit is not None and fit.ok:
+            name += f", best fit {text(equation(fit)).replace(ABOUT, '=')}"
+            if squared := r_squared(fit):
+                name += f", r squared {text(squared).split()[-1]}"
         here = _curves(graph, read, index)
         if here is not None:
             to = here[0].to
-            text += f", shaded to {'the x-axis' if to is None else graph.lines[to].text.strip()}"
+            name += f", shaded to {'the x-axis' if to is None else graph.lines[to].text.strip()}"
             if label := value_label(graph, read, index):
                 word, number = label
                 number = number.removeprefix("= ").replace("\u2248", "about")
-                text += f", {word.lower()} {number}"
-        shown.append(text)
+                name += f", {word.lower()} {number}"
+        shown.append(name)
     if not shown:
         return "Empty graph"
     if len(shown) == 1:

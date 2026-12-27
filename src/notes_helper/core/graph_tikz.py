@@ -11,6 +11,10 @@ r"""A graph as pgfplots code, and back (task 8.10). No Qt, and no TeX: we read i
 - a shade (task 9.23): ``\addplot[draw=none, fill=blue] {x^2} \closedcycle;`` for the area
   to the x-axis, ``\addplot[fill=blue] fill between[of=A and B];`` for the one between two
   named plots, each with the number to show in a comment after it: ``% Area``
+- a line of best fit (task 9.24): ``\addplot[blue] {1.97*x + 0.15};`` right after its points,
+  with the comment ``% best fit, label: equation and r^2`` after it. It is worked out again
+  from the points, so what the plot says is only for LaTeX
+- a normal curve: ``normal(x,0,1)``, declared as a function on the axis
 
 Anything else is not dropped silently: ``Problem`` names the line and what is wrong with it.
 The lines pgfplots cannot draw, such as ``x^2 + y^2 = 4``, are written as comments
@@ -32,6 +36,7 @@ from notes_helper.core.graph import (
     MAX_LINES,
     SLIDER_HIGH,
     SLIDER_LOW,
+    FitLabel,
     Graph,
     GraphLine,
     GraphRead,
@@ -41,11 +46,13 @@ from notes_helper.core.graph import (
     Shade,
     ShadeValue,
     View,
+    fit_of,
     read_graph,
     read_line,
 )
 from notes_helper.core.graph_expr import (
     INVERSE_TRIG,
+    NORMAL,
     TRIG,
     Bin,
     Call,
@@ -55,6 +62,7 @@ from notes_helper.core.graph_expr import (
     Var,
     constant,
     names,
+    normals,
     number_text,
     parse,
     pgf_name,
@@ -63,7 +71,7 @@ from notes_helper.core.graph_expr import (
     to_text,
 )
 
-MAX_LENGTH: Final = 20_000
+MAX_LENGTH: Final = 100_000
 SAMPLES: Final = 201  # pgfplots takes 25 on its own, which shows as corners
 
 # White is the note's own ink: black on paper.
@@ -77,6 +85,13 @@ SHADE_OPACITY: Final = 0.25
 FILL_BETWEEN: Final = r"% needs \usepgfplotslibrary{fillbetween}"
 _AXIS_NAME: Final = "x-axis"
 _WORDS: Final = {ShadeValue.INTEGRAL: "Integral", ShadeValue.AREA: "Area"}
+_FIT_WORDS: Final = {
+    FitLabel.NONE: "none",
+    FitLabel.EQUATION: "equation",
+    FitLabel.R_SQUARED: "equation and r^2",
+}
+# Brackets around the square: pgfplots has its own idea of a minus before a power.
+_NORMAL_DECLARED: Final = rf"{NORMAL}(\x,\m,\s)=1/(\s*sqrt(2*pi))*exp(-(((\x-\m)/\s)^2)/2);"
 
 _GIVEN: Final = (LineKind.SLIDER, LineKind.VALUE)  # lines that give a letter its value
 
@@ -127,6 +142,8 @@ def to_tikz(graph: Graph) -> str:
         if plot is not None:
             plotted.add(index)
         body.append(plot or _comment(line, named.get(index, "")))
+        if plot is not None and line.fit is not None and said.kind is LineKind.POINTS:
+            body.append(_best_fit(line, said, line.fit))
     for index, line in enumerate(graph.lines):
         if line.shade is None or read.lines[index].kind is LineKind.EMPTY:
             continue
@@ -150,6 +167,10 @@ def to_tikz(graph: Graph) -> str:
         f"  domain={_domain(view.x_min, view.x_max)}, samples={SAMPLES},",
         "  trig format plots=rad,",
     ]
+    drawn = [read.lines[i] for i in plotted]
+    declaring = [said for said in read.lines if said.kind in _GIVEN]
+    if any(said.tree is not None and normals(said.tree) for said in (*drawn, *declaring)):
+        options.append(f"  declare function={{{_NORMAL_DECLARED}}},")
     for function, ends in zip(declared, ranges, strict=True):
         options.append(f"  declare function={{{function}}},{ends}")
     rows = [r"\begin{tikzpicture}", r"\begin{axis}[", *options, "]", *body]
@@ -257,6 +278,8 @@ def _plot(line: GraphLine, said: Read, view: View, name: str = "") -> str | None
         return None
     look = [*([f"name path={name}"] if name else []), *_look(line)]
     if said.kind is LineKind.POINTS:
+        if line.fit is not None:  # the style is its line's
+            look = [*([f"name path={name}"] if name else []), _TO_TEX[line.colour]]
         places = [_place(x, y) for x, y in said.points]
         if any(place is None for place in places):
             return None
@@ -272,6 +295,21 @@ def _plot(line: GraphLine, said: Read, view: View, name: str = "") -> str | None
             return None
         look.append(f"domain={ends}")
     return rf"\addplot[{', '.join(look)}] {{{to_pgf(said.tree)}}};"
+
+
+def _best_fit(line: GraphLine, said: Read, label: FitLabel) -> str:
+    """The line of best fit after its points; only the comment if there is none."""
+    note = f"  % best fit, label: {_FIT_WORDS[label]}"
+    fit = fit_of(line, said, {})
+    if fit is None or not fit.ok:
+        return f"{note}, {line.style.value}" if line.style is not LineStyle.SOLID else note
+    slope, start = _exact(fit.slope), _exact(fit.start)
+    start = f"- {start[1:]}" if start.startswith("-") else f"+ {start}"
+    return rf"\addplot[{', '.join(_look(line))}] {{{slope}*x {start}}};" + f"\n{note}"
+
+
+def _exact(value: float) -> str:
+    return "0" if abs(value) < 1e-15 else number_text(value)
 
 
 def _place(x: Expr, y: Expr) -> str | None:
@@ -309,6 +347,8 @@ def _comment(line: GraphLine, name: str = "") -> str:
         look.append("hidden")
     if (line.low, line.high) != (SLIDER_LOW, SLIDER_HIGH):
         look.append(f"{number_text(line.low)} to {number_text(line.high)}")
+    if line.fit is not None:
+        look.append(f"best fit: {_FIT_WORDS[line.fit]}")
     if name:
         look.append(f"path {name}")
     return f"% line: {line.text.strip()} ({', '.join(look)})"
@@ -318,6 +358,10 @@ def _comment(line: GraphLine, name: str = "") -> str:
 
 _KEPT: Final = re.compile(r"^%\s*line:\s*(.*?)\s*(?:\(([^()]*)\))?\s*$")
 _KEPT_SHADE: Final = re.compile(r"^%\s*shade:\s*(.+?)\s+to\s+(.+?)\s*(?:\((\w+)\))?\s*$")
+_BEST_FIT: Final = re.compile(
+    r"^%\s*best fit(?:,\s*label:\s*([^,]*?))?\s*(?:,\s*(dashed|dotted|solid))?\s*$"
+)
+_DECLARED: Final = re.compile(NORMAL + r"\s*\(\s*(\\\w+)\s*,\s*(\\\w+)\s*,\s*(\\\w+)\s*\)\s*=(.*)")
 _BETWEEN: Final = re.compile(r"fill\s+between\b")
 _OF: Final = re.compile(r"(.+?)\s+and\s+(.+)")
 _WORD_AFTER: Final = re.compile(r"[ \t]*%\s*(\w+)\s*$")
@@ -399,6 +443,11 @@ def _value_of(word: str | None) -> ShadeValue:
     return known.get((word or "").lower(), ShadeValue.NONE)
 
 
+def _label_of(words: str | None) -> FitLabel:
+    known = {name: label for label, name in _FIT_WORDS.items()}
+    return known.get(" ".join((words or "").split()), FitLabel.R_SQUARED)
+
+
 class _Reader:
     def __init__(self, source: str) -> None:
         self.source = source
@@ -447,6 +496,9 @@ class _Reader:
             to = None if shade[2] == _AXIS_NAME else shade[2]
             self.shades.append(_ShadeRead(self.at, shade[1], to, _value_of(shade[3])))
             return
+        if best := _BEST_FIT.match(comment):
+            self._read_best_fit(_label_of(best[1]), best[2])
+            return
         match = _KEPT.match(comment)
         if match is None:
             return
@@ -462,6 +514,8 @@ class _Reader:
                 line, known = replace(line, hidden=True), True
             elif ends := _RANGE.fullmatch(part):
                 line = replace(line, low=float(ends[1]), high=float(ends[2]))
+            elif part.startswith("best fit"):
+                line = replace(line, fit=_label_of(part.partition(":")[2]))
             elif part.startswith("path "):
                 name = part.removeprefix("path ").strip()
         if look and not known:  # the brackets are the line's own: (1, 2)
@@ -473,6 +527,20 @@ class _Reader:
             if name:
                 self.paths[name] = self.at
             self.lines.append((self.at, line))
+
+    def _read_best_fit(self, label: FitLabel, style: str | None) -> None:
+        """The plot before this comment is the line of best fit of the points before it."""
+        kinds = [read_line(line.text).kind for _, line in self.lines[-2:]]
+        if not kinds or LineKind.POINTS not in (kinds[-1], kinds[0]):
+            self.problem(self.at, "is not right: a best fit comes right after its points")
+            return
+        look = LineStyle(style) if style else None
+        if kinds[-1] is not LineKind.POINTS:  # worked out from the points, not from here
+            at, plot = self.lines.pop()
+            self.paths = {name: place for name, place in self.paths.items() if place != at}
+            look = look or plot.style
+        at, points = self.lines[-1]
+        self.lines[-1] = at, replace(points, fit=label, style=look or points.style)
 
     def check(self, graph: Graph) -> None:
         """Names without a value: seen only once everything is read."""
@@ -616,6 +684,9 @@ class _Reader:
         if value.startswith("{") and value.endswith("}"):
             value = value[1:-1]
         for part in filter(None, (p.strip() for p in value.split(";"))):
+            if part.startswith(NORMAL):
+                self._declare_normal(at, part)
+                continue
             name, equals, number = (p.strip() for p in part.partition("="))
             if not equals or not re.fullmatch(r"[A-Za-z]\w*", name):
                 self.problem(at, "is not supported: only numbers, such as a=2;, can be declared")
@@ -630,6 +701,21 @@ class _Reader:
             if ends is not None and float(ends[1]) < float(ends[2]):
                 line = replace(line, low=float(ends[1]), high=float(ends[2]))
             self.lines.append((at, line))
+
+    def _declare_normal(self, at: int, part: str) -> None:
+        """The app has this function already: only the same formula may have its name."""
+
+        def plain(text: str) -> str:
+            match = _DECLARED.fullmatch(" ".join(text.split()).rstrip("; "))
+            if match is None:
+                return ""
+            said = match[4].replace(" ", "")
+            for name, place in zip(match.groups()[:3], ("1", "2", "3"), strict=True):
+                said = re.sub(rf"{re.escape(name)}(?!\w)", f"#{place}", said)
+            return said
+
+        if plain(part) != plain(_NORMAL_DECLARED):
+            self.problem(at, f"is not supported: another formula with the name {NORMAL}")
 
     def _addplot(self, start: int) -> None:
         if "axis" not in self.begun:
@@ -1073,7 +1159,7 @@ def _same(new: GraphLine, old: GraphLine, view: View) -> bool:
         return said.name == was.name and said.tree == was.tree
     one, other = _plot(replace(new, hidden=False), said, view), None
     if one is not None:
-        look = replace(old, colour=new.colour, style=new.style, hidden=False)
+        look = replace(old, colour=new.colour, style=new.style, hidden=False, fit=new.fit)
         other = _plot(look, was, view)
     return one is not None and one == other
 

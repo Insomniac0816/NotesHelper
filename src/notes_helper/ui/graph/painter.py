@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import math
 import re
+from collections.abc import Sequence
 from dataclasses import dataclass
 from functools import lru_cache
 from itertools import pairwise
@@ -33,15 +34,18 @@ from notes_helper.core.equation import render
 from notes_helper.core.graph import (
     COLOURS,
     Drawn,
+    FitLabel,
     Graph,
     GraphRead,
     LineStyle,
     View,
     draw,
+    fit_of,
     read_graph,
     ticks,
 )
 from notes_helper.core.graph_expr import number_text
+from notes_helper.core.graph_fit import Pieces, equation, r_squared
 from notes_helper.core.graph_shade import Column, Shaded, shades, value_label
 from notes_helper.ui.text_formats import (
     MATH_FAMILIES,
@@ -225,10 +229,12 @@ def paint_graph(
     focused: int | None = None,
     border: bool = True,
     label_right: float = 18.0,
+    covered: QRectF | None = None,
 ) -> None:
     """``graph`` in ``rect``, all of its view and nothing stretched. ``detail``: with its
     numbers and labels (a small preview has none). ``focused``: the line drawn thicker.
-    ``label_right``: how far the x label stays from the right side."""
+    ``label_right``: how far the x label stays from the right side. ``covered``: where the
+    label of a line of best fit would be under something else."""
     said = read or read_graph(graph)
     view = graph.view.fitted(rect.width(), rect.height())
     places = Places(view, rect)
@@ -259,6 +265,13 @@ def paint_graph(
     for area in areas:
         if (label := value_label(graph, said, area.index)) is not None:
             _paint_value(painter, places, area, label, look, detail, taken)
+    for line in drawn:
+        if line.points and line.paths:
+            rows = fit_rows(graph, said, line.index)
+            if rows:
+                clear = [*taken, covered] if covered is not None else taken
+                box = _paint_fit(painter, places, line, drawn, rows, look, detail, clear)
+                taken += [box] if box is not None else []
     painter.restore()
     if border:
         painter.setPen(QPen(QColor(look.border), 1))
@@ -374,6 +387,132 @@ def value_place(places: Places, area: Shaded, size: QSizeF) -> QPointF | None:
     if top - size.height() - 8 < rect.top():  # no room above: over the shade after all
         return QPointF(x, y)
     return QPointF(x, top - up - 8)
+
+
+# The label of a line of best fit
+
+FIT_ROW: Final = 25.0  # the height of one of its rows, and
+FIT_GAP: Final = 10.0  # how far it stays from the line
+# Where along the line, from its left end to its right, a label is tried.
+_ALONG: Final = (0.72, 0.6, 0.48, 0.84, 0.36, 0.24, 0.12, 0.94)
+
+
+def fit_rows(graph: Graph, read: GraphRead, index: int) -> tuple[Pieces, ...]:
+    """What stands beside the line of best fit of line ``index``."""
+    line = graph.lines[index]
+    fit = fit_of(line, read.lines[index], read.values)
+    if fit is None or not fit.ok or line.fit in (None, FitLabel.NONE):
+        return ()
+    rows = [equation(fit)]
+    if line.fit is FitLabel.R_SQUARED:
+        rows.append(r_squared(fit))
+    return tuple(row for row in rows if row)
+
+
+def fit_place(
+    ends: tuple[QPointF, QPointF],
+    size: QSizeF,
+    room: QRectF,
+    others: Sequence[QPointF],
+    taken: Sequence[QRectF],
+) -> QRectF:
+    """Where the label goes: beside the line between ``ends``, clear of its points and, if it
+    can be, of the ``others`` (points and curves). ``taken``: labels it may not cover."""
+    left, right = ends
+    rises = right.y() < left.y()
+    best, least = QRectF(QPointF(room.left(), room.top()), size), math.inf
+    for share in _ALONG:
+        at = left + (right - left) * share
+        for below in (True, False):
+            # The corner nearest the line touches it, but for the gap.
+            box = QRectF(QPointF(0, 0), size)
+            to_right = rises == below
+            x = at.x() + (FIT_GAP if to_right else -FIT_GAP - size.width())
+            y = at.y() + (FIT_GAP if below else -FIT_GAP - size.height())
+            box.moveTopLeft(QPointF(x, y))
+            box.moveLeft(max(min(box.left(), room.right() - size.width()), room.left()))
+            box.moveTop(max(min(box.top(), room.bottom() - size.height()), room.top()))
+            near = box.adjusted(-6, -6, 6, 6)
+            cost = 100.0 * sum(near.intersects(other) for other in taken)
+            cost += 50.0 * _crosses(box, left, right)
+            cost += min(sum(near.contains(p) for p in others), 30)
+            if cost < least:
+                best, least = box, cost
+            if cost == 0:
+                return box
+    return best
+
+
+def _crosses(box: QRectF, start: QPointF, end: QPointF) -> bool:
+    """Whether the straight line from ``start`` to ``end`` goes through ``box``."""
+    if start.x() == end.x():
+        return box.left() < start.x() < box.right()
+    slope = (end.y() - start.y()) / (end.x() - start.x())
+    low, high = max(box.left(), start.x()), min(box.right(), end.x())
+    if low > high:
+        return False
+    ys = sorted(start.y() + slope * (x - start.x()) for x in (low, high))
+    return ys[1] > box.top() and ys[0] < box.bottom()
+
+
+def _seen(line: Drawn, places: Places) -> tuple[QPointF, QPointF] | None:
+    """The ends of the straight part of ``line`` that shows, the left one first."""
+    a, b = places.point(line.paths[0][0]), places.point(line.paths[0][-1])
+    rect = places.rect
+    low, high = 0.0, 1.0
+    for start, step, least, most in (
+        (a.x(), b.x() - a.x(), rect.left(), rect.right()),
+        (a.y(), b.y() - a.y(), rect.top(), rect.bottom()),
+    ):
+        if step == 0:
+            if not least <= start <= most:
+                return None
+            continue
+        one, other = sorted(((least - start) / step, (most - start) / step))
+        low, high = max(low, one), min(high, other)
+    if low >= high:
+        return None
+    return a + (b - a) * low, a + (b - a) * high
+
+
+def _paint_fit(
+    painter: QPainter,
+    places: Places,
+    line: Drawn,
+    drawn: Sequence[Drawn],
+    rows: Sequence[Pieces],
+    look: GraphLook,
+    detail: bool,
+    taken: Sequence[QRectF],
+) -> QRectF | None:
+    """``y = 2x + 1`` and r\u00b2 beside the line of best fit. Gives where that is."""
+    ends = _seen(line, places)
+    if ends is None:
+        return None
+    scale = 1.0 if detail else 0.75
+    fonts = {it: maths_font(POINT_LABEL_SIZE * scale, italic=it) for it in (False, True)}
+    metrics = {it: QFontMetricsF(font) for it, font in fonts.items()}
+    widths = [sum(metrics[it].horizontalAdvance(text) for text, it in row) for row in rows]
+    size = QSizeF(max(widths) + 14 * scale, (FIT_ROW * len(rows) + 4) * scale)
+    room = places.rect.adjusted(6, 6, -6, -6)
+    others = [places.point(p) for one in drawn for p in one.points]
+    others += [
+        places.point(p) for one in drawn if one is not line for path in one.paths for p in path
+    ]
+    box = fit_place(ends, size, room, others, taken)
+    ground = QColor(look.ground)
+    ground.setAlphaF(HALO)
+    painter.setPen(Qt.PenStyle.NoPen)
+    painter.setBrush(ground)
+    painter.drawRoundedRect(box, 7 * scale, 7 * scale)
+    painter.setPen(QColor(look.label))
+    for index, row in enumerate(rows):
+        x = box.left() + 7 * scale
+        for text, italic in row:
+            painter.setFont(fonts[italic])
+            painter.drawText(QPointF(x, box.top() + (19 + FIT_ROW * index) * scale), text)
+            x += metrics[italic].horizontalAdvance(text)
+    return box
 
 
 def _paint_axes(

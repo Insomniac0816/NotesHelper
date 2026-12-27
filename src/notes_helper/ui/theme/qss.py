@@ -890,6 +890,17 @@ QLabel#graphShadeNote {
     font-size: 13px;
     padding: 2px 0 6px 0;
 }
+QFrame#graphPanel QLabel#graphFit {
+    color: $text;
+    padding: 0 0 6px 0;
+}
+QFrame#graphPanel QLabel#graphCount {
+    background-color: $surface;
+    color: $text_muted;
+    border-radius: 9px; /* more than half its height, and Qt draws square corners */
+    font-size: 13px;
+    padding: 2px 8px;
+}
 QPushButton#graphAdd {
     background-color: transparent;
     color: $accent;

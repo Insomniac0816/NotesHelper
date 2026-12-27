@@ -261,6 +261,10 @@ class PlaneView(QWidget):
         self.hint.adjustSize()
         self.hint.move(MARGIN, self.height() - MARGIN - self.hint.height())
 
+    def _under_buttons(self) -> QRectF:
+        height = 2 * MARGIN + len(self.buttons) * BUTTON_STEP
+        return QRectF(self.width() - BUTTON_ROOM, 0, BUTTON_ROOM, height)
+
     def _label_room(self) -> float:
         """How far the x label stays from the right side: clear of the buttons if its
         axis runs beside them."""
@@ -299,6 +303,7 @@ class PlaneView(QWidget):
                 radius=RADIUS,
                 focused=self._line,
                 label_right=self._label_room(),
+                covered=self._under_buttons(),
             )
             painter.end()
             self._picture, self._picture_key = picture, key

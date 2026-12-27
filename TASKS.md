@@ -32,7 +32,7 @@ released; their task lists are in Git history.
 - [x] 9.12 Card box.
 - [x] 9.21 Charts in notes.
 - [x] 9.23 Shade the area under a graph.
-- [ ] 9.24 Line of best fit and normal curve.
+- [x] 9.24 Line of best fit and normal curve.
 - [ ] 9.25 Geometry diagrams.
 - [ ] 9.13 Group left-out items by reason.
 - [ ] 9.14 Notemate follow-up.

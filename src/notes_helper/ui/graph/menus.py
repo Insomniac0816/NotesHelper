@@ -1,6 +1,6 @@
 """The two small pop-ups of the graph sketcher (task 8.10): how a line looks (its colour,
-solid, dashed or dotted, hidden) with the area it shades (task 9.23), and the axes (their
-ends and labels, the grid).
+solid, dashed or dotted, hidden) with the area it shades (task 9.23) or, for points, their
+line of best fit (task 9.24), and the axes (their ends and labels, the grid).
 
 Both change the graph at once and stay open until Escape or a click outside, so a colour
 and a style can be picked together. ``closed`` then fires, for the sketcher to give the
@@ -48,6 +48,7 @@ from notes_helper.core.equation import render
 from notes_helper.core.graph import (
     COLOURS,
     MAX_LABEL,
+    FitLabel,
     Graph,
     GraphLine,
     LineStyle,
@@ -78,6 +79,13 @@ VALUE_NAMES: Final = {
     ShadeValue.NONE: "None",
     ShadeValue.INTEGRAL: "Integral",
     ShadeValue.AREA: "Area",
+}
+NO_FIT: Final = "None"
+FIT_LINE: Final = "Line"
+FIT_NAMES: Final = {
+    FitLabel.NONE: "None",
+    FitLabel.EQUATION: "Equation",
+    FitLabel.R_SQUARED: "With r\u00b2",
 }
 OTHERS_SHOWN: Final = 5  # the curves to choose from without scrolling
 
@@ -239,13 +247,15 @@ class _CurveButton(QAbstractButton):
 
 
 class LineLookMenu(_SmallPopup):
-    """How one line looks. ``points``: it has no line to style. ``others``: the other curves
+    """How one line looks. ``points``: it has no line to style but its line of best fit.
+    ``others``: the other curves
     of the graph by their index, each with its maths, to shade to; None: this line cannot be
     shaded."""
 
     colour_picked = Signal(str)
     style_picked = Signal(object)  # a LineStyle
     shade_picked = Signal(object)  # a Shade, or None
+    fit_picked = Signal(object)  # a FitLabel, or None
     hide_toggled = Signal()
 
     def __init__(
@@ -258,6 +268,7 @@ class LineLookMenu(_SmallPopup):
     ) -> None:
         super().__init__(parent)
         self._shade = line.shade
+        self._fit_label = line.fit
         tokens = current_tokens()
         self.setAccessibleName("Colour and line")
         layout = QVBoxLayout(self)
@@ -276,17 +287,12 @@ class LineLookMenu(_SmallPopup):
         layout.addWidget(_small("Colour"))
         layout.addLayout(dots)
         self.style_buttons: dict[LineStyle, _StyleButton] = {}
-        if not points:
-            row = QHBoxLayout()
-            row.setSpacing(8)
-            for style in LineStyle:
-                button = _StyleButton(style)
-                button.setChecked(style is line.style)
-                button.clicked.connect(lambda _=False, s=style: self._pick_style(s))
-                row.addWidget(button)
-                self.style_buttons[style] = button
-            layout.addWidget(_small("Line"))
-            layout.addLayout(row)
+        self.fit_buttons: dict[str, _WordButton] = {}
+        self.label_buttons: dict[FitLabel, _WordButton] = {}
+        if points:
+            self._build_fit(layout, line)
+        else:
+            self._build_style(layout, line)
         self.shade_buttons: dict[str, _WordButton] = {}
         self.curve_buttons: dict[int, _CurveButton] = {}
         self.value_buttons: dict[ShadeValue, _WordButton] = {}
@@ -305,6 +311,68 @@ class LineLookMenu(_SmallPopup):
         layout.addSpacing(4)
         layout.addWidget(rule)
         layout.addWidget(self.hide_button)
+
+    def _build_style(self, layout: QVBoxLayout, line: GraphLine) -> None:
+        row = QHBoxLayout()
+        row.setSpacing(8)
+        for style in LineStyle:
+            button = _StyleButton(style)
+            button.setChecked(style is line.style)
+            button.clicked.connect(lambda _=False, s=style: self._pick_style(s))
+            row.addWidget(button)
+            self.style_buttons[style] = button
+        layout.addWidget(_small("Line"))
+        layout.addLayout(row)
+
+    def _build_fit(self, layout: QVBoxLayout, line: GraphLine) -> None:
+        """Best fit: none or a line; and for a line, its style and what stands beside it."""
+        row = QHBoxLayout()
+        row.setSpacing(8)
+        for text in (NO_FIT, FIT_LINE):
+            button = _WordButton(text, "Best fit")
+            button.clicked.connect(lambda _=False, t=text: self._pick_fit(t))
+            row.addWidget(button)
+            self.fit_buttons[text] = button
+        row.addStretch()
+        layout.addWidget(_small("Best fit"))
+        layout.addLayout(row)
+        self._fit_box = QWidget()
+        self._fit_box.setObjectName("graphMenuClear")
+        inside = QVBoxLayout(self._fit_box)
+        inside.setContentsMargins(0, 0, 0, 0)
+        inside.setSpacing(6)
+        self._build_style(inside, line)
+        labels = QHBoxLayout()
+        labels.setSpacing(8)
+        for label, name in FIT_NAMES.items():
+            button = _WordButton(name, "Label")
+            button.clicked.connect(lambda _=False, one=label: self._set_fit(one))
+            labels.addWidget(button)
+            self.label_buttons[label] = button
+        inside.addWidget(_small("Label"))
+        inside.addLayout(labels)
+        layout.addWidget(self._fit_box)
+        self._show_fit()
+
+    def _show_fit(self) -> None:
+        label = self._fit_label
+        for text, button in self.fit_buttons.items():
+            button.setChecked(text == (NO_FIT if label is None else FIT_LINE))
+        for one, choice in self.label_buttons.items():
+            choice.setChecked(one is label)
+        self._fit_box.setHidden(label is None)
+        if self.isVisible():
+            self._fit()
+
+    def _pick_fit(self, text: str) -> None:
+        self._set_fit(None if text == NO_FIT else self._fit_label or FitLabel.R_SQUARED)
+
+    def _set_fit(self, label: FitLabel | None) -> None:
+        changed = label is not self._fit_label
+        self._fit_label = label
+        self._show_fit()  # also when the button pressed was the chosen one: it stays checked
+        if changed:
+            self.fit_picked.emit(label)
 
     def _build_shade(self, layout: QVBoxLayout, others: dict[int, tuple[GraphLine, str]]) -> None:
         row = QHBoxLayout()
@@ -422,8 +490,12 @@ class LineLookMenu(_SmallPopup):
 
     def _rows(self) -> list[list[QAbstractButton]]:
         rows: list[list[QAbstractButton]] = [list(self.dots.values())]
-        if self.style_buttons:
+        if self.fit_buttons:
+            rows.append(list(self.fit_buttons.values()))
+        if self.style_buttons and (not self.fit_buttons or self._fit_label is not None):
             rows.append(list(self.style_buttons.values()))
+        if self._fit_label is not None and self.label_buttons:
+            rows.append(list(self.label_buttons.values()))
         if self.shade_buttons:
             rows.append([b for b in self.shade_buttons.values() if b.isEnabled()])
             if self._shade is not None:

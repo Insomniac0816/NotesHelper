@@ -6,6 +6,7 @@ grid. ``to_json`` / ``from_json`` write it to the ``graph`` column of an image n
 the saved graphs.
 
 A curve may have the area under it shaded (``Shade``): ``core.graph_shade`` works that out.
+A line of points may have its line of best fit (``FitLabel``, ``fit_of``).
 
 A line is one of:
 
@@ -14,7 +15,8 @@ A line is one of:
 - a point or points: ``(1, 2)``, ``(1, 2), (3, 4)``
 - a slider: ``a = 2``; or a value worked out from others: ``b = 2a``
 
-and may end with a part to draw: ``y = x {0 < x < 3}``. ``read_graph`` says what each line
+and may end with a part to draw: ``y = x {0 < x < 3}``. ``y = normal(m, s)`` is the normal
+curve: ``with_normal_curve`` adds one with its sliders. ``read_graph`` says what each line
 is and what is wrong with it; ``draw`` gives the paths and points to paint, in graph
 coordinates, following a curve to its edge (ln x at 0) and never joining it across a gap
 (tan x, 1/x).
@@ -28,7 +30,7 @@ import re
 from collections.abc import Callable, Iterator, Mapping, Sequence
 from dataclasses import dataclass, field, replace
 from enum import StrEnum
-from functools import lru_cache
+from functools import cached_property, lru_cache
 from itertools import pairwise
 from typing import Final
 
@@ -46,13 +48,19 @@ from notes_helper.core.graph_expr import (
     name_latex,
     names,
     normalise,
+    normals,
     number_text,
     parse,
     to_latex,
+    to_text,
 )
+from notes_helper.core.graph_fit import BestFit, best_fit
 
 COLOURS: Final = ("blue", "green", "yellow", "red", "white")  # the note colours (Style)
 MAX_LINES: Final = 60
+MAX_POINTS: Final = 200  # in one line
+LINE_LENGTH: Final = 12_000  # characters in a line: that many points, with long numbers
+POINTS_SHOWN: Final = 5  # a line of more is named by its first ones and how many there are
 MAX_LABEL: Final = 80
 SLIDER_LOW: Final = -5.0
 SLIDER_HIGH: Final = 5.0
@@ -87,6 +95,14 @@ class Shade:
             object.__setattr__(self, "value", ShadeValue.AREA)  # two curves have only an area
 
 
+class FitLabel(StrEnum):
+    """What stands beside a line of best fit."""
+
+    NONE = "none"
+    EQUATION = "equation"
+    R_SQUARED = "r2"  # the equation, and r² under it
+
+
 @dataclass(frozen=True)
 class GraphLine:
     text: str = ""
@@ -96,6 +112,7 @@ class GraphLine:
     low: float = SLIDER_LOW  # a slider's ends
     high: float = SLIDER_HIGH
     shade: Shade | None = None
+    fit: FitLabel | None = None  # the points' line of best fit, in ``style``
 
 
 # The part of the plane shown
@@ -292,6 +309,8 @@ def _line_data(line: GraphLine) -> dict[str, object]:
         if line.shade.to is not None:
             shade["to"] = line.shade.to
         data["shade"] = shade
+    if line.fit is not None:
+        data["fit"] = line.fit.value
     return data
 
 
@@ -310,6 +329,7 @@ def _line_from(data: object) -> GraphLine | None:
         return None
     colour = data.get("colour")
     style = data.get("style")
+    fit = data.get("fit")
     ends = data.get("range")
     low, high = SLIDER_LOW, SLIDER_HIGH
     if (
@@ -327,6 +347,7 @@ def _line_from(data: object) -> GraphLine | None:
         low,
         high,
         _shade_from(data.get("shade")),
+        FitLabel(fit) if isinstance(fit, str) and fit in set(FitLabel) else None,
     )
 
 
@@ -376,6 +397,10 @@ class Read:
 
     def uses(self) -> frozenset[str]:
         """The names the line needs a value for, other than x and y."""
+        return self._uses
+
+    @cached_property
+    def _uses(self) -> frozenset[str]:  # asked for often, and there may be 200 points
         trees: list[Expr] = [self.tree] if self.tree is not None else []
         trees += [value for point in self.points for value in point]
         trees += [part for limit in self.limits for part in limit.parts]
@@ -401,9 +426,12 @@ class Read:
             case LineKind.SLIDER | LineKind.VALUE if self.tree is not None:
                 text = f"{name_latex(self.name)} = {to_latex(self.tree)}"
             case LineKind.POINTS:
-                text = r",\;".join(
-                    rf"\left({to_latex(x)}, {to_latex(y)}\right)" for x, y in self.points
-                )
+                many = len(self.points) > POINTS_SHOWN
+                shown = [
+                    rf"\left({to_latex(x)}, {to_latex(y)}\right)"
+                    for x, y in (self.points[:2] if many else self.points)
+                ]
+                text = r",\;".join([*shown, r"\ldots"] if many else shown)
         return text + "".join(rf"\;{limit.latex()}" for limit in self.limits)
 
 
@@ -516,6 +544,8 @@ def _read_points(text: str) -> tuple[tuple[Expr, Expr], ...] | None:
         if (names(x) | names(y)) & {"x", "y"}:
             raise ExprError("A point needs numbers, not x or y")
         points.append((x, y))
+        if len(points) > MAX_POINTS:
+            raise ExprError(f"A line has at most {MAX_POINTS} points. Put the rest in another")
         rest = rest.lstrip()
         if rest.startswith(","):
             rest = rest[1:].lstrip()
@@ -598,6 +628,89 @@ def read_graph(graph: Graph) -> GraphRead:
         else:
             reads[index] = _error(f"Give “{name}” a value first: add the line {name} = 1")
     return GraphRead(tuple(reads), values)
+
+
+# Points and their line of best fit
+
+
+@lru_cache(maxsize=128)
+def _places(read: Read, values: tuple[tuple[str, float], ...]) -> tuple[Point, ...]:
+    given = dict(values)
+    pairs = ((constant(x, given), constant(y, given)) for x, y in read.points)
+    return tuple(p for p in pairs if math.isfinite(p[0]) and math.isfinite(p[1]))
+
+
+def places_of(read: Read, values: Mapping[str, float]) -> tuple[Point, ...]:
+    """Where the points of a line are: those that have a place."""
+    return _places(read, known(read, values))
+
+
+def fit_of(line: GraphLine, read: Read, values: Mapping[str, float]) -> BestFit | None:
+    """The line of best fit ``line`` shows now, or why it has none; None if none is wanted.
+    It goes with its points: hidden with them, and waiting while they are something else."""
+    if line.fit is None or line.hidden or read.kind is not LineKind.POINTS:
+        return None
+    return best_fit(places_of(read, values))
+
+
+def _fit_path(fit: BestFit, view: View) -> Path:
+    """The line across the whole view, and a little past its sides."""
+    ends = view.x_min - view.width * 0.01, view.x_max + view.width * 0.01
+    whole = tuple((x, fit.at(x)) for x in ends)
+    parts = _clipped(whole, view.y_min - view.height, view.y_max + view.height)
+    return next(iter(parts), ())
+
+
+# The normal curve
+
+
+def spread_fault(read: Read, values: Mapping[str, float]) -> str:
+    """Why a normal curve is not drawn: a standard deviation of 0 or less. "" if it is."""
+    for _, deviation in normals(read.tree) if read.tree is not None else ():
+        if not names(deviation) & {"x", "y"} and not constant(deviation, values) > 0:
+            named = "the standard deviation"
+            if names(deviation):
+                named = f"standard deviation {to_text(deviation)}"
+            return f"Not drawn: {named} must be above 0"
+    return ""
+
+
+def peaks(read: Read, values: Mapping[str, float]) -> tuple[tuple[float, float], ...]:
+    """The mean and the standard deviation of the normal curves in a curve: a narrow one
+    could be missed between two places the curve is looked at."""
+    if read.kind is not LineKind.CURVE or read.tree is None:
+        return ()
+    pairs = [(constant(m, values), constant(s, values)) for m, s in normals(read.tree)]
+    return tuple((m, s) for m, s in pairs if math.isfinite(m) and math.isfinite(s) and s > 0)
+
+
+def around_peaks(found: Sequence[tuple[float, float]], low: float, high: float) -> list[float]:
+    """The places between ``low`` and ``high`` that show where the ``peaks`` are."""
+    steps = (0.0, 0.5, 1.0, 2.0, 3.0, 5.0, 8.0)
+    places = {m + way * step * s for m, s in found for step in steps for way in (-1, 1)}
+    return sorted(x for x in places if low < x < high)
+
+
+NORMAL_VIEW: Final = View(-4.5, 4.5, -0.08, 0.5)
+NORMAL_LINES: Final = 3  # the curve and its two sliders
+
+
+def with_normal_curve(graph: Graph) -> tuple[Graph, int]:
+    """``graph`` with a normal curve, a slider for its mean and one for its standard
+    deviation, and the view on it. Also where the curve's line is."""
+    while graph.lines and not graph.lines[-1].text.strip():
+        graph = graph.without_line(len(graph.lines) - 1)
+    reads = [read_line(line.text) for line in graph.lines]
+    taken = {name for read in reads for name in (read.name, *read.uses())}
+    mean, deviation = "m", "s"
+    number = 0
+    while {mean, deviation} & taken:
+        number += 1
+        mean, deviation = f"m_{number}", f"s_{number}"
+    at = len(graph.lines)
+    curve = GraphLine(f"y = normal({mean}, {deviation})", graph.next_colour())
+    sliders = (GraphLine(f"{mean} = 0"), GraphLine(f"{deviation} = 1", low=0.1))
+    return replace(graph, lines=(*graph.lines, curve, *sliders), view=NORMAL_VIEW), at
 
 
 # Sliders
@@ -692,8 +805,10 @@ class _Sampler:
         low: float,
         high: float,
         up: float,
+        extra: Sequence[float] = (),
     ) -> None:
         self.value = value
+        self.extra = extra  # places it must not miss
         self.start, self.end, self.along = start, end, along
         self.scale = up / (high - low)
         # Beyond a height above or below what shows, a curve is cut off.
@@ -707,8 +822,10 @@ class _Sampler:
         # One step more on each side, for the round ends to be outside the picture.
         step = (self.end - self.start) / count
         before: Point | None = None
-        for k in range(-1, count + 2):
-            t = self.start + k * step
+        places = [self.start + k * step for k in range(-1, count + 2)]
+        if self.extra:
+            places = sorted({*places, *self.extra})
+        for k, t in enumerate(places):
             v = self.value(t)
             if v != v:  # no value here
                 if before is not None:
@@ -716,8 +833,8 @@ class _Sampler:
                 self._cut()
                 before = None
                 continue
-            if before is None and k > -1:
-                self._start_at_edge(t - step, (t, v))
+            if before is None and k:
+                self._start_at_edge(places[k - 1], (t, v))
             elif before is not None:
                 self._join(before, (t, v), 0)
             else:
@@ -874,7 +991,10 @@ def _curve(
 ) -> tuple[Path, ...]:
     value = curve_value(read, values)
     if read.kind is LineKind.CURVE:
-        sampler = _Sampler(value, view.x_min, view.x_max, width, view.y_min, view.y_max, height)
+        extra = around_peaks(peaks(read, values), view.x_min, view.x_max)
+        sampler = _Sampler(
+            value, view.x_min, view.x_max, width, view.y_min, view.y_max, height, extra
+        )
         return tuple(sampler.paths_of())
     sampler = _Sampler(value, view.y_min, view.y_max, height, view.x_min, view.x_max, width)
     return tuple(tuple((v, t) for t, v in path) for path in sampler.paths_of())
@@ -1077,9 +1197,10 @@ def draw(
         if line.hidden or not said.drawn():
             continue
         if said.kind is LineKind.POINTS:
-            pairs = ((constant(x, read.values), constant(y, read.values)) for x, y in said.points)
-            points = tuple(p for p in pairs if math.isfinite(p[0]) and math.isfinite(p[1]))
-            drawn.append(Drawn(index, line.colour, line.style, points=points))
+            fit = fit_of(line, said, read.values)
+            path = _fit_path(fit, view) if fit is not None and fit.ok else ()
+            points = places_of(said, read.values)
+            drawn.append(Drawn(index, line.colour, line.style, (path,) if path else (), points))
             continue
         found = paths(said, known(said, read.values), view, width, height)
         drawn.append(Drawn(index, line.colour, line.style, found))
@@ -1088,7 +1209,9 @@ def draw(
 
 __all__ = [
     "COLOURS",
+    "BestFit",
     "Drawn",
+    "FitLabel",
     "Graph",
     "GraphLine",
     "GraphRead",
@@ -1100,14 +1223,20 @@ __all__ = [
     "ShadeValue",
     "Ticks",
     "View",
+    "around_peaks",
     "curve_value",
     "draw",
+    "fit_of",
     "known",
     "paths",
+    "peaks",
+    "places_of",
     "read_graph",
     "read_line",
     "slider_step",
     "slider_text",
     "slider_value",
+    "spread_fault",
     "ticks",
+    "with_normal_curve",
 ]
