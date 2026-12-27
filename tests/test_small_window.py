@@ -294,14 +294,14 @@ def test_a_notemates_pictures_never_push_the_controls_out(
     page, view = screen.page_scroll.widget(), screen.page_scroll.viewport()
     assert page is not None
 
-    def fits() -> bool:
-        return page.width() == view.width()
+    def all_fits() -> None:
+        assert page.width() == view.width(), app.window.width()
+        assert cut_off(app.window) == [], app.window.width()
 
     for width in (*range(1500, SMALLEST, -90), SMALLEST, 1500, SMALLEST):
         app.wide(width)
         # Not always at once: what wraps is laid out again after the page has its new width.
-        qtbot.waitUntil(fits)
-        assert cut_off(app.window) == [], width
+        qtbot.waitUntil(all_fits)
     panel = screen.notemate_sets[State.IDLE].panel
     assert panel.stacked or pictures == 1  # one picture may fit beside its buttons
     for tile in screen.notemate_strip.tiles:  # each picture whole, and inside the strip
