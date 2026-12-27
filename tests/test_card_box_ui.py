@@ -465,7 +465,8 @@ def test_everything_fits(app: App, qapp: QApplication, size: tuple[int, int]) ->
         page = open_box(app)
         click_bar(page, 12)
         QTest.qWait(20)
-        assert app.window.width() == size[0] and app.window.height() == size[1]
+        assert app.window.width() == size[0]
+        assert app.window.height() <= size[1]  # lower where the screen is (a Mac on GitHub)
         parts: list[QWidget] = [page.search, page.book_filter, page.note_filter]
         parts += [page.show_filter, page.day_button, page.move_button, page.new_button]
         for part in parts:
