@@ -45,6 +45,7 @@ from notes_helper.core.model import (
     normalise_card_colour,
     normalise_cover,
     normalise_focus,
+    normalise_initials,
 )
 from notes_helper.core.note_search import (
     PER_NOTE,
@@ -69,7 +70,7 @@ from notes_helper.core.versions import (
 
 _NOW: Final = "strftime('%Y-%m-%dT%H:%M:%SZ', 'now')"
 _NOTEBOOK_COLUMNS: Final = (  # Notebook
-    "id, name, cover, created_at, updated_at, cover_x, cover_y, card_colour, pinned_at"
+    "id, name, cover, created_at, updated_at, cover_x, cover_y, card_colour, pinned_at, initials"
 )
 _DEFAULT_STYLE: Final = Style()
 # What storing a note can raise: the database (a full disk, a locked or damaged file) or a
@@ -284,15 +285,24 @@ class Repository:
         cover: str | None = None,
         cover_focus: tuple[float, float] = CENTRE,
         card_colour: str | None = None,
+        initials: str | None = None,
     ) -> Notebook:
         """``cover``: None or "" for the default, "color:#rrggbb" or a gallery file name.
         ``cover_focus``: the part of the picture kept in view (see ``Notebook``).
-        ``card_colour``: the card's own colour, ``#rrggbb`` (task 7.9)."""
+        ``card_colour``: the card's own colour, ``#rrggbb`` (task 7.9).
+        ``initials``: the student's own, None to take them from the name (task 9.6)."""
         x, y = normalise_focus(cover_focus)
         cur = self._conn.execute(
-            "INSERT INTO notebooks(name, cover, cover_x, cover_y, card_colour)"
-            " VALUES (?, ?, ?, ?, ?)",
-            (name, normalise_cover(cover), x, y, normalise_card_colour(card_colour)),
+            "INSERT INTO notebooks(name, cover, cover_x, cover_y, card_colour, initials)"
+            " VALUES (?, ?, ?, ?, ?, ?)",
+            (
+                name,
+                normalise_cover(cover),
+                x,
+                y,
+                normalise_card_colour(card_colour),
+                normalise_initials(initials),
+            ),
         )
         return self._require_notebook(_lastrowid(cur))
 
@@ -315,11 +325,14 @@ class Repository:
         cover: str | _Unset | None = UNSET,
         cover_focus: tuple[float, float] | _Unset = UNSET,
         card_colour: str | _Unset | None = UNSET,
+        initials: str | _Unset | None = UNSET,
     ) -> Notebook:
         if not isinstance(cover, _Unset):
             cover = normalise_cover(cover)
         if not isinstance(card_colour, _Unset):
             card_colour = normalise_card_colour(card_colour)
+        if not isinstance(initials, _Unset):
+            initials = normalise_initials(initials)
         x: float | _Unset = UNSET
         y: float | _Unset = UNSET
         if not isinstance(cover_focus, _Unset):
@@ -330,6 +343,7 @@ class Repository:
             "cover_x": x,
             "cover_y": y,
             "card_colour": card_colour,
+            "initials": initials,
         }
         self._update("notebooks", notebook_id, changes, touch=True)
         return self._require_notebook(notebook_id)
@@ -353,7 +367,7 @@ class Repository:
         board (task 8.11) is not a note there, but a change to it counts."""
         rows = self._conn.execute(
             "SELECT b.id, b.name, b.cover, b.created_at, b.updated_at, b.cover_x, b.cover_y,"
-            " b.card_colour, b.pinned_at,"
+            " b.card_colour, b.pinned_at, b.initials,"
             f" (SELECT COUNT(*) FROM notes WHERE notebook_id = b.id AND {_NOT_A_BOARD}),"
             " (SELECT COUNT(*) FROM nodes JOIN notes ON notes.id = nodes.note_id"
             f"  WHERE notes.notebook_id = b.id AND nodes.type = 'image' AND {_NOT_A_BOARD}),"
@@ -364,10 +378,10 @@ class Repository:
         tags = self._tags_by_notebook()
         return [
             NotebookSummary(
-                Notebook(*row[:9]),
-                notes=row[9],
-                figures=row[10],
-                last_changed=row[11],
+                Notebook(*row[:10]),
+                notes=row[10],
+                figures=row[11],
+                last_changed=row[12],
                 tags=tuple(tags.get(row[0], ())),
             )
             for row in rows

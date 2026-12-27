@@ -2,8 +2,8 @@
 
 Items keep their size hint, unless the layout is given ``item_width=(least, most)``: then
 every item gets the same width, between the two, so that as many fit on a row as can at
-``least`` and they share the row's spare width (the Notebooks grid, so four cards fit
-where three full-size ones would leave a gap). Their height stays their size hint's.
+``least`` and they share the row's spare width (the Notebooks grid, so five cards fit
+where four full-size ones would leave a gap). Their height stays their size hint's.
 
 Task 7.8: after ``slide_next()`` the next placing slides items from where they were to
 their new places (Interface motion Full), as the Notebooks grid does after a search or a

@@ -15,7 +15,7 @@ from PySide6.QtWidgets import QApplication, QWidget
 from pytestqt.qtbot import QtBot
 
 from animated_images import animated_gif
-from notes_helper.core.dates import day_text
+from notes_helper.core.dates import short_day_text
 from notes_helper.core.library import NotebookSort
 from notes_helper.core.model import NodeType
 from notes_helper.db import Repository, connect
@@ -28,6 +28,8 @@ from notes_helper.ui.library.cover_dialog import (
 )
 from notes_helper.ui.library.cover_gallery import VIDEO_MESSAGE
 from notes_helper.ui.library.notebook_card import (
+    CARD_BORDER,
+    CARD_MARGIN,
     CARD_MIN_WIDTH,
     CARD_SIZE,
     CHANGE_COVER,
@@ -109,7 +111,8 @@ def test_cards_show_name_date_notes_and_figures(qtbot: QtBot, library: Library) 
     blank = library.screen.card(empty.id)
     assert blank is not None
     assert "0 notes" in blank.accessibleName()
-    assert blank.date_label.text() == day_text(datetime.now(UTC))
+    today = short_day_text(datetime.now(UTC))
+    assert blank.about_label.full_text() == f"0 notes  ·  Changed {today}"  # task 9.6
     assert not blank.cover.shows_picture()
 
 
@@ -124,14 +127,14 @@ def _rows(library: Library) -> list[list[int]]:
 @pytest.mark.parametrize(
     ("window_width", "per_row", "narrowed"),
     [
-        (1440, [4, 1], True),  # the mockup's width: cards narrow so four fit
-        (1280, [3, 2], False),  # three at full size, as before
+        (1536, [5, 1], True),  # the mockup's width (task 9.6): cards narrow so five fit
+        (1440, [4, 2], False),  # four at full size
     ],
 )
 def test_cards_narrow_to_fit_one_more_on_a_row(
     qtbot: QtBot, library: Library, window_width: int, per_row: list[int], narrowed: bool
 ) -> None:
-    for n in range(5):
+    for n in range(6):
         library.repo.create_notebook(f"Notebook {n}")
     library.screen.reload()
     library.window.resize(window_width, 900)
@@ -145,7 +148,9 @@ def test_cards_narrow_to_fit_one_more_on_a_row(
     for card in library.screen.cards():
         assert card.height() == CARD_SIZE.height()
         assert card.geometry().right() < grid.width()  # nothing cut off at the right
-        assert card.cover.width() == card.width() - 48  # the cover follows the card
+        # The cover follows the card; the border is there once the app is styled.
+        beside = card.width() - card.cover.width() - 2 * CARD_MARGIN
+        assert beside in (0, 2 * CARD_BORDER)
 
 
 def test_empty_library_says_what_the_app_does(library: Library) -> None:

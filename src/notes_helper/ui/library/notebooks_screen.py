@@ -80,6 +80,7 @@ from notes_helper.ui.library.notebook_card import (
     NotebookCard,
     tag_pill_style,
 )
+from notes_helper.ui.library.rename_popup import RenameNotebookPopup
 from notes_helper.ui.library.tags_popup import TagsPopup, colour_dot
 from notes_helper.ui.overlay import (
     ConfirmPopup,
@@ -313,7 +314,7 @@ class NotebooksScreen(QWidget):
         self.no_match_row.hide()
         self._grid_host = QWidget()
         self._grid_host.setObjectName("notebookGrid")
-        # Cards narrow from full size to fit one more on a row (four at the mockup's width).
+        # Cards narrow from full size to fit one more on a row (five at 1536 px, task 9.6).
         self._flow = FlowLayout(
             self._grid_host, spacing=20, item_width=(CARD_MIN_WIDTH, CARD_SIZE.width())
         )
@@ -858,16 +859,18 @@ class NotebooksScreen(QWidget):
         elif action == DELETE:
             self.delete(notebook_id)
 
-    def rename(self, notebook_id: int) -> NamePopup | None:
+    def rename(self, notebook_id: int) -> RenameNotebookPopup | None:
         summary = self._summary(notebook_id)
         if summary is None:
             return None
-        popup = NamePopup("Rename notebook", summary.notebook.name, "Rename")
+        notebook = summary.notebook
+        popup = RenameNotebookPopup(notebook)
 
         def apply() -> None:
-            if popup.name and popup.name != summary.notebook.name:
+            name = popup.name or notebook.name  # a blank name changes nothing
+            if name != notebook.name or popup.initials != notebook.initials:
                 try:
-                    self._repo.update_notebook(notebook_id, name=popup.name)
+                    self._repo.update_notebook(notebook_id, name=name, initials=popup.initials)
                 except SAVE_ERRORS as error:
                     show_not_saved(self, error)
                     return

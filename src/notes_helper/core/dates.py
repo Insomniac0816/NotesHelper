@@ -14,6 +14,12 @@ def day_text(moment: datetime) -> str:
     return f"{local.day} {local:%b %Y}"
 
 
+def short_day_text(moment: datetime, now: datetime | None = None) -> str:
+    """ "23 Dec", or "23 Dec 2025" when it is not this year (a notebook card, task 9.6)."""
+    local, today = moment.astimezone(), (now or datetime.now().astimezone()).astimezone()
+    return f"{local.day} {local:%b}" if local.year == today.year else day_text(moment)
+
+
 def moment_text(moment: datetime) -> str:
     """ "23 Dec 2026, 16:14"."""
     return f"{day_text(moment)}, {moment.astimezone():%H:%M}"

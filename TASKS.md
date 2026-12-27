@@ -23,7 +23,7 @@ released; their task lists are in Git history.
 - [x] 9.3 Small windows and visual fixes.
 - [ ] 9.4 Words broken at ligatures.
 - [ ] 9.5 Credit-line watermarks imported as lines.
-- [ ] 9.6 Home cards that say more.
+- [x] 9.6 Home cards that say more.
 - [ ] 9.7 Fonts per language.
 - [ ] 9.8 Font per notebook.
 - [ ] 9.9 Links between notes and backlinks.

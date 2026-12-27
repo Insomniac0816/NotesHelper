@@ -581,6 +581,12 @@ CREATE TABLE paused_cards (
 );
 """
 
+# A notebook's own initials (task 9.6), up to three; NULL: taken from its name.
+_M0020_INITIALS: Final = """
+ALTER TABLE notebooks ADD COLUMN initials TEXT
+    CHECK (initials IS NULL OR length(initials) BETWEEN 1 AND 3);
+"""
+
 MIGRATIONS: Final[tuple[str, ...]] = (
     _M0001_INITIAL,
     _M0002_IMAGE_PATH,
@@ -601,6 +607,7 @@ MIGRATIONS: Final[tuple[str, ...]] = (
     _M0017_FLASHCARDS,
     _M0018_SOURCE_FILE,
     _M0019_PAUSED_CARDS,
+    _M0020_INITIALS,
 )
 
 

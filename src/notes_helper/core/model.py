@@ -84,6 +84,7 @@ class Style:
 
 
 CENTRE: Final = (0.5, 0.5)
+MAX_INITIALS: Final = 3
 
 
 def normalise_focus(focus: tuple[float, float]) -> tuple[float, float]:
@@ -100,6 +101,13 @@ def normalise_card_colour(colour: str | None) -> str | None:
     if not _HEX_COLOUR.fullmatch(colour):
         raise ValueError(f"card colour must look like #1a2b3c, got {colour!r}")
     return colour.lower()
+
+
+def normalise_initials(typed: str | None) -> str | None:
+    """A notebook's own initials as stored (task 9.6): the first three letters or digits
+    typed, in capitals. None if there are none: the initials then come from the name."""
+    kept = "".join(c for c in (typed or "") if c.isalnum()).upper()
+    return kept[:MAX_INITIALS] or None
 
 
 def normalise_cover(cover: str | None) -> str | None:
@@ -136,6 +144,8 @@ class Notebook:
     card_colour: str | None = None
     # Task 8.14: when the student bookmarked it (ISO 8601, UTC); None if not bookmarked.
     pinned_at: str | None = None
+    # Task 9.6: the initials the student chose; None to take them from the name.
+    initials: str | None = None
 
     @property
     def pinned(self) -> bool:

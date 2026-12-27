@@ -1,7 +1,9 @@
-"""A notebook card on the Notebooks screen: cover, name, three-dot menu, date and tags.
+"""A notebook card on the Notebooks screen: cover, name, three-dot menu, how many notes it
+has and when it changed, and tags.
 
-The cover is the initials tile from the mockup, a plain colour, or a gallery picture that
-fills the cover area cropped to fit (an animated one plays, see ``ui.animation``). A card
+The cover is a gallery picture that fills the cover area cropped to fit (an animated one
+plays, see ``ui.animation``), or the notebook's initials on a plain colour: its own, else
+one picked by its name (task 9.6, ``core.cover_colours``). A card
 opens its notebook on a click, Enter or Space; its menu opens from the three-dot button, a
 right-click, the Menu key or Shift+F10.
 
@@ -9,7 +11,7 @@ A card with a colour of its own (task 7.9, Colour in its menu) is tinted with it
 style, as strongly as its text stays readable (``core.customise.card_tint``); hovered, it
 keeps the tint and shows an outline.
 
-Task 8.15: under the date, the notebook's tags as coloured pills, the first two and then
+Task 8.15: under that line, the notebook's tags as coloured pills, the first two and then
 "+n" (its tooltip lists the rest). A notebook with no tags shows nothing there.
 """
 
@@ -18,7 +20,7 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Final
 
-from PySide6.QtCore import QEvent, QObject, QPoint, QRect, QRectF, QSize, Qt, Signal, Slot
+from PySide6.QtCore import QEvent, QObject, QPoint, QRectF, QSize, Qt, Signal, Slot
 from PySide6.QtGui import (
     QColor,
     QContextMenuEvent,
@@ -42,9 +44,10 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from notes_helper.core.cover_colours import cover_fill, ink_on
 from notes_helper.core.customise import card_tint
-from notes_helper.core.library import count_label, initials, local_date
-from notes_helper.core.model import CENTRE, NotebookSummary, Tag
+from notes_helper.core.library import changed_day, count_label, shown_initials
+from notes_helper.core.model import CENTRE, Notebook, NotebookSummary, Tag
 from notes_helper.core.tags import card_tags, tag_colour
 from notes_helper.core.theme_styles import GLASS_ALPHA, mix
 from notes_helper.ui import motion
@@ -54,11 +57,16 @@ from notes_helper.ui.more_menu import MenuAction, MoreMenu
 from notes_helper.ui.theme import current_tokens
 from notes_helper.ui.themed import set_icon, theme_signal
 
-CARD_SIZE: Final = QSize(334, 452)  # the full size; the grid narrows a card to fit four
-CARD_MIN_WIDTH: Final = 280  # the narrowest the grid makes a card (see NotebooksScreen)
-COVER_AREA: Final = QSize(CARD_SIZE.width() - 48, 278)  # the cover inside a full-size card
+# Task 9.6: two rows of five fit on a 1536 x 816 window, and rows of three at 960 px.
+CARD_SIZE: Final = QSize(300, 316)  # the full size; the grid narrows a card to fit one more
+CARD_MIN_WIDTH: Final = 255  # the narrowest the grid makes a card (see NotebooksScreen)
+CARD_MARGIN: Final = 14
+CARD_BORDER: Final = 2  # the focus ring's, in the style sheet
+# The cover in a full-size card.
+COVER_AREA: Final = QSize(CARD_SIZE.width() - 2 * (CARD_MARGIN + CARD_BORDER), 188)
 COVER_RADIUS: Final = 16.0
-BADGE_SIZE: Final = 52
+INITIALS_PX: Final = 46
+PILL_GAP: Final = 8
 LIFT_PX: Final = 4  # how far a card rises on hover (task 7.8)
 SHADOW_PX: Final = 10  # how far its shadow spreads below it
 
@@ -81,14 +89,16 @@ CARD_ACTIONS: Final = (
 
 
 class CoverView(QWidget):
-    """Paints a notebook's cover: a picture cropped to fill, a colour, or the initials tile.
+    """Paints a notebook's cover: a picture cropped to fill, or the initials on a colour.
     ``covers_dir`` holds the gallery files."""
 
     def __init__(self, covers_dir: Path, parent: QWidget | None = None) -> None:
         super().__init__(parent)
         self._covers_dir = covers_dir
         self._initials = ""
+        self._name = ""
         self._colour: str | None = None
+        self._card_colour: str | None = None
         self._file: str | None = None
         self._focus: Focus = CENTRE
         self._art: CoverArt | None = None
@@ -104,16 +114,21 @@ class CoverView(QWidget):
     def gate(self) -> PlaybackGate | None:
         return self._gate
 
-    def set_cover(
-        self,
-        name: str,
-        cover_file: str | None,
-        colour: str | None,
-        focus: Focus = CENTRE,
-    ) -> None:
-        self._initials = initials(name)
-        self._colour = colour
-        self._focus = focus
+    @property
+    def shown_initials(self) -> str:
+        return self._initials
+
+    def plain_colour(self) -> str:
+        """The colour of the cover where no picture is, in the style now in use."""
+        return self._colour or cover_fill(current_tokens(), self._name, self._card_colour)
+
+    def set_notebook(self, notebook: Notebook) -> None:
+        self._initials = shown_initials(notebook)
+        self._name = notebook.name
+        self._colour = notebook.cover_colour
+        self._card_colour = notebook.card_colour
+        self._focus = notebook.cover_focus
+        cover_file = notebook.cover_image
         if cover_file != self._file:
             self._file = cover_file
             if self._gate is not None:
@@ -153,33 +168,27 @@ class CoverView(QWidget):
 
     def paintEvent(self, event: QPaintEvent) -> None:
         painter = QPainter(self)
-        tokens = current_tokens()
         area = self.rect()
+        # Behind a picture that is still loading: the sunken surface, as in the gallery.
+        plain = current_tokens().surface_sunken if self.shows_picture() else self.plain_colour()
         painted = [False]
 
         def draw() -> None:
-            painter.fillRect(area, QColor(self._colour or tokens.surface_sunken))
+            painter.fillRect(area, QColor(plain))
             if self._art is not None:
                 painted[0] = self._art.paint(painter, QRectF(area), self._focus)
 
         paint_rounded(painter, area, COVER_RADIUS, draw)
         if not painted[0]:
-            self._paint_badge(painter)
+            self._paint_initials(painter, plain)
 
-    def _paint_badge(self, painter: QPainter) -> None:
-        tokens = current_tokens()
-        badge = QRect(0, 0, BADGE_SIZE, BADGE_SIZE)
-
-        def draw() -> None:
-            painter.fillRect(badge, QColor(tokens.accent_soft))
-
-        paint_rounded(painter, badge, 12, draw)
+    def _paint_initials(self, painter: QPainter, fill: str) -> None:
         font = QFont(self.font())
-        font.setPixelSize(19)
+        font.setPixelSize(INITIALS_PX)
         font.setWeight(QFont.Weight.DemiBold)
         painter.setFont(font)
-        painter.setPen(QColor(tokens.accent))
-        painter.drawText(badge, Qt.AlignmentFlag.AlignCenter, self._initials)
+        painter.setPen(QColor(ink_on(current_tokens(), fill)))
+        painter.drawText(self.rect(), Qt.AlignmentFlag.AlignCenter, self._initials)
 
 
 class ElidedLabel(QLabel):
@@ -222,14 +231,22 @@ def tag_pill_style(tag: Tag) -> str:
 class TagPill(QLabel):
     """A tag's name in its colour, elided if very long."""
 
+    MOST: Final = 120  # pixels of text
+
     def __init__(self, tag: Tag, parent: QWidget | None = None) -> None:
         super().__init__(parent)
         self.setProperty("role", "pill")
         self.tag = tag
-        metrics = QFontMetrics(self.font())
-        self.setText(metrics.elidedText(tag.name, Qt.TextElideMode.ElideRight, 120))
-        self.setToolTip(tag.name if self.text() != tag.name else "")
         self.setStyleSheet(tag_pill_style(tag))
+        self.fit(self.MOST)
+
+    def fit(self, most: int) -> None:
+        """Show as much of the name as fits in ``most`` pixels of text."""
+        self.ensurePolished()  # measured in the font of the style sheet
+        metrics = QFontMetrics(self.font())
+        shown = metrics.elidedText(self.tag.name, Qt.TextElideMode.ElideRight, most)
+        self.setText(shown)
+        self.setToolTip(self.tag.name if shown != self.tag.name else "")
 
 
 class CardMenu(MoreMenu):
@@ -272,8 +289,8 @@ class NotebookCard(QFrame):
         self.menu_button = QToolButton()
         self.menu_button.setProperty("role", "cardMenu")
         set_icon(self.menu_button, "more", "text")
-        self.menu_button.setIconSize(QSize(20, 20))
-        self.menu_button.setFixedSize(32, 32)
+        self.menu_button.setIconSize(QSize(18, 18))
+        self.menu_button.setFixedSize(28, 28)
         self.menu_button.setFocusPolicy(Qt.FocusPolicy.TabFocus)
         self.menu_button.setCursor(Qt.CursorShape.PointingHandCursor)
         self.menu_button.clicked.connect(lambda: self.open_menu())
@@ -289,8 +306,8 @@ class NotebookCard(QFrame):
         self.bookmark_button.clicked.connect(
             lambda: self.action_chosen.emit(BOOKMARK, self.notebook_id)
         )
-        self.date_label = QLabel()
-        self.date_label.setProperty("role", "muted")
+        self.about_label = ElidedLabel()  # "12 notes  ·  Changed 23 Dec"
+        self.about_label.setProperty("role", "muted")
         self.more_tags_pill = QLabel()  # "+n"
         self.more_tags_pill.setProperty("role", "pill")
         self.tag_pills: list[TagPill] = []
@@ -300,19 +317,19 @@ class NotebookCard(QFrame):
         name_row.addWidget(self.name_label, 1)
         name_row.addWidget(self.menu_button)
         pills = QHBoxLayout()
-        pills.setSpacing(8)
+        pills.setSpacing(PILL_GAP)
         pills.addWidget(self.more_tags_pill)
         pills.addStretch()
         self._pills = pills
         layout = QVBoxLayout(self)
-        layout.setContentsMargins(24, 24, 24, 24)
+        layout.setContentsMargins(CARD_MARGIN, CARD_MARGIN, CARD_MARGIN, 10)
         layout.setSpacing(0)
         layout.addWidget(self.cover)
-        layout.addSpacing(16)
-        layout.addLayout(name_row)
-        layout.addSpacing(10)
-        layout.addWidget(self.date_label)
         layout.addSpacing(12)
+        layout.addLayout(name_row)
+        layout.addSpacing(2)
+        layout.addWidget(self.about_label)
+        layout.addSpacing(10)
         layout.addLayout(pills)
         layout.addStretch()
         self.set_summary(summary)
@@ -373,11 +390,10 @@ class NotebookCard(QFrame):
         self._summary = summary
         notebook = summary.notebook
         self.name_label.set_full_text(notebook.name)
-        self.date_label.setText(local_date(summary.last_changed))
+        notes, day = count_label(summary.notes, "note"), changed_day(summary.last_changed)
+        self.about_label.set_full_text(f"{notes}  ·  Changed {day}")
         self._show_tags(summary.tags)
-        self.cover.set_cover(
-            notebook.name, notebook.cover_image, notebook.cover_colour, notebook.cover_focus
-        )
+        self.cover.set_notebook(notebook)
         if notebook.pinned:
             set_icon(self.bookmark_button, "bookmark_filled", "accent")
             self.bookmark_button.setToolTip("Remove bookmark")
@@ -390,8 +406,7 @@ class NotebookCard(QFrame):
         self.menu_button.setAccessibleName(f"More for {notebook.name}")
         tags = ", ".join(tag.name for tag in summary.tags)
         self.setAccessibleName(
-            f"{notebook.name}, {count_label(summary.notes, 'note')},"
-            f" changed {self.date_label.text()}" + (f", tags {tags}" if tags else "")
+            f"{notebook.name}, {notes}, changed {day}" + (f", tags {tags}" if tags else "")
         )
 
     def _show_tags(self, tags: tuple[Tag, ...]) -> None:
@@ -405,6 +420,31 @@ class NotebookCard(QFrame):
         self.more_tags_pill.setText(f"+{more}")
         self.more_tags_pill.setToolTip(", ".join(t.name for t in tags[len(shown) :]))
         self.more_tags_pill.setVisible(more > 0)
+        self._fit_tags()
+
+    def _fit_tags(self) -> None:
+        """Shorten the longest tag names until the pills fit on the card's one line."""
+        room = self.width() - 2 * (CARD_MARGIN + CARD_BORDER)
+        if not self.more_tags_pill.isHidden():
+            self.more_tags_pill.ensurePolished()
+            room -= self.more_tags_pill.sizeHint().width() + PILL_GAP
+        room -= PILL_GAP * (len(self.tag_pills) - 1)
+        for pill in self.tag_pills:
+            pill.fit(TagPill.MOST)
+        wide = [pill.sizeHint().width() for pill in self.tag_pills]
+        if sum(wide) <= room:
+            return
+        half = room // len(wide)
+        for index, pill in enumerate(self.tag_pills):
+            if wide[index] > half:  # it may take what the other does not need
+                most = max(half, room - (sum(wide) - wide[index]))
+                around = wide[index] - QFontMetrics(pill.font()).horizontalAdvance(pill.text())
+                pill.fit(max(most - around - 1, 0))
+
+    def resizeEvent(self, event: QResizeEvent) -> None:
+        super().resizeEvent(event)
+        if event.size().width() != event.oldSize().width():
+            self._fit_tags()
 
     def refresh_theme(self) -> None:
         """Redraw the tag pills in the colours of the theme now in use."""

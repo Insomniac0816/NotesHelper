@@ -93,7 +93,7 @@ from notes_helper.core.flashcards import (
 )
 from notes_helper.core.graph import Graph
 from notes_helper.core.hoist import find
-from notes_helper.core.library import initials
+from notes_helper.core.library import shown_initials
 from notes_helper.core.model import NotebookSummary
 from notes_helper.core.settings_defs import WorkshopTool
 from notes_helper.db.repository import SAVE_ERRORS, Repository
@@ -249,8 +249,10 @@ class NotebookRow(NavButton):
         self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
         self.setCursor(Qt.CursorShape.PointingHandCursor)
         self.setToolTip(f"Open {self._name} in the Workshop")
-        tile = QLabel(initials(self._name))
+        letters = shown_initials(summary.notebook)
+        tile = QLabel(letters)
         tile.setObjectName("workshopTile")
+        tile.setProperty("long", len(letters) > 2)  # the student's own can be three (9.6)
         tile.setAlignment(Qt.AlignmentFlag.AlignCenter)
         tile.setFixedSize(48, 48)
         self.name_label = ElidedLabel(self._name)

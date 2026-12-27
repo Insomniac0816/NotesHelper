@@ -391,6 +391,9 @@ QPushButton#workshopRow QLabel#workshopTile {
     font-size: 17px;
     font-weight: 600;
 }
+QPushButton#workshopRow QLabel#workshopTile[long="true"] {
+    font-size: 14px;
+}
 QFrame#workshopEmpty QLabel#workshopEmptyTitle {
     font-size: 17px;
     font-weight: 600;
@@ -1137,16 +1140,20 @@ QFrame[role="notebookCard"] QLabel {
 }
 QFrame[role="notebookCard"] QLabel[role="pill"] {
     background-color: $surface_raised;
-    border-radius: 16px;
-    padding: 6px 14px;
-    font-size: 15px;
+    border-radius: 11px; /* under half the height, or Qt draws square corners */
+    padding: 3px 10px;
+    min-height: 17px;
+    font-size: 12px;
 }
 QFrame[role="notebookCard"] QLabel[role="muted"] {
-    font-size: 15px;
+    font-size: 13px; /* well under the name, or the card looks crowded */
 }
 QLabel[role="cardTitle"] {
     font-size: 19px;
     font-weight: 600;
+}
+QFrame[role="notebookCard"] QLabel[role="cardTitle"] {
+    font-size: 17px;
 }
 QToolButton[role="cardMenu"] {
     background-color: $surface_raised;

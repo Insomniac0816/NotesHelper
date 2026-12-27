@@ -2,15 +2,18 @@
 
 from __future__ import annotations
 
+import re
 from collections.abc import Collection, Iterable
 from datetime import datetime
 from enum import StrEnum
 from typing import Final
 
-from notes_helper.core.dates import day_text
-from notes_helper.core.model import NotebookSummary
+from notes_helper.core.dates import short_day_text
+from notes_helper.core.model import Notebook, NotebookSummary
 
 DEFAULT_NOTEBOOK_NAME: Final = "Untitled notebook"
+# I to XXXIX in capitals. L, C, D and M are left out: in "Vitamin C" the C is a letter.
+_ROMAN: Final = re.compile(r"(?=.)X{0,3}(IX|IV|V?I{0,3})")
 
 
 class NotebookSort(StrEnum):
@@ -30,15 +33,23 @@ SORT_LABELS: Final[dict[NotebookSort, str]] = {
 
 def initials(name: str) -> str:
     """The two letters on the default cover: the first letters of the first two words, or
-    the first two letters of a one-word name ("Computer" gives "CO"). "?" if the name has
-    no letters or digits."""
+    the first two letters of a one-word name ("Computer" gives "CO"). A number at the end,
+    also a Roman one, is skipped, so "Programming II" gives "PR" and not the "PI" of
+    "Physics I" (task 9.6). "?" if the name has no letters or digits."""
     words = ["".join(c for c in word if c.isalnum()) for word in name.split()]
     words = [word for word in words if word]
     if not words:
         return "?"
+    if len(words) > 1 and (words[-1].isdecimal() or _ROMAN.fullmatch(words[-1])):
+        words.pop()
     if len(words) == 1:
         return words[0][:2].upper()
     return (words[0][0] + words[1][0]).upper()
+
+
+def shown_initials(notebook: Notebook) -> str:
+    """The initials the student gave the notebook, else those of its name (task 9.6)."""
+    return notebook.initials or initials(notebook.name)
 
 
 def notebook_name(typed: str) -> str:
@@ -52,13 +63,14 @@ def count_label(count: int, singular: str, plural: str | None = None) -> str:
     return f"{count:,} {word}"
 
 
-def local_date(iso_utc: str) -> str:
-    """An ISO 8601 UTC time from the database as the local date, "23 Dec 2026"."""
+def changed_day(iso_utc: str, now: datetime | None = None) -> str:
+    """An ISO 8601 UTC time from the database as the local date: "23 Dec", with the year
+    when it is not this one."""
     try:
         moment = datetime.fromisoformat(iso_utc)
     except ValueError:
         return iso_utc[:10]
-    return day_text(moment)
+    return short_day_text(moment, now)
 
 
 def matches(name: str, query: str) -> bool:

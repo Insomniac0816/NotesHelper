@@ -8,9 +8,9 @@ import pytest
 from notes_helper.core.library import (
     NotebookSort,
     arrange,
+    changed_day,
     count_label,
     initials,
-    local_date,
     matches,
     notebook_name,
 )
@@ -33,7 +33,7 @@ from notes_helper.core.tags import (
         ("computer organisation", "CO"),
         ("  Data   Structures and Algorithms ", "DS"),
         ("x", "X"),
-        ("(Biology) 101", "B1"),
+        ("(Biology) 101", "BI"),  # "B1" before task 9.6
         ("--", "?"),
         ("", "?"),
     ],
@@ -53,11 +53,11 @@ def test_count_label() -> None:
     assert count_label(1204, "figure") == "1,204 figures"
 
 
-def test_local_date_converts_from_utc() -> None:
+def test_changed_day_converts_from_utc() -> None:
     utc = "2026-12-12T23:30:00Z"
     expected = datetime.fromisoformat(utc).astimezone()
-    assert local_date(utc) == f"{expected.day} Dec 2026"
-    assert local_date("2026-12-12 garbled") == "2026-12-12"
+    assert changed_day(utc, expected) == f"{expected.day} Dec"
+    assert changed_day("2026-12-12 garbled") == "2026-12-12"
 
 
 def test_matches_every_word_ignoring_case() -> None:
