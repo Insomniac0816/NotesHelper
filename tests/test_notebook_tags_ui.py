@@ -78,7 +78,7 @@ def _open_tags(qtbot: QtBot, library: Library, notebook_id: int) -> TagsPopup:
     QTest.mouseClick(card.menu_button, Qt.MouseButton.LeftButton)
     menu = card.menu
     assert menu is not None
-    for _ in range(3):  # Rename, Change cover, Colour, Edit tags…
+    for _ in range(4):  # Rename, Change cover, Colour, Font…, Edit tags…
         QTest.keyClick(menu, Qt.Key.Key_Down)
     with qtbot.waitSignal(card.action_chosen, timeout=WAIT_MS) as chosen:
         QTest.keyClick(menu, Qt.Key.Key_Return)

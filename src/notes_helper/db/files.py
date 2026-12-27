@@ -70,9 +70,9 @@ def duplicate_notebook(repo: Repository, notebook_id: int, library_dir: Path) ->
     """Copy a notebook with all its notes, their nodes and their files (kept PDF and
     pictures). The copy is named "<name> (copy)", numbered if that name is taken
     (``unique_copy_name``), and uses the same cover photo, with the same focus point, and
-    the same card colour (task 7.9), initials (task 9.6) and tags (task 8.15), and its boards
-    (task 8.11), whose placed cards point at the copied rows. Drafts are not copied: the copy
-    holds the saved notes.
+    the same card colour (task 7.9), initials (task 9.6), font (task 9.8) and tags (task
+    8.15), and its boards (task 8.11), whose placed cards point at the copied rows. Drafts are
+    not copied: the copy holds the saved notes.
 
     All or nothing: if any step fails, the database is rolled back and the copied files
     are deleted.
@@ -89,6 +89,7 @@ def duplicate_notebook(repo: Repository, notebook_id: int, library_dir: Path) ->
                 source.cover_focus,
                 source.card_colour,
                 source.initials,
+                source.font,
             )
             for tag in repo.notebook_tags(notebook_id):  # task 8.15
                 repo.set_notebook_tag(copy.id, tag.id, True)

@@ -293,6 +293,7 @@ def test_menu_opens_from_button_and_keys(qtbot: QtBot, library: Library) -> None
         "Rename",
         "Change cover",
         "Colour",
+        "Font…",
         "Edit tags…",
         "Duplicate",
         "Delete notebook",

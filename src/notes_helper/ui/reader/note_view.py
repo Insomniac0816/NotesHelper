@@ -642,10 +642,12 @@ class NoteView(QScrollArea):
         show_pages: bool,
         pages_open: bool = True,
         image_path: Callable[[str], Path] | None = None,
+        fonts: NoteFonts | None = None,
     ) -> None:
         """Show ``forest``. ``collapsed`` ids that no longer have children are dropped.
         ``show_pages``: rows have page tags; ``pages_open``: a tag opens its page.
-        ``image_path`` turns a stored image path into a file."""
+        ``image_path`` turns a stored image path into a file. ``fonts``: as ``set_fonts``,
+        without drawing the page before again in them."""
         if image_path is not None:
             self._image_path = image_path
         self._forest = forest
@@ -672,6 +674,8 @@ class NoteView(QScrollArea):
             old.deleteLater()
         self._content = None
         self._built = False
+        if fonts is not None:
+            self.set_fonts(fonts)
         if self.isVisible():
             self.ensure_built()
         if hoist_changed:

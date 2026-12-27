@@ -721,6 +721,7 @@ class ReaderScreen(QWidget):
         self._prefs = prefs if prefs is not None else AppSettings(settings, self)
         self._symbol_picker: SymbolPickerPopup | None = None  # while open (task 7.22)
         self._notebook_id: int | None = None
+        self._notebook_font: str | None = None  # the open notebook's own (task 9.8)
         self._notebook_name = ""
         self._notes: list[Note] = []
         self._note: Note | None = None
@@ -1265,14 +1266,16 @@ class ReaderScreen(QWidget):
         return self._prefs
 
     def _note_fonts(self) -> NoteFonts:
-        prefs = self._prefs
-        return resolve_fonts(prefs.get(store.NOTE_FONT), prefs.get(store.LANGUAGE_FONTS))
+        prefs, own = self._prefs, self._notebook_font
+        return resolve_fonts(prefs.get(store.NOTE_FONT), prefs.get(store.LANGUAGE_FONTS), own)
 
-    def _apply_view_settings(self) -> None:
+    def _apply_view_settings(self, *, opening: bool = False) -> None:
+        """``opening``: a note is about to be shown, and takes the fonts with it."""
         prefs, view = self._prefs, self.note_view
         view.set_select_blocks(prefs.get(store.SELECT_BLOCKS))
         view.set_text_size(prefs.get(store.TEXT_SIZE))
-        view.set_fonts(self._note_fonts())
+        if not opening:
+            view.set_fonts(self._note_fonts())
         view.set_reader_width(narrow=prefs.get(store.READER_WIDTH) is ReaderWidth.NARROW)
         compact = prefs.get(store.LINE_SPACING) is LineSpacing.COMPACT
         view.set_line_spacing(COMPACT_LEADING if compact else LEADING)
@@ -1471,6 +1474,7 @@ class ReaderScreen(QWidget):
         self._notebook_id = notebook_id
         self._notes = self._repo.list_notes(notebook_id)
         self._notebook_name = notebook.name
+        self._notebook_font = notebook.font
         self._set_title(notebook.name)
         self.sidebar.set_notebook(notebook.name, [self._sidebar_note(n) for n in self._notes])
         if note_id is None and self._prefs.get(store.OPEN_AT) is OpenAt.LAST_PLACE:
@@ -1602,7 +1606,7 @@ class ReaderScreen(QWidget):
         # settings); read again after Save it stays as it was.
         remember = again or self._prefs.get(store.REMEMBER_COLLAPSED)
         self._from_start = not again and self._prefs.get(store.OPEN_AT) is OpenAt.FIRST_CHAPTER
-        self._apply_view_settings()
+        self._apply_view_settings(opening=True)
         self.note_view.preset_hoist(self._state.hoist(note.id))
         self.note_view.set_note(
             self._forest,
@@ -1611,6 +1615,7 @@ class ReaderScreen(QWidget):
             show_pages=note.source_file is not None,
             pages_open=self.pdf_path() is not None,
             image_path=lambda stored: library_path(self._library_dir, stored),
+            fonts=self._note_fonts(),
         )
         self._pages_stack.setCurrentWidget(self.note_view)
         self._show_hoist()
@@ -2040,7 +2045,7 @@ class ReaderScreen(QWidget):
 
     def pdf_look(self, title: str = "") -> PdfLook:
         """How a PDF export looks now: the Light version of the style, the reader's text
-        size, line spacing and note font, and the locale's page size."""
+        size, line spacing and the notebook's fonts, and the locale's page size."""
         prefs, fonts = self._prefs, self._note_fonts()
         load_maths_fonts()
         compact = prefs.get(store.LINE_SPACING) is LineSpacing.COMPACT

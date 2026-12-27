@@ -25,7 +25,7 @@ released; their task lists are in Git history.
 - [ ] 9.5 Credit-line watermarks imported as lines.
 - [x] 9.6 Home cards that say more.
 - [x] 9.7 Fonts per language.
-- [ ] 9.8 Font per notebook.
+- [x] 9.8 Font per notebook.
 - [ ] 9.9 Links between notes and backlinks.
 - [ ] 9.10 Long notes open faster.
 - [ ] 9.11 Notes side by side or in tabs.

@@ -587,6 +587,12 @@ ALTER TABLE notebooks ADD COLUMN initials TEXT
     CHECK (initials IS NULL OR length(initials) BETWEEN 1 AND 3);
 """
 
+# A notebook's own font (task 9.8), by name; NULL: the fonts chosen in Settings. The name is kept
+# on a computer that does not have the font.
+_M0021_NOTEBOOK_FONT: Final = """
+ALTER TABLE notebooks ADD COLUMN font TEXT CHECK (font IS NULL OR font <> '');
+"""
+
 MIGRATIONS: Final[tuple[str, ...]] = (
     _M0001_INITIAL,
     _M0002_IMAGE_PATH,
@@ -608,6 +614,7 @@ MIGRATIONS: Final[tuple[str, ...]] = (
     _M0018_SOURCE_FILE,
     _M0019_PAUSED_CARDS,
     _M0020_INITIALS,
+    _M0021_NOTEBOOK_FONT,
 )
 
 

@@ -231,6 +231,7 @@ _SHAPES: Final[dict[str, str]] = {
         '<path d="M12 4v10.5"/><path d="m7.5 10 4.5 4.5 4.5-4.5"/>'
         '<path d="M4.5 15v3a2 2 0 0 0 2 2h11a2 2 0 0 0 2-2v-3"/>'
     ),
+    "font": '<path d="M5.5 19 12 5l6.5 14"/><path d="M8 14h8"/>',  # task 9.8
     "text_size": (
         '<path d="M4 7V5h10v2"/><path d="M9 5v14"/><path d="M14 12v-1.5h6V12"/>'
         '<path d="M17 10.5V19"/>'

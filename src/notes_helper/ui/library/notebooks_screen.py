@@ -63,6 +63,7 @@ from notes_helper.ui.flow_layout import FlowLayout
 from notes_helper.ui.icon_motion import animate_icons
 from notes_helper.ui.library.cover_dialog import ChangeCoverPopup
 from notes_helper.ui.library.cover_gallery import CoverGallery
+from notes_helper.ui.library.font_popup import NotebookFontPopup
 from notes_helper.ui.library.note_results import NoteResults, ResultRow
 from notes_helper.ui.library.notebook_card import (
     BOOKMARK,
@@ -72,6 +73,7 @@ from notes_helper.ui.library.notebook_card import (
     COLOUR,
     DELETE,
     DUPLICATE,
+    FONT,
     LIFT_PX,
     RENAME,
     SHADOW_PX,
@@ -90,6 +92,7 @@ from notes_helper.ui.overlay import (
     show_popup,
 )
 from notes_helper.ui.search_field import SearchField
+from notes_helper.ui.settings.store import AppSettings
 from notes_helper.ui.shortcuts import bind, set_tip, tip_keys
 from notes_helper.ui.theme import current_tokens
 from notes_helper.ui.themed import search_field_icons, set_icon
@@ -850,6 +853,8 @@ class NotebooksScreen(QWidget):
             self.change_cover(notebook_id)
         elif action == COLOUR:
             self.choose_colour(notebook_id)
+        elif action == FONT:
+            self.choose_font(notebook_id)
         elif action == TAGS:
             self.edit_tags(notebook_id)
         elif action == BOOKMARK:
@@ -944,6 +949,30 @@ class NotebooksScreen(QWidget):
             return
         self._repo.update_notebook(notebook_id, card_colour=colour)
         self._changed(notebook_id)
+
+    def choose_font(self, notebook_id: int) -> NotebookFontPopup | None:
+        """Font… (task 9.8): the font of the notebook's notes. The reader reads it when the
+        notebook opens."""
+        summary = self._summary(notebook_id)
+        if summary is None:
+            return None
+        notebook = summary.notebook
+        popup = NotebookFontPopup(notebook, AppSettings(self._settings))
+
+        def apply() -> None:
+            if popup.font_name == notebook.font:
+                return
+            try:
+                self._repo.update_notebook(notebook_id, font=popup.font_name)
+            except SAVE_ERRORS as error:
+                show_not_saved(self, error)
+                return
+            self._changed(notebook_id)
+
+        popup.accepted.connect(apply)
+        self._refocus_card(notebook_id)  # not its menu button: each way out goes back there
+        show_popup(self, popup)
+        return popup
 
     def edit_tags(self, notebook_id: int) -> TagsPopup | None:
         """Edit tags… (task 8.15). The grid follows each change once the pop-up closes;

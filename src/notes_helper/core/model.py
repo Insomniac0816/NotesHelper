@@ -110,6 +110,11 @@ def normalise_initials(typed: str | None) -> str | None:
     return kept[:MAX_INITIALS] or None
 
 
+def normalise_font(name: str | None) -> str | None:
+    """A notebook's own font as stored (task 9.8): its name, or None for the Settings fonts."""
+    return (name or "").strip() or None
+
+
 def normalise_cover(cover: str | None) -> str | None:
     """Check a notebook cover and return the value to store.
 
@@ -146,6 +151,9 @@ class Notebook:
     pinned_at: str | None = None
     # Task 9.6: the initials the student chose; None to take them from the name.
     initials: str | None = None
+    # Task 9.8: the font of its notes, by name, installed here or not; None for the fonts
+    # chosen in Settings.
+    font: str | None = None
 
     @property
     def pinned(self) -> bool:

@@ -1,7 +1,8 @@
 """The fonts note text is drawn in: the note font (task 6.11), one app-wide choice, and the
-fonts for other languages (task 9.7), from the fonts installed on this computer. No fonts
-are bundled for text. A family that is no longer installed counts as not chosen, so an old
-settings file, or a backup from another computer, never breaks a note.
+fonts for other languages (task 9.7), from the fonts installed on this computer. A notebook
+can have a font of its own (task 9.8), used before both. No fonts are bundled for text. A
+family that is no longer installed counts as not chosen, so an old settings file, or a backup
+from another computer, never breaks a note.
 """
 
 from __future__ import annotations
@@ -56,10 +57,13 @@ _SYSTEMS: Final[dict[Language, tuple[QFontDatabase.WritingSystem, ...]]] = {
     Language.TIBETAN: (_System.Tibetan,),
 }
 
+_IDEOGRAPHS: Final = frozenset((Language.CHINESE, Language.JAPANESE, Language.KOREAN))
+
 
 @dataclass(frozen=True)
 class NoteFonts:
-    """The note font (None: the app's own) and the languages' fonts, all installed."""
+    """The note font, or the notebook's (None: the app's own), and the languages' fonts, all
+    installed."""
 
     family: str | None = None
     languages: LanguageFonts = ()
@@ -97,13 +101,31 @@ def resolve_family(name: str) -> str | None:
     return name
 
 
-def resolve_fonts(note_font: str, language_fonts: str) -> NoteFonts:
-    """The fonts to draw notes in, from the two stored settings. A font that is not
-    installed is skipped."""
+def resolve_fonts(
+    note_font: str, language_fonts: str, notebook_font: str | None = None
+) -> NoteFonts:
+    """The fonts to draw notes in, from the two stored settings and the notebook's own font.
+    A font that is not installed is skipped."""
     found = ((x, resolve_family(font)) for x, font in read_fonts(language_fonts))
-    return NoteFonts(
-        resolve_family(note_font), tuple((x, font) for x, font in found if font is not None)
-    )
+    languages = tuple((x, font) for x, font in found if font is not None)
+    own = resolve_family(notebook_font or "")
+    if own is None:
+        return NoteFonts(resolve_family(note_font), languages)
+    return NoteFonts(own, _beside(own, languages))
+
+
+def _beside(own: str, languages: LanguageFonts) -> LanguageFonts:
+    """The languages' fonts in a notebook whose own font is ``own``: it draws every language
+    it holds, and the others keep the font chosen in Settings."""
+    systems = set(QFontDatabase.writingSystems(own))
+    held = {x for x, theirs in _SYSTEMS.items() if systems & set(theirs)}
+    if Language.JAPANESE in held:
+        held.add(Language.CHINESE)  # a row of kanji alone looks Chinese: it stays in ``own``
+    left = tuple((x, font) for x, font in languages if x not in held)
+    if not {x for x, _ in left} & _IDEOGRAPHS:
+        return left
+    # Named, or the characters they share would all go to the language that is left.
+    return (*((x, own) for x in sorted(held & _IDEOGRAPHS)), *left)
 
 
 def system_family(language: Language, base: QFont) -> str | None:

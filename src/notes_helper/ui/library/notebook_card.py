@@ -74,6 +74,7 @@ SHADOW_PX: Final = 10  # how far its shadow spreads below it
 RENAME: Final = "rename"
 CHANGE_COVER: Final = "cover"
 COLOUR: Final = "colour"  # task 7.9: the card's own colour
+FONT: Final = "font"  # task 9.8: the font of its notes
 TAGS: Final = "tags"  # task 8.15: Edit tags…
 BOOKMARK: Final = "bookmark"  # task 8.14: bookmark the notebook, or remove its bookmark
 DUPLICATE: Final = "duplicate"
@@ -82,6 +83,7 @@ CARD_ACTIONS: Final = (
     MenuAction(RENAME, "rename", "Rename"),
     MenuAction(CHANGE_COVER, "image", "Change cover"),
     MenuAction(COLOUR, "droplet", "Colour"),
+    MenuAction(FONT, "font", "Font…"),
     MenuAction(TAGS, "tag", "Edit tags…"),
     MenuAction(DUPLICATE, "duplicate", "Duplicate"),
     MenuAction(DELETE, "delete", "Delete notebook", danger=True),
@@ -250,9 +252,9 @@ class TagPill(QLabel):
 
 
 class CardMenu(MoreMenu):
-    """The card's three-dot menu: Rename, Change cover, Colour, Edit tags…, Duplicate,
-    then Delete notebook in red. ``chosen(action)`` fires with one of RENAME, CHANGE_COVER,
-    COLOUR, TAGS, DUPLICATE, DELETE."""
+    """The card's three-dot menu: Rename, Change cover, Colour, Font…, Edit tags…,
+    Duplicate, then Delete notebook in red. ``chosen(action)`` fires with one of RENAME,
+    CHANGE_COVER, COLOUR, FONT, TAGS, DUPLICATE, DELETE."""
 
     def __init__(self, parent: QWidget | None = None) -> None:
         super().__init__(CARD_ACTIONS, parent)
