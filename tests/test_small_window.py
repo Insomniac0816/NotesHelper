@@ -153,13 +153,17 @@ SCREENS: dict[str, Callable[[App], None]] = {
 
 
 @pytest.mark.parametrize("screen", SCREENS)
-def test_no_button_is_cut_off(app: App, screen: str) -> None:
+def test_no_button_is_cut_off(app: App, qtbot: QtBot, screen: str) -> None:
     app.wide(SMALLEST)
     SCREENS[screen](app)
     QTest.qWait(50)
     page = app.window.current_page()
     assert page is not None and page.isVisible()
-    assert cut_off(app.window) == []
+
+    def all_whole() -> None:
+        assert cut_off(app.window) == []
+
+    qtbot.waitUntil(all_whole)  # a slow Mac may still be laying the page out
     if page is app.reader:  # nor the note or the PDF beside it
         splitter = app.reader.splitter
         assert splitter.width() >= splitter.minimumSizeHint().width()

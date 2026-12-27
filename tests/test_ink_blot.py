@@ -26,7 +26,7 @@ from notes_helper.ui.themed import apply_theme, finish_restyle, theme_parts
 from test_settings_screen import App, _window
 
 LEFT = Qt.MouseButton.LeftButton
-WAIT_MS = 10_000
+WAIT_MS = 30_000  # styling the rest takes 8 s or more on GitHub's Intel Mac
 
 
 @pytest.fixture(autouse=True)
