@@ -1,6 +1,10 @@
 """The error log (task 9.1): a small text file, ``errors.log`` in the data folder, that keeps
 each unexpected error with its time, the app's version and the traceback. No Qt.
 
+A crash that stops the whole app at once (memory damaged inside a library) leaves no Python
+error. ``watch_crashes`` has Python write where each thread was into ``crash.txt``, and the next
+start moves that into the log (task 9.20).
+
 It stays on the student's computer: nothing sends it, and a backup leaves it out. A traceback
 can hold file names, so Settings > About says to look through it before sharing it.
 """
@@ -8,6 +12,7 @@ can hold file names, so Settings > About says to look through it before sharing 
 from __future__ import annotations
 
 import contextlib
+import faulthandler
 import os
 import re
 import threading
@@ -17,9 +22,10 @@ from collections.abc import Callable
 from datetime import datetime
 from pathlib import Path
 from types import TracebackType
-from typing import Final
+from typing import BinaryIO, Final
 
 ERROR_LOG_NAME: Final = "errors.log"
+CRASH_FILE_NAME: Final = "crash.txt"  # there while the app runs; gone once it ends normally
 SIZE_LIMIT: Final = 256 * 1024  # bytes: past it the oldest errors go
 REPEAT_PAUSE: Final = 60.0  # s: an error that comes again at once (drawing) is written once
 _ENTRY: Final = re.compile(rb"(?m)^(?=--- \d{4}-\d\d-\d\dT)")
@@ -42,6 +48,7 @@ class ErrorLog:
         self._lock = threading.Lock()
         self._last = ""  # the error written last, and when
         self._last_at = 0.0
+        self._crash_file: BinaryIO | None = None
 
     def write(
         self,
@@ -55,12 +62,47 @@ class ErrorLog:
             if text == self._last and now - self._last_at < REPEAT_PAUSE:
                 return
             self._last, self._last_at = text, now
-            when = datetime.now().astimezone().isoformat(timespec="seconds")
-            head = f"--- {when}  Notes Helper {self._version}\n".encode()
-            body = text.encode("utf-8", "replace")
-            most = self._limit // 4  # one error never fills the file; its end says the most
             with contextlib.suppress(OSError):  # a full disk or a locked file: the app goes on
-                self._append(head + body[-most:].rstrip() + b"\n\n")
+                self._append_error(text.encode("utf-8", "replace"), datetime.now(), self._version)
+
+    def watch_crashes(self) -> None:
+        """Move what a crash in an earlier run left into the log, then watch this run. Only for
+        the one running copy: a second one would take the first one's file."""
+        path = self.path.with_name(CRASH_FILE_NAME)
+        with contextlib.suppress(OSError):
+            if path.is_file():
+                version, _, trace = path.read_bytes().partition(b"\n")
+                if trace.strip():  # empty: the computer went off, or the app was ended
+                    at = datetime.fromtimestamp(path.stat().st_mtime)
+                    with self._lock:
+                        self._append_error(
+                            b"The app stopped (a crash).\n" + trace,
+                            at,
+                            version.decode("utf-8", "replace").strip(),
+                        )
+                path.unlink()
+            # Kept open: at a crash it is too late to open a file.
+            file = path.open("wb", buffering=0)
+            file.write(f"{self._version}\n".encode())
+            faulthandler.enable(file)
+            self._crash_file = file
+
+    def stop_watching(self) -> None:
+        """The app ends normally: nothing in the file was a crash. (On Windows it can hold an
+        error the system raised and dealt with itself.)"""
+        if self._crash_file is None:
+            return
+        faulthandler.disable()
+        self._crash_file.close()
+        self._crash_file = None
+        with contextlib.suppress(OSError):
+            self.path.with_name(CRASH_FILE_NAME).unlink()
+
+    def _append_error(self, body: bytes, at: datetime, version: str) -> None:
+        when = at.astimezone().isoformat(timespec="seconds")
+        head = f"--- {when}  Notes Helper {version}\n".encode()
+        most = self._limit // 4  # one error never fills the file; its end says the most
+        self._append(head + body[-most:].rstrip() + b"\n\n")
 
     def _append(self, entry: bytes) -> None:
         size = self.path.stat().st_size if self.path.is_file() else 0

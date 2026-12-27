@@ -8,7 +8,6 @@ import re
 import sqlite3
 from pathlib import Path
 
-import pypdfium2 as pdfium
 import pypdfium2.raw as raw
 import pytest
 from PySide6.QtGui import QImage
@@ -28,6 +27,7 @@ from notes_helper.db.migrations import MIGRATIONS, migrate
 from notes_helper.ui.graph.painter import GraphLook, graph_png
 from notes_helper.ui.reader.pdf_export import PdfLook, paper_tokens, write_pdf
 from notes_helper.ui.text_formats import load_maths_fonts, math_font_file
+from pdf_builder import open_pdf
 
 PARABOLA = Graph((GraphLine("y = x^2"), GraphLine("(1, 1)", "red"))).to_json()
 WAVE = Graph((GraphLine("y = sin(x)", "green"),), View(-4, 4, -3, 3)).to_json()
@@ -238,10 +238,10 @@ def test_pdf_export_draws_it_as_lines_and_text(
     target = tmp_path / "n.pdf"
     result = write_pdf(repo.load_tree(note), tmp_path, target, _look())
     assert not result.missing
-    page = pdfium.PdfDocument(str(target))[0]
-    kinds = [item.type for item in page.get_objects(max_depth=10)]
+    with open_pdf(target) as document:
+        kinds = [item.type for item in document[0].get_objects(max_depth=10)]
+        text = document[0].get_textpage().get_text_range()
     assert raw.FPDF_PAGEOBJ_IMAGE not in kinds  # never a picture: sharp at any zoom
     assert kinds.count(raw.FPDF_PAGEOBJ_PATH) > 10
-    text = page.get_textpage().get_text_range()
     assert "A parabola" in text and "−4" in text  # noqa: RUF001 (the axis numbers)
     assert text.index("Before") < text.index("A parabola") < text.index("After")

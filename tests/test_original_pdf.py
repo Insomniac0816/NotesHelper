@@ -444,6 +444,35 @@ def test_a_page_tag_shows_its_page_in_the_pane_and_the_pop_up_otherwise(
     popup.reject()
 
 
+def test_leaving_the_reader_closes_the_pop_ups_pdf(
+    pdf: tuple[Setup, dict[str, int]], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """At once and with the lock, not whenever Python frees it (task 9.20)."""
+    setup, ids = pdf
+    reader = setup.reader
+    opened: list[PageRenderer] = []
+    closed: list[PageRenderer] = []
+    start, end = PageRenderer.__init__, PageRenderer.close
+
+    def init(self: PageRenderer, path: Path) -> None:
+        start(self, path)
+        opened.append(self)
+
+    def close(self: PageRenderer) -> None:
+        end(self)
+        closed.append(self)
+
+    monkeypatch.setattr(PageRenderer, "__init__", init)
+    monkeypatch.setattr(PageRenderer, "close", close)
+    reader.set_pdf_mode(PdfMode.NOTES)
+    popup = reader.open_page(ids["Capacity"])
+    assert popup is not None
+    popup.reject()
+    assert opened and opened[0] not in closed  # kept, for the next page looked at
+    reader.hide()
+    assert opened[0] in closed
+
+
 def test_go_to_selected_shows_the_selected_rows_page(
     qtbot: QtBot, pdf: tuple[Setup, dict[str, int]]
 ) -> None:

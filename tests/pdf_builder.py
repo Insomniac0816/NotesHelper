@@ -2,6 +2,9 @@
 
 Positions are in points from the TOP-left of the page, like the importer's boxes. Text uses
 the standard Helvetica font, so no font file is needed.
+
+pdfium takes one call at a time, and the reader's page worker may be drawing: everything here
+holds ``PDFIUM_LOCK``, and a test that opens a PDF itself does it with ``open_pdf`` (task 9.20).
 """
 
 from __future__ import annotations
@@ -10,11 +13,15 @@ import ctypes
 import math
 import struct
 import zlib
+from collections.abc import Iterator
+from contextlib import contextmanager
 from dataclasses import dataclass, field
 from pathlib import Path
 
 import pypdfium2 as pdfium
 import pypdfium2.raw as raw
+
+from notes_helper.importer.render import PDFIUM_LOCK
 
 RGBA = tuple[int, int, int, int]
 
@@ -96,7 +103,24 @@ class PageSpec:
         return self
 
 
+@contextmanager
+def open_pdf(path: Path) -> Iterator[pdfium.PdfDocument]:
+    """The PDF at ``path``, with the lock held until it is closed. Take what you need from its
+    pages inside the ``with``."""
+    with PDFIUM_LOCK:
+        document = pdfium.PdfDocument(path)
+        try:
+            yield document
+        finally:
+            document.close()
+
+
 def build_pdf(path: Path, pages: list[PageSpec]) -> Path:
+    with PDFIUM_LOCK:
+        return _build_pdf(path, pages)
+
+
+def _build_pdf(path: Path, pages: list[PageSpec]) -> Path:
     doc = pdfium.PdfDocument.new()
     for spec in pages:
         page = doc.new_page(spec.width, spec.height)

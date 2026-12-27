@@ -10,9 +10,12 @@ from PySide6.QtCore import QCoreApplication, QEvent, Qt
 from PySide6.QtGui import QGuiApplication
 from PySide6.QtWidgets import QApplication
 
+import pdfium_guard
 from notes_helper.core.settings_defs import Motion
 from notes_helper.core.theme_styles import imported_styles, set_imported_styles
 from notes_helper.ui import motion
+
+pdfium_guard.install()
 
 
 def pytest_addoption(parser: pytest.Parser) -> None:
@@ -54,7 +57,16 @@ def _no_imported_styles() -> Iterator[None]:
 
 
 @pytest.fixture(autouse=True)
-def _delete_leftover_widgets() -> Iterator[None]:
+def _pdfium_lock_held() -> Iterator[None]:
+    """A test fails if anything called pdfium without the lock, on any thread (task 9.20)."""
+    pdfium_guard.unlocked.clear()
+    yield
+    calls = pdfium_guard.unlocked[:]
+    assert not calls, f"{len(calls)} pdfium calls without PDFIUM_LOCK, first: {calls[0]}"
+
+
+@pytest.fixture(autouse=True)
+def _delete_leftover_widgets(_pdfium_lock_held: None) -> Iterator[None]:
     """After each test, delete the widgets it left alive (task 7.1).
 
     ``qtbot.addWidget`` closes a widget but does not delete it, and the deferred deletes

@@ -47,12 +47,15 @@ def _guard(name: str, run: Callable[[], Check]) -> Check:
 def _pdfium() -> Check:
     import pypdfium2 as pdfium
 
-    document = pdfium.PdfDocument.new()
-    try:
-        document.new_page(200, 100)
-        pages = len(document)
-    finally:
-        document.close()
+    from notes_helper.importer.render import PDFIUM_LOCK
+
+    with PDFIUM_LOCK:
+        document = pdfium.PdfDocument.new()
+        try:
+            document.new_page(200, 100)
+            pages = len(document)
+        finally:
+            document.close()
     return Check("pdfium", pages == 1, f"made a {pages}-page PDF with {pdfium.PDFIUM_INFO}")
 
 
@@ -99,6 +102,18 @@ def _equations() -> Check:
 
 
 def _ocr() -> Check:
+    from notes_helper.importer.render import PDFIUM_LOCK
+
+    with PDFIUM_LOCK:
+        read = _read_sample()
+    outside = _runtime_outside_the_app()
+    if outside:
+        return Check("ocr", False, f"needs {outside}, which a clean Windows does not have")
+    return Check("ocr", read == OCR_SAMPLE, f"read {read!r}")
+
+
+def _read_sample() -> str:
+    """What OCR reads on a page drawn with ``OCR_SAMPLE`` on it."""
     import ctypes
 
     import numpy as np
@@ -122,12 +137,9 @@ def _ocr() -> Check:
         read = " ".join(line.text for line in read_picture(picture.reshape(bitmap.height, -1, 3)))
         bitmap.close()
         page.close()
+        return read
     finally:
         document.close()
-    outside = _runtime_outside_the_app()
-    if outside:
-        return Check("ocr", False, f"needs {outside}, which a clean Windows does not have")
-    return Check("ocr", read == OCR_SAMPLE, f"read {read!r}")
 
 
 def _runtime_outside_the_app() -> str:

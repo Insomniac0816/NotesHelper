@@ -7,7 +7,6 @@ import time
 from collections.abc import Iterator
 from pathlib import Path
 
-import pypdfium2 as pdfium
 import pytest
 from PySide6.QtCore import QPoint, QRectF, QSizeF, Qt
 from PySide6.QtGui import QColor, QImage, QPainter
@@ -37,6 +36,7 @@ from notes_helper.ui.graph.sketcher import GraphSketcher
 from notes_helper.ui.reader.pdf_export import PdfLook, paper_tokens, write_pdf
 from notes_helper.ui.text_formats import load_maths_fonts, math_font_file
 from notes_helper.ui.theme import DARK, LIGHT, ThemeTokens
+from pdf_builder import open_pdf
 
 LEFT = Qt.MouseButton.LeftButton
 CTRL = Qt.KeyboardModifier.ControlModifier
@@ -337,9 +337,9 @@ def test_in_a_note_a_copy_and_the_pdf(qapp: QApplication, tmp_path: Path) -> Non
     tokens = paper_tokens(StyleName.DEFAULT, AccentName.OWN)
     look = PdfLook(tokens=tokens, family="Arial", math_font=math_font_file())
     write_pdf(forest, tmp_path, tmp_path / "n.pdf", look)
-    page = pdfium.PdfDocument(str(tmp_path / "n.pdf"))[0]
-    assert "Area" in page.get_textpage().get_text_range()
-    image = page.render(scale=2).to_pil().convert("RGB")
+    with open_pdf(tmp_path / "n.pdf") as document:
+        assert "Area" in document[0].get_textpage().get_text_range()
+        image = document[0].render(scale=2).to_pil().convert("RGB")
     blue = QColor(tokens.note_blue)
     paper = QColor(GraphLook.of(tokens).ground)
     share = GraphLook.of(tokens).shade

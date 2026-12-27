@@ -235,8 +235,9 @@ folder you choose in Settings, which keeps the most recent ones and deletes olde
 backups there. Uninstalling the app does not delete the data folder.
 
 If something unexpected goes wrong, the app writes the details to `errors.log` in the data
-folder: the time, the app's version and where in the code it happened. The file stays small,
-is never sent and is not part of a backup.
+folder: the time, the app's version and where in the code it happened. If the app closes by
+itself, the details are added the next time it starts. The file stays small, is never sent and
+is not part of a backup.
 
 ## Reporting problems
 

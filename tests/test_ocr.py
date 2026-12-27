@@ -14,7 +14,6 @@ from typing import TYPE_CHECKING
 
 import numpy as np
 import onnxruntime
-import pypdfium2 as pdfium
 import pytest
 
 from import_helpers import files_in, scanned_pdf
@@ -31,7 +30,7 @@ from notes_helper.importer.pipeline import (
     read_file,
 )
 from notes_helper.importer.scan import crop_text, read_scanned_pages
-from pdf_builder import PageSpec, build_pdf
+from pdf_builder import PageSpec, build_pdf, open_pdf
 
 if TYPE_CHECKING:
     from notes_helper.importer.ocr import Pixels
@@ -79,11 +78,9 @@ def _mixed(folder: Path) -> Path:
         folder / "text.pdf",
         [PageSpec(720, 540).text(f"Typed page {n}", 50, 60, 24) for n in (1, 3)],
     )
-    typed, scan = pdfium.PdfDocument(path), pdfium.PdfDocument(SCAN)
-    typed.import_pages(scan, [0], index=1)
-    typed.save(folder / "mixed.pdf")
-    typed.close()
-    scan.close()
+    with open_pdf(path) as typed, open_pdf(SCAN) as scan:
+        typed.import_pages(scan, [0], index=1)
+        typed.save(folder / "mixed.pdf")
     return folder / "mixed.pdf"
 
 
