@@ -43,7 +43,6 @@ from notes_helper.core.board import card_name
 from notes_helper.core.flashcards import (
     CardRow,
     Grade,
-    Memory,
     Session,
     count_due,
     day_text,
@@ -55,6 +54,7 @@ from notes_helper.core.model import NodeType, Style, TreeNode
 from notes_helper.db.repository import SAVE_ERRORS, Repository
 from notes_helper.importer.pipeline import library_path
 from notes_helper.ui import shortcuts
+from notes_helper.ui.help.guide_notebook import guide_id
 from notes_helper.ui.library.notebook_card import ElidedLabel
 from notes_helper.ui.reader.breadcrumb import SEPARATOR
 from notes_helper.ui.reader.note_nav import NavButton
@@ -561,8 +561,9 @@ class ReviewPage(QStackedWidget):
         if session is None or self._ended or not self._answer_shown:
             return False
         graded = session.grade(grade, self.clock())
-        if graded.memory is not None and not self._stored(
-            lambda memory: self._repo.record_review(graded.node_id, grade, memory), graded.memory
+        memory = graded.memory
+        if memory is not None and not self._stored(
+            lambda: self._repo.record_review(graded.node_id, grade, memory)
         ):
             session.undo()
             return False
@@ -571,20 +572,25 @@ class ReviewPage(QStackedWidget):
 
     @Slot()
     def undo(self) -> bool:
-        """Take the last grade back: its card shows again with its answer, to grade."""
+        """Take the last grade back: its card shows again with its answer, to grade. If that
+        cannot be stored, the review stays on the card on screen (task 9.1)."""
         session = self.session
         if session is None or self._ended or not session.can_undo:
             return False
-        undone = session.undo()
-        assert undone is not None
-        if undone.stored:
-            self._repo.undo_review(undone.node_id, undone.before)
+        last = session.last
+        assert last is not None
+        if last.stored and not self._stored(
+            lambda: self._repo.undo_review(last.node_id, last.before)
+        ):
+            self.focus_start()  # not on Undo: Space is for this card's answer
+            return False
+        session.undo()
         self._go_on(answer=True)
         return True
 
-    def _stored(self, write: Callable[[Memory], None], memory: Memory) -> bool:
+    def _stored(self, write: Callable[[], None]) -> bool:
         try:
-            write(memory)
+            write()
         except SAVE_ERRORS as error:
             self.note_label.setText(NOT_SAVED_TEXT.format(error=error))
             return False
@@ -649,7 +655,10 @@ class ReviewPage(QStackedWidget):
         if self.scope.guide:
             return "Only practice: cards of Getting started are never due."
         now = self.clock()
-        cards = self._repo.list_cards(self.scope.notebook_id)
+        guide = guide_id(self._repo, self._prefs)
+        cards = self._repo.list_cards(
+            self.scope.notebook_id, without=() if guide is None else (guide,)
+        )
         count = count_due(cards, now, store.flashcard_rules(self._prefs))
         if count.due:
             return f"{count.due} still due today"

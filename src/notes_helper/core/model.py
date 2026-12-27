@@ -218,8 +218,9 @@ class Node:
     # for an image, whose caption stays plain text. An equation has only a highlight
     # (and its hidden mark), over the whole source.
     marks: Marks = ()
-    # Image nodes only (task 8.10): a graph's source (``core.graph``), drawn live instead
-    # of a picture file, so ``image_path`` is None; never searchable. None for a picture.
+    # Image nodes only: the source of a graph (task 8.10, ``core.graph``) or a chart (task
+    # 9.21, ``core.chart``), drawn live instead of a picture file, so ``image_path`` is
+    # None; never searchable. ``core.drawing`` tells the two apart. None for a picture.
     graph: str | None = None
 
 

@@ -38,6 +38,7 @@ from PySide6.QtWidgets import (
     QMenu,
     QPushButton,
     QScrollArea,
+    QScrollBar,
     QToolButton,
     QVBoxLayout,
     QWidget,
@@ -56,7 +57,7 @@ from notes_helper.core.library import (
 from notes_helper.core.model import NotebookSummary, Tag
 from notes_helper.core.note_search import FoundNotes, searchable
 from notes_helper.db.files import COVERS_DIR, delete_notebook, duplicate_notebook
-from notes_helper.db.repository import Repository
+from notes_helper.db.repository import SAVE_ERRORS, Repository
 from notes_helper.ui.colour_menu import AskColour, ColourMenu, ask_colour
 from notes_helper.ui.flow_layout import FlowLayout
 from notes_helper.ui.icon_motion import animate_icons
@@ -80,7 +81,13 @@ from notes_helper.ui.library.notebook_card import (
     tag_pill_style,
 )
 from notes_helper.ui.library.tags_popup import TagsPopup, colour_dot
-from notes_helper.ui.overlay import ConfirmPopup, NamePopup, popup_open, show_popup
+from notes_helper.ui.overlay import (
+    ConfirmPopup,
+    NamePopup,
+    popup_open,
+    show_not_saved,
+    show_popup,
+)
 from notes_helper.ui.search_field import SearchField
 from notes_helper.ui.shortcuts import bind, set_tip, tip_keys
 from notes_helper.ui.theme import current_tokens
@@ -99,6 +106,8 @@ INTRO_TEXT: Final = (
 )
 SEARCH_MIN: Final = 160
 SEARCH_MAX: Final = 300
+PAGE_RIGHT: Final = 40  # from the cards to the window's edge
+BAR_ROOM: Final = 20  # the part of it the scroll bar may use, at its right end
 CLEAR_FILTERS_TEXT: Final = "Clear filters"
 SORT_FILTER_TEXT: Final = "Sort and filter notebooks"
 NO_TAGS_HINT: Final = "Add tags from a card\u2019s \u22ee menu"
@@ -193,11 +202,13 @@ class NotebooksScreen(QWidget):
         self._guide_id: Callable[[], int | None] = lambda: None
         self.ask_colour: AskColour = ask_colour  # Custom… of a card's Colour (task 7.9)
         self.colour_menu: ColourMenu | None = None  # while open
+        self._bar: QScrollBar | None = None  # beside the cards: set once they are built
 
         title = QLabel("Notebooks")
         title.setProperty("role", "screenTitle")
         self.count_pill = QLabel()
         self.count_pill.setProperty("role", "pill")
+        self.count_pill.setFixedHeight(32)  # as the reader's: round, not as tall as the title
         self.search = SearchField()
         self.search.setObjectName("notebookSearch")
         self._name_search()
@@ -334,8 +345,18 @@ class NotebooksScreen(QWidget):
         self.scroll_area.verticalScrollBar().valueChanged.connect(self._refresh_playback)
 
         layout = QVBoxLayout(self)
-        layout.setContentsMargins(36, 28, 40, 0)
+        # The scroll bar goes in the right margin, clear of the cards (task 9.3).
+        layout.setContentsMargins(36, 28, PAGE_RIGHT - BAR_ROOM, 0)
         layout.setSpacing(0)
+        for above in (header, self._chips_layout, no_match):
+            margins = above.contentsMargins()
+            margins.setRight(BAR_ROOM)
+            above.setContentsMargins(margins)
+        self.error_label.setContentsMargins(0, 0, BAR_ROOM, 0)
+        self._column = column
+        self._bar = self.scroll_area.verticalScrollBar()
+        self._bar.installEventFilter(self)
+        self._fit_beside_bar()
         layout.addLayout(header)
         layout.addSpacing(32)
         layout.addWidget(self.error_label)
@@ -619,6 +640,8 @@ class NotebooksScreen(QWidget):
         ):
             self.focus_found()
             return True
+        if watched is self._bar and event.type() in (QEvent.Type.Show, QEvent.Type.Hide):
+            self._fit_beside_bar()
         if (
             watched is self._content
             and isinstance(event, QKeyEvent)
@@ -633,6 +656,13 @@ class NotebooksScreen(QWidget):
             ):
                 return True
         return super().eventFilter(watched, event)
+
+    def _fit_beside_bar(self) -> None:
+        """The cards end where the header does, with the scroll bar shown or not."""
+        taken = (
+            self._bar.sizeHint().width() if self._bar is not None and self._bar.isVisible() else 0
+        )
+        self._column.setContentsMargins(0, 0, max(BAR_ROOM - taken, 0), 0)
 
     def _stored_search_notes(self) -> bool:
         if self._settings is None:
@@ -801,7 +831,11 @@ class NotebooksScreen(QWidget):
         return popup
 
     def _create(self, typed: str) -> None:
-        notebook = self._repo.create_notebook(notebook_name(typed))
+        try:
+            notebook = self._repo.create_notebook(notebook_name(typed))
+        except SAVE_ERRORS as error:
+            show_not_saved(self, error)
+            return
         self._changed(notebook.id)
         self.open_requested.emit(notebook.id)
 
@@ -832,7 +866,11 @@ class NotebooksScreen(QWidget):
 
         def apply() -> None:
             if popup.name and popup.name != summary.notebook.name:
-                self._repo.update_notebook(notebook_id, name=popup.name)
+                try:
+                    self._repo.update_notebook(notebook_id, name=popup.name)
+                except SAVE_ERRORS as error:
+                    show_not_saved(self, error)
+                    return
                 self._changed(notebook_id)
 
         popup.accepted.connect(apply)
@@ -937,7 +975,11 @@ class NotebooksScreen(QWidget):
         notebook = self._repo.get_notebook(notebook_id)
         if notebook is None:
             return
-        self._repo.set_pinned(notebook_id, not notebook.pinned)
+        try:
+            self._repo.set_pinned(notebook_id, not notebook.pinned)
+        except SAVE_ERRORS as error:
+            show_not_saved(self, error)
+            return
         self._changed(notebook_id)
 
     def duplicate(self, notebook_id: int) -> None:
@@ -958,7 +1000,11 @@ class NotebooksScreen(QWidget):
         popup = ConfirmPopup("Delete notebook?", delete_message(summary), "Delete notebook")
 
         def apply() -> None:
-            delete_notebook(self._repo, notebook_id, self._library_dir)
+            try:
+                delete_notebook(self._repo, notebook_id, self._library_dir)
+            except SAVE_ERRORS as error:  # a picture a board still shows could not be copied
+                show_not_saved(self, error)
+                return
             self._changed()
 
         popup.accepted.connect(apply)

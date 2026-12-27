@@ -142,6 +142,7 @@ def test_the_rail_has_workshop_right_below_notebooks(window: MainWindow) -> None
     assert rail.button(WORKSHOP).toolTip() == rail.button(WORKSHOP).accessibleName() == "Workshop"
 
 
+@pytest.mark.usefixtures("tab_reaches_buttons")
 def test_the_rail_opens_the_workshop_with_only_the_keyboard(window: MainWindow) -> None:
     rail = _rail(window)
     rail.button(NOTEBOOKS).setFocus(Qt.FocusReason.TabFocusReason)
@@ -231,6 +232,7 @@ def test_a_click_anywhere_on_a_row_opens_it(window: MainWindow) -> None:
     assert shop.notebook_id == row.notebook_id
 
 
+@pytest.mark.usefixtures("tab_reaches_buttons")
 def test_the_last_of_many_notebooks_is_reached_with_the_keyboard(
     qtbot: QtBot, window: MainWindow
 ) -> None:

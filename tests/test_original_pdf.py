@@ -571,6 +571,7 @@ def test_dragging_the_divider_is_remembered_and_neither_side_closes(
     setup, _ids = pdf
     reader = setup.reader
     reader.set_pdf_mode(PdfMode.SPLIT)
+    needs_window(reader, 1500, 800)
     splitter = reader.splitter
     assert not splitter.childrenCollapsible()
     total = sum(splitter.sizes())

@@ -16,8 +16,9 @@ from notes_helper.app import bring_to_front
 from notes_helper.core.model import NodeType
 from notes_helper.core.tree import Tree
 from notes_helper.db import Repository, connect
+from notes_helper.db.cleanup import Leftovers
 from notes_helper.db.connection import BUSY_TIMEOUT_SECONDS
-from notes_helper.db.files import IMAGES_DIR, note_dir, remove_leftovers
+from notes_helper.db.files import IMAGES_DIR, note_dir
 from notes_helper.single_instance import LOCK_NAME, SingleInstance, server_name
 
 # Database busy timeout
@@ -157,7 +158,7 @@ def test_an_unused_picture_is_deleted_at_startup_and_used_ones_stay(tmp_path: Pa
     repo.delete_node(pasted.id)
     (folder / "source.pdf").write_bytes(b"%PDF")
 
-    found = remove_leftovers(repo, tmp_path)
+    found = Leftovers(repo, tmp_path).remove()
 
     assert found == [tmp_path / gone]
     assert not (tmp_path / gone).exists()

@@ -254,8 +254,8 @@ class RowHost(Protocol):
         ...
 
     def open_graph(self, row: NodeRow) -> None:
-        """Edit mode: double-click or Enter on a graph (task 8.10): open the graph
-        sketcher on it."""
+        """Edit mode: double-click or Enter on a graph (task 8.10) or a chart (task 9.21):
+        open the graph sketcher or the chart pop-up on it."""
 
 
 PEEK_TIP = "Hold to see the answer"

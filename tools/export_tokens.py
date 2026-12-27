@@ -1,10 +1,11 @@
 """Write ``docs/design/tokens.json``: the app's design data as plain JSON (task 7.4).
 
 It holds the theme tokens per theme (Default's light and dark), every style's tokens with
-its True black surfaces and every accent (task 7.6), the text size, text colour and
-highlight names, the notebook tag colours (task 8.15), the default shortcuts, the icon
-names, every setting's key, default and valid values, and Customise's panels, swatches and
-limits (task 7.9), for mockups and a later port that cannot read the Python code.
+its True black surfaces and every accent (task 7.6), the chart colours (task 9.12), the text
+size, text colour and highlight names, the notebook tag colours (task 8.15), the default
+shortcuts, the icon names, every setting's key, default and valid values, and Customise's
+panels, swatches and limits (task 7.9), for mockups and a later port that cannot read the
+Python code.
 
 Usage::
 
@@ -42,7 +43,7 @@ from notes_helper.core.settings_defs import (
 )
 from notes_helper.core.tags import TAG_COLOURS
 from notes_helper.core.theme_styles import ACCENTS, IMPORTED_NAME, STYLES, StyleName
-from notes_helper.core.theme_tokens import THEMES
+from notes_helper.core.theme_tokens import CHART_DARK, CHART_LIGHT, THEMES
 from notes_helper.core.toolbar import COLOURS, HIGHLIGHT_COLOURS, SIZE_SCALE, SIZES
 from notes_helper.ui import icons
 from notes_helper.ui.shortcuts import SHORTCUTS
@@ -171,6 +172,7 @@ def build() -> dict[str, object]:
         "themes": _themes(),
         "styles": _styles(),
         "accents": _accents(),
+        "chart_colours": {"light": list(CHART_LIGHT), "dark": list(CHART_DARK)},
         "text_sizes": [
             {"name": name, "label": label, "scale": SIZE_SCALE.get(name or "", 1.0)}
             for name, label in SIZES

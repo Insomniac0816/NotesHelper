@@ -113,8 +113,12 @@ class App:
         return [tool for tool in self.bar.row.tools() if tool.isVisible()]
 
     def narrow(self) -> None:
-        """Split at 960 px: only Undo and Redo fit."""
+        """Split at 960 px with the sidebar opened by hand (the app closes it there, task
+        9.3): only Undo and Redo fit."""
         self.layout(960, PdfMode.SPLIT)
+        assert not self.reader.sidebar.is_open
+        QTest.mouseClick(self.reader.sidebar.toggle_button, LEFT)
+        QApplication.processEvents()
         assert self.shown() == [self.bar.undo_button, self.bar.redo_button]
 
     def assert_focus_on_note(self) -> None:

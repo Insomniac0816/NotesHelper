@@ -20,10 +20,10 @@ from PySide6.QtWidgets import (
 from notes_helper.core.graph import Graph
 from notes_helper.core.graph_edit import Sketch
 from notes_helper.core.model import SavedGraph
-from notes_helper.db.repository import Repository
+from notes_helper.db.repository import SAVE_ERRORS, Repository
 from notes_helper.ui.graph.saved import SavedGraphsPopup, SaveGraphPopup, suggested_name
 from notes_helper.ui.graph.sketcher import FIX_FIRST, GraphSketcher, stored
-from notes_helper.ui.overlay import Popup, show_popup
+from notes_helper.ui.overlay import Popup, show_not_saved, show_popup
 from notes_helper.ui.themed import set_icon
 
 LIST_WIDTH: Final = 300
@@ -124,7 +124,11 @@ class GraphPopup(Popup):
         popup = SaveGraphPopup(suggested_name(graph))
 
         def take() -> None:
-            saved = self._repo.add_saved_graph(popup.graph_name, graph.to_json())
+            try:
+                saved = self._repo.add_saved_graph(popup.graph_name, graph.to_json())
+            except SAVE_ERRORS as error:
+                show_not_saved(self, error)
+                return
             self.saved_label.setText(f"Saved as “{saved.name}”")
 
         self._focus_back = self.save_button

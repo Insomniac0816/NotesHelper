@@ -36,6 +36,7 @@ from notes_helper.ui.settings import store
 from notes_helper.ui.settings.store import CONFIRM_DELETE
 from notes_helper.ui.side_rail import SETTINGS
 from notes_helper.ui.theme import DARK
+from screen_fit import needs_window
 from test_reader_screen import _lecture
 
 CTRL = Qt.KeyboardModifier.ControlModifier
@@ -204,6 +205,7 @@ def _widgets(view: NoteView) -> dict[int, NodeRow]:
 
 
 def test_typing_changes_only_its_row(window: Window) -> None:
+    needs_window(window.widget, 1500, 800)
     before = _widgets(window.view)
     window.click(CACHE)
     QTest.keyClicks(window.text_editor, "s")

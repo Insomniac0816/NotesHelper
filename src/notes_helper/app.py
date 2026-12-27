@@ -9,24 +9,27 @@ from collections.abc import Sequence
 from pathlib import Path
 from typing import Final
 
-from PySide6.QtCore import QProcess, QSettings, QStandardPaths, Qt
+from PySide6.QtCore import QProcess, QSettings, QStandardPaths, Qt, QTimer
 from PySide6.QtGui import QIcon
 from PySide6.QtWidgets import QApplication, QWidget
 
 from notes_helper.core.theme_styles import StyleName, set_imported_styles, style_of
 from notes_helper.db import Repository, connect
 from notes_helper.db.backup import RestoreResult, apply_pending_restore
-from notes_helper.db.files import remove_leftovers
 from notes_helper.db.themes import Loaded, ThemeStore
+from notes_helper.error_log import ERROR_LOG_NAME, ErrorLog
 from notes_helper.single_instance import SingleInstance
 from notes_helper.ui import icons, shortcuts
+from notes_helper.ui.error_report import ErrorReporter
 from notes_helper.ui.help.guide_notebook import reset_guide
 from notes_helper.ui.library.import_screen import ImportScreen
 from notes_helper.ui.library.notebooks_screen import NotebooksScreen
 from notes_helper.ui.main_window import APP_TITLE, MainWindow
 from notes_helper.ui.reader.pdf_copy import remove_old_copies
 from notes_helper.ui.settings import store
+from notes_helper.ui.settings.screen import app_version
 from notes_helper.ui.settings.store import AppSettings, keep_local_values, local_values
+from notes_helper.ui.start_cleanup import StartCleanup
 from notes_helper.ui.text_formats import load_maths_fonts
 from notes_helper.ui.themed import apply_theme
 
@@ -150,15 +153,17 @@ def run(argv: Sequence[str] | None = None) -> int:
         instance.notify_running()
         return 0
     restart = False
+    errors = ErrorReporter(ErrorLog(folder / ERROR_LOG_NAME, app_version()))
+    errors.install()  # an error at the start is written down too (task 9.1)
     try:
         apply_theme(app)
         load_maths_fonts()  # the formula fonts (task 7.23)
         restored = restore_at_start(folder)  # a backup chosen before the last restart
         db_path = folder / DATABASE_NAME
         conn = connect(db_path)
+        cleanup: StartCleanup | None = None
         try:
             repo = Repository(conn)
-            remove_leftovers(repo, folder)  # files a failed delete, import or edit left behind
             remove_old_copies()  # Open in PDF viewer's copies from earlier runs (task 5.8)
             # Settings live in the data folder with the library, so a backup holds both.
             settings = QSettings(str(folder / SETTINGS_NAME), QSettings.Format.IniFormat)
@@ -173,13 +178,19 @@ def run(argv: Sequence[str] | None = None) -> int:
             )
             window.apply_app_settings()
             set_fallback_icon(window)  # before it shows: the taskbar reads it then
+            # What a failed delete, import or edit left behind: listed now, removed once the
+            # window is up (task 9.2).
+            cleanup = StartCleanup(db_path, folder, errors.log)
             window.show()
+            errors.window = window
             window.prepare_settings()  # ready before it is opened
             instance.activated.connect(lambda: bring_to_front(window))
             if restored is not None:
                 window.show_restore_result(restored)
             if window.backups is not None:
-                window.backups.start()  # automatic backups, when due
+                # Automatic backups, when due: after the clean-up, or a file could go halfway.
+                cleanup.finished.connect(window.backups.start)
+            QTimer.singleShot(0, cleanup.start)
 
             def request_restart() -> None:
                 nonlocal restart
@@ -188,6 +199,8 @@ def run(argv: Sequence[str] | None = None) -> int:
             window.restart_requested.connect(request_restart)
             return app.exec()
         finally:
+            if cleanup is not None:
+                cleanup.shutdown()
             conn.close()
     finally:
         instance.release()  # before a restart: the new copy must get the lock

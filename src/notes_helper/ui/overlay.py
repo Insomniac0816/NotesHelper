@@ -58,11 +58,16 @@ from PySide6.QtWidgets import (
     QVBoxLayout,
     QWidget,
 )
+from shiboken6 import isValid
 
 from notes_helper.ui.theme import current_tokens
 
 FADE_MS: Final = 150
 BLUR_RADIUS: Final = 8.0  # logical pixels
+
+
+NOT_SAVED_TITLE: Final = "Could not be saved"
+NOT_SAVED_TEXT: Final = "Nothing was changed ({error}). Try again."
 
 
 def blur(source: QPixmap, radius: float, background: QColor) -> QPixmap:
@@ -331,10 +336,15 @@ class PopupOverlay(QWidget):
             for child in self._host.children()
             if isinstance(child, PopupOverlay) and not child._closing
         ]
+        for overlay in overlays:  # opened from this pop-up as it closed (``show_not_saved``)
+            before = overlay._previous_focus
+            if before is not None and isValid(before) and self.isAncestorOf(before):
+                overlay._previous_focus = self._previous_focus
+        previous = self._previous_focus
         if overlays:
             overlays[-1].popup.initial_focus().setFocus(Qt.FocusReason.PopupFocusReason)
-        elif self._previous_focus is not None and self._previous_focus.isVisible():
-            self._previous_focus.setFocus(Qt.FocusReason.PopupFocusReason)
+        elif previous is not None and isValid(previous) and previous.isVisible():
+            previous.setFocus(Qt.FocusReason.PopupFocusReason)
         else:
             self._host.setFocus(Qt.FocusReason.PopupFocusReason)
 
@@ -434,6 +444,13 @@ class MessagePopup(ConfirmPopup):
 
     def initial_focus(self) -> QWidget:
         return self.confirm_button
+
+
+def show_not_saved(anchor: QWidget, error: Exception) -> PopupOverlay:
+    """The one message for a small change that could not be stored: a tag, a saved graph, a
+    notebook's name (task 9.1). Also over an open pop-up; the focus then goes back there."""
+    message = MessagePopup(NOT_SAVED_TITLE, NOT_SAVED_TEXT.format(error=error))
+    return show_popup(anchor, message)
 
 
 class NamePopup(Popup):

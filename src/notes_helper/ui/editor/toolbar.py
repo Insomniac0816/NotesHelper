@@ -256,6 +256,7 @@ class EditToolbar(QFrame):
     move_under_clicked = Signal()
     insert_chosen = Signal(object)  # NodeType
     graph_clicked = Signal()  # Insert > Graph...: the graph sketcher (task 8.10)
+    chart_clicked = Signal()  # Insert > Chart...: the chart pop-up (task 9.21)
     remove_line_clicked = Signal()
     drop_block_clicked = Signal()
     focus_return = Signal()  # a popover or dropdown menu closed: the note takes the focus
@@ -424,6 +425,10 @@ class EditToolbar(QFrame):
             f"+ {choices.GRAPH_LABEL}", self.graph_clicked.emit
         )
         self.graph_item.setToolTip("Draw a graph and insert it")
+        self.chart_item = self.insert_popover.add_item(
+            f"+ {choices.CHART_LABEL}", self.chart_clicked.emit
+        )
+        self.chart_item.setToolTip("Make a bar, line or pie chart and insert it")
         self.insert_popover.closed.connect(self.focus_return)
         self.insert_button.clicked.connect(
             lambda: self.insert_popover.show_under(self.insert_button)
@@ -477,6 +482,8 @@ class EditToolbar(QFrame):
             action.setObjectName(f"more_insert_{node_type.value}")
         graph = insert_menu.addAction(choices.GRAPH_LABEL, self.graph_clicked.emit)
         graph.setObjectName("more_insert_graph")
+        chart = insert_menu.addAction(choices.CHART_LABEL, self.chart_clicked.emit)
+        chart.setObjectName("more_insert_chart")
         insert_menu.aboutToShow.connect(lambda: self._show_insert_keys(insert_menu))
         delete_menu = QMenu("Delete", lists)
         delete_menu.addAction("Remove Line", self.remove_line_clicked.emit)

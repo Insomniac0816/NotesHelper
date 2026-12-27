@@ -38,7 +38,7 @@ from notes_helper.ui.reader.drop_zone import PdfDropZone
 from notes_helper.ui.settings.store import REVIEW_IMPORTS
 from pdf_builder import PageSpec, build_pdf
 
-WAIT_MS = 30_000
+WAIT_MS = 120_000  # a scan takes up to 40 s to read on a slow test Mac
 
 
 @dataclass

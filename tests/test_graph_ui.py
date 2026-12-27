@@ -235,6 +235,7 @@ def test_colour_line_style_and_hide(qtbot: QtBot, sketcher: GraphSketcher) -> No
     assert isinstance(menu, LineLookMenu) and menu.dots["red"].hasFocus()
     QTest.keyClick(menu, Key.Key_Down)
     assert menu.style_buttons[LineStyle.DASHED].hasFocus()
+    QTest.keyClick(menu, Key.Key_Down)  # past the shade
     QTest.keyClick(menu, Key.Key_Down)
     QTest.keyClick(menu, Key.Key_Return)
     assert sketcher.graph.lines[0].hidden

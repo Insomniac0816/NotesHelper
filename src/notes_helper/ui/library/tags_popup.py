@@ -10,9 +10,10 @@ unticks. Every change is stored at once; Done or Esc closes.
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from typing import Final
 
-from PySide6.QtCore import QPoint, QSize, Qt, Signal, Slot
+from PySide6.QtCore import QPoint, QSignalBlocker, QSize, Qt, Signal, Slot
 from PySide6.QtGui import QColor, QIcon, QKeyEvent, QPainter, QPixmap
 from PySide6.QtWidgets import (
     QCheckBox,
@@ -29,8 +30,8 @@ from PySide6.QtWidgets import (
 
 from notes_helper.core.model import Tag
 from notes_helper.core.tags import TAG_COLOURS, find_tag, next_colour, tag_colour, tag_name
-from notes_helper.db.repository import DuplicateTagError, Repository
-from notes_helper.ui.overlay import ConfirmPopup, NamePopup, Popup, show_popup
+from notes_helper.db.repository import SAVE_ERRORS, DuplicateTagError, Repository
+from notes_helper.ui.overlay import ConfirmPopup, NamePopup, Popup, show_not_saved, show_popup
 from notes_helper.ui.theme import current_tokens
 
 FIELD_PLACEHOLDER: Final = "Type to find or create a tag"
@@ -136,6 +137,9 @@ class RenameTagPopup(NamePopup):
             self.error_label.setText(f"There is already a tag called “{name}”.")
             self.error_label.show()
             self.name_edit.selectAll()
+            return
+        except SAVE_ERRORS as error:
+            show_not_saved(self, error)
             return
         super().accept()
 
@@ -289,8 +293,16 @@ class TagsPopup(Popup):
     # Changes
 
     def _set_on(self, tag_id: int, on: bool) -> None:
-        self._repo.set_notebook_tag(self._notebook_id, tag_id, on)
         self._focus_tag = tag_id
+        try:
+            self._repo.set_notebook_tag(self._notebook_id, tag_id, on)
+        except SAVE_ERRORS as error:
+            row = self._row(tag_id)
+            if row is not None:  # the tick says what is stored
+                with QSignalBlocker(row):
+                    row.setChecked(not on)
+            show_not_saved(self, error)
+            return
         self.changed.emit()
 
     def enter_pressed(self) -> None:
@@ -303,7 +315,7 @@ class TagsPopup(Popup):
         typed = tag_name(self.field.text())
         tags = self._repo.list_tags()
         if typed and find_tag(tags, typed) is None and len(self.rows) == 1:
-            self._put_on(self.rows[0].tag)
+            self._put_on(lambda: self.rows[0].tag)
         else:
             self._create_typed()
 
@@ -315,10 +327,20 @@ class TagsPopup(Popup):
         if not typed:
             return
         tags = self._repo.list_tags()
-        self._put_on(find_tag(tags, typed) or self._repo.create_tag(typed, next_colour(tags)))
+        self._put_on(
+            lambda: find_tag(tags, typed) or self._repo.create_tag(typed, next_colour(tags))
+        )
 
-    def _put_on(self, tag: Tag) -> None:
-        self._repo.set_notebook_tag(self._notebook_id, tag.id, True)
+    def _put_on(self, get_tag: Callable[[], Tag]) -> None:
+        """Put the tag on the notebook. If that cannot be stored no new tag is left behind,
+        and what was typed stays."""
+        try:
+            with self._repo.transaction():
+                self._repo.set_notebook_tag(self._notebook_id, get_tag().id, True)
+        except SAVE_ERRORS as error:
+            self._focus_tag = None
+            show_not_saved(self, error)
+            return
         self.changed.emit()
         self.field.blockSignals(True)
         self.field.clear()
@@ -356,7 +378,11 @@ class TagsPopup(Popup):
             row.setFocus(Qt.FocusReason.PopupFocusReason)
 
     def recolour(self, tag_id: int, colour: str) -> None:
-        self._repo.recolour_tag(tag_id, colour)
+        try:
+            self._repo.recolour_tag(tag_id, colour)
+        except SAVE_ERRORS as error:
+            show_not_saved(self, error)
+            return
         self.changed.emit()
         self._refocus(tag_id)
 
@@ -388,7 +414,11 @@ class TagsPopup(Popup):
         popup = ConfirmPopup("Delete tag?", delete_tag_message(row.tag.name, count), "Delete tag")
 
         def apply() -> None:
-            self._repo.delete_tag(tag_id)
+            try:
+                self._repo.delete_tag(tag_id)
+            except SAVE_ERRORS as error:
+                show_not_saved(self, error)
+                return
             self.changed.emit()
             self._refocus(after)
 

@@ -54,7 +54,7 @@ from notes_helper.ui.library.import_worker import (
 )
 from notes_helper.ui.main_window import MainWindow
 
-WAIT_MS = 30_000
+WAIT_MS = 120_000  # a scan takes up to 40 s to read on a slow test Mac
 
 
 @dataclass

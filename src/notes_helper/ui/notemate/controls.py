@@ -1,7 +1,8 @@
 """The notemate's controls on the Settings screen (tasks 8.20, 8.21, 8.22,
 ``docs/design/Settings — Notemate.svg``): a preview that plays a picture; the strip of
 Idle pictures, main first, then its variants (one Tab stop: the arrow keys pick a
-picture, Delete removes it), and one like it for each reaction (task 8.22); and the
+picture, Delete removes it), and one like it for each reaction (task 8.22), which wraps in
+a narrow window, with its hint and buttons under it (``NotemateSet``, task 9.3); and the
 Placement picker, a small screen with a button in
 each corner (no centre: there it would cover the text). The arrow keys move between the
 corners and pick one.
@@ -14,11 +15,22 @@ from pathlib import Path
 from typing import Final
 
 from PySide6.QtCore import QEvent, QObject, QRectF, QSize, Qt, Signal
-from PySide6.QtGui import QColor, QFocusEvent, QKeyEvent, QMouseEvent, QPainter, QPaintEvent, QPen
+from PySide6.QtGui import (
+    QColor,
+    QFocusEvent,
+    QKeyEvent,
+    QMouseEvent,
+    QPainter,
+    QPaintEvent,
+    QPen,
+    QResizeEvent,
+)
 from PySide6.QtWidgets import (
+    QBoxLayout,
     QGridLayout,
     QHBoxLayout,
     QLabel,
+    QPushButton,
     QToolButton,
     QVBoxLayout,
     QWidget,
@@ -31,6 +43,8 @@ from notes_helper.ui.notemate.view import may_play
 from notes_helper.ui.theme import current_tokens
 
 PREVIEW_SIZE: Final = QSize(76, 76)
+TILE_SPACING: Final = 16
+SET_SPACING: Final = 18  # between a strip, its hint and its buttons
 CUSTOM_TEXT: Final = "Custom"
 _GRID: Final = {
     Corner.TOP_LEFT: (0, 0),
@@ -272,9 +286,12 @@ class NotemateStrip(QWidget):
         self.setObjectName("notemateStrip")
         self.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
         self.setAccessibleName(name)
-        self._row = QHBoxLayout(self)
-        self._row.setContentsMargins(0, 0, 0, 0)
-        self._row.setSpacing(16)
+        self._grid = QGridLayout(self)
+        self._grid.setContentsMargins(0, 0, 0, 0)
+        self._grid.setSpacing(TILE_SPACING)
+        self._grid.setAlignment(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignTop)
+        self._columns = SHOWN_TILES
+        self.setMinimumWidth(PREVIEW_SIZE.width())  # it wraps: never what widens the page
         self.tiles: list[_Tile] = []
         self._current = -1
         self._total = 0  # the set's size, shown or not
@@ -304,25 +321,48 @@ class NotemateStrip(QWidget):
             tile.close_file()
             tile.hide()
             tile.deleteLater()
-        for tile in self.tiles:
-            self._row.removeWidget(tile)
         for index, tile in enumerate(tiles):
-            self._row.addWidget(tile)
             tile.label.setText(picture_name(index))
             tile.label.setProperty("main", index == 0)
             tile.label.style().unpolish(tile.label)
             tile.label.style().polish(tile.label)
             tile.show()
-        self._row.removeWidget(self.more)
         if self._total > len(tiles):
             self.more.set_count(self._total - len(tiles))
-            self._row.addWidget(self.more)
             self.more.show()
         else:
             self.more.hide()
+        for tile in self.tiles:
+            self._grid.removeWidget(tile)
         self.tiles = tiles
+        self._place()
         self.set_current(min(max(self._current, 0), len(tiles) - 1), emit=False)
         return [tile.ok for tile in tiles]
+
+    def _shown(self) -> list[QWidget]:
+        more = [self.more] if self.hidden_count else []
+        return [*self.tiles, *more]
+
+    def _place(self) -> None:
+        self._grid.removeWidget(self.more)
+        for index, tile in enumerate(self._shown()):
+            self._grid.addWidget(tile, index // self._columns, index % self._columns)
+
+    def line_width(self) -> int:
+        """How wide the strip is with every tile on one line."""
+        wide = [max(tile.sizeHint().width(), PREVIEW_SIZE.width()) for tile in self._shown()]
+        return sum(wide) + TILE_SPACING * max(len(wide) - 1, 0)
+
+    def wrap_to(self, room: int) -> None:
+        """Put as many tiles on a line as ``room`` px holds."""
+        wide = max((tile.sizeHint().width() for tile in self._shown()), default=1)
+        each = max(wide, PREVIEW_SIZE.width()) + TILE_SPACING
+        columns = max((room + TILE_SPACING) // each, 1)
+        if room >= self.line_width():
+            columns = SHOWN_TILES
+        if columns != self._columns:
+            self._columns = columns
+            self._place()
 
     def close_files(self) -> None:
         """Every preview lets go of its file."""
@@ -384,3 +424,51 @@ class NotemateStrip(QWidget):
 
     def mouseReleaseEvent(self, event: QMouseEvent) -> None:
         event.accept()  # not the setting row's: it would give its Add… button the focus
+
+
+class NotemateSet(QWidget):
+    """What is under a state's row: its strip, a hint and the buttons for the picked
+    picture. Side by side when they fit, else the hint and the buttons go under the strip,
+    and the strip wraps (task 9.3): on one line they made all of Settings too wide."""
+
+    def __init__(self, strip: NotemateStrip, hint: str, buttons: Sequence[QPushButton]) -> None:
+        super().__init__()
+        self.setObjectName("notemateSet")
+        self.strip = strip
+        self.hint = QLabel(hint)
+        self.hint.setObjectName("notemateHint")
+        self.hint.setWordWrap(True)
+        self._buttons = list(buttons)
+        self._side = QWidget()
+        self._side.setObjectName("notemateSide")
+        side = QHBoxLayout(self._side)
+        side.setContentsMargins(0, 0, 0, 0)
+        side.setSpacing(SET_SPACING)
+        side.addWidget(self.hint, 1, Qt.AlignmentFlag.AlignVCenter)
+        for button in buttons:
+            side.addWidget(button, 0, Qt.AlignmentFlag.AlignVCenter)
+        self._box = QBoxLayout(QBoxLayout.Direction.LeftToRight, self)
+        self._box.setContentsMargins(0, 0, 0, 0)
+        self._box.setSpacing(SET_SPACING)
+        self._box.addWidget(strip)
+        self._box.addWidget(self._side, 1)
+
+    @property
+    def stacked(self) -> bool:
+        """The hint and the buttons are under the strip."""
+        return self._box.direction() is QBoxLayout.Direction.TopToBottom
+
+    def fit(self) -> None:
+        """Lay it out for its width; also after the strip's pictures changed."""
+        room = self.contentsRect().width()
+        metrics = self.hint.fontMetrics()
+        side = max(metrics.horizontalAdvance(line) for line in self.hint.text().split("\n"))
+        side += sum(button.sizeHint().width() + SET_SPACING for button in self._buttons)
+        beside = self.strip.line_width() + SET_SPACING + side <= room
+        way = QBoxLayout.Direction
+        self._box.setDirection(way.LeftToRight if beside else way.TopToBottom)
+        self.strip.wrap_to(room)
+
+    def resizeEvent(self, event: QResizeEvent) -> None:
+        super().resizeEvent(event)
+        self.fit()

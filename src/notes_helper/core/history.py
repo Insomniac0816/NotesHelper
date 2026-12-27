@@ -193,8 +193,8 @@ class SetEquation(Command):
 
 @dataclass(frozen=True)
 class SetGraph(Command):
-    """A graph changed in the graph sketcher (task 8.10): one undo step, however many
-    changes were made in the sketcher."""
+    """A graph changed in the graph sketcher (task 8.10), or a chart in its pop-up (task
+    9.21): one undo step, however many changes were made there."""
 
     node_id: int
     graph: str

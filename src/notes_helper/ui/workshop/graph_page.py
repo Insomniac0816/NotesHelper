@@ -19,7 +19,7 @@ from notes_helper.core.graph import Graph
 from notes_helper.core.graph_edit import Sketch
 from notes_helper.core.graph_tikz import to_tikz
 from notes_helper.core.model import GraphPlane, SavedGraph
-from notes_helper.db.repository import Repository
+from notes_helper.db.repository import SAVE_ERRORS, Repository
 from notes_helper.ui import shortcuts
 from notes_helper.ui.graph.saved import (
     UNNAMED,
@@ -31,7 +31,7 @@ from notes_helper.ui.graph.sketcher import FIX_FIRST, GraphSketcher
 from notes_helper.ui.library.notebook_card import ElidedLabel
 from notes_helper.ui.library.notebooks_screen import PressButton
 from notes_helper.ui.more_menu import MenuAction, MoreMenu
-from notes_helper.ui.overlay import popup_open, show_popup
+from notes_helper.ui.overlay import popup_open, show_not_saved, show_popup
 from notes_helper.ui.reader.note_nav import NavButton
 from notes_helper.ui.themed import set_icon
 
@@ -39,6 +39,8 @@ KEEP_MS: Final = 400  # after the last change, the plane is written down
 NEW, RENAME, SAVE_AS, COPY = "new", "rename", "save_as", "copy"
 EDITED_TEXT: Final = "Edited since it was saved"
 COPIED_TEXT: Final = "LaTeX copied"
+SAVED_TEXT: Final = "Saved graphs"
+NAME_ROOM: Final = 100  # px the graph's name keeps before "Saved graphs" is an icon
 NOTHING_TIP: Final = "Draw something first"
 SAVED_TIP: Final = "Nothing to save"
 
@@ -88,7 +90,8 @@ class GraphPage(QWidget):
         names.addWidget(self.status_label)
         names.addStretch()
         self.save_button = NavButton("Save")
-        self.saved_button = NavButton("Saved graphs")
+        self.saved_button = NavButton(SAVED_TEXT)
+        self.saved_button.setAccessibleName(SAVED_TEXT)
         self.saved_button.setIconSize(QSize(20, 20))
         set_icon(self.saved_button, "folder", "text")
         for button in (self.save_button, self.saved_button):
@@ -114,6 +117,19 @@ class GraphPage(QWidget):
         row.addWidget(self.saved_button)
         row.addWidget(self.more_button)
         return bar
+
+    def fit_bar(self, room: int) -> None:
+        """Fit the bar in ``room`` px: "Saved graphs" is its folder alone when there is no
+        room for the words, so the tool names and the graph's own name stay readable (task
+        9.3)."""
+        self.saved_button.setText(SAVED_TEXT)
+        layout = self.bar.layout()
+        used = NAME_ROOM + (3 * layout.spacing() if layout is not None else 0)
+        for button in (self.save_button, self.saved_button, self.more_button):
+            used += button.sizeHint().expandedTo(button.minimumSize()).width()
+        whole = used <= room
+        self.saved_button.setText(SAVED_TEXT if whole else "")
+        self.saved_button.setToolTip("" if whole else SAVED_TEXT)
 
     # State
 
@@ -208,7 +224,12 @@ class GraphPage(QWidget):
         if self._saved is None:
             self.save_as()
             return
-        self._saved = self._repo.update_saved_graph(self._saved.id, self.sketcher.graph.to_json())
+        graph = self.sketcher.graph.to_json()
+        try:
+            self._saved = self._repo.update_saved_graph(self._saved.id, graph)
+        except SAVE_ERRORS as error:
+            show_not_saved(self, error)
+            return
         self.keep()
         self._show_state()
         self._refocus()
@@ -223,7 +244,11 @@ class GraphPage(QWidget):
         popup = SaveGraphPopup(name)
 
         def take() -> None:
-            saved = self._repo.add_saved_graph(popup.graph_name, graph.to_json())
+            try:
+                saved = self._repo.add_saved_graph(popup.graph_name, graph.to_json())
+            except SAVE_ERRORS as error:
+                show_not_saved(self, error)
+                return
             self._saved = saved
             self.sketcher.saved_as(saved.id)
             self.keep()
@@ -240,7 +265,11 @@ class GraphPage(QWidget):
         popup = SaveGraphPopup(saved.name, "Rename graph", "Rename")
 
         def take() -> None:
-            self._saved = self._repo.rename_saved_graph(saved.id, popup.graph_name)
+            try:
+                self._saved = self._repo.rename_saved_graph(saved.id, popup.graph_name)
+            except SAVE_ERRORS as error:
+                show_not_saved(self, error)
+                return
             self._show_state()
 
         popup.accepted.connect(take)

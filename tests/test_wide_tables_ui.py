@@ -23,6 +23,7 @@ from notes_helper.ui.editor.note_editor import NoteEditor
 from notes_helper.ui.reader.note_view import NoteView
 from notes_helper.ui.reader.pdf_place import PdfMode
 from notes_helper.ui.reader.table_row import TableRow
+from screen_fit import needs_window
 from test_original_pdf import _kept_pdf
 from test_reader_screen import Setup, _lecture, _open
 from test_tables_ui import _cell, _press, _table, _table_row, _type
@@ -229,6 +230,7 @@ def test_shift_wheel_scrolls_the_table_and_typing_brings_the_cell_back(setup: Se
 
 def test_a_plain_wheel_over_a_wide_table_scrolls_the_page(setup: Setup) -> None:
     table_id = _show(setup, _big(40, 8), width=1000)
+    needs_window(setup.reader, 1000, 800)
     row = _table_row(setup, table_id)
     bar = setup.reader.note_view.verticalScrollBar()
     before = bar.value()

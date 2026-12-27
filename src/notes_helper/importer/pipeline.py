@@ -40,7 +40,7 @@ import pypdfium2.raw as raw
 from notes_helper.core.model import Note
 from notes_helper.core.source_file import PPTX, can_import, is_pdf, suffix, why_not
 from notes_helper.core.versions import IMPORTED_NAME
-from notes_helper.db.files import NOTES_DIR
+from notes_helper.db.files import FILES_LOCK, NOTES_DIR
 from notes_helper.db.files import STAGING_DIR as STAGING_DIR  # re-exported
 from notes_helper.db.repository import Repository
 from notes_helper.importer.build import DraftNode
@@ -187,8 +187,9 @@ def read_file(
         raise PdfImportError(MISSING_MESSAGE)
     check()
     staging_root = library_dir / STAGING_DIR
-    staging_root.mkdir(parents=True, exist_ok=True)
-    staging = Path(tempfile.mkdtemp(prefix="import-", dir=staging_root))
+    with FILES_LOCK:  # the clean-up at the start may be removing the empty folder
+        staging_root.mkdir(parents=True, exist_ok=True)
+        staging = Path(tempfile.mkdtemp(prefix="import-", dir=staging_root))
     image_dir = staging / IMAGES_DIR_NAME
     review: Review | OutlineReview
     try:

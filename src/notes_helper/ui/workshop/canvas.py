@@ -304,6 +304,9 @@ class BoardCanvas(QWidget):
         self._read_rows = read_rows
         self.rows: dict[int, PlacedRow] = {}  # what the placed cards show, by ``source``
         self.arts = CardArts(self.font(), image_path, math_font_file())
+        # Copies a picture into the board's own folder, and gives its path there; None if it
+        # could not (the board page says so).
+        self.keep_picture: Callable[[str], str | None] = lambda stored: stored
         self.history = BoardHistory(Board())
         self._version: Board | None = None  # a version on show, read-only
         self.focused: int | None = None
@@ -862,6 +865,11 @@ class BoardCanvas(QWidget):
         """A card whose row was deleted becomes the board's own, with its last text."""
         source = self.board[card_id].source
         row = None if source is None else self.rows.get(source)
+        if row is not None and row.image_path is not None:
+            kept = self.keep_picture(row.image_path)  # its note may be deleted later
+            if kept is None:
+                return
+            row = replace(row, image_path=kept)
         if row is not None and self._edit(KEEP_OWN, self.board.kept_own(card_id, row)):
             self.focus_card(card_id)
 

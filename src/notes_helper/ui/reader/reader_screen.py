@@ -104,6 +104,10 @@ else uses it) steps out one level. Search stays in the branch and the bar says h
 matches are outside. The hoist is view state, kept per note with the scroll position;
 deleting the hoisted node leaves the reader on its parent.
 
+The sidebar (task 9.3) closes by itself while Split, Version history or the editing guide
+does not fit beside it, and opens again when there is room. Once the student opens or closes
+it, it stays as they put it until a notebook is next opened from the Notebooks screen.
+
 The outline (task 6.3, ``docs/design/Reader — Sidebar outline.svg``): the open note's
 chapters and headings fold out in the sidebar under its title (``SidebarOutline``), in
 every view mode. Outline in a note's ⋮ menu (or a right-click on the note) turns it on or
@@ -186,6 +190,8 @@ from notes_helper.core.blank_note import (
     starting_tree,
 )
 from notes_helper.core.callout import Callout
+from notes_helper.core.chart import Chart, from_table
+from notes_helper.core.drawing import is_chart
 from notes_helper.core.editing import EditSummary
 from notes_helper.core.graph import Graph
 from notes_helper.core.guide import GUIDE_LINKS
@@ -216,6 +222,7 @@ from notes_helper.core.study import BlankKey, StudySession
 from notes_helper.core.study import count_text as study_count_text
 from notes_helper.core.study import short_count_text as short_study_count_text
 from notes_helper.core.symbols import read_recent, with_recent
+from notes_helper.core.table import Table
 from notes_helper.core.tree import Tree, TreeError
 from notes_helper.db.export import ExportResult, write_markdown
 from notes_helper.db.files import delete_note, duplicate_notebook
@@ -223,13 +230,15 @@ from notes_helper.db.repository import SAVE_ERRORS, Repository
 from notes_helper.importer.crop import crop_png
 from notes_helper.importer.pipeline import library_path
 from notes_helper.ui import motion, shortcuts
+from notes_helper.ui.chart.drawing import drawing_png
+from notes_helper.ui.chart.popup import ChartPopup
 from notes_helper.ui.editor.inline_editor import InlineEditor
 from notes_helper.ui.editor.move_picker import MovePickerPopup
 from notes_helper.ui.editor.note_editor import KeptEdit, NoteEditor
 from notes_helper.ui.editor.page_link import PageLinkPopup
 from notes_helper.ui.editor.symbol_picker import SymbolPickerPopup
 from notes_helper.ui.editor.toolbar import FORMAT_SHORTCUTS, EditToolbar
-from notes_helper.ui.graph.painter import GraphLook, graph_png
+from notes_helper.ui.graph.painter import GraphLook
 from notes_helper.ui.graph.popup import GraphPopup
 from notes_helper.ui.graph.saved import SaveGraphPopup, suggested_name
 from notes_helper.ui.help.editing_guide import EditingGuidePanel
@@ -237,7 +246,13 @@ from notes_helper.ui.help.practice_banner import PracticeBanner
 from notes_helper.ui.help.tips import EDIT_TIP, LeftOutBanner, NoticeBar, offer_tip
 from notes_helper.ui.icon_motion import animate_icons
 from notes_helper.ui.note_font import resolve_family
-from notes_helper.ui.overlay import ConfirmPopup, MessagePopup, popup_open, show_popup
+from notes_helper.ui.overlay import (
+    ConfirmPopup,
+    MessagePopup,
+    popup_open,
+    show_not_saved,
+    show_popup,
+)
 from notes_helper.ui.page_view import PageImages
 from notes_helper.ui.reader.breadcrumb import HoistBar
 from notes_helper.ui.reader.drop_zone import PdfDropZone
@@ -271,7 +286,7 @@ from notes_helper.ui.reader.pdf_pane import (
 )
 from notes_helper.ui.reader.pdf_place import PdfMode, PdfPlace, clamp_share, next_mode
 from notes_helper.ui.reader.selection_count import SelectionCount
-from notes_helper.ui.reader.sidebar import ChapterSidebar, SidebarNote
+from notes_helper.ui.reader.sidebar import SIDEBAR_WIDTH, ChapterSidebar, SidebarNote
 from notes_helper.ui.reader.sidebar_outline import SidebarOutline
 from notes_helper.ui.reader.state import ReaderState
 from notes_helper.ui.reader.view_sync import (
@@ -311,11 +326,19 @@ NOT_SAVED_TEXT: Final = "This note could not be saved ({error}). "
 DRAFT_KEPT_TEXT: Final = "A draft of your changes is kept."
 NO_DRAFT_TEXT: Final = "Your changes are only in this window: closing it loses them."
 TRY_AGAIN_TEXT: Final = " Press \u2713 to try again."
+NO_DRAFT_NOW_TEXT: Final = (  # the timed draft (task 9.1)
+    "A draft of your changes could not be kept ({error}). Press \u2713 to save the note."
+)
+NOT_RESTORED_TEXT: Final = (
+    "This version could not be restored ({error}). The note is as it was. Try again."
+)
 PICK_A_CARD_TEXT: Final = "Click the row with the question first, then make it a flashcard."
 CARD_NOT_SAVED_TEXT: Final = "The flashcard could not be saved ({error})."
 DRILL_NOTE_TEXT: Final = "Drill this note"  # in the menu of the header (task 8.8)
 DRILL_NOTEBOOK_TEXT: Final = "Drill this notebook"
 BACK_TO_REVIEW_TEXT: Final = "Back to review"
+FROM_BOX_TEXT: Final = "Opened from the Card box."
+BACK_TO_BOX_TEXT: Final = "Back to the Card box"
 RENAME_NOTEBOOK_TIP: Final = "Double-click to rename the notebook"
 RENAME_BLOCKED_TIP: Final = "Press \u2713 first to rename the notebook"
 READING_TIP: Final = "Reading time for this note"
@@ -677,6 +700,7 @@ class ReaderScreen(QWidget):
     # that note (or None); and go back to the review that waits.
     drill_requested = Signal(int, object, object)
     review_requested = Signal()
+    box_requested = Signal()  # back to the Card box (task 9.12)
     study_round_finished = Signal()  # the last covered blank was answered (8.22)
 
     def __init__(
@@ -713,6 +737,7 @@ class ReaderScreen(QWidget):
         self._reopen = False  # leaving saved an edit the page still shows (task 8.29)
         self._new_ids: dict[int, int] = {}  # the last save's: new nodes' real ids
         self.save_problem = ""  # why the note being edited could not be saved, if so
+        self._draft_failing = False  # the timed draft cannot be stored, which the banner said
         self._round_open = False  # study mode: a blank is still covered (task 8.22)
         self._pdf_pages = PdfPages(self)  # the open note's PDF, drawn on a worker (5.8)
         self._pdf_mode = self._state.pdf_mode()
@@ -862,6 +887,9 @@ class ReaderScreen(QWidget):
         )
         self.sidebar.set_open(self._state.sidebar_open())
         self.sidebar.open_changed.connect(self._state.set_sidebar_open)
+        self.sidebar.open_changed.connect(self._on_sidebar_by_hand)
+        self._sidebar_by_hand = False  # the student opened or closed it: leave it (task 9.3)
+        self._sidebar_made_room = False  # closed by the app, to open again
         self.sidebar.note_requested.connect(self._on_sidebar_note)
         self.sidebar.note_moved.connect(self.move_note)
         self.sidebar.rename_requested.connect(self.rename_from_sidebar)
@@ -894,6 +922,9 @@ class ReaderScreen(QWidget):
         self.note_view.graph_requested.connect(self._later(self.edit_graph))
         self.note_view.new_graph_requested.connect(self._later(self.new_graph))
         self.note_view.graph_save_requested.connect(self._later(self.save_graph_copy))
+        self.note_view.chart_requested.connect(self._later(self.edit_chart))
+        self.note_view.new_chart_requested.connect(self._later(self.new_chart))
+        self.note_view.table_chart_requested.connect(self._later(self.chart_from_table))
         self.note_view.can_link_pages = self.can_link_pages
         self.note_view.link_requested.connect(self._later(self.link_page))
         self.note_view.unlink_requested.connect(self._later(self.unlink_page))
@@ -936,7 +967,11 @@ class ReaderScreen(QWidget):
         self.review_button = self.review_notice.add_button(BACK_TO_REVIEW_TEXT)
         self.review_button.clicked.connect(self.review_requested)
         self.review_notice.dismissed.connect(self.focus_note)
-        for notice in (self.review_notice, self.card_notice):
+        self.box_notice = NoticeBar("boxNotice", "Dismiss the message")  # task 9.12
+        self.box_button = self.box_notice.add_button(BACK_TO_BOX_TEXT)
+        self.box_button.clicked.connect(self.box_requested)
+        self.box_notice.dismissed.connect(self.focus_note)
+        for notice in (self.review_notice, self.box_notice, self.card_notice):
             notice_row = QHBoxLayout()
             notice_row.setContentsMargins(PAGE_BAR_MARGIN, 0, 18, 0)
             notice_row.addWidget(notice)
@@ -1216,6 +1251,7 @@ class ReaderScreen(QWidget):
         bar.insert_chosen.connect(self.insert_node)
         # After the menu has closed and given the focus back to the row.
         bar.graph_clicked.connect(lambda: QTimer.singleShot(0, self.new_graph))
+        bar.chart_clicked.connect(lambda: QTimer.singleShot(0, self.new_chart))
         self.note_view.current_changed.connect(self._show_selection)
         self.note_view.selection_changed.connect(self._show_selection)
         bar.hide()
@@ -1352,6 +1388,35 @@ class ReaderScreen(QWidget):
             self.sidebar.set_open(False)
         else:
             self.sidebar.set_open(self._state.sidebar_open())
+        self._sidebar_by_hand = self._sidebar_made_room = False
+        self._fit_sidebar()
+
+    @Slot(bool)
+    def _on_sidebar_by_hand(self, _open: bool) -> None:
+        self._sidebar_by_hand, self._sidebar_made_room = True, False
+
+    def _fit_sidebar(self) -> None:
+        """Close the sidebar when what is open beside it does not fit, and open it again
+        when there is room (task 9.3). Not once the student has opened or closed it, until
+        a notebook is next opened; and never remembered as their choice."""
+        layout = self.layout()
+        if self._sidebar_by_hand or layout is None or not self.isVisible():
+            return
+        page = self.note_panel.layout()
+        if page is not None:
+            page.activate()  # measured with a panel just shown or hidden
+        margins = layout.contentsMargins()
+        room = self.width() - margins.left() - margins.right() - SIDEBAR_WIDTH - PANE_GAP
+        fits = self.splitter.minimumSizeHint().width() <= room
+        if self.sidebar.is_open and not fits:
+            focus = QApplication.focusWidget()
+            if focus is not None and self.sidebar.list_scroll.isAncestorOf(focus):
+                self.focus_note()  # its title or its outline is about to go
+            self._sidebar_made_room = True
+            self.sidebar.set_open(False)
+        elif fits and self._sidebar_made_room:
+            self._sidebar_made_room = False
+            self.sidebar.set_open(True)
 
     # What is open
 
@@ -1520,6 +1585,7 @@ class ReaderScreen(QWidget):
         if not again:
             self.left_out_banner.hide()  # it was about the note before
             self.card_notice.hide()
+            self.save_banner.hide()
         self._viewing = None
         self._shown_id = note.id
         self._note = note
@@ -1571,7 +1637,7 @@ class ReaderScreen(QWidget):
         edit included, for ``resume``. The draft is written now, in case of a crash."""
         if self._editor is not None:
             self.sidebar.commit_rename()
-            self._editor.autosave_now()
+            self._editor.keep_draft()
         self.save_view_state()
 
     def resume(self, notebook_id: int, note_id: int | None) -> bool:
@@ -1807,8 +1873,13 @@ class ReaderScreen(QWidget):
         if not event.spontaneous() and self._note is not None:
             self._pdf_pages.open(self.pdf_path())  # let go of while hidden
             self._apply_pdf_mode()
+        self._fit_sidebar()
         if self._pending_scroll:
             QTimer.singleShot(0, self._apply_scroll)
+
+    def resizeEvent(self, event: QResizeEvent) -> None:
+        super().resizeEvent(event)
+        self._fit_sidebar()
 
     # Collapse
 
@@ -1938,7 +2009,7 @@ class ReaderScreen(QWidget):
             )
             forest = self._repo.load_tree(note.id)
             return write_markdown(
-                forest, self._library_dir, target, lambda graph: graph_png(graph, paper)
+                forest, self._library_dir, target, lambda graph: drawing_png(graph, paper)
             )
 
         def export_pdf(target: Path) -> Callable[[], ExportResult]:
@@ -1999,7 +2070,11 @@ class ReaderScreen(QWidget):
         if self._note is not None and self._note.id == note.id:
             self._remove_note(note)
             return
-        self._forget(note)
+        try:
+            self._forget(note)
+        except SAVE_ERRORS as error:
+            show_not_saved(self, error)
+            return
         self._show_sidebar()
         self.note_deleted.emit(note.id)
 
@@ -2014,7 +2089,12 @@ class ReaderScreen(QWidget):
         following = rest[min(index, len(rest) - 1)] if rest else None
         self._end_edit_mode()  # the draft goes with the note
         self._close_pages()
-        self._forget(note)
+        try:
+            self._forget(note)
+        except SAVE_ERRORS as error:  # a picture a board still shows could not be copied
+            self.show_notebook(self._notebook_id, note.id)
+            show_not_saved(self, error).closed.connect(self.focus_note)
+            return
         self.show_notebook(self._notebook_id, following)
         self.note_deleted.emit(note.id)
 
@@ -2099,6 +2179,7 @@ class ReaderScreen(QWidget):
         open_ = self._prefs.get(store.EDITING_GUIDE_OPEN)
         shown = open_ and (self._editor is not None or self._guide_while_reading)
         self.editing_guide.setVisible(shown)
+        self._fit_sidebar()
 
     def enter_edit_mode(self, *, draft: tuple[Tree, str] | None = None) -> bool:
         """Edit the open note. With ``draft`` (autosaved earlier), carry on with it and
@@ -2129,7 +2210,10 @@ class ReaderScreen(QWidget):
         editor.edited.connect(self._on_edited)
         editor.save_requested.connect(self.save_edits)
         editor.undone.connect(self._on_undone)
+        editor.draft_failed.connect(self._on_draft_failed)
+        editor.draft_stored.connect(self._on_draft_stored)
         self._editor = editor
+        self.save_banner.hide()  # a restore that failed, while reading
         self._forest = editor.forest
         self._apply_view_settings()
         handles = self._prefs.get(store.DRAG_HANDLES)
@@ -2530,7 +2614,15 @@ class ReaderScreen(QWidget):
         if notebook_id is None or not name or name == self._notebook_name:
             self.name_edit.set_title(self._notebook_name)
             return False
-        self._repo.update_notebook(notebook_id, name=name)
+        try:
+            self._repo.update_notebook(notebook_id, name=name)
+        except SAVE_ERRORS as error:
+            self.name_edit.set_title(self._notebook_name)
+            message = show_not_saved(self, error)
+            message.closed.connect(
+                lambda: self.title_label.setFocus(Qt.FocusReason.OtherFocusReason)
+            )
+            return False
         self._notebook_name = name
         self.name_edit.set_title(name)
         self._set_title(name)
@@ -2668,8 +2760,10 @@ class ReaderScreen(QWidget):
         try:
             editor.autosave_now()
         except SAVE_ERRORS:
+            self._draft_failing = True
             self.save_problem = NOT_SAVED_TEXT.format(error=error) + NO_DRAFT_TEXT
         else:
+            self._draft_failing = False
             self.save_problem = NOT_SAVED_TEXT.format(error=error) + DRAFT_KEPT_TEXT
         self._hide_saved()  # the save before this one
         self.save_banner.show_text(self.save_problem + TRY_AGAIN_TEXT)
@@ -2677,6 +2771,32 @@ class ReaderScreen(QWidget):
             self.set_pdf_mode(PdfMode.SPLIT)
         if self.isVisible() and not popup_open(self):
             self.focus_note()
+
+    @Slot(str)
+    def _on_draft_failed(self, error: str) -> None:
+        """Say once that no draft can be kept, not again at each try (task 9.1). A note that
+        could not be saved says so already: only its draft is out of date."""
+        if self._draft_failing:
+            return
+        self._draft_failing = True
+        if self.save_problem:
+            self.save_problem = self.save_problem.replace(DRAFT_KEPT_TEXT, NO_DRAFT_TEXT)
+            self.save_banner.show_text(self.save_problem + TRY_AGAIN_TEXT)
+        else:
+            self.save_banner.show_text(NO_DRAFT_NOW_TEXT.format(error=error))
+
+    @Slot()
+    def _on_draft_stored(self) -> None:
+        """A draft is kept again: the message that none could be is over."""
+        if not self._draft_failing:
+            return
+        self._draft_failing = False
+        if self.save_problem:
+            self.save_problem = self.save_problem.replace(NO_DRAFT_TEXT, DRAFT_KEPT_TEXT)
+            if self.save_banner.isVisibleTo(self):
+                self.save_banner.show_text(self.save_problem + TRY_AGAIN_TEXT)
+        else:
+            self.save_banner.hide()
 
     def says_saved(self) -> bool:
         """The Edit button says "Saved" now."""
@@ -2714,6 +2834,7 @@ class ReaderScreen(QWidget):
         self.save_banner.hide()
         self.card_notice.hide()
         self.save_problem = ""
+        self._draft_failing = False
         self._show_edit_ui(False)
 
     def _keep_history(self, note_id: int, editor: NoteEditor) -> None:
@@ -3051,6 +3172,13 @@ class ReaderScreen(QWidget):
             self.review_notice.show_text(f"Review paused, {cards_text(left)} left.")
         else:
             self.review_notice.show_text("Review finished.")
+
+    def show_from_box(self, on: bool) -> None:
+        """The strip above a note opened from the Card box (task 9.12), with the way back."""
+        if on:
+            self.box_notice.show_text(FROM_BOX_TEXT)
+        else:
+            self.box_notice.hide()
 
     def toggle_pill(self) -> bool:
         """Turn the selected lines into pills, or back into plain text if the first of
@@ -3468,6 +3596,7 @@ class ReaderScreen(QWidget):
         if not open_:
             self.view_current()
         self.history_panel.setVisible(open_)
+        self._fit_sidebar()
         self.history_action.setChecked(open_)
         if open_:
             self._show_versions()
@@ -3519,13 +3648,19 @@ class ReaderScreen(QWidget):
 
     @Slot(int)
     def restore_version(self, version_id: int) -> bool:
-        """Copy a version back as the note, recorded as a new version. Not in edit mode."""
+        """Copy a version back as the note, recorded as a new version. Not in edit mode. If
+        that fails the note stays as it is, undo included, and the banner says so."""
         note = self._note
         version = self._repo.get_version(version_id)
         if note is None or version is None or version.note_id != note.id or self._editor:
             return False
+        try:
+            self._repo.restore_version(version_id)
+        except SAVE_ERRORS as error:
+            self.save_banner.show_text(NOT_RESTORED_TEXT.format(error=error))
+            return False
+        self.save_banner.hide()  # a restore that failed before
         self._kept.drop(note.id)  # undo across Save ends here (task 6.10)
-        self._repo.restore_version(version_id)
         self.reload_note()  # the note, its title in the sidebar and the history again
         return True
 
@@ -3634,6 +3769,7 @@ class ReaderScreen(QWidget):
         self.pdf_pane.set_link_visible(mode is PdfMode.SPLIT)
         self.pdf_pane.setVisible(show_pdf)
         self.note_panel.setVisible(show_note)
+        self._fit_sidebar()
         if mode is PdfMode.SPLIT:
             self._apply_split_share(self._state.split_share())
         self._show_mode_buttons()
@@ -4048,7 +4184,11 @@ class ReaderScreen(QWidget):
         popup = SaveGraphPopup(node.content.strip() or suggested_name(Graph.from_json(source)))
 
         def take() -> None:
-            saved = self._repo.add_saved_graph(popup.graph_name, source)
+            try:
+                saved = self._repo.add_saved_graph(popup.graph_name, source)
+            except SAVE_ERRORS as error:
+                show_not_saved(self, error)
+                return
             self.edit_status.setText(f"“{saved.name}” is in Saved graphs now.")
 
         popup.accepted.connect(take)
@@ -4074,6 +4214,62 @@ class ReaderScreen(QWidget):
         if done and current is not None:
             self._reveal_on_settle = current.node_id  # the page is only being shown again
         return done
+
+    # Charts (task 9.21)
+
+    def new_chart(self, after_id: int | None = None) -> ChartPopup | None:
+        """Chart... (Insert or a row's menu): the chart pop-up, for a new chart after row
+        ``after_id``, else after the row in use."""
+        if self._editor is None or popup_open(self):
+            return None
+        return self._insert_from(
+            ChartPopup(), after_id if after_id is not None else self._crop_row()
+        )
+
+    def chart_from_table(self, node_id: int) -> ChartPopup | None:
+        """Make chart... (a table's row menu): a new chart after the table, starting from a
+        copy of its cells."""
+        editor = self._editor
+        if editor is None or popup_open(self) or node_id not in editor.tree:
+            return None
+        node = editor.tree[node_id]
+        if node.type is not NodeType.TABLE:
+            return None
+        chart, left_out = from_table(Table.from_json(node.content))
+        self._focus_menu_row(node_id)  # the pop-up gives the focus back to it
+        return self._insert_from(ChartPopup(chart, notice=left_out), node_id)
+
+    def _insert_from(self, popup: ChartPopup, row: int | None) -> ChartPopup:
+        """Show ``popup``; its chart goes after ``row``, as one undo step."""
+        editor = self._editor
+
+        def insert(chart: object) -> None:
+            if editor is not None and self._editor is editor and isinstance(chart, Chart):
+                at = row if row is not None and row in editor.tree else None
+                editor.insert_graph(at, chart.to_json())
+
+        popup.finished_chart.connect(insert)
+        show_popup(self, popup)
+        return popup
+
+    def edit_chart(self, node_id: int) -> ChartPopup | None:
+        """Edit chart... (Enter, a double-click or the menu): the pop-up on the chart of row
+        ``node_id``. Update changes the note in one undo step."""
+        editor = self._editor
+        if editor is None or popup_open(self) or node_id not in editor.tree:
+            return None
+        source = editor.tree[node_id].graph
+        if not is_chart(source):
+            return None
+        popup = ChartPopup(Chart.from_json(source or ""), new=False)
+
+        def update(chart: object) -> None:
+            if self._editor is editor and isinstance(chart, Chart):
+                editor.edit_graph(node_id, chart.to_json())
+
+        popup.finished_chart.connect(update)
+        show_popup(self, popup)
+        return popup
 
     # Links to a page of the PDF (task 8.16)
 

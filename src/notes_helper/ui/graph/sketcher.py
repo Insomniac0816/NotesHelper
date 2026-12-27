@@ -56,7 +56,7 @@ FIX_FIRST: Final = "Change or remove the line with the warning first"
 
 def stored(graph: Graph) -> Graph:
     """``graph`` as it is kept: without its empty lines."""
-    return replace(graph, lines=tuple(line for line in graph.lines if line.text.strip()))
+    return graph.arranged([i for i, line in enumerate(graph.lines) if line.text.strip()])
 
 
 def _shown(graph: Graph) -> Graph:
@@ -290,8 +290,19 @@ class GraphSketcher(QWidget):
         """The pop-up for a line's colour and style, under its key."""
         graph = self.session.graph
         button = self.lines.rows[index].key_button
-        points = read_graph(graph).lines[index].kind is LineKind.POINTS
-        menu = LineLookMenu(graph.lines[index], points=points, parent=self)
+        lines = read_graph(graph).lines
+        kind = lines[index].kind
+        curves = {
+            i: (graph.lines[i], said.latex())
+            for i, said in enumerate(lines)
+            if said.kind is LineKind.CURVE and i != index
+        }
+        menu = LineLookMenu(
+            graph.lines[index],
+            points=kind is LineKind.POINTS,
+            others=curves if kind is LineKind.CURVE else None,
+            parent=self,
+        )
 
         def look(**change: object) -> None:
             graph = self.session.graph
@@ -303,6 +314,7 @@ class GraphSketcher(QWidget):
 
         menu.colour_picked.connect(lambda colour: look(colour=colour))
         menu.style_picked.connect(pick_style)
+        menu.shade_picked.connect(lambda shade: look(shade=shade))
         menu.hide_toggled.connect(lambda: look(hidden=not self.session.graph.lines[index].hidden))
         menu.closed.connect(lambda: button.setFocus(Qt.FocusReason.PopupFocusReason))
         menu.popup_at(button.mapToGlobal(QPoint(-6, button.height() + 10)))

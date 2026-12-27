@@ -13,7 +13,8 @@ from notes_helper.core.history import DropBlock, EditSession, SetContent
 from notes_helper.core.model import NodeType, Note
 from notes_helper.core.tree import Tree
 from notes_helper.db import connect, migrate
-from notes_helper.db.files import duplicate_notebook, remove_leftovers
+from notes_helper.db.cleanup import Leftovers
+from notes_helper.db.files import duplicate_notebook
 from notes_helper.db.migrations import MIGRATIONS
 from notes_helper.db.repository import NotFoundError, Repository
 
@@ -285,7 +286,7 @@ def test_a_copied_notebook_has_its_boards(repo: Repository, note: Note, tmp_path
     assert placed.note_id == new_note.id and placed.node_id != source and not placed.deleted
     assert gone.deleted and gone.content == "Ribosomes"
     repo.delete_notebook(note.notebook_id)
-    remove_leftovers(repo, tmp_path)
+    Leftovers(repo, tmp_path).remove()
     assert repo.placed_rows([copied.cards[2].source or 0])  # the copy keeps its own text
 
 
@@ -294,12 +295,12 @@ def test_startup_forgets_only_what_no_board_shows(repo: Repository, note: Note) 
     (version,) = repo.list_versions(note.id)
     repo.delete_node(source)
     repo.restore_version(version.id)
-    assert repo.forget_unplaced_rows() == 0
+    assert not repo.unplaced_rows()
     assert _shown(repo, board_id) == ("Mitochondria", False)
     repo.save_board(board_id, Board("Emptied"))  # a version still shows it
-    assert repo.forget_unplaced_rows() == 0
+    assert not repo.unplaced_rows()
     repo.delete_note(board_id)
-    assert repo.forget_unplaced_rows() == 2
+    assert len(repo.unplaced_rows()) == 2
 
 
 def test_a_failed_save_changes_nothing(repo: Repository, note: Note) -> None:

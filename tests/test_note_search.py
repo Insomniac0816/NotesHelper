@@ -9,7 +9,14 @@ from dataclasses import replace
 import pytest
 
 from notes_helper.core.model import NodeType
-from notes_helper.core.note_search import FoundNotes, Marked, found_label, mark, searchable
+from notes_helper.core.note_search import (
+    FoundNotes,
+    Marked,
+    found_label,
+    mark,
+    searchable,
+    very_short,
+)
 from notes_helper.core.search import find_in_text
 from notes_helper.core.table import Table
 from notes_helper.core.tree import Tree
@@ -172,3 +179,54 @@ def test_what_is_long_enough_to_look_for() -> None:
 
 def test_labels() -> None:
     assert found_label(FoundNotes()) == "0 rows in 0 notes"
+
+
+# The heading above a very short row (task 9.3)
+
+
+@pytest.mark.parametrize(
+    ("text", "short"),
+    [
+        ("Cache", True),
+        ("Types of cache", True),
+        ("Cache is fast memory", False),
+        ("高速缓存", True),
+        ("高速缓存存储器位于处理器和主存之间", False),  # one "word", but a whole sentence
+        ("CPU 高速缓存", True),
+    ],
+)
+def test_very_short(text: str, short: bool) -> None:
+    assert very_short(text) is short
+
+
+def _under(repo: Repository, *headings: str, row: str) -> str:
+    """The heading a result shows for ``row``, under a chapter and then headings."""
+    note = repo.create_note(repo.create_notebook("Architecture").id, "Lecture 4")
+    parent = None
+    for level, text in enumerate(headings):
+        kind = NodeType.HEADING if level else NodeType.CHAPTER
+        parent = repo.add_node(note.id, kind, text, parent_id=parent).id
+    block = repo.add_node(note.id, NodeType.BLOCK, "Something else", parent_id=parent)
+    found = repo.add_node(note.id, NodeType.LINE, row, parent_id=block.id)
+    rows = {r.node_id: r for n in repo.search_notes("cache").notes for r in n.rows}
+    return rows[found.id].heading
+
+
+def test_a_very_short_row_shows_the_nearest_heading(repo: Repository) -> None:
+    assert _under(repo, "Memory", "Memory\nhierarchy", row="Cache") == "Memory hierarchy"
+
+
+def test_a_heading_that_says_the_same_is_passed_over(repo: Repository) -> None:
+    assert _under(repo, "Memory", "CACHE", "", row="Cache") == "Memory"
+
+
+def test_no_heading_for_a_fuller_row_or_with_none_above(repo: Repository) -> None:
+    assert _under(repo, "Memory", row="Cache is fast memory") == ""
+    assert _under(repo, row="Cache") == ""
+    assert _under(repo, "Cache", row="Cache") == ""
+
+
+def test_the_order_of_the_results_stays(repo: Repository) -> None:
+    _, _, ids = _note(repo, "A", "One", "Cache", "Cache is fast memory near the processor")
+    [note] = repo.search_notes("cache").notes
+    assert [r.node_id for r in note.rows] == ids  # the shorter first, as before

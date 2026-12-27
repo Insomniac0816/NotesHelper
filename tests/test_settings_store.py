@@ -12,7 +12,8 @@ from import_helpers import LECTURE_REMOVED, lecture_pdf
 from notes_helper.core.theme_styles import AccentName, StyleName
 from notes_helper.db import Repository, connect
 from notes_helper.db.backup import Schedule
-from notes_helper.db.files import NOTES_DIR, STAGING_DIR, delete_note, note_dir, remove_leftovers
+from notes_helper.db.cleanup import Leftovers
+from notes_helper.db.files import NOTES_DIR, STAGING_DIR, delete_note, note_dir
 from notes_helper.importer import pipeline
 from notes_helper.ui.settings import store
 from notes_helper.ui.settings.store import (
@@ -226,7 +227,7 @@ def test_leftover_note_folders_and_staging_are_removed_at_start(tmp_path: Path) 
     staging = tmp_path / STAGING_DIR / "import-1"
     staging.mkdir(parents=True)
 
-    found = remove_leftovers(repo, tmp_path)
+    found = Leftovers(repo, tmp_path).remove()
 
     assert set(found) == {orphan, tmp_path / STAGING_DIR}
     assert not orphan.exists() and not (tmp_path / STAGING_DIR).exists()
@@ -246,7 +247,7 @@ def test_a_folder_left_by_a_failed_delete_is_gone_after_the_next_start(
     delete_note(repo, note.id, tmp_path)
     assert folder.is_dir()
     monkeypatch.undo()
-    remove_leftovers(repo, tmp_path)  # the next start
+    Leftovers(repo, tmp_path).remove()  # the next start
     assert not folder.exists()
 
 

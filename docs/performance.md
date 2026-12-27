@@ -320,3 +320,54 @@ columns in a 301-node note, in a real `MainWindow`, each time with the page pain
 
 `tests/test_wide_tables_ui.py` fails if a key lays out more than the cell typed in, or if a key,
 a Tab or a scroll step takes far longer than this.
+
+# Start and Flashcards page (task 9.2)
+
+Same machine (2026-12-26), `uv run python tools/perf_start.py`, off screen. "Before" is commit
+`d51340d`. Items 6 and 7 of `maintenance/CLEANUP_v3.md`.
+
+**Start**, from `app.run`, on libraries of 40 notes of 601 rows. Medians of 3 starts.
+
+| | Before | After |
+|---|---:|---:|
+| Window shows, 5 versions a note (24 MB of history) | 2,359 ms | **1,995 ms** |
+| Window shows, 25 versions a note (122 MB) | 3,807 ms | **2,022 ms** |
+| Unused files gone, 5 versions a note | 2,379 ms | 2,326 ms |
+| Unused files gone, 25 versions a note | 3,830 ms | 3,463 ms |
+
+- **The clean-up runs in a worker once the window is up** (`db/cleanup.py`,
+  `ui/start_cleanup.py`), so a long history no longer holds the window back. Before the window
+  shows, it only lists the files there are and holds a view of the database.
+- **`Repository.unplaced_rows` reads only the versions of boards**, not those of every note.
+
+**Flashcards page**, `CardsPage.show_cards`. Medians of 5 times before, 3 after.
+
+| Cards in one notebook | Before | After |
+|---|---:|---:|
+| 1,000 in 20 notes | 354 ms | **46 ms** |
+| 6,000 in 70 notes | 6,937 ms | **230 ms** |
+
+- **The cards are counted once** (`core.flashcards.count_by_note`) and the result shared out by
+  note, instead of going through all of them for each note. `tests/test_card_counts.py` compares
+  the numbers with the old way of counting.
+
+# Card box (task 9.12)
+
+Same machine (2026-12-26), `uv run python tools/perf_start.py --box`, off screen: a library of
+6,000 cards (4,000 of them learnt) in 70 notes and 10 notebooks. Medians of 3.
+
+| | Time |
+|---|---:|
+| Opened, from the click until it is painted | **247 ms** |
+| A letter searched | 12 ms |
+| Sorted by a column | 17 ms |
+| All cards selected | 23 ms |
+| Another notebook picked | 26 ms |
+| A bar of the graph picked | 7 ms |
+| A day of cards paused, stored and read again | 230 ms |
+
+- **One query reads every card with its dates** (`Repository.list_cards`), not one for each card.
+- **Only the lines in view are drawn**: a list view with a delegate, not a widget for each card.
+- **The search text of a card is made once**, in lower case and without accents, when it is read.
+
+`tests/test_card_box_ui.py` fails if opening it, or selecting and searching, takes over 2 seconds.

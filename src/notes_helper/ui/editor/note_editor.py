@@ -67,7 +67,7 @@ from notes_helper.core.marks import Format, Marks
 from notes_helper.core.model import Node, NodeType, Note, Style, TreeNode
 from notes_helper.core.table import Table, Widths, node_text
 from notes_helper.core.tree import Tree, TreeError, diff
-from notes_helper.db.repository import Repository
+from notes_helper.db.repository import SAVE_ERRORS, Repository
 from notes_helper.ui.editor.inline_editor import SYMBOL_LABEL
 from notes_helper.ui.reader.note_view import NoteView
 
@@ -104,6 +104,8 @@ def _change_end(old: str, new: str) -> int:
 class NoteEditor(QObject):
     edited = Signal(bool)  # True if the note's title changed
     save_requested = Signal()
+    draft_failed = Signal(str)  # the timed draft could not be stored, and why
+    draft_stored = Signal()
     undone = Signal(str)  # the label of the step undone, "(before last Save)" included
 
     def __init__(
@@ -142,7 +144,7 @@ class NoteEditor(QObject):
         self._autosave = QTimer(self)
         self._autosave.setSingleShot(True)
         self._autosave.setInterval(autosave_ms)
-        self._autosave.timeout.connect(self.autosave_now)
+        self._autosave.timeout.connect(self.keep_draft)
         view.editor_host = self
         view.drop_host = self
         view.set_changed_ids(self.session.summary().marked)
@@ -203,6 +205,18 @@ class NoteEditor(QObject):
             self._repo.save_draft(self._note_id, self.session.title, self.session.tree)
         else:
             self._repo.delete_draft(self._note_id)
+
+    @Slot()
+    def keep_draft(self) -> bool:
+        """``autosave_now`` while the student works: a draft that cannot be stored is told by
+        ``draft_failed``, and the edit goes on (task 9.1)."""
+        try:
+            self.autosave_now()
+        except SAVE_ERRORS as error:
+            self.draft_failed.emit(str(error))
+            return False
+        self.draft_stored.emit()
+        return True
 
     def stop(self) -> None:
         """Edit mode ends: no more autosaves, and the page is no longer ours."""
@@ -545,7 +559,7 @@ class NoteEditor(QObject):
             if node.id in changed:
                 was = before[node.id].graph if node.id in before else None
                 if node.graph is not None and node.graph != was:
-                    self._view.select_nodes([node.id])  # the graph, not its caption
+                    self._view.select_nodes([node.id])  # the graph or chart, not its caption
                     return
                 old = node_text(before[node.id]) if node.id in before else ""
                 new = node_text(node)
@@ -615,10 +629,10 @@ class NoteEditor(QObject):
         self._view.select_nodes([new_id])
         return True
 
-    # Graphs (task 8.10)
+    # Graphs (task 8.10) and charts (task 9.21)
 
     def insert_graph(self, row_id: int | None, graph: str) -> bool:
-        """A new graph row holding ``graph`` (``toolbar.new_graph``), one undo step,
+        """A new row for the graph or chart ``graph`` (``toolbar.new_graph``), one undo step,
         selected with the focus."""
         new_id = self.session.new_id()
         command = toolbar.new_graph(
@@ -627,10 +641,12 @@ class NoteEditor(QObject):
         return self._insert_cropped(command, [new_id])
 
     def edit_graph(self, node_id: int, graph: str) -> bool:
-        """The graph of row ``node_id`` is now ``graph``, one undo step; its row has the
+        """The graph or chart of row ``node_id`` is now ``graph``, one undo step; its row has the
         focus. False if nothing changed."""
         self.session.history.end_typing()
-        done = self.push_all("Edit graph", toolbar.edit_graph(self.tree, node_id, graph))
+        done = self.push_all(
+            toolbar.edit_graph_label(graph), toolbar.edit_graph(self.tree, node_id, graph)
+        )
         self._view.close_editor()
         self._view.select_nodes([node_id])
         return done

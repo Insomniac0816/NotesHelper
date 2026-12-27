@@ -40,7 +40,7 @@ from notes_helper.ui.settings import store
 from notes_helper.ui.settings.store import AppSettings
 from notes_helper.ui.side_rail import NOTEBOOKS
 
-WAIT_MS = 30_000
+WAIT_MS = 120_000  # a scan takes up to 40 s to read on a slow test Mac
 SCAN = Path(__file__).parent / "data" / "scan-en-zh.pdf"  # four pages, pictures only
 
 

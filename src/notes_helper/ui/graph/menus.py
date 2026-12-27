@@ -1,5 +1,6 @@
 """The two small pop-ups of the graph sketcher (task 8.10): how a line looks (its colour,
-solid, dashed or dotted, hidden), and the axes (their ends and labels, the grid).
+solid, dashed or dotted, hidden) with the area it shades (task 9.23), and the axes (their
+ends and labels, the grid).
 
 Both change the graph at once and stay open until Escape or a click outside, so a colour
 and a style can be picked together. ``closed`` then fires, for the sketcher to give the
@@ -12,8 +13,20 @@ import math
 from dataclasses import replace
 from typing import Final
 
-from PySide6.QtCore import QPoint, QPointF, QRect, QSize, Qt, Signal, Slot
+from PySide6.QtCore import (
+    QByteArray,
+    QPoint,
+    QPointF,
+    QRect,
+    QRectF,
+    QSize,
+    QSizeF,
+    Qt,
+    Signal,
+    Slot,
+)
 from PySide6.QtGui import QCloseEvent, QColor, QKeyEvent, QPainter, QPaintEvent, QPen
+from PySide6.QtSvg import QSvgRenderer
 from PySide6.QtWidgets import (
     QAbstractButton,
     QApplication,
@@ -24,17 +37,29 @@ from PySide6.QtWidgets import (
     QLabel,
     QLineEdit,
     QPushButton,
+    QScrollArea,
     QStyle,
     QStyleOptionButton,
     QVBoxLayout,
     QWidget,
 )
 
-from notes_helper.core.graph import COLOURS, MAX_LABEL, Graph, GraphLine, LineStyle, View
+from notes_helper.core.equation import render
+from notes_helper.core.graph import (
+    COLOURS,
+    MAX_LABEL,
+    Graph,
+    GraphLine,
+    LineStyle,
+    Shade,
+    ShadeValue,
+    View,
+)
 from notes_helper.core.graph_expr import ExprError, constant, number_text, parse
 from notes_helper.ui.colour_menu import ColourDot
 from notes_helper.ui.graph.painter import curve_pen, maths_font
 from notes_helper.ui.icons import icon
+from notes_helper.ui.text_formats import math_font_file
 from notes_helper.ui.theme import current_tokens
 
 COLOUR_NAMES: Final = {c: c.capitalize() for c in COLOURS}
@@ -45,6 +70,16 @@ STYLE_NAMES: Final = {
 }
 HIDE_TEXT: Final = "Hide this line"
 SHOW_TEXT: Final = "Show this line"
+NO_SHADE: Final = "None"
+TO_AXIS: Final = "To x-axis"
+TO_LINE: Final = "To a line"
+NO_OTHER_LINE: Final = "Add another curve first"
+VALUE_NAMES: Final = {
+    ShadeValue.NONE: "None",
+    ShadeValue.INTEGRAL: "Integral",
+    ShadeValue.AREA: "Area",
+}
+OTHERS_SHOWN: Final = 5  # the curves to choose from without scrolling
 
 
 class _SmallPopup(QFrame):
@@ -56,8 +91,19 @@ class _SmallPopup(QFrame):
         super().__init__(parent, Qt.WindowType.Popup | Qt.WindowType.FramelessWindowHint)
         self.setObjectName("graphMenu")
         self.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose)
+        self._at = QPoint()
 
     def popup_at(self, point: QPoint) -> None:
+        self._at = point
+        self._fit()
+        self.show()
+
+    def _fit(self) -> None:
+        """As big as what is in it, at its place, but never off the screen."""
+        point = self._at
+        layout = self.layout()
+        if layout is not None:
+            layout.activate()
         self.adjustSize()
         rect = QRect(point, self.sizeHint())
         screen = QApplication.screenAt(point)
@@ -66,26 +112,24 @@ class _SmallPopup(QFrame):
             rect.moveRight(min(rect.right(), room.right()))
             rect.moveBottom(min(rect.bottom(), room.bottom()))
             rect.moveLeft(max(rect.left(), room.left()))
+            rect.moveTop(max(rect.top(), room.top()))
         self.move(rect.topLeft())
-        self.show()
 
     def closeEvent(self, event: QCloseEvent) -> None:
         super().closeEvent(event)
         self.closed.emit()
 
 
-class _StyleButton(QAbstractButton):
-    """A line style, drawn."""
+class _Pill(QAbstractButton):
+    """One of a few choices beside each other."""
 
-    def __init__(self, style: LineStyle, parent: QWidget | None = None) -> None:
+    def __init__(self, name: str, parent: QWidget | None = None) -> None:
         super().__init__(parent)
-        self.line_style = style
         self.setCheckable(True)
         self.setFixedSize(88, 36)
         self.setCursor(Qt.CursorShape.PointingHandCursor)
         self.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
-        self.setToolTip(STYLE_NAMES[style])
-        self.setAccessibleName(STYLE_NAMES[style])
+        self.setAccessibleName(name)
 
     def paintEvent(self, event: QPaintEvent) -> None:
         tokens = current_tokens()
@@ -96,22 +140,124 @@ class _StyleButton(QAbstractButton):
         painter.setPen(QPen(QColor(ring), 2) if ring else Qt.PenStyle.NoPen)
         painter.setBrush(QColor(tokens.accent_soft if chosen else tokens.surface_raised))
         painter.drawRoundedRect(self.rect().adjusted(1, 1, -1, -1), 17, 17)
-        painter.setPen(curve_pen(tokens.text, self.line_style, 3.0))
+        if chosen and self.hasFocus():
+            painter.setPen(QPen(QColor(tokens.text), 1))
+            painter.setBrush(Qt.BrushStyle.NoBrush)
+            painter.drawRoundedRect(self.rect().adjusted(4, 4, -4, -4), 14, 14)
+        self._paint_choice(painter)
+
+    def _paint_choice(self, painter: QPainter) -> None:
+        raise NotImplementedError
+
+
+class _StyleButton(_Pill):
+    """A line style, drawn."""
+
+    def __init__(self, style: LineStyle, parent: QWidget | None = None) -> None:
+        super().__init__(STYLE_NAMES[style], parent)
+        self.line_style = style
+        self.setToolTip(STYLE_NAMES[style])
+
+    def _paint_choice(self, painter: QPainter) -> None:
+        painter.setPen(curve_pen(current_tokens().text, self.line_style, 3.0))
         middle = self.height() / 2
         painter.drawLine(QPointF(18, middle), QPointF(self.width() - 18, middle))
 
 
+class _WordButton(_Pill):
+    """A choice in a word. ``row``: what it is a choice of, for a screen reader."""
+
+    def __init__(self, text: str, row: str, parent: QWidget | None = None) -> None:
+        super().__init__(f"{row}: {text}", parent)
+        self.setText(text)
+
+    def _paint_choice(self, painter: QPainter) -> None:
+        tokens = current_tokens()
+        font = self.font()
+        font.setPixelSize(14)
+        font.setBold(self.isChecked())
+        painter.setFont(font)
+        colour = tokens.accent if self.isChecked() else tokens.text
+        painter.setPen(QColor(colour if self.isEnabled() else tokens.text_muted))
+        if not self.isEnabled():
+            painter.setOpacity(0.6)
+        painter.drawText(self.rect(), Qt.AlignmentFlag.AlignCenter, self.text())
+
+
+class _CurveButton(QAbstractButton):
+    """Another curve of the graph, for the other edge of a shade."""
+
+    def __init__(self, line: GraphLine, maths: str, parent: QWidget | None = None) -> None:
+        super().__init__(parent)
+        self._line = line
+        self.setCheckable(True)
+        self.setFixedHeight(34)
+        self.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
+        self.setAccessibleName(f"Shade to {line.text.strip()}")
+        drawn = render(maths, 17, current_tokens().text, math_font_file())
+        self._maths = QSvgRenderer(QByteArray(drawn.svg.encode("utf-8"))) if drawn.ok else None
+
+    def sizeHint(self) -> QSize:
+        return QSize(280, 34)
+
+    def paintEvent(self, event: QPaintEvent) -> None:
+        tokens = current_tokens()
+        painter = QPainter(self)
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+        chosen = self.isChecked()
+        painter.setPen(QPen(QColor(tokens.accent), 2) if self.hasFocus() else Qt.PenStyle.NoPen)
+        over = tokens.surface_raised if self.underMouse() else "transparent"
+        painter.setBrush(QColor(tokens.accent_soft if chosen else over))
+        painter.drawRoundedRect(self.rect().adjusted(1, 1, -1, -1), 9, 9)
+        middle = self.height() / 2
+        colour = str(getattr(tokens, f"note_{self._line.colour}"))
+        pen = curve_pen(colour, LineStyle.SOLID, 4)
+        if self._line.style is not LineStyle.SOLID:
+            dashed = self._line.style is LineStyle.DASHED
+            pen.setDashPattern([1.0, 1.75] if dashed else [0.12, 1.5])
+        painter.setPen(pen)
+        painter.drawLine(QPointF(12, middle), QPointF(32, middle))
+        if chosen:
+            place = QRect(self.width() - 28, round(middle) - 9, 18, 18)
+            icon("check", tokens.accent, 18).paint(painter, place)
+        room = QSizeF(self.width() - 44 - 34, self.height() - 4)
+        if self._maths is not None and self._maths.isValid():
+            size = QSizeF(self._maths.defaultSize())
+            shown = size * min(1.0, room.width() / size.width(), room.height() / size.height())
+            top = (self.height() - shown.height()) / 2
+            self._maths.render(painter, QRectF(44, top, shown.width(), shown.height()))
+            return
+        painter.setFont(maths_font(17))
+        painter.setPen(QColor(tokens.text))
+        text = painter.fontMetrics().elidedText(
+            self._line.text, Qt.TextElideMode.ElideRight, round(room.width())
+        )
+        painter.drawText(
+            QRectF(44, 0, room.width(), self.height()), Qt.AlignmentFlag.AlignVCenter, text
+        )
+
+
 class LineLookMenu(_SmallPopup):
-    """How one line looks. ``points``: it has no line to style."""
+    """How one line looks. ``points``: it has no line to style. ``others``: the other curves
+    of the graph by their index, each with its maths, to shade to; None: this line cannot be
+    shaded."""
 
     colour_picked = Signal(str)
     style_picked = Signal(object)  # a LineStyle
+    shade_picked = Signal(object)  # a Shade, or None
     hide_toggled = Signal()
 
     def __init__(
-        self, line: GraphLine, *, points: bool = False, parent: QWidget | None = None
+        self,
+        line: GraphLine,
+        *,
+        points: bool = False,
+        others: dict[int, tuple[GraphLine, str]] | None = None,
+        parent: QWidget | None = None,
     ) -> None:
         super().__init__(parent)
+        self._shade = line.shade
         tokens = current_tokens()
         self.setAccessibleName("Colour and line")
         layout = QVBoxLayout(self)
@@ -141,6 +287,11 @@ class LineLookMenu(_SmallPopup):
                 self.style_buttons[style] = button
             layout.addWidget(_small("Line"))
             layout.addLayout(row)
+        self.shade_buttons: dict[str, _WordButton] = {}
+        self.curve_buttons: dict[int, _CurveButton] = {}
+        self.value_buttons: dict[ShadeValue, _WordButton] = {}
+        if others is not None:
+            self._build_shade(layout, others)
         rule = QFrame()
         rule.setProperty("role", "separator")
         name = "eye" if line.hidden else "eye_off"
@@ -154,6 +305,100 @@ class LineLookMenu(_SmallPopup):
         layout.addSpacing(4)
         layout.addWidget(rule)
         layout.addWidget(self.hide_button)
+
+    def _build_shade(self, layout: QVBoxLayout, others: dict[int, tuple[GraphLine, str]]) -> None:
+        row = QHBoxLayout()
+        row.setSpacing(8)
+        for text in (NO_SHADE, TO_AXIS, TO_LINE):
+            button = _WordButton(text, "Shade")
+            button.clicked.connect(lambda _=False, t=text: self._pick_shade(t))
+            row.addWidget(button)
+            self.shade_buttons[text] = button
+        if not others:
+            self.shade_buttons[TO_LINE].setEnabled(False)
+            self.shade_buttons[TO_LINE].setToolTip(NO_OTHER_LINE)
+        layout.addWidget(_small("Shade"))
+        layout.addLayout(row)
+        curves = QWidget()
+        curves.setObjectName("graphMenuClear")
+        column = QVBoxLayout(curves)
+        column.setContentsMargins(0, 0, 0, 0)
+        column.setSpacing(2)
+        for index, (line, maths) in others.items():
+            curve = _CurveButton(line, maths)
+            curve.clicked.connect(lambda _=False, i=index: self._pick_curve(i))
+            column.addWidget(curve)
+            self.curve_buttons[index] = curve
+        self._curves = QScrollArea()
+        self._curves.setObjectName("graphMenuClear")
+        self._curves.setFrameShape(QFrame.Shape.NoFrame)
+        self._curves.setWidgetResizable(True)
+        self._curves.setFocusPolicy(Qt.FocusPolicy.NoFocus)
+        self._curves.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        self._curves.setWidget(curves)
+        self._curves.setFixedHeight(36 * min(max(len(others), 1), OTHERS_SHOWN))
+        layout.addWidget(self._curves)
+        self._value_box = QWidget()
+        self._value_box.setObjectName("graphMenuClear")
+        inside = QVBoxLayout(self._value_box)
+        inside.setContentsMargins(0, 0, 0, 0)
+        inside.setSpacing(6)
+        values = QHBoxLayout()
+        values.setSpacing(8)
+        for value in ShadeValue:
+            button = _WordButton(VALUE_NAMES[value], "Value")
+            button.clicked.connect(lambda _=False, v=value: self._pick_value(v))
+            values.addWidget(button)
+            self.value_buttons[value] = button
+        values.addStretch()
+        inside.addWidget(_small("Value"))
+        inside.addLayout(values)
+        layout.addWidget(self._value_box)
+        self._show_shade()
+
+    def _show_shade(self) -> None:
+        shade = self._shade
+        to = None if shade is None else shade.to
+        chosen = NO_SHADE if shade is None else TO_AXIS if to is None else TO_LINE
+        for text, button in self.shade_buttons.items():
+            button.setChecked(text == chosen)
+        for index, curve in self.curve_buttons.items():
+            curve.setChecked(index == to)
+        for value, choice in self.value_buttons.items():
+            choice.setChecked(shade is not None and value is shade.value)
+        # Two curves have an area between them; an integral is one curve's.
+        self.value_buttons[ShadeValue.INTEGRAL].setHidden(to is not None)
+        self._curves.setHidden(to is None)
+        self._value_box.setHidden(shade is None)
+        if self.isVisible():
+            self._fit()
+
+    def _set_shade(self, shade: Shade | None) -> None:
+        if shade == self._shade:
+            self._show_shade()  # the button pressed stays checked
+            return
+        self._shade = shade
+        self._show_shade()
+        self.shade_picked.emit(shade)
+
+    def _pick_shade(self, text: str) -> None:
+        value = self._shade.value if self._shade is not None else ShadeValue.NONE
+        if text == NO_SHADE:
+            self._set_shade(None)
+        elif text == TO_AXIS:
+            self._set_shade(Shade(None, value))
+        elif self._shade is not None and self._shade.to is not None:
+            self._show_shade()
+        else:
+            self._set_shade(Shade(next(iter(self.curve_buttons)), value))
+
+    def _pick_curve(self, index: int) -> None:
+        value = self._shade.value if self._shade is not None else ShadeValue.NONE
+        self._set_shade(Shade(index, value))
+
+    def _pick_value(self, value: ShadeValue) -> None:
+        if self._shade is not None:
+            self._set_shade(replace(self._shade, value=value))
 
     def popup_at(self, point: QPoint) -> None:
         super().popup_at(point)
@@ -179,6 +424,12 @@ class LineLookMenu(_SmallPopup):
         rows: list[list[QAbstractButton]] = [list(self.dots.values())]
         if self.style_buttons:
             rows.append(list(self.style_buttons.values()))
+        if self.shade_buttons:
+            rows.append([b for b in self.shade_buttons.values() if b.isEnabled()])
+            if self._shade is not None:
+                if self._shade.to is not None:
+                    rows += [[curve] for curve in self.curve_buttons.values()]
+                rows.append([b for b in self.value_buttons.values() if not b.isHidden()])
         return [*rows, [self.hide_button]]
 
     def keyPressEvent(self, event: QKeyEvent) -> None:
@@ -203,6 +454,8 @@ class LineLookMenu(_SmallPopup):
             target = rows[(row + step) % len(rows)]
             chosen = next((b for b in target if b.isChecked()), target[0])
             chosen.setFocus(Qt.FocusReason.TabFocusReason)
+            if isinstance(chosen, _CurveButton):
+                self._curves.ensureWidgetVisible(chosen, 0, 2)
         elif key in (Qt.Key.Key_Return, Qt.Key.Key_Enter, Qt.Key.Key_Space):
             rows[row][column].click()
         else:

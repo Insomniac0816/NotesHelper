@@ -5,8 +5,8 @@
 (``chapter-4-memory-p3-1.png``), so notes exported into the same folder share one
 ``images/`` folder without overwriting each other's pictures.
 
-A graph (task 8.10) has no picture file: it is drawn as a PNG for the export, by a function
-the caller gives, as drawing needs Qt.
+A graph (task 8.10) or a chart (task 9.21) has no picture file: it is drawn as a PNG for the
+export, by a function the caller gives, as drawing needs Qt.
 
 The Markdown text itself comes from ``notes_helper.core.markdown``; see there for how each
 node type is written. Colour and size are dropped.
@@ -23,6 +23,7 @@ from dataclasses import dataclass
 from pathlib import Path, PurePosixPath
 from typing import Final
 
+from notes_helper.core.drawing import is_chart
 from notes_helper.core.markdown import picture_key, to_markdown
 from notes_helper.core.model import NodeType, TreeNode
 from notes_helper.db.repository import NotFoundError, Repository
@@ -31,7 +32,7 @@ IMAGES_FOLDER: Final = "images"
 MARKDOWN_SUFFIX: Final = ".md"
 UNTITLED: Final = "Untitled"
 MAX_NAME_LENGTH: Final = 120
-DrawGraph = Callable[[str], bytes]  # a graph's source to a PNG
+DrawGraph = Callable[[str], bytes]  # the source of a graph or chart to a PNG
 
 _NOT_IN_FILE_NAMES: Final = re.compile(r'[<>:"/\\|?*\x00-\x1f]')
 _NOT_IN_LINKS: Final = re.compile(r"[^\w.-]+")
@@ -92,7 +93,7 @@ def write_markdown(
     draw_graph: DrawGraph | None = None,
 ) -> ExportResult:
     """Write ``forest`` to the Markdown file ``target``, copying its pictures from the
-    library folder into ``images/`` beside it, its graphs drawn there by ``draw_graph``.
+    library folder into ``images/`` beside it, its graphs and charts drawn there by ``draw_graph``.
     Replaces a file already there.
 
     A picture whose file is gone is written as "Picture missing" with its caption and
@@ -123,16 +124,16 @@ def write_markdown(
         copied.append(destination)
         links[stored] = f"{IMAGES_FOLDER}/{name}"
 
-    number = 0
+    drawn = {"graph": 0, "chart": 0}
     for node in (item.node for top in forest for item in top.walk()):
         key = picture_key(node)
         if node.graph is None or key is None or draw_graph is None:
             continue
-        number += 1
-        name = f"{prefix}-graph-{number}.png"
-        while name in used:
-            number += 1
-            name = f"{prefix}-graph-{number}.png"
+        what = "chart" if is_chart(node.graph) else "graph"
+        name = ""
+        while not name or name in used:
+            drawn[what] += 1
+            name = f"{prefix}-{what}-{drawn[what]}.png"
         used.add(name)
         destination = folder / IMAGES_FOLDER / name
         destination.parent.mkdir(parents=True, exist_ok=True)

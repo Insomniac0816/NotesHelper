@@ -29,14 +29,16 @@ from PySide6.QtWidgets import (
 from notes_helper.core.board import DEFAULT_TITLE, Board, BoardHistory, export_forest
 from notes_helper.core.hoist import find
 from notes_helper.db.export import ExportResult, write_markdown
+from notes_helper.db.files import copy_picture, delete_note
 from notes_helper.db.repository import SAVE_ERRORS, Repository
 from notes_helper.importer.pipeline import library_path
 from notes_helper.ui import shortcuts
-from notes_helper.ui.graph.painter import GraphLook, graph_png
+from notes_helper.ui.chart.drawing import drawing_png
+from notes_helper.ui.graph.painter import GraphLook
 from notes_helper.ui.help.tips import NoticeBar
 from notes_helper.ui.library.notebooks_screen import PressButton
 from notes_helper.ui.more_menu import MenuAction, MoreMenu
-from notes_helper.ui.overlay import ConfirmPopup, popup_open, show_popup
+from notes_helper.ui.overlay import ConfirmPopup, popup_open, show_not_saved, show_popup
 from notes_helper.ui.reader.export_popup import ExportPopup, exported_message
 from notes_helper.ui.reader.history_panel import HistoryPanel
 from notes_helper.ui.reader.note_nav import NavButton
@@ -63,6 +65,7 @@ RECOVERED_TEXT: Final = (
 )
 NOT_SAVED: Final = "This board could not be saved: {error}. "
 NOT_RESTORED: Final = "This version could not be restored: {error}"
+NOT_KEPT: Final = "The card could not be kept, because its picture could not be copied: {error}"
 DRAFT_KEPT: Final = "Your changes are still here, and a copy is kept for the next start. "
 NO_DRAFT: Final = "Your changes are only on this screen. "
 TRY_AGAIN: Final = "Leave the board or press {keys} to try again."
@@ -133,6 +136,7 @@ class BoardPage(QWidget):
 
         self._image_path = image
         self.canvas = BoardCanvas(repo.placed_rows, image)
+        self.canvas.keep_picture = self._keep_picture
         self.canvas.changed.connect(self._on_changed)
         self.canvas.state_changed.connect(self._show_state)
         self.canvas.editor.textChanged.connect(self._draft_later)
@@ -418,7 +422,7 @@ class BoardPage(QWidget):
         self.canvas.stop_joining()
         if self._new and not self.canvas.history.changed:
             self.forget()
-            self._repo.delete_note(note_id)
+            delete_note(self._repo, note_id, self._library_dir)
             return True
         if not self.save():
             return False
@@ -588,6 +592,15 @@ class BoardPage(QWidget):
         elif key == REMOVE:
             self.canvas.remove_chosen()
 
+    def _keep_picture(self, stored: str) -> str | None:
+        """Copy a picture into the open board's folder, where nothing else deletes it."""
+        assert self._note_id is not None
+        try:
+            return copy_picture(self._library_dir, stored, self._note_id)
+        except OSError as error:
+            self.notice.show_text(NOT_KEPT.format(error=error))
+            return None
+
     # A placed row, and its note
 
     @Slot(int)
@@ -754,10 +767,14 @@ class BoardPage(QWidget):
         popup = ConfirmPopup("Delete board?", delete_message(title, cards), "Delete board")
 
         def delete() -> None:
+            try:
+                delete_note(self._repo, note_id, self._library_dir)
+            except SAVE_ERRORS as error:  # a picture another board shows could not be copied
+                show_not_saved(self, error)
+                return
             self._kept.pop(note_id, None)
             if note_id == self._note_id:
                 self.forget()
-            self._repo.delete_note(note_id)
             self.deleted.emit()
 
         show_popup(self, popup)
@@ -777,7 +794,7 @@ class BoardPage(QWidget):
                 paper_tokens(self._prefs.get(store.STYLE), self._prefs.get(store.ACCENT))
             )
             return write_markdown(
-                forest, self._library_dir, target, lambda graph: graph_png(graph, paper)
+                forest, self._library_dir, target, lambda graph: drawing_png(graph, paper)
             )
 
         folder = self._prefs.export_folder(self._state.export_folder())

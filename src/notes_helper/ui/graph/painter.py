@@ -13,6 +13,7 @@ import math
 import re
 from dataclasses import dataclass
 from functools import lru_cache
+from itertools import pairwise
 from typing import Final
 
 from PySide6.QtCore import QBuffer, QByteArray, QIODevice, QPointF, QRectF, QSize, QSizeF, Qt
@@ -41,6 +42,7 @@ from notes_helper.core.graph import (
     ticks,
 )
 from notes_helper.core.graph_expr import number_text
+from notes_helper.core.graph_shade import Column, Shaded, shades, value_label
 from notes_helper.ui.text_formats import (
     MATH_FAMILIES,
     MATH_ITALIC_FAMILIES,
@@ -58,8 +60,12 @@ FOCUSED: Final = 1.5  # the line being typed is this much thicker
 NUMBER_SIZE: Final = 14
 LABEL_SIZE: Final = 18
 POINT_LABEL_SIZE: Final = 17
+VALUE_WORD_SIZE: Final = 15
 POINT_RADIUS: Final = 6.0
 HALO: Final = 0.85  # how opaque the ground behind a number is
+SHADE: Final = 0.24  # how opaque the area under a curve is, and
+STRONG_SHADE: Final = 0.38  # in High contrast
+SHADE_SIDE: Final = 0.7  # its straight sides
 PICTURE_SCALE: Final = 2.5  # a picture file has this many pixels for each px
 MINUS: Final = "\u2212"
 
@@ -78,6 +84,7 @@ class GraphLook:
     number: str
     label: str
     lines: dict[str, str]
+    shade: float = SHADE
 
     @classmethod
     def of(cls, tokens: ThemeTokens, ground: str | None = None) -> GraphLook:
@@ -90,6 +97,7 @@ class GraphLook:
             number=tokens.text_muted,
             label=tokens.text,
             lines={colour: str(getattr(tokens, f"note_{colour}")) for colour in COLOURS},
+            shade=STRONG_SHADE if tokens.name.startswith("high_contrast") else SHADE,
         )
 
 
@@ -232,6 +240,11 @@ def paint_graph(
     painter.fillPath(shape, QColor(look.ground))
     painter.save()
     painter.setClipPath(shape, Qt.ClipOperation.IntersectClip)
+    if graph.grid:
+        _paint_grid(painter, places, look, detail)
+    areas = shades(graph, said, view, rect.width(), rect.height())
+    for area in areas:
+        _paint_shade(painter, places, area, look)
     _paint_axes(painter, places, graph, look, detail, label_right)
     drawn = draw(graph, said, view, rect.width(), rect.height())
     for line in sorted(drawn, key=lambda d: d.index == focused):
@@ -242,12 +255,125 @@ def paint_graph(
             painter.drawPolyline(QPolygonF([places.point(p) for p in path]))
     for line in drawn:
         _paint_points(painter, places, line, look, line_width, detail)
+    taken: list[QRectF] = []
+    for area in areas:
+        if (label := value_label(graph, said, area.index)) is not None:
+            _paint_value(painter, places, area, label, look, detail, taken)
     painter.restore()
     if border:
         painter.setPen(QPen(QColor(look.border), 1))
         painter.setBrush(Qt.BrushStyle.NoBrush)
         painter.drawRoundedRect(rect.adjusted(0.5, 0.5, -0.5, -0.5), radius, radius)
     painter.restore()
+
+
+def _paint_grid(painter: QPainter, places: Places, look: GraphLook, detail: bool) -> None:
+    rect, view = places.rect, places.view
+    across = ticks(view.x_min, view.x_max, rect.width())
+    up = ticks(view.y_min, view.y_max, rect.height())
+    painter.setPen(QPen(QColor(look.grid), 1))
+    for value in across.grid if detail else across.numbers:
+        x = places.x(value)
+        painter.drawLine(QPointF(x, rect.top()), QPointF(x, rect.bottom()))
+    for value in up.grid if detail else up.numbers:
+        y = places.y(value)
+        painter.drawLine(QPointF(rect.left(), y), QPointF(rect.right(), y))
+
+
+def _paint_shade(painter: QPainter, places: Places, area: Shaded, look: GraphLook) -> None:
+    """The area in its line's colour, see-through, over the grid and under all the rest."""
+    fill, side = QColor(look.lines[area.colour]), QColor(look.lines[area.colour])
+    fill.setAlphaF(look.shade)
+    side.setAlphaF(SHADE_SIDE)
+    painter.setPen(Qt.PenStyle.NoPen)
+    painter.setBrush(fill)
+    for part in area.parts:
+        there = [places.point((x, top)) for x, top, _ in part]
+        back = [places.point((x, bottom)) for x, _, bottom in reversed(part)]
+        painter.drawPolygon(QPolygonF([*there, *back]), Qt.FillRule.WindingFill)
+    painter.setPen(QPen(side, 1.5))
+    for x, top, bottom in area.sides:
+        painter.drawLine(places.point((x, top)), places.point((x, bottom)))
+
+
+def _paint_value(
+    painter: QPainter,
+    places: Places,
+    area: Shaded,
+    label: tuple[str, str],
+    look: GraphLook,
+    detail: bool,
+    taken: list[QRectF],
+) -> None:
+    """``Area = 9`` in the shade, or just above it. ``taken``: where the others are."""
+    word, number = label[0], label[1].replace("-", MINUS)
+    scale = 1.0 if detail else 0.75
+    word_font = QFont()
+    word_font.setPixelSize(round(VALUE_WORD_SIZE * scale))
+    word_font.setWeight(QFont.Weight.DemiBold)
+    number_font = maths_font(POINT_LABEL_SIZE * scale)
+    lead = QFontMetricsF(word_font).horizontalAdvance(word) + 5 * scale
+    width = lead + QFontMetricsF(number_font).horizontalAdvance(number)
+    size = QSizeF(width + 12 * scale, 26 * scale)
+    centre = value_place(places, area, size)
+    if centre is None:
+        return
+    box = QRectF(QPointF(0, 0), size)
+    box.moveCenter(centre)
+    room = places.rect.adjusted(6, 6, -6, -6)
+    box.moveLeft(max(min(box.left(), room.right() - size.width()), room.left()))
+    box.moveTop(max(min(box.top(), room.bottom() - size.height()), room.top()))
+    while any(box.intersects(other) for other in taken) and box.bottom() < room.bottom():
+        box.translate(0, 4)
+    taken.append(QRectF(box))
+    ground = QColor(look.ground)
+    ground.setAlphaF(HALO)
+    painter.setPen(Qt.PenStyle.NoPen)
+    painter.setBrush(ground)
+    painter.drawRoundedRect(box, 7 * scale, 7 * scale)
+    painter.setPen(QColor(look.label))
+    baseline = box.top() + 18.5 * scale
+    painter.setFont(word_font)
+    painter.drawText(QPointF(box.left() + 6 * scale, baseline), word)
+    painter.setFont(number_font)
+    painter.drawText(QPointF(box.left() + 6 * scale + lead, baseline), number)
+
+
+def value_place(places: Places, area: Shaded, size: QSizeF) -> QPointF | None:
+    """The middle of the value's label: in the middle of the shade if there is room, else
+    just above it, as for a shade on both sides of the x-axis, where it would seem to belong
+    to one of them. None: nothing of the shade shows."""
+    rect = places.rect
+
+    def shown(column: Column) -> tuple[float, float, float]:
+        ends = sorted(min(max(places.y(v), rect.top()), rect.bottom()) for v in column[1:])
+        return places.x(column[0]), ends[0], ends[1]
+
+    strips: list[tuple[float, float, float, float]] = []  # left, right, top, bottom
+    for part in area.parts:
+        columns = [shown(column) for column in part]
+        for (x0, top0, bottom0), (x1, top1, bottom1) in pairwise(columns):
+            left, right = max(x0, rect.left()), min(x1, rect.right())
+            if right > left:
+                strips.append((left, right, (top0 + top1) / 2, (bottom0 + bottom1) / 2))
+    filled = sum((right - left) * (bottom - top) for left, right, top, bottom in strips)
+    if not strips:
+        return None
+    if filled < 1:  # as thin as a line
+        left, right, top, _ = strips[len(strips) // 2]
+        return QPointF(left, top - size.height() / 2 - 8)
+    x = sum((r - le) * (b - t) * (le + r) / 2 for le, r, t, b in strips) / filled
+    y = sum((r - le) * (b - t) * (t + b) / 2 for le, r, t, b in strips) / filled
+    # Its corners may touch an edge; the middle of it may not.
+    half, up = size.width() * 0.35, size.height() / 2
+    beside = [s for s in strips if s[1] > x - half and s[0] < x + half]
+    wide = min(s[0] for s in strips) <= x - half and max(s[1] for s in strips) >= x + half
+    if wide and not area.crosses and all(s[2] <= y - up and s[3] >= y + up for s in beside):
+        return QPointF(x, y)
+    top = min(s[2] for s in strips if s[1] > x - size.width() / 2 and s[0] < x + size.width() / 2)
+    if top - size.height() - 8 < rect.top():  # no room above: over the shade after all
+        return QPointF(x, y)
+    return QPointF(x, top - up - 8)
 
 
 def _paint_axes(
@@ -261,14 +387,6 @@ def _paint_axes(
     rect, view = places.rect, places.view
     across = ticks(view.x_min, view.x_max, rect.width())
     up = ticks(view.y_min, view.y_max, rect.height())
-    if graph.grid:
-        painter.setPen(QPen(QColor(look.grid), 1))
-        for value in across.grid if detail else across.numbers:
-            x = places.x(value)
-            painter.drawLine(QPointF(x, rect.top()), QPointF(x, rect.bottom()))
-        for value in up.grid if detail else up.numbers:
-            y = places.y(value)
-            painter.drawLine(QPointF(rect.left(), y), QPointF(rect.right(), y))
     x_axis, y_axis = places.y(0), places.x(0)
     painter.setPen(QPen(QColor(look.axis), 1.5 if detail else 1.0))
     if rect.top() <= x_axis <= rect.bottom():

@@ -2,7 +2,8 @@
 in notes.svg``): the rows of every note that hold what is typed in the search bar.
 
 One card for each note, with its title, its notebook and its matching rows, the words
-marked. A row is one line, cut so that a marked word always shows. "n more in this note"
+marked. A row is one line, cut so that a marked word always shows; a very short one is followed
+by the heading it is under, muted (task 9.3). "n more in this note"
 stands for the rows not listed and opens the note at the next of them.
 
 Up and Down go from row to row; Enter, Space or a click opens one (``chosen``). Down on the
@@ -46,6 +47,7 @@ BOARD_TEXT: Final = "concept map"  # after the notebook's name, for a board (tas
 ROW_HEIGHT: Final = 36
 PADDING: Final = 12  # inside a row, left and right
 ICON_SIZE: Final = 18
+BEFORE_HEADING: Final = "  ·  "  # between a very short row and the heading above it
 TYPE_ICONS: Final = {
     NodeType.IMAGE: "image",
     NodeType.TABLE: "view_notes",
@@ -113,8 +115,9 @@ class ResultRow(QWidget):
         self.setCursor(Qt.CursorShape.PointingHandCursor)
         self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
         page = f", page {row.source_page}" if row.source_page is not None else ""
+        under = f", under {row.heading}" if row.heading else ""
         self.setAccessibleName(
-            f"{self.text()}, in {note.title}" if more else f"{row.text}, {note.title}{page}"
+            f"{self.text()}, in {note.title}" if more else f"{row.text}{under}, {note.title}{page}"
         )
 
     @property
@@ -131,6 +134,21 @@ class ResultRow(QWidget):
             return self.text(), []
         left, right = self._sides()
         return cut_line(self.row.text, self._spans, self.fontMetrics(), right - left)
+
+    def shown_heading(self) -> str:
+        """What is drawn after the line: the heading above a very short row, cut to fit."""
+        if self.more or not self.row.heading:
+            return ""
+        left, right = self._sides()
+        metrics = self.fontMetrics()
+        room = right - left - metrics.horizontalAdvance(self.shown_text()[0])
+        text = f"{BEFORE_HEADING}{self.row.heading}"
+        shown = metrics.elidedText(text, Qt.TextElideMode.ElideRight, room)
+        return shown if len(shown) > len(BEFORE_HEADING) + 1 else ""  # not just "·…"
+
+    def _whole(self) -> str:
+        """The row as it would show with room for all of it."""
+        return self.row.text + (f"{BEFORE_HEADING}{self.row.heading}" if self.row.heading else "")
 
     def _page(self) -> str:
         page = self.row.source_page
@@ -178,6 +196,9 @@ class ResultRow(QWidget):
         baseline = (ROW_HEIGHT + metrics.ascent() - metrics.descent()) // 2
         painter.setPen(QColor(tokens.accent if self.more else tokens.text))
         painter.drawText(left, baseline, shown)
+        if heading := self.shown_heading():
+            painter.setPen(QColor(tokens.text_muted))
+            painter.drawText(left + metrics.horizontalAdvance(shown), baseline, heading)
         if page := self._page():
             painter.setPen(QColor(tokens.text_muted))
             painter.drawText(
@@ -186,7 +207,8 @@ class ResultRow(QWidget):
         painter.end()
 
     def enterEvent(self, event: QEnterEvent) -> None:
-        self.setToolTip("" if self.more or self.shown_text()[0] == self.row.text else self.row.text)
+        shown = self.shown_text()[0] + self.shown_heading()
+        self.setToolTip("" if self.more or shown == self._whole() else self._whole())
         self.update()
         super().enterEvent(event)
 
@@ -239,6 +261,7 @@ class NoteCard(QFrame):
         self.title_label.setTextFormat(Qt.TextFormat.PlainText)
         self.notebook_label = QLabel()
         self.notebook_label.setObjectName("noteResultNotebook")
+        self.notebook_label.setFixedHeight(26)  # QSS drops the rounding past half the height
         self.notebook_label.setTextFormat(Qt.TextFormat.PlainText)
         name = self.notebook_label.fontMetrics().elidedText(
             note.notebook, Qt.TextElideMode.ElideRight, 260

@@ -6,7 +6,8 @@ import gc
 from collections.abc import Iterator
 
 import pytest
-from PySide6.QtCore import QCoreApplication, QEvent
+from PySide6.QtCore import QCoreApplication, QEvent, Qt
+from PySide6.QtGui import QGuiApplication
 from PySide6.QtWidgets import QApplication
 
 from notes_helper.core.settings_defs import Motion
@@ -31,6 +32,16 @@ def _no_motion() -> Iterator[None]:
     yield
     motion.finish_all()
     motion.set_override(Motion.OFF)
+
+
+@pytest.fixture
+def tab_reaches_buttons(qapp: QApplication) -> Iterator[None]:
+    """Tab goes to buttons too: on a Mac only with "Keyboard navigation" on in its settings."""
+    hints = QGuiApplication.styleHints()
+    before = hints.tabFocusBehavior()
+    hints.setTabFocusBehavior(Qt.TabFocusBehavior.TabFocusAllControls)
+    yield
+    hints.setTabFocusBehavior(before)
 
 
 @pytest.fixture(autouse=True)

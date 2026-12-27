@@ -46,6 +46,8 @@ Node: `id, note_id, parent_id, position, type, content, style, source_page, imag
 - Image nodes: `content` is the caption (searchable), `image_path` the file (never indexed)
 - A graph is an image node with its source in `graph` (JSON, never indexed) and no
   `image_path`: the app draws it. Saved graphs and the Workshop's plane have their own tables.
+- A chart (bar, line, pie) is kept the same way, in `graph` too: its JSON has a `chart` key, a
+  graph's never does. Read either with `core/drawing.py`. It has its own copy of its numbers.
 - A table's `content` is JSON: its cells (plain text, with line breaks) and, once a column was
   sized by hand, `widths` as multiples of the text size.
 - A concept map board is backed by a note of its own (a row in `boards`), kept out of the sidebar
@@ -55,6 +57,7 @@ Node: `id, note_id, parent_id, position, type, content, style, source_page, imag
 - A flashcard is a row with `card` in its `style`: the row is the question, the rows under it the
   answer (none: no card for now). FSRS dates and the review log are in tables of their own by node
   id, with no foreign key, so a row that undo or a restore brings back still has its dates.
+  `list_cards` leaves out paused cards (`paused_cards`): only the Card box asks for them.
 - **The node tree in SQLite is the source of truth. Markdown is an export format.**
   Markdown cannot hold colour, size or stable node ids, so never round-trip through it.
 
@@ -97,6 +100,11 @@ Node: `id, note_id, parent_id, position, type, content, style, source_page, imag
 - A draft is written as the student works, for a crash only. A save that fails keeps the note
   in edit mode, with a draft, and says so.
 - The first version is named ("Imported note", "Before first edit"), so pruning never takes it.
+
+## Errors
+- An unexpected error goes to `errors.log` in the data folder (`error_log.py`; limited in size, not in
+  backups, never sent) and shows one message for each run. An expected failure of a write
+  (`SAVE_ERRORS`) says so itself: the note's or board's banner, else `show_not_saved` (`ui/overlay.py`).
 
 ## UI
 - Follow `docs/design/`. Dark theme first; all colours are theme tokens used to build the QSS so Light and System work.

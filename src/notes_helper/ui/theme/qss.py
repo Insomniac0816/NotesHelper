@@ -117,7 +117,7 @@ QPushButton#studyToggle:checked {
 }
 QPushButton#studyToggle:disabled {
     background-color: transparent;
-    color: $border;
+    color: $text_muted;
     border: 1px dashed $border;
     padding: 5px 13px;
 }
@@ -261,8 +261,8 @@ QLabel#noteResultTitle {
 QLabel#noteResultNotebook {
     background-color: $accent_soft;
     color: $accent;
-    border-radius: 13px;
-    padding: 4px 11px;
+    border-radius: 13px; /* half its fixed height */
+    padding: 0 11px;
     font-size: 13px;
 }
 QWidget#noteResult {
@@ -470,6 +470,121 @@ QPushButton#drillButton:hover, QPushButton#openInNote:hover, QPushButton#resched
 QPushButton#drillButton:focus, QPushButton#openInNote:focus, QPushButton#noticeButton:focus,
 QPushButton#rescheduleUndo:focus {
     border-color: $accent;
+}
+QFrame#boxCard {
+    background-color: $surface;
+    border-radius: 20px;
+}
+QFrame#boxCard QStackedWidget, QFrame#boxCard QLabel, QWidget#boxNothing,
+QWidget#boxHeader, QWidget#daysGraph,
+QListView#boxList {
+    background-color: transparent;
+    border: none;
+}
+QListView#boxList {
+    outline: none;
+}
+QFrame#boxCard QScrollBar:vertical {
+    background: $surface;
+}
+QPushButton[role="plainLarge"][iconOnly="true"] {
+    padding: 0;
+    min-width: 42px;
+}
+QLabel#boxTitle, QWidget#boxNothing QLabel#workshopEmptyTitle {
+    font-size: 17px;
+    font-weight: 600;
+}
+QFrame#boxCard QLabel[role="muted"] {
+    font-size: 14px;
+}
+QFrame#boxLine {
+    background-color: $border;
+}
+QLineEdit#boxSearch {
+    background-color: $surface;
+    border: 1px solid $border;
+    border-radius: 20px;
+    padding: 0 10px;
+    min-height: 38px;
+    font-size: 15px;
+}
+QLineEdit#boxSearch:focus {
+    border-color: $accent;
+}
+QComboBox#boxFilter {
+    background-color: $surface_raised;
+    border: 2px solid transparent;
+    border-radius: 20px;
+    padding: 0 10px 0 14px;
+    min-height: 36px;
+    font-size: 14px;
+    font-weight: 600;
+}
+QComboBox#boxFilter:hover {
+    background-color: $accent_soft;
+}
+QComboBox#boxFilter:focus, QComboBox#boxFilter:on {
+    border-color: $accent;
+}
+QLabel#boxColumn {
+    color: $text_muted;
+    font-size: 13px;
+    font-weight: 600;
+}
+QPushButton#boxSort {
+    background-color: transparent;
+    color: $text_muted;
+    border: 2px solid transparent;
+    border-radius: 10px;
+    padding: 3px 8px;
+    font-size: 13px;
+    font-weight: 600;
+}
+QPushButton#boxSort[lit="true"] {
+    color: $accent;
+}
+QPushButton#boxSort:hover {
+    background-color: $surface_raised;
+}
+QPushButton#boxSort:focus {
+    border-color: $accent;
+}
+QPushButton#boxAction, QPushButton#boxDay, QPushButton#dayPickerButton {
+    background-color: $surface_raised;
+    border: 2px solid transparent;
+    border-radius: 18px;
+    padding: 0 14px;
+    min-height: 32px;
+    font-size: 14px;
+    font-weight: 600;
+}
+QPushButton#boxDay {
+    background-color: $accent_soft;
+    color: $accent;
+    border-radius: 20px;
+    min-height: 36px;
+}
+QPushButton#boxAction:hover, QPushButton#dayPickerButton:hover {
+    background-color: $accent_soft;
+}
+QPushButton#boxAction:focus, QPushButton#boxDay:focus, QPushButton#dayPickerButton:focus {
+    border-color: $accent;
+}
+QPushButton#boxAction:disabled, QPushButton#dayPickerButton:disabled {
+    color: $text_muted;
+}
+QFrame#dayPicker {
+    background-color: $surface;
+    border: 1px solid $border;
+    border-radius: 16px;
+}
+QFrame#dayPicker QLabel, QWidget#monthGrid {
+    background-color: transparent;
+}
+QLabel#dayPickerMonth {
+    font-size: 15px;
+    font-weight: 600;
 }
 QPushButton[role="plainLarge"]:disabled {
     color: $text_muted;
@@ -770,6 +885,11 @@ QLabel#graphError {
     font-size: 13px;
     padding-bottom: 6px;
 }
+QLabel#graphShadeNote {
+    color: $text_muted;
+    font-size: 13px;
+    padding: 2px 0 6px 0;
+}
 QPushButton#graphAdd {
     background-color: transparent;
     color: $accent;
@@ -833,6 +953,85 @@ QPushButton#graphButton:focus {
 QPushButton#graphButton[role="primary"]:focus {
     border-color: $text;
 }
+QScrollArea#chartCells, QScrollArea#chartCells > QWidget#qt_scrollarea_viewport {
+    background-color: transparent;
+}
+QWidget#chartClear, QWidget#chartClear QLabel {
+    background-color: transparent;
+}
+QScrollArea#chartCells QScrollBar:horizontal {
+    background: transparent;
+    height: 8px;
+}
+QScrollArea#chartCells QScrollBar::handle:horizontal {
+    background: $border;
+    border-radius: 4px;
+    min-width: 24px;
+}
+QScrollArea#chartCells QScrollBar::add-line:horizontal,
+QScrollArea#chartCells QScrollBar::sub-line:horizontal {
+    width: 0;
+}
+QScrollArea#chartCells::corner, QScrollArea#chartCells QScrollBar::add-page:horizontal,
+QScrollArea#chartCells QScrollBar::sub-page:horizontal {
+    background: transparent;
+}
+QFrame#chartTable {
+    background-color: $border; /* the lines between the cells */
+    border-radius: 12px;
+}
+QLineEdit#chartCell {
+    background-color: $surface_sunken;
+    border: 2px solid $surface_sunken;
+    border-radius: 0;
+    padding: 0 9px;
+    font-size: 14px;
+    selection-background-color: $accent;
+    selection-color: $on_accent;
+}
+QLineEdit#chartCell[head="true"] {
+    background-color: $surface_raised;
+    border-color: $surface_raised;
+    font-weight: 600;
+}
+QLineEdit#chartCell[corner="top-left"] {
+    border-top-left-radius: 11px;
+}
+QLineEdit#chartCell[corner="top-right"] {
+    border-top-right-radius: 11px;
+}
+QLineEdit#chartCell[corner="bottom-left"] {
+    border-bottom-left-radius: 11px;
+}
+QLineEdit#chartCell[corner="bottom-right"] {
+    border-bottom-right-radius: 11px;
+}
+QLineEdit#chartCell[unused="true"] {
+    color: $text_muted;
+}
+QLineEdit#chartCell[wrong="true"] {
+    border-color: $danger;
+}
+QLineEdit#chartCell:focus {
+    border-color: $accent;
+}
+QPushButton#chartButton {
+    border: 2px solid transparent;
+    border-radius: 18px;
+    padding: 0 14px 0 12px;
+    font-size: 14px;
+    font-weight: 600;
+}
+QPushButton#chartButton:focus {
+    border-color: $accent;
+}
+QLabel#chartMessage {
+    font-size: 14px;
+}
+QLabel#chartHint {
+    color: $text_muted;
+    font-size: 13px;
+}
 QFrame#graphUndo {
     background-color: $surface_raised;
     border-radius: 20px;
@@ -870,7 +1069,8 @@ QFrame#graphMenu {
     border: 1px solid $border;
     border-radius: 12px;
 }
-QFrame#graphMenu QLabel, QFrame#graphMenu QCheckBox {
+QFrame#graphMenu QLabel, QFrame#graphMenu QCheckBox, QFrame#graphMenu QWidget#graphMenuClear,
+QScrollArea#graphMenuClear > QWidget#qt_scrollarea_viewport {
     background-color: transparent;
 }
 QFrame#graphMenu QLabel#graphMenuLabel {
@@ -1577,7 +1777,8 @@ QFrame#settingRow QFrame#stylePicker, QFrame#settingRow QWidget#accentPicker,
 QFrame#settingRow QFrame#accentGap, QFrame#settingRow QWidget#accentNamePanel,
 QFrame#settingRow QWidget#creditsPanel, QSlider#wallpaperSlider, QSlider#tintSlider,
 QFrame#settingRow QWidget#cornerPicker,
-QFrame#settingRow QWidget#notemateStrip, QFrame#settingRow QWidget#notemateSet {
+QFrame#settingRow QWidget#notemateStrip, QFrame#settingRow QWidget#notemateSet,
+QFrame#settingRow QWidget#notemateSide {
     background-color: transparent;
 }
 QLabel#notemateTileName, QLabel#notemateHint {
@@ -1798,13 +1999,13 @@ QLabel#practiceText {
     font-size: 13px;
 }
 QFrame#tipBanner, QFrame#leftOutBanner, QFrame#saveBanner, QFrame#cardNotice,
-QFrame#reviewNotice {
+QFrame#reviewNotice, QFrame#boxNotice {
     background-color: $accent_soft;
     border: 1px solid $border;
     border-radius: 12px;
 }
 QFrame#tipBanner QLabel, QFrame#leftOutBanner QLabel, QFrame#saveBanner QLabel,
-QFrame#cardNotice QLabel, QFrame#reviewNotice QLabel {
+QFrame#cardNotice QLabel, QFrame#reviewNotice QLabel, QFrame#boxNotice QLabel {
     background-color: transparent;
     color: $text;
     font-size: 13px;
@@ -1974,7 +2175,7 @@ QToolTip {
     background-color: $surface_raised;
 }
 QMenu, QComboBox QAbstractItemView, QFrame#cardMenuPopup, QFrame#colourMenu,
-QFrame#popover, QFrame[role="popup"] {
+QFrame#popover, QFrame#dayPicker, QFrame[role="popup"] {
     background-color: $surface;
 }
 QLabel[role="screenTitle"] {
