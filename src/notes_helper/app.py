@@ -155,6 +155,7 @@ def run(argv: Sequence[str] | None = None) -> int:
     restart = False
     errors = ErrorReporter(ErrorLog(folder / ERROR_LOG_NAME, app_version()))
     errors.install()  # an error at the start is written down too (task 9.1)
+    errors.log.watch_crashes()  # and a crash, at the next start (task 9.20)
     try:
         apply_theme(app)
         load_maths_fonts()  # the formula fonts (task 7.23)
@@ -203,6 +204,7 @@ def run(argv: Sequence[str] | None = None) -> int:
                 cleanup.shutdown()
             conn.close()
     finally:
+        errors.log.stop_watching()
         instance.release()  # before a restart: the new copy must get the lock
         if restart:  # a restore waits: start again, now the database is closed
             program, arguments = relaunch_command(argv)
