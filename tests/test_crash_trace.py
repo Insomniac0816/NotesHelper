@@ -13,7 +13,7 @@ from notes_helper.error_log import CRASH_FILE_NAME, ERROR_LOG_NAME, SIZE_LIMIT, 
 # The app in the folder argv[1]. Once its window is up: "crash" as damaged memory does,
 # "handled" for an error the system deals with itself, then a normal end.
 _RUN = """
-import ctypes, faulthandler, sys
+import ctypes, faulthandler, signal, sys
 from pathlib import Path
 from PySide6.QtCore import QTimer
 from PySide6.QtWidgets import QApplication
@@ -21,6 +21,12 @@ from notes_helper import app
 from notes_helper.ui.main_window import MainWindow
 
 folder, how = Path(sys.argv[1]), sys.argv[2]
+if sys.platform == "darwin":
+    # Once the trace is written, end at once instead of being stopped by the system: macOS then
+    # shows "Python quit unexpectedly", which takes the focus from every test after this one.
+    libc = ctypes.CDLL(None)
+    libc.signal.argtypes, libc.signal.restype = [ctypes.c_int, ctypes.c_void_p], ctypes.c_void_p
+    libc.signal(int(signal.SIGABRT), ctypes.cast(libc._exit, ctypes.c_void_p))
 app.library_dir = lambda: folder
 app.app_version = lambda: sys.argv[3]
 show = MainWindow.showEvent

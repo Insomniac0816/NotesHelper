@@ -153,13 +153,17 @@ SCREENS: dict[str, Callable[[App], None]] = {
 
 
 @pytest.mark.parametrize("screen", SCREENS)
-def test_no_button_is_cut_off(app: App, screen: str) -> None:
+def test_no_button_is_cut_off(app: App, qtbot: QtBot, screen: str) -> None:
     app.wide(SMALLEST)
     SCREENS[screen](app)
     QTest.qWait(50)
     page = app.window.current_page()
     assert page is not None and page.isVisible()
-    assert cut_off(app.window) == []
+
+    def all_whole() -> None:
+        assert cut_off(app.window) == []
+
+    qtbot.waitUntil(all_whole)  # a slow Mac may still be laying the page out
     if page is app.reader:  # nor the note or the PDF beside it
         splitter = app.reader.splitter
         assert splitter.width() >= splitter.minimumSizeHint().width()
@@ -280,19 +284,24 @@ def _add_notemates(app: App, screen: SettingsScreen, folder: Path, count: int) -
 
 @pytest.mark.parametrize("pictures", [1, 3, 6])
 def test_a_notemates_pictures_never_push_the_controls_out(
-    app: App, tmp_path: Path, pictures: int
+    app: App, qtbot: QtBot, tmp_path: Path, pictures: int
 ) -> None:
     """They made the whole page wider than the window: every control at its right end was
     out of reach. Made smaller step by step, and straight to the smallest."""
     app.wide(1500)
     screen = _settings(app)
     _add_notemates(app, screen, tmp_path, pictures)
+    page, view = screen.page_scroll.widget(), screen.page_scroll.viewport()
+    assert page is not None
+
+    def all_fits() -> None:
+        assert page.width() == view.width(), app.window.width()
+        assert cut_off(app.window) == [], app.window.width()
+
     for width in (*range(1500, SMALLEST, -90), SMALLEST, 1500, SMALLEST):
         app.wide(width)
-        QApplication.processEvents()
-        page = screen.page_scroll.widget()
-        assert page is not None and page.width() == screen.page_scroll.viewport().width(), width
-        assert cut_off(app.window) == [], width
+        # Not always at once: what wraps is laid out again after the page has its new width.
+        qtbot.waitUntil(all_fits)
     panel = screen.notemate_sets[State.IDLE].panel
     assert panel.stacked or pictures == 1  # one picture may fit beside its buttons
     for tile in screen.notemate_strip.tiles:  # each picture whole, and inside the strip
