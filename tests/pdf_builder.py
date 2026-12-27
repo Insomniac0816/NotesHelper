@@ -13,6 +13,9 @@ import zlib
 from dataclasses import dataclass, field
 from pathlib import Path
 
+import contextlib
+import os
+
 import pypdfium2 as pdfium
 import pypdfium2.raw as raw
 
@@ -97,6 +100,13 @@ class PageSpec:
 
 
 def build_pdf(path: Path, pages: list[PageSpec]) -> Path:
+    from notes_helper.importer.render import PDFIUM_LOCK  # probe: PROBE_LOCK=1 is the fix
+
+    with PDFIUM_LOCK if os.environ.get("PROBE_LOCK") == "1" else contextlib.nullcontext():
+        return _build_pdf(path, pages)
+
+
+def _build_pdf(path: Path, pages: list[PageSpec]) -> Path:
     doc = pdfium.PdfDocument.new()
     for spec in pages:
         page = doc.new_page(spec.width, spec.height)
