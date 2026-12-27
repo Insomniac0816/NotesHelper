@@ -73,6 +73,7 @@ from PySide6.QtSvg import QSvgRenderer
 from notes_helper.core.callout import Callout, callout_of, tone
 from notes_helper.core.drawing import read_drawing
 from notes_helper.core.equation import render
+from notes_helper.core.languages import LanguageFonts
 from notes_helper.core.marks import Format, Marks, highlight_of, runs
 from notes_helper.core.model import NodeType, TreeNode
 from notes_helper.core.pill import shows_as_pill
@@ -84,6 +85,7 @@ from notes_helper.ui.callouts import CALLOUT_ICONS, ICON_SIZE, paint_box
 from notes_helper.ui.chart.drawing import drawing_size, paint_drawing
 from notes_helper.ui.graph.painter import GraphLook
 from notes_helper.ui.icons import svg
+from notes_helper.ui.note_font import NoteFonts
 from notes_helper.ui.reader.node_row import (
     CALLOUT_SPACE,
     IMAGE_MAX_HEIGHT,
@@ -155,11 +157,16 @@ class PdfLook:
 
     tokens: ThemeTokens
     family: str  # the note font, or the app's own
+    languages: LanguageFonts = ()  # fonts for other languages (task 9.7), installed
     text_size: int = 16  # px, the reader's Text size setting
     leading: float = LEADING
     page: QPageSize.PageSizeId = QPageSize.PageSizeId.A4
     math_font: str | None = None  # the STIX Two Math file, for equations
     title: str = ""  # the PDF's title, shown by viewers
+
+    @property
+    def fonts(self) -> NoteFonts:
+        return NoteFonts(self.family, self.languages)
 
     @property
     def content_width(self) -> float:
@@ -424,7 +431,7 @@ class _Builder:
         scale, weight, _, _ = ROW_LOOK[kind]
         px = max(round(self.look.text_size * scale * size_scale(node.style.size)), 8)
         look = QTextCharFormat()
-        look.setFontFamilies([self.look.family])
+        look.setFontFamilies(self.look.fonts.families(()))
         look.setFontPointSize(px * POINTS_PER_PX)
         look.setFontWeight(weight)
         colour = note_colour(tokens, node.style.colour)
@@ -461,13 +468,30 @@ class _Builder:
         for part, formats in runs(text, marks):
             shown = formats - {Format.HIDDEN}
             if not shown:
-                self.cursor.insertText(part.replace("\n", LINE_SEPARATOR), base)
+                self._plain(self.cursor, part, base, text)
                 continue
             for start, end, mark in formatted_pieces(part, shown, tint=False, tokens=tokens):
                 look = QTextCharFormat(base)
                 look.merge(mark)
-                piece = part[start:end].replace("\n", LINE_SEPARATOR)
-                self.cursor.insertText(piece, look)
+                piece = part[start:end]
+                if shown & {Format.CODE, Format.MATH}:  # these keep their own font
+                    self.cursor.insertText(piece.replace("\n", LINE_SEPARATOR), look)
+                else:
+                    self._plain(self.cursor, piece, look, text)
+
+    def _plain(self, cursor: QTextCursor, part: str, look: QTextCharFormat, whole: str) -> None:
+        """``part`` of the row's text ``whole`` in ``look``, each language in its font."""
+        part = part.replace("\n", LINE_SEPARATOR)
+        at = 0
+        for start, end, font in self.look.fonts.stretches(part, whole):
+            if at < start:
+                cursor.insertText(part[at:start], look)
+            own = QTextCharFormat(look)
+            own.setFontFamilies([font])
+            cursor.insertText(part[start:end], own)
+            at = end
+        if at < len(part):
+            cursor.insertText(part[at:], look)
 
     def _picture(self, item: TreeNode, indent: int) -> None:
         node = item.node
@@ -548,7 +572,7 @@ class _Builder:
                 tint.setBackground(QColor(tokens.surface_raised))
                 cell.setFormat(tint)
             cursor = cell.firstCursorPosition()
-            cursor.insertText(text.replace("\n", LINE_SEPARATOR), cell_look)
+            self._plain(cursor, text, cell_look, text)
         self._close(container)
 
     def _equation(self, item: TreeNode, indent: int) -> None:
@@ -576,7 +600,7 @@ class _Builder:
         code = QTextCharFormat(base)
         code.setFontFamilies([code_family()])
         code.setBackground(QColor(back or tokens.surface_raised))
-        self._text(node.content, (), code)
+        self.cursor.insertText(node.content.replace("\n", LINE_SEPARATOR), code)
 
 
 def _is_pill(item: TreeNode, parent: TreeNode | None) -> bool:

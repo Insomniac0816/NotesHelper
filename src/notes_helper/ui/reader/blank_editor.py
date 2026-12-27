@@ -63,6 +63,7 @@ class BlankEditor(QLineEdit):
         row.blank_widget = self
         font = row.text_font
         self.setFont(font)
+        families = ", ".join(f"'{family}'" for family in font.families())
         tokens = current_tokens()
         shown = row.study
         cover = shown.cover(blank) if shown is not None else None
@@ -72,7 +73,7 @@ class BlankEditor(QLineEdit):
             f"QLineEdit#blankEditor {{ background: {colour}; color: {tokens.text};"
             f" border: none; border-bottom: 2px solid {tokens.accent}; border-radius: 0;"
             f" padding: 0; font-size: {font.pixelSize()}px; font-weight: {font.weight().value};"
-            f" font-family: '{font.family()}'; }}"
+            f" font-family: {families}; }}"
         )
         self.setText(typed)
         self.place()

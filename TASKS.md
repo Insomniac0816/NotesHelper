@@ -24,7 +24,7 @@ released; their task lists are in Git history.
 - [ ] 9.4 Words broken at ligatures.
 - [ ] 9.5 Credit-line watermarks imported as lines.
 - [x] 9.6 Home cards that say more.
-- [ ] 9.7 Fonts per language.
+- [x] 9.7 Fonts per language.
 - [ ] 9.8 Font per notebook.
 - [ ] 9.9 Links between notes and backlinks.
 - [ ] 9.10 Long notes open faster.

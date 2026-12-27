@@ -19,6 +19,7 @@ from notes_helper.core.graph import Graph
 from notes_helper.core.model import Node, TreeNode
 from notes_helper.ui.chart.drawing import drawing_size, paint_drawing
 from notes_helper.ui.graph.painter import GraphLook
+from notes_helper.ui.note_font import NoteFonts
 from notes_helper.ui.reader.node_row import IMAGE_GAP, LEADING, ImageRow, RowHost, TagMode
 from notes_helper.ui.theme import current_tokens
 
@@ -31,7 +32,7 @@ class GraphRow(ImageRow):
         *,
         indent: int = 0,
         text_size: int = 16,
-        font_family: str | None = None,
+        fonts: NoteFonts | None = None,
         show_page: bool = True,
         editing: bool = False,
         handles: bool = True,
@@ -48,7 +49,7 @@ class GraphRow(ImageRow):
             None,
             indent=indent,
             text_size=text_size,
-            font_family=font_family,
+            fonts=fonts,
             show_page=show_page,
             editing=editing,
             handles=handles,

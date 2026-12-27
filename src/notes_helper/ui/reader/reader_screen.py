@@ -245,7 +245,7 @@ from notes_helper.ui.help.editing_guide import EditingGuidePanel
 from notes_helper.ui.help.practice_banner import PracticeBanner
 from notes_helper.ui.help.tips import EDIT_TIP, LeftOutBanner, NoticeBar, offer_tip
 from notes_helper.ui.icon_motion import animate_icons
-from notes_helper.ui.note_font import resolve_family
+from notes_helper.ui.note_font import NoteFonts, resolve_fonts
 from notes_helper.ui.overlay import (
     ConfirmPopup,
     MessagePopup,
@@ -658,6 +658,7 @@ LOOK_KEYS: Final = frozenset(
     {
         store.TEXT_SIZE.key,
         store.NOTE_FONT.key,
+        store.LANGUAGE_FONTS.key,
         store.READER_WIDTH.key,
         store.LINE_SPACING.key,
         store.PAGE_TAGS.key,
@@ -1263,11 +1264,15 @@ class ReaderScreen(QWidget):
     def prefs(self) -> AppSettings:
         return self._prefs
 
+    def _note_fonts(self) -> NoteFonts:
+        prefs = self._prefs
+        return resolve_fonts(prefs.get(store.NOTE_FONT), prefs.get(store.LANGUAGE_FONTS))
+
     def _apply_view_settings(self) -> None:
         prefs, view = self._prefs, self.note_view
         view.set_select_blocks(prefs.get(store.SELECT_BLOCKS))
         view.set_text_size(prefs.get(store.TEXT_SIZE))
-        view.set_font_family(resolve_family(prefs.get(store.NOTE_FONT)))
+        view.set_fonts(self._note_fonts())
         view.set_reader_width(narrow=prefs.get(store.READER_WIDTH) is ReaderWidth.NARROW)
         compact = prefs.get(store.LINE_SPACING) is LineSpacing.COMPACT
         view.set_line_spacing(COMPACT_LEADING if compact else LEADING)
@@ -2036,12 +2041,13 @@ class ReaderScreen(QWidget):
     def pdf_look(self, title: str = "") -> PdfLook:
         """How a PDF export looks now: the Light version of the style, the reader's text
         size, line spacing and note font, and the locale's page size."""
-        prefs = self._prefs
+        prefs, fonts = self._prefs, self._note_fonts()
         load_maths_fonts()
         compact = prefs.get(store.LINE_SPACING) is LineSpacing.COMPACT
         return PdfLook(
             tokens=paper_tokens(prefs.get(store.STYLE), prefs.get(store.ACCENT)),
-            family=resolve_family(prefs.get(store.NOTE_FONT)) or self.font().family(),
+            family=fonts.family or self.font().family(),
+            languages=fonts.languages,
             text_size=prefs.get(store.TEXT_SIZE),
             leading=COMPACT_LEADING if compact else LEADING,
             page=locale_page_size(),

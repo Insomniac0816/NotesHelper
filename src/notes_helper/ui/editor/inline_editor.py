@@ -39,14 +39,16 @@ Formulas (task 7.23): a ``$`` typed to close ``$...$`` on the row turns the text
 a formula and drops both dollar signs (``core.formula.typed_formula``), as an undo step of its
 own, so Ctrl+Z straight after puts the dollars back. The same setting turns it off; never in
 a code mark or a caption. While typing, each formula's letters stay italic and the rest
-upright (``_restyle_formulas``). Text an input method commits (Microsoft Pinyin) converts
-as typed text does.
+upright (``_restyle_formulas``). Each language's characters are drawn in its font
+(``_restyle_languages``, task 9.7), captions and table cells too. Text an input method
+commits (Microsoft Pinyin) converts as typed text does.
 Its context menu holds the text box's own actions, then what ``extend_menu`` adds.
 """
 
 from __future__ import annotations
 
 from collections.abc import Callable, Sequence
+from itertools import groupby
 from typing import Final, Protocol
 
 from PySide6.QtCore import QEvent, QMimeData, QPoint, QRect, Qt
@@ -61,6 +63,7 @@ from PySide6.QtGui import (
     QTextBlockFormat,
     QTextCharFormat,
     QTextCursor,
+    QTextFormat,
     QTextOption,
 )
 from PySide6.QtWidgets import QFrame, QMenu, QTextEdit, QWidget
@@ -89,6 +92,7 @@ from notes_helper.core.toolbar import (
     INSERT_KEYS,
     SHOW_LABEL,
 )
+from notes_helper.ui.note_font import NoteFonts, language_ranges
 from notes_helper.ui.shortcuts import insert_name, matches
 from notes_helper.ui.text_formats import (
     char_format,
@@ -176,6 +180,8 @@ class InlineEditor(QTextEdit):
         self._script: Script | None = None  # script typing on (Word's way), or off
         self._script_typing = False  # a typed script moves the cursor, keeping it on
         self.symbol_names = True  # typed LaTeX names become symbols (a setting, task 7.22)
+        self.fonts = NoteFonts()  # the languages' fonts (task 9.7); the row gives the font
+        self._language_looks = False  # some of the text is in one of them
         self.setAcceptRichText(False)
         self.setUndoRedoEnabled(False)  # undo is the note's, not the text box's
         self.setFrameShape(QFrame.Shape.NoFrame)
@@ -246,10 +252,11 @@ class InlineEditor(QTextEdit):
         self.set_text(text, marks)
 
     def set_font(self, font: QFont) -> None:
-        """Draw the text in ``font`` (the row's font changed), keeping the text, marks
-        and cursor."""
+        """Draw the text in ``font``, and ``fonts`` (the row's changed), keeping the text,
+        marks and cursor."""
         self.setFont(font)
         self.document().setDefaultFont(font)
+        self._change_look(self._restyle_languages)
 
     def set_text(self, text: str, marks: Marks = ()) -> None:
         """Show ``text`` with ``marks`` without reporting it as an edit. The cursor and
@@ -283,6 +290,7 @@ class InlineEditor(QTextEdit):
             cursor.setPosition(span.start)
             cursor.setPosition(span.start + span.length, QTextCursor.MoveMode.KeepAnchor)
             cursor.setCharFormat(span.format)
+        self._restyle_languages()
         # Typing goes on in the format of the text before the cursor.
         here = self.textCursor()
         if not here.hasSelection():
@@ -411,6 +419,7 @@ class InlineEditor(QTextEdit):
             edit.setPosition(start_qt)
             edit.setPosition(end_qt, QTextCursor.MoveMode.KeepAnchor)
             edit.insertText(found.symbol.char, fmt)
+            self._restyle_languages()  # a Greek letter, in its font at once
             after = QTextCursor(self.document())
             after.setPosition(edit.position() + typed)
             self.setTextCursor(after)
@@ -459,6 +468,57 @@ class InlineEditor(QTextEdit):
                 look = QTextCharFormat()
                 math_look(look, italic=piece.italic)
                 cursor.mergeCharFormat(look)
+
+    def _restyle_languages(self) -> None:
+        """Draw each language in its font, as the row does (task 9.7), and the rest in the
+        row's: typed text took the font of the character before. Code and formulas keep
+        theirs. A look only: the marks do not change."""
+        if not self.fonts.languages and not self._language_looks:
+            return
+        self._language_looks = bool(self.fonts.languages)
+        text = self.toPlainText()
+        fonts: list[str | None] = [None] * to_qt(text, len(text))
+        for span in language_ranges(text, self.fonts):
+            family = span.format.fontFamilies()[0]
+            fonts[span.start : span.start + span.length] = [family] * span.length
+        changes: list[tuple[int, int, QTextCharFormat]] = []
+        block = self.document().begin()
+        while block.isValid():
+            it = block.begin()
+            while not it.atEnd():
+                fragment = it.fragment()
+                it += 1
+                look = fragment.charFormat()
+                if formats_of(look) & {Format.CODE, Format.MATH}:
+                    continue
+                shown = look.fontFamilies()
+                now = shown[0] if shown else None
+                at, end = fragment.position(), fragment.position() + fragment.length()
+                for wanted, run in groupby(fonts[at:end]):
+                    stop = at + len(list(run))
+                    if wanted != now:
+                        changed = QTextCharFormat(look)
+                        if wanted is None:
+                            changed.clearProperty(QTextFormat.Property.FontFamilies.value)
+                        else:
+                            changed.setFontFamilies([wanted])
+                        changes.append((at, stop, changed))
+                    at = stop
+            block = block.next()
+        for start, stop, changed in changes:  # after the walk: they cut its fragments
+            cursor = QTextCursor(self.document())
+            cursor.setPosition(start)
+            cursor.setPosition(stop, QTextCursor.MoveMode.KeepAnchor)
+            cursor.setCharFormat(changed)
+
+    def _change_look(self, *steps: Callable[[], None]) -> None:
+        """Run ``steps``, which change only how the text looks: not reported as an edit."""
+        before, self._loading = self._loading, True
+        try:
+            for step in steps:
+                step()
+        finally:
+            self._loading = before
 
     def highlight(self, colour: Format | None, *, toggle_: bool = False) -> bool:
         """Highlight the selection in ``colour`` (None: take the highlight away), as one
@@ -585,11 +645,8 @@ class InlineEditor(QTextEdit):
     def _on_text_changed(self) -> None:
         if not self._loading and self._node_id is not None:
             if self._formatting:
-                self._loading = True  # a change of look only, not an edit
-                try:
-                    self._restyle_formulas()
-                finally:
-                    self._loading = False
+                self._change_look(self._restyle_formulas)
+            self._change_look(self._restyle_languages)
             self._host.text_edited(self._node_id, self.toPlainText(), self.marks)
 
     def event(self, event: QEvent) -> bool:

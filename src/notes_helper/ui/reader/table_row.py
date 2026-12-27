@@ -49,6 +49,7 @@ from PySide6.QtWidgets import QApplication, QWidget
 from notes_helper.core.marks import Marks
 from notes_helper.core.model import Node, TreeNode
 from notes_helper.core.table import MIN_WIDTH, Table, Widths, clean_width
+from notes_helper.ui.note_font import NoteFonts, language_ranges
 from notes_helper.ui.reader.node_row import (
     LEADING,
     NodeRow,
@@ -126,7 +127,7 @@ class TableRow(NodeRow):
         *,
         indent: int = 0,
         text_size: int = 16,
-        font_family: str | None = None,
+        fonts: NoteFonts | None = None,
         show_page: bool = True,
         editing: bool = False,
         handles: bool = True,
@@ -150,7 +151,7 @@ class TableRow(NodeRow):
             host,
             indent=indent,
             text_size=text_size,
-            font_family=font_family,
+            fonts=fonts,
             show_page=show_page,
             editing=editing,
             handles=handles,
@@ -161,6 +162,10 @@ class TableRow(NodeRow):
         self.setAccessibleName(self._accessible_name())
 
     # State
+
+    def set_fonts(self, fonts: NoteFonts) -> None:
+        self._cells = {}  # kept by the row's font, which does not say which language has which
+        super().set_fonts(fonts)
 
     @property
     def table(self) -> Table:
@@ -249,7 +254,7 @@ class TableRow(NodeRow):
                 place = (text, font_key, leading, wrap)
                 cell = used.get(place) or kept.get(place)
                 if cell is None:
-                    cell = self._layout_cell(text, fonts[look], leading, wrap)
+                    cell = self._layout_cell(text, fonts[look], leading, wrap, self._fonts)
                 used[place] = cell
                 cells.append(cell)
             rows.append(tuple(cells))
@@ -262,8 +267,13 @@ class TableRow(NodeRow):
         return grid
 
     @staticmethod
-    def _layout_cell(text: str, font: QFont, leading: int, wrap: float) -> _Cell:
+    def _layout_cell(
+        text: str, font: QFont, leading: int, wrap: float, languages: NoteFonts
+    ) -> _Cell:
         layout = QTextLayout(layout_text(text), font)
+        formats = language_ranges(text, languages)
+        if formats:
+            layout.setFormats(formats)
         option = QTextOption()
         option.setWrapMode(QTextOption.WrapMode.WrapAtWordBoundaryOrAnywhere)
         layout.setTextOption(option)

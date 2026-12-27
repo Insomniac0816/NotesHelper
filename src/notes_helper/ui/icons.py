@@ -28,6 +28,10 @@ def _gear_path() -> str:
 
 
 _SHAPES: Final[dict[str, str]] = {
+    "globe": (  # fonts for other languages (task 9.7)
+        '<circle cx="12" cy="12" r="8.5"/><ellipse cx="12" cy="12" rx="3.8" ry="8.5"/>'
+        '<path d="M3.5 12h17"/>'
+    ),
     "home": '<path d="M4 10.5 12 4l8 6.5V19a1 1 0 0 1-1 1h-4.5v-6h-5v6H5a1 1 0 0 1-1-1z"/>',
     "settings": _gear_path(),
     "search": '<circle cx="11" cy="11" r="6.5"/><path d="m20 20-4.4-4.4"/>',

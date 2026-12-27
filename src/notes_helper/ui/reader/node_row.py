@@ -74,6 +74,7 @@ from notes_helper.core.toolbar import size_scale
 from notes_helper.ui import motion
 from notes_helper.ui.callouts import CALLOUT_ICONS, ICON_SIZE, paint_box
 from notes_helper.ui.icons import icon
+from notes_helper.ui.note_font import NoteFonts, language_ranges
 from notes_helper.ui.shortcuts import tip_keys
 from notes_helper.ui.text_formats import code_family, format_ranges, study_ranges, to_qt
 from notes_helper.ui.theme import ThemeTokens, current_tokens
@@ -295,7 +296,7 @@ class NodeRow(QWidget):
         *,
         indent: int = 0,
         text_size: int = 16,
-        font_family: str | None = None,
+        fonts: NoteFonts | None = None,
         show_page: bool = True,
         editing: bool = False,
         handles: bool = True,
@@ -335,8 +336,8 @@ class NodeRow(QWidget):
         self.blank_widget: QWidget | None = None  # the blank editor, while it sits here
         self._font = QFont(self.font())
         self._default_families = self._font.families() or [self._font.family()]
-        if font_family is not None:
-            self._font.setFamilies([font_family])
+        self._fonts = fonts if fonts is not None else NoteFonts()
+        self._font.setFamilies(self._fonts.families(self._default_families))
         self._tag_font = QFont(self.font())
         self._layout_cache: tuple[int, QTextLayout, float] | None = None
         self._heights: dict[int, float] = {}  # text height by text width
@@ -762,12 +763,16 @@ class NodeRow(QWidget):
         self.updateGeometry()
         self.update()
 
-    def set_font_family(self, family: str | None) -> None:
-        """Draw the text in ``family`` (None: the default font). Size and weight stay."""
-        families = [family] if family is not None else self._default_families
-        if self._font.families() == families:
+    @property
+    def fonts(self) -> NoteFonts:
+        return self._fonts
+
+    def set_fonts(self, fonts: NoteFonts) -> None:
+        """Draw the text in ``fonts``. Size and weight stay."""
+        if fonts == self._fonts:
             return
-        self._font.setFamilies(families)
+        self._fonts = fonts
+        self._font.setFamilies(fonts.families(self._default_families))
         self._forget_layout()
         self.updateGeometry()
         self.update()
@@ -924,6 +929,7 @@ class NodeRow(QWidget):
             if shown is not None
             else format_ranges(self.text, self.marks, tint=self._editing)
         )
+        formats = [*language_ranges(text, self._fonts, self.text), *formats]
         if badge:
             muted = QTextCharFormat()
             muted.setForeground(QColor(current_tokens().text_muted))
@@ -1518,7 +1524,7 @@ class ImageRow(NodeRow):
         *,
         indent: int = 0,
         text_size: int = 16,
-        font_family: str | None = None,
+        fonts: NoteFonts | None = None,
         show_page: bool = True,
         editing: bool = False,
         handles: bool = True,
@@ -1537,7 +1543,7 @@ class ImageRow(NodeRow):
             host,
             indent=indent,
             text_size=text_size,
-            font_family=font_family,
+            fonts=fonts,
             show_page=show_page,
             editing=editing,
             handles=handles,
@@ -1643,7 +1649,7 @@ class EquationRow(NodeRow):
         font_file: str | None = None,
         indent: int = 0,
         text_size: int = 16,
-        font_family: str | None = None,
+        fonts: NoteFonts | None = None,
         show_page: bool = True,
         editing: bool = False,
         handles: bool = True,
@@ -1662,7 +1668,7 @@ class EquationRow(NodeRow):
             host,
             indent=indent,
             text_size=text_size,
-            font_family=code_family(),  # the source, shown when it cannot be drawn
+            fonts=NoteFonts(code_family()),  # the source, shown when it cannot be drawn
             show_page=show_page,
             editing=editing,
             handles=handles,
@@ -1670,12 +1676,12 @@ class EquationRow(NodeRow):
             leading=leading,
             parent=parent,
         )
-        del font_family  # the note font is for text: an equation has its own
+        del fonts  # the note fonts are for text: an equation has its own
 
     # Drawing
 
-    def set_font_family(self, family: str | None) -> None:
-        """The note font does not apply: the source stays in the code font."""
+    def set_fonts(self, fonts: NoteFonts) -> None:
+        """The note fonts do not apply: the source stays in the code font."""
 
     def drawn(self) -> Drawn:
         """The equation drawn at the row's size and colour (drawn again only when one of

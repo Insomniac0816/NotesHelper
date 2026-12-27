@@ -300,6 +300,8 @@ TEXT_SIZE: Final = Setting(
 )
 # Task 6.11: the font family of note text; "" for the default.
 NOTE_FONT: Final = Setting("reader/font_family", "", _text)
+# Task 9.7: the fonts of other languages, as JSON (``core.languages.read_fonts``); "" for none.
+LANGUAGE_FONTS: Final = Setting("reader/language_fonts", "", _text)
 SIDEBAR_START: Final = Setting("reader/sidebar_start", SidebarStart.EXPANDED, EnumOf(SidebarStart))
 READER_WIDTH: Final = Setting("reader/width", ReaderWidth.WIDE, EnumOf(ReaderWidth))
 LINE_SPACING: Final = Setting("reader/line_spacing", LineSpacing.COMFORTABLE, EnumOf(LineSpacing))
@@ -513,6 +515,7 @@ ALL_SETTINGS: Final[tuple[Setting[Any], ...]] = (
     INTERFACE_MOTION,
     TEXT_SIZE,
     NOTE_FONT,
+    LANGUAGE_FONTS,
     SIDEBAR_START,
     READER_WIDTH,
     LINE_SPACING,

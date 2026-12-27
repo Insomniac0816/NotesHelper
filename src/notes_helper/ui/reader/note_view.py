@@ -186,6 +186,7 @@ from notes_helper.ui.callouts import CalloutMenu, paint_box
 from notes_helper.ui.editor.cell_editor import CellEditor, CellHost
 from notes_helper.ui.editor.equation_editor import EquationEditor
 from notes_helper.ui.editor.inline_editor import InlineEditor
+from notes_helper.ui.note_font import NoteFonts
 from notes_helper.ui.reader.blank_editor import BlankEditor
 from notes_helper.ui.reader.graph_row import GraphRow
 from notes_helper.ui.reader.node_row import (
@@ -575,7 +576,7 @@ class NoteView(QScrollArea):
         self._image_path: Callable[[str], Path] = Path
         self._text_size, self._show_pages = 16, False
         self._pages_open = True
-        self._font_family: str | None = None  # None: the default font (task 6.11)
+        self._fonts = NoteFonts()  # the default font (task 6.11), no others (task 9.7)
         self._tags = TagMode.HOVER
         self._leading = LEADING
         self._narrow = False
@@ -786,7 +787,7 @@ class NoteView(QScrollArea):
                 self,
                 indent=indent,
                 text_size=self._text_size,
-                font_family=self._font_family,
+                fonts=self._fonts,
                 show_page=self._show_pages,
                 editing=self._editing,
                 handles=self._handles,
@@ -799,7 +800,7 @@ class NoteView(QScrollArea):
                 self,
                 indent=indent,
                 text_size=self._text_size,
-                font_family=self._font_family,
+                fonts=self._fonts,
                 show_page=self._show_pages,
                 editing=self._editing,
                 handles=self._handles,
@@ -814,7 +815,7 @@ class NoteView(QScrollArea):
                 self._image_path(stored) if stored else None,
                 indent=indent,
                 text_size=self._text_size,
-                font_family=self._font_family,
+                fonts=self._fonts,
                 show_page=self._show_pages,
                 editing=self._editing,
                 handles=self._handles,
@@ -827,7 +828,7 @@ class NoteView(QScrollArea):
             self,
             indent=indent,
             text_size=self._text_size,
-            font_family=self._font_family,
+            fonts=self._fonts,
             show_page=self._show_pages,
             editing=self._editing,
             handles=self._handles,
@@ -941,14 +942,17 @@ class NoteView(QScrollArea):
     def text_size(self) -> int:
         return self._text_size
 
-    def set_font_family(self, family: str | None) -> None:
-        """Draw every row, and the open editor, in ``family`` (None: the default font).
-        Pass an installed family: see ``note_font.resolve_family``."""
-        if family == self._font_family:
+    def set_fonts(self, fonts: NoteFonts) -> None:
+        """Draw every row, and the open editor, in ``fonts`` (installed ones: see
+        ``note_font.resolve_fonts``)."""
+        if fonts == self._fonts:
             return
-        self._font_family = family
+        self._fonts = fonts
         for row in self._rows:
-            row.set_font_family(family)
+            row.set_fonts(fonts)
+        for each in (self._text_editor, self._cell_editor):
+            if each is not None:
+                each.fonts = fonts
         editor, open_row = self._editor, self._editor_row
         if isinstance(open_row, TableRow) and editor is not None:
             editor.set_font(open_row.cell_font(open_row.cell[0]))
@@ -958,7 +962,7 @@ class NoteView(QScrollArea):
 
     @property
     def font_family(self) -> str | None:
-        return self._font_family
+        return self._fonts.family
 
     @property
     def tag_mode(self) -> TagMode:
@@ -1993,6 +1997,7 @@ class NoteView(QScrollArea):
                 self._text_editor.extend_menu = self._text_menu
             editor = self._text_editor
         editor.symbol_names = self._symbol_names
+        editor.fonts = self._fonts
         if self._editor is not None and self._editor is not editor:
             self._editor.finish()
             self._editor.setParent(self)

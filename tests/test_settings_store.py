@@ -99,6 +99,7 @@ def test_reset_restores_every_setting(tmp_path: Path) -> None:
         store.INTERFACE_MOTION: store.Motion.REDUCED,
         store.TEXT_SIZE: 22,
         store.NOTE_FONT: "Arial",
+        store.LANGUAGE_FONTS: '{"greek": "Arial"}',  # task 9.7
         store.SIDEBAR_START: store.SidebarStart.COLLAPSED,
         store.READER_WIDTH: store.ReaderWidth.NARROW,
         store.LINE_SPACING: store.LineSpacing.COMPACT,

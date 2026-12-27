@@ -125,6 +125,7 @@ class CellEditor(InlineEditor):
             position = self.textCursor().position()
             self.set_text(clean)
             self.set_cursor(min(position, len(clean)))
+        self._change_look(self._restyle_languages)
         self._cell_host.cell_edited(self._node_id, self._row, self._column, clean)
 
     def _edit_key(self, event: QKeyEvent, node_id: int) -> bool:

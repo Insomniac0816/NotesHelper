@@ -82,6 +82,7 @@ from PySide6.QtWidgets import (
 
 from notes_helper.core import notemate
 from notes_helper.core.dates import moment_text
+from notes_helper.core.languages import ABOUT
 from notes_helper.core.notemate_idle import (
     MAX_IDLE_PICTURES,
     MAX_PICTURES,
@@ -122,7 +123,13 @@ from notes_helper.ui import shortcuts
 from notes_helper.ui.dropdown import Dropdown
 from notes_helper.ui.help.menu import SHOW_TIPS_TEXT
 from notes_helper.ui.help.tips import ALL_TIPS_ON_TEXT, tips_again_text
-from notes_helper.ui.note_font import PREVIEW_TEXT, installed_families, resolve_family
+from notes_helper.ui.note_font import (
+    PREVIEW_TEXT,
+    NoteFonts,
+    fonts_html,
+    installed_families,
+    resolve_fonts,
+)
 from notes_helper.ui.notemate.controls import CornerPicker, NotemateSet, NotemateStrip
 from notes_helper.ui.notemate.files import FILE_FILTER as NOTEMATE_FILTER
 from notes_helper.ui.notemate.files import NotemateFileError, NotemateFiles, problem_text
@@ -151,6 +158,7 @@ from notes_helper.ui.settings.controls import (
     ToggleSwitch,
 )
 from notes_helper.ui.settings.customise import CustomisePopup, describe
+from notes_helper.ui.settings.language_fonts import LanguageFontList
 from notes_helper.ui.settings.nav import NAV_WIDTH, NavCategory, SettingsNav
 from notes_helper.ui.settings.store import AppSettings, Place, Setting
 from notes_helper.ui.settings.theme_choice import ThemeChoicePopup
@@ -415,6 +423,11 @@ NOTEMATE_CHOOSE_TITLE: Final = "Choose a notemate picture"
 TIPS_ROW_TEXT: Final = "Tips show once each. Show them all again, once more."
 HISTORY_KEPT_TEXT: Final = "The versions of every note, together."
 DEFAULT_FONT_TEXT: Final = "Default"
+LANGUAGE_FONTS_TITLE: Final = "Font for other languages"  # task 9.7
+LANGUAGE_FONTS_TEXT: Final = (
+    "Each language you add is drawn in its own font, even inside one sentence. The others keep "
+    "the note font, or the one your computer picks."
+)
 
 
 @dataclass
@@ -947,6 +960,7 @@ class SettingsScreen(QWidget):
             "From the fonts on this computer. Headings keep their size and weight.",
             self._font_control(),
         )
+        self._build_language_fonts(note_text)
         motion = self._section(layout, "Motion")
         self._row(
             motion,
@@ -1216,10 +1230,12 @@ class SettingsScreen(QWidget):
         self.font_preview.setAccessibleName("Font preview")
 
         def show() -> None:
-            family = resolve_family(self._prefs.get(store.NOTE_FONT))
+            fonts = self._note_fonts()
+            family = fonts.family
             # A style sheet, not setFont: the app's style sheet would win over setFont.
             sheet = f"font-family: '{family}';" if family else ""
             self.font_preview.setStyleSheet(sheet)
+            self.font_preview.setText(fonts_html(PREVIEW_TEXT, fonts))
 
         self._refreshers.append(show)
         holder = QWidget()
@@ -1230,6 +1246,24 @@ class SettingsScreen(QWidget):
         column.addWidget(combo)
         column.addWidget(self.font_preview)
         return holder
+
+    def _note_fonts(self) -> NoteFonts:
+        prefs = self._prefs
+        return resolve_fonts(prefs.get(store.NOTE_FONT), prefs.get(store.LANGUAGE_FONTS))
+
+    def _build_language_fonts(self, section: SettingsSection) -> None:
+        """Task 9.7: a font for each language the student adds, listed under the row."""
+        fonts = LanguageFontList(self._prefs)
+        self.language_fonts = fonts
+        row = self._row(section, "globe", LANGUAGE_FONTS_TITLE, LANGUAGE_FONTS_TEXT, fonts.add)
+        row.add_details(fonts)
+        self._extra_search[row] = " ".join(about.label for about in ABOUT.values())
+
+        def refresh() -> None:
+            fonts.refresh()
+            row.set_details_open(bool(fonts.entries))
+
+        self._refreshers.append(refresh)
 
     def _build_wallpaper(self, layout: QVBoxLayout) -> None:
         intro = QLabel(

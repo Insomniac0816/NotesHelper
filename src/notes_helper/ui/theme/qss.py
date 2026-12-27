@@ -1725,6 +1725,17 @@ QLabel#fontPreview {
     color: $text_muted;
     font-size: 14px;
 }
+QLabel#languageName {
+    font-size: 14px;
+}
+QLabel#languageSample {
+    color: $text_muted;
+    font-size: 16px;
+}
+QLabel#languageHint {
+    color: $text_muted;
+    font-size: 13px;
+}
 QLineEdit#settingsSearch {
     background-color: $window_bg;
     border: 1px solid $border;
