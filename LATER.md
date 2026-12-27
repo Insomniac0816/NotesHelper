@@ -1,5 +1,5 @@
 # Later
-Features not yet in a version, grouped by priority (v1.4's are tasks 9.1-9.25 in `TASKS.md`).
+Features not yet in a version, grouped by priority (v1.4's are tasks 9.1-9.26 in `TASKS.md`).
 Within a group, items are in suggested build order.
 
 Every High and Medium item was moved to v1.4 on 2026-12-24, except the ones below. An item with a
