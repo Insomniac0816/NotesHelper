@@ -19,6 +19,8 @@ import os
 import pypdfium2 as pdfium
 import pypdfium2.raw as raw
 
+from notes_helper.importer.render import PDFIUM_LOCK  # probe: PROBE_LOCK=1 is the fix
+
 RGBA = tuple[int, int, int, int]
 
 
@@ -100,15 +102,20 @@ class PageSpec:
 
 
 def build_pdf(path: Path, pages: list[PageSpec]) -> Path:
-    from notes_helper.importer.render import PDFIUM_LOCK  # probe: PROBE_LOCK=1 is the fix
-
     with PDFIUM_LOCK if os.environ.get("PROBE_LOCK") == "1" else contextlib.nullcontext():
         return _build_pdf(path, pages)
 
 
 def _build_pdf(path: Path, pages: list[PageSpec]) -> Path:
     doc = pdfium.PdfDocument.new()
+    met = 0  # probe: pages made while another thread was inside pdfium
     for spec in pages:
+        if PDFIUM_LOCK.acquire(blocking=False):
+            PDFIUM_LOCK.release()
+        else:
+            met += 1
+            if met == 1:
+                os.write(2, f"\nOVERLAP in {os.environ.get('PYTEST_CURRENT_TEST')}\n".encode())
         page = doc.new_page(spec.width, spec.height)
         for op in spec.ops:
             if isinstance(op, TextOp):

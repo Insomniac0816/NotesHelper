@@ -1,19 +1,23 @@
-# Temporary (task 9.20), never merged. probe.sh <set: one|eight> <lock 0|1> <busy> <runs> <at once>
+# Temporary (task 9.20), never merged. probe.sh <set> <lock 0|1> <runs>
 set -u
 defaults write com.apple.CrashReporter DialogType none
-SET=$1; export PROBE_LOCK=$2 PROBE_BUSY=$3; RUNS=$4; WIDE=$5; TAG="$SET lock=$2 busy=$3"
-one="tests/test_original_pdf.py::test_page_tags_chapters_and_go_to_selected_scroll_the_strip"
-eight="tests/test_edit_mode.py tests/test_formatting_ui.py tests/test_hoist_ui.py tests/test_note_font.py tests/test_notebook_files.py tests/test_notebooks_screen.py tests/test_open_long_notes.py tests/test_original_pdf.py"
-[ "$SET" = one ] && F=$one || F=$eight
-mkdir -p out
-try() {
-  f="out/$SET-$PROBE_LOCK-$PROBE_BUSY-$1.txt"
-  PYTHONPATH="$PWD" uv run --no-sync pytest -p probe_busy --capture=sys --no-qt-log -v --no-header -p no:cacheprovider --tb=short $F > "$f" 2>&1; c=$?
-  echo "PROBE $TAG try $1 exit $c | $(grep -E '[0-9]+ (passed|failed)' "$f" | tail -1 | tr -d =)"
-  if [ $c -gt 100 ]; then echo "$c" > "$f.crash"; grep -n -A45 'Fatal Python error' "$f" | head -60 | sed "s/^/TRACE $1 /"; fi
-}
+SET=$1; export PROBE_LOCK=$2; RUNS=$3; TAG="$(uname -m) $1 lock=$2"; T=tests/test_
+target="${T}original_pdf.py::test_page_tags_chapters_and_go_to_selected_scroll_the_strip ${T}original_pdf.py::test_zooming_the_strip_keeps_the_place_being_read"
+case "$SET" in
+  eight) F="${T}edit_mode.py ${T}formatting_ui.py ${T}hoist_ui.py ${T}note_font.py ${T}notebook_files.py ${T}notebooks_screen.py ${T}open_long_notes.py ${T}original_pdf.py";;
+  pdf) F="${T}original_pdf.py";;
+  long) F="${T}open_long_notes.py $target";;
+  books) F="${T}notebook_files.py ${T}notebooks_screen.py $target";;
+  edit) F="${T}edit_mode.py $target";;
+esac
+mkdir -p out; bad=0; met=0
 for i in $(seq "$RUNS"); do
-  try "$i" & 
-  while [ "$(jobs -rp | wc -l)" -ge "$WIDE" ]; do sleep 0.3; done
-done; wait
-echo "PROBE $TAG TOTAL $(ls out/$SET-$PROBE_LOCK-$PROBE_BUSY-*.crash 2>/dev/null | wc -l | tr -d ' ') crashes in $RUNS runs"
+  f="out/$SET-$PROBE_LOCK-$i.txt"
+  if [ "$SET" = collide ]; then uv run --no-sync python collide.py 8 > "$f" 2>&1
+  else uv run --no-sync pytest --capture=sys --no-qt-log -v --no-header -p no:cacheprovider --tb=short $F > "$f" 2>&1; fi; c=$?
+  n=$(grep -c '^OVERLAP' "$f"); [ "$n" -gt 0 ] && met=$((met+1)); [ $c -gt 100 ] && bad=$((bad+1))
+  echo "PROBE $TAG try $i exit $c overlaps $n | $(grep -E '[0-9]+ (passed|failed).* in |no crash' "$f" | tail -1 | tr -d =)"
+  grep -E '^(OVERLAP|FAILED)' "$f" | cut -c1-200 | sed "s/^/PROBE   $i /"
+  [ $c -gt 100 ] && grep -E -A40 'Fatal Python error|fatal exception' "$f" | cut -c1-200 | head -50 | sed "s/^/TRACE $TAG $i /"
+done
+echo "PROBE $TAG TOTAL $bad crashes, $met with an overlap, in $RUNS runs"

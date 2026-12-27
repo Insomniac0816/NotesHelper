@@ -13,15 +13,15 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { name: arm-nolock, runner: macos-latest, cmds: "one 0 1 20 2;one 0 30 20 2" }
-          - { name: arm-lock, runner: macos-latest, cmds: "one 1 1 20 2;one 1 30 20 2" }
-          - { name: intel-nolock, runner: macos-15-intel, cmds: "one 0 1 20 2;one 0 30 20 2" }
-          - { name: intel-lock, runner: macos-15-intel, cmds: "one 1 1 20 2;one 1 30 20 2" }
-          - { name: intel-eight, runner: macos-15-intel, cmds: "eight 0 1 14 2" }
+          - { name: arm-1, runner: macos-latest, cmds: "collide 0 8;collide 1 8;eight 0 14" }
+          - { name: intel-1, runner: macos-15-intel, cmds: "collide 0 8;collide 1 8;eight 0 12" }
+          - { name: intel-2, runner: macos-15-intel, cmds: "eight 0 14" }
+          - { name: intel-3, runner: macos-15-intel, cmds: "long 0 12;books 0 12;edit 0 12;pdf 0 6" }
+          - { name: arm-3, runner: macos-latest, cmds: "long 0 12;books 0 12;edit 0 12;pdf 0 6" }
     steps:
       - uses: actions/checkout@v4
       - uses: astral-sh/setup-uv@v6
-      - run: uv sync -q
+      - run: for i in 1 2 3 4; do uv sync -q && exit 0; sleep 20; done; exit 1
       - name: Probe
         run: |
           echo "${{ matrix.cmds }}" | tr ';' '\n' | while read -r line; do bash probe.sh $line < /dev/null; done
