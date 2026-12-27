@@ -542,7 +542,6 @@ class _PaintSpy(QObject):
 
 def test_whats_new_opens_without_a_flash(qtbot: QtBot, app: App) -> None:
     screen = _open(app)
-    screen.show_category("about")
     panel, page = screen.version_row.details, screen.page_scroll.widget()
     assert panel is not None and page is not None
     heights = [-1]
@@ -553,6 +552,7 @@ def test_whats_new_opens_without_a_flash(qtbot: QtBot, app: App) -> None:
 
     qtbot.wait(50)
     qtbot.waitUntil(settled)
+    screen.show_category("about")
     spy = _PaintSpy(panel, screen)
     QTest.mouseClick(screen.changelog_button, Qt.MouseButton.LeftButton)
     qtbot.wait(50)
