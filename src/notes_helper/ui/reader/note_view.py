@@ -149,6 +149,7 @@ from shiboken6 import delete, isValid
 
 from notes_helper.core import marks
 from notes_helper.core.callout import CALLOUT_TYPES, Callout, callout_of
+from notes_helper.core.drawing import DrawingKind
 from notes_helper.core.hoist import branch_forest, fallback, find, path_to
 from notes_helper.core.model import NodeType, TreeNode
 from notes_helper.core.outline import (
@@ -174,8 +175,10 @@ from notes_helper.core.table import MAX_WIDTH, MIN_WIDTH, Widths
 from notes_helper.core.toolbar import (
     CARD_LABEL,
     CHART_LABEL,
+    DIAGRAM_LABEL,
     EDIT_CAPTION_LABEL,
     EDIT_CHART_LABEL,
+    EDIT_DIAGRAM_LABEL,
     EDIT_EQUATION_LABEL,
     EDIT_GRAPH_LABEL,
     EQUATION_LABEL,
@@ -222,6 +225,11 @@ from notes_helper.ui.text_formats import math_font_file
 from notes_helper.ui.theme import current_tokens
 from notes_helper.ui.themed import set_icon
 
+EDIT_DRAWING_LABELS: Final = {
+    DrawingKind.GRAPH: EDIT_GRAPH_LABEL,
+    DrawingKind.CHART: EDIT_CHART_LABEL,
+    DrawingKind.DIAGRAM: EDIT_DIAGRAM_LABEL,
+}
 FOCUS_ON_TEXT: Final = "Focus on section"  # focus mode (task 6.2: hoisting in the code)
 STEP_OUT_TEXT: Final = "Step out one level"
 LEAVE_FOCUS_TEXT: Final = "Leave focus mode"
@@ -543,6 +551,9 @@ class NoteView(QScrollArea):
     chart_requested = Signal(int)
     new_chart_requested = Signal(int)
     table_chart_requested = Signal(int)
+    # The same for geometry diagrams (task 9.25).
+    diagram_requested = Signal(int)
+    new_diagram_requested = Signal(int)
     # Links to the PDF in edit mode (task 8.16), asked by a menu: the ids of the rows to
     # link or unlink, and the row the menu was opened on.
     link_requested = Signal(object, int)
@@ -1580,31 +1591,38 @@ class NoteView(QScrollArea):
         if not isinstance(row, EquationRow) and not host.is_equation_picture(row.node_id):
             set_icon(add, "equation", "text")
         add.triggered.connect(lambda: self.new_equation(row.node_id))
+        # What the row is already has its icon beside its own Edit entry.
+        drawn = row.drawing_kind if isinstance(row, GraphRow) else None
         graph = menu.addAction(GRAPH_LABEL)
         graph.setObjectName("insertGraph")
-        if not isinstance(row, GraphRow) or row.is_chart:
+        if drawn is not DrawingKind.GRAPH:
             set_icon(graph, "graph", "text")
         graph.triggered.connect(lambda: self.new_graph_requested.emit(row.node_id))
         chart = menu.addAction(CHART_LABEL)
         chart.setObjectName("insertChart")
-        if not isinstance(row, TableRow) and not (isinstance(row, GraphRow) and row.is_chart):
+        if not isinstance(row, TableRow) and drawn is not DrawingKind.CHART:
             set_icon(chart, "chart", "text")
         chart.triggered.connect(lambda: self.new_chart_requested.emit(row.node_id))
+        diagram = menu.addAction(DIAGRAM_LABEL)
+        diagram.setObjectName("insertDiagram")
+        if drawn is not DrawingKind.DIAGRAM:
+            set_icon(diagram, "diagram", "text")
+        diagram.triggered.connect(lambda: self.new_diagram_requested.emit(row.node_id))
 
     def _graph_actions(self, menu: QMenu, row: GraphRow) -> None:
-        """Edit mode, on a graph (task 8.10) or a chart (task 9.21): change it, its caption,
-        or keep a copy of a graph."""
-        node_id, chart = row.node_id, row.is_chart
+        """Edit mode, on a graph (task 8.10), a chart (task 9.21) or a diagram (task 9.25):
+        change it, its caption, or keep a copy of a graph."""
+        node_id, kind = row.node_id, row.drawing_kind
         menu.addSeparator()
-        change = menu.addAction(f"{EDIT_CHART_LABEL if chart else EDIT_GRAPH_LABEL}\tEnter")
-        change.setObjectName("editChart" if chart else "editGraph")
-        set_icon(change, "chart" if chart else "graph", "text")
+        change = menu.addAction(f"{EDIT_DRAWING_LABELS[kind]}\tEnter")
+        change.setObjectName(f"edit{kind.capitalize()}")
+        set_icon(change, kind.value, "text")
         change.triggered.connect(lambda: self._ask_for_drawing(row))
         caption = menu.addAction(f"{EDIT_CAPTION_LABEL}\tF2")
         caption.setObjectName("editCaption")
         set_icon(caption, "rename", "text")
         caption.triggered.connect(lambda: self.edit_row(row, None))
-        if chart:
+        if kind is not DrawingKind.GRAPH:
             return
         keep = menu.addAction(SAVE_GRAPH_LABEL)
         keep.setObjectName("saveGraph")
@@ -1612,8 +1630,8 @@ class NoteView(QScrollArea):
         keep.triggered.connect(lambda: self.graph_save_requested.emit(node_id))
 
     def open_graph(self, row: NodeRow) -> None:
-        """RowHost: Enter or a double-click on a graph or a chart: it alone is selected, and
-        the reader opens the graph sketcher or the chart pop-up on it."""
+        """RowHost: Enter or a double-click on a graph, a chart or a diagram: it alone is
+        selected, and the reader opens the graph sketcher or the pop-up of the others on it."""
         if isinstance(row, GraphRow) and self._editing:
             self._select_only(row)
             self._release_editor()
@@ -1621,8 +1639,12 @@ class NoteView(QScrollArea):
             self._ask_for_drawing(row)
 
     def _ask_for_drawing(self, row: GraphRow) -> None:
-        asked = self.chart_requested if row.is_chart else self.graph_requested
-        asked.emit(row.node_id)
+        if row.is_chart:
+            self.chart_requested.emit(row.node_id)
+        elif row.diagram is not None:
+            self.diagram_requested.emit(row.node_id)
+        else:
+            self.graph_requested.emit(row.node_id)
 
     def _exec_row_menu(self, row: NodeRow, at: QPoint) -> None:
         """Show the row's menu at ``at`` until it closes, then delete it: one is made for

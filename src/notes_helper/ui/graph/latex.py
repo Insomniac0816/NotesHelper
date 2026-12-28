@@ -39,7 +39,7 @@ from notes_helper.ui.theme import current_tokens
 from notes_helper.ui.themed import theme_signal
 
 CODE_SIZE: Final = 13
-STILL_DRAWN: Final = "The rest is still drawn. Change or remove this line to go back to Lines."
+STILL_DRAWN: Final = "The rest is still drawn. Change or remove this line to go back to {0}."
 KEPT_ONE: Final = "Line {0} is kept as a comment. pgfplots cannot draw it, but the app still does."
 KEPT_MANY: Final = (
     "Lines {0} are kept as comments. pgfplots cannot draw them, but the app still does."
@@ -91,7 +91,6 @@ class CodeBox(QPlainTextEdit):
     def __init__(self, parent: QWidget | None = None) -> None:
         super().__init__(parent)
         self.setObjectName("graphCode")
-        self.setAccessibleName("LaTeX of the graph")
         font = QFont()
         font.setFamilies(code_families())
         font.setPixelSize(CODE_SIZE)
@@ -249,14 +248,19 @@ class _Message(QWidget):
 
 
 class LatexPanel(QWidget):
-    """The code and its messages. ``edited(text)`` fires when the student changes it."""
+    """The code and its messages. ``edited(text)`` fires when the student changes it. ``of``:
+    what it is the LaTeX of. ``back``: the other side of the switch."""
 
     edited = Signal(str)
     history_changed = Signal()
 
-    def __init__(self, parent: QWidget | None = None) -> None:
+    def __init__(
+        self, parent: QWidget | None = None, *, of: str = "graph", back: str = "Lines"
+    ) -> None:
         super().__init__(parent)
+        self._back = back
         self.box = CodeBox()
+        self.box.setAccessibleName(f"LaTeX of the {of}")
         self.problem = _Message("warning", "danger")
         self.note = _Message("info", "text_muted")
         layout = QVBoxLayout(self)
@@ -313,10 +317,14 @@ class LatexPanel(QWidget):
 
     def show_code(self, code: Code | None) -> None:
         """What is wrong in the code, and what it keeps as comments."""
-        problems = code.problems if code is not None else ()
         kept = code.kept if code is not None else ()
+        self.say(code.problems if code is not None else (), kept_text(kept) if kept else "")
+
+    def say(self, problems: tuple[Problem, ...], note: str = "") -> None:
+        """What is wrong, and what else there is to know."""
         self.box.mark_wrong(frozenset(p.line for p in problems))
         self.problem.show_text(
-            problem_text(problems) if problems else "", STILL_DRAWN if problems else ""
+            problem_text(problems) if problems else "",
+            STILL_DRAWN.format(self._back) if problems else "",
         )
-        self.note.show_text(kept_text(kept) if kept else "")
+        self.note.show_text(note)

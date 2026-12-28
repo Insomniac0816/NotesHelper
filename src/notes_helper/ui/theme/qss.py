@@ -831,7 +831,7 @@ QFrame#graphPanel {
     border-radius: 24px;
 }
 QFrame#graphRow, QFrame#graphPanel QLabel, QFrame#graphPanel QWidget#graphClear,
-QScrollArea#graphLines,
+QFrame#graphPopup QWidget#graphClear, QScrollArea#graphLines,
 QScrollArea#graphLines > QWidget#qt_scrollarea_viewport {
     background-color: transparent;
 }
@@ -1045,6 +1045,99 @@ QLabel#chartMessage {
 QLabel#chartHint {
     color: $text_muted;
     font-size: 13px;
+}
+QFrame#diagramTools {
+    background-color: $surface;
+    border: 1px solid $border;
+    border-radius: 23px;
+}
+QToolButton#diagramTool {
+    background-color: transparent;
+    border: 2px solid transparent;
+    border-radius: 20px;
+    padding: 0;
+}
+QToolButton#diagramTool:hover {
+    background-color: $surface_raised;
+}
+QToolButton#diagramTool:checked {
+    background-color: $accent_soft;
+}
+QToolButton#diagramTool:focus {
+    border-color: $accent;
+}
+QFrame#diagramRule {
+    background-color: $border;
+    border: none;
+}
+QListWidget#diagramList {
+    background-color: $window_bg;
+    border: 1px solid $border;
+    border-radius: 12px;
+    padding: 4px;
+    outline: none;
+}
+QListWidget#diagramList:focus {
+    border-color: $accent;
+}
+QListWidget#diagramList::item {
+    border-radius: 8px;
+}
+QListWidget#diagramList::item:hover {
+    background-color: $surface_raised;
+}
+QListWidget#diagramList::item:selected {
+    background-color: $accent_soft;
+}
+QFrame#diagramChoices {
+    background-color: $surface_raised;
+    border-radius: 18px;
+}
+QFrame#diagramChoices QPushButton#graphModeButton {
+    border-radius: 15px;
+}
+QToolButton#diagramDelete {
+    background-color: $surface_raised;
+    border: 2px solid transparent;
+    border-radius: 18px;
+    padding: 0;
+}
+QToolButton#diagramDelete:hover {
+    background-color: $accent_soft;
+}
+QToolButton#diagramDelete:focus {
+    border-color: $accent;
+}
+QLabel#diagramRow {
+    color: $text_muted;
+    font-size: 14px;
+    font-weight: 600;
+}
+QLabel#diagramTitle {
+    font-size: 16px;
+    font-weight: 600;
+}
+QLabel#diagramWrong {
+    color: $danger;
+    font-size: 13px;
+}
+QLineEdit#diagramField {
+    background-color: $window_bg;
+    border: 2px solid $border;
+    border-radius: 10px;
+    padding: 0 9px;
+    selection-background-color: $accent;
+    selection-color: $on_accent;
+}
+QLineEdit#diagramField[wrong="true"] {
+    border-color: $danger;
+}
+QLineEdit#diagramField:focus {
+    border-color: $accent;
+}
+QScrollArea#diagramSettings, QScrollArea#diagramSettings > QWidget#qt_scrollarea_viewport,
+QWidget#diagramClear, QWidget#diagramClear QLabel {
+    background-color: transparent;
 }
 QFrame#graphUndo {
     background-color: $surface_raised;

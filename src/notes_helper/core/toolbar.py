@@ -31,7 +31,7 @@ from typing import Final
 
 from notes_helper.core import marks
 from notes_helper.core.callout import CALLOUT_TYPES, Callout, callout_of
-from notes_helper.core.drawing import is_chart
+from notes_helper.core.drawing import kind_of
 from notes_helper.core.history import (
     ChangeType,
     Command,
@@ -143,10 +143,12 @@ NO_CARD_LABEL: Final = "Remove flashcard"
 NO_ANSWER_TEXT: Final = "Put the answer under this row first, then make it a flashcard."
 GRAPH_LABEL: Final = "Graph…"  # Insert and row menu (task 8.10)
 CHART_LABEL: Final = "Chart…"  # the same (task 9.21)
+DIAGRAM_LABEL: Final = "Diagram…"  # the same (task 9.25)
 TABLE_CHART_LABEL: Final = "Make chart…"  # a table's row menu
 MOVE_UNDER_LABEL: Final = "Move under…"  # edit bar and row menu (tasks 4.4, 8.30)
 EDIT_GRAPH_LABEL: Final = "Edit graph…"
 EDIT_CHART_LABEL: Final = "Edit chart…"
+EDIT_DIAGRAM_LABEL: Final = "Edit diagram…"
 EDIT_CAPTION_LABEL: Final = "Edit caption"
 SAVE_GRAPH_LABEL: Final = "Save to Saved graphs"
 
@@ -604,14 +606,15 @@ def edit_equation(tree: Tree, node_id: int, source: str) -> list[Command]:
     return [] if tree[node_id].content == source else [SetEquation(node_id, source)]
 
 
-# Graphs (task 8.10) and charts (task 9.21): insert and edit are each one undo step.
+# Graphs (task 8.10), charts (task 9.21) and geometry diagrams (task 9.25): insert and edit are
+# each one undo step.
 
 
 def new_graph(
     tree: Tree, row_id: int | None, node_id: int, note_id: int, graph: str, hoist: int | None = None
 ) -> Insert:
-    """A new graph or chart, placed as a picture is (``picture_place``); at the end of the note, or
-    of the hoisted node, without a row to go by."""
+    """A new graph, chart or diagram, placed as a picture is (``picture_place``); at the end of
+    the note, or of the hoisted node, without a row to go by."""
     if row_id is not None and row_id in tree:
         parent_id, index = picture_place(tree, row_id, hoist)
     else:
@@ -628,13 +631,12 @@ def new_graph(
         image_path=None,
         graph=graph,
     )
-    what = "chart" if is_chart(graph) else "graph"
-    return Insert(node, parent_id, index, label=f"Insert {what}")
+    return Insert(node, parent_id, index, label=f"Insert {kind_of(graph)}")
 
 
 def edit_graph(tree: Tree, node_id: int, graph: str) -> list[Command]:
-    """The graph or chart changed to ``graph``; nothing if it is the same, or the row is
-    neither."""
+    """The graph, chart or diagram changed to ``graph``; nothing if it is the same, or the row
+    is none of them."""
     if node_id not in tree or tree[node_id].graph in (None, graph):
         return []
     return [SetGraph(node_id, graph, label=edit_graph_label(graph))]
@@ -642,7 +644,7 @@ def edit_graph(tree: Tree, node_id: int, graph: str) -> list[Command]:
 
 def edit_graph_label(graph: str) -> str:
     """What undo calls a change to it."""
-    return "Edit chart" if is_chart(graph) else "Edit graph"
+    return f"Edit {kind_of(graph)}"
 
 
 def is_equation_picture(tree: Tree, node_id: int) -> bool:

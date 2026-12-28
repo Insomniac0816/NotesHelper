@@ -217,8 +217,8 @@ class EquationObject(QPyTextObject):
 
 
 class GraphObject(QPyTextObject):
-    """Draws a graph (task 8.10) or a chart (task 9.21) into the document from its source, as
-    lines and text, so it is sharp at any zoom."""
+    """Draws a graph (task 8.10), a chart (task 9.21) or a diagram (task 9.25) into the document
+    from its source, as lines and text, so it is sharp at any zoom."""
 
     def __init__(self, look: GraphLook, parent: QTextDocument) -> None:
         super().__init__(parent)

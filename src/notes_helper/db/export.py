@@ -23,7 +23,7 @@ from dataclasses import dataclass
 from pathlib import Path, PurePosixPath
 from typing import Final
 
-from notes_helper.core.drawing import is_chart
+from notes_helper.core.drawing import DrawingKind, kind_of
 from notes_helper.core.markdown import picture_key, to_markdown
 from notes_helper.core.model import NodeType, TreeNode
 from notes_helper.db.repository import NotFoundError, Repository
@@ -124,12 +124,12 @@ def write_markdown(
         copied.append(destination)
         links[stored] = f"{IMAGES_FOLDER}/{name}"
 
-    drawn = {"graph": 0, "chart": 0}
+    drawn = dict.fromkeys(DrawingKind, 0)
     for node in (item.node for top in forest for item in top.walk()):
         key = picture_key(node)
         if node.graph is None or key is None or draw_graph is None:
             continue
-        what = "chart" if is_chart(node.graph) else "graph"
+        what = kind_of(node.graph)
         name = ""
         while not name or name in used:
             drawn[what] += 1

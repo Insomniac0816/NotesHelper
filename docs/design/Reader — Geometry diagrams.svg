@@ -1,0 +1,775 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="2560" height="3420" viewBox="0 0 2560 3420" font-family="Segoe UI, Helvetica, Arial, sans-serif">
+<title>Task 9.25 mockup: geometry diagrams</title>
+<!--
+       Task 9.25. A geometry diagram drawn on named points, or typed as a small part of TikZ. The
+       pop-up has the frame of the chart pop-up (Reader - Charts.svg) and the Drawing | LaTeX
+       switch, code box and round buttons of the graph sketcher (Workshop - Graph sketcher.svg).
+       Colours: the note colours. Fill: 20 % opaque, 25 % in High contrast. The grid is only
+       in the pop-up, never in the note, the exports or on a concept map.
+       All sample lengths and angles are made up: the app never measures.
+-->
+<rect x="0.0" y="0.0" width="2560.0" height="3420.0" rx="0" fill="#050607" />
+<text x="40.0" y="52.0" font-size="20" font-weight="600" fill="#e8eaed" text-anchor="start" xml:space="preserve">1  The pop-up: tools over the drawing, what is selected on the left</text>
+<rect x="40.0" y="70.0" width="1220.0" height="800.0" rx="0" fill="#131618" />
+<rect x="110.0" y="110.0" width="1080.0" height="720.0" rx="24" fill="#1e2328" stroke="#39414d" stroke-width="1" />
+<text x="138.0" y="157.0" font-size="22" font-weight="600" fill="#e8eaed" text-anchor="start" xml:space="preserve">New diagram</text>
+<rect x="1122.0" y="130.0" width="40.0" height="40.0" rx="20.0" fill="#2a3038" />
+<g transform="translate(1132.0 140.0) scale(0.8333)" fill="none" stroke="#e8eaed" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/></g>
+<rect x="138.0" y="190.0" width="176.0" height="40.0" rx="20" fill="#2a3038" />
+<rect x="141.0" y="193.0" width="85.0" height="34.0" rx="17" fill="#1f3043" />
+<text x="183.5" y="215.0" font-size="14" font-weight="600" fill="#a8c7fa" text-anchor="middle" xml:space="preserve">Drawing</text>
+<text x="268.5" y="215.0" font-size="14" font-weight="600" fill="#e8eaed" text-anchor="middle" xml:space="preserve">LaTeX</text>
+<rect x="374.0" y="190.0" width="40.0" height="40.0" rx="20.0" fill="#2a3038" />
+<g transform="translate(384.0 200.0) scale(0.8333)" fill="none" stroke="#e8eaed" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 13.5 4.5 9 9 4.5"/><path d="M4.5 9h10a5 5 0 0 1 0 10H11"/></g>
+<g opacity=".45">
+<rect x="418.0" y="190.0" width="40.0" height="40.0" rx="20.0" fill="#2a3038" />
+<g transform="translate(428.0 200.0) scale(0.8333)" fill="none" stroke="#e8eaed" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m15 13.5 4.5-4.5L15 4.5"/><path d="M19.5 9h-10a5 5 0 0 0 0 10H13"/></g>
+</g>
+<rect x="474.0" y="190.0" width="688.0" height="560.0" rx="24" fill="#131618" stroke="#39414d" stroke-width="1" />
+<rect x="950.0" y="770.0" width="96.0" height="40.0" rx="20.0" fill="#2a3038" />
+<text x="998.0" y="795.2" font-size="15" font-weight="600" fill="#e8eaed" text-anchor="middle" xml:space="preserve">Cancel</text>
+<rect x="1058.0" y="770.0" width="104.0" height="40.0" rx="20.0" fill="#a8c7fa" />
+<text x="1110.0" y="795.2" font-size="15" font-weight="600" fill="#102642" text-anchor="middle" xml:space="preserve">Insert</text>
+<text x="138.0" y="258.0" font-size="13" font-weight="600" fill="#bac1cb" text-anchor="start" xml:space="preserve">In the drawing</text>
+<rect x="138.0" y="268.0" width="320.0" height="280.0" rx="12" fill="#131618" stroke="#39414d" stroke-width="1" />
+<g transform="translate(152.0 279.0) scale(0.7500)" fill="none" stroke="#bac1cb" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3.2" fill="#bac1cb"/></g>
+<text x="178.0" y="293.0" font-size="14" font-weight="400" fill="#e8eaed" text-anchor="start" xml:space="preserve">Point A</text>
+<g transform="translate(152.0 309.0) scale(0.7500)" fill="none" stroke="#bac1cb" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3.2" fill="#bac1cb"/></g>
+<text x="178.0" y="323.0" font-size="14" font-weight="400" fill="#e8eaed" text-anchor="start" xml:space="preserve">Point B</text>
+<g transform="translate(152.0 339.0) scale(0.7500)" fill="none" stroke="#bac1cb" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3.2" fill="#bac1cb"/></g>
+<text x="178.0" y="353.0" font-size="14" font-weight="400" fill="#e8eaed" text-anchor="start" xml:space="preserve">Point C</text>
+<g transform="translate(152.0 369.0) scale(0.7500)" fill="none" stroke="#bac1cb" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 18.5 12 5l7.5 13.5z"/></g>
+<text x="178.0" y="383.0" font-size="14" font-weight="400" fill="#e8eaed" text-anchor="start" xml:space="preserve">Triangle ABC</text>
+<text x="200.0" y="413.0" font-size="14" font-weight="400" fill="#e8eaed" text-anchor="start" xml:space="preserve">Side AB</text>
+<text x="442.0" y="413.0" font-size="13" font-weight="400" fill="#bac1cb" text-anchor="end" font-family="STIX Two Text, Cambria Math, Cambria, serif" xml:space="preserve">3 cm</text>
+<text x="200.0" y="443.0" font-size="14" font-weight="400" fill="#e8eaed" text-anchor="start" xml:space="preserve">Side BC</text>
+<text x="442.0" y="443.0" font-size="13" font-weight="400" fill="#bac1cb" text-anchor="end" font-family="STIX Two Text, Cambria Math, Cambria, serif" xml:space="preserve">4 cm</text>
+<rect x="143.0" y="453.0" width="310.0" height="30.0" rx="8" fill="#1f3043" />
+<text x="200.0" y="473.0" font-size="14" font-weight="600" fill="#a8c7fa" text-anchor="start" xml:space="preserve">Side CA</text>
+<text x="442.0" y="473.0" font-size="13" font-weight="400" fill="#bac1cb" text-anchor="end" font-family="STIX Two Text, Cambria Math, Cambria, serif" xml:space="preserve">5 cm</text>
+<g transform="translate(152.0 489.0) scale(0.7500)" fill="none" stroke="#bac1cb" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M19.5 18.5h-15L15.5 5"/><path d="M12.5 18.5a8 8 0 0 0-2.9-6.2"/></g>
+<text x="178.0" y="503.0" font-size="14" font-weight="400" fill="#e8eaed" text-anchor="start" xml:space="preserve">Angle ABC</text>
+<text x="442.0" y="503.0" font-size="13" font-weight="400" fill="#bac1cb" text-anchor="end" font-family="STIX Two Text, Cambria Math, Cambria, serif" xml:space="preserve">right</text>
+<g transform="translate(152.0 519.0) scale(0.7500)" fill="none" stroke="#bac1cb" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M19.5 18.5h-15L15.5 5"/><path d="M12.5 18.5a8 8 0 0 0-2.9-6.2"/></g>
+<text x="178.0" y="533.0" font-size="14" font-weight="400" fill="#e8eaed" text-anchor="start" xml:space="preserve">Angle ACB</text>
+<text x="442.0" y="533.0" font-size="13" font-weight="400" fill="#bac1cb" text-anchor="end" font-family="STIX Two Text, Cambria Math, Cambria, serif" xml:space="preserve">θ</text>
+<text x="138.0" y="578.0" font-size="16" font-weight="600" fill="#e8eaed" text-anchor="start" xml:space="preserve">Side CA</text>
+<rect x="422.0" y="555.0" width="36.0" height="36.0" rx="18.0" fill="#2a3038" />
+<g transform="translate(431.0 564.0) scale(0.7500)" fill="none" stroke="#e8eaed" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 6.5h15"/><path d="M9.5 6.5V4.5h5v2"/><path d="M6.5 6.5l1 13h9l1-13"/><path d="M10.5 10.5v6M13.5 10.5v6"/></g>
+<text x="138.0" y="623.0" font-size="14" font-weight="600" fill="#bac1cb" text-anchor="start" xml:space="preserve">Label</text>
+<rect x="212.0" y="600.0" width="246.0" height="36.0" rx="10" fill="#131618" stroke="#a8c7fa" stroke-width="2" />
+<text x="224.0" y="624.0" font-size="16" font-weight="400" fill="#e8eaed" text-anchor="start" font-family="STIX Two Text, Cambria Math, Cambria, serif" xml:space="preserve">5 cm</text>
+<path d="M256.4 609v18" stroke="#a8c7fa" stroke-width="1.5"/>
+<text x="138.0" y="667.0" font-size="14" font-weight="600" fill="#bac1cb" text-anchor="start" xml:space="preserve">Place</text>
+<rect x="212.0" y="644.0" width="174.0" height="36.0" rx="18" fill="#2a3038" />
+<rect x="215.0" y="647.0" width="84.0" height="30.0" rx="15" fill="#1f3043" />
+<text x="257.0" y="667.0" font-size="13.5" font-weight="600" fill="#a8c7fa" text-anchor="middle" xml:space="preserve">Outside</text>
+<text x="341.0" y="667.0" font-size="13.5" font-weight="600" fill="#e8eaed" text-anchor="middle" xml:space="preserve">Inside</text>
+<text x="138.0" y="711.0" font-size="14" font-weight="600" fill="#bac1cb" text-anchor="start" xml:space="preserve">Mark</text>
+<rect x="212.0" y="688.0" width="246.0" height="36.0" rx="18" fill="#2a3038" />
+<rect x="215.0" y="691.0" width="40.0" height="30.0" rx="15" fill="#1f3043" />
+<text x="235.0" y="711.0" font-size="13.5" font-weight="600" fill="#a8c7fa" text-anchor="middle" xml:space="preserve">None</text>
+<path d="M263.0 706h24" stroke="#e8eaed" stroke-width="1.8" stroke-linecap="round"/>
+<path d="M275.0 700v12" fill="none" stroke="#e8eaed" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M303.0 706h24" stroke="#e8eaed" stroke-width="1.8" stroke-linecap="round"/>
+<path d="M312.25 700v12" fill="none" stroke="#e8eaed" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M317.75 700v12" fill="none" stroke="#e8eaed" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M343.0 706h24" stroke="#e8eaed" stroke-width="1.8" stroke-linecap="round"/>
+<path d="M349.5 700v12" fill="none" stroke="#e8eaed" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M355.0 700v12" fill="none" stroke="#e8eaed" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M360.5 700v12" fill="none" stroke="#e8eaed" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M383.0 706h24" stroke="#e8eaed" stroke-width="1.8" stroke-linecap="round"/>
+<path d="M392.0 701l5 5-5 5" fill="none" stroke="#e8eaed" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M423.0 706h24" stroke="#e8eaed" stroke-width="1.8" stroke-linecap="round"/>
+<path d="M429.25 701l5 5-5 5" fill="none" stroke="#e8eaed" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M434.75 701l5 5-5 5" fill="none" stroke="#e8eaed" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="138.0" y="750.0" font-size="13" font-weight="400" fill="#bac1cb" text-anchor="start" xml:space="preserve">Colour, dashes and fill are the triangle’s.</text>
+<path d="M510.0 191.0v558.0M610.0 191.0v558.0M710.0 191.0v558.0M810.0 191.0v558.0M910.0 191.0v558.0M1010.0 191.0v558.0M1110.0 191.0v558.0M475.0 246.0h686.0M475.0 346.0h686.0M475.0 446.0h686.0M475.0 546.0h686.0M475.0 646.0h686.0M475.0 746.0h686.0" stroke="#2a3038" stroke-width="1" opacity=".75"/>
+<path d="M610.0 346.0L610.0 646.0L1010.0 646.0z" fill="#7aa7f7" fill-opacity="0.2" stroke="#7aa7f7" stroke-width="2.5" stroke-linejoin="round"/>
+<path d="M630.0 646.0L630.0 626.0L610.0 626.0" fill="none" stroke="#fcc45a" stroke-width="2"/>
+<path d="M973.2 618.4A46.0 46.0 0 0 0 964.0 646.0L1010.0 646.0z" fill="#fcc45a" fill-opacity="0.2"/>
+<path d="M973.2 618.4A46.0 46.0 0 0 0 964.0 646.0" fill="none" stroke="#fcc45a" stroke-width="2"/>
+<text x="949.3" y="632.0" font-size="19.0" font-weight="400" fill="#e8eaed" text-anchor="middle" font-family="STIX Two Text, Cambria Math, Cambria, serif" font-style="italic" xml:space="preserve">θ</text>
+<path d="M610.0 346.0L1010.0 646.0" stroke="#a8c7fa" stroke-width="11" stroke-linecap="round" opacity=".38"/>
+<path d="M610.0 346.0L1010.0 646.0" stroke="#7aa7f7" stroke-width="2.5" stroke-linecap="round" fill="none"/>
+<text x="580.0" y="502.3" font-size="19.0" font-weight="400" fill="#e8eaed" text-anchor="middle" font-family="STIX Two Text, Cambria Math, Cambria, serif" xml:space="preserve">3 cm</text>
+<text x="810.0" y="674.3" font-size="19.0" font-weight="400" fill="#e8eaed" text-anchor="middle" font-family="STIX Two Text, Cambria Math, Cambria, serif" xml:space="preserve">4 cm</text>
+<text x="825.6" y="481.5" font-size="19.0" font-weight="400" fill="#e8eaed" text-anchor="middle" font-family="STIX Two Text, Cambria Math, Cambria, serif" xml:space="preserve">5 cm</text>
+<circle cx="610.0" cy="346.0" r="4.5" fill="#e8eaed"/>
+<text x="602.9" y="335.3" font-size="21.0" font-weight="400" fill="#e8eaed" text-anchor="middle" font-family="STIX Two Text, Cambria Math, Cambria, serif" font-style="italic" xml:space="preserve">A</text>
+<circle cx="610.0" cy="646.0" r="4.5" fill="#e8eaed"/>
+<text x="596.6" y="666.4" font-size="21.0" font-weight="400" fill="#e8eaed" text-anchor="middle" font-family="STIX Two Text, Cambria Math, Cambria, serif" font-style="italic" xml:space="preserve">B</text>
+<circle cx="1010.0" cy="646.0" r="4.5" fill="#e8eaed"/>
+<text x="1026.3" y="662.7" font-size="21.0" font-weight="400" fill="#e8eaed" text-anchor="middle" font-family="STIX Two Text, Cambria Math, Cambria, serif" font-style="italic" xml:space="preserve">C</text>
+<rect x="490.0" y="204.0" width="398.0" height="46.0" rx="23" fill="#1e2328" stroke="#39414d" stroke-width="1" />
+<rect x="494.0" y="207.0" width="40.0" height="40.0" rx="20" fill="#1f3043" />
+<g transform="translate(504.0 217.0) scale(0.8333)" fill="none" stroke="#a8c7fa" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3.5v15l4-3.8 2.8 6 2.7-1.3-2.8-5.8H18z"/></g>
+<g transform="translate(546.0 217.0) scale(0.8333)" fill="none" stroke="#e8eaed" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3.2" fill="#e8eaed"/></g>
+<g transform="translate(588.0 217.0) scale(0.8333)" fill="none" stroke="#e8eaed" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 18 18 6"/><circle cx="5.5" cy="18.5" r="1.6" fill="#e8eaed"/><circle cx="18.5" cy="5.5" r="1.6" fill="#e8eaed"/></g>
+<g transform="translate(630.0 217.0) scale(0.8333)" fill="none" stroke="#e8eaed" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 18.5 12 5l7.5 13.5z"/></g>
+<g transform="translate(672.0 217.0) scale(0.8333)" fill="none" stroke="#e8eaed" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="7.5"/><circle cx="12" cy="12" r="1" fill="#e8eaed"/></g>
+<g transform="translate(714.0 217.0) scale(0.8333)" fill="none" stroke="#e8eaed" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 16.5A9 9 0 0 1 19 13"/><circle cx="4.5" cy="16.5" r="1.4" fill="#e8eaed"/><circle cx="19" cy="13" r="1.4" fill="#e8eaed"/></g>
+<g transform="translate(756.0 217.0) scale(0.8333)" fill="none" stroke="#e8eaed" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M19.5 18.5h-15L15.5 5"/><path d="M12.5 18.5a8 8 0 0 0-2.9-6.2"/></g>
+<g transform="translate(798.0 217.0) scale(0.8333)" fill="none" stroke="#e8eaed" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5.5 6.5V5h13v1.5M12 5v14M9.5 19h5"/></g>
+<path d="M835.0 216v22" stroke="#39414d"/>
+<rect x="842.0" y="207.0" width="40.0" height="40.0" rx="20" fill="#1f3043" />
+<g transform="translate(852.0 217.0) scale(0.8333)" fill="none" stroke="#a8c7fa" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9h16M4 15h16M9 4v16M15 4v16"/></g>
+<rect x="1108.0" y="204.0" width="40.0" height="40.0" rx="20.0" fill="#2a3038" />
+<g transform="translate(1118.0 214.0) scale(0.8333)" fill="none" stroke="#e8eaed" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14"/></g>
+<rect x="1108.0" y="250.0" width="40.0" height="40.0" rx="20.0" fill="#2a3038" />
+<g transform="translate(1118.0 260.0) scale(0.8333)" fill="none" stroke="#e8eaed" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/></g>
+<rect x="1108.0" y="296.0" width="40.0" height="40.0" rx="20.0" fill="#2a3038" />
+<g transform="translate(1118.0 306.0) scale(0.8333)" fill="none" stroke="#e8eaed" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 12a7.5 7.5 0 1 0 2.2-5.3"/><path d="M4.5 4.5v4h4"/></g>
+<text x="1300.0" y="52.0" font-size="20" font-weight="600" fill="#e8eaed" text-anchor="start" xml:space="preserve">2  A chord with the keyboard alone: the arrows move the cross, Enter places a point</text>
+<rect x="1300.0" y="70.0" width="1220.0" height="800.0" rx="0" fill="#131618" />
+<rect x="1370.0" y="110.0" width="1080.0" height="720.0" rx="24" fill="#1e2328" stroke="#39414d" stroke-width="1" />
+<text x="1398.0" y="157.0" font-size="22" font-weight="600" fill="#e8eaed" text-anchor="start" xml:space="preserve">New diagram</text>
+<rect x="2382.0" y="130.0" width="40.0" height="40.0" rx="20.0" fill="#2a3038" />
+<g transform="translate(2392.0 140.0) scale(0.8333)" fill="none" stroke="#e8eaed" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/></g>
+<rect x="1398.0" y="190.0" width="176.0" height="40.0" rx="20" fill="#2a3038" />
+<rect x="1401.0" y="193.0" width="85.0" height="34.0" rx="17" fill="#1f3043" />
+<text x="1443.5" y="215.0" font-size="14" font-weight="600" fill="#a8c7fa" text-anchor="middle" xml:space="preserve">Drawing</text>
+<text x="1528.5" y="215.0" font-size="14" font-weight="600" fill="#e8eaed" text-anchor="middle" xml:space="preserve">LaTeX</text>
+<rect x="1634.0" y="190.0" width="40.0" height="40.0" rx="20.0" fill="#2a3038" />
+<g transform="translate(1644.0 200.0) scale(0.8333)" fill="none" stroke="#e8eaed" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 13.5 4.5 9 9 4.5"/><path d="M4.5 9h10a5 5 0 0 1 0 10H11"/></g>
+<g opacity=".45">
+<rect x="1678.0" y="190.0" width="40.0" height="40.0" rx="20.0" fill="#2a3038" />
+<g transform="translate(1688.0 200.0) scale(0.8333)" fill="none" stroke="#e8eaed" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m15 13.5 4.5-4.5L15 4.5"/><path d="M19.5 9h-10a5 5 0 0 0 0 10H13"/></g>
+</g>
+<rect x="1734.0" y="190.0" width="688.0" height="560.0" rx="24" fill="#131618" stroke="#39414d" stroke-width="1" />
+<rect x="2210.0" y="770.0" width="96.0" height="40.0" rx="20.0" fill="#2a3038" />
+<text x="2258.0" y="795.2" font-size="15" font-weight="600" fill="#e8eaed" text-anchor="middle" xml:space="preserve">Cancel</text>
+<rect x="2318.0" y="770.0" width="104.0" height="40.0" rx="20.0" fill="#a8c7fa" />
+<text x="2370.0" y="795.2" font-size="15" font-weight="600" fill="#102642" text-anchor="middle" xml:space="preserve">Insert</text>
+<text x="1398.0" y="258.0" font-size="13" font-weight="600" fill="#bac1cb" text-anchor="start" xml:space="preserve">In the drawing</text>
+<rect x="1398.0" y="268.0" width="320.0" height="130.0" rx="12" fill="#131618" stroke="#39414d" stroke-width="1" />
+<g transform="translate(1412.0 279.0) scale(0.7500)" fill="none" stroke="#bac1cb" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3.2" fill="#bac1cb"/></g>
+<text x="1438.0" y="293.0" font-size="14" font-weight="400" fill="#e8eaed" text-anchor="start" xml:space="preserve">Point O</text>
+<g transform="translate(1412.0 309.0) scale(0.7500)" fill="none" stroke="#bac1cb" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="7.5"/><circle cx="12" cy="12" r="1" fill="#bac1cb"/></g>
+<text x="1438.0" y="323.0" font-size="14" font-weight="400" fill="#e8eaed" text-anchor="start" xml:space="preserve">Circle at O</text>
+<g transform="translate(1412.0 339.0) scale(0.7500)" fill="none" stroke="#bac1cb" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3.2" fill="#bac1cb"/></g>
+<text x="1438.0" y="353.0" font-size="14" font-weight="400" fill="#e8eaed" text-anchor="start" xml:space="preserve">Point P</text>
+<g transform="translate(1412.0 369.0) scale(0.7500)" fill="none" stroke="#bac1cb" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 18 18 6"/><circle cx="5.5" cy="18.5" r="1.6" fill="#bac1cb"/><circle cx="18.5" cy="5.5" r="1.6" fill="#bac1cb"/></g>
+<text x="1438.0" y="383.0" font-size="14" font-weight="400" fill="#e8eaed" text-anchor="start" xml:space="preserve">Line OP</text>
+<text x="1702.0" y="383.0" font-size="13" font-weight="400" fill="#bac1cb" text-anchor="end" font-family="STIX Two Text, Cambria Math, Cambria, serif" xml:space="preserve">r</text>
+<text x="1398.0" y="432.0" font-size="16" font-weight="600" fill="#e8eaed" text-anchor="start" xml:space="preserve">New line</text>
+<text x="1398.0" y="458.0" font-size="14" font-weight="400" fill="#bac1cb" text-anchor="start" xml:space="preserve">It starts at P. Now choose where it ends:</text>
+<text x="1398.0" y="479.0" font-size="14" font-weight="400" fill="#bac1cb" text-anchor="start" xml:space="preserve">an empty place makes a new point, and a</text>
+<text x="1398.0" y="500.0" font-size="14" font-weight="400" fill="#bac1cb" text-anchor="start" xml:space="preserve">point that is there is joined.</text>
+<text x="1398.0" y="543.0" font-size="14" font-weight="600" fill="#bac1cb" text-anchor="start" xml:space="preserve">Colour</text>
+<circle cx="1487" cy="538" r="10" fill="#e8eaed"/>
+<circle cx="1521" cy="538" r="10" fill="#7aa7f7"/>
+<circle cx="1555" cy="538" r="10" fill="#6ee0b0"/>
+<circle cx="1555" cy="538" r="14.5" fill="none" stroke="#a8c7fa" stroke-width="2"/>
+<circle cx="1589" cy="538" r="10" fill="#fcc45a"/>
+<circle cx="1623" cy="538" r="10" fill="#f87171"/>
+<text x="1398.0" y="587.0" font-size="14" font-weight="600" fill="#bac1cb" text-anchor="start" xml:space="preserve">Line</text>
+<rect x="1472.0" y="564.0" width="162.0" height="36.0" rx="18" fill="#2a3038" />
+<rect x="1475.0" y="567.0" width="52.0" height="30.0" rx="15" fill="#1f3043" />
+<path d="M1490.0 582h22" stroke="#a8c7fa" stroke-width="2.2" stroke-linecap="round"/>
+<path d="M1542.0 582h22" stroke="#e8eaed" stroke-width="2.2" stroke-linecap="round" stroke-dasharray="6 5"/>
+<path d="M1594.0 582h22" stroke="#e8eaed" stroke-width="2.2" stroke-linecap="round" stroke-dasharray="0.5 5"/>
+<text x="1398.0" y="631.0" font-size="14" font-weight="600" fill="#bac1cb" text-anchor="start" xml:space="preserve">Arrow</text>
+<rect x="1472.0" y="608.0" width="198.0" height="36.0" rx="18" fill="#2a3038" />
+<rect x="1475.0" y="611.0" width="48.0" height="30.0" rx="15" fill="#1f3043" />
+<g transform="translate(1490.0 617.0) scale(0.7500)" fill="none" stroke="#a8c7fa" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h16"/></g>
+<g transform="translate(1538.0 617.0) scale(0.7500)" fill="none" stroke="#e8eaed" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h15.5M14.5 7l5 5-5 5"/></g>
+<g transform="translate(1586.0 617.0) scale(0.7500)" fill="none" stroke="#e8eaed" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12H4.5M9.5 7l-5 5 5 5"/></g>
+<g transform="translate(1634.0 617.0) scale(0.7500)" fill="none" stroke="#e8eaed" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h16M8.5 7.5 4 12l4.5 4.5M15.5 7.5 20 12l-4.5 4.5"/></g>
+<path d="M1770.0 191.0v558.0M1870.0 191.0v558.0M1970.0 191.0v558.0M2070.0 191.0v558.0M2170.0 191.0v558.0M2270.0 191.0v558.0M2370.0 191.0v558.0M1735.0 290.0h686.0M1735.0 390.0h686.0M1735.0 490.0h686.0M1735.0 590.0h686.0M1735.0 690.0h686.0" stroke="#2a3038" stroke-width="1" opacity=".75"/>
+<circle cx="2070.0" cy="490.0" r="200.0" fill="none" fill-opacity="0.2" stroke="#e8eaed" stroke-width="2.5"/>
+<path d="M2070.0 490.0L1910.0 610.0" stroke="#e8eaed" stroke-width="2.5" stroke-linecap="round" fill="none" stroke-dasharray="8 7"/>
+<text x="1980.4" y="543.5" font-size="19.0" font-weight="400" fill="#e8eaed" text-anchor="middle" font-family="STIX Two Text, Cambria Math, Cambria, serif" xml:space="preserve">r</text>
+<path d="M1910.0 610.0L2230.0 610.0" stroke="#6ee0b0" stroke-width="2.5" stroke-linecap="round" fill="none"/>
+<circle cx="2070.0" cy="490.0" r="4.5" fill="#e8eaed"/>
+<text x="2078.5" y="479.9" font-size="21.0" font-weight="400" fill="#e8eaed" text-anchor="middle" font-family="STIX Two Text, Cambria Math, Cambria, serif" font-style="italic" xml:space="preserve">O</text>
+<circle cx="1910.0" cy="610.0" r="4.5" fill="#e8eaed"/>
+<text x="1894.4" y="627.8" font-size="21.0" font-weight="400" fill="#e8eaed" text-anchor="middle" font-family="STIX Two Text, Cambria Math, Cambria, serif" font-style="italic" xml:space="preserve">P</text>
+<circle cx="2230.0" cy="610.0" r="10" fill="none" stroke="#a8c7fa" stroke-width="2"/><path d="M2206.0 610.0h14M2240.0 610.0h14M2230.0 586.0v14M2230.0 620.0v14" stroke="#a8c7fa" stroke-width="2" stroke-linecap="round"/>
+<rect x="2256.0" y="622.0" width="104.0" height="30.0" rx="8" fill="#1e2328" stroke="#39414d" stroke-width="1" />
+<text x="2308.0" y="642.0" font-size="13" font-weight="400" fill="#e8eaed" text-anchor="middle" xml:space="preserve">On the circle</text>
+<rect x="1750.0" y="204.0" width="398.0" height="46.0" rx="23" fill="#1e2328" stroke="#39414d" stroke-width="1" />
+<g transform="translate(1764.0 217.0) scale(0.8333)" fill="none" stroke="#e8eaed" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3.5v15l4-3.8 2.8 6 2.7-1.3-2.8-5.8H18z"/></g>
+<g transform="translate(1806.0 217.0) scale(0.8333)" fill="none" stroke="#e8eaed" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3.2" fill="#e8eaed"/></g>
+<rect x="1838.0" y="207.0" width="40.0" height="40.0" rx="20" fill="#1f3043" />
+<g transform="translate(1848.0 217.0) scale(0.8333)" fill="none" stroke="#a8c7fa" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 18 18 6"/><circle cx="5.5" cy="18.5" r="1.6" fill="#a8c7fa"/><circle cx="18.5" cy="5.5" r="1.6" fill="#a8c7fa"/></g>
+<g transform="translate(1890.0 217.0) scale(0.8333)" fill="none" stroke="#e8eaed" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 18.5 12 5l7.5 13.5z"/></g>
+<g transform="translate(1932.0 217.0) scale(0.8333)" fill="none" stroke="#e8eaed" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="7.5"/><circle cx="12" cy="12" r="1" fill="#e8eaed"/></g>
+<g transform="translate(1974.0 217.0) scale(0.8333)" fill="none" stroke="#e8eaed" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 16.5A9 9 0 0 1 19 13"/><circle cx="4.5" cy="16.5" r="1.4" fill="#e8eaed"/><circle cx="19" cy="13" r="1.4" fill="#e8eaed"/></g>
+<g transform="translate(2016.0 217.0) scale(0.8333)" fill="none" stroke="#e8eaed" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M19.5 18.5h-15L15.5 5"/><path d="M12.5 18.5a8 8 0 0 0-2.9-6.2"/></g>
+<g transform="translate(2058.0 217.0) scale(0.8333)" fill="none" stroke="#e8eaed" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5.5 6.5V5h13v1.5M12 5v14M9.5 19h5"/></g>
+<path d="M2095.0 216v22" stroke="#39414d"/>
+<rect x="2102.0" y="207.0" width="40.0" height="40.0" rx="20" fill="#1f3043" />
+<g transform="translate(2112.0 217.0) scale(0.8333)" fill="none" stroke="#a8c7fa" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9h16M4 15h16M9 4v16M15 4v16"/></g>
+<rect x="2368.0" y="204.0" width="40.0" height="40.0" rx="20.0" fill="#2a3038" />
+<g transform="translate(2378.0 214.0) scale(0.8333)" fill="none" stroke="#e8eaed" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14"/></g>
+<rect x="2368.0" y="250.0" width="40.0" height="40.0" rx="20.0" fill="#2a3038" />
+<g transform="translate(2378.0 260.0) scale(0.8333)" fill="none" stroke="#e8eaed" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/></g>
+<rect x="2368.0" y="296.0" width="40.0" height="40.0" rx="20.0" fill="#2a3038" />
+<g transform="translate(2378.0 306.0) scale(0.8333)" fill="none" stroke="#e8eaed" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 12a7.5 7.5 0 1 0 2.2-5.3"/><path d="M4.5 4.5v4h4"/></g>
+<rect x="1818.0" y="258.0" width="80.0" height="30.0" rx="8" fill="#2a3038" stroke="#39414d" stroke-width="1" />
+<text x="1858.0" y="278.0" font-size="13" font-weight="400" fill="#e8eaed" text-anchor="middle" xml:space="preserve">Line (L)</text>
+<rect x="1750.0" y="704.0" width="456.0" height="30.0" rx="15" fill="#1e2328" stroke="#39414d" stroke-width="1" />
+<text x="1978.0" y="724.0" font-size="13" font-weight="400" fill="#bac1cb" text-anchor="middle" xml:space="preserve">Arrows move  ·  Shift: small steps  ·  Enter places  ·  Esc stops</text>
+<text x="40.0" y="932.0" font-size="20" font-weight="600" fill="#e8eaed" text-anchor="start" xml:space="preserve">3  The same triangle as LaTeX: typed or pasted, and drawn as you type</text>
+<rect x="40.0" y="950.0" width="1220.0" height="800.0" rx="0" fill="#131618" />
+<rect x="110.0" y="990.0" width="1080.0" height="720.0" rx="24" fill="#1e2328" stroke="#39414d" stroke-width="1" />
+<text x="138.0" y="1037.0" font-size="22" font-weight="600" fill="#e8eaed" text-anchor="start" xml:space="preserve">Edit diagram</text>
+<rect x="1122.0" y="1010.0" width="40.0" height="40.0" rx="20.0" fill="#2a3038" />
+<g transform="translate(1132.0 1020.0) scale(0.8333)" fill="none" stroke="#e8eaed" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/></g>
+<rect x="138.0" y="1070.0" width="176.0" height="40.0" rx="20" fill="#2a3038" />
+<rect x="226.0" y="1073.0" width="85.0" height="34.0" rx="17" fill="#1f3043" />
+<text x="183.5" y="1095.0" font-size="14" font-weight="600" fill="#e8eaed" text-anchor="middle" xml:space="preserve">Drawing</text>
+<text x="268.5" y="1095.0" font-size="14" font-weight="600" fill="#a8c7fa" text-anchor="middle" xml:space="preserve">LaTeX</text>
+<rect x="494.0" y="1070.0" width="40.0" height="40.0" rx="20.0" fill="#2a3038" />
+<g transform="translate(504.0 1080.0) scale(0.8333)" fill="none" stroke="#e8eaed" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 13.5 4.5 9 9 4.5"/><path d="M4.5 9h10a5 5 0 0 1 0 10H11"/></g>
+<g opacity=".45">
+<rect x="538.0" y="1070.0" width="40.0" height="40.0" rx="20.0" fill="#2a3038" />
+<g transform="translate(548.0 1080.0) scale(0.8333)" fill="none" stroke="#e8eaed" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m15 13.5 4.5-4.5L15 4.5"/><path d="M19.5 9h-10a5 5 0 0 0 0 10H13"/></g>
+</g>
+<rect x="594.0" y="1070.0" width="568.0" height="560.0" rx="24" fill="#131618" stroke="#39414d" stroke-width="1" />
+<rect x="950.0" y="1650.0" width="96.0" height="40.0" rx="20.0" fill="#2a3038" />
+<text x="998.0" y="1675.2" font-size="15" font-weight="600" fill="#e8eaed" text-anchor="middle" xml:space="preserve">Cancel</text>
+<rect x="1058.0" y="1650.0" width="104.0" height="40.0" rx="20.0" fill="#a8c7fa" />
+<text x="1110.0" y="1675.2" font-size="15" font-weight="600" fill="#102642" text-anchor="middle" xml:space="preserve">Update</text>
+<rect x="138.0" y="1126.0" width="440.0" height="504.0" rx="12" fill="#131618" stroke="#39414d" stroke-width="1" />
+<text x="168.0" y="1152.0" font-size="12" font-weight="400" fill="#bac1cb" text-anchor="end" font-family="Consolas, monospace" xml:space="preserve">1</text>
+<text x="180.0" y="1152.0" font-size="13" font-weight="400" fill="#bac1cb" text-anchor="start" font-family="Consolas, monospace" xml:space="preserve">% needs \usetikzlibrary{angles, quotes}</text>
+<text x="168.0" y="1175.0" font-size="12" font-weight="400" fill="#bac1cb" text-anchor="end" font-family="Consolas, monospace" xml:space="preserve">2</text>
+<text x="180.0" y="1175.0" font-size="13" font-weight="400" fill="#e8eaed" text-anchor="start" font-family="Consolas, monospace" xml:space="preserve">\begin{tikzpicture}</text>
+<text x="168.0" y="1198.0" font-size="12" font-weight="400" fill="#bac1cb" text-anchor="end" font-family="Consolas, monospace" xml:space="preserve">3</text>
+<text x="180.0" y="1198.0" font-size="13" font-weight="400" fill="#e8eaed" text-anchor="start" font-family="Consolas, monospace" xml:space="preserve">\coordinate (A) at (0,3);</text>
+<text x="168.0" y="1221.0" font-size="12" font-weight="400" fill="#bac1cb" text-anchor="end" font-family="Consolas, monospace" xml:space="preserve">4</text>
+<text x="180.0" y="1221.0" font-size="13" font-weight="400" fill="#e8eaed" text-anchor="start" font-family="Consolas, monospace" xml:space="preserve">\coordinate (B) at (0,0);</text>
+<text x="168.0" y="1244.0" font-size="12" font-weight="400" fill="#bac1cb" text-anchor="end" font-family="Consolas, monospace" xml:space="preserve">5</text>
+<text x="180.0" y="1244.0" font-size="13" font-weight="400" fill="#e8eaed" text-anchor="start" font-family="Consolas, monospace" xml:space="preserve">\coordinate (C) at (4,0);</text>
+<text x="168.0" y="1267.0" font-size="12" font-weight="400" fill="#bac1cb" text-anchor="end" font-family="Consolas, monospace" xml:space="preserve">6</text>
+<text x="180.0" y="1267.0" font-size="13" font-weight="400" fill="#e8eaed" text-anchor="start" font-family="Consolas, monospace" xml:space="preserve">\fill[blue, fill opacity=0.2] (A) -- (B) -- (C)</text>
+<text x="180.0" y="1290.0" font-size="13" font-weight="400" fill="#e8eaed" text-anchor="start" font-family="Consolas, monospace" xml:space="preserve">  -- cycle;</text>
+<text x="168.0" y="1313.0" font-size="12" font-weight="400" fill="#bac1cb" text-anchor="end" font-family="Consolas, monospace" xml:space="preserve">7</text>
+<text x="180.0" y="1313.0" font-size="13" font-weight="400" fill="#e8eaed" text-anchor="start" font-family="Consolas, monospace" xml:space="preserve">\draw[blue] (A) -- node[left, black] {3 cm} (B)</text>
+<text x="168.0" y="1336.0" font-size="12" font-weight="400" fill="#bac1cb" text-anchor="end" font-family="Consolas, monospace" xml:space="preserve">8</text>
+<text x="180.0" y="1336.0" font-size="13" font-weight="400" fill="#e8eaed" text-anchor="start" font-family="Consolas, monospace" xml:space="preserve">  -- node[below, black] {4 cm} (C)</text>
+<text x="168.0" y="1359.0" font-size="12" font-weight="400" fill="#bac1cb" text-anchor="end" font-family="Consolas, monospace" xml:space="preserve">9</text>
+<text x="180.0" y="1359.0" font-size="13" font-weight="400" fill="#e8eaed" text-anchor="start" font-family="Consolas, monospace" xml:space="preserve">  -- node[above right, black] {5 cm} cycle;</text>
+<text x="168.0" y="1382.0" font-size="12" font-weight="400" fill="#bac1cb" text-anchor="end" font-family="Consolas, monospace" xml:space="preserve">10</text>
+<text x="180.0" y="1382.0" font-size="13" font-weight="400" fill="#e8eaed" text-anchor="start" font-family="Consolas, monospace" xml:space="preserve">\pic[draw=yellow] {right angle=C--B--A};</text>
+<text x="168.0" y="1405.0" font-size="12" font-weight="400" fill="#bac1cb" text-anchor="end" font-family="Consolas, monospace" xml:space="preserve">11</text>
+<text x="180.0" y="1405.0" font-size="13" font-weight="400" fill="#e8eaed" text-anchor="start" font-family="Consolas, monospace" xml:space="preserve">\pic[draw=yellow, fill=yellow, fill opacity=0.2,</text>
+<text x="180.0" y="1428.0" font-size="13" font-weight="400" fill="#e8eaed" text-anchor="start" font-family="Consolas, monospace" xml:space="preserve">  &quot;$\theta$&quot;, text opacity=1,</text>
+<text x="180.0" y="1451.0" font-size="13" font-weight="400" fill="#e8eaed" text-anchor="start" font-family="Consolas, monospace" xml:space="preserve">  angle eccentricity=1.4] {angle=A--C--B};</text>
+<text x="168.0" y="1474.0" font-size="12" font-weight="400" fill="#bac1cb" text-anchor="end" font-family="Consolas, monospace" xml:space="preserve">12</text>
+<text x="180.0" y="1474.0" font-size="13" font-weight="400" fill="#e8eaed" text-anchor="start" font-family="Consolas, monospace" xml:space="preserve">\fill (A) circle[radius=2pt] node[above] {$A$};</text>
+<text x="168.0" y="1497.0" font-size="12" font-weight="400" fill="#bac1cb" text-anchor="end" font-family="Consolas, monospace" xml:space="preserve">13</text>
+<text x="180.0" y="1497.0" font-size="13" font-weight="400" fill="#e8eaed" text-anchor="start" font-family="Consolas, monospace" xml:space="preserve">\fill (B) circle[radius=2pt] node[below left] {$B$};</text>
+<text x="168.0" y="1520.0" font-size="12" font-weight="400" fill="#bac1cb" text-anchor="end" font-family="Consolas, monospace" xml:space="preserve">14</text>
+<text x="180.0" y="1520.0" font-size="13" font-weight="400" fill="#e8eaed" text-anchor="start" font-family="Consolas, monospace" xml:space="preserve">\fill (C) circle[radius=2pt] node[right] {$C$};</text>
+<text x="168.0" y="1543.0" font-size="12" font-weight="400" fill="#bac1cb" text-anchor="end" font-family="Consolas, monospace" xml:space="preserve">15</text>
+<text x="180.0" y="1543.0" font-size="13" font-weight="400" fill="#e8eaed" text-anchor="start" font-family="Consolas, monospace" xml:space="preserve">\end{tikzpicture}</text>
+<path d="M608.0 1071.0v558.0M698.0 1071.0v558.0M788.0 1071.0v558.0M878.0 1071.0v558.0M968.0 1071.0v558.0M1058.0 1071.0v558.0M1148.0 1071.0v558.0M595.0 1130.0h566.0M595.0 1220.0h566.0M595.0 1310.0h566.0M595.0 1400.0h566.0M595.0 1490.0h566.0M595.0 1580.0h566.0" stroke="#2a3038" stroke-width="1" opacity=".75"/>
+<path d="M698.0 1220.0L698.0 1490.0L1058.0 1490.0z" fill="#7aa7f7" fill-opacity="0.2" stroke="#7aa7f7" stroke-width="2.5" stroke-linejoin="round"/>
+<path d="M717.0 1490.0L717.0 1471.0L698.0 1471.0" fill="none" stroke="#fcc45a" stroke-width="2"/>
+<path d="M1023.0 1463.8A43.7 43.7 0 0 0 1014.3 1490.0L1058.0 1490.0z" fill="#fcc45a" fill-opacity="0.2"/>
+<path d="M1023.0 1463.8A43.7 43.7 0 0 0 1014.3 1490.0" fill="none" stroke="#fcc45a" stroke-width="2"/>
+<text x="999.5" y="1476.4" font-size="18.1" font-weight="400" fill="#e8eaed" text-anchor="middle" font-family="STIX Two Text, Cambria Math, Cambria, serif" font-style="italic" xml:space="preserve">θ</text>
+<text x="669.5" y="1361.0" font-size="18.1" font-weight="400" fill="#e8eaed" text-anchor="middle" font-family="STIX Two Text, Cambria Math, Cambria, serif" xml:space="preserve">3 cm</text>
+<text x="878.0" y="1516.9" font-size="18.1" font-weight="400" fill="#e8eaed" text-anchor="middle" font-family="STIX Two Text, Cambria Math, Cambria, serif" xml:space="preserve">4 cm</text>
+<text x="892.8" y="1341.2" font-size="18.1" font-weight="400" fill="#e8eaed" text-anchor="middle" font-family="STIX Two Text, Cambria Math, Cambria, serif" xml:space="preserve">5 cm</text>
+<circle cx="698.0" cy="1220.0" r="4.5" fill="#e8eaed"/>
+<text x="691.3" y="1209.8" font-size="19.9" font-weight="400" fill="#e8eaed" text-anchor="middle" font-family="STIX Two Text, Cambria Math, Cambria, serif" font-style="italic" xml:space="preserve">A</text>
+<circle cx="698.0" cy="1490.0" r="4.5" fill="#e8eaed"/>
+<text x="685.2" y="1509.3" font-size="19.9" font-weight="400" fill="#e8eaed" text-anchor="middle" font-family="STIX Two Text, Cambria Math, Cambria, serif" font-style="italic" xml:space="preserve">B</text>
+<circle cx="1058.0" cy="1490.0" r="4.5" fill="#e8eaed"/>
+<text x="1073.5" y="1505.9" font-size="19.9" font-weight="400" fill="#e8eaed" text-anchor="middle" font-family="STIX Two Text, Cambria Math, Cambria, serif" font-style="italic" xml:space="preserve">C</text>
+<rect x="1108.0" y="1084.0" width="40.0" height="40.0" rx="20.0" fill="#2a3038" />
+<g transform="translate(1118.0 1094.0) scale(0.8333)" fill="none" stroke="#e8eaed" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14"/></g>
+<rect x="1108.0" y="1130.0" width="40.0" height="40.0" rx="20.0" fill="#2a3038" />
+<g transform="translate(1118.0 1140.0) scale(0.8333)" fill="none" stroke="#e8eaed" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/></g>
+<rect x="1108.0" y="1176.0" width="40.0" height="40.0" rx="20.0" fill="#2a3038" />
+<g transform="translate(1118.0 1186.0) scale(0.8333)" fill="none" stroke="#e8eaed" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 12a7.5 7.5 0 1 0 2.2-5.3"/><path d="M4.5 4.5v4h4"/></g>
+<text x="1300.0" y="932.0" font-size="20" font-weight="600" fill="#e8eaed" text-anchor="start" xml:space="preserve">4  What each thing can have, and LaTeX that is not supported</text>
+<rect x="1300.0" y="950.0" width="1220.0" height="800.0" rx="0" fill="#131618" />
+<rect x="1320.0" y="970.0" width="382.0" height="276.0" rx="18" fill="#1e2328" />
+<g transform="translate(1338.0 986.0) scale(0.8333)" fill="none" stroke="#a8c7fa" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3.2" fill="#a8c7fa"/></g>
+<text x="1366.0" y="1002.0" font-size="16" font-weight="600" fill="#e8eaed" text-anchor="start" xml:space="preserve">Point A</text>
+<text x="1338.0" y="1047.0" font-size="14" font-weight="600" fill="#bac1cb" text-anchor="start" xml:space="preserve">Name</text>
+<rect x="1412.0" y="1024.0" width="272.0" height="36.0" rx="10" fill="#131618" stroke="#39414d" stroke-width="1" />
+<text x="1424.0" y="1048.0" font-size="16" font-weight="400" fill="#e8eaed" text-anchor="start" font-family="STIX Two Text, Cambria Math, Cambria, serif" font-style="italic" xml:space="preserve">A</text>
+<text x="1338.0" y="1091.0" font-size="14" font-weight="600" fill="#bac1cb" text-anchor="start" xml:space="preserve">Place</text>
+<rect x="1412.0" y="1068.0" width="122.0" height="36.0" rx="18" fill="#2a3038" />
+<text x="1428.0" y="1091.0" font-size="13.5" font-weight="600" fill="#e8eaed" text-anchor="start" xml:space="preserve">Above left</text>
+<g transform="translate(1506.0 1078.0) scale(0.6667)" fill="none" stroke="#bac1cb" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9.5 6 6 6-6"/></g>
+<text x="1338.0" y="1135.0" font-size="14" font-weight="600" fill="#bac1cb" text-anchor="start" xml:space="preserve">Dot</text>
+<rect x="1412.0" y="1112.0" width="154.0" height="36.0" rx="18" fill="#2a3038" />
+<rect x="1415.0" y="1115.0" width="74.0" height="30.0" rx="15" fill="#1f3043" />
+<text x="1452.0" y="1135.0" font-size="13.5" font-weight="600" fill="#a8c7fa" text-anchor="middle" xml:space="preserve">Shown</text>
+<text x="1526.0" y="1135.0" font-size="13.5" font-weight="600" fill="#e8eaed" text-anchor="middle" xml:space="preserve">Hidden</text>
+<text x="1338.0" y="1179.0" font-size="14" font-weight="600" fill="#bac1cb" text-anchor="start" xml:space="preserve">Colour</text>
+<circle cx="1427" cy="1174" r="10" fill="#e8eaed"/>
+<circle cx="1427" cy="1174" r="14.5" fill="none" stroke="#a8c7fa" stroke-width="2"/>
+<circle cx="1461" cy="1174" r="10" fill="#7aa7f7"/>
+<circle cx="1495" cy="1174" r="10" fill="#6ee0b0"/>
+<circle cx="1529" cy="1174" r="10" fill="#fcc45a"/>
+<circle cx="1563" cy="1174" r="10" fill="#f87171"/>
+<text x="1338.0" y="1216.0" font-size="13" font-weight="400" fill="#bac1cb" text-anchor="start" xml:space="preserve">Takes the next free letter. A text is the same, with no dot.</text>
+<rect x="1719.0" y="970.0" width="382.0" height="276.0" rx="18" fill="#1e2328" />
+<g transform="translate(1737.0 986.0) scale(0.8333)" fill="none" stroke="#a8c7fa" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 18 18 6"/><circle cx="5.5" cy="18.5" r="1.6" fill="#a8c7fa"/><circle cx="18.5" cy="5.5" r="1.6" fill="#a8c7fa"/></g>
+<text x="1765.0" y="1002.0" font-size="16" font-weight="600" fill="#e8eaed" text-anchor="start" xml:space="preserve">Line OP</text>
+<text x="1737.0" y="1047.0" font-size="14" font-weight="600" fill="#bac1cb" text-anchor="start" xml:space="preserve">Label</text>
+<rect x="1811.0" y="1024.0" width="272.0" height="36.0" rx="10" fill="#131618" stroke="#39414d" stroke-width="1" />
+<text x="1823.0" y="1048.0" font-size="16" font-weight="400" fill="#e8eaed" text-anchor="start" font-family="STIX Two Text, Cambria Math, Cambria, serif" font-style="italic" xml:space="preserve">r</text>
+<text x="1737.0" y="1091.0" font-size="14" font-weight="600" fill="#bac1cb" text-anchor="start" xml:space="preserve">Colour</text>
+<circle cx="1826" cy="1086" r="10" fill="#e8eaed"/>
+<circle cx="1826" cy="1086" r="14.5" fill="none" stroke="#a8c7fa" stroke-width="2"/>
+<circle cx="1860" cy="1086" r="10" fill="#7aa7f7"/>
+<circle cx="1894" cy="1086" r="10" fill="#6ee0b0"/>
+<circle cx="1928" cy="1086" r="10" fill="#fcc45a"/>
+<circle cx="1962" cy="1086" r="10" fill="#f87171"/>
+<text x="1737.0" y="1135.0" font-size="14" font-weight="600" fill="#bac1cb" text-anchor="start" xml:space="preserve">Line</text>
+<rect x="1811.0" y="1112.0" width="162.0" height="36.0" rx="18" fill="#2a3038" />
+<rect x="1866.0" y="1115.0" width="52.0" height="30.0" rx="15" fill="#1f3043" />
+<path d="M1829.0 1130h22" stroke="#e8eaed" stroke-width="2.2" stroke-linecap="round"/>
+<path d="M1881.0 1130h22" stroke="#a8c7fa" stroke-width="2.2" stroke-linecap="round" stroke-dasharray="6 5"/>
+<path d="M1933.0 1130h22" stroke="#e8eaed" stroke-width="2.2" stroke-linecap="round" stroke-dasharray="0.5 5"/>
+<text x="1737.0" y="1179.0" font-size="14" font-weight="600" fill="#bac1cb" text-anchor="start" xml:space="preserve">Arrow</text>
+<rect x="1811.0" y="1156.0" width="198.0" height="36.0" rx="18" fill="#2a3038" />
+<rect x="1814.0" y="1159.0" width="48.0" height="30.0" rx="15" fill="#1f3043" />
+<g transform="translate(1829.0 1165.0) scale(0.7500)" fill="none" stroke="#a8c7fa" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h16"/></g>
+<g transform="translate(1877.0 1165.0) scale(0.7500)" fill="none" stroke="#e8eaed" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h15.5M14.5 7l5 5-5 5"/></g>
+<g transform="translate(1925.0 1165.0) scale(0.7500)" fill="none" stroke="#e8eaed" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12H4.5M9.5 7l-5 5 5 5"/></g>
+<g transform="translate(1973.0 1165.0) scale(0.7500)" fill="none" stroke="#e8eaed" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h16M8.5 7.5 4 12l4.5 4.5M15.5 7.5 20 12l-4.5 4.5"/></g>
+<text x="1737.0" y="1223.0" font-size="14" font-weight="600" fill="#bac1cb" text-anchor="start" xml:space="preserve">Mark</text>
+<rect x="1811.0" y="1200.0" width="264.0" height="36.0" rx="18" fill="#2a3038" />
+<rect x="1814.0" y="1203.0" width="43.0" height="30.0" rx="15" fill="#1f3043" />
+<text x="1835.5" y="1223.0" font-size="13.5" font-weight="600" fill="#a8c7fa" text-anchor="middle" xml:space="preserve">None</text>
+<path d="M1866.5 1218h24" stroke="#e8eaed" stroke-width="1.8" stroke-linecap="round"/>
+<path d="M1878.5 1212v12" fill="none" stroke="#e8eaed" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M1909.5 1218h24" stroke="#e8eaed" stroke-width="1.8" stroke-linecap="round"/>
+<path d="M1918.75 1212v12" fill="none" stroke="#e8eaed" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M1924.25 1212v12" fill="none" stroke="#e8eaed" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M1952.5 1218h24" stroke="#e8eaed" stroke-width="1.8" stroke-linecap="round"/>
+<path d="M1959.0 1212v12" fill="none" stroke="#e8eaed" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M1964.5 1212v12" fill="none" stroke="#e8eaed" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M1970.0 1212v12" fill="none" stroke="#e8eaed" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M1995.5 1218h24" stroke="#e8eaed" stroke-width="1.8" stroke-linecap="round"/>
+<path d="M2004.5 1213l5 5-5 5" fill="none" stroke="#e8eaed" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M2038.5 1218h24" stroke="#e8eaed" stroke-width="1.8" stroke-linecap="round"/>
+<path d="M2044.75 1213l5 5-5 5" fill="none" stroke="#e8eaed" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M2050.25 1213l5 5-5 5" fill="none" stroke="#e8eaed" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="2118.0" y="970.0" width="382.0" height="276.0" rx="18" fill="#1e2328" />
+<g transform="translate(2136.0 986.0) scale(0.8333)" fill="none" stroke="#a8c7fa" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 18.5 12 5l7.5 13.5z"/></g>
+<text x="2164.0" y="1002.0" font-size="16" font-weight="600" fill="#e8eaed" text-anchor="start" xml:space="preserve">Triangle ABC</text>
+<text x="2136.0" y="1047.0" font-size="14" font-weight="600" fill="#bac1cb" text-anchor="start" xml:space="preserve">Colour</text>
+<circle cx="2225" cy="1042" r="10" fill="#e8eaed"/>
+<circle cx="2259" cy="1042" r="10" fill="#7aa7f7"/>
+<circle cx="2259" cy="1042" r="14.5" fill="none" stroke="#a8c7fa" stroke-width="2"/>
+<circle cx="2293" cy="1042" r="10" fill="#6ee0b0"/>
+<circle cx="2327" cy="1042" r="10" fill="#fcc45a"/>
+<circle cx="2361" cy="1042" r="10" fill="#f87171"/>
+<text x="2136.0" y="1091.0" font-size="14" font-weight="600" fill="#bac1cb" text-anchor="start" xml:space="preserve">Fill</text>
+<rect x="2210.0" y="1068.0" width="202.0" height="36.0" rx="18" fill="#2a3038" />
+<rect x="2311.0" y="1071.0" width="98.0" height="30.0" rx="15" fill="#1f3043" />
+<text x="2262.0" y="1091.0" font-size="13.5" font-weight="600" fill="#e8eaed" text-anchor="middle" xml:space="preserve">None</text>
+<text x="2360.0" y="1091.0" font-size="13.5" font-weight="600" fill="#a8c7fa" text-anchor="middle" xml:space="preserve">See-through</text>
+<text x="2136.0" y="1135.0" font-size="14" font-weight="600" fill="#bac1cb" text-anchor="start" xml:space="preserve">Line</text>
+<rect x="2210.0" y="1112.0" width="162.0" height="36.0" rx="18" fill="#2a3038" />
+<rect x="2213.0" y="1115.0" width="52.0" height="30.0" rx="15" fill="#1f3043" />
+<path d="M2228.0 1130h22" stroke="#a8c7fa" stroke-width="2.2" stroke-linecap="round"/>
+<path d="M2280.0 1130h22" stroke="#e8eaed" stroke-width="2.2" stroke-linecap="round" stroke-dasharray="6 5"/>
+<path d="M2332.0 1130h22" stroke="#e8eaed" stroke-width="2.2" stroke-linecap="round" stroke-dasharray="0.5 5"/>
+<text x="2136.0" y="1176.0" font-size="13" font-weight="400" fill="#bac1cb" text-anchor="start" xml:space="preserve">Three points or more: click the first one again,</text>
+<text x="2136.0" y="1195.0" font-size="13" font-weight="400" fill="#bac1cb" text-anchor="start" xml:space="preserve">or press Enter on it, to close the shape.</text>
+<text x="2136.0" y="1214.0" font-size="13" font-weight="400" fill="#bac1cb" text-anchor="start" xml:space="preserve">Click a side for its own label and mark.</text>
+<rect x="1320.0" y="1256.0" width="382.0" height="276.0" rx="18" fill="#1e2328" />
+<g transform="translate(1338.0 1272.0) scale(0.8333)" fill="none" stroke="#a8c7fa" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="7.5"/><circle cx="12" cy="12" r="1" fill="#a8c7fa"/></g>
+<text x="1366.0" y="1288.0" font-size="16" font-weight="600" fill="#e8eaed" text-anchor="start" xml:space="preserve">Circle at O</text>
+<text x="1338.0" y="1333.0" font-size="14" font-weight="600" fill="#bac1cb" text-anchor="start" xml:space="preserve">Radius</text>
+<rect x="1412.0" y="1310.0" width="272.0" height="36.0" rx="10" fill="#131618" stroke="#39414d" stroke-width="1" />
+<text x="1424.0" y="1334.0" font-size="16" font-weight="400" fill="#e8eaed" text-anchor="start" font-family="STIX Two Text, Cambria Math, Cambria, serif" xml:space="preserve">2</text>
+<text x="1338.0" y="1377.0" font-size="14" font-weight="600" fill="#bac1cb" text-anchor="start" xml:space="preserve">Colour</text>
+<circle cx="1427" cy="1372" r="10" fill="#e8eaed"/>
+<circle cx="1427" cy="1372" r="14.5" fill="none" stroke="#a8c7fa" stroke-width="2"/>
+<circle cx="1461" cy="1372" r="10" fill="#7aa7f7"/>
+<circle cx="1495" cy="1372" r="10" fill="#6ee0b0"/>
+<circle cx="1529" cy="1372" r="10" fill="#fcc45a"/>
+<circle cx="1563" cy="1372" r="10" fill="#f87171"/>
+<text x="1338.0" y="1421.0" font-size="14" font-weight="600" fill="#bac1cb" text-anchor="start" xml:space="preserve">Fill</text>
+<rect x="1412.0" y="1398.0" width="202.0" height="36.0" rx="18" fill="#2a3038" />
+<rect x="1415.0" y="1401.0" width="98.0" height="30.0" rx="15" fill="#1f3043" />
+<text x="1464.0" y="1421.0" font-size="13.5" font-weight="600" fill="#a8c7fa" text-anchor="middle" xml:space="preserve">None</text>
+<text x="1562.0" y="1421.0" font-size="13.5" font-weight="600" fill="#e8eaed" text-anchor="middle" xml:space="preserve">See-through</text>
+<text x="1338.0" y="1465.0" font-size="14" font-weight="600" fill="#bac1cb" text-anchor="start" xml:space="preserve">Line</text>
+<rect x="1412.0" y="1442.0" width="162.0" height="36.0" rx="18" fill="#2a3038" />
+<rect x="1415.0" y="1445.0" width="52.0" height="30.0" rx="15" fill="#1f3043" />
+<path d="M1430.0 1460h22" stroke="#a8c7fa" stroke-width="2.2" stroke-linecap="round"/>
+<path d="M1482.0 1460h22" stroke="#e8eaed" stroke-width="2.2" stroke-linecap="round" stroke-dasharray="6 5"/>
+<path d="M1534.0 1460h22" stroke="#e8eaed" stroke-width="2.2" stroke-linecap="round" stroke-dasharray="0.5 5"/>
+<text x="1338.0" y="1502.0" font-size="13" font-weight="400" fill="#bac1cb" text-anchor="start" xml:space="preserve">In squares of the grid. Or drag its edge.</text>
+<rect x="1719.0" y="1256.0" width="382.0" height="276.0" rx="18" fill="#1e2328" />
+<g transform="translate(1737.0 1272.0) scale(0.8333)" fill="none" stroke="#a8c7fa" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 16.5A9 9 0 0 1 19 13"/><circle cx="4.5" cy="16.5" r="1.4" fill="#a8c7fa"/><circle cx="19" cy="13" r="1.4" fill="#a8c7fa"/></g>
+<text x="1765.0" y="1288.0" font-size="16" font-weight="600" fill="#e8eaed" text-anchor="start" xml:space="preserve">Arc at O</text>
+<text x="1737.0" y="1333.0" font-size="14" font-weight="600" fill="#bac1cb" text-anchor="start" xml:space="preserve">Radius</text>
+<rect x="1811.0" y="1310.0" width="272.0" height="36.0" rx="10" fill="#131618" stroke="#39414d" stroke-width="1" />
+<text x="1823.0" y="1334.0" font-size="16" font-weight="400" fill="#e8eaed" text-anchor="start" font-family="STIX Two Text, Cambria Math, Cambria, serif" xml:space="preserve">2</text>
+<text x="1737.0" y="1377.0" font-size="14" font-weight="600" fill="#bac1cb" text-anchor="start" xml:space="preserve">From</text>
+<rect x="1811.0" y="1354.0" width="120.0" height="36.0" rx="10" fill="#131618" stroke="#39414d" stroke-width="1" />
+<text x="1823.0" y="1378.0" font-size="16" font-weight="400" fill="#e8eaed" text-anchor="start" font-family="STIX Two Text, Cambria Math, Cambria, serif" xml:space="preserve">30°</text>
+<text x="1941.0" y="1377.0" font-size="14" font-weight="600" fill="#bac1cb" text-anchor="start" xml:space="preserve">to</text>
+<rect x="1967.0" y="1354.0" width="116.0" height="36.0" rx="10" fill="#131618" stroke="#39414d" stroke-width="1" />
+<text x="1979.0" y="1378.0" font-size="16" font-weight="400" fill="#e8eaed" text-anchor="start" font-family="STIX Two Text, Cambria Math, Cambria, serif" xml:space="preserve">120°</text>
+<text x="1737.0" y="1421.0" font-size="14" font-weight="600" fill="#bac1cb" text-anchor="start" xml:space="preserve">Colour</text>
+<circle cx="1826" cy="1416" r="10" fill="#e8eaed"/>
+<circle cx="1826" cy="1416" r="14.5" fill="none" stroke="#a8c7fa" stroke-width="2"/>
+<circle cx="1860" cy="1416" r="10" fill="#7aa7f7"/>
+<circle cx="1894" cy="1416" r="10" fill="#6ee0b0"/>
+<circle cx="1928" cy="1416" r="10" fill="#fcc45a"/>
+<circle cx="1962" cy="1416" r="10" fill="#f87171"/>
+<text x="1737.0" y="1465.0" font-size="14" font-weight="600" fill="#bac1cb" text-anchor="start" xml:space="preserve">Line</text>
+<rect x="1811.0" y="1442.0" width="162.0" height="36.0" rx="18" fill="#2a3038" />
+<rect x="1814.0" y="1445.0" width="52.0" height="30.0" rx="15" fill="#1f3043" />
+<path d="M1829.0 1460h22" stroke="#a8c7fa" stroke-width="2.2" stroke-linecap="round"/>
+<path d="M1881.0 1460h22" stroke="#e8eaed" stroke-width="2.2" stroke-linecap="round" stroke-dasharray="6 5"/>
+<path d="M1933.0 1460h22" stroke="#e8eaed" stroke-width="2.2" stroke-linecap="round" stroke-dasharray="0.5 5"/>
+<text x="1737.0" y="1502.0" font-size="13" font-weight="400" fill="#bac1cb" text-anchor="start" xml:space="preserve">Centre first, then where it starts and ends.</text>
+<rect x="2118.0" y="1256.0" width="382.0" height="276.0" rx="18" fill="#1e2328" />
+<g transform="translate(2136.0 1272.0) scale(0.8333)" fill="none" stroke="#a8c7fa" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M19.5 18.5h-15L15.5 5"/><path d="M12.5 18.5a8 8 0 0 0-2.9-6.2"/></g>
+<text x="2164.0" y="1288.0" font-size="16" font-weight="600" fill="#e8eaed" text-anchor="start" xml:space="preserve">Angle ACB</text>
+<text x="2136.0" y="1333.0" font-size="14" font-weight="600" fill="#bac1cb" text-anchor="start" xml:space="preserve">Label</text>
+<rect x="2210.0" y="1310.0" width="272.0" height="36.0" rx="10" fill="#131618" stroke="#39414d" stroke-width="1" />
+<text x="2222.0" y="1334.0" font-size="16" font-weight="400" fill="#e8eaed" text-anchor="start" font-family="STIX Two Text, Cambria Math, Cambria, serif" font-style="italic" xml:space="preserve">θ</text>
+<text x="2136.0" y="1377.0" font-size="14" font-weight="600" fill="#bac1cb" text-anchor="start" xml:space="preserve">Sign</text>
+<rect x="2210.0" y="1354.0" width="206.0" height="36.0" rx="18" fill="#2a3038" />
+<rect x="2213.0" y="1357.0" width="50.0" height="30.0" rx="15" fill="#1f3043" />
+<path d="M2248.0 1379h-20L2241.0 1364" fill="none" stroke="#a8c7fa" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M2237.0 1379A9 9 0 0 0 2233.9 1372.2" fill="none" stroke="#a8c7fa" stroke-width="1.6"/>
+<path d="M2298.0 1379h-20L2291.0 1364" fill="none" stroke="#e8eaed" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M2287.0 1379A9 9 0 0 0 2283.9 1372.2" fill="none" stroke="#e8eaed" stroke-width="1.6"/>
+<path d="M2291.0 1379A13 13 0 0 0 2286.5 1369.2" fill="none" stroke="#e8eaed" stroke-width="1.6"/>
+<path d="M2348.0 1379h-20L2341.0 1364" fill="none" stroke="#e8eaed" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M2337.0 1379A9 9 0 0 0 2333.9 1372.2" fill="none" stroke="#e8eaed" stroke-width="1.6"/>
+<path d="M2341.0 1379A13 13 0 0 0 2336.5 1369.2" fill="none" stroke="#e8eaed" stroke-width="1.6"/>
+<path d="M2345.0 1379A17 17 0 0 0 2339.1 1366.2" fill="none" stroke="#e8eaed" stroke-width="1.6"/>
+<path d="M2381.0 1364v15h15M2381.0 1372h7v7" fill="none" stroke="#e8eaed" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="2136.0" y="1421.0" font-size="14" font-weight="600" fill="#bac1cb" text-anchor="start" xml:space="preserve">Colour</text>
+<circle cx="2225" cy="1416" r="10" fill="#e8eaed"/>
+<circle cx="2259" cy="1416" r="10" fill="#7aa7f7"/>
+<circle cx="2293" cy="1416" r="10" fill="#6ee0b0"/>
+<circle cx="2327" cy="1416" r="10" fill="#fcc45a"/>
+<circle cx="2327" cy="1416" r="14.5" fill="none" stroke="#a8c7fa" stroke-width="2"/>
+<circle cx="2361" cy="1416" r="10" fill="#f87171"/>
+<text x="2136.0" y="1465.0" font-size="14" font-weight="600" fill="#bac1cb" text-anchor="start" xml:space="preserve">Side</text>
+<rect x="2210.0" y="1442.0" width="162.0" height="36.0" rx="18" fill="#2a3038" />
+<rect x="2213.0" y="1445.0" width="78.0" height="30.0" rx="15" fill="#1f3043" />
+<text x="2252.0" y="1465.0" font-size="13.5" font-weight="600" fill="#a8c7fa" text-anchor="middle" xml:space="preserve">Smaller</text>
+<text x="2330.0" y="1465.0" font-size="13.5" font-weight="600" fill="#e8eaed" text-anchor="middle" xml:space="preserve">Larger</text>
+<text x="2136.0" y="1502.0" font-size="13" font-weight="400" fill="#bac1cb" text-anchor="start" xml:space="preserve">Click inside a corner, or its three points.</text>
+<rect x="1320.0" y="1542.0" width="1180.0" height="196.0" rx="18" fill="#1e2328" />
+<rect x="1338.0" y="1560.0" width="560.0" height="118.0" rx="12" fill="#131618" stroke="#39414d" stroke-width="1" />
+<text x="1368.0" y="1586.0" font-size="12" font-weight="400" fill="#bac1cb" text-anchor="end" font-family="Consolas, monospace" xml:space="preserve">4</text>
+<text x="1380.0" y="1586.0" font-size="13" font-weight="400" fill="#e8eaed" text-anchor="start" font-family="Consolas, monospace" xml:space="preserve">\coordinate (C) at (4,0);</text>
+<text x="1368.0" y="1609.0" font-size="12" font-weight="400" fill="#bac1cb" text-anchor="end" font-family="Consolas, monospace" xml:space="preserve">5</text>
+<text x="1380.0" y="1609.0" font-size="13" font-weight="400" fill="#e8eaed" text-anchor="start" font-family="Consolas, monospace" xml:space="preserve">\draw[blue] (A) -- (B) -- (C) -- cycle;</text>
+<rect x="1339.0" y="1616.0" width="558.0" height="23.0" rx="0" fill="#f87171" fill-opacity=".16"/>
+<text x="1368.0" y="1632.0" font-size="12" font-weight="400" fill="#f87171" text-anchor="end" font-family="Consolas, monospace" xml:space="preserve">6</text>
+<text x="1380.0" y="1632.0" font-size="13" font-weight="400" fill="#e8eaed" text-anchor="start" font-family="Consolas, monospace" xml:space="preserve">\draw (A) .. controls (1,1) .. (C);</text>
+<text x="1368.0" y="1655.0" font-size="12" font-weight="400" fill="#bac1cb" text-anchor="end" font-family="Consolas, monospace" xml:space="preserve">7</text>
+<text x="1380.0" y="1655.0" font-size="13" font-weight="400" fill="#e8eaed" text-anchor="start" font-family="Consolas, monospace" xml:space="preserve">\end{tikzpicture}</text>
+<g transform="translate(1338.0 1692.0) scale(0.8333)" fill="none" stroke="#f87171" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4.5 3.5 19h17z"/><path d="M12 10v4.5"/><path d="M12 17v.01"/></g>
+<text x="1366.0" y="1707.0" font-size="14" font-weight="400" fill="#f87171" text-anchor="start" xml:space="preserve">Line 6 has a curve (..), which is not supported.  Use -- or arc.</text>
+<text x="1932.0" y="1582.0" font-size="15" font-weight="600" fill="#e8eaed" text-anchor="start" xml:space="preserve">Nothing is dropped silently</text>
+<text x="1932.0" y="1606.0" font-size="13.5" font-weight="400" fill="#bac1cb" text-anchor="start" xml:space="preserve">The line is named, with what is wrong. What can be read is still drawn.</text>
+<text x="1932.0" y="1626.0" font-size="13.5" font-weight="400" fill="#bac1cb" text-anchor="start" xml:space="preserve">Until it is put right, Insert is greyed out and the switch stays on LaTeX,</text>
+<text x="1932.0" y="1646.0" font-size="13.5" font-weight="400" fill="#bac1cb" text-anchor="start" xml:space="preserve">so nothing typed is lost. Undo works in the code too.</text>
+<g opacity=".45">
+<rect x="2378.0" y="1682.0" width="104.0" height="40.0" rx="20.0" fill="#a8c7fa" />
+<text x="2430.0" y="1707.2" font-size="15" font-weight="600" fill="#102642" text-anchor="middle" xml:space="preserve">Insert</text>
+</g>
+<text x="40.0" y="1812.0" font-size="20" font-weight="600" fill="#e8eaed" text-anchor="start" xml:space="preserve">5  In a note: each with its caption, and with no grid</text>
+<rect x="40.0" y="1830.0" width="1220.0" height="1220.0" rx="0" fill="#131618" />
+<rect x="64.0" y="1854.0" width="1172.0" height="1172.0" rx="24" fill="#1e2328" />
+<rect x="84.0" y="1874.0" width="1132.0" height="1132.0" rx="18" fill="#131618" />
+<rect x="100.0" y="1890.0" width="1100.0" height="362.0" rx="12" fill="#1f3043" stroke="#a8c7fa" stroke-width="2" />
+<rect x="116.5" y="1904.5" width="399.0" height="299.0" rx="12" fill="#131618" stroke="#39414d" stroke-width="1" />
+<path d="M190.0 1948.0L190.0 2146.0L454.0 2146.0z" fill="#7aa7f7" fill-opacity="0.2" stroke="#7aa7f7" stroke-width="2.5" stroke-linejoin="round"/>
+<path d="M207.2 2146.0L207.2 2128.8L190.0 2128.8" fill="none" stroke="#fcc45a" stroke-width="2"/>
+<path d="M422.4 2122.3A39.6 39.6 0 0 0 414.4 2146.0L454.0 2146.0z" fill="#fcc45a" fill-opacity="0.2"/>
+<path d="M422.4 2122.3A39.6 39.6 0 0 0 414.4 2146.0" fill="none" stroke="#fcc45a" stroke-width="2"/>
+<text x="399.4" y="2133.2" font-size="16.3" font-weight="400" fill="#e8eaed" text-anchor="middle" font-family="STIX Two Text, Cambria Math, Cambria, serif" font-style="italic" xml:space="preserve">θ</text>
+<text x="164.2" y="2052.4" font-size="16.3" font-weight="400" fill="#e8eaed" text-anchor="middle" font-family="STIX Two Text, Cambria Math, Cambria, serif" xml:space="preserve">3 cm</text>
+<text x="322.0" y="2170.3" font-size="16.3" font-weight="400" fill="#e8eaed" text-anchor="middle" font-family="STIX Two Text, Cambria Math, Cambria, serif" xml:space="preserve">4 cm</text>
+<text x="335.4" y="2034.5" font-size="16.3" font-weight="400" fill="#e8eaed" text-anchor="middle" font-family="STIX Two Text, Cambria Math, Cambria, serif" xml:space="preserve">5 cm</text>
+<circle cx="190.0" cy="1948.0" r="4.5" fill="#e8eaed"/>
+<text x="183.9" y="1938.8" font-size="18.1" font-weight="400" fill="#e8eaed" text-anchor="middle" font-family="STIX Two Text, Cambria Math, Cambria, serif" font-style="italic" xml:space="preserve">A</text>
+<circle cx="190.0" cy="2146.0" r="4.5" fill="#e8eaed"/>
+<text x="178.4" y="2163.5" font-size="18.1" font-weight="400" fill="#e8eaed" text-anchor="middle" font-family="STIX Two Text, Cambria Math, Cambria, serif" font-style="italic" xml:space="preserve">B</text>
+<circle cx="454.0" cy="2146.0" r="4.5" fill="#e8eaed"/>
+<text x="468.0" y="2160.4" font-size="18.1" font-weight="400" fill="#e8eaed" text-anchor="middle" font-family="STIX Two Text, Cambria Math, Cambria, serif" font-style="italic" xml:space="preserve">C</text>
+<text x="118.0" y="2232.0" font-size="14.5" font-weight="400" fill="#bac1cb" text-anchor="start" xml:space="preserve">Not to scale. Find θ</text>
+<rect x="548.0" y="1912.0" width="290.0" height="274.0" rx="12" fill="#1e2328" stroke="#39414d" stroke-width="1" />
+<text x="592.0" y="1940.0" font-size="14" font-weight="400" fill="#e8eaed" text-anchor="start" xml:space="preserve">Focus on section</text>
+<text x="822.0" y="1940.0" font-size="12.5" font-weight="400" fill="#bac1cb" text-anchor="end" xml:space="preserve"></text>
+<path d="M556 1958h274" stroke="#39414d"/>
+<rect x="553.0" y="1964.0" width="280.0" height="34.0" rx="8" fill="#1f3043" />
+<g transform="translate(562.0 1972.0) scale(0.7500)" fill="none" stroke="#e8eaed" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 5v14.5H19z"/><path d="M4.5 15.5h4v4"/></g>
+<text x="592.0" y="1986.0" font-size="14" font-weight="400" fill="#e8eaed" text-anchor="start" xml:space="preserve">Edit diagram…</text>
+<text x="822.0" y="1986.0" font-size="12.5" font-weight="400" fill="#bac1cb" text-anchor="end" xml:space="preserve">Enter</text>
+<g transform="translate(562.0 2006.0) scale(0.7500)" fill="none" stroke="#e8eaed" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M15.5 4.5l4 4L9 19H5v-4z"/><path d="m13.5 6.5 4 4"/></g>
+<text x="592.0" y="2020.0" font-size="14" font-weight="400" fill="#e8eaed" text-anchor="start" xml:space="preserve">Edit caption</text>
+<text x="822.0" y="2020.0" font-size="12.5" font-weight="400" fill="#bac1cb" text-anchor="end" xml:space="preserve">F2</text>
+<path d="M556 2038h274" stroke="#39414d"/>
+<g transform="translate(562.0 2052.0) scale(0.7500)" fill="none" stroke="#e8eaed" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/><rect x="9" y="4" width="6" height="5" rx="1"/><rect x="9" y="15" width="6" height="5" rx="1"/></g>
+<text x="592.0" y="2066.0" font-size="14" font-weight="400" fill="#e8eaed" text-anchor="start" xml:space="preserve">Equation…</text>
+<text x="822.0" y="2066.0" font-size="12.5" font-weight="400" fill="#bac1cb" text-anchor="end" xml:space="preserve"></text>
+<g transform="translate(562.0 2086.0) scale(0.7500)" fill="none" stroke="#e8eaed" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 4v15.5H20"/><path d="M7 16c2.5 0 3-9 6-9s3 5.5 6.5 5.5"/></g>
+<text x="592.0" y="2100.0" font-size="14" font-weight="400" fill="#e8eaed" text-anchor="start" xml:space="preserve">Graph…</text>
+<text x="822.0" y="2100.0" font-size="12.5" font-weight="400" fill="#bac1cb" text-anchor="end" xml:space="preserve"></text>
+<g transform="translate(562.0 2120.0) scale(0.7500)" fill="none" stroke="#e8eaed" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 4v15.5H20"/><path d="M8.8 16v-4M13 16V7.5M17.2 16v-6"/></g>
+<text x="592.0" y="2134.0" font-size="14" font-weight="400" fill="#e8eaed" text-anchor="start" xml:space="preserve">Chart…</text>
+<text x="822.0" y="2134.0" font-size="12.5" font-weight="400" fill="#bac1cb" text-anchor="end" xml:space="preserve"></text>
+<g transform="translate(562.0 2154.0) scale(0.7500)" fill="none" stroke="#e8eaed" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 5v14.5H19z"/><path d="M4.5 15.5h4v4"/></g>
+<text x="592.0" y="2168.0" font-size="14" font-weight="400" fill="#e8eaed" text-anchor="start" xml:space="preserve">Diagram…</text>
+<text x="822.0" y="2168.0" font-size="12.5" font-weight="400" fill="#bac1cb" text-anchor="end" xml:space="preserve"></text>
+<text x="866.0" y="1932.0" font-size="13" font-weight="600" fill="#bac1cb" text-anchor="start" xml:space="preserve">+ Insert</text>
+<rect x="866.0" y="1942.0" width="300.0" height="182.0" rx="12" fill="#1e2328" stroke="#39414d" stroke-width="1" />
+<text x="910.0" y="1970.0" font-size="14" font-weight="400" fill="#e8eaed" text-anchor="start" xml:space="preserve">Table</text>
+<text x="1150.0" y="1970.0" font-size="12.5" font-weight="400" fill="#bac1cb" text-anchor="end" xml:space="preserve">Ctrl+Shift+T</text>
+<text x="910.0" y="2004.0" font-size="14" font-weight="400" fill="#e8eaed" text-anchor="start" xml:space="preserve">Equation…</text>
+<text x="1150.0" y="2004.0" font-size="12.5" font-weight="400" fill="#bac1cb" text-anchor="end" xml:space="preserve"></text>
+<text x="910.0" y="2038.0" font-size="14" font-weight="400" fill="#e8eaed" text-anchor="start" xml:space="preserve">Graph…</text>
+<text x="1150.0" y="2038.0" font-size="12.5" font-weight="400" fill="#bac1cb" text-anchor="end" xml:space="preserve"></text>
+<text x="910.0" y="2072.0" font-size="14" font-weight="400" fill="#e8eaed" text-anchor="start" xml:space="preserve">Chart…</text>
+<text x="1150.0" y="2072.0" font-size="12.5" font-weight="400" fill="#bac1cb" text-anchor="end" xml:space="preserve"></text>
+<rect x="871.0" y="2084.0" width="290.0" height="34.0" rx="8" fill="#1f3043" />
+<text x="910.0" y="2106.0" font-size="14" font-weight="400" fill="#e8eaed" text-anchor="start" xml:space="preserve">Diagram…</text>
+<text x="1150.0" y="2106.0" font-size="12.5" font-weight="400" fill="#bac1cb" text-anchor="end" xml:space="preserve"></text>
+<rect x="116.5" y="2270.5" width="399.0" height="319.0" rx="12" fill="#131618" stroke="#39414d" stroke-width="1" />
+<circle cx="316.0" cy="2432.0" r="124.0" fill="none" fill-opacity="0.2" stroke="#e8eaed" stroke-width="2.5"/>
+<path d="M294.5 2309.9L214.4 2503.1" stroke="#7aa7f7" stroke-width="2.5" stroke-linecap="round" fill="none"/>
+<path d="M294.5 2309.9L417.6 2503.1" stroke="#7aa7f7" stroke-width="2.5" stroke-linecap="round" fill="none"/>
+<path d="M316.0 2432.0L214.4 2503.1" stroke="#6ee0b0" stroke-width="2.5" stroke-linecap="round" fill="none"/>
+<path d="M316.0 2432.0L417.6 2503.1" stroke="#6ee0b0" stroke-width="2.5" stroke-linecap="round" fill="none"/>
+<path d="M283.3 2336.9A29.2 29.2 0 0 0 310.2 2334.5L294.5 2309.9z" fill="#fcc45a" fill-opacity="0.2"/>
+<path d="M283.3 2336.9A29.2 29.2 0 0 0 310.2 2334.5" fill="none" stroke="#fcc45a" stroke-width="2"/>
+<text x="298.4" y="2359.8" font-size="16.3" font-weight="400" fill="#e8eaed" text-anchor="middle" font-family="STIX Two Text, Cambria Math, Cambria, serif" font-style="italic" xml:space="preserve">x</text>
+<path d="M299.1 2443.8A20.6 20.6 0 0 0 332.9 2443.8L316.0 2432.0z" fill="#fcc45a" fill-opacity="0.2"/>
+<path d="M299.1 2443.8A20.6 20.6 0 0 0 332.9 2443.8" fill="none" stroke="#fcc45a" stroke-width="2"/>
+<text x="316.0" y="2473.7" font-size="17" font-weight="400" fill="#e8eaed" text-anchor="middle" font-family="STIX Two Text, Cambria Math, Cambria, serif" xml:space="preserve">2x</text>
+<circle cx="316.0" cy="2432.0" r="4.5" fill="#e8eaed"/>
+<text x="316.0" y="2421.6" font-size="18.1" font-weight="400" fill="#e8eaed" text-anchor="middle" font-family="STIX Two Text, Cambria Math, Cambria, serif" font-style="italic" xml:space="preserve">O</text>
+<circle cx="294.5" cy="2309.9" r="4.5" fill="#e8eaed"/>
+<text x="291.3" y="2299.8" font-size="18.1" font-weight="400" fill="#e8eaed" text-anchor="middle" font-family="STIX Two Text, Cambria Math, Cambria, serif" font-style="italic" xml:space="preserve">P</text>
+<circle cx="214.4" cy="2503.1" r="4.5" fill="#e8eaed"/>
+<text x="201.0" y="2518.5" font-size="18.1" font-weight="400" fill="#e8eaed" text-anchor="middle" font-family="STIX Two Text, Cambria Math, Cambria, serif" font-style="italic" xml:space="preserve">Q</text>
+<circle cx="417.6" cy="2503.1" r="4.5" fill="#e8eaed"/>
+<text x="431.0" y="2518.5" font-size="18.1" font-weight="400" fill="#e8eaed" text-anchor="middle" font-family="STIX Two Text, Cambria Math, Cambria, serif" font-style="italic" xml:space="preserve">R</text>
+<text x="118.0" y="2618.0" font-size="14.5" font-weight="400" fill="#bac1cb" text-anchor="start" xml:space="preserve">The angle at the centre is twice the one at the edge</text>
+<text x="548.0" y="2298.0" font-size="16" font-weight="600" fill="#e8eaed" text-anchor="start" xml:space="preserve">Joined to its points</text>
+<text x="548.0" y="2324.0" font-size="14" font-weight="400" fill="#bac1cb" text-anchor="start" xml:space="preserve">Moving P moves both blue lines and the angle x, as one undo step.</text>
+<text x="548.0" y="2345.0" font-size="14" font-weight="400" fill="#bac1cb" text-anchor="start" xml:space="preserve">Chords stay joined to their points, not to the circle: a point put on the</text>
+<text x="548.0" y="2366.0" font-size="14" font-weight="400" fill="#bac1cb" text-anchor="start" xml:space="preserve">edge does not slide along it, and a smaller circle leaves the points there.</text>
+<text x="548.0" y="2400.0" font-size="14" font-weight="400" fill="#bac1cb" text-anchor="start" xml:space="preserve">Names and labels keep clear of the lines on their own side, and are</text>
+<text x="548.0" y="2421.0" font-size="14" font-weight="400" fill="#bac1cb" text-anchor="start" xml:space="preserve">drawn with the maths font. Between $ signs a label is a formula, as</text>
+<text x="548.0" y="2442.0" font-size="14" font-weight="400" fill="#bac1cb" text-anchor="start" xml:space="preserve">in the note: $\sqrt{2}$.</text>
+<rect x="116.5" y="2636.5" width="399.0" height="299.0" rx="12" fill="#131618" stroke="#39414d" stroke-width="1" />
+<path d="M156.0 2726.0L476.0 2726.0" stroke="#e8eaed" stroke-width="2.5" stroke-linecap="round" fill="none"/>
+<path d="M156.0 2846.0L476.0 2846.0" stroke="#e8eaed" stroke-width="2.5" stroke-linecap="round" fill="none"/>
+<path d="M406.0 2666.0L226.0 2906.0" stroke="#7aa7f7" stroke-width="2.5" stroke-linecap="round" fill="none"/>
+<path d="M420.8 2732.0L428.8 2726.0L420.8 2720.0" fill="none" stroke="#e8eaed" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M420.8 2852.0L428.8 2846.0L420.8 2840.0" fill="none" stroke="#e8eaed" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M335.2 2726.0A25.8 25.8 0 0 0 345.5 2746.6" fill="none" stroke="#fcc45a" stroke-width="2"/>
+<path d="M329.2 2726.0A31.8 31.8 0 0 0 341.9 2751.4L361.0 2726.0z" fill="#fcc45a" fill-opacity="0.2"/>
+<path d="M329.2 2726.0A31.8 31.8 0 0 0 341.9 2751.4" fill="none" stroke="#fcc45a" stroke-width="2"/>
+<text x="319.5" y="2752.2" font-size="16.3" font-weight="400" fill="#e8eaed" text-anchor="middle" font-family="STIX Two Text, Cambria Math, Cambria, serif" font-style="italic" xml:space="preserve">a</text>
+<path d="M296.8 2846.0A25.8 25.8 0 0 0 286.5 2825.4" fill="none" stroke="#fcc45a" stroke-width="2"/>
+<path d="M302.8 2846.0A31.8 31.8 0 0 0 290.1 2820.6L271.0 2846.0z" fill="#fcc45a" fill-opacity="0.2"/>
+<path d="M302.8 2846.0A31.8 31.8 0 0 0 290.1 2820.6" fill="none" stroke="#fcc45a" stroke-width="2"/>
+<text x="312.5" y="2830.6" font-size="16.3" font-weight="400" fill="#e8eaed" text-anchor="middle" font-family="STIX Two Text, Cambria Math, Cambria, serif" font-style="italic" xml:space="preserve">a</text>
+<text x="118.0" y="2964.0" font-size="14.5" font-weight="400" fill="#bac1cb" text-anchor="start" xml:space="preserve">Alternate angles are equal</text>
+<text x="548.0" y="2664.0" font-size="16" font-weight="600" fill="#e8eaed" text-anchor="start" xml:space="preserve">Marks</text>
+<text x="548.0" y="2690.0" font-size="14" font-weight="400" fill="#bac1cb" text-anchor="start" xml:space="preserve">Arrowheads in the middle: parallel. Small strokes: equal length.</text>
+<text x="548.0" y="2711.0" font-size="14" font-weight="400" fill="#bac1cb" text-anchor="start" xml:space="preserve">One to three arcs: equal angles. So colour is never the only sign.</text>
+<path d="M620.0 2906.0L758.0 2906.0L804.0 2786.4L666.0 2786.4z" fill="#6ee0b0" fill-opacity="0.2" stroke="#6ee0b0" stroke-width="2.5" stroke-linejoin="round"/>
+<path d="M681.5 2912.0L689.5 2906.0L681.5 2900.0" fill="none" stroke="#e8eaed" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M688.5 2912.0L696.5 2906.0L688.5 2900.0" fill="none" stroke="#e8eaed" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M727.5 2792.4L735.5 2786.4L727.5 2780.4" fill="none" stroke="#e8eaed" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M734.5 2792.4L742.5 2786.4L734.5 2780.4" fill="none" stroke="#e8eaed" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M649.5 2848.7L636.5 2843.7" fill="none" stroke="#e8eaed" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M787.5 2848.7L774.5 2843.7" fill="none" stroke="#e8eaed" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M900.0 2892.0L1058.8 2795.0" stroke="#f87171" stroke-width="2.5" stroke-linecap="round" fill="none"/>
+<path d="M1065.6 2790.8L1057.1 2801.8L1051.9 2793.3z" fill="#f87171"/>
+<text x="973.8" y="2832.1" font-size="16.3" font-weight="400" fill="#e8eaed" text-anchor="middle" font-family="STIX Two Text, Cambria Math, Cambria, serif" xml:space="preserve">v</text>
+<path d="M900.0 2892.0L1057.6 2892.0" stroke="#e8eaed" stroke-width="2.5" stroke-linecap="round" fill="none"/>
+<path d="M1065.6 2892.0L1052.6 2897.0L1052.6 2887.0z" fill="#e8eaed"/>
+<text x="982.8" y="2914.6" font-size="16.3" font-weight="400" fill="#e8eaed" text-anchor="middle" font-family="STIX Two Text, Cambria Math, Cambria, serif" xml:space="preserve">u</text>
+<path d="M1065.6 2892.0L1065.6 2790.8" stroke="#e8eaed" stroke-width="2.5" stroke-linecap="round" fill="none" stroke-dasharray="8 7"/>
+<text x="1300.0" y="1812.0" font-size="20" font-weight="600" fill="#e8eaed" text-anchor="start" xml:space="preserve">6  Default Light, High contrast dark and High contrast light</text>
+<rect x="1300.0" y="1830.0" width="1220.0" height="407.0" rx="0" fill="#f6f7f9" />
+<rect x="1316.0" y="1842.0" width="1188.0" height="383.0" rx="20" fill="#ffffff" stroke="#c9cfd8" stroke-width="1" />
+<text x="1340.0" y="1872.0" font-size="14" font-weight="600" fill="#5a6470" text-anchor="start" xml:space="preserve">Default Light</text>
+<rect x="1340.5" y="1886.5" width="371.0" height="320.0" rx="12" fill="#f6f7f9" stroke="#c9cfd8" stroke-width="1" />
+<rect x="1724.5" y="1886.5" width="371.0" height="320.0" rx="12" fill="#f6f7f9" stroke="#c9cfd8" stroke-width="1" />
+<rect x="2108.5" y="1886.5" width="371.0" height="320.0" rx="12" fill="#f6f7f9" stroke="#c9cfd8" stroke-width="1" />
+<path d="M1410.0 1944.0L1410.0 2136.0L1666.0 2136.0z" fill="#1f5fd1" fill-opacity="0.2" stroke="#1f5fd1" stroke-width="2.5" stroke-linejoin="round"/>
+<path d="M1426.8 2136.0L1426.8 2119.2L1410.0 2119.2" fill="none" stroke="#865c00" stroke-width="2"/>
+<path d="M1635.1 2112.8A38.6 38.6 0 0 0 1627.4 2136.0L1666.0 2136.0z" fill="#865c00" fill-opacity="0.2"/>
+<path d="M1635.1 2112.8A38.6 38.6 0 0 0 1627.4 2136.0" fill="none" stroke="#865c00" stroke-width="2"/>
+<text x="1612.3" y="2123.4" font-size="16.0" font-weight="400" fill="#1b1f24" text-anchor="middle" font-family="STIX Two Text, Cambria Math, Cambria, serif" font-style="italic" xml:space="preserve">θ</text>
+<text x="1384.8" y="2045.3" font-size="16.0" font-weight="400" fill="#1b1f24" text-anchor="middle" font-family="STIX Two Text, Cambria Math, Cambria, serif" xml:space="preserve">3 cm</text>
+<text x="1538.0" y="2159.7" font-size="16.0" font-weight="400" fill="#1b1f24" text-anchor="middle" font-family="STIX Two Text, Cambria Math, Cambria, serif" xml:space="preserve">4 cm</text>
+<text x="1551.1" y="2027.8" font-size="16.0" font-weight="400" fill="#1b1f24" text-anchor="middle" font-family="STIX Two Text, Cambria Math, Cambria, serif" xml:space="preserve">5 cm</text>
+<circle cx="1410.0" cy="1944.0" r="4.5" fill="#3c4450"/>
+<text x="1404.1" y="1935.0" font-size="17.6" font-weight="400" fill="#1b1f24" text-anchor="middle" font-family="STIX Two Text, Cambria Math, Cambria, serif" font-style="italic" xml:space="preserve">A</text>
+<circle cx="1410.0" cy="2136.0" r="4.5" fill="#3c4450"/>
+<text x="1398.7" y="2153.1" font-size="17.6" font-weight="400" fill="#1b1f24" text-anchor="middle" font-family="STIX Two Text, Cambria Math, Cambria, serif" font-style="italic" xml:space="preserve">B</text>
+<circle cx="1666.0" cy="2136.0" r="4.5" fill="#3c4450"/>
+<text x="1679.7" y="2150.0" font-size="17.6" font-weight="400" fill="#1b1f24" text-anchor="middle" font-family="STIX Two Text, Cambria Math, Cambria, serif" font-style="italic" xml:space="preserve">C</text>
+<circle cx="1910.0" cy="2046.0" r="124.0" fill="#1a7a50" fill-opacity="0.2" stroke="#3c4450" stroke-width="2.5"/>
+<path d="M1888.5 1923.9L1808.4 2117.1L2011.6 2117.1z" fill="#1f5fd1" fill-opacity="0.2" stroke="#1f5fd1" stroke-width="2.5" stroke-linejoin="round"/>
+<path d="M1910.0 2046.0L1808.4 2117.1" stroke="#3c4450" stroke-width="2.5" stroke-linecap="round" fill="none" stroke-dasharray="8 7"/>
+<text x="1852.5" y="2077.2" font-size="16.0" font-weight="400" fill="#1b1f24" text-anchor="middle" font-family="STIX Two Text, Cambria Math, Cambria, serif" xml:space="preserve">r</text>
+<path d="M1878.8 1947.2A25.2 25.2 0 0 0 1902.0 1945.1L1888.5 1923.9z" fill="#c62828" fill-opacity="0.2"/>
+<path d="M1878.8 1947.2A25.2 25.2 0 0 0 1902.0 1945.1" fill="none" stroke="#c62828" stroke-width="2"/>
+<text x="1892.0" y="1969.3" font-size="16.0" font-weight="400" fill="#1b1f24" text-anchor="middle" font-family="STIX Two Text, Cambria Math, Cambria, serif" font-style="italic" xml:space="preserve">x</text>
+<circle cx="1910.0" cy="2046.0" r="4.5" fill="#3c4450"/>
+<text x="1919.6" y="2039.1" font-size="17.6" font-weight="400" fill="#1b1f24" text-anchor="middle" font-family="STIX Two Text, Cambria Math, Cambria, serif" font-style="italic" xml:space="preserve">O</text>
+<circle cx="1888.5" cy="1923.9" r="4.5" fill="#3c4450"/>
+<text x="1885.3" y="1914.1" font-size="17.6" font-weight="400" fill="#1b1f24" text-anchor="middle" font-family="STIX Two Text, Cambria Math, Cambria, serif" font-style="italic" xml:space="preserve">P</text>
+<circle cx="1808.4" cy="2117.1" r="4.5" fill="#3c4450"/>
+<text x="1795.4" y="2132.1" font-size="17.6" font-weight="400" fill="#1b1f24" text-anchor="middle" font-family="STIX Two Text, Cambria Math, Cambria, serif" font-style="italic" xml:space="preserve">Q</text>
+<circle cx="2011.6" cy="2117.1" r="4.5" fill="#3c4450"/>
+<text x="2024.6" y="2132.1" font-size="17.6" font-weight="400" fill="#1b1f24" text-anchor="middle" font-family="STIX Two Text, Cambria Math, Cambria, serif" font-style="italic" xml:space="preserve">R</text>
+<path d="M2140.4 1982.4L2447.6 1982.4" stroke="#3c4450" stroke-width="2.5" stroke-linecap="round" fill="none"/>
+<path d="M2140.4 2097.6L2447.6 2097.6" stroke="#3c4450" stroke-width="2.5" stroke-linecap="round" fill="none"/>
+<path d="M2380.4 1924.8L2207.6 2155.2" stroke="#1f5fd1" stroke-width="2.5" stroke-linecap="round" fill="none"/>
+<path d="M2394.4 1988.4L2402.4 1982.4L2394.4 1976.4" fill="none" stroke="#3c4450" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M2394.4 2103.6L2402.4 2097.6L2394.4 2091.6" fill="none" stroke="#3c4450" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M2312.0 1982.4A25.2 25.2 0 0 0 2322.1 2002.6" fill="none" stroke="#865c00" stroke-width="2"/>
+<path d="M2306.0 1982.4A31.2 31.2 0 0 0 2318.5 2007.4L2337.2 1982.4z" fill="#865c00" fill-opacity="0.2"/>
+<path d="M2306.0 1982.4A31.2 31.2 0 0 0 2318.5 2007.4" fill="none" stroke="#865c00" stroke-width="2"/>
+<text x="2296.6" y="2008.0" font-size="16.0" font-weight="400" fill="#1b1f24" text-anchor="middle" font-family="STIX Two Text, Cambria Math, Cambria, serif" font-style="italic" xml:space="preserve">a</text>
+<path d="M2276.0 2097.6A25.2 25.2 0 0 0 2265.9 2077.4" fill="none" stroke="#865c00" stroke-width="2"/>
+<path d="M2282.0 2097.6A31.2 31.2 0 0 0 2269.5 2072.6L2250.8 2097.6z" fill="#865c00" fill-opacity="0.2"/>
+<path d="M2282.0 2097.6A31.2 31.2 0 0 0 2269.5 2072.6" fill="none" stroke="#865c00" stroke-width="2"/>
+<text x="2291.4" y="2082.6" font-size="16.0" font-weight="400" fill="#1b1f24" text-anchor="middle" font-family="STIX Two Text, Cambria Math, Cambria, serif" font-style="italic" xml:space="preserve">a</text>
+<rect x="1300.0" y="2237.0" width="1220.0" height="407.0" rx="0" fill="#000000" />
+<rect x="1316.0" y="2249.0" width="1188.0" height="383.0" rx="20" fill="#0a0a0a" stroke="#c0c0c0" stroke-width="1" />
+<text x="1340.0" y="2279.0" font-size="14" font-weight="600" fill="#e0e0e0" text-anchor="start" xml:space="preserve">High contrast, dark</text>
+<rect x="1340.5" y="2293.5" width="371.0" height="320.0" rx="12" fill="#000000" stroke="#c0c0c0" stroke-width="1" />
+<rect x="1724.5" y="2293.5" width="371.0" height="320.0" rx="12" fill="#000000" stroke="#c0c0c0" stroke-width="1" />
+<rect x="2108.5" y="2293.5" width="371.0" height="320.0" rx="12" fill="#000000" stroke="#c0c0c0" stroke-width="1" />
+<path d="M1410.0 2351.0L1410.0 2543.0L1666.0 2543.0z" fill="#6cb6ff" fill-opacity="0.25" stroke="#6cb6ff" stroke-width="2.5" stroke-linejoin="round"/>
+<path d="M1426.8 2543.0L1426.8 2526.2L1410.0 2526.2" fill="none" stroke="#ffe14d" stroke-width="2"/>
+<path d="M1635.1 2519.8A38.6 38.6 0 0 0 1627.4 2543.0L1666.0 2543.0z" fill="#ffe14d" fill-opacity="0.25"/>
+<path d="M1635.1 2519.8A38.6 38.6 0 0 0 1627.4 2543.0" fill="none" stroke="#ffe14d" stroke-width="2"/>
+<text x="1612.3" y="2530.4" font-size="16.0" font-weight="400" fill="#ffffff" text-anchor="middle" font-family="STIX Two Text, Cambria Math, Cambria, serif" font-style="italic" xml:space="preserve">θ</text>
+<text x="1384.8" y="2452.3" font-size="16.0" font-weight="400" fill="#ffffff" text-anchor="middle" font-family="STIX Two Text, Cambria Math, Cambria, serif" xml:space="preserve">3 cm</text>
+<text x="1538.0" y="2566.7" font-size="16.0" font-weight="400" fill="#ffffff" text-anchor="middle" font-family="STIX Two Text, Cambria Math, Cambria, serif" xml:space="preserve">4 cm</text>
+<text x="1551.1" y="2434.8" font-size="16.0" font-weight="400" fill="#ffffff" text-anchor="middle" font-family="STIX Two Text, Cambria Math, Cambria, serif" xml:space="preserve">5 cm</text>
+<circle cx="1410.0" cy="2351.0" r="4.5" fill="#ffffff"/>
+<text x="1404.1" y="2342.0" font-size="17.6" font-weight="400" fill="#ffffff" text-anchor="middle" font-family="STIX Two Text, Cambria Math, Cambria, serif" font-style="italic" xml:space="preserve">A</text>
+<circle cx="1410.0" cy="2543.0" r="4.5" fill="#ffffff"/>
+<text x="1398.7" y="2560.1" font-size="17.6" font-weight="400" fill="#ffffff" text-anchor="middle" font-family="STIX Two Text, Cambria Math, Cambria, serif" font-style="italic" xml:space="preserve">B</text>
+<circle cx="1666.0" cy="2543.0" r="4.5" fill="#ffffff"/>
+<text x="1679.7" y="2557.0" font-size="17.6" font-weight="400" fill="#ffffff" text-anchor="middle" font-family="STIX Two Text, Cambria Math, Cambria, serif" font-style="italic" xml:space="preserve">C</text>
+<circle cx="1910.0" cy="2453.0" r="124.0" fill="#4dff88" fill-opacity="0.25" stroke="#ffffff" stroke-width="2.5"/>
+<path d="M1888.5 2330.9L1808.4 2524.1L2011.6 2524.1z" fill="#6cb6ff" fill-opacity="0.25" stroke="#6cb6ff" stroke-width="2.5" stroke-linejoin="round"/>
+<path d="M1910.0 2453.0L1808.4 2524.1" stroke="#ffffff" stroke-width="2.5" stroke-linecap="round" fill="none" stroke-dasharray="8 7"/>
+<text x="1852.5" y="2484.2" font-size="16.0" font-weight="400" fill="#ffffff" text-anchor="middle" font-family="STIX Two Text, Cambria Math, Cambria, serif" xml:space="preserve">r</text>
+<path d="M1878.8 2354.2A25.2 25.2 0 0 0 1902.0 2352.1L1888.5 2330.9z" fill="#ff7070" fill-opacity="0.25"/>
+<path d="M1878.8 2354.2A25.2 25.2 0 0 0 1902.0 2352.1" fill="none" stroke="#ff7070" stroke-width="2"/>
+<text x="1892.0" y="2376.3" font-size="16.0" font-weight="400" fill="#ffffff" text-anchor="middle" font-family="STIX Two Text, Cambria Math, Cambria, serif" font-style="italic" xml:space="preserve">x</text>
+<circle cx="1910.0" cy="2453.0" r="4.5" fill="#ffffff"/>
+<text x="1919.6" y="2446.1" font-size="17.6" font-weight="400" fill="#ffffff" text-anchor="middle" font-family="STIX Two Text, Cambria Math, Cambria, serif" font-style="italic" xml:space="preserve">O</text>
+<circle cx="1888.5" cy="2330.9" r="4.5" fill="#ffffff"/>
+<text x="1885.3" y="2321.1" font-size="17.6" font-weight="400" fill="#ffffff" text-anchor="middle" font-family="STIX Two Text, Cambria Math, Cambria, serif" font-style="italic" xml:space="preserve">P</text>
+<circle cx="1808.4" cy="2524.1" r="4.5" fill="#ffffff"/>
+<text x="1795.4" y="2539.1" font-size="17.6" font-weight="400" fill="#ffffff" text-anchor="middle" font-family="STIX Two Text, Cambria Math, Cambria, serif" font-style="italic" xml:space="preserve">Q</text>
+<circle cx="2011.6" cy="2524.1" r="4.5" fill="#ffffff"/>
+<text x="2024.6" y="2539.1" font-size="17.6" font-weight="400" fill="#ffffff" text-anchor="middle" font-family="STIX Two Text, Cambria Math, Cambria, serif" font-style="italic" xml:space="preserve">R</text>
+<path d="M2140.4 2389.4L2447.6 2389.4" stroke="#ffffff" stroke-width="2.5" stroke-linecap="round" fill="none"/>
+<path d="M2140.4 2504.6L2447.6 2504.6" stroke="#ffffff" stroke-width="2.5" stroke-linecap="round" fill="none"/>
+<path d="M2380.4 2331.8L2207.6 2562.2" stroke="#6cb6ff" stroke-width="2.5" stroke-linecap="round" fill="none"/>
+<path d="M2394.4 2395.4L2402.4 2389.4L2394.4 2383.4" fill="none" stroke="#ffffff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M2394.4 2510.6L2402.4 2504.6L2394.4 2498.6" fill="none" stroke="#ffffff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M2312.0 2389.4A25.2 25.2 0 0 0 2322.1 2409.6" fill="none" stroke="#ffe14d" stroke-width="2"/>
+<path d="M2306.0 2389.4A31.2 31.2 0 0 0 2318.5 2414.4L2337.2 2389.4z" fill="#ffe14d" fill-opacity="0.25"/>
+<path d="M2306.0 2389.4A31.2 31.2 0 0 0 2318.5 2414.4" fill="none" stroke="#ffe14d" stroke-width="2"/>
+<text x="2296.6" y="2415.0" font-size="16.0" font-weight="400" fill="#ffffff" text-anchor="middle" font-family="STIX Two Text, Cambria Math, Cambria, serif" font-style="italic" xml:space="preserve">a</text>
+<path d="M2276.0 2504.6A25.2 25.2 0 0 0 2265.9 2484.4" fill="none" stroke="#ffe14d" stroke-width="2"/>
+<path d="M2282.0 2504.6A31.2 31.2 0 0 0 2269.5 2479.6L2250.8 2504.6z" fill="#ffe14d" fill-opacity="0.25"/>
+<path d="M2282.0 2504.6A31.2 31.2 0 0 0 2269.5 2479.6" fill="none" stroke="#ffe14d" stroke-width="2"/>
+<text x="2291.4" y="2489.6" font-size="16.0" font-weight="400" fill="#ffffff" text-anchor="middle" font-family="STIX Two Text, Cambria Math, Cambria, serif" font-style="italic" xml:space="preserve">a</text>
+<rect x="1300.0" y="2644.0" width="1220.0" height="406.0" rx="0" fill="#ffffff" />
+<rect x="1316.0" y="2656.0" width="1188.0" height="382.0" rx="20" fill="#ffffff" stroke="#1a1a1a" stroke-width="1" />
+<text x="1340.0" y="2686.0" font-size="14" font-weight="600" fill="#262626" text-anchor="start" xml:space="preserve">High contrast, light</text>
+<rect x="1340.5" y="2700.5" width="371.0" height="319.0" rx="12" fill="#ffffff" stroke="#1a1a1a" stroke-width="1" />
+<rect x="1724.5" y="2700.5" width="371.0" height="319.0" rx="12" fill="#ffffff" stroke="#1a1a1a" stroke-width="1" />
+<rect x="2108.5" y="2700.5" width="371.0" height="319.0" rx="12" fill="#ffffff" stroke="#1a1a1a" stroke-width="1" />
+<path d="M1410.0 2758.0L1410.0 2950.0L1666.0 2950.0z" fill="#0037a8" fill-opacity="0.25" stroke="#0037a8" stroke-width="2.5" stroke-linejoin="round"/>
+<path d="M1426.8 2950.0L1426.8 2933.2L1410.0 2933.2" fill="none" stroke="#6b4e00" stroke-width="2"/>
+<path d="M1635.1 2926.8A38.6 38.6 0 0 0 1627.4 2950.0L1666.0 2950.0z" fill="#6b4e00" fill-opacity="0.25"/>
+<path d="M1635.1 2926.8A38.6 38.6 0 0 0 1627.4 2950.0" fill="none" stroke="#6b4e00" stroke-width="2"/>
+<text x="1612.3" y="2937.4" font-size="16.0" font-weight="400" fill="#000000" text-anchor="middle" font-family="STIX Two Text, Cambria Math, Cambria, serif" font-style="italic" xml:space="preserve">θ</text>
+<text x="1384.8" y="2859.3" font-size="16.0" font-weight="400" fill="#000000" text-anchor="middle" font-family="STIX Two Text, Cambria Math, Cambria, serif" xml:space="preserve">3 cm</text>
+<text x="1538.0" y="2973.7" font-size="16.0" font-weight="400" fill="#000000" text-anchor="middle" font-family="STIX Two Text, Cambria Math, Cambria, serif" xml:space="preserve">4 cm</text>
+<text x="1551.1" y="2841.8" font-size="16.0" font-weight="400" fill="#000000" text-anchor="middle" font-family="STIX Two Text, Cambria Math, Cambria, serif" xml:space="preserve">5 cm</text>
+<circle cx="1410.0" cy="2758.0" r="4.5" fill="#1a1a1a"/>
+<text x="1404.1" y="2749.0" font-size="17.6" font-weight="400" fill="#000000" text-anchor="middle" font-family="STIX Two Text, Cambria Math, Cambria, serif" font-style="italic" xml:space="preserve">A</text>
+<circle cx="1410.0" cy="2950.0" r="4.5" fill="#1a1a1a"/>
+<text x="1398.7" y="2967.1" font-size="17.6" font-weight="400" fill="#000000" text-anchor="middle" font-family="STIX Two Text, Cambria Math, Cambria, serif" font-style="italic" xml:space="preserve">B</text>
+<circle cx="1666.0" cy="2950.0" r="4.5" fill="#1a1a1a"/>
+<text x="1679.7" y="2964.0" font-size="17.6" font-weight="400" fill="#000000" text-anchor="middle" font-family="STIX Two Text, Cambria Math, Cambria, serif" font-style="italic" xml:space="preserve">C</text>
+<circle cx="1910.0" cy="2860.0" r="124.0" fill="#006b2e" fill-opacity="0.25" stroke="#1a1a1a" stroke-width="2.5"/>
+<path d="M1888.5 2737.9L1808.4 2931.1L2011.6 2931.1z" fill="#0037a8" fill-opacity="0.25" stroke="#0037a8" stroke-width="2.5" stroke-linejoin="round"/>
+<path d="M1910.0 2860.0L1808.4 2931.1" stroke="#1a1a1a" stroke-width="2.5" stroke-linecap="round" fill="none" stroke-dasharray="8 7"/>
+<text x="1852.5" y="2891.2" font-size="16.0" font-weight="400" fill="#000000" text-anchor="middle" font-family="STIX Two Text, Cambria Math, Cambria, serif" xml:space="preserve">r</text>
+<path d="M1878.8 2761.2A25.2 25.2 0 0 0 1902.0 2759.1L1888.5 2737.9z" fill="#a30000" fill-opacity="0.25"/>
+<path d="M1878.8 2761.2A25.2 25.2 0 0 0 1902.0 2759.1" fill="none" stroke="#a30000" stroke-width="2"/>
+<text x="1892.0" y="2783.3" font-size="16.0" font-weight="400" fill="#000000" text-anchor="middle" font-family="STIX Two Text, Cambria Math, Cambria, serif" font-style="italic" xml:space="preserve">x</text>
+<circle cx="1910.0" cy="2860.0" r="4.5" fill="#1a1a1a"/>
+<text x="1919.6" y="2853.1" font-size="17.6" font-weight="400" fill="#000000" text-anchor="middle" font-family="STIX Two Text, Cambria Math, Cambria, serif" font-style="italic" xml:space="preserve">O</text>
+<circle cx="1888.5" cy="2737.9" r="4.5" fill="#1a1a1a"/>
+<text x="1885.3" y="2728.1" font-size="17.6" font-weight="400" fill="#000000" text-anchor="middle" font-family="STIX Two Text, Cambria Math, Cambria, serif" font-style="italic" xml:space="preserve">P</text>
+<circle cx="1808.4" cy="2931.1" r="4.5" fill="#1a1a1a"/>
+<text x="1795.4" y="2946.1" font-size="17.6" font-weight="400" fill="#000000" text-anchor="middle" font-family="STIX Two Text, Cambria Math, Cambria, serif" font-style="italic" xml:space="preserve">Q</text>
+<circle cx="2011.6" cy="2931.1" r="4.5" fill="#1a1a1a"/>
+<text x="2024.6" y="2946.1" font-size="17.6" font-weight="400" fill="#000000" text-anchor="middle" font-family="STIX Two Text, Cambria Math, Cambria, serif" font-style="italic" xml:space="preserve">R</text>
+<path d="M2140.4 2796.4L2447.6 2796.4" stroke="#1a1a1a" stroke-width="2.5" stroke-linecap="round" fill="none"/>
+<path d="M2140.4 2911.6L2447.6 2911.6" stroke="#1a1a1a" stroke-width="2.5" stroke-linecap="round" fill="none"/>
+<path d="M2380.4 2738.8L2207.6 2969.2" stroke="#0037a8" stroke-width="2.5" stroke-linecap="round" fill="none"/>
+<path d="M2394.4 2802.4L2402.4 2796.4L2394.4 2790.4" fill="none" stroke="#1a1a1a" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M2394.4 2917.6L2402.4 2911.6L2394.4 2905.6" fill="none" stroke="#1a1a1a" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M2312.0 2796.4A25.2 25.2 0 0 0 2322.1 2816.6" fill="none" stroke="#6b4e00" stroke-width="2"/>
+<path d="M2306.0 2796.4A31.2 31.2 0 0 0 2318.5 2821.4L2337.2 2796.4z" fill="#6b4e00" fill-opacity="0.25"/>
+<path d="M2306.0 2796.4A31.2 31.2 0 0 0 2318.5 2821.4" fill="none" stroke="#6b4e00" stroke-width="2"/>
+<text x="2296.6" y="2822.0" font-size="16.0" font-weight="400" fill="#000000" text-anchor="middle" font-family="STIX Two Text, Cambria Math, Cambria, serif" font-style="italic" xml:space="preserve">a</text>
+<path d="M2276.0 2911.6A25.2 25.2 0 0 0 2265.9 2891.4" fill="none" stroke="#6b4e00" stroke-width="2"/>
+<path d="M2282.0 2911.6A31.2 31.2 0 0 0 2269.5 2886.6L2250.8 2911.6z" fill="#6b4e00" fill-opacity="0.25"/>
+<path d="M2282.0 2911.6A31.2 31.2 0 0 0 2269.5 2886.6" fill="none" stroke="#6b4e00" stroke-width="2"/>
+<text x="2291.4" y="2896.6" font-size="16.0" font-weight="400" fill="#000000" text-anchor="middle" font-family="STIX Two Text, Cambria Math, Cambria, serif" font-style="italic" xml:space="preserve">a</text>
+<text x="40.0" y="3112.0" font-size="20" font-weight="600" fill="#e8eaed" text-anchor="start" xml:space="preserve">7  How it behaves</text>
+<rect x="40.0" y="3130.0" width="2480.0" height="260.0" rx="0" fill="#1e2328" />
+<text x="68.0" y="3170.0" font-size="16" font-weight="600" fill="#a8c7fa" text-anchor="start" xml:space="preserve">In the pop-up</text>
+<text x="68.0" y="3200.0" font-size="14" font-weight="400" fill="#e8eaed" text-anchor="start" xml:space="preserve">Tools: V move, P point, L line, G polygon, C circle, A arc, N angle, T text.</text>
+<text x="68.0" y="3226.0" font-size="14" font-weight="400" fill="#e8eaed" text-anchor="start" xml:space="preserve">Move: drag a point, or Enter picks it up, the arrows move it and Enter drops it.</text>
+<text x="68.0" y="3252.0" font-size="14" font-weight="400" fill="#e8eaed" text-anchor="start" xml:space="preserve">Points snap to the grid, to points and to circles. Alt, or the grid button,</text>
+<text x="68.0" y="3278.0" font-size="14" font-weight="400" fill="#e8eaed" text-anchor="start" xml:space="preserve">turns that off. Two points in one place become one.</text>
+<text x="68.0" y="3304.0" font-size="14" font-weight="400" fill="#e8eaed" text-anchor="start" xml:space="preserve">Delete on a point also removes what is joined to it, in one undo step.</text>
+<text x="680.0" y="3170.0" font-size="16" font-weight="600" fill="#a8c7fa" text-anchor="start" xml:space="preserve">No false numbers</text>
+<text x="680.0" y="3200.0" font-size="14" font-weight="400" fill="#e8eaed" text-anchor="start" xml:space="preserve">A length or an angle says only what you typed. The app does not measure,</text>
+<text x="680.0" y="3226.0" font-size="14" font-weight="400" fill="#e8eaed" text-anchor="start" xml:space="preserve">and does not say when a label cannot be right.</text>
+<text x="680.0" y="3252.0" font-size="14" font-weight="400" fill="#e8eaed" text-anchor="start" xml:space="preserve">A right-angle square is a sign you choose: it does not turn the corner to 90°.</text>
+<text x="680.0" y="3278.0" font-size="14" font-weight="400" fill="#e8eaed" text-anchor="start" xml:space="preserve">Radius and arc fields are only for drawing; they never show in the note.</text>
+<text x="1292.0" y="3170.0" font-size="16" font-weight="600" fill="#a8c7fa" text-anchor="start" xml:space="preserve">LaTeX</text>
+<text x="1292.0" y="3200.0" font-size="14" font-weight="400" fill="#e8eaed" text-anchor="start" xml:space="preserve">\coordinate, \draw, \fill, \filldraw, \node and \pic; --, cycle, circle, arc,</text>
+<text x="1292.0" y="3226.0" font-size="14" font-weight="400" fill="#e8eaed" text-anchor="start" xml:space="preserve">rectangle (it becomes a polygon), and ++(angle:radius) where an arc starts.</text>
+<text x="1292.0" y="3252.0" font-size="14" font-weight="400" fill="#e8eaed" text-anchor="start" xml:space="preserve">The colours, dashed, dotted, arrows, fill opacity and where a label stands.</text>
+<text x="1292.0" y="3278.0" font-size="14" font-weight="400" fill="#e8eaed" text-anchor="start" xml:space="preserve">The comment on top names the libraries to load. The code compiles as it is.</text>
+<text x="1292.0" y="3304.0" font-size="14" font-weight="400" fill="#e8eaed" text-anchor="start" xml:space="preserve">A picture’s code is at most 20,000 characters.</text>
+<text x="1904.0" y="3170.0" font-size="16" font-weight="600" fill="#a8c7fa" text-anchor="start" xml:space="preserve">In the note and elsewhere</text>
+<text x="1904.0" y="3200.0" font-size="14" font-weight="400" fill="#e8eaed" text-anchor="start" xml:space="preserve">Enter or a double-click opens it, F2 edits the caption. No shortcut of its own.</text>
+<text x="1904.0" y="3226.0" font-size="14" font-weight="400" fill="#e8eaed" text-anchor="start" xml:space="preserve">It is as large as what is drawn, up to the size of a graph.</text>
+<text x="1904.0" y="3252.0" font-size="14" font-weight="400" fill="#e8eaed" text-anchor="start" xml:space="preserve">The PDF has it on Light paper; Markdown gets a picture file.</text>
+<text x="1904.0" y="3278.0" font-size="14" font-weight="400" fill="#e8eaed" text-anchor="start" xml:space="preserve">A screen reader hears: “Diagram: triangle ABC, side AB 3 cm, …”.</text>
+<text x="1904.0" y="3304.0" font-size="14" font-weight="400" fill="#e8eaed" text-anchor="start" xml:space="preserve">Up to 60 points and 100 shapes. No Workshop tool, no Saved graphs.</text>
+</svg>

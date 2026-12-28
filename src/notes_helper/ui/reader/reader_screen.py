@@ -191,8 +191,9 @@ from notes_helper.core.blank_note import (
 )
 from notes_helper.core.callout import Callout
 from notes_helper.core.chart import Chart, from_table
-from notes_helper.core.drawing import is_chart
+from notes_helper.core.drawing import DrawingKind, is_chart, kind_of
 from notes_helper.core.editing import EditSummary
+from notes_helper.core.geometry import Diagram
 from notes_helper.core.graph import Graph
 from notes_helper.core.guide import GUIDE_LINKS
 from notes_helper.core.history import BEFORE_SAVE, EditSession
@@ -232,6 +233,7 @@ from notes_helper.importer.pipeline import library_path
 from notes_helper.ui import motion, shortcuts
 from notes_helper.ui.chart.drawing import drawing_png
 from notes_helper.ui.chart.popup import ChartPopup
+from notes_helper.ui.diagram.popup import DiagramPopup
 from notes_helper.ui.editor.inline_editor import InlineEditor
 from notes_helper.ui.editor.move_picker import MovePickerPopup
 from notes_helper.ui.editor.note_editor import KeptEdit, NoteEditor
@@ -927,6 +929,8 @@ class ReaderScreen(QWidget):
         self.note_view.chart_requested.connect(self._later(self.edit_chart))
         self.note_view.new_chart_requested.connect(self._later(self.new_chart))
         self.note_view.table_chart_requested.connect(self._later(self.chart_from_table))
+        self.note_view.diagram_requested.connect(self._later(self.edit_diagram))
+        self.note_view.new_diagram_requested.connect(self._later(self.new_diagram))
         self.note_view.can_link_pages = self.can_link_pages
         self.note_view.link_requested.connect(self._later(self.link_page))
         self.note_view.unlink_requested.connect(self._later(self.unlink_page))
@@ -1254,6 +1258,7 @@ class ReaderScreen(QWidget):
         # After the menu has closed and given the focus back to the row.
         bar.graph_clicked.connect(lambda: QTimer.singleShot(0, self.new_graph))
         bar.chart_clicked.connect(lambda: QTimer.singleShot(0, self.new_chart))
+        bar.diagram_clicked.connect(lambda: QTimer.singleShot(0, self.new_diagram))
         self.note_view.current_changed.connect(self._show_selection)
         self.note_view.selection_changed.connect(self._show_selection)
         bar.hide()
@@ -4280,6 +4285,45 @@ class ReaderScreen(QWidget):
                 editor.edit_graph(node_id, chart.to_json())
 
         popup.finished_chart.connect(update)
+        show_popup(self, popup)
+        return popup
+
+    # Geometry diagrams (task 9.25)
+
+    def new_diagram(self, after_id: int | None = None) -> DiagramPopup | None:
+        """Diagram... (Insert or a row's menu): the diagram pop-up, for a new one after row
+        ``after_id``, else after the row in use."""
+        editor = self._editor
+        if editor is None or popup_open(self):
+            return None
+        row = after_id if after_id is not None else self._crop_row()
+        popup = DiagramPopup()
+
+        def insert(diagram: object) -> None:
+            if self._editor is editor and isinstance(diagram, Diagram):
+                at = row if row is not None and row in editor.tree else None
+                editor.insert_graph(at, diagram.to_json())
+
+        popup.finished_diagram.connect(insert)
+        show_popup(self, popup)
+        return popup
+
+    def edit_diagram(self, node_id: int) -> DiagramPopup | None:
+        """Edit diagram... (Enter, a double-click or the menu): the pop-up on the diagram of row
+        ``node_id``. Update changes the note in one undo step."""
+        editor = self._editor
+        if editor is None or popup_open(self) or node_id not in editor.tree:
+            return None
+        source = editor.tree[node_id].graph
+        if source is None or kind_of(source) is not DrawingKind.DIAGRAM:
+            return None
+        popup = DiagramPopup(Diagram.from_json(source))
+
+        def update(diagram: object) -> None:
+            if self._editor is editor and isinstance(diagram, Diagram):
+                editor.edit_graph(node_id, diagram.to_json())
+
+        popup.finished_diagram.connect(update)
         show_popup(self, popup)
         return popup
 

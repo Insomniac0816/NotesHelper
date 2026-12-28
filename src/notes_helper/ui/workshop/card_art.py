@@ -36,9 +36,11 @@ from notes_helper.core.board import Arrow, Board, Card, PlacedRow, card_name
 from notes_helper.core.chart import Chart
 from notes_helper.core.drawing import Drawing, read_drawing
 from notes_helper.core.equation import render
+from notes_helper.core.geometry import Diagram
 from notes_helper.core.model import NodeType
 from notes_helper.core.table import Table
 from notes_helper.ui.chart.drawing import drawing_size, paint_drawing
+from notes_helper.ui.diagram.painter import diagram_size
 from notes_helper.ui.graph.painter import GraphLook
 from notes_helper.ui.icons import icon
 from notes_helper.ui.theme import ThemeTokens, current_tokens
@@ -50,6 +52,7 @@ TEXT_WIDTH: Final = 190.0  # the widest a card's text gets before it wraps
 MIN_WIDTH: Final = 84.0
 MAX_LINES: Final = 6  # the rest is in the preview, or shows while the card is written in
 PICTURE: Final = QSizeF(168, 120)
+DIAGRAM: Final = QSizeF(240, 180)  # at most: its words keep their size
 CHART_WIDTH: Final = 240.0  # wider than a picture: a chart has more words in it
 TABLE_ROWS: Final = 4
 TABLE_COLUMNS: Final = 3
@@ -154,7 +157,10 @@ class CardArt:
             if graph is not None:
                 self._graph = read_drawing(graph)
                 wide = CHART_WIDTH if isinstance(self._graph, Chart) else PICTURE.width()
-                self._art = drawing_size(self._graph, wide)
+                if isinstance(self._graph, Diagram):
+                    self._art = diagram_size(self._graph, DIAGRAM.width(), DIAGRAM.height())
+                else:
+                    self._art = drawing_size(self._graph, wide)
             elif image is not None:
                 self._load(image_path(image))
             if self._art.isEmpty():

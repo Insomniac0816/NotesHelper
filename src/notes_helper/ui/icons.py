@@ -336,6 +336,46 @@ _SHAPES: Final[dict[str, str]] = {
     "chart_pie": (
         '<path d="M11 5a7.5 7.5 0 1 0 8 8h-8z"/><path d="M14.5 3.8a7 7 0 0 1 5.7 5.7h-5.7z"/>'
     ),
+    # Geometry diagrams (task 9.25): the diagram itself, its tools, and what a side can have.
+    "diagram": '<path d="M4.5 5v14.5H19z"/><path d="M4.5 15.5h4v4"/>',
+    "tool_select": (
+        '<path d="M5 8V5h3M11 5h2M16 5h3v3M19 11v2M19 16v3h-3M13 19h-2M8 19H5v-3M5 13v-2"/>'
+    ),
+    "tool_point": '<circle cx="12" cy="12" r="3.2" fill="C"/>',
+    "tool_line": (
+        '<path d="M6 18 18 6"/><circle cx="5.5" cy="18.5" r="1.6" fill="C"/>'
+        '<circle cx="18.5" cy="5.5" r="1.6" fill="C"/>'
+    ),
+    "tool_polygon": '<path d="M5 18.5 12 5l7.5 13.5z"/>',
+    "tool_circle": '<circle cx="12" cy="12" r="7.5"/><circle cx="12" cy="12" r="1" fill="C"/>',
+    "tool_arc": (
+        '<path d="M4.5 16.5A9 9 0 0 1 19 13"/><circle cx="4.5" cy="16.5" r="1.4" fill="C"/>'
+        '<circle cx="19" cy="13" r="1.4" fill="C"/>'
+    ),
+    "tool_angle": '<path d="M19.5 18.5h-15L15.5 5"/><path d="M12.5 18.5a8 8 0 0 0-2.9-6.2"/>',
+    "tool_text": '<path d="M5.5 6.5V5h13v1.5M12 5v14M9.5 19h5"/>',
+    "snap": '<path d="M4 9h16M4 15h16M9 4v16M15 4v16"/>',
+    "arrow_none": '<path d="M5 12h14"/>',
+    "arrow_end": '<path d="M4.5 12h15M14 6.5l5.5 5.5-5.5 5.5"/>',
+    "arrow_start": '<path d="M19.5 12h-15M10 6.5 4.5 12l5.5 5.5"/>',
+    "arrow_both": '<path d="M3.5 12h17M8 7.5 3.5 12 8 16.5M16 7.5l4.5 4.5-4.5 4.5"/>',
+    "line_dashed": '<path d="M3.5 12h4.5M10 12h4M16 12h4.5"/>',
+    "line_dotted": '<path d="M4 12h.01M9.3 12h.01M14.7 12h.01M20 12h.01"/>',
+    "mark_one": '<path d="M2.5 12h19M12 6v12"/>',
+    "mark_two": '<path d="M2.5 12h19M9.5 6v12M14.5 6v12"/>',
+    "mark_three": '<path d="M2.5 12h19M7.5 6v12M12 6v12M16.5 6v12"/>',
+    "mark_parallel": '<path d="M2.5 12h19M9.5 7l5 5-5 5"/>',
+    "mark_parallel_two": '<path d="M2.5 12h19M6.5 7l5 5-5 5M12.5 7l5 5-5 5"/>',
+    "arcs_one": '<path d="M20 18.5H4L14.5 5"/><path d="M12 18.5a8 8 0 0 0-3.1-6.3"/>',
+    "arcs_two": (
+        '<path d="M20 18.5H4L14.5 5"/>'
+        '<path d="M10.5 18.5a6.5 6.5 0 0 0-2.5-5.1M14.5 18.5A10.5 10.5 0 0 0 10.4 10.2"/>'
+    ),
+    "arcs_three": (
+        '<path d="M20 18.5H4L14.5 5"/><path d="M9.5 18.5a5.5 5.5 0 0 0-2.1-4.3'
+        'M13 18.5a9 9 0 0 0-3.5-7.1M16.5 18.5A12.5 12.5 0 0 0 11.7 8.6"/>'
+    ),
+    "arcs_right": '<path d="M5.5 4.5v14h14"/><path d="M5.5 11.5h7v7"/>',
     "clock": '<circle cx="12" cy="12" r="8"/><path d="M12 7.5V12l3 2"/>',
     "open_external": (
         '<path d="M14 4.5h5.5V10"/><path d="M19.5 4.5 11 13"/>'

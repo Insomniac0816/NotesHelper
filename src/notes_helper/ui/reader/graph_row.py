@@ -1,9 +1,9 @@
-"""A graph (task 8.10) or a chart (task 9.21) in a note: an image node with a ``graph``
-instead of a picture file. It is drawn from its source, in the theme's colours and sharp at any
-size, with its caption under it like any picture's.
+"""A graph (task 8.10), a chart (task 9.21) or a diagram (task 9.25) in a note: an
+image node with a ``graph`` instead of a picture file. It is drawn from its source, in the
+theme's colours and sharp at any size, with its caption under it like any picture's.
 
 In edit mode a click on the drawing selects the row; Enter or a double-click on it opens the
-graph sketcher or the chart pop-up (``RowHost.open_graph``). F2 or a click on the caption
+graph sketcher or the pop-up of the other two (``RowHost.open_graph``). F2 or a click on the caption
 edits the caption.
 """
 
@@ -14,7 +14,8 @@ from PySide6.QtGui import QKeyEvent, QMouseEvent, QPainter, QPixmap
 from PySide6.QtWidgets import QWidget
 
 from notes_helper.core.chart import Chart
-from notes_helper.core.drawing import Drawing, description, read_drawing
+from notes_helper.core.drawing import Drawing, DrawingKind, description, read_drawing
+from notes_helper.core.geometry import Diagram
 from notes_helper.core.graph import Graph
 from notes_helper.core.model import Node, TreeNode
 from notes_helper.ui.chart.drawing import drawing_size, paint_drawing
@@ -60,7 +61,7 @@ class GraphRow(ImageRow):
 
     @property
     def graph(self) -> Graph:
-        """The graph; an empty one if the row is a chart."""
+        """The graph; an empty one if the row is something else."""
         return self._graph if isinstance(self._graph, Graph) else Graph()
 
     @property
@@ -71,6 +72,17 @@ class GraphRow(ImageRow):
     @property
     def is_chart(self) -> bool:
         return self.chart is not None
+
+    @property
+    def diagram(self) -> Diagram | None:
+        """The diagram, if the row is one."""
+        return self._graph if isinstance(self._graph, Diagram) else None
+
+    @property
+    def drawing_kind(self) -> DrawingKind:
+        if self.is_chart:
+            return DrawingKind.CHART
+        return DrawingKind.GRAPH if self.diagram is None else DrawingKind.DIAGRAM
 
     @property
     def image_found(self) -> bool:
@@ -96,7 +108,7 @@ class GraphRow(ImageRow):
         return drawing_size(self._graph, self._text_width(width)).toSize()
 
     def drawing_rect(self) -> QRectF:
-        """Where the graph or chart is drawn (row coordinates)."""
+        """Where it is drawn (row coordinates)."""
         top, _ = self._padding()
         size = self.picture_size(self.width())
         return QRectF(float(self._text_left()), float(top), size.width(), size.height())
