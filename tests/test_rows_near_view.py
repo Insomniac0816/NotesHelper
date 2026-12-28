@@ -388,13 +388,13 @@ def test_the_focus_stays_on_a_row_scrolled_away(note: Long) -> None:
     note.key(Qt.Key.Key_Down)  # on from there, back in view
     note.assert_on("Line 1.1.4")
     note.assert_in_view("Line 1.1.4")
-    # Edit mode draws the page again: the row out of view still has the keyboard.
+    # Edit mode draws the page again, where it is: a row in view has the keyboard now
+    # (task 9.27, ``test_edit_place``).
     note.wheel_to("Line 6.4.5")
-    QTest.keyClick(note.view, Qt.Key.Key_E, CTRL)
+    note.key(Qt.Key.Key_E, CTRL)
     assert note.reader.is_editing()
-    assert note.view.hasFocus()
-    note.key(Qt.Key.Key_Down)  # back to the row last used
-    note.assert_on("Line 1.1.4")
+    assert note.focused() in [row.node_id for row in note.top_rows()]
+    assert note.focused() != note.ids["Line 1.1.4"]
 
 
 def test_tab_goes_to_a_blank_not_made_yet(note: Long) -> None:

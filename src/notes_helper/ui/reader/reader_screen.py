@@ -2218,6 +2218,8 @@ class ReaderScreen(QWidget):
             return False
         if self._viewing is not None:  # a version is read-only: edit the note as it is
             self.view_current()
+        focused = self.note_view.focused_node()  # keeps the focus if the student sees it
+        kept_row = focused if self.note_view.node_in_view(focused) else None
         self.note_view.set_study(None)  # study mode is for reading (task 6.17)
         new = self.is_new_note()
         tree = starting_tree(note.id) if new else Tree.from_forest(self._forest)
@@ -2265,6 +2267,8 @@ class ReaderScreen(QWidget):
             self.note_view.edit(BLOCK_ID)  # straight to typing
         elif len(editor.tree) == 1 and not any(n.content for n in editor.tree.walk()):
             self.note_view.edit(next(editor.tree.walk()).id)  # somewhere to type
+        elif self.note_shown():  # where the student was reading (task 9.27)
+            self.note_view.focus_in_view(kept_row)
         else:
             self.note_view.setFocus(Qt.FocusReason.OtherFocusReason)
         return True
@@ -2694,6 +2698,8 @@ class ReaderScreen(QWidget):
         self.sidebar.commit_rename()
         row = self.note_view.editing_row or self.note_view.current_row
         node_id = row.node_id if row is not None else None
+        if not self.note_view.node_in_view(node_id):
+            node_id = None
         stored = self._store_edits()
         if stored is Stored.FAILED:
             return False
@@ -2706,14 +2712,14 @@ class ReaderScreen(QWidget):
         return True
 
     def _focus_after_save(self, node_id: int | None) -> None:
-        """The keyboard back to the note, on the row it was on if that still shows: the
-        page was made again, so nothing has the focus (or the side rail got it)."""
+        """The keyboard back to the note, on the row it was on if that was in view, else on
+        one that is (task 9.27): the page was made again, so nothing has the focus (or the
+        side rail got it)."""
         if not self.isVisible() or popup_open(self):
             return
-        view = self.note_view
-        row = view.row(self._new_ids.get(node_id, node_id)) if node_id is not None else None
-        if row is not None and self.note_shown() and not view.is_hidden(row.node_id):
-            view.focus_row(row)
+        if self.note_shown():
+            kept = self._new_ids.get(node_id, node_id) if node_id is not None else None
+            self.note_view.focus_in_view(kept)
         else:
             self.focus_note()
 

@@ -345,10 +345,12 @@ class _Slot:
 
 @dataclass(frozen=True)
 class _Kept:
-    """What a redraw keeps: the focus (``NoteView._focus_spot``), the row at the top and
-    how far past it, the rows shown before, the current row and the selection."""
+    """What a redraw keeps: the focus (``NoteView._focus_spot``) and whether its row was in
+    view, the row at the top and how far past it, the rows shown before, the current row and
+    the selection."""
 
     focus: tuple[int | None, int | None] | None
+    in_view: bool
     anchor: tuple[int, int] | None
     shown: list[int]
     current: int | None
@@ -751,7 +753,10 @@ class NoteView(QScrollArea):
             and not self._editing
             and self._hoist is None
         )
+        changed = shown == self.note_nav.isHidden()
         self.note_nav.setVisible(shown)
+        if changed and self._built and self.widget() is self._content:
+            self._settle()  # else its height is taken from the rows above, which move up
 
     def ensure_built(self, *, fill: bool = True) -> None:
         """Lay out the page now, with the rows near the view (not with ``fill`` off: the
@@ -1915,7 +1920,9 @@ class NoteView(QScrollArea):
         """Show ``forest`` in place of the note shown, keeping collapsed nodes, the
         scroll position and the matches (stale until the reader finds again). The focus
         stays too (task 5.9): redrawing deletes the rows, which would otherwise send it to
-        the first focusable widget in the window (the rail)."""
+        the first focusable widget in the window (the rail). Nothing was edited, so the page
+        stays where it is: from a row scrolled away, the focus goes to one in view (task
+        9.27)."""
         before = self._before_redraw()
         matches, current_match = self._matches, self._current_match
         peek = self._peek
@@ -1933,7 +1940,7 @@ class NoteView(QScrollArea):
         self._matches, self._current_match = matches, current_match
         self._peek = peek & self._collapsed
         self.ensure_built(fill=before.anchor is None)
-        self._after_redraw(before)
+        self._after_redraw(before, stay=True)
 
     def refresh(self, forest: list[TreeNode]) -> None:
         """``rebuild`` after an edit (task 7.18), changing only what differs: rows whose
@@ -2150,11 +2157,12 @@ class NoteView(QScrollArea):
         anchor = self._anchor() if self._built else None
         current = self._current.node_id if self._current is not None else None
         ids = self._selection.ids
-        return _Kept(focus, anchor, self._shown, current, ids, self._selection.anchor)
+        seen = focus is not None and self.node_in_view(focus[0])
+        return _Kept(focus, seen, anchor, self._shown, current, ids, self._selection.anchor)
 
-    def _after_redraw(self, kept: _Kept) -> None:
+    def _after_redraw(self, kept: _Kept, *, stay: bool = False) -> None:
         """After a redraw: the selected nodes still there, the current row, the scroll
-        position and the focus, as they were before it."""
+        position and the focus, as they were before it. ``stay``: see ``_restore_focus``."""
         selection = Selection()
         selection.restore(kept.selected, kept.selection_anchor)
         selection.retain(self._slots)
@@ -2169,7 +2177,7 @@ class NoteView(QScrollArea):
             self._selecting = False
         self._set_selection(selection)
         if kept.focus is not None:
-            self._restore_focus(kept.focus, kept.shown)
+            self._restore_focus(kept.focus, kept.shown, stay=stay and not kept.in_view)
 
     def _scroll_back(self, anchor: tuple[int, int], shown: list[int]) -> None:
         """After a redraw, scroll back to ``anchor`` (the row that was at the top). If that
@@ -2204,17 +2212,20 @@ class NoteView(QScrollArea):
             widget = widget.parentWidget()
         return None, None
 
-    def _restore_focus(self, spot: tuple[int | None, int | None], shown: list[int]) -> None:
-        """Put the focus back after a redraw: the same editor place or row. A row that is
-        gone (deleted) hands it to the nearest row that was shown below it, else above it.
-        The selection the redraw kept stays as it is: a neighbour taking the focus is not
+    def _restore_focus(
+        self, spot: tuple[int | None, int | None], shown: list[int], *, stay: bool
+    ) -> None:
+        """Put the focus back after a redraw: the same editor place or row. With ``stay`` (its
+        row was out of view) the page does not scroll to it: a row in view takes the focus. A
+        row that is gone (deleted) hands it to the nearest row that was shown below it, else
+        above it. The selection the redraw kept stays as it is: a neighbour taking the focus is not
         selected, so a second Delete never hits a row the student did not pick."""
         node_id, position = spot
         self._selecting = True
         try:
             if node_id is not None and (row := self.row(node_id)) is not None:
-                if position is None or not self.edit(node_id, position):
-                    self.focus_row(row)
+                if stay or position is None or not self.edit(node_id, position):
+                    self.focus_in_view(None if stay else node_id)
                 return
             if node_id is not None and node_id in shown:
                 index = shown.index(node_id)
@@ -2223,16 +2234,14 @@ class NoteView(QScrollArea):
                         self.focus_row(row)
                         return
             # Nothing near survived (a hoisted branch went with its rows): the row that
-            # took its place, else the first row shown. Never nowhere: the keyboard
-            # carries on without a click.
+            # took its place, else one in view, so the page stays where it is (task 9.27).
+            # Never nowhere: the keyboard carries on without a click.
             hint, self._focus_hint = self._focus_hint, None
             row = self.row(hint) if hint is not None else None
             if row is None or hint in self._hidden:
-                row = self.row(self._shown[0]) if self._shown else None
-            if row is not None:
-                self.focus_row(row)
+                self.focus_in_view()
             else:
-                self.setFocus(Qt.FocusReason.OtherFocusReason)
+                self.focus_row(row)
         finally:
             self._selecting = False
 
@@ -3464,6 +3473,27 @@ class NoteView(QScrollArea):
         row.setFocus(Qt.FocusReason.OtherFocusReason)
         self._bring_row(row)
 
+    def focus_in_view(self, node_id: int | None = None) -> None:
+        """Focus the row of ``node_id``, which was in view before the page was drawn again: it
+        is brought back if that pushed it out. Without one, the first row in view, else the
+        page itself, and the page does not scroll. The row is not selected: the student did not
+        pick it, so Delete must not hit it (task 9.27)."""
+        shown = node_id is not None and node_id in self._slots and node_id not in self._hidden
+        row = self.row(node_id) if shown and node_id is not None else None
+        if row is None:
+            row = self._first_in_view()
+        elif not self._in_view(row):
+            self._bring_row(row)
+        if row is None:
+            self.setFocus(Qt.FocusReason.OtherFocusReason)
+            return
+        was, self._selecting = self._selecting, True
+        try:
+            self._set_current(row)
+            row.setFocus(Qt.FocusReason.OtherFocusReason)
+        finally:
+            self._selecting = was
+
     def focusInEvent(self, event: QFocusEvent) -> None:
         """Tab into the page focuses the row last used, or the first one in view. Focus
         given by the app (opening a note) stays on the page: arrow keys scroll it."""
@@ -3831,6 +3861,25 @@ class NoteView(QScrollArea):
         # Rows shown go down the page in reading order: only the ones looked at are mapped.
         index = bisect.bisect_right(shown, top, key=lambda row: self.row_y(row) + row.height())
         return shown[min(index, len(shown) - 1)]
+
+    def node_in_view(self, node_id: int | None) -> bool:
+        """Whether some of the row of ``node_id`` is in view."""
+        row = self._by_id.get(node_id) if node_id is not None and self._built else None
+        return row is not None and row.node_id not in self._hidden and self._in_view(row)
+
+    def _in_view(self, row: NodeRow, *, whole: bool = False) -> bool:
+        """Whether some of the row is in view, or all of it."""
+        top = self.row_y(row) - self.verticalScrollBar().value()
+        bottom, height = top + row.height(), self.viewport().height()
+        return (top >= 0 and bottom <= height) if whole else (top < height and bottom > 0)
+
+    def _first_in_view(self) -> NodeRow | None:
+        """The first row wholly in view, else the one at the top (taller than the view)."""
+        first = self.row_at_top()
+        if first is None or self._in_view(first, whole=True):
+            return first
+        after = self.neighbour(first.node_id, 1)
+        return after if after is not None and self._in_view(after, whole=True) else first
 
     def _anchor(self) -> tuple[int, int] | None:
         row = self.row_at_top()

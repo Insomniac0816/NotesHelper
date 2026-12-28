@@ -6,7 +6,8 @@ r"""A graph as pgfplots code, and back (task 8.10). No Qt, and no TeX: we read i
 - ``\begin{tikzpicture}``, ``\begin{axis}[...]`` and their ends; ``\addplot[...] {...};``,
   ``\addplot[...] coordinates {(1,2) (3,4)};``
 - axis options: ``xmin xmax ymin ymax domain xlabel ylabel grid declare function``
-  ``trig format plots`` and some that only change how LaTeX draws it (``samples`` ...)
+  ``trig format plots`` and some that only change how LaTeX draws it (``samples``,
+  ``restrict y to domain*`` ...)
 - plot options: a colour, ``dashed``, ``dotted``, ``domain``, ``only marks``, ``name path``
 - a shade (task 9.23): ``\addplot[draw=none, fill=blue] {x^2} \closedcycle;`` for the area
   to the x-axis, ``\addplot[fill=blue] fill between[of=A and B];`` for the one between two
@@ -73,6 +74,8 @@ from notes_helper.core.graph_expr import (
 
 MAX_LENGTH: Final = 100_000
 SAMPLES: Final = 201  # pgfplots takes 25 on its own, which shows as corners
+FAR: Final = 10  # how many views past its edges a place is held: see ``_far``
+FARTHEST: Final = 9e6  # and never past this: TeX fails from about 1e7
 
 # White is the note's own ink: black on paper.
 _TO_TEX: Final = {"blue": "blue", "green": "green", "yellow": "yellow", "red": "red"}
@@ -165,6 +168,8 @@ def to_tikz(graph: Graph) -> str:
         f"  axis lines=middle,{' grid=major,' if graph.grid else ''}"
         f"{'\n  axis equal image,' if view.equal else ''}",
         f"  domain={_domain(view.x_min, view.x_max)}, samples={SAMPLES},",
+        f"  restrict x to domain*={_far(view.x_min, view.x_max)},"
+        f" restrict y to domain*={_far(view.y_min, view.y_max)},",
         "  trig format plots=rad,",
     ]
     drawn = [read.lines[i] for i in plotted]
@@ -179,6 +184,15 @@ def to_tikz(graph: Graph) -> str:
 
 def _domain(low: float, high: float) -> str:
     return f"{number_text(low)}:{number_text(high)}"
+
+
+def _far(low: float, high: float) -> str:
+    r"""Where pgfplots holds the places outside the view (task 9.27). It works out where each
+    one goes on paper, also those it then clips, and TeX has no length over 16384pt: a curve
+    that runs off (``e^x``, ``1/x``) or a point far away stopped at ``\end{axis}`` with
+    "Dimension too large". Held this far out, a steep line looks the same in the view."""
+    past = FAR * (high - low)
+    return _domain(max(low - past, -FARTHEST), min(high + past, FARTHEST))
 
 
 def _plain_name(name: str) -> bool:
@@ -393,6 +407,10 @@ _IGNORED: Final = frozenset(
         "no markers",
         "mark size",
         "unbounded coords",
+        "restrict x to domain",
+        "restrict x to domain*",
+        "restrict y to domain",
+        "restrict y to domain*",
         "enlargelimits",
         "clip",
         "xtick",
@@ -1167,7 +1185,8 @@ def _same(new: GraphLine, old: GraphLine, view: View) -> bool:
 # Changing the limits alone
 
 _LIMITS: Final = re.compile(r"\b(xmin|xmax|ymin|ymax)(\s*=\s*)([^,\]\n%]+)")
-_AXIS_DOMAIN: Final = re.compile(r"\bdomain(\s*=\s*)([^,\]\n%]+)")
+_AXIS_DOMAIN: Final = re.compile(r"(?<!to )\bdomain(\s*=\s*)([^,\]\n%]+)")
+_HELD: Final = re.compile(r"\brestrict ([xy]) to domain\*(\s*=\s*)([^,\]\n%]+)")
 _AXIS: Final = re.compile(r"\\begin\s*\{axis\}\s*(\[)?")
 
 
@@ -1199,6 +1218,17 @@ def with_view(source: str, old: View, new: View) -> str:
         return f"domain{match[1]}{_domain(new.x_min, new.x_max)}"
 
     head = _AXIS_DOMAIN.sub(domain, head)
+
+    def held(match: re.Match[str]) -> str:
+        was, now = (
+            _far(view.x_min, view.x_max) if match[1] == "x" else _far(view.y_min, view.y_max)
+            for view in (old, new)
+        )
+        if match[3].strip() != was:
+            return match[0]
+        return f"restrict {match[1]} to domain*{match[2]}{now}"
+
+    head = _HELD.sub(held, head)
     missing = ", ".join(f"{key}={values[key]}" for key in _NUMBER_OPTIONS if key not in there)
     if missing:
         place = _AXIS.search(head)

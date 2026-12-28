@@ -184,3 +184,42 @@ def test_moving_the_plane_changes_only_the_limits_in_the_code() -> None:
     moved = with_view(text, View(), View(-4, 4, -3, 3))
     assert moved != text and "% mine" in moved and "% keep this" in moved
     assert from_tikz(moved).graph.view == View(-4, 4, -3, 3)
+
+
+# "Dimension too large" (task 9.27): TeX has no length over 16384pt, and pgfplots works out
+# where each place goes, also those outside the view. Checked in a real LaTeX by hand.
+
+HELD = "  restrict x to domain*=-168:168, restrict y to domain*=-126:126,"
+
+
+def test_what_runs_off_is_held_near_the_view() -> None:
+    graph = Graph((GraphLine("y = 1/x"), GraphLine("y = e^x"), GraphLine("(300, 4000)")))
+    text = to_tikz(graph)
+    assert HELD in text.splitlines()
+    read = from_tikz(text, graph)
+    assert not read.problems and read.graph == graph
+
+
+def test_the_largest_zoom_holds_places_where_tex_still_can() -> None:
+    text = to_tikz(Graph((GraphLine("y = x^3"),), View(-9e5, 9e5, -9e5, 9e5)))
+    assert "restrict y to domain*=-9000000:9000000," in text
+
+
+@pytest.mark.parametrize("lines", SAMPLES)
+def test_code_from_before_reads_as_the_same_graph(lines: tuple[str, ...]) -> None:
+    graph = Graph(tuple(GraphLine(text, "green") for text in lines))
+    text = to_tikz(graph)
+    old = text.replace(HELD + "\n", "")
+    assert old != text
+    assert from_tikz(old).graph == from_tikz(text).graph
+    assert not from_tikz(old).problems and from_tikz(old, graph).graph == graph
+
+
+def test_moving_the_plane_moves_where_places_are_held() -> None:
+    old, new = View(), View(-4, 4, -3, 3)
+    graph = Graph((GraphLine("y = 1/x"),), old)
+    assert with_view(to_tikz(graph), old, new) == to_tikz(Graph(graph.lines, new))
+    typed = to_tikz(graph).replace("-126:126", "-50:50")  # the student's own: kept
+    assert "restrict y to domain*=-50:50," in with_view(typed, old, new)
+    without = to_tikz(graph).replace(HELD + "\n", "")
+    assert "restrict" not in with_view(without, old, new)
