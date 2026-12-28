@@ -69,6 +69,8 @@ class PlaneView(QWidget):
         self.zoom_out_button.clicked.connect(self.zoom_out)
         self.start_button.clicked.connect(self.go_to_start)
         self.axes_button.clicked.connect(self.axes_requested)
+        self._added: list[QToolButton] = []  # under these (``add_button``)
+        self._corner: QToolButton | None = None  # at the top left (``set_corner_button``)
         self.hint = QLabel(KEYS_HINT, self)
         self.hint.setObjectName("graphKeysHint")
         self.hint.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents)
@@ -91,7 +93,28 @@ class PlaneView(QWidget):
 
     @property
     def buttons(self) -> tuple[QToolButton, ...]:
-        return (self.zoom_in_button, self.zoom_out_button, self.start_button, self.axes_button)
+        """The ones down the right side."""
+        own = (self.zoom_in_button, self.zoom_out_button, self.start_button, self.axes_button)
+        return (*own, *self._added)
+
+    def add_button(self, name: str, tip: str) -> QToolButton:
+        """One more button, under the plane's own."""
+        button = self._button(name, tip)
+        self._added.append(button)
+        self._place_buttons()
+        return button
+
+    def add_corner_button(self, name: str, tip: str) -> QToolButton:
+        """A button at the top left, hidden until ``show_corner_button``."""
+        button = self._corner = self._button(name, tip)
+        button.move(MARGIN, MARGIN)
+        button.hide()
+        return button
+
+    def show_corner_button(self, shown: bool) -> None:
+        if self._corner is not None:
+            self._corner.setVisible(shown)
+            self.update()  # the y label keeps clear of it
 
     # What is shown
 
@@ -246,9 +269,12 @@ class PlaneView(QWidget):
 
     def resizeEvent(self, event: QResizeEvent) -> None:
         super().resizeEvent(event)
+        self._place_buttons()
+        self._place_hint()
+
+    def _place_buttons(self) -> None:
         for index, button in enumerate(self.buttons):
             button.move(self.width() - MARGIN - BUTTON, MARGIN + index * BUTTON_STEP)
-        self._place_hint()
 
     def changeEvent(self, event: QEvent) -> None:
         super().changeEvent(event)
@@ -261,9 +287,15 @@ class PlaneView(QWidget):
         self.hint.adjustSize()
         self.hint.move(MARGIN, self.height() - MARGIN - self.hint.height())
 
-    def _under_buttons(self) -> QRectF:
+    def _corner_shown(self) -> bool:
+        return self._corner is not None and not self._corner.isHidden()
+
+    def _under_buttons(self) -> list[QRectF]:
         height = 2 * MARGIN + len(self.buttons) * BUTTON_STEP
-        return QRectF(self.width() - BUTTON_ROOM, 0, BUTTON_ROOM, height)
+        found = [QRectF(self.width() - BUTTON_ROOM, 0, BUTTON_ROOM, height)]
+        if self._corner_shown():
+            found.append(QRectF(0, 0, BUTTON_ROOM, BUTTON_ROOM))
+        return found
 
     def _label_room(self) -> float:
         """How far the x label stays from the right side: clear of the buttons if its
@@ -287,7 +319,8 @@ class PlaneView(QWidget):
     def _drawn(self, tokens: ThemeTokens) -> QPixmap:
         """The graph as a picture, kept while nothing in it changes."""
         ratio = self.devicePixelRatioF()
-        key = (self._graph, self._line, self.size(), ratio)
+        corner = self._corner_shown()
+        key = (self._graph, self._line, self.size(), ratio, corner)
         if self._picture is None or key != self._picture_key:
             picture = QPixmap(self.size() * ratio)
             picture.setDevicePixelRatio(ratio)
@@ -303,6 +336,7 @@ class PlaneView(QWidget):
                 radius=RADIUS,
                 focused=self._line,
                 label_right=self._label_room(),
+                label_left=BUTTON_ROOM if corner else 0.0,
                 covered=self._under_buttons(),
             )
             painter.end()

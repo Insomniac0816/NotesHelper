@@ -154,6 +154,8 @@ NARROW: Final = 1000  # px: "Back to notes" is only its arrow below this, beside
 ROW_HEIGHT: Final = 78
 HEADER_HEIGHT: Final = 52  # its tallest button
 PILL_RADIUS: Final = 20
+MARGINS: Final = (36, 28, 40, 0)  # the graph sketcher keeps 24 px under itself
+FULL_MARGINS: Final = (24, 24, 24, 0)  # in full screen (task 9.26)
 
 
 class _Move(NamedTuple):
@@ -427,6 +429,7 @@ class WorkshopScreen(QWidget):
     graph_insert_requested = Signal(object)  # a core.graph.Graph
     notebooks_requested = Signal()
     row_open_requested = Signal(int, int)  # a note, and its row to show in focus mode
+    full_screen_requested = Signal()  # the graph's button (task 9.26)
 
     def __init__(
         self,
@@ -469,9 +472,13 @@ class WorkshopScreen(QWidget):
         self.rows: list[NotebookRow] = []
 
         layout = QVBoxLayout(self)
-        layout.setContentsMargins(36, 28, 40, 0)
+        layout.setContentsMargins(*MARGINS)
         layout.setSpacing(24)
-        layout.addLayout(self._build_header())
+        self._top_bar = QWidget()  # the header and the tools: hidden in full screen (9.26)
+        top = QVBoxLayout(self._top_bar)
+        top.setContentsMargins(0, 0, 0, 0)
+        top.setSpacing(24)
+        top.addLayout(self._build_header())
         self._tool_row = QHBoxLayout()
         self._tool_row.setSpacing(28)
         self._tool_row.addWidget(self._build_switch())
@@ -483,7 +490,8 @@ class WorkshopScreen(QWidget):
         beside.addWidget(self._build_reschedule_strip())
         self._tool_row.addWidget(self._no_bar, 1)
         self._tool_row.addWidget(self.review.bar, 1)
-        layout.addLayout(self._tool_row)
+        top.addLayout(self._tool_row)
+        layout.addWidget(self._top_bar)
         layout.addWidget(self._build_pages(), 1)
         self._show()
 
@@ -1441,11 +1449,36 @@ class WorkshopScreen(QWidget):
             page = GraphPage(self._repo)
             page.changed.connect(self._show_insert)
             page.insert_requested.connect(self.graph_insert_requested)
+            page.full_screen_requested.connect(self.full_screen_requested)
             self._tool_row.addWidget(page.bar, 1)
             self.pages.addWidget(page)
             animate_icons(page.more_button, *page.sketcher.icon_buttons)
             self.graph_page = page
         return self.graph_page
+
+    # Full screen (task 9.26, ``ui.full_screen``): only the graph sketcher has it.
+
+    def can_fill_screen(self) -> bool:
+        page = self.graph_page
+        return page is not None and self.pages.currentWidget() is page
+
+    def set_full_screen(self, on: bool) -> None:
+        self._top_bar.setVisible(not on)
+        layout = self.layout()
+        if layout is not None:
+            layout.setContentsMargins(*(FULL_MARGINS if on else MARGINS))
+        if self.graph_page is not None:
+            self.graph_page.set_full_screen(on)
+        self._fit_graph_bar()
+
+    def stays_shown(self, widget: QWidget) -> bool:
+        return self.graph_page is not None and self.graph_page.isAncestorOf(widget)
+
+    def take_focus(self) -> None:
+        self.focus_start()
+
+    def close_one(self) -> bool:
+        return False  # menus and pop-ups of the graph take Escape themselves
 
     @Slot()
     def _show_insert(self) -> None:

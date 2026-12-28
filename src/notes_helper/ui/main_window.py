@@ -6,13 +6,14 @@ from dataclasses import dataclass
 from functools import partial
 from pathlib import Path
 
-from PySide6.QtCore import QPoint, Qt, QTimer, Signal, Slot
+from PySide6.QtCore import QEvent, QPoint, Qt, QTimer, Signal, Slot
 from PySide6.QtGui import (
     QCloseEvent,
     QColor,
     QDragEnterEvent,
     QDropEvent,
     QGuiApplication,
+    QKeyEvent,
     QPainter,
     QPaintEvent,
     QShowEvent,
@@ -32,6 +33,8 @@ from notes_helper.db.backup import Manifest, RestoreResult
 from notes_helper.importer.pipeline import ImportOutcome, save_draft
 from notes_helper.ui import motion, shortcuts
 from notes_helper.ui.animation import set_animations_enabled
+from notes_helper.ui.full_screen import NAME as FULL_SCREEN
+from notes_helper.ui.full_screen import FullScreen
 from notes_helper.ui.help.guide_notebook import editing_note_id, guide_id, reset_guide
 from notes_helper.ui.help.menu import HelpMenu
 from notes_helper.ui.help.shortcuts_popup import ShortcutsPopup
@@ -142,6 +145,9 @@ class MainWindow(QMainWindow):
     included, so "Back to notes" just shows it again. Any other way on (Notebooks,
     Settings, Help) ends that edit as it does from the reader itself.
 
+    Full screen (task 9.26): F11 or a button, for a note and the graph sketcher. Any other
+    screen ends it (``ui.full_screen``).
+
     Backups (task 5.4) run in ``backups``, a ``BackupManager``. When a restore check
     passes, the window emits ``restart_requested`` and closes: the app swaps the backup
     in at its next start (``app.run``), and shows the result with ``show_restore_result``.
@@ -179,6 +185,7 @@ class MainWindow(QMainWindow):
         self._workshop: WorkshopScreen | None = None
         self._workshop_notes: ReturnPlace | None = None  # where "Back to notes" goes
         self._notemate: Notemate | None = None  # task 8.20
+        self.full_screen: FullScreen | None = None  # task 9.26
         self._settings_page: SettingsScreen | None = None
         self._prepare_timer: QTimer | None = None
         self._theme_timer = QTimer(self)  # Customise: one restyle for every key kept
@@ -320,6 +327,19 @@ class MainWindow(QMainWindow):
         self.setCentralWidget(central)
         self._stack.setCurrentWidget(notebooks)
         self._stack.currentChanged.connect(self._on_page_changed)
+        full = FullScreen(self, rail, self._stack, (page, workshop))
+        self.full_screen = full
+        page.full_screen_requested.connect(full.toggle)
+        page.sidebar_needed.connect(full.leave)
+        workshop.full_screen_requested.connect(full.toggle)
+        workshop.pages.currentChanged.connect(full.page_changed)
+        shortcuts.bind(
+            self,
+            FULL_SCREEN,
+            full.toggle,
+            context=Qt.ShortcutContext.WindowShortcut,
+            guard=lambda: not popup_open(self) and (full.on or full.allowed()),
+        )
 
     # Pages
 
@@ -431,6 +451,30 @@ class MainWindow(QMainWindow):
         painter = QPainter(self)  # behind the theme containers, which are see-through
         painter.fillRect(event.rect(), QColor(current_tokens().window_bg))
         painter.end()
+
+    # Full screen (task 9.26)
+
+    def changeEvent(self, event: QEvent) -> None:
+        super().changeEvent(event)
+        full = getattr(self, "full_screen", None)  # an event can come while it is built
+        if event.type() == QEvent.Type.WindowStateChange and full is not None:
+            full.window_state_changed()
+
+    def keyPressEvent(self, event: QKeyEvent) -> None:
+        """Escape that nothing on the page took leaves full screen. Held down it does not:
+        the first press did its usual job."""
+        full = self.full_screen
+        if (
+            event.key() == Qt.Key.Key_Escape
+            and not event.modifiers()
+            and full is not None
+            and full.on
+        ):
+            if not event.isAutoRepeat():
+                full.escape()
+            event.accept()
+            return
+        super().keyPressEvent(event)
 
     # Settings
 
@@ -562,6 +606,8 @@ class MainWindow(QMainWindow):
         if page is None or not self._leave_reader():
             return
         page.show_from_box(False)
+        if self.full_screen is not None and page.notebook_id != notebook_id:
+            self.full_screen.leave(focus=False)  # another notebook, with its own sidebar
         if not page.show_notebook(notebook_id, note_id):
             self.show_notebooks()
             return
@@ -657,6 +703,8 @@ class MainWindow(QMainWindow):
         """Any way out of Settings (Notebooks on the rail, Help, a dropped PDF): the rail
         stops showing Settings, and there is nothing to go back to any more."""
         self._sync_guide_close()
+        if self.full_screen is not None:
+            self.full_screen.page_changed()
         if self._rotation is not None and self._stack.currentWidget() is self._notebooks:
             self._rotation.opened()
         self._search_return = None  # ``search_all_notes`` sets it once Home shows
@@ -1018,9 +1066,12 @@ class MainWindow(QMainWindow):
         rail = self._rail
         if rail is None or self._review is not None:
             return
-        button = rail.help_button
         menu = self.help_menu
         height = menu.sizeHint().height()
+        if rail.isHidden():  # full screen: F1, at the bottom left all the same
+            menu.popup(self.mapToGlobal(QPoint(24, self.height() - 24 - height)))
+            return
+        button = rail.help_button
         menu.popup(button.mapToGlobal(QPoint(button.width() + 8, button.height() - height)))
 
     def _show_tips_state(self) -> None:
@@ -1033,7 +1084,9 @@ class MainWindow(QMainWindow):
         message beside the rail's "?" says where."""
         self._prefs.show_tips_again()
         rail = self._rail
-        if rail is not None:
+        if rail is not None and rail.isHidden():
+            QToolTip.showText(self.mapToGlobal(QPoint(24, self.height() - 64)), tips_again_text())
+        elif rail is not None:
             button = rail.help_button
             QToolTip.showText(
                 button.mapToGlobal(QPoint(button.width() + 8, 0)), tips_again_text(), button

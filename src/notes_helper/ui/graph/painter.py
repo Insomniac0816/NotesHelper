@@ -229,12 +229,14 @@ def paint_graph(
     focused: int | None = None,
     border: bool = True,
     label_right: float = 18.0,
-    covered: QRectF | None = None,
+    label_left: float = 0.0,
+    covered: Sequence[QRectF] = (),
 ) -> None:
     """``graph`` in ``rect``, all of its view and nothing stretched. ``detail``: with its
     numbers and labels (a small preview has none). ``focused``: the line drawn thicker.
-    ``label_right``: how far the x label stays from the right side. ``covered``: where the
-    label of a line of best fit would be under something else."""
+    ``label_right``: how far the x label stays from the right side; ``label_left``: the y
+    label from the left. ``covered``: where the label of a line of best fit would be under
+    something else."""
     said = read or read_graph(graph)
     view = graph.view.fitted(rect.width(), rect.height())
     places = Places(view, rect)
@@ -251,7 +253,7 @@ def paint_graph(
     areas = shades(graph, said, view, rect.width(), rect.height())
     for area in areas:
         _paint_shade(painter, places, area, look)
-    _paint_axes(painter, places, graph, look, detail, label_right)
+    _paint_axes(painter, places, graph, look, detail, label_right, label_left)
     drawn = draw(graph, said, view, rect.width(), rect.height())
     for line in sorted(drawn, key=lambda d: d.index == focused):
         width = line_width * (FOCUSED if line.index == focused else 1.0)
@@ -269,7 +271,7 @@ def paint_graph(
         if line.points and line.paths:
             rows = fit_rows(graph, said, line.index)
             if rows:
-                clear = [*taken, covered] if covered is not None else taken
+                clear = [*taken, *covered]
                 box = _paint_fit(painter, places, line, drawn, rows, look, detail, clear)
                 taken += [box] if box is not None else []
     painter.restore()
@@ -522,6 +524,7 @@ def _paint_axes(
     look: GraphLook,
     detail: bool,
     label_right: float,
+    label_left: float,
 ) -> None:
     rect, view = places.rect, places.view
     across = ticks(view.x_min, view.x_max, rect.width())
@@ -546,7 +549,7 @@ def _paint_axes(
     x_at = QPointF(rect.right() - label_right - x_label.width, below - 10)
     if x_at.y() - x_label.ascent < rect.top() + 4:
         x_at.setY(below + 40)
-    y_at = QPointF(beside + 12, rect.top() + 24)
+    y_at = QPointF(max(beside + 12, rect.left() + label_left), rect.top() + 24)
     if y_at.x() + y_label.width > rect.right() - 8:
         y_at.setX(beside - 12 - y_label.width)
     if y_label.text and x_label.box(x_at.x(), x_at.y()).intersects(y_label.box(y_at.x(), y_at.y())):

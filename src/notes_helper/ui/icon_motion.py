@@ -266,6 +266,8 @@ MOTIONS: Final[dict[str, IconMotion]] = {
     "outdent": IconMotion(lambda t: _move(-2.4 * _wave(t), 0), (0, 1)),
     "move_under": IconMotion(lambda t: _move(2.2 * _wave(t), 0)),
     "hoist": IconMotion(lambda t: _move(1.6 * _wave(t), -1.6 * _wave(t)), (1, 2)),
+    "full_screen": IconMotion(lambda t: _scale(1 + 0.14 * _wave(t), 1 + 0.14 * _wave(t))),
+    "full_screen_exit": IconMotion(lambda t: _scale(1 - 0.14 * _wave(t), 1 - 0.14 * _wave(t))),
     "eye": IconMotion(lambda t: _scale(1, 1 - 0.85 * _wave(t))),  # a blink
     "eye_off": IconMotion(lambda t: _scale(1, 1 - 0.85 * _wave(t))),
     "history": IconMotion(lambda t: _rotate(-40 * _wave(t))),

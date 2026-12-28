@@ -210,9 +210,10 @@ class RowHost(Protocol):
     def select_row(self, row: NodeRow, mode: SelectMode) -> None:
         """Edit mode: Ctrl/Cmd+click (``toggle``) or Shift+click (``range``) on a row."""
 
-    def escape_row(self, row: NodeRow) -> None:
+    def escape_row(self, row: NodeRow) -> bool:
         """Edit mode: Escape on a row (not typing in it). It clears the selection; with
-        nothing selected it may take the focus off the rows (see ``NoteView``)."""
+        nothing selected it may take the focus off the rows (see ``NoteView``). False if it
+        had nothing to do: the window may have (task 9.26)."""
 
     def extend_focus(self, row: NodeRow, step: int) -> None:
         """Edit mode: Shift+Up/Down, the keyboard's Shift+click on the next row."""
@@ -1476,7 +1477,9 @@ class NodeRow(QWidget):
         if self._editing and key in (Qt.Key.Key_Return, Qt.Key.Key_Enter, Qt.Key.Key_F2):
             self._host.edit_row(self, None)
         elif self._editing and key == Qt.Key.Key_Escape:
-            self._host.escape_row(self)
+            if not self._host.escape_row(self):
+                event.ignore()
+                return
         elif key == Qt.Key.Key_Space and self.has_children:
             self._host.toggle(self.node_id)
         elif key == Qt.Key.Key_Left:

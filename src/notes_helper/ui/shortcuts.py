@@ -19,6 +19,9 @@ Task 8.6 added Link (Ctrl+Shift+L), which links the note's and the PDF's scrolli
 Task 8.20 added Notemate (Ctrl+Shift+P, P for picture), which shows or hides the notemate
 inside a notebook.
 
+Task 9.26 added Full screen (F11; Control+Cmd+F on macOS, where F11 shows the desktop), for
+a note and for the graph sketcher.
+
 Task 6.8 added Previous note and Next note (Ctrl+PgUp, Ctrl+PgDown).
 
 Task 6.4 added Bold, Italic, Code and Formula (Ctrl+B, Ctrl+I, Ctrl+Shift+C, Ctrl+Shift+E).
@@ -126,6 +129,14 @@ SHORTCUTS: Final[tuple[Shortcut, ...]] = (
         "Open Settings; again to go back to where you were.",
         ("Ctrl+,",),
         QKeySequence.StandardKey.Preferences,
+    ),
+    Shortcut(
+        "full_screen",
+        Group.GENERAL,
+        "Full screen",
+        "Fill the screen with the note, or with the graph in the graph sketcher; again to leave.",
+        ("F11",),
+        mac_keys=("Meta+Ctrl+F",),  # Control+Cmd+F: F11 shows the desktop there
     ),
     Shortcut(
         "new_notebook",

@@ -72,6 +72,15 @@ _SHAPES: Final[dict[str, str]] = {
         '<rect x="4.5" y="4.5" width="15" height="15" rx="2"/>'
         '<path d="M8.5 15.5l7-7"/><path d="M10 8.5h5.5V14"/>'
     ),
+    # Full screen (task 9.26): four corners pointing out, or in to leave it.
+    "full_screen": (
+        '<path d="M4.5 9V4.5H9"/><path d="M15 4.5h4.5V9"/>'
+        '<path d="M19.5 15v4.5H15"/><path d="M9 19.5H4.5V15"/>'
+    ),
+    "full_screen_exit": (
+        '<path d="M9 4.5V9H4.5"/><path d="M19.5 9H15V4.5"/>'
+        '<path d="M15 19.5V15h4.5"/><path d="M4.5 15H9v4.5"/>'
+    ),
     "outline": (
         '<path d="M4.5 5.5h7"/><path d="M6.5 5.5v12"/><path d="M6.5 11.5h3M6.5 17.5h3"/>'
         '<path d="M12 11.5h7.5M12 17.5h7.5"/>'

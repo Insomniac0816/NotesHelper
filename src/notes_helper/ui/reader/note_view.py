@@ -3418,19 +3418,20 @@ class NoteView(QScrollArea):
             self._focus_keeping_selection(first)
         return True
 
-    def escape_row(self, row: NodeRow) -> None:
+    def escape_row(self, row: NodeRow) -> bool:
         """RowHost: Escape on a row. The first clears the selection and keeps the focus
         (and its ring) on the row. With nothing selected and ``escape_leaves_rows`` on,
-        the next takes the focus off the rows, onto the page."""
+        the next takes the focus off the rows, onto the page. False if none of these."""
         if self._selection.ids:
             self.clear_selection()
-            return
+            return True
         if self.step_out():
-            return
+            return True
         if not self.escape_leaves_rows:
-            return
+            return False
         self._left_row = row
         self.setFocus(Qt.FocusReason.OtherFocusReason)
+        return True
 
     def keyPressEvent(self, event: QKeyEvent) -> None:
         """In edit mode, Up or Down on the page (after Escape left the rows) goes back to

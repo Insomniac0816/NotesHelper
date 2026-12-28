@@ -4,9 +4,10 @@
 search box stand at the left; the rest keeps to the right edge, so the view buttons, ⋮ and
 Edit stay in place while reading, searching and editing. When the search box would get
 narrower than ``SEARCH_MIN``, things give way one at a time, in this order: the reading time
-goes, Reset and Reveal all go into ⋮ (and the study count is shortened), Focus mode goes into
-⋮, the name is shortened, Edit becomes an icon. Nothing ever overlaps. When the search box has
-its full width, what is left over goes to a name longer than ``NAME_MAX`` (task 8.28).
+goes, Reset and Reveal all go into ⋮ (and the study count is shortened), Focus mode and then
+Full screen (task 9.26) go into ⋮, the name is shortened, Edit becomes an icon. Nothing ever
+overlaps. When the search box has its full width, what is left over goes to a name longer
+than ``NAME_MAX`` (task 8.28).
 
 ``HeaderSearch`` holds the match count and the Previous and Next buttons inside the box, only
 while there is a search, so starting one moves nothing. ``EditButton`` says Edit, Done or, for
@@ -268,6 +269,7 @@ class ReaderHeader(QWidget):
         study: QWidget,
         focus: QWidget,
         views: QWidget,
+        full: QWidget,
         more: QWidget,
         edit: EditButton,
         close: QWidget,
@@ -277,8 +279,8 @@ class ReaderHeader(QWidget):
         self._title, self._field = title, field
         self._reading, self._search = reading, search
         self._count, self._study_tools = study_count, study_tools
-        self._focus, self._edit = focus, edit
-        self._right = (study_count, *study_tools, study, focus, views, more, edit, close)
+        self._focus, self._full, self._edit = focus, full, edit
+        self._right = (study_count, *study_tools, study, focus, views, full, more, edit, close)
         self._unwanted: set[QWidget] = {field, close}
         self._crowded: frozenset[QWidget] = frozenset()
         for widget in (title, field, reading, search, *self._right):
@@ -347,6 +349,8 @@ class ReaderHeader(QWidget):
             self._count.shorten(True)
         if room() < SEARCH_MIN and self._focus in wanted:
             out.add(self._focus)
+        if room() < SEARCH_MIN and self._full in wanted:
+            out.add(self._full)
         if room() < SEARCH_MIN:
             name_width = max(min(name_width, NAME_MIN), name_width - (SEARCH_MIN - room()))
         if room() < SEARCH_MIN:

@@ -20,7 +20,7 @@ from notes_helper.core.graph_edit import Sketch
 from notes_helper.core.graph_tikz import to_tikz
 from notes_helper.core.model import GraphPlane, SavedGraph
 from notes_helper.db.repository import SAVE_ERRORS, Repository
-from notes_helper.ui import shortcuts
+from notes_helper.ui import full_screen, shortcuts
 from notes_helper.ui.graph.saved import (
     UNNAMED,
     SavedGraphsPopup,
@@ -48,6 +48,7 @@ SAVED_TIP: Final = "Nothing to save"
 class GraphPage(QWidget):
     insert_requested = Signal(object)  # a Graph
     changed = Signal()
+    full_screen_requested = Signal()
 
     def __init__(self, repo: Repository, parent: QWidget | None = None) -> None:
         super().__init__(parent)
@@ -55,6 +56,10 @@ class GraphPage(QWidget):
         self._can_insert = False
         self._saved: SavedGraph | None = None
         self.sketcher = GraphSketcher()
+        self.full_button = self.sketcher.plane.add_button(full_screen.NAME, full_screen.ENTER_TEXT)
+        full_screen.show_state(self.full_button, False)
+        self.full_button.pressed.connect(self.sketcher.undo_press_focus)
+        self.full_button.clicked.connect(self.full_screen_requested)
         layout = QVBoxLayout(self)
         layout.setContentsMargins(0, 0, 0, 24)
         layout.addWidget(self.sketcher)
@@ -75,6 +80,11 @@ class GraphPage(QWidget):
         self.sketcher.problem_changed.connect(self._show_state)
         shortcuts.bind(self, "save", self.save, guard=lambda: not popup_open(self))
         self._show_state()
+
+    def set_full_screen(self, on: bool) -> None:
+        """Only the graph and its lines show (task 9.26): the lines can be folded away."""
+        full_screen.show_state(self.full_button, on)
+        self.sketcher.set_foldable(on)
 
     def _build_bar(self) -> QWidget:
         bar = QWidget()

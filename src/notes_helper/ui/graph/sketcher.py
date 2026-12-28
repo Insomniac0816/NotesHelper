@@ -14,7 +14,7 @@ from __future__ import annotations
 from dataclasses import replace
 from typing import Final
 
-from PySide6.QtCore import QEvent, QPoint, QSize, Qt, Signal, Slot
+from PySide6.QtCore import QEvent, QPoint, QSize, Qt, QTimer, Signal, Slot
 from PySide6.QtGui import QKeyEvent, QKeySequence
 from PySide6.QtWidgets import (
     QAbstractButton,
@@ -54,6 +54,8 @@ from notes_helper.ui.themed import set_icon
 LINES_WIDTH: Final = 320
 LATEX_WIDTH: Final = 440
 SPACE: Final = 16
+HIDE_LINES: Final = "Hide the lines"
+SHOW_LINES: Final = "Show the lines"
 FIX_FIRST: Final = "Change or remove the line with the warning first"
 
 
@@ -98,6 +100,10 @@ class GraphSketcher(QWidget):
         column.addLayout(self._build_bar())
         column.addWidget(self.sides, 1)
         self.plane = PlaneView()
+        self._focus_left: QWidget | None = None  # what the plane took the keyboard from now
+        self._folded = False  # the panel is hidden (task 9.26)
+        self.fold_button = self.plane.add_corner_button("sidebar_close", HIDE_LINES)
+        self.fold_button.clicked.connect(self._on_fold)
         row = QHBoxLayout(self)
         row.setContentsMargins(0, 0, 0, 0)
         row.setSpacing(SPACE)
@@ -177,7 +183,7 @@ class GraphSketcher(QWidget):
 
     @property
     def icon_buttons(self) -> tuple[QToolButton, ...]:
-        return (self.undo_button, self.redo_button, *self.plane.buttons)
+        return (self.undo_button, self.redo_button, *self.plane.buttons, self.fold_button)
 
     # The graph
 
@@ -502,6 +508,8 @@ class GraphSketcher(QWidget):
         self._refresh()
         self.changed.emit()
         now = QApplication.focusWidget()
+        if self._folded:
+            return True  # the plane has the keyboard, and keeps it
         if line is not None and line >= len(self.lines.rows):  # its line is gone
             self.lines.focus_line(line, end=True)
         elif inside and (now is None or not self.isAncestorOf(now) or not now.isEnabled()):
@@ -532,11 +540,48 @@ class GraphSketcher(QWidget):
         else:
             super().keyPressEvent(event)
 
+    # Its lines, folded away (task 9.26)
+
+    @property
+    def folded(self) -> bool:
+        return self._folded
+
+    def set_foldable(self, on: bool) -> None:
+        """Whether a button on the plane folds the panel with the lines away. Off: the
+        panel shows."""
+        self.plane.show_corner_button(on)
+        if not on:
+            self.set_folded(False)
+
+    @Slot()
+    def _on_fold(self) -> None:
+        self.set_folded(not self._folded)
+
+    def set_folded(self, folded: bool) -> None:
+        """Only the plane, which takes the keyboard; or the lines beside it again, with the
+        keyboard where the student types."""
+        if folded == self._folded:
+            return
+        focused = self.window().focusWidget()
+        inside = focused is not None and (focused is self or self.isAncestorOf(focused))
+        self._folded = folded
+        if folded and inside:
+            self.plane.setFocus(Qt.FocusReason.OtherFocusReason)  # before its line is hidden
+        self.panel.setVisible(not folded)
+        text = SHOW_LINES if folded else HIDE_LINES
+        set_icon(self.fold_button, "sidebar_open" if folded else "sidebar_close", "text")
+        self.fold_button.setToolTip(text)
+        self.fold_button.setAccessibleName(text)
+        if not folded and inside:
+            self.focus_start()
+
     # Focus
 
     def start_widget(self) -> QWidget:
         """Where the student types: the line typed in last, else the first empty line, or
-        the first, with the cursor at its end."""
+        the first, with the cursor at its end. The plane while the lines are folded away."""
+        if self._folded:
+            return self.plane
         if self._latex:
             return self.latex.box
         lines = self.session.graph.lines
@@ -551,10 +596,24 @@ class GraphSketcher(QWidget):
         self.start_widget().setFocus(Qt.FocusReason.OtherFocusReason)
 
     @Slot(QWidget, QWidget)
-    def _on_focus(self, _old: QWidget | None, new: QWidget | None) -> None:
+    def _on_focus(self, old: QWidget | None, new: QWidget | None) -> None:
         """The line in use is drawn thicker, also while its colour is being picked."""
         self.lines.show_focus()
         if new is not None and self.isAncestorOf(new):
             line = self.lines.current_line()
             self.plane.set_line(line)
             self._last_line = line if line is not None else self._last_line
+        if new is self.plane and old is not None and self.panel.isAncestorOf(old):
+            self._focus_left = old
+            QTimer.singleShot(0, self, self._forget_focus)
+
+    @Slot()
+    def _forget_focus(self) -> None:
+        self._focus_left = None
+
+    @Slot()
+    def undo_press_focus(self) -> None:
+        """A button on the plane was pressed: Qt gave the plane the keyboard just before, as
+        the button takes none. Back to the line it was on."""
+        if self._focus_left is not None:
+            self._focus_left.setFocus(Qt.FocusReason.OtherFocusReason)

@@ -230,7 +230,7 @@ from notes_helper.db.files import delete_note, duplicate_notebook
 from notes_helper.db.repository import SAVE_ERRORS, Repository
 from notes_helper.importer.crop import crop_png
 from notes_helper.importer.pipeline import library_path
-from notes_helper.ui import motion, shortcuts
+from notes_helper.ui import full_screen, motion, shortcuts
 from notes_helper.ui.chart.drawing import drawing_png
 from notes_helper.ui.chart.popup import ChartPopup
 from notes_helper.ui.diagram.popup import DiagramPopup
@@ -704,6 +704,8 @@ class ReaderScreen(QWidget):
     drill_requested = Signal(int, object, object)
     review_requested = Signal()
     box_requested = Signal()  # back to the Card box (task 9.12)
+    full_screen_requested = Signal()  # enter or leave it (task 9.26)
+    sidebar_needed = Signal()  # renaming and the outline are in the sidebar: leave it now
     study_round_finished = Signal()  # the last covered blank was answered (8.22)
 
     def __init__(
@@ -827,6 +829,10 @@ class ReaderScreen(QWidget):
         self.mode_pill = motion.SlidingPill(
             self.view_modes, list(self.mode_buttons.values()), VIEW_MODE_RADIUS
         )
+        self.full_button = _round_button(full_screen.NAME, full_screen.ENTER_TEXT)
+        self.full_button.setObjectName("fullScreenButton")
+        full_screen.show_state(self.full_button, False)
+        self.full_button.clicked.connect(self.full_screen_requested)
         self.more_button = _round_button("more", MORE_TIP)
         self.more_button.setObjectName("headerMore")
         self.more_button.clicked.connect(self.open_header_menu)
@@ -835,6 +841,7 @@ class ReaderScreen(QWidget):
         self.reset_study_action = self._menu_action("eye_off", self.reset_study)
         self.reveal_all_action = self._menu_action("eye", self.reveal_all_blanks)
         self.hoist_action = self._menu_action("hoist", self._hoist_from_menu)
+        self.full_action = self._menu_action(full_screen.NAME, self.full_screen_requested.emit)
         self.collapse_all_action = self._menu_action("collapse_all", self.collapse_all)
         self.expand_all_action = self._menu_action("expand_all", self.expand_all)
         self.drill_note_action = self._menu_action("cards", self.drill_note)
@@ -865,6 +872,7 @@ class ReaderScreen(QWidget):
             study=self.study_button,
             focus=self.hoist_button,
             views=self.view_modes,
+            full=self.full_button,
             more=self.more_button,
             edit=self.edit_button,
             close=self.close_guide_button,
@@ -884,6 +892,7 @@ class ReaderScreen(QWidget):
             self.next_button,
             self.hoist_button,
             *self.mode_buttons.values(),
+            self.full_button,
             self.more_button,
             self.edit_button,
             self.close_guide_button,
@@ -894,6 +903,7 @@ class ReaderScreen(QWidget):
         self.sidebar.open_changed.connect(self._on_sidebar_by_hand)
         self._sidebar_by_hand = False  # the student opened or closed it: leave it (task 9.3)
         self._sidebar_made_room = False  # closed by the app, to open again
+        self._full_screen = False  # only the header and the note show (task 9.26)
         self.sidebar.note_requested.connect(self._on_sidebar_note)
         self.sidebar.note_moved.connect(self.move_note)
         self.sidebar.rename_requested.connect(self.rename_from_sidebar)
@@ -1413,7 +1423,7 @@ class ReaderScreen(QWidget):
         when there is room (task 9.3). Not once the student has opened or closed it, until
         a notebook is next opened; and never remembered as their choice."""
         layout = self.layout()
-        if self._sidebar_by_hand or layout is None or not self.isVisible():
+        if self._full_screen or self._sidebar_by_hand or layout is None or not self.isVisible():
             return
         page = self.note_panel.layout()
         if page is not None:
@@ -1559,6 +1569,7 @@ class ReaderScreen(QWidget):
         ):
             widget.setEnabled(shown)
         self.more_button.setEnabled(has_note)
+        self.full_button.setEnabled(has_note or self._full_screen)
         self.edit_button.setEnabled(shown and self._viewing is None)  # a version is read-only
         self._show_study()
         self._show_count()
@@ -2594,6 +2605,7 @@ class ReaderScreen(QWidget):
                 return False
         if self._editor is None and not self.enter_edit_mode():
             return False
+        self.sidebar_needed.emit()
         return self.sidebar.focus_rename()
 
     def keyPressEvent(self, event: QKeyEvent) -> None:
@@ -3272,6 +3284,8 @@ class ReaderScreen(QWidget):
         """⋮: what the header has no room for now, then what is always there."""
         crowded = self.header.crowded_out
         study = crowded(self.reset_study_button)
+        full_text = full_screen.LEAVE_TEXT if self._full_screen else full_screen.ENTER_TEXT
+        set_icon(self.full_action, full_screen.icon_name(self._full_screen), "text")
         in_note, in_notebook = self._card_counts()
         groups = (
             [
@@ -3280,7 +3294,14 @@ class ReaderScreen(QWidget):
             ]
             if study
             else [],
-            [(self.hoist_action, HOIST_TEXT, "hoist")] if crowded(self.hoist_button) else [],
+            [
+                (action, text, key)
+                for button, action, text, key in (
+                    (self.hoist_button, self.hoist_action, HOIST_TEXT, "hoist"),
+                    (self.full_button, self.full_action, full_text, full_screen.NAME),
+                )
+                if crowded(button)
+            ],
             [
                 (self.collapse_all_action, "Collapse all", "collapse_all"),
                 (self.expand_all_action, "Expand all", "expand_all"),
@@ -3382,6 +3403,7 @@ class ReaderScreen(QWidget):
         if self._outline_has_focus():
             self.set_outline_open(False)
             return
+        self.sidebar_needed.emit()
         self.sidebar.set_open(True, notify=True)
         self.set_outline_open(True)
         self.outline.focus_list()
@@ -3488,6 +3510,37 @@ class ReaderScreen(QWidget):
             view.focus_row(row)
         else:
             view.setFocus(Qt.FocusReason.OtherFocusReason)
+
+    # Full screen (task 9.26, ``ui.full_screen``)
+
+    def can_fill_screen(self) -> bool:
+        return self._note is not None
+
+    def set_full_screen(self, on: bool) -> None:
+        """Only the header and the note, or its PDF. The sidebar is hidden as it is: being
+        open or closed, and the student's own choice of that, stay the same."""
+        self._full_screen = on
+        self.sidebar.setVisible(not on)
+        full_screen.show_state(self.full_button, on)
+        if not on:
+            self._fit_sidebar()
+
+    def stays_shown(self, widget: QWidget) -> bool:
+        return self.header.isAncestorOf(widget) or self.splitter.isAncestorOf(widget)
+
+    def take_focus(self) -> None:
+        self.focus_note()
+
+    def close_one(self) -> bool:
+        """Escape pressed outside the note (a button, the search box) still leaves crop
+        mode, clears the selection or steps out of focus mode first."""
+        if self.pdf_pane.crop_mode:
+            self.pdf_pane.set_crop_mode(False)
+        elif self.is_editing() and self.note_view.selected_ids:  # reading shows none
+            self.note_view.clear_selection()
+        else:
+            return self.step_out()
+        return True
 
     # Study mode (task 6.17)
 
