@@ -862,7 +862,8 @@ class NoteView(QScrollArea):
             yield
             return
         self._arranging = True
-        updates = content.updatesEnabled()
+        # Not updatesEnabled(): also False while the reader itself is being shown, for a moment.
+        updates = not content.testAttribute(Qt.WidgetAttribute.WA_ForceUpdatesDisabled)
         content.setUpdatesEnabled(False)
         for layout in [page, *(card.rows for card in self._cards.values())]:
             layout.setEnabled(False)

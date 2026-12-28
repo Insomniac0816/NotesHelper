@@ -109,3 +109,21 @@ def test_opening_another_note_leaves_the_old_rows_alone(
     qtbot.wait(50)
     assert {node_id: laid_out[node_id] for node_id in first_ids} == before
     assert {node_id: laid_out[node_id] for node_id in second_ids} == dict.fromkeys(second_ids, 1)
+
+
+def test_the_first_note_opened_is_painted(
+    window: MainWindow, repo: Repository, qtbot: QtBot
+) -> None:
+    """After a start of the app the reader is shown for the first time, and Qt holds back its
+    painting while it is: the note stayed blank until another one was opened."""
+    book = repo.create_notebook("Calculus")
+    note_id, _ = _note(repo, book.id, "Limits", 60)
+    window.open_notebook(book.id, note_id)
+    view = _reader(window).note_view
+    qtbot.waitUntil(lambda: any(row.isVisible() for row in view.findChildren(NodeRow)))
+    qtbot.wait(100)
+    shown = view.viewport().grab().toImage()
+    across, down = range(0, shown.width(), 6), range(0, shown.height(), 6)
+    colours = Counter(shown.pixel(x, y) for x in across for y in down)
+    ground = colours.most_common(1)[0][1]
+    assert colours.total() - ground > 200  # words, not only the page
