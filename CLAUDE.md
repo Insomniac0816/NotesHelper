@@ -101,6 +101,8 @@ Node: `id, note_id, parent_id, position, type, content, style, source_page, imag
 - There is no Cancel: undo (also past a save) and version history are the ways back.
 - A draft is written as the student works, for a crash only. A save that fails keeps the note
   in edit mode, with a draft, and says so.
+- A flashcard or a highlight made while reading is stored at once, with no version of its own
+  (`ReaderScreen._store_reading`). Undo while reading takes back only highlights made there.
 - The first version is named ("Imported note", "Before first edit"), so pruning never takes it.
 
 ## Errors

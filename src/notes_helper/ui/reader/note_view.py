@@ -109,6 +109,9 @@ block's end shows the answer under the pointer, and a click on it reveals the bl
 After a check the next covered blank shown takes the keyboard; past the last one the
 focus stays on the row. Tab and Shift+Tab go from blank to blank; blanks in collapsed
 sections are skipped.
+
+Reading, a drag selects text (task 9.28, ``text_select``), and the reader
+stores a highlight with ``update_nodes``, which draws only the rows it changed.
 """
 
 from __future__ import annotations
@@ -126,8 +129,10 @@ from PySide6.QtCore import QPoint, QPointF, QRect, QRectF, Qt, QTimer, Signal, S
 from PySide6.QtGui import (
     QColor,
     QContextMenuEvent,
+    QCursor,
     QFocusEvent,
     QKeyEvent,
+    QMouseEvent,
     QPainter,
     QPaintEvent,
     QPen,
@@ -151,7 +156,7 @@ from notes_helper.core import marks
 from notes_helper.core.callout import CALLOUT_TYPES, Callout, callout_of
 from notes_helper.core.drawing import DrawingKind
 from notes_helper.core.hoist import branch_forest, fallback, find, path_to
-from notes_helper.core.model import NodeType, TreeNode
+from notes_helper.core.model import Node, NodeType, TreeNode
 from notes_helper.core.outline import (
     collapsible_ids,
     hidden_counts,
@@ -219,6 +224,7 @@ from notes_helper.ui.reader.node_row import (
 )
 from notes_helper.ui.reader.note_nav import NoteNav
 from notes_helper.ui.reader.table_row import TableRow
+from notes_helper.ui.reader.text_select import TextSelect
 from notes_helper.ui.screen_reader import listening
 from notes_helper.ui.shortcuts import tip_keys
 from notes_helper.ui.text_formats import math_font_file
@@ -638,6 +644,9 @@ class NoteView(QScrollArea):
         self.editor_host: NoteHost | None = None
         self.can_link_pages: Callable[[], bool] = lambda: False  # task 8.16
         self.can_make_cards: Callable[[], bool] = lambda: False  # task 8.8
+        # Task 9.28: Tab to the icon of the selected text, and Escape out of Keep highlighting.
+        self.tab_to_selection: Callable[[], bool] = lambda: False
+        self.stop_marking: Callable[[], bool] = lambda: False
         # What the row menu's Callout entry shows for some rows: the reader's answer (8.13).
         self.callout_state: Callable[[Collection[int]], CalloutState] = lambda ids: CalloutState(
             None, False, False
@@ -657,6 +666,7 @@ class NoteView(QScrollArea):
         self._grab_depth = 0  # the grabbed node's depth
         self._gap: tuple[int | None, int | None] | None = None  # (row above, row below)
         self._spacer: QWidget | None = None  # opens the gap at the drop place
+        self.text_select = TextSelect(self)  # text selected while reading (task 9.28)
         self._indicator = DropIndicator(self.viewport())
         self._parent_mark = ParentMark(self.viewport())
         self._ghost = DragGhost(self.viewport())
@@ -697,6 +707,7 @@ class NoteView(QScrollArea):
         without drawing the page before again in them."""
         if image_path is not None:
             self._image_path = image_path
+        self.text_select.cancel()
         self._forest = forest
         self._blank_keys = None
         hoist_changed = self._follow_hoist()
@@ -989,6 +1000,7 @@ class NoteView(QScrollArea):
         self._paint_row_study(row)
         self._paint_callout(row)
         self._paint_row_matches(row)
+        self.text_select.paint_row(row)
         row.set_changed(node_id in self._marked)
         self._paint_row_selection(row)
 
@@ -1382,6 +1394,7 @@ class NoteView(QScrollArea):
     @contextmanager
     def _new_look(self) -> Iterator[None]:
         """Change what every row's height depends on: the row at the top stays there."""
+        self.text_select.cancel()
         anchor = self._anchor() if self._built and self.isVisible() else None
         yield
         self._forget_heights()
@@ -1960,6 +1973,7 @@ class NoteView(QScrollArea):
         ):
             self.rebuild(forest)
             return
+        self.text_select.cancel()
         slots = self._plan(branch_forest(forest, hoist))
         rows_slide = self._start_rows_slide(slots)
         before = self._before_redraw()
@@ -2870,6 +2884,7 @@ class NoteView(QScrollArea):
         ids = prune_collapsed(ids, self._forest) - {self._hoist}  # the hoisted node stays open
         if ids == self._collapsed:
             return
+        self.text_select.cancel()
         anchor = self._anchor()
         changed = ids ^ self._collapsed
         fold = self._start_fold(changed) if animate else None
@@ -3036,6 +3051,7 @@ class NoteView(QScrollArea):
     def set_study(self, session: StudySession | None) -> None:
         """Study mode on with ``session`` (what happened to each blank), or off (None)."""
         self._release_blank()
+        self.text_select.cancel()
         self._study = session
         if self._built:
             self._paint_study()
@@ -3212,7 +3228,10 @@ class NoteView(QScrollArea):
 
     def focusNextPrevChild(self, next: bool) -> bool:
         """Study mode: Tab from a row goes to the next covered blank (Shift+Tab, the one
-        before), if there is one; otherwise as usual."""
+        before), if there is one. With text selected, Tab goes to the icon at its end (task
+        9.28). Otherwise as usual."""
+        if next and self.text_select.active and self.tab_to_selection():
+            return True
         if self._study is not None:
             focus = QApplication.focusWidget()
             if isinstance(focus, NodeRow) and self.holds(focus):
@@ -3446,7 +3465,8 @@ class NoteView(QScrollArea):
         """In edit mode, Up or Down on the page (after Escape left the rows) goes back to
         the row left, or the first one in view."""
         mods = event.modifiers() & ~Qt.KeyboardModifier.KeypadModifier
-        if not mods and event.key() == Qt.Key.Key_Escape and self.step_out():
+        escape = not mods and event.key() == Qt.Key.Key_Escape
+        if escape and (self.text_select.cancel() or self.stop_marking() or self.step_out()):
             event.accept()  # reading, or the page itself in edit mode: out one level
             return
         if self._editing and not mods and event.key() in (Qt.Key.Key_Up, Qt.Key.Key_Down):
@@ -3505,6 +3525,99 @@ class NoteView(QScrollArea):
             row = self.row_at_top()
         if row is not None:
             self.focus_row(row)
+
+    # Text selected while reading (task 9.28)
+
+    def press_text(self, pos: QPointF) -> None:
+        self.text_select.press(pos)
+
+    def move_text(self, pos: QPointF, buttons: Qt.MouseButton) -> bool:
+        return self.text_select.move(pos, buttons)
+
+    def release_text(self) -> bool:
+        return self.text_select.release()
+
+    def text_cursor(self, on_text: bool) -> QCursor | None:
+        return self.text_select.cursor(on_text)
+
+    def text_selected(self) -> bool:
+        return self.text_select.active
+
+    def mousePressEvent(self, event: QMouseEvent) -> None:
+        """Beside the rows: a drag from here selects text too."""
+        if event.button() == Qt.MouseButton.LeftButton and self.text_select.possible():
+            self.text_select.press(event.globalPosition())
+            event.accept()
+            return
+        super().mousePressEvent(event)
+
+    def mouseMoveEvent(self, event: QMouseEvent) -> None:
+        if not self.text_select.move(event.globalPosition(), event.buttons()):
+            super().mouseMoveEvent(event)
+
+    def mouseReleaseEvent(self, event: QMouseEvent) -> None:
+        if event.button() != Qt.MouseButton.LeftButton or not self.text_select.release():
+            super().mouseReleaseEvent(event)
+
+    @property
+    def shown_places(self) -> Mapping[int, int]:
+        """Each row shown, by node id: its place down the page."""
+        return self._shown_at
+
+    def shown_between(self, first: int, last: int) -> list[int]:
+        """The rows shown from ``first`` to ``last``, both included."""
+        return self._shown[self._shown_at[first] : self._shown_at[last] + 1]
+
+    def shown_node(self, node_id: int) -> Node | None:
+        """The node of a row of the page, made or not."""
+        slot = self._slots.get(node_id)
+        return slot.item.node if slot is not None else None
+
+    def made_row(self, node_id: int) -> NodeRow | None:
+        """The row if it is a widget by now. ``row`` makes it."""
+        return self._by_id.get(node_id)
+
+    def row_nearest(self, y: int) -> NodeRow | None:
+        """The row shown at ``y`` in the view, else the nearest one above or below it."""
+        self._fill_view()  # so that the rows in view are made
+        rows = self._made_shown()
+        if not rows:
+            return None
+        y += self.verticalScrollBar().value()
+        at = bisect.bisect_right(rows, y, key=lambda row: self.row_y(row) + row.height())
+        if at == len(rows):
+            return rows[-1]
+        if at and y - (self.row_y(rows[at - 1]) + rows[at - 1].height()) < self.row_y(rows[at]) - y:
+            return rows[at - 1]
+        return rows[at]
+
+    def focus_last_row(self) -> None:
+        """The keyboard back to the row that had it, or to the page. Nothing scrolls."""
+        at = self._last_focused
+        row = self._by_id.get(at) if at is not None and at not in self._hidden else None
+        (row if row is not None else self).setFocus(Qt.FocusReason.OtherFocusReason)
+
+    def repaint_frame(self) -> None:
+        """The focus frame comes or goes with a text selection."""
+        for row in self._by_id.values():
+            if row.band is not None or row.hasFocus():
+                row.update()
+
+    def update_nodes(self, nodes: Iterable[Node]) -> None:
+        """Reading: show the new formatting of ``nodes``, whose text and places in the tree are
+        as they were. Only their rows are drawn again, and nothing in view moves."""
+        changed = {node.id: node for node in nodes}
+        self._blank_keys = None
+        with self._still():
+            for root in self._forest if changed.keys() - self._slots.keys() else ():
+                for item in root.walk():  # outside the hoisted branch
+                    item.node = changed.get(item.node.id, item.node)
+            for node_id, node in changed.items():
+                row, slot = self._by_id.get(node_id), self._slots.get(node_id)
+                if row is not None:
+                    row.set_node(node)
+                elif slot is not None:
+                    slot.item.node = node
 
     # Dragging (tasks 4.5 and 6.7)
 
@@ -3835,11 +3948,15 @@ class NoteView(QScrollArea):
     def _drag_scroll(self) -> None:
         if self._drag_source is None:
             return
-        y = self.viewport().mapFromGlobal(self._drag_pos).y()
+        self.scroll_for_drag(self._drag_pos)  # the drop target follows in _on_scrolled
+
+    def scroll_for_drag(self, pos: QPoint) -> None:
+        """One step of scrolling if ``pos`` (global) is near the top or bottom edge."""
+        y = self.viewport().mapFromGlobal(pos).y()
         step = drag_scroll_step(y, self.viewport().height())
         if step:
             bar = self.verticalScrollBar()
-            bar.setValue(bar.value() + step)  # the drop target follows in _on_scrolled
+            bar.setValue(bar.value() + step)
 
     # Scrolling
 
@@ -3970,6 +4087,8 @@ class NoteView(QScrollArea):
         self._watch_screen_reader()
         if self._drag_source is not None and not self._filling:
             self._update_drop()
+        if not self._filling:
+            self.text_select.page_moved()
 
     @Slot()
     def _save_scroll(self) -> None:
@@ -3993,6 +4112,7 @@ class NoteView(QScrollArea):
         if anchor is not None and self.isVisible():
             self.scroll_to(*anchor)
         self._fill_view()
+        self.text_select.page_moved()
 
 
 def _remove_spacer(spacer: QWidget) -> None:

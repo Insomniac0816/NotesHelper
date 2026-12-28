@@ -30,6 +30,11 @@ rows under a selected node share its tint as one band (``set_band``), from the s
 row's left edge down to its last row shown, so the student sees the subtree a move will
 carry. The same setting frames a whole block when reading: the focus ring of a clicked
 heading runs around its subtopics too.
+
+Reading, text can be selected with a drag (task 9.28): the row hands the mouse to the view
+(``RowHost.press_text``), says which character is where (``index_at``, ``caret_rect``), and
+paints the part of its text that is selected (``set_text_part``) in the accent colour. The
+focus frame waits while there is a selection.
 """
 
 from __future__ import annotations
@@ -59,6 +64,7 @@ from PySide6.QtGui import (
     QResizeEvent,
     QTextCharFormat,
     QTextLayout,
+    QTextLine,
     QTextOption,
 )
 from PySide6.QtSvg import QSvgRenderer
@@ -76,7 +82,13 @@ from notes_helper.ui.callouts import CALLOUT_ICONS, ICON_SIZE, paint_box
 from notes_helper.ui.icons import icon
 from notes_helper.ui.note_font import NoteFonts, language_ranges
 from notes_helper.ui.shortcuts import tip_keys
-from notes_helper.ui.text_formats import code_family, format_ranges, study_ranges, to_qt
+from notes_helper.ui.text_formats import (
+    code_family,
+    format_ranges,
+    from_qt,
+    study_ranges,
+    to_qt,
+)
 from notes_helper.ui.theme import ThemeTokens, current_tokens
 
 GUTTER: Final = 18  # room left of the text for the chevron
@@ -259,6 +271,26 @@ class RowHost(Protocol):
         """Edit mode: double-click or Enter on a graph (task 8.10) or a chart (task 9.21):
         open the graph sketcher or the chart pop-up on it."""
 
+    def press_text(self, pos: QPointF) -> None:
+        """The left button went down at ``pos`` (global), on nothing with a use of its own:
+        while reading, a drag from here selects text (task 9.28)."""
+
+    def move_text(self, pos: QPointF, buttons: Qt.MouseButton) -> bool:
+        """The pointer moved. True while a press on text is held: it is the selection's."""
+        ...
+
+    def release_text(self) -> bool:
+        """The left button was let go. True if a press on text was held."""
+        ...
+
+    def text_cursor(self, on_text: bool) -> QCursor | None:
+        """The pointer over a row where text can be selected: a text cursor on the text, the
+        pen everywhere while highlighting goes on. None: the usual one."""
+
+    def text_selected(self) -> bool:
+        """Text is selected, or being selected."""
+        ...
+
 
 PEEK_TIP = "Hold to see the answer"
 
@@ -333,6 +365,7 @@ class NodeRow(QWidget):
         self._focus_before: QWidget | None = None  # the focus as the pointer got to an eye
         self._highlights: list[tuple[int, int]] = []  # (start, length) in the text
         self._current_highlight: int | None = None  # index into _highlights
+        self._text_part: tuple[int, int] | None = None  # selected while reading (task 9.28)
         self._study: Display | None = None  # study mode's text (task 6.17)
         self.blank_widget: QWidget | None = None  # the blank editor, while it sits here
         self._font = QFont(self.font())
@@ -753,6 +786,33 @@ class NodeRow(QWidget):
         self._update_accessible()
         self.update()
 
+    # Text selected while reading (task 9.28)
+
+    @property
+    def text_part(self) -> tuple[int, int] | None:
+        """The part of the text that is selected: (start, end)."""
+        return self._text_part
+
+    def set_text_part(self, part: tuple[int, int] | None) -> None:
+        if part != self._text_part:
+            self._text_part = part
+            self.update()
+
+    def index_at(self, point: QPointF) -> int:
+        """The place in the text nearest to ``point`` (row coordinates)."""
+        layout, _ = self._text_layout(self._text_width(self.width()))
+        return _index_in(layout, point - self._text_origin(), self.text)
+
+    def caret_rect(self, index: int) -> QRectF:
+        """Just after the character before ``index``: no width, as tall as its line."""
+        layout, _ = self._text_layout(self._text_width(self.width()))
+        return _caret_in(layout, self.text, index).translated(self._text_origin())
+
+    def on_text(self, point: QPointF) -> bool:
+        """Whether ``point`` is on a line of text, not beside or past it."""
+        layout, _ = self._text_layout(self._text_width(self.width()))
+        return bool(self.text) and _on_line(layout, point - self._text_origin())
+
     def set_text_size(self, size: int) -> None:
         self._base_size = size
         scale, weight, _, _ = ROW_LOOK[self._kind]
@@ -1091,7 +1151,7 @@ class NodeRow(QWidget):
                 self._paint_outline(painter)
                 if self.changed:
                     self._paint_changed(painter)
-            elif self.band is not None or self.hasFocus():
+            elif (self.band is not None or self.hasFocus()) and not self._host.text_selected():
                 ring = QPen(QColor(tokens.accent), 1.5)
                 painter.setPen(ring)
                 painter.setBrush(Qt.BrushStyle.NoBrush)
@@ -1293,6 +1353,8 @@ class NodeRow(QWidget):
             span = QTextLayout.FormatRange()
             span.start, span.length, span.format = start, length, look
             ranges.append(span)
+        if self._text_part is not None and self._study is None:
+            ranges.append(selected_range(self.text, *self._text_part))
         return ranges
 
     def _paint_chevron(self, painter: QPainter) -> None:
@@ -1376,9 +1438,14 @@ class NodeRow(QWidget):
             self._host.open_page(self.node_id)
         elif self._editing:
             self._host.edit_row(self, event.position())
+        else:
+            self._host.press_text(event.globalPosition())
         event.accept()
 
     def mouseMoveEvent(self, event: QMouseEvent) -> None:
+        if self._host.move_text(event.globalPosition(), event.buttons()):
+            event.accept()
+            return
         press = self._press_at
         if press is not None:
             far = (event.position() - press).manhattanLength()
@@ -1405,7 +1472,8 @@ class NodeRow(QWidget):
             shape = Qt.CursorShape.PointingHandCursor if hand else Qt.CursorShape.ArrowCursor
             if not hand and self.blank_at(event.position()) is not None:
                 shape = Qt.CursorShape.IBeamCursor  # study mode: type in the blank
-            self.setCursor(shape)
+            text = None if hand else self._host.text_cursor(self.on_text(event.position()))
+            self.setCursor(text if text is not None else QCursor(shape))
             self.setToolTip("")
         super().mouseMoveEvent(event)
 
@@ -1419,6 +1487,9 @@ class NodeRow(QWidget):
         if self._peeking is not None and event.button() == Qt.MouseButton.LeftButton:
             self._peeking = None
             QToolTip.hideText()
+            event.accept()
+            return
+        if event.button() == Qt.MouseButton.LeftButton and self._host.release_text():
             event.accept()
             return
         if self._press_at is None or event.button() != Qt.MouseButton.LeftButton:
@@ -1514,6 +1585,44 @@ def _cursor_x(line: object, position: int) -> float:
     return float(result[0] if isinstance(result, tuple) else result)
 
 
+def _index_in(layout: QTextLayout, point: QPointF, text: str) -> int:
+    """The place in ``text``, laid out in ``layout`` (perhaps with a badge after it), nearest
+    to ``point``: in the first or last line if it is above or below them all."""
+    count = layout.lineCount()
+    if not count:
+        return 0
+    at = next((i for i in range(count - 1) if point.y() < layout.lineAt(i + 1).y()), count - 1)
+    line = layout.lineAt(at)
+    found = line.xToCursor(point.x(), QTextLine.CursorPosition.CursorBetweenCharacters)
+    return min(from_qt(text, int(found)), len(text))
+
+
+def _caret_in(layout: QTextLayout, text: str, index: int) -> QRectF:
+    at = to_qt(text, index)
+    line = layout.lineForTextPosition(max(at - 1, 0))  # not the start of the next line
+    if not line.isValid():
+        return QRectF()
+    return QRectF(min(_cursor_x(line, at), line.width()), line.y(), 0.0, line.height())
+
+
+def _on_line(layout: QTextLayout, point: QPointF) -> bool:
+    lines = (layout.lineAt(i) for i in range(layout.lineCount()))
+    return any(line.naturalTextRect().contains(point) for line in lines)
+
+
+def selected_range(text: str, start: int, end: int) -> QTextLayout.FormatRange:
+    """``[start, end)`` of ``text`` in the look of selected text."""
+    tokens = current_tokens()
+    span = QTextLayout.FormatRange()
+    span.start = to_qt(text, start)
+    span.length = to_qt(text, end) - span.start
+    look = QTextCharFormat()
+    look.setBackground(QColor(tokens.accent))
+    look.setForeground(QColor(tokens.on_accent))
+    span.format = look
+    return span
+
+
 class ImageRow(NodeRow):
     """A picture fitted to the width (never past its own size or ``IMAGE_MAX_HEIGHT``),
     with its caption below. The file is read only when the row is first painted, so
@@ -1554,6 +1663,12 @@ class ImageRow(NodeRow):
             leading=leading,
             parent=parent,
         )
+
+    def index_at(self, point: QPointF) -> int:
+        return 0  # a picture and its caption are passed over by a selection
+
+    def on_text(self, point: QPointF) -> bool:
+        return False
 
     @property
     def image_found(self) -> bool:
@@ -1762,6 +1877,17 @@ class EquationRow(NodeRow):
         """A search match: the whole equation (its parts are not text on screen)."""
         return self.equation_rect() if self.readable else super().span_rect(start, length)
 
+    def index_at(self, point: QPointF) -> int:
+        """An equation is selected whole: its start or its end, whichever is nearer."""
+        return 0 if point.x() < self.equation_rect().center().x() else len(self.text)
+
+    def caret_rect(self, index: int) -> QRectF:
+        rect = self.equation_rect()
+        return QRectF(rect.right() + EQUATION_PAD, rect.top(), 0.0, rect.height())
+
+    def on_text(self, point: QPointF) -> bool:
+        return self.equation_rect().contains(point)
+
     def _cover_rect(self) -> QRectF:
         return self.equation_rect().adjusted(-EQUATION_PAD, -EQUATION_PAD / 2, 0, EQUATION_PAD / 2)
 
@@ -1821,7 +1947,9 @@ class EquationRow(NodeRow):
             return
         rect = self.equation_rect()
         back = None
-        if self._highlights:
+        if self._text_part is not None:  # as a selected row: its colours stay readable on it
+            back = tokens.accent_soft
+        elif self._highlights:
             current = self._current_highlight is not None
             back = tokens.match_current_bg if current else tokens.match_bg
         elif colour is not None:
@@ -1831,6 +1959,7 @@ class EquationRow(NodeRow):
             painter.setPen(Qt.PenStyle.NoPen)
             painter.setBrush(QColor(back or tokens.surface_raised))
             painter.drawRoundedRect(rect, 6, 6)
+            self._paint_selected_ring(painter, rect)
             self._paint_warning(painter)
             self._paint_text(painter, rect.top() + CODE_PAD)
             return
@@ -1838,8 +1967,16 @@ class EquationRow(NodeRow):
             painter.setPen(Qt.PenStyle.NoPen)
             painter.setBrush(QColor(back))
             pad = EQUATION_PAD
-            painter.drawRoundedRect(rect.adjusted(-pad, -pad / 2, pad, pad / 2), 6, 6)
+            box = rect.adjusted(-pad, -pad / 2, pad, pad / 2)
+            painter.drawRoundedRect(box, 6, 6)
+            self._paint_selected_ring(painter, box)
         renderer.render(painter, rect)
+
+    def _paint_selected_ring(self, painter: QPainter, box: QRectF) -> None:
+        if self._text_part is not None:
+            painter.setPen(QPen(QColor(current_tokens().accent), 1.5))
+            painter.setBrush(Qt.BrushStyle.NoBrush)
+            painter.drawRoundedRect(box, 6, 6)
 
     def _paint_text(self, painter: QPainter, top: float) -> None:
         """The source as code: drawn inside the code box, with no search tint of its own

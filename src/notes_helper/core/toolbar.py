@@ -52,6 +52,7 @@ from notes_helper.core.history import (
 from notes_helper.core.marks import Format
 from notes_helper.core.model import Node, NodeType, Style
 from notes_helper.core.table import Table, Widths, node_text
+from notes_helper.core.text_selection import TextSpan
 from notes_helper.core.tree import Tree, move_many
 
 # Toolbar choices: (stored value, label). None is the default for the node's type.
@@ -316,25 +317,54 @@ def _highlight_rows(tree: Tree, ids: Collection[int]) -> list[int]:
     ]
 
 
+def _whole_rows(tree: Tree, ids: Collection[int]) -> list[TextSpan]:
+    return [TextSpan(i, 0, len(tree[i].content)) for i in _highlight_rows(tree, ids)]
+
+
 def set_highlight(tree: Tree, ids: Collection[int], colour: Format | None) -> list[Command]:
     """The whole text of each selected row highlighted in ``colour`` (None: no highlight).
     Rows it would not change, pictures and empty rows are left alone."""
-    commands: list[Command] = []
-    for i in _highlight_rows(tree, ids):
-        node = tree[i]
-        size = len(node.content)
-        new = marks.set_highlight(node.marks, size, 0, size, colour)
-        if new != marks.normalise(node.marks, size):
-            commands.append(SetMarks(i, new, label=HIGHLIGHT_LABEL))
-    return commands
+    return set_text_highlight(tree, _whole_rows(tree, ids), colour)
 
 
 def toggle_highlight(tree: Tree, ids: Collection[int], colour: Format) -> list[Command]:
     """Ctrl/Cmd+Shift+H on selected rows: no highlight if every one is highlighted
     throughout already, else all of them in ``colour``."""
-    chosen = _highlight_rows(tree, ids)
-    on = not all(marks.highlighted(tree[i].marks, 0, len(tree[i].content)) for i in chosen)
-    return set_highlight(tree, chosen, colour if on else None)
+    return toggle_text_highlight(tree, _whole_rows(tree, ids), colour)
+
+
+def can_highlight(tree: Tree, spans: Iterable[TextSpan]) -> bool:
+    """Whether some of ``spans`` can take a highlight: not a table's text or a caption."""
+    return bool(_highlight_rows(tree, {span.node_id for span in spans}))
+
+
+def set_text_highlight(
+    tree: Tree, spans: Iterable[TextSpan], colour: Format | None
+) -> list[Command]:
+    """Text selected while reading (task 9.28) highlighted in ``colour`` (None: no
+    highlight), an equation whole. Tables, and rows it would not change, are left alone."""
+    commands: list[Command] = []
+    for span in _highlight_spans(tree, spans):
+        node = tree[span.node_id]
+        size = len(node.content)
+        new = marks.set_highlight(node.marks, size, span.start, span.end, colour)
+        if new != marks.normalise(node.marks, size):
+            commands.append(SetMarks(node.id, new, label=HIGHLIGHT_LABEL))
+    return commands
+
+
+def toggle_text_highlight(tree: Tree, spans: Iterable[TextSpan], colour: Format) -> list[Command]:
+    """Ctrl/Cmd+Shift+H on selected text: no highlight if all of it has one already, else all
+    of it in ``colour``."""
+    chosen = _highlight_spans(tree, spans)
+    on = not all(marks.highlighted(tree[s.node_id].marks, s.start, s.end) for s in chosen)
+    return set_text_highlight(tree, chosen, colour if on else None)
+
+
+def _highlight_spans(tree: Tree, spans: Iterable[TextSpan]) -> list[TextSpan]:
+    """The spans a highlight acts on, in reading order."""
+    by_id = {span.node_id: span for span in spans}
+    return [by_id[i] for i in _highlight_rows(tree, by_id)]
 
 
 def rows_hidden_state(tree: Tree, ids: Collection[int]) -> bool | None:

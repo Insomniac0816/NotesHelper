@@ -56,8 +56,12 @@ from notes_helper.ui.reader.node_row import (
     RowHost,
     RowKind,
     TagMode,
+    _caret_in,
     _cursor_x,
+    _index_in,
+    _on_line,
     layout_text,
+    selected_range,
 )
 from notes_helper.ui.theme import current_tokens
 
@@ -361,6 +365,29 @@ class TableRow(NodeRow):
         box = self.cell_text_rect(row, column)
         return QRectF(box.x() + x1, box.y() + line.y(), x2 - x1, line.height())
 
+    # Text selected while reading (task 9.28): inside one cell, or the whole table
+
+    def index_at(self, point: QPointF) -> int:
+        row, column = self.cell_at(point)
+        layout = self._current_grid().cells[row][column].layout
+        at = point - self.cell_text_rect(row, column).topLeft()
+        return self._table.offset_of(row, column) + _index_in(
+            layout, at, self._table.cell(row, column)
+        )
+
+    def caret_rect(self, index: int) -> QRectF:
+        row, column, at = self._table.cell_at(index)
+        layout = self._current_grid().cells[row][column].layout
+        caret = _caret_in(layout, self._table.cell(row, column), at)
+        return caret.translated(self.cell_text_rect(row, column).topLeft())
+
+    def on_text(self, point: QPointF) -> bool:
+        if not self.view_rect().contains(point):
+            return False
+        row, column = self.cell_at(point)
+        layout = self._current_grid().cells[row][column].layout
+        return _on_line(layout, point - self.cell_text_rect(row, column).topLeft())
+
     def badge_rect(self) -> QRectF:
         return QRectF()
 
@@ -661,6 +688,8 @@ class TableRow(NodeRow):
                     left + grid.lefts[c] + CELL_PAD_X, origin.y() + grid.tops[r] + CELL_PAD_Y
                 )
                 ranges = self._cell_highlights(table.offset_of(r, c), len(text))
+                if self._text_part is not None:
+                    ranges += self._selected_in_cell(table.offset_of(r, c), text)
                 grid.cells[r][c].layout.draw(painter, place, ranges)
         painter.restore()
         self._paint_bar(painter)
@@ -679,6 +708,11 @@ class TableRow(NodeRow):
         painter.setBrush(colour)
         painter.drawRoundedRect(thumb, BAR_HEIGHT / 2, BAR_HEIGHT / 2)
         painter.restore()
+
+    def _selected_in_cell(self, offset: int, text: str) -> list[QTextLayout.FormatRange]:
+        start, end = self._text_part or (0, 0)
+        start, end = max(start - offset, 0), min(end - offset, len(text))
+        return [selected_range(text, start, end)] if start < end else []
 
     def _cell_highlights(self, offset: int, size: int) -> list[QTextLayout.FormatRange]:
         """The search matches inside one cell, as selections over its laid-out text."""

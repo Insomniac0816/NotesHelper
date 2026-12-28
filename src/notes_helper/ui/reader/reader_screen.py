@@ -224,6 +224,7 @@ from notes_helper.core.study import count_text as study_count_text
 from notes_helper.core.study import short_count_text as short_study_count_text
 from notes_helper.core.symbols import read_recent, with_recent
 from notes_helper.core.table import Table
+from notes_helper.core.text_selection import TextSpan
 from notes_helper.core.tree import Tree, TreeError
 from notes_helper.db.export import ExportResult, write_markdown
 from notes_helper.db.files import delete_note, duplicate_notebook
@@ -267,6 +268,7 @@ from notes_helper.ui.reader.header import (
     HeaderSearch,
     ReaderHeader,
 )
+from notes_helper.ui.reader.highlight_popup import ONLY_COPY_TEXT, ReadingMarker
 from notes_helper.ui.reader.history_panel import HistoryPanel
 from notes_helper.ui.reader.linked_scroll import LinkedScroll
 from notes_helper.ui.reader.node_row import COMPACT_LEADING, LEADING, NodeRow, TagMode
@@ -291,6 +293,7 @@ from notes_helper.ui.reader.selection_count import SelectionCount
 from notes_helper.ui.reader.sidebar import SIDEBAR_WIDTH, ChapterSidebar, SidebarNote
 from notes_helper.ui.reader.sidebar_outline import SidebarOutline
 from notes_helper.ui.reader.state import ReaderState
+from notes_helper.ui.reader.table_row import TableRow
 from notes_helper.ui.reader.view_sync import (
     first_node_on,
     nearest_page,
@@ -336,6 +339,8 @@ NOT_RESTORED_TEXT: Final = (
 )
 PICK_A_CARD_TEXT: Final = "Click the row with the question first, then make it a flashcard."
 CARD_NOT_SAVED_TEXT: Final = "The flashcard could not be saved ({error})."
+HIGHLIGHT_NOT_SAVED_TEXT: Final = "The highlight could not be saved ({error})."
+UNDO_NOT_SAVED_TEXT: Final = "The highlights could not be changed ({error})."
 DRILL_NOTE_TEXT: Final = "Drill this note"  # in the menu of the header (task 8.8)
 DRILL_NOTEBOOK_TEXT: Final = "Drill this notebook"
 BACK_TO_REVIEW_TEXT: Final = "Back to review"
@@ -739,6 +744,9 @@ class ReaderScreen(QWidget):
         # Undo history kept after Save, for the next time a note is edited (task 6.10)
         self._kept: KeptHistories[KeptEdit] = KeptHistories()
         self._undo_notice = ""  # the edit status, if it says an undo went back past a Save
+        # Highlights made while reading since the note was opened (task 9.28): how many of the
+        # newest undo steps are one, and how many of them were undone.
+        self._marks_made = self._marks_undone = 0
         self._new_note_id: int | None = None  # the open note, if it was never saved
         self._reopen = False  # leaving saved an edit the page still shows (task 8.29)
         self._new_ids: dict[int, int] = {}  # the last save's: new nodes' real ids
@@ -949,6 +957,11 @@ class ReaderScreen(QWidget):
         self.note_view.card_requested.connect(self._later(self.toggle_card))
         self.note_view.drill_requested.connect(self._later(self.drill_branch))
         self.selection_count = SelectionCount(self.note_view)
+        self.marker = ReadingMarker(
+            self.note_view, lambda: self._highlight_colour, self._can_highlight_text
+        )
+        self.marker.chosen.connect(self.highlight_reading)
+        self.marker.copy_asked.connect(self.copy_rows)
         self.note_view.study_changed.connect(self._show_study)
         self.note_view.tree_shown.connect(self._show_outline)
         self.note_view.verticalScrollBar().valueChanged.connect(self._in_view_timer.start)
@@ -1486,6 +1499,8 @@ class ReaderScreen(QWidget):
         if notebook is None:
             self._notebook_id = None
             return False
+        if self._notebook_id != notebook_id:
+            self.marker.stop_keeping()
         self._notebook_id = notebook_id
         self._notes = self._repo.list_notes(notebook_id)
         self._notebook_name = notebook.name
@@ -1508,6 +1523,7 @@ class ReaderScreen(QWidget):
     def close_notebook(self) -> None:
         """Let go of the open notebook, which is about to be deleted (the Getting started
         sandbox, task 5.3): leave edit mode and forget its notes, keeping nothing of them."""
+        self.marker.stop_keeping()
         self._end_edit_mode()
         self._close_pages()
         self._pdf_pages.close()
@@ -1534,6 +1550,7 @@ class ReaderScreen(QWidget):
         self._show_note_nav()  # the order or a title may have changed
 
     def _show_empty(self) -> None:
+        self.marker.stop_keeping()
         self._forest = []
         self._shown_id = None
         self.left_out_banner.hide()
@@ -1611,7 +1628,9 @@ class ReaderScreen(QWidget):
             self.left_out_banner.hide()  # it was about the note before
             self.card_notice.hide()
             self.save_banner.hide()
+            self._marks_made = self._marks_undone = 0
         self._viewing = None
+        self.note_view.text_select.allowed = True
         self._shown_id = note.id
         self._note = note
         self._sync_guide_links()
@@ -2221,6 +2240,8 @@ class ReaderScreen(QWidget):
         focused = self.note_view.focused_node()  # keeps the focus if the student sees it
         kept_row = focused if self.note_view.node_in_view(focused) else None
         self.note_view.set_study(None)  # study mode is for reading (task 6.17)
+        self.marker.stop_keeping()
+        self._marks_made = self._marks_undone = 0  # from here undo is the edit's
         new = self.is_new_note()
         tree = starting_tree(note.id) if new else Tree.from_forest(self._forest)
         kept = None
@@ -2509,7 +2530,13 @@ class ReaderScreen(QWidget):
     @Slot()
     def copy_rows(self) -> bool:
         """Ctrl/Cmd+C on selected rows: they and their subtrees go on the clipboard, as
-        rows for this app and as plain text for others."""
+        rows for this app and as plain text for others. While reading: the text selected
+        with the mouse (task 9.28), which stays selected."""
+        selected = self.note_view.text_select
+        if self._editor is None and selected.active and not popup_open(self):
+            QGuiApplication.clipboard().setText(selected.text())
+            self._keep_focus_on_note()
+            return True
         return self._copy_rows(cut=False)
 
     @Slot()
@@ -2614,8 +2641,16 @@ class ReaderScreen(QWidget):
 
     def keyPressEvent(self, event: QKeyEvent) -> None:
         """F2 renames the open note, unless the page has the focus in edit mode: there
-        F2 edits the text of the row in focus."""
+        F2 edits the text of the row in focus. Escape with the keyboard beside the note (a
+        button of the header, say) takes a text selection away, or ends Keep highlighting."""
         plain = not (event.modifiers() & ~Qt.KeyboardModifier.KeypadModifier)
+        if (
+            plain
+            and event.key() == Qt.Key.Key_Escape
+            and (self.note_view.text_select.cancel() or self.marker.stop_keeping())
+        ):
+            event.accept()
+            return
         if plain and event.key() == Qt.Key.Key_F2 and self._note is not None:
             focus = QApplication.focusWidget()
             view = self.note_view
@@ -2676,13 +2711,21 @@ class ReaderScreen(QWidget):
 
     @Slot()
     def undo(self) -> None:
-        if self._editor is not None and not popup_open(self):
+        if popup_open(self):
+            return
+        if self._editor is not None:
             self._editor.undo()
+        else:
+            self._undo_reading()
 
     @Slot()
     def redo(self) -> None:
-        if self._editor is not None and not popup_open(self):
+        if popup_open(self):
+            return
+        if self._editor is not None:
             self._editor.redo()
+        else:
+            self._undo_reading(redo=True)
 
     def _save_key(self) -> None:
         if self._editor is not None:
@@ -3078,8 +3121,115 @@ class ReaderScreen(QWidget):
 
     @Slot()
     def _highlight_key(self) -> None:
-        if self.isVisible() and not self.pdf_pane.has_focus_inside():
+        if not self.isVisible() or self.pdf_pane.has_focus_inside():
+            return
+        if self._editor is not None:
             self.toggle_highlight()
+        else:
+            self.highlight_reading(self._highlight_colour, toggle=True)
+
+    # Highlighting while reading (task 9.28)
+
+    def _reading_spans(self) -> list[TextSpan]:
+        """The text to highlight while reading: what is selected, else all of the row in use."""
+        view = self.note_view
+        if view.text_select.active:
+            return view.text_select.spans()
+        node_id = view.focused_node()
+        node = view.shown_node(node_id) if node_id is not None else None
+        return [TextSpan(node.id, 0, len(node.content))] if node is not None else []
+
+    def _can_highlight_text(self) -> bool:
+        tree = Tree.from_forest(self._forest)
+        return toolbar_choices.can_highlight(tree, self._reading_spans())
+
+    @Slot(object)
+    def highlight_reading(self, colour: Format | None, *, toggle: bool = False) -> bool:
+        """Highlight the selected text, or the row in use, while reading: in ``colour``, or
+        with None (or ``toggle``, if all of it is highlighted) not at all. One undo step,
+        stored at once with no version. False if that could not be done, or changed nothing.
+        The page does not move, and the focus stays on the note."""
+        if not self.note_view.text_select.possible() or self._note is None or popup_open(self):
+            return False
+        if colour is not None and not toggle:
+            self._highlight_colour = colour
+        spans = self._reading_spans()
+        tree = Tree.from_forest(self._forest)
+        if not toolbar_choices.can_highlight(tree, spans):
+            if spans:
+                self._say_only_copy()
+            return False
+        if toggle and colour is not None:
+            commands = toolbar_choices.toggle_text_highlight(tree, spans, colour)
+        else:
+            commands = toolbar_choices.set_text_highlight(tree, spans, colour)
+        after = tree
+        if commands:
+            label = toolbar_choices.HIGHLIGHT_LABEL
+            stored = self._store_reading(
+                tree, lambda session: session.push_all(label, commands), HIGHLIGHT_NOT_SAVED_TEXT
+            )
+            if stored is None and not self.marker.keeping:
+                self._keep_focus_on_note()
+                return False  # it is still selected, to try again
+            if stored is not None:
+                after = stored
+                self._marks_made, self._marks_undone = self._marks_made + 1, 0
+        self.note_view.text_select.clear()
+        self._show_marks(tree, after)
+        self._keep_focus_on_note()
+        return after is not tree
+
+    def _say_only_copy(self) -> None:
+        """A table's cells are plain text, so nothing there takes a highlight."""
+        view = self.note_view
+        end = view.text_select.end_rect()
+        row = view.last_focused_row()
+        if end is not None:
+            QToolTip.showText(view.viewport().mapToGlobal(end.bottomLeft()), ONLY_COPY_TEXT, view)
+        elif isinstance(row, TableRow):
+            QToolTip.showText(row.mapToGlobal(row.rect().center()), ONLY_COPY_TEXT, row)
+        if self.marker.keeping:
+            view.text_select.clear()
+
+    def _undo_reading(self, *, redo: bool = False) -> bool:
+        """Ctrl/Cmd+Z (or redo) while reading: only for highlights made while reading since the
+        note was opened, never for an edit or a flashcard. False if there is none."""
+        note = self._note
+        left = self._marks_undone if redo else self._marks_made
+        if note is None or not left or not self.note_view.text_select.possible():
+            return False
+        tree = Tree.from_forest(self._forest)
+        if self._kept.get(note.id, tree, note.title) is None:  # the note changed some other way
+            self._marks_made = self._marks_undone = 0
+            return False
+        after = self._store_reading(
+            tree,
+            lambda session: session.history.redo() if redo else session.history.undo(),
+            UNDO_NOT_SAVED_TEXT,
+        )
+        if after is not None:
+            step = 1 if redo else -1
+            self._marks_made += step
+            self._marks_undone -= step
+            self.note_view.text_select.clear()
+            self._show_marks(tree, after)
+        self._keep_focus_on_note()
+        return after is not None
+
+    def _show_marks(self, before: Tree, after: Tree) -> None:
+        """Only the highlights changed: draw the rows with other ones, and no more."""
+        changed = [node for node in after.walk() if node != before[node.id]]
+        if changed:
+            self.note_view.update_nodes(changed)  # and with it ``_forest``
+            self._show_study()  # a highlight hidden for study may have gone or come back
+
+    def _keep_focus_on_note(self) -> None:
+        """The keyboard is on the note, and the page stays where it is."""
+        focused = self.window().focusWidget()
+        view = self.note_view
+        if focused is None or not (focused is view or view.isAncestorOf(focused)):
+            view.focus_last_row()
 
     def callout_state(self, ids: Collection[int]) -> toolbar_choices.CalloutState:
         """What the Callout menu shows for the rows ``ids`` (task 8.13)."""
@@ -3150,24 +3300,45 @@ class ReaderScreen(QWidget):
         in the note's undo history for the next time it is edited."""
         note = self._note
         assert note is not None
+        label = toolbar_choices.CARD_LABEL if card else toolbar_choices.NO_CARD_LABEL
+        commands = toolbar_choices.set_card(tree, ids, card)
+        stored = self._store_reading(
+            tree, lambda session: session.push_all(label, commands), CARD_NOT_SAVED_TEXT
+        )
+        if stored is None:
+            return False
+        self._marks_made = self._marks_undone = 0  # undo while reading stops here (9.28)
+        self._forest = self._repo.load_tree(note.id)
+        self.note_view.refresh(self._forest)
+        return True
+
+    def _store_reading(
+        self, tree: Tree, change: Callable[[EditSession], object], failed: str
+    ) -> Tree | None:
+        """A change made while reading (a flashcard, a highlight): ``change`` one step on the
+        note's undo history, and store the note at once, with no version of its own. Returns
+        the note as it is now, for the caller to draw. None if it could not be stored, which the
+        strip above the note says (``failed``): nothing has changed then."""
+        note = self._note
+        assert note is not None
         kept = self._kept.get(note.id, tree, note.title)
         session = EditSession(
             tree, title=note.title, note_id=note.id, kept=kept.history if kept else None
         )
-        label = toolbar_choices.CARD_LABEL if card else toolbar_choices.NO_CARD_LABEL
-        session.push_all(label, toolbar_choices.set_card(tree, ids, card))
+        change(session)
         try:
             self._repo.save_tree(note.id, session.save(), version=False)
         except SAVE_ERRORS as error:
-            self.card_notice.show_text(CARD_NOT_SAVED_TEXT.format(error=error))
-            return False
+            self.card_notice.show_text(failed.format(error=error))
+            return None
+        self.card_notice.hide()  # a failure before this one
         history = session.kept
         assert history is not None
         pictures = kept.pictures if kept is not None else {}
         self._kept.put(note.id, history.tree, history.title, KeptEdit(history, pictures))
-        self._forest = self._repo.load_tree(note.id)
-        self.note_view.refresh(self._forest)
-        return True
+        if kept is None:  # the steps before are gone
+            self._marks_made = self._marks_undone = 0
+        return history.tree
 
     def drill_branch(self, node_id: int) -> None:
         self._ask_drill(self.note_id, node_id)
@@ -3569,6 +3740,8 @@ class ReaderScreen(QWidget):
         if popup_open(self) or (on and not self._can_study()):
             self._show_study()
             return False
+        if on:
+            self.marker.stop_keeping()
         if on != self.studying:
             self.note_view.set_study(self._new_study_session() if on else None)
             self.refresh_search()
@@ -3693,6 +3866,8 @@ class ReaderScreen(QWidget):
             self.save_view_state()  # the note's own place, before the version replaces it
         self._viewing = version_id
         self.note_view.set_study(None)
+        self.marker.stop_keeping()
+        self.note_view.text_select.allowed = False
         self._forest = self._repo.version_tree(version_id).to_forest()
         self.note_view.preset_hoist(None)  # a version shows whole
         self.hoist_bar.set_path("", [])

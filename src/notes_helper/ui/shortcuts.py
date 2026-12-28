@@ -603,7 +603,8 @@ SHORTCUTS: Final[tuple[Shortcut, ...]] = (
         "highlight",
         Group.EDITING,
         "Highlight",
-        "Highlight the selected text in the last colour used; again to take it off.",
+        "Highlight the selected text in the last colour used; again to take it off. While "
+        "reading, with nothing selected: the row in use.",
         ("Ctrl+Shift+H",),
     ),
     Shortcut(

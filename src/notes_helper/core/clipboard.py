@@ -32,6 +32,7 @@ from notes_helper.core.editing import pasted_lines
 from notes_helper.core.marks import Marks
 from notes_helper.core.model import Node, NodeType, Style
 from notes_helper.core.table import Table
+from notes_helper.core.text_selection import TextSpan, text_of
 from notes_helper.core.toolbar import outermost
 from notes_helper.core.tree import Tree
 
@@ -112,14 +113,31 @@ def plain_text(copied: Copied) -> str:
         depth[node.id] = level
         text = node.content
         if node.type is NodeType.TABLE:
-            for row in Table.from_json(text).rows:
-                lines.append(INDENT * level + "\t".join(_spreadsheet_cell(c) for c in row))
+            lines += [INDENT * level + row for row in table_lines(Table.from_json(text))]
             continue
         if node.type is NodeType.IMAGE:
             text = text.strip() or _picture_text(node)
         for part in text.splitlines() or [""]:
             lines.append(INDENT * level + part)
     return "\n".join(lines) + "\n"
+
+
+def selected_text(parts: Iterable[tuple[Node, TextSpan]]) -> str:
+    """The text selected while reading (task 9.28): a line for each row, as it is written; a
+    whole table as in ``plain_text``."""
+    lines: list[str] = []
+    for node, span in parts:
+        text = text_of(node)
+        if node.type is NodeType.TABLE and (span.start, span.end) == (0, len(text)):
+            lines += table_lines(Table.from_json(node.content))
+        else:
+            lines.append(text[span.start : span.end])
+    return "\n".join(lines)
+
+
+def table_lines(table: Table) -> list[str]:
+    """A table as spreadsheets take it: a line for each row, a tab between cells."""
+    return ["\t".join(_spreadsheet_cell(c) for c in row) for row in table.rows]
 
 
 def _spreadsheet_cell(text: str) -> str:
