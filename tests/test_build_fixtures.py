@@ -19,6 +19,9 @@ Task 7.3's check: every display equation an expected file lists under ``equation
 image node on its page, with a saved picture and the equation's text in its caption, and
 search finds it after the PDF is imported.
 
+Task 9.4's check: every word with "ff", "fi" or "fl" in a PDF's own text is whole in one node.
+In LaTeX PDFs these are ligatures, one glyph for two or three letters.
+
 Run this file to see each fixture's score and what went wrong:
 
     uv run python tests/test_build_fixtures.py
@@ -27,6 +30,7 @@ Run this file to see each fixture's score and what went wrong:
 from __future__ import annotations
 
 import bisect
+import re
 import tempfile
 from collections import defaultdict
 from collections.abc import Iterator, Sequence
@@ -55,6 +59,7 @@ from notes_helper.importer.clean import clean
 from notes_helper.importer.extract import extract
 from notes_helper.importer.items import BuildConfig
 from notes_helper.importer.pipeline import import_file
+from pdf_builder import open_pdf
 
 _QUOTES = str.maketrans("\u2018\u2019\u201c\u201d", "''\"\"")
 
@@ -363,6 +368,44 @@ def _with_formulas() -> list[str]:
 def test_maths_font_text_imports_as_formulas(name: str, tmp_path: Path) -> None:
     fixture = require_fixture(name)
     assert formulas_missing(fixture.expected, _build(fixture.pdf_path, tmp_path).nodes) == []
+
+
+_LIGATURE_WORD = re.compile(r"[A-Za-z]*(?:ff|fi|fl)[a-z]*")
+
+
+def broken_ligature_words(pdf: Path, image_dir: Path) -> list[str]:
+    """Words with "ff", "fi" or "fl" in the PDF's own text that no node holds whole. A node
+    begun on the page before counts too. Not on a contents page, which is removed. The parts
+    of a word that wraps at a hyphen count as two words."""
+    cleaned = clean(extract(pdf, image_dir))
+    contents = {item.page for item in cleaned.removed if item.reason == "table_of_contents"}
+    texts: dict[int, list[str]] = defaultdict(list)
+    for top in build_tree(cleaned).nodes:
+        for node in top.walk():
+            texts[node.source_page].append(node.content)
+    broken = []
+    with open_pdf(pdf) as document:
+        for number in range(1, len(document) + 1):
+            page = document[number - 1]
+            textpage = page.get_textpage()
+            words = _LIGATURE_WORD.findall(textpage.get_text_range())
+            textpage.close()
+            page.close()
+            if number in contents:
+                continue
+            here = texts[number - 1] + texts[number]
+            broken += [f"p{number} {w!r}" for w in words if not any(w in text for text in here)]
+    return broken
+
+
+def _latex() -> list[str]:
+    """Fixtures with maths set in a maths font (LaTeX): their ligatures are single glyphs."""
+    return [name for name in _written() if name in _with_formulas()]
+
+
+@pytest.mark.parametrize("name", _latex())
+def test_words_with_ligatures_import_whole(name: str, tmp_path: Path) -> None:
+    assert broken_ligature_words(require_fixture(name).pdf_path, tmp_path) == []
 
 
 @pytest.mark.parametrize("name", _written())

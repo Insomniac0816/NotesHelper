@@ -43,7 +43,9 @@ Inline formatting (task 6.4, ``core.marks``) is written as ``**bold**``, ``*ital
 `` `code` `` and ``$formula$``. Emphasis nests properly however the spans overlap (closed
 and opened again where needed); spaces at the edge of a span go outside it, where
 Markdown needs them. Code and formulas are written as typed, not escaped (a ``$`` in a
-formula excepted). Bold inside a bold block title adds nothing and is left out.
+formula excepted). A formula with a backtick in it is written as plain text: two in one
+paragraph would turn all between them into code, and LaTeX has no escape for it. Bold
+inside a bold block title adds nothing and is left out.
 
 A highlight (task 6.16), of any colour, is written as ``==text==`` (Obsidian, Typora and
 others show it; plain CommonMark shows the marks as typed). Its colour is lost, like a
@@ -166,7 +168,7 @@ def render(line: Line, *, line_start: bool = True, bold: bool = False) -> str:
             out.append(marks[f])
         if Format.CODE in formats:
             out.append(_code(text))
-        elif Format.MATH in formats:
+        elif Format.MATH in formats and "`" not in text:
             out.append("$" + text.replace("$", "\\$") + "$")
         else:
             out.append(escape(text, line_start=line_start and not out))

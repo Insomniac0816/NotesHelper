@@ -18,7 +18,7 @@ from notes_helper.importer.items import (
     Line,
     ScannedPdfError,
 )
-from pdf_builder import PageSpec, build_pdf, read_png
+from pdf_builder import LIGATURES, PageSpec, build_ligature_pdf, build_pdf, open_pdf, read_png
 
 
 def _texts(lines: tuple[Line, ...]) -> list[str]:
@@ -499,3 +499,78 @@ def test_other_covered_text_is_still_flagged(tmp_path: Path) -> None:
     result = extract(build_pdf(tmp_path / "big.pdf", [page]), None)
     assert [(r.content, r.reason) for r in result.removed] == [("Leftover", "hidden_text")]
     assert result.pages[0].images[0].caption == ""
+
+
+# --- Ligatures (task 9.4) ----------------------------------------------------------------
+
+
+def _plain(text: str) -> str:
+    """``text`` with each ligature glyph written as its letters."""
+    for ligature, letters in LIGATURES.items():
+        text = text.replace(ligature, letters)
+    return text
+
+
+def test_the_ligature_pdf_gives_the_letters_of_a_glyph_one_box(tmp_path: Path) -> None:
+    """The test PDF has what LaTeX's have: without it, the tests below would prove nothing."""
+    pdf = build_ligature_pdf(tmp_path / "one.pdf", [("e\ufb03c", 50, 100, 0)])
+    with open_pdf(pdf) as document:
+        page = document[0]
+        textpage = page.get_textpage()
+        assert textpage.get_text_range() == "effic"
+        boxes = [textpage.get_charbox(i, loose=True) for i in range(5)]
+        textpage.close()
+        page.close()
+    assert boxes[1] == boxes[2] == boxes[3]
+    assert boxes[0] != boxes[1] != boxes[4]
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "a di\ufb00erent word",
+        "the de\ufb01nition",
+        "a re\ufb02ection",
+        "two coe\ufb03cients",
+        "the ba\ufb04ed cat",
+        "\ufb01ve in o\ufb03ce sta\ufb00",
+    ],
+)
+def test_a_word_with_a_ligature_stays_whole_on_one_line(tmp_path: Path, text: str) -> None:
+    result = extract(build_ligature_pdf(tmp_path / "lig.pdf", [(text, 50, 100, 0)]), None)
+    assert _texts(result.lines) == [_plain(text)]
+
+
+@pytest.mark.parametrize("angle", [30, 45, 90, 135, 180, 270, 315])
+def test_a_ligature_stays_whole_in_turned_text(tmp_path: Path, angle: int) -> None:
+    run = ("Con\ufb01dential sta\ufb00", 300, 400, angle)
+    result = extract(build_ligature_pdf(tmp_path / "turned.pdf", [run]), None)
+    assert _texts(result.lines) == ["Confidential staff"]
+    assert result.lines[0].angle == angle
+
+
+def test_separate_words_beside_a_ligature_stay_apart(tmp_path: Path) -> None:
+    """Only letters of one glyph are joined: not words with a space, not runs with a gap and no
+    space (two columns, or a word gap), and not rows under each other."""
+    runs = [
+        ("sta\ufb00 inside", 50, 100, 0.0),
+        ("o\ufb00", 50, 200, 0.0),  # ends at x 87
+        ("ice", 93, 200, 0.0),  # a word gap of 6 pt on the same line, with no space character
+        ("cli\ufb00", 50, 300, 0.0),
+        ("inland", 350, 300, 0.0),
+        ("o\ufb00", 50, 400, 0.0),
+        ("ice", 50, 424, 0.0),
+    ]
+    result = extract(build_ligature_pdf(tmp_path / "apart.pdf", runs), None)
+    assert sorted(_texts(result.lines)) == sorted(
+        ["staff inside", "off ice", "cliff", "inland", "off", "ice"]
+    )
+
+
+def test_the_letters_of_a_ligature_share_its_box(tmp_path: Path) -> None:
+    """Joining them must not move or widen the line."""
+    whole = extract(build_ligature_pdf(tmp_path / "a.pdf", [("\ufb03", 50, 100, 0)]), None)
+    # One glyph 900/1000 of 20 pt wide.
+    box = whole.lines[0].box
+    assert box[0] == pytest.approx(50, abs=0.1)
+    assert box[2] == pytest.approx(68, abs=0.1)

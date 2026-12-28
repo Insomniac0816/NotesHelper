@@ -120,9 +120,7 @@ The low scores are not about scripts:
   "1.2.4 Concentration of a solution" is bold at body size or one step larger, with no
   smaller paragraph style after it, so it becomes a line and its section's text does not
   go under it. This is the Word-export heading case the 2.3 rules never met on a fixture.
-- **Ligatures split words and lines** (F, G, H). "fi", "ff" and "ffi" come out as a separate
-  "f" and the rest of the word ("def" / "inition", "coeff" / "icients"), often on separate
-  lines, so the paragraph breaks there.
+- **Ligatures split words and lines** (F, G, H): fixed, see "Task 9.4".
 - **Words run together in Times** (H). Tight word spacing reads as no space: "answeris",
   "ofthe", "Forexample".
 - **Maths spacing** (F, G, H). Spaces around "+" and "=" in maths are often lost or added
@@ -143,9 +141,8 @@ Column order is right in H: on every page the left column is read before the rig
   Before, two of them stayed apart only because their size came out as the subscripts' size;
   a line's size is now its main text's.
 - **Order checks** (`test_extract_fixtures.py`, and "no expected node is removed" in
-  `test_clean_fixtures.py`) are expected failures on F and H (`order_issue` in their expected
-  files): pieces of words split by a ligature, or by the slash of ≠, are read out of order.
-  Both compare text without spaces now, as maths spacing differs. The margin check no longer
+  `test_clean_fixtures.py`) compare text without spaces, as maths spacing differs. They were
+  expected failures on F and H until task 9.4. The margin check no longer
   takes an exercise labelled "(c)" (F, pages 60, 64 and 94) for a copyright line.
 - **Fractions written as "1 over 12" inline** (G, page 1): the numerator stays on its line,
   the denominator joins the next one, as before; task 7.3.
@@ -195,6 +192,30 @@ covered. Other covered text is still removed as `hidden_text`.
 - **A PDF of nothing but display equations** imports as pictures, but the builder finds no
   title and reports an empty note; no fixture has one.
 - **Search needs the caption's characters**, as for scripts: "x²" finds "x²", not "x^2".
+
+## Task 9.4: ligatures
+
+LaTeX draws "ff", "fi", "fl", "ffi" and "ffl" as one glyph. PDFium reports its letters one by one,
+each with the box of the whole glyph, so the second letter seemed to step back by more than half
+the text size and started a new line ("dif" / "ferent"). The extractor now shares the box out
+between the letters of one glyph (`_share_ligatures`): the same text object, box and starting point,
+with no space between them. No gap rule changed and no dictionary is used, so words drawn apart stay
+apart. It works for turned and slanted text too (a "Confidential" watermark).
+
+- Every word with a ligature is whole in one row in F (798 words), G (169) and H (70). A word that
+  wraps at a hyphen counts as two here.
+- The crop tool collects characters with the same function, so it has the fix. OCR reads a picture,
+  where there are no ligature glyphs, so it needs none.
+- The order checks pass on F and H, so they no longer have an `order_issue`.
+
+Scores: **G 62.5%** (30 of 48; 60% before). **F 11%** (5 of 45): its expected tree gained sections 5
+to 10 of the licence on page 133; the same tree scores 9% (4 of 45) without the fix. **H 13%** (2 of
+15) does not rise: its paragraphs are whole now, but a stray block ("limx→∞", page 1) takes in most of
+them, and others differ in maths spacing or wrap hyphens. B and E are unchanged (100%, 96%).
+
+Still open, and seen more often now that the words are whole: **a word that wraps at a hyphen keeps
+it** ("mod-ified", "inter-sects"), as the app cannot tell it from "multi-store". On F's page 133 this
+is what most of the missing rows have wrong.
 
 ## Seen after task 7.11: symbol-font characters
 

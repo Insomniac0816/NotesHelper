@@ -142,10 +142,12 @@ def _equation_source(item: TreeNode) -> str:
 
 def _text(item: TreeNode) -> str:
     """The node's text as shown: a formula between dollar signs (CommonMark leaves them
-    as they are; task 7.23 imports formulas from the PDF)."""
+    as they are; task 7.23 imports formulas from the PDF), unless it holds a backtick."""
     node = item.node
     shown = "".join(
-        f"${part}$" if Format.MATH in formats and Format.CODE not in formats else part
+        f"${part}$"
+        if Format.MATH in formats and Format.CODE not in formats and "`" not in part
+        else part
         for part, formats in runs(node.content, node.marks)
     )
     return "\n".join(text_lines(shown))

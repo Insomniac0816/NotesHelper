@@ -301,6 +301,15 @@ def test_markdown_formatting_renders_as_intended(content: str, marks: fm.Marks, 
     assert _inline(render(first)) == html
 
 
+def test_backticks_in_two_formulas_do_not_make_code_of_the_text_between() -> None:
+    """Some LaTeX PDFs hold the letter ell as a backtick (found in task 9.4)."""
+    text = "lines `a where a is any number, on `a?"
+    marks = (fm.Mark(6, 8, M), fm.Mark(15, 16, M), fm.Mark(35, 37, M))
+    markdown = render(formatted_lines(text, marks)[0])
+    assert markdown == "lines \\`a where $a$ is any number, on \\`a?"
+    assert "<code>" not in _inline(markdown)
+
+
 def test_markdown_formatting_in_titles_and_headings() -> None:
     title = _export("Key idea here", (Mark(0, 3, B), Mark(4, 8, IT)), NodeType.BLOCK)
     assert title == "**Key *idea* here**\n"  # bold adds nothing to a bold title

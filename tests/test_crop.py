@@ -25,7 +25,7 @@ from notes_helper.importer.crop import (
     crop_png,
     crop_scale,
 )
-from pdf_builder import PageSpec, Png, build_pdf, read_png
+from pdf_builder import PageSpec, Png, build_ligature_pdf, build_pdf, read_png
 
 
 @pytest.fixture
@@ -77,6 +77,11 @@ def test_a_box_cutting_through_characters_keeps_those_whose_centre_is_inside(
 ) -> None:
     # "Left one" runs from about x 40 to 83: a box ending at 70 cuts it after "Left o".
     assert crop_lines(pdf, 1, (40, 95, 70, 120)) == ["Left o"]
+
+
+def test_a_word_with_a_ligature_is_read_whole(tmp_path: Path) -> None:
+    pdf = build_ligature_pdf(tmp_path / "lig.pdf", [("two coe\ufb03cients di\ufb00er", 50, 100, 0)])
+    assert crop_lines(pdf, 1, (40, 70, 500, 120)) == ["two coefficients differ"]
 
 
 def test_text_and_a_picture_together_give_only_the_text(pdf: Path) -> None:

@@ -21,7 +21,7 @@ released; their task lists are in Git history.
 - [x] 9.20 Find and fix the macOS crash.
 - [x] 9.2 Faster start and Flashcards page.
 - [x] 9.3 Small windows and visual fixes.
-- [ ] 9.4 Words broken at ligatures.
+- [x] 9.4 Words broken at ligatures.
 - [ ] 9.5 Credit-line watermarks imported as lines.
 - [x] 9.6 Home cards that say more.
 - [x] 9.7 Fonts per language.

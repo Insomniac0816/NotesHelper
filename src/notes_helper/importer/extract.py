@@ -5,6 +5,8 @@ Built on what the extraction spike found (``docs/spike-extraction.md``):
 - Lines are built from characters, not from PDFium's own line breaks, which join runs far
   apart on one baseline (a footer, its year and the page number; side-by-side cards).
 - Font size is the nominal size times the scale of the character's matrix.
+- PDFium gives every letter of a ligature ("fi" drawn as one glyph) the glyph's whole box:
+  they share it out, or the second letter would seem to step back and start a new line.
 - Drawing order (``z``) comes from the content stream: later objects are on top. Text drawn
   invisibly (render mode 3) or under an image drawn after it is not what the student sees,
   so it is removed and flagged ``hidden_text``.
@@ -354,6 +356,10 @@ class _Char:
     covered: bool = False  # hidden under an image drawn on top of it (not invisible)
 
 
+# What one drawn glyph is known by: its text object, its box and where it starts.
+_GlyphKey = tuple[int, Box, tuple[float, float]]
+
+
 @dataclass(eq=False)  # compared by identity: two segments can hold equal characters
 class _Segment:
     chars: list[_Char] = field(default_factory=list)
@@ -390,6 +396,7 @@ def _collect_chars(
 ) -> list[_Char]:
     tp = textpage.raw
     chars: list[_Char] = []
+    glyphs: list[_GlyphKey] = []  # the glyph each character was drawn with
     space_before = real_space = False
     font_cache: dict[int, tuple[str, bool]] = {}
     count = raw.FPDFText_CountChars(tp)
@@ -476,8 +483,46 @@ def _collect_chars(
                 real_space=real_space,
             )
         )
+        glyphs.append((key, box, origin))
         space_before = real_space = False
+    _share_ligatures(chars, glyphs)
     return chars
+
+
+def _share_ligatures(chars: list[_Char], glyphs: list[_GlyphKey]) -> None:
+    """Give each letter of a ligature its own part of the glyph's box, in reading order.
+
+    Only letters of one glyph are touched: the same text object, box and starting point, with
+    no space between them. Two letters drawn next to each other never have all of that.
+    """
+    start = 0
+    for end in range(1, len(chars) + 1):
+        if end < len(chars) and glyphs[end] == glyphs[start] and not chars[end].space_before:
+            continue
+        if end - start > 1:
+            boxes = _shares(chars[start].box, end - start, chars[start].angle)
+            for char, box in zip(chars[start:end], boxes, strict=True):
+                char.box = box
+        start = end
+
+
+def _shares(box: Box, count: int, angle: int) -> list[Box]:
+    """``box`` cut into ``count`` equal parts along text at ``angle``. The box of a slanted
+    glyph is an upright box around it, so there the parts overlap, and only their centres
+    move along the text."""
+    ux, uy, _, _ = _direction(angle)
+    width, height = box[2] - box[0], box[3] - box[1]
+    # How far the text can run inside the box, and how much of that goes across and down.
+    length = min(size / abs(step) for size, step in ((width, ux), (height, uy)) if abs(step) > 1e-6)
+    step_x, step_y = ux * length / count, uy * length / count
+    part_w = width - abs(step_x) * (count - 1)
+    part_h = height - abs(step_y) * (count - 1)
+    left = box[0] if step_x >= 0 else box[2] - part_w
+    top = box[1] if step_y >= 0 else box[3] - part_h
+    return [
+        (left + i * step_x, top + i * step_y, left + i * step_x + part_w, top + i * step_y + part_h)
+        for i in range(count)
+    ]
 
 
 def _is_covered(box: Box, z: int, images: list[_ImageObj], config: ExtractConfig) -> bool:

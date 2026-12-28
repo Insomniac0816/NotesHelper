@@ -13,7 +13,7 @@ import ctypes
 import math
 import struct
 import zlib
-from collections.abc import Iterator
+from collections.abc import Iterator, Sequence
 from contextlib import contextmanager
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -179,6 +179,61 @@ def _add_image(doc: pdfium.PdfDocument, page: pdfium.PdfPage, spec: PageSpec, op
     image.set_matrix(pdfium.PdfMatrix().scale(op.width, op.height).translate(op.x, bottom))
     page.insert_obj(image)
     bitmap.close()
+
+
+# A ligature drawn as one glyph, as LaTeX does, and the letters the PDF says it stands for.
+LIGATURES = {"\ufb00": "ff", "\ufb01": "fi", "\ufb02": "fl", "\ufb03": "ffi", "\ufb04": "ffl"}
+
+
+def build_ligature_pdf(path: Path, runs: Sequence[tuple[str, float, float, float]]) -> Path:
+    """One 600 by 800 page of 20 pt text: ``runs`` are (text, x, top, angle). A character of
+    ``LIGATURES`` in the text is one glyph that the font maps to two or three letters.
+    pypdfium2 cannot write such a font, so the file is put together by hand."""
+    codes = {ligature: number for number, ligature in enumerate(LIGATURES, start=1)}
+    widths = [900 if codes.get(c) else 556 for c in [*codes, *map(chr, range(6, 127))]]
+    mapped = [
+        f"<{number:02x}> <{LIGATURES[ligature].encode('utf-16-be').hex()}>"
+        for ligature, number in codes.items()
+    ] + [f"<{code:02x}> <{code:04x}>" for code in range(32, 127)]
+    cmap = (
+        "/CIDInit /ProcSet findresource begin 12 dict begin begincmap\n"
+        "/CMapName /Test def /CMapType 2 def\n"
+        "1 begincodespacerange <00> <ff> endcodespacerange\n"
+        + "".join(
+            f"{len(part)} beginbfchar\n" + "\n".join(part) + "\nendbfchar\n"
+            for part in (mapped[:90], mapped[90:])
+        )
+        + "endcmap CMapName currentdict /CMap defineresource pop end end"
+    )
+    content = ""
+    for text, x, top, angle in runs:
+        cos, sin = math.cos(math.radians(angle)), math.sin(math.radians(angle))
+        data = bytes(codes.get(c) or ord(c) for c in text).hex()
+        content += (
+            f"BT /F1 20 Tf {cos:.5f} {sin:.5f} {-sin:.5f} {cos:.5f} {x} {800 - top} Tm "
+            f"<{data}> Tj ET\n"
+        )
+    objects = [
+        "<< /Type /Catalog /Pages 2 0 R >>",
+        "<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+        "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 600 800] /Contents 6 0 R "
+        "/Resources << /Font << /F1 4 0 R >> >> >>",
+        "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /ToUnicode 5 0 R /FirstChar 1 "
+        f"/LastChar 126 /Widths [{' '.join(map(str, widths))}] "
+        "/Encoding << /Type /Encoding /Differences [1 /ff /fi /fl /ffi /ffl] >> >>",
+        f"<< /Length {len(cmap)} >>\nstream\n{cmap}\nendstream",
+        f"<< /Length {len(content)} >>\nstream\n{content}\nendstream",
+    ]
+    out, offsets = "%PDF-1.4\n", []
+    for number, body in enumerate(objects, start=1):
+        offsets.append(len(out))
+        out += f"{number} 0 obj\n{body}\nendobj\n"
+    xref = len(out)
+    out += f"xref\n0 {len(objects) + 1}\n0000000000 65535 f \n"
+    out += "".join(f"{offset:010d} 00000 n \n" for offset in offsets)
+    out += f"trailer\n<< /Size {len(objects) + 1} /Root 1 0 R >>\nstartxref\n{xref}\n%%EOF\n"
+    path.write_bytes(out.encode("ascii"))
+    return path
 
 
 def lecture_pages(count: int, picture_px: tuple[int, int] = (480, 320)) -> list[PageSpec]:
