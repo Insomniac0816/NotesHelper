@@ -9,12 +9,15 @@ focus-on-click rules are what the student gets.
 
 from __future__ import annotations
 
+import itertools
+import threading
+import time
 import zipfile
 from collections.abc import Callable, Iterator, Sequence
 from pathlib import Path
 
 import pytest
-from PySide6.QtCore import QPoint, QPointF, QSettings, Qt
+from PySide6.QtCore import QPoint, QPointF, QSettings, Qt, QTimer
 from PySide6.QtGui import QColor, QImage, QWheelEvent, QWindow
 from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QApplication, QHBoxLayout, QPushButton, QWidget
@@ -40,6 +43,7 @@ from notes_helper.ui.notemate.files import (
     NotemateFileError,
     NotemateFiles,
 )
+from notes_helper.ui.notemate.player import Decoded, FramePlayer, _Stream
 from notes_helper.ui.notemate.view import BROKEN_TEXT, Notemate
 from notes_helper.ui.reader.reader_screen import ReaderScreen
 from notes_helper.ui.settings import store
@@ -406,6 +410,54 @@ def test_it_plays_caches_its_frames_and_pauses_when_hidden(qtbot: QtBot, setup: 
     qtbot.waitUntil(player.is_playing)
     setup.widget.showMinimized()
     qtbot.waitUntil(lambda: not player.is_playing())
+
+
+def test_only_the_first_frame_is_decoded_on_the_ui_thread(
+    qtbot: QtBot, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Task 9.14: a pack of big pictures froze Settings while they were decoded. Here each
+    frame takes 80 ms, for six pictures at once, and the app's own timer still runs."""
+    real = _Stream.read
+    here = threading.get_ident()
+    on_ui: list[bool] = []
+
+    def slow(stream: _Stream) -> Decoded | None:
+        on_ui.append(threading.get_ident() == here)
+        if not on_ui[-1]:
+            time.sleep(0.08)
+        return real(stream)
+
+    monkeypatch.setattr(_Stream, "read", slow)
+    players = [FramePlayer(_gif(tmp_path, f"{n}.gif", 40 + n)) for n in range(6)]
+    for player in players:
+        player.set_target(player.picture_size)
+    assert on_ui == [True] * len(players)
+    ticks: list[float] = []
+    timer = QTimer()
+    timer.timeout.connect(lambda: ticks.append(time.monotonic()))
+    timer.start(10)
+    for player in players:
+        player.set_running(True)
+    qtbot.waitUntil(lambda: all(p.complete for p in players), timeout=10000)
+    timer.stop()
+    assert sum(on_ui) == len(players)  # every later frame on another thread
+    assert all(p.cached_frames == len(COLOURS) and p.is_playing() for p in players)
+    assert max(b - a for a, b in itertools.pairwise(ticks)) < 0.4  # 24 frames took 1 s
+    for player in players:
+        player.close()
+
+
+def test_a_picture_can_be_deleted_while_its_next_frame_is_read(
+    qtbot: QtBot, tmp_path: Path
+) -> None:
+    path = _gif(tmp_path)
+    player = FramePlayer(path)
+    player.set_target(player.picture_size)
+    player.set_running(True)
+    player.close()  # waits for the frame being read
+    path.unlink()
+    qtbot.wait(50)  # a late frame goes nowhere
+    assert player.frame_index == 0 and not player.is_playing()
 
 
 def test_with_interface_motion_off_it_shows_its_first_frame(qtbot: QtBot, setup: Setup) -> None:

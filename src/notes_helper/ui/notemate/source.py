@@ -72,6 +72,7 @@ class NotemateSource(QObject):
         self._variant_file = ""
         self._variant: FramePlayer | None = None
         self._schedule = IdleSchedule(clock, chance or random.Random())
+        self._schedule.liveliness = prefs.get(store.NOTEMATE_LIVELINESS)
         self._reactions = Reactions(clock)
         self._running = False
         self._box = QSize()
@@ -189,6 +190,11 @@ class NotemateSource(QObject):
         self._drive()
         self._react()
         self.changed.emit()
+
+    def follow_liveliness(self) -> None:
+        """Use the Liveliness setting (task 9.14) from now on: the time already played
+        counts, and what plays goes on."""
+        self._schedule.liveliness = self._prefs.get(store.NOTEMATE_LIVELINESS)
 
     def close(self) -> None:
         """Let go of every file (before they are deleted)."""

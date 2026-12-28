@@ -17,7 +17,7 @@ from notes_helper.core import notemate
 from notes_helper.core.customise import DEFAULT_OPACITY as DEFAULT_TINT
 from notes_helper.core.customise import MAX_OPACITY, MIN_OPACITY, Slot, is_colour
 from notes_helper.core.flashcards import DEFAULT_RULES
-from notes_helper.core.notemate_idle import State
+from notes_helper.core.notemate_idle import Liveliness, State
 from notes_helper.core.theme_styles import AccentName, StyleName, is_style_name
 from notes_helper.core.versions import MOST_CHOICES, RECENT_DAY_CHOICES, RECENT_DAYS
 
@@ -459,6 +459,8 @@ NOTEMATE_TYPING: Final = Setting("notemate/typing", "", _text)
 NOTEMATE_HAPPY: Final = Setting("notemate/happy", "", _text)
 NOTEMATE_SLEEPING: Final = Setting("notemate/sleeping", "", _text)
 NOTEMATE_REACTIONS: Final = Setting("notemate/reactions", True, _bool)
+# Task 9.14: how often the variants play.
+NOTEMATE_LIVELINESS: Final = Setting("notemate/liveliness", Liveliness.NORMAL, EnumOf(Liveliness))
 NOTEMATE_SHOWN: Final = Setting("notemate/shown", True, _bool)
 NOTEMATE_SIZE: Final = Setting(
     "notemate/size", notemate.DEFAULT_SIZE, IntIn(notemate.MIN_SIZE, notemate.MAX_SIZE)
@@ -476,6 +478,7 @@ NOTEMATE_SETTINGS: Final[tuple[Setting[Any], ...]] = (
     NOTEMATE_HAPPY,
     NOTEMATE_SLEEPING,
     NOTEMATE_REACTIONS,
+    NOTEMATE_LIVELINESS,
     NOTEMATE_SHOWN,
     NOTEMATE_SIZE,
     NOTEMATE_OPACITY,

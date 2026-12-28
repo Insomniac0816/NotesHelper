@@ -149,6 +149,7 @@ def test_reset_restores_every_setting(tmp_path: Path) -> None:
         store.NOTEMATE_HAPPY: "jump.gif|cheer.gif",
         store.NOTEMATE_SLEEPING: "zzz.gif",
         store.NOTEMATE_REACTIONS: False,
+        store.NOTEMATE_LIVELINESS: store.Liveliness.LIVELY,  # task 9.14
         store.NOTEMATE_SHOWN: False,
         store.NOTEMATE_SIZE: 300,
         store.NOTEMATE_OPACITY: 50,

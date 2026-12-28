@@ -233,6 +233,8 @@ class Notemate(QWidget):
             self._source.reload()  # first: the old pictures' files are let go
             self._check()
             self._files.prune(self._prefs.notemate_files_in_use())
+        if key == store.NOTEMATE_LIVELINESS.key:
+            self._source.follow_liveliness()
         if key.startswith(store.NOTEMATE_PREFIX) and not self._committing:
             self.apply()
         elif key == store.INTERFACE_MOTION.key:

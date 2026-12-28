@@ -44,7 +44,9 @@ in this order:
 
 ## Medium priority
 
-**Notemate, what is left** (the rest is task 9.14).
+**Notemate, what is left** (Liveliness was task 9.14).
+- **Sprite sheets** in place of one file per state: the student gives the frame grid and timing. GIF
+  and WebP cover the same need. Moved here from task 9.14 on 2026-12-28.
 - Maybe: one rule for every loop length in place of 8.21's 10 s split (a timer for short
   loops, a growing coin for long ones): at each loop end past the minimum, a chance from
   the loop's length plus a bonus that grows with the time played. Simpler to explain, but

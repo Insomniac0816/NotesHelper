@@ -15,6 +15,10 @@ back to it. ``IdleSchedule`` decides when, by the rule agreed on 2026-12-20:
 - Only time on screen counts: while paused (hidden, minimised, the app in the background)
   the minimum, the timer and the growing chance all wait.
 
+These times are Normal's. Liveliness (task 9.14) stretches or shrinks all of them alike by
+``PACES``: Calm waits twice as long, Lively half as long. The pictures themselves play at
+their own speed, and when a reaction starts does not change.
+
 The clock and the random source are given, so tests can force each outcome. A loop's
 length is the sum of its frame delays: ``loop_ms`` adds them up from a GIF's or an
 animated WebP's own bytes, without decoding a frame.
@@ -51,6 +55,21 @@ class State(StrEnum):
     SLEEPING = "sleeping"
     TYPING = "typing"
     HAPPY = "happy"
+
+
+class Liveliness(StrEnum):
+    """How often the variants play (task 9.14)."""
+
+    CALM = "calm"
+    NORMAL = "normal"
+    LIVELY = "lively"
+
+
+PACES: Final[dict[Liveliness, float]] = {  # how long the waits are, next to Normal's
+    Liveliness.CALM: 2.0,
+    Liveliness.NORMAL: 1.0,
+    Liveliness.LIVELY: 0.5,
+}
 
 
 def max_pictures(state: State) -> int:
@@ -92,7 +111,8 @@ class IdleSchedule:
         self._banked = 0.0  # seconds on screen before then
         self._variant: str | None = None  # the variant playing; None: the main
         self._last: str | None = None  # the variant that played last
-        self.minimum = 0.0
+        self.liveliness = Liveliness.NORMAL  # may change at any time: it applies at once
+        self.minimum = 0.0  # both in Normal's seconds
         self.timer = 0.0
         self.restart()
 
@@ -142,7 +162,7 @@ class IdleSchedule:
             return None
         if not variants or not self._running:
             return None
-        played = self.on_screen()
+        played = self.on_screen() / PACES[self.liveliness]  # in Normal's seconds
         if played < self.minimum:
             return None
         if loop_seconds <= SHORT_LOOP:

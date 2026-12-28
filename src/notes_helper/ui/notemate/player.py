@@ -5,6 +5,12 @@ cost nothing but a paint. The first loop decodes as it plays, so a long GIF star
 once. A picture too big to keep (over ``CACHE_BUDGET`` bytes at that size) is decoded as
 it plays on every loop instead. A new size starts the cache again.
 
+Only a picture's very first frame is decoded on the UI thread. The others are read ahead,
+one at a time, by a few threads all players share (``_Stream``): a big picture takes some
+10 ms a frame, and Settings plays a whole pack's at once, which froze it (task 9.14). A
+frame that is not ready when it is due shows as soon as it is, so a picture may play slower
+in its first loop but never holds up the app.
+
 ``FramePlayer`` is a ``Playable`` (``ui.animation``): a ``PlaybackGate`` runs it only
 while it is on screen and the app is in front (on the notebook screen, through the
 notemate's ``NotemateSource``). ``loop_ended`` fires each time a loop has played to its
@@ -13,17 +19,24 @@ end, and ``loop_ms`` is a loop's length, the sum of the frame delays (task 8.21)
 
 from __future__ import annotations
 
+import weakref
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
+from threading import Lock
 from typing import Final
 
-from PySide6.QtCore import QObject, QSize, QTimer, Signal, Slot
+from PySide6.QtCore import QObject, QSize, Qt, QTimer, Signal, Slot
 from PySide6.QtGui import QImage, QImageReader, QPixmap
+from shiboken6 import isValid
 
 from notes_helper.core.notemate_idle import loop_ms
 
 CACHE_BUDGET: Final = 64 * 1024 * 1024  # bytes of decoded frames kept
 MIN_DELAY_MS: Final = 20
 DEFAULT_DELAY_MS: Final = 100  # for frames that ask for none, as browsers do
+DECODERS: Final = 2  # threads for every player together: the rest of the computer stays free
+
+Decoded = tuple[QImage, int]  # a frame, and its delay before the next
 
 
 def _reader(path: Path, size: QSize | None = None) -> QImageReader:
@@ -36,6 +49,80 @@ def _reader(path: Path, size: QSize | None = None) -> QImageReader:
 
 def _delay(ms: int) -> int:
     return DEFAULT_DELAY_MS if ms <= 10 else max(ms, MIN_DELAY_MS)
+
+
+class _Stream:
+    """One picture file read frame by frame, by the UI thread or a decoder thread, one at a
+    time. ``skip`` frames are passed over first (ones already kept)."""
+
+    def __init__(self, player: FramePlayer, path: Path, size: QSize, skip: int = 0) -> None:
+        self.player = weakref.ref(player)
+        self._path = path
+        self._size = QSize(size)
+        self._skip = skip
+        self._lock = Lock()
+        self._reader: QImageReader | None = None
+        self._closed = False
+
+    def read(self) -> Decoded | None:
+        """The next frame; None at the end of the file, or once closed."""
+        with self._lock:
+            if self._closed:
+                return None
+            if self._reader is None:
+                self._reader = _reader(self._path, self._size)
+            while self._skip:
+                self._skip -= 1
+                if self._reader.read().isNull():
+                    return None
+            image = self._reader.read()
+            if image.isNull():
+                return None
+            return image, _delay(self._reader.nextImageDelay())
+
+    def close(self) -> None:
+        """Let go of the file, after the frame being read, if any."""
+        with self._lock:
+            self._closed = True
+            self._reader = None
+
+
+class _Decoder(QObject):
+    """The threads that read frames ahead. A frame comes back on the UI thread, to the
+    player that asked for it, unless it has moved on to another stream since."""
+
+    _decoded = Signal(object, object)  # a _Stream, its frame or None
+
+    def __init__(self) -> None:
+        super().__init__()
+        self._pool = ThreadPoolExecutor(DECODERS, thread_name_prefix="notemate")
+        self._decoded.connect(self._deliver, Qt.ConnectionType.QueuedConnection)
+
+    def ask(self, stream: _Stream) -> None:
+        self._pool.submit(self._read, stream)
+
+    def _read(self, stream: _Stream) -> None:  # on a decoder thread
+        frame: Decoded | None = None
+        try:
+            frame = stream.read()
+        finally:
+            self._decoded.emit(stream, frame)  # always: the player waits for an answer
+
+    @Slot(object, object)
+    def _deliver(self, stream: _Stream, frame: Decoded | None) -> None:
+        player = stream.player()
+        if player is not None and isValid(player):
+            player.frame_arrived(stream, frame)
+
+
+_shared: _Decoder | None = None
+
+
+def _decoder() -> _Decoder:
+    global _shared
+    if _shared is None:
+        _shared = _Decoder()
+    return _shared
 
 
 class FramePlayer(QObject):
@@ -70,7 +157,10 @@ class FramePlayer(QObject):
         self._cached_bytes = 0
         self._complete = False  # every frame is in _frames
         self._streaming = False  # over budget: decode every loop
-        self._stream: QImageReader | None = None
+        self._stream: _Stream | None = None
+        self._asked = False  # a decoder thread is reading the next frame
+        self._ready: tuple[Decoded | None] | None = None  # it has come (None: the end)
+        self._due = False  # it is time for the next frame, which has not come yet
         self._index = 0
         self._current = QPixmap()
         self._delay = DEFAULT_DELAY_MS
@@ -111,7 +201,7 @@ class FramePlayer(QObject):
         return self._complete
 
     def is_playing(self) -> bool:
-        return self._running and self._timer.isActive()
+        return self._running and (self._timer.isActive() or self._due)
 
     def pixmap(self) -> QPixmap:
         return self._current
@@ -132,12 +222,13 @@ class FramePlayer(QObject):
         self.changed.emit()
         if self._running:
             self._timer.start(self._delay)
+            self._read_ahead()
 
     def close(self) -> None:
         """Stop and let go of the file (Windows will not delete a file that is open)."""
         self._running = False
         self._timer.stop()
-        self._stream = None
+        self._drop_stream()
 
     # Playable
 
@@ -146,14 +237,17 @@ class FramePlayer(QObject):
         if not self._animated or running == self._running:
             return
         self._running = running
+        self._due = False
         if running and not self._target.isEmpty():
             self._timer.start(self._delay)
+            self._read_ahead()
         else:
             self._timer.stop()
 
     def show_first_frame(self) -> None:
         """Stop on the first frame."""
         self._running = False
+        self._due = False
         self._timer.stop()
         if self._index == 0 or self._target.isEmpty():
             return
@@ -166,32 +260,54 @@ class FramePlayer(QObject):
 
     # Decoding
 
+    def _drop_stream(self) -> None:
+        if self._stream is not None:
+            self._stream.close()
+        self._stream = None
+        self._asked = False
+        self._ready = None
+        self._due = False
+
     def _restart_stream(self) -> None:
-        """Back to frame 0, read anew; frames past the first not yet all kept are let go
-        (they are kept again in order as the loop plays)."""
-        self._stream = _reader(self._path, self._target)
-        frame = self._read()
-        if frame is None:  # cannot happen for a file read before, unless it changed
-            self._ok = False
-            self._current = QPixmap()
-            return
-        if not self._frames:
-            self._keep(frame)
-        else:
+        """Back to frame 0; frames past the first not yet all kept are let go (they are
+        kept again in order as the loop plays). Frame 0 is read here only if it is not
+        kept yet."""
+        self._drop_stream()
+        self._stream = _Stream(self, self._path, self._target, skip=min(len(self._frames), 1))
+        if self._frames:
             del self._frames[1:]
             self._cached_bytes = self._bytes(self._frames[0][0])
+        else:
+            first = self._stream.read()
+            if first is None:  # cannot happen for a file read before, unless it changed
+                self._ok = False
+                self._current = QPixmap()
+                return
+            self._keep(self._frame(first))
         self._index = 0
-        self._current, self._delay = frame
+        self._current, self._delay = self._frames[0]
 
-    def _read(self) -> tuple[QPixmap, int] | None:
-        stream = self._stream
-        if stream is None:
-            return None
-        image = stream.read()
-        if image.isNull():
-            return None
+    def _frame(self, decoded: Decoded) -> tuple[QPixmap, int]:
+        image, delay = decoded
         image.setDevicePixelRatio(self._ratio)
-        return QPixmap.fromImage(image), _delay(stream.nextImageDelay())
+        return QPixmap.fromImage(image), delay
+
+    def _read_ahead(self) -> None:
+        """Have the next frame read, unless it is kept, has come or is being read."""
+        if self._stream is None or self._complete or self._asked or self._ready is not None:
+            return
+        self._asked = True
+        _decoder().ask(self._stream)
+
+    def frame_arrived(self, stream: _Stream, frame: Decoded | None) -> None:
+        """The frame asked for (None: the loop's end); shown now if it is already due."""
+        if stream is not self._stream:  # from before a new size, or the start again
+            return
+        self._asked = False
+        self._ready = (frame,)
+        if self._due:
+            self._due = False
+            self._advance()
 
     @staticmethod
     def _bytes(pixmap: QPixmap) -> int:
@@ -218,28 +334,35 @@ class FramePlayer(QObject):
             self._index = (self._index + 1) % len(self._frames)
             self._current, self._delay = self._frames[self._index]
             looped = self._index == 0
+        elif self._ready is None:  # not decoded yet: it shows when it comes
+            self._due = True
+            self._read_ahead()
+            return
         else:
-            frame = self._read()
-            if frame is None:  # the end of a loop
+            decoded = self._ready[0]
+            self._ready = None
+            if decoded is None:  # the end of a loop
                 if not self._streaming and len(self._frames) == 1:
                     self._animated = self._running = False  # one frame after all: a still
-                    self._stream = None
+                    self._drop_stream()
                     self._complete = True
                     return
                 if not self._streaming:
                     self._complete = True
-                    self._stream = None
+                    self._drop_stream()
                     self._index = 0
                     self._current, self._delay = self._frames[0]
                 else:
                     self._restart_stream()
                 looped = True
             else:
+                frame = self._frame(decoded)
                 self._index += 1
                 if self._index == len(self._frames):
                     self._keep(frame)
                 self._current, self._delay = frame
         self.changed.emit()
         self._timer.start(self._delay)
+        self._read_ahead()
         if looped:
             self.loop_ended.emit()  # last: a listener may stop it or play another picture

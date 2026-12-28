@@ -87,6 +87,7 @@ from notes_helper.core.notemate_idle import (
     MAX_IDLE_PICTURES,
     MAX_PICTURES,
     MAX_REACTION_PICTURES,
+    Liveliness,
     State,
     add_limit,
     max_pictures,
@@ -401,6 +402,10 @@ NOTEMATE_REACTION_HINT_TEXT: Final = (
     f"Up to {MAX_REACTION_PICTURES} pictures.\nArrow keys pick one; Delete removes it."
 )
 NOTEMATE_VARIANT_BROKEN_TEXT: Final = "A variant's picture can't be read any more. Remove it."
+NOTEMATE_LIVELINESS_TITLE: Final = "Liveliness"  # task 9.14
+NOTEMATE_LIVELINESS_TEXT: Final = (
+    "How often a variant plays. Calm waits twice as long as Normal; Lively, half as long."
+)
 NOTEMATE_SHOW_TEXT: Final = "Inside a notebook only. {keys} shows or hides it there too."
 NOTEMATE_SIZE_TEXT: Final = (
     f"Its longer side, from {notemate.MIN_SIZE} to {notemate.MAX_SIZE} px. Keeps the "
@@ -1431,6 +1436,22 @@ class SettingsScreen(QWidget):
         self.notemate_remove = idle.remove
         self.notemate_picture_row = idle.row
         self._extra_search[idle.row] = "gif webp animated mascot companion zip pack"
+        self.notemate_liveliness_row = self._row(
+            picture,
+            "clock",
+            NOTEMATE_LIVELINESS_TITLE,
+            NOTEMATE_LIVELINESS_TEXT,
+            self._segmented(
+                store.NOTEMATE_LIVELINESS,
+                [
+                    (Liveliness.CALM, "Calm"),
+                    (Liveliness.NORMAL, "Normal"),
+                    (Liveliness.LIVELY, "Lively"),
+                ],
+                NOTEMATE_LIVELINESS_TITLE,
+            ),
+        )
+        self._extra_search[self.notemate_liveliness_row] = "variants often calm lively timing"
         self.notemate_show_row = self._row(
             picture,
             "eye",
@@ -1462,6 +1483,7 @@ class SettingsScreen(QWidget):
         self._refreshers.append(lambda: opacity.set_value(self._prefs.get(store.NOTEMATE_OPACITY)))
         self.controls[store.NOTEMATE_OPACITY.key] = opacity
         self._notemate_rows = [
+            self.notemate_liveliness_row,
             self.notemate_show_row,
             self.notemate_reactions_row,
             self._row(look, "resize", "Size", NOTEMATE_SIZE_TEXT, size),

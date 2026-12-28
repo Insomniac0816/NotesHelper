@@ -22,7 +22,7 @@ from PySide6.QtCore import QObject, QSettings, Signal
 
 from notes_helper.core.customise import Customisation, Tint
 from notes_helper.core.flashcards import Rules
-from notes_helper.core.notemate_idle import State, max_pictures
+from notes_helper.core.notemate_idle import Liveliness, State, max_pictures
 from notes_helper.core.settings_defs import (
     ACCENT,
     ALL_SETTINGS,
@@ -75,6 +75,7 @@ from notes_helper.core.settings_defs import (
     NOTEMATE_FILE,
     NOTEMATE_HAPPY,
     NOTEMATE_IDLE_VARIANTS,
+    NOTEMATE_LIVELINESS,
     NOTEMATE_OPACITY,
     NOTEMATE_PICTURE_KEYS,
     NOTEMATE_PREFIX,
@@ -491,6 +492,7 @@ __all__ = [
     "NOTEMATE_FILE",
     "NOTEMATE_HAPPY",
     "NOTEMATE_IDLE_VARIANTS",
+    "NOTEMATE_LIVELINESS",
     "NOTEMATE_OPACITY",
     "NOTEMATE_PICTURE_KEYS",
     "NOTEMATE_PREFIX",
@@ -551,6 +553,7 @@ __all__ = [
     "IntIn",
     "IntOf",
     "LineSpacing",
+    "Liveliness",
     "Motion",
     "OpenAt",
     "OutlineDepth",

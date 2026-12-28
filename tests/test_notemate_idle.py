@@ -15,8 +15,10 @@ from notes_helper.core.notemate_idle import (
     CHANCE_RAMP,
     CHANCE_START,
     FIRST_MINIMUM,
+    PACES,
     SHORT_TIMER,
     IdleSchedule,
+    Liveliness,
     loop_ms,
     switch_chance,
 )
@@ -102,6 +104,46 @@ def test_a_long_loop_rolls_a_coin_whose_chance_grows() -> None:
     assert schedule.loop_ended(LONG, VARIANTS) is None
     clock.now += 12  # chance 0.2 + 13/60: 0.25 hits
     assert schedule.loop_ended(LONG, VARIANTS) == "blink.gif"
+
+
+@pytest.mark.parametrize(
+    ("liveliness", "due"),
+    [(Liveliness.CALM, 120.0), (Liveliness.NORMAL, 60.0), (Liveliness.LIVELY, 30.0)],
+)
+def test_liveliness_scales_the_wait_of_a_short_loop(liveliness: Liveliness, due: float) -> None:
+    schedule, clock, _ = _running()
+    schedule.liveliness = liveliness
+    clock.now += due - 0.1  # Normal's minimum 45 s and timer 15 s, scaled
+    assert schedule.loop_ended(SHORT, VARIANTS) is None
+    clock.now += 0.2
+    assert schedule.loop_ended(SHORT, VARIANTS) == "blink.gif"
+
+
+@pytest.mark.parametrize("liveliness", list(Liveliness))
+def test_liveliness_scales_a_long_loops_minimum_and_chance(liveliness: Liveliness) -> None:
+    pace = PACES[liveliness]
+    schedule, clock, _ = _running(FakeChance(rolls=[0.0, 0.6, 0.6]))
+    schedule.liveliness = liveliness
+    clock.now += 44.9 * pace
+    assert schedule.loop_ended(LONG, VARIANTS) is None  # too soon: no roll
+    clock.now += 0.2 * pace
+    assert schedule.loop_ended(LONG, ()) is None
+    clock.now += 20 * pace  # chance 0.2 + 20/60: the sure roll is still unused
+    assert schedule.loop_ended(LONG, VARIANTS) == "blink.gif"
+    schedule.loop_ended(LONG, VARIANTS)  # the main picture again
+    clock.now += (45 + 23) * pace  # chance 0.58: 0.6 misses
+    assert schedule.loop_ended(LONG, VARIANTS) is None
+    clock.now += 2 * pace  # chance 0.62: 0.6 hits
+    assert schedule.loop_ended(LONG, VARIANTS) is not None
+
+
+def test_normal_is_the_default_and_a_change_counts_the_time_already_played() -> None:
+    schedule, clock, _ = _running()
+    assert schedule.liveliness is Liveliness.NORMAL and PACES[Liveliness.NORMAL] == 1.0
+    clock.now += 40  # Lively needs 30 s, Normal 60 s
+    assert schedule.loop_ended(SHORT, VARIANTS) is None
+    schedule.liveliness = Liveliness.LIVELY
+    assert schedule.loop_ended(SHORT, VARIANTS) == "blink.gif"
 
 
 def test_a_variant_plays_one_loop_then_the_main_idle_and_the_minimum_again() -> None:
