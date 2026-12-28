@@ -36,6 +36,7 @@ released; their task lists are in Git history.
 - [x] 9.24 Line of best fit and normal curve.
 - [x] 9.25 Geometry diagrams.
 - [ ] 9.27 Edit keeps the reading place, and graph LaTeX that compiles.
+- [ ] 9.28 Highlight while reading.
 - [ ] 9.13 Group left-out items by reason.
 - [ ] 9.14 Notemate follow-up.
 - [ ] 9.15 Import accuracy and speed.

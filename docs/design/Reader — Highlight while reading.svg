@@ -1,0 +1,163 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1440" height="1230" viewBox="0 0 1440 1230" font-family="Segoe UI, Inter, sans-serif">
+<title>Task 9.28 mockup: highlight while reading (Dark, then Light)</title>
+<!--
+       Task 9.28. Reading mode. The small icon comes only after a drag that selected text, never
+       after a click; Esc, a click elsewhere or a new drag takes it away. Order in the bar: yellow,
+       green, blue, pink, orange, No highlight | keep highlighting (pen), Copy.
+       Colours are the theme's tokens; the selection is accent with on_accent text, as in edit mode.
+-->
+<rect x="0.0" y="0.0" width="1440.0" height="1230.0" rx="0" fill="#050607"/>
+<text x="40.0" y="44.0" font-size="20" fill="#e8eaed" font-weight="600" textLength="312.2" xml:space="preserve">Highlight while reading (task 9.28)</text>
+<text x="40.0" y="86.0" font-size="14" fill="#bac1cb" textLength="505.4" xml:space="preserve">1  Drag over text, across points if needed: one small icon at the end of it, no menu</text>
+<rect x="40.0" y="100.0" width="660.0" height="330.0" rx="20" fill="#1e2328" stroke="#39414d" stroke-width="1"/>
+<rect x="60.0" y="120.0" width="620.0" height="290.0" rx="16" fill="#131618"/>
+<g transform="translate(78.0 147.0) scale(0.6667)" fill="none" stroke="#bac1cb" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9.5 6 6 6-6"/></g>
+<text x="102.0" y="160.0" font-size="17" fill="#a8c7fa" font-weight="600" textLength="65.5" xml:space="preserve">Capacity</text>
+<rect x="124.0" y="177.0" width="394.1" height="23.0" rx="0" fill="#a8c7fa"/>
+<text x="124.0" y="194.0" font-size="16" fill="#102642" textLength="394.1" xml:space="preserve">Internal memory capacity is expressed in bytes or words</text>
+<rect x="124.0" y="211.0" width="308.9" height="23.0" rx="0" fill="#a8c7fa"/>
+<text x="124.0" y="228.0" font-size="16" fill="#102642" textLength="308.9" xml:space="preserve">Common word lengths are 8, 16 and 32 bits</text>
+<rect x="124.0" y="245.0" width="329.8" height="23.0" rx="0" fill="#a8c7fa"/>
+<text x="124.0" y="262.0" font-size="16" fill="#102642" textLength="329.8" xml:space="preserve">External memory capacity is expressed in bytes</text>
+<g transform="translate(78.0 293.0) scale(0.6667)" fill="none" stroke="#bac1cb" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9.5 6 6 6-6"/></g>
+<text x="102.0" y="306.0" font-size="17" fill="#a8c7fa" font-weight="600" textLength="117.2" xml:space="preserve">Unit of transfer</text>
+<text x="124.0" y="340.0" font-size="16" fill="#e8eaed" textLength="388.1" xml:space="preserve">For internal memory it equals the lines into the module</text>
+<text x="124.0" y="374.0" font-size="16" fill="#e8eaed" textLength="264.9" xml:space="preserve">External memory moves whole blocks</text>
+<rect x="458.8" y="239.0" width="40.0" height="40.0" rx="20" fill="#000" fill-opacity="0.06"/>
+<rect x="460.8" y="241.0" width="36.0" height="36.0" rx="18" fill="#000" fill-opacity="0.09"/>
+<rect x="462.8" y="243.0" width="32.0" height="32.0" rx="16" fill="#000" fill-opacity="0.12"/>
+<rect x="463.8" y="241.0" width="30.0" height="30.0" rx="15" fill="#2a3038" stroke="#39414d" stroke-width="1"/>
+<g transform="translate(469.8 246.0) scale(0.7500)" fill="none" stroke="#e8eaed" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="m14.5 4.5 5 5-7 7-3-.5-1.5-1.5-.5-3z"/><path d="m8 14.5-3 3 2 1 2.5-2"/><path d="M4 21h16"/></g>
+<path transform="translate(456.8 270.0)" d="M0 0V17L4.2 13.2 7 19.5 9.6 18.3 6.9 12.2H12.5Z" fill="#fff" stroke="#111" stroke-width="1.1"/>
+<text x="740.0" y="86.0" font-size="14" fill="#bac1cb" textLength="399.6" xml:space="preserve">2  Click the icon: colours, No highlight  |  keep highlighting, Copy</text>
+<rect x="740.0" y="100.0" width="660.0" height="330.0" rx="20" fill="#1e2328" stroke="#39414d" stroke-width="1"/>
+<rect x="760.0" y="120.0" width="620.0" height="290.0" rx="16" fill="#131618"/>
+<g transform="translate(778.0 147.0) scale(0.6667)" fill="none" stroke="#bac1cb" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9.5 6 6 6-6"/></g>
+<text x="802.0" y="160.0" font-size="17" fill="#a8c7fa" font-weight="600" textLength="65.5" xml:space="preserve">Capacity</text>
+<rect x="824.0" y="177.0" width="394.1" height="23.0" rx="0" fill="#a8c7fa"/>
+<text x="824.0" y="194.0" font-size="16" fill="#102642" textLength="394.1" xml:space="preserve">Internal memory capacity is expressed in bytes or words</text>
+<rect x="824.0" y="211.0" width="308.9" height="23.0" rx="0" fill="#a8c7fa"/>
+<text x="824.0" y="228.0" font-size="16" fill="#102642" textLength="308.9" xml:space="preserve">Common word lengths are 8, 16 and 32 bits</text>
+<rect x="824.0" y="245.0" width="329.8" height="23.0" rx="0" fill="#a8c7fa"/>
+<text x="824.0" y="262.0" font-size="16" fill="#102642" textLength="329.8" xml:space="preserve">External memory capacity is expressed in bytes</text>
+<g transform="translate(778.0 293.0) scale(0.6667)" fill="none" stroke="#bac1cb" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9.5 6 6 6-6"/></g>
+<text x="802.0" y="306.0" font-size="17" fill="#a8c7fa" font-weight="600" textLength="117.2" xml:space="preserve">Unit of transfer</text>
+<text x="824.0" y="340.0" font-size="16" fill="#e8eaed" textLength="388.1" xml:space="preserve">For internal memory it equals the lines into the module</text>
+<text x="824.0" y="374.0" font-size="16" fill="#e8eaed" textLength="264.9" xml:space="preserve">External memory moves whole blocks</text>
+<rect x="879.0" y="274.0" width="283.0" height="52.0" rx="19" fill="#000" fill-opacity="0.06"/>
+<rect x="881.0" y="276.0" width="279.0" height="48.0" rx="17" fill="#000" fill-opacity="0.09"/>
+<rect x="883.0" y="278.0" width="275.0" height="44.0" rx="15" fill="#000" fill-opacity="0.12"/>
+<rect x="884.0" y="276.0" width="273.0" height="42.0" rx="14" fill="#1e2328" stroke="#39414d" stroke-width="1"/>
+<rect x="892.0" y="282.0" width="30.0" height="30.0" rx="6" fill="none" stroke="#e8eaed" stroke-width="2"/>
+<rect x="897.0" y="287.0" width="20.0" height="20.0" rx="5" fill="#6b5a12" stroke="#39414d" stroke-width="1"/>
+<rect x="927.0" y="287.0" width="20.0" height="20.0" rx="5" fill="#2b6440" stroke="#39414d" stroke-width="1"/>
+<rect x="957.0" y="287.0" width="20.0" height="20.0" rx="5" fill="#1d5577" stroke="#39414d" stroke-width="1"/>
+<rect x="987.0" y="287.0" width="20.0" height="20.0" rx="5" fill="#6a2a52" stroke="#39414d" stroke-width="1"/>
+<rect x="1017.0" y="287.0" width="20.0" height="20.0" rx="5" fill="#74401a" stroke="#39414d" stroke-width="1"/>
+<rect x="1048.0" y="288.0" width="18.0" height="18.0" rx="4" fill="none" stroke="#bac1cb" stroke-width="1.6"/>
+<path d="M1050.0 304.0L1064.0 290.0" stroke="#f87171" stroke-width="1.8"/>
+<rect x="1078.0" y="287.0" width="1.0" height="20.0" rx="0" fill="#39414d"/>
+<g transform="translate(1091.0 287.0) scale(0.8333)" fill="none" stroke="#e8eaed" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="m14.5 4.5 5 5-7 7-3-.5-1.5-1.5-.5-3z"/><path d="m8 14.5-3 3 2 1 2.5-2"/><path d="M4 21h16"/></g>
+<g transform="translate(1123.0 287.0) scale(0.8333)" fill="none" stroke="#e8eaed" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="8.5" y="8.5" width="11" height="11" rx="2"/><path d="M15.5 8.5V6.5a2 2 0 0 0-2-2h-7a2 2 0 0 0-2 2v7a2 2 0 0 0 2 2h2"/></g>
+<rect x="1158.8" y="239.0" width="40.0" height="40.0" rx="20" fill="#000" fill-opacity="0.06"/>
+<rect x="1160.8" y="241.0" width="36.0" height="36.0" rx="18" fill="#000" fill-opacity="0.09"/>
+<rect x="1162.8" y="243.0" width="32.0" height="32.0" rx="16" fill="#000" fill-opacity="0.12"/>
+<rect x="1163.8" y="241.0" width="30.0" height="30.0" rx="15" fill="#1f3043" stroke="#a8c7fa" stroke-width="1"/>
+<g transform="translate(1169.8 246.0) scale(0.7500)" fill="none" stroke="#e8eaed" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="m14.5 4.5 5 5-7 7-3-.5-1.5-1.5-.5-3z"/><path d="m8 14.5-3 3 2 1 2.5-2"/><path d="M4 21h16"/></g>
+<path transform="translate(908.0 302.0)" d="M0 0V17L4.2 13.2 7 19.5 9.6 18.3 6.9 12.2H12.5Z" fill="#fff" stroke="#111" stroke-width="1.1"/>
+<text x="40.0" y="466.0" font-size="14" fill="#bac1cb" textLength="474.7" xml:space="preserve">3  A colour is picked: all three points at once, one undo step; the icon is gone</text>
+<rect x="40.0" y="480.0" width="660.0" height="330.0" rx="20" fill="#1e2328" stroke="#39414d" stroke-width="1"/>
+<rect x="60.0" y="500.0" width="620.0" height="290.0" rx="16" fill="#131618"/>
+<g transform="translate(78.0 527.0) scale(0.6667)" fill="none" stroke="#bac1cb" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9.5 6 6 6-6"/></g>
+<text x="102.0" y="540.0" font-size="17" fill="#a8c7fa" font-weight="600" textLength="65.5" xml:space="preserve">Capacity</text>
+<rect x="124.0" y="557.0" width="394.1" height="23.0" rx="3" fill="#6b5a12"/>
+<text x="124.0" y="574.0" font-size="16" fill="#e8eaed" textLength="394.1" xml:space="preserve">Internal memory capacity is expressed in bytes or words</text>
+<rect x="124.0" y="591.0" width="308.9" height="23.0" rx="3" fill="#6b5a12"/>
+<text x="124.0" y="608.0" font-size="16" fill="#e8eaed" textLength="308.9" xml:space="preserve">Common word lengths are 8, 16 and 32 bits</text>
+<rect x="124.0" y="625.0" width="329.8" height="23.0" rx="3" fill="#6b5a12"/>
+<text x="124.0" y="642.0" font-size="16" fill="#e8eaed" textLength="329.8" xml:space="preserve">External memory capacity is expressed in bytes</text>
+<g transform="translate(78.0 673.0) scale(0.6667)" fill="none" stroke="#bac1cb" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9.5 6 6 6-6"/></g>
+<text x="102.0" y="686.0" font-size="17" fill="#a8c7fa" font-weight="600" textLength="117.2" xml:space="preserve">Unit of transfer</text>
+<text x="124.0" y="720.0" font-size="16" fill="#e8eaed" textLength="388.1" xml:space="preserve">For internal memory it equals the lines into the module</text>
+<text x="124.0" y="754.0" font-size="16" fill="#e8eaed" textLength="264.9" xml:space="preserve">External memory moves whole blocks</text>
+<text x="740.0" y="466.0" font-size="14" fill="#bac1cb" textLength="567.9" xml:space="preserve">4  Keep highlighting: each drag highlights when let go. Esc, or the pill&#x27;s close button, stops it</text>
+<rect x="740.0" y="480.0" width="660.0" height="330.0" rx="20" fill="#1e2328" stroke="#39414d" stroke-width="1"/>
+<rect x="760.0" y="500.0" width="620.0" height="290.0" rx="16" fill="#131618"/>
+<g transform="translate(778.0 527.0) scale(0.6667)" fill="none" stroke="#bac1cb" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9.5 6 6 6-6"/></g>
+<text x="802.0" y="540.0" font-size="17" fill="#a8c7fa" font-weight="600" textLength="65.5" xml:space="preserve">Capacity</text>
+<rect x="824.0" y="557.0" width="394.1" height="23.0" rx="3" fill="#6b5a12"/>
+<text x="824.0" y="574.0" font-size="16" fill="#e8eaed" textLength="394.1" xml:space="preserve">Internal memory capacity is expressed in bytes or words</text>
+<rect x="824.0" y="591.0" width="308.9" height="23.0" rx="3" fill="#6b5a12"/>
+<text x="824.0" y="608.0" font-size="16" fill="#e8eaed" textLength="308.9" xml:space="preserve">Common word lengths are 8, 16 and 32 bits</text>
+<rect x="824.0" y="625.0" width="329.8" height="23.0" rx="3" fill="#6b5a12"/>
+<text x="824.0" y="642.0" font-size="16" fill="#e8eaed" textLength="329.8" xml:space="preserve">External memory capacity is expressed in bytes</text>
+<g transform="translate(778.0 673.0) scale(0.6667)" fill="none" stroke="#bac1cb" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9.5 6 6 6-6"/></g>
+<text x="802.0" y="686.0" font-size="17" fill="#a8c7fa" font-weight="600" textLength="117.2" xml:space="preserve">Unit of transfer</text>
+<rect x="985.5" y="703.0" width="226.7" height="23.0" rx="3" fill="#6b5a12"/>
+<text x="824.0" y="720.0" font-size="16" fill="#e8eaed" textLength="388.1" xml:space="preserve">For internal memory it equals the lines into the module</text>
+<text x="824.0" y="754.0" font-size="16" fill="#e8eaed" textLength="264.9" xml:space="preserve">External memory moves whole blocks</text>
+<g transform="translate(1209.1 708.0) scale(1.0000)" fill="none" stroke="#e8eaed" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="m14.5 4.5 5 5-7 7-3-.5-1.5-1.5-.5-3z"/><path d="m8 14.5-3 3 2 1 2.5-2"/><path d="M4 21h16"/></g>
+<rect x="956.3" y="760.0" width="227.5" height="44.0" rx="22" fill="#000" fill-opacity="0.06"/>
+<rect x="958.3" y="762.0" width="223.5" height="40.0" rx="20" fill="#000" fill-opacity="0.09"/>
+<rect x="960.3" y="764.0" width="219.5" height="36.0" rx="18" fill="#000" fill-opacity="0.12"/>
+<rect x="961.3" y="762.0" width="217.5" height="34.0" rx="17" fill="#2a3038" stroke="#39414d" stroke-width="1"/>
+<rect x="975.3" y="772.0" width="14.0" height="14.0" rx="4" fill="#6b5a12" stroke="#bac1cb" stroke-width="1"/>
+<text x="997.3" y="784.0" font-size="13" fill="#e8eaed" textLength="71.1" xml:space="preserve">Highlighting</text>
+<text x="1078.4" y="784.0" font-size="13" fill="#bac1cb" textLength="62.3" xml:space="preserve">Esc to stop</text>
+<g transform="translate(1150.7 770.0) scale(0.7500)" fill="none" stroke="#e8eaed" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/></g>
+<text x="40.0" y="846.0" font-size="14" fill="#bac1cb" textLength="275.1" xml:space="preserve">5  Light: part of one line works the same way</text>
+<rect x="40.0" y="860.0" width="660.0" height="330.0" rx="20" fill="#ffffff" stroke="#c9cfd8" stroke-width="1"/>
+<rect x="60.0" y="880.0" width="620.0" height="290.0" rx="16" fill="#eef0f3"/>
+<g transform="translate(78.0 907.0) scale(0.6667)" fill="none" stroke="#5a6470" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9.5 6 6 6-6"/></g>
+<text x="102.0" y="920.0" font-size="17" fill="#2f5fb3" font-weight="600" textLength="65.5" xml:space="preserve">Capacity</text>
+<text x="124.0" y="954.0" font-size="16" fill="#1b1f24" textLength="394.1" xml:space="preserve">Internal memory capacity is expressed in bytes or words</text>
+<rect x="124.0" y="971.0" width="308.9" height="23.0" rx="3" fill="#b7ecc6"/>
+<text x="124.0" y="988.0" font-size="16" fill="#1b1f24" textLength="308.9" xml:space="preserve">Common word lengths are 8, 16 and 32 bits</text>
+<text x="124.0" y="1022.0" font-size="16" fill="#1b1f24" textLength="329.8" xml:space="preserve">External memory capacity is expressed in bytes</text>
+<g transform="translate(78.0 1053.0) scale(0.6667)" fill="none" stroke="#5a6470" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9.5 6 6 6-6"/></g>
+<text x="102.0" y="1066.0" font-size="17" fill="#2f5fb3" font-weight="600" textLength="117.2" xml:space="preserve">Unit of transfer</text>
+<rect x="285.5" y="1083.0" width="226.7" height="23.0" rx="0" fill="#2f5fb3"/>
+<text x="124.0" y="1100.0" font-size="16" fill="#1b1f24" textLength="161.5" xml:space="preserve">For internal memory it </text>
+<text x="285.5" y="1100.0" font-size="16" fill="#ffffff" textLength="226.7" xml:space="preserve">equals the lines into the module</text>
+<text x="124.0" y="1134.0" font-size="16" fill="#1b1f24" textLength="264.9" xml:space="preserve">External memory moves whole blocks</text>
+<rect x="517.1" y="1077.0" width="40.0" height="40.0" rx="20" fill="#000" fill-opacity="0.06"/>
+<rect x="519.1" y="1079.0" width="36.0" height="36.0" rx="18" fill="#000" fill-opacity="0.09"/>
+<rect x="521.1" y="1081.0" width="32.0" height="32.0" rx="16" fill="#000" fill-opacity="0.12"/>
+<rect x="522.1" y="1079.0" width="30.0" height="30.0" rx="15" fill="#e3e7ec" stroke="#c9cfd8" stroke-width="1"/>
+<g transform="translate(528.1 1084.0) scale(0.7500)" fill="none" stroke="#1b1f24" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="m14.5 4.5 5 5-7 7-3-.5-1.5-1.5-.5-3z"/><path d="m8 14.5-3 3 2 1 2.5-2"/><path d="M4 21h16"/></g>
+<path transform="translate(515.1 1108.0)" d="M0 0V17L4.2 13.2 7 19.5 9.6 18.3 6.9 12.2H12.5Z" fill="#fff" stroke="#111" stroke-width="1.1"/>
+<text x="740.0" y="846.0" font-size="14" fill="#bac1cb" textLength="157.2" xml:space="preserve">6  Light: the colours open</text>
+<rect x="740.0" y="860.0" width="660.0" height="330.0" rx="20" fill="#ffffff" stroke="#c9cfd8" stroke-width="1"/>
+<rect x="760.0" y="880.0" width="620.0" height="290.0" rx="16" fill="#eef0f3"/>
+<g transform="translate(778.0 907.0) scale(0.6667)" fill="none" stroke="#5a6470" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9.5 6 6 6-6"/></g>
+<text x="802.0" y="920.0" font-size="17" fill="#2f5fb3" font-weight="600" textLength="65.5" xml:space="preserve">Capacity</text>
+<text x="824.0" y="954.0" font-size="16" fill="#1b1f24" textLength="394.1" xml:space="preserve">Internal memory capacity is expressed in bytes or words</text>
+<rect x="824.0" y="971.0" width="308.9" height="23.0" rx="3" fill="#b7ecc6"/>
+<text x="824.0" y="988.0" font-size="16" fill="#1b1f24" textLength="308.9" xml:space="preserve">Common word lengths are 8, 16 and 32 bits</text>
+<text x="824.0" y="1022.0" font-size="16" fill="#1b1f24" textLength="329.8" xml:space="preserve">External memory capacity is expressed in bytes</text>
+<g transform="translate(778.0 1053.0) scale(0.6667)" fill="none" stroke="#5a6470" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9.5 6 6 6-6"/></g>
+<text x="802.0" y="1066.0" font-size="17" fill="#2f5fb3" font-weight="600" textLength="117.2" xml:space="preserve">Unit of transfer</text>
+<rect x="985.5" y="1083.0" width="226.7" height="23.0" rx="0" fill="#2f5fb3"/>
+<text x="824.0" y="1100.0" font-size="16" fill="#1b1f24" textLength="161.5" xml:space="preserve">For internal memory it </text>
+<text x="985.5" y="1100.0" font-size="16" fill="#ffffff" textLength="226.7" xml:space="preserve">equals the lines into the module</text>
+<text x="824.0" y="1134.0" font-size="16" fill="#1b1f24" textLength="264.9" xml:space="preserve">External memory moves whole blocks</text>
+<rect x="1217.1" y="1077.0" width="40.0" height="40.0" rx="20" fill="#000" fill-opacity="0.06"/>
+<rect x="1219.1" y="1079.0" width="36.0" height="36.0" rx="18" fill="#000" fill-opacity="0.09"/>
+<rect x="1221.1" y="1081.0" width="32.0" height="32.0" rx="16" fill="#000" fill-opacity="0.12"/>
+<rect x="1222.1" y="1079.0" width="30.0" height="30.0" rx="15" fill="#dbe6f8" stroke="#2f5fb3" stroke-width="1"/>
+<g transform="translate(1228.1 1084.0) scale(0.7500)" fill="none" stroke="#1b1f24" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="m14.5 4.5 5 5-7 7-3-.5-1.5-1.5-.5-3z"/><path d="m8 14.5-3 3 2 1 2.5-2"/><path d="M4 21h16"/></g>
+<rect x="960.1" y="1112.0" width="283.0" height="52.0" rx="19" fill="#000" fill-opacity="0.06"/>
+<rect x="962.1" y="1114.0" width="279.0" height="48.0" rx="17" fill="#000" fill-opacity="0.09"/>
+<rect x="964.1" y="1116.0" width="275.0" height="44.0" rx="15" fill="#000" fill-opacity="0.12"/>
+<rect x="965.1" y="1114.0" width="273.0" height="42.0" rx="14" fill="#ffffff" stroke="#c9cfd8" stroke-width="1"/>
+<rect x="978.1" y="1125.0" width="20.0" height="20.0" rx="5" fill="#ffe45c" stroke="#c9cfd8" stroke-width="1"/>
+<rect x="1008.1" y="1125.0" width="20.0" height="20.0" rx="5" fill="#b7ecc6" stroke="#c9cfd8" stroke-width="1"/>
+<rect x="1038.1" y="1125.0" width="20.0" height="20.0" rx="5" fill="#a9d1ff" stroke="#c9cfd8" stroke-width="1"/>
+<rect x="1068.1" y="1125.0" width="20.0" height="20.0" rx="5" fill="#ffb3da" stroke="#c9cfd8" stroke-width="1"/>
+<rect x="1098.1" y="1125.0" width="20.0" height="20.0" rx="5" fill="#ffcf99" stroke="#c9cfd8" stroke-width="1"/>
+<rect x="1129.1" y="1126.0" width="18.0" height="18.0" rx="4" fill="none" stroke="#5a6470" stroke-width="1.6"/>
+<path d="M1131.1 1142.0L1145.1 1128.0" stroke="#c62828" stroke-width="1.8"/>
+<rect x="1159.1" y="1125.0" width="1.0" height="20.0" rx="0" fill="#c9cfd8"/>
+<g transform="translate(1172.1 1125.0) scale(0.8333)" fill="none" stroke="#1b1f24" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="m14.5 4.5 5 5-7 7-3-.5-1.5-1.5-.5-3z"/><path d="m8 14.5-3 3 2 1 2.5-2"/><path d="M4 21h16"/></g>
+<g transform="translate(1204.1 1125.0) scale(0.8333)" fill="none" stroke="#1b1f24" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="8.5" y="8.5" width="11" height="11" rx="2"/><path d="M15.5 8.5V6.5a2 2 0 0 0-2-2h-7a2 2 0 0 0-2 2v7a2 2 0 0 0 2 2h2"/></g>
+</svg>
