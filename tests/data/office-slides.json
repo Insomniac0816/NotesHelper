@@ -123,7 +123,14 @@
             {
               "type": "block",
               "content": "Growth",
-              "source_page": 9
+              "source_page": 9,
+              "children": [
+                {
+                  "type": "image",
+                  "content": "Cells per day",
+                  "source_page": 9
+                }
+              ]
             }
           ]
         }
@@ -200,11 +207,6 @@
       "content": "Pass the model round",
       "page": 4,
       "reason": "speaker_notes"
-    },
-    {
-      "content": "Chart: Cells per day",
-      "page": 9,
-      "reason": "unsupported"
     }
   ]
 }

@@ -12,6 +12,7 @@ from xml.etree.ElementTree import Element
 
 from notes_helper.core.table import Table
 from notes_helper.importer.items import Box, ExtractConfig, Image, RemovedReason
+from notes_helper.importer.office.chart import read_office_chart
 from notes_helper.importer.office.outline import Entry, text_item
 from notes_helper.importer.office.package import Package, child
 
@@ -151,14 +152,18 @@ def table_entries(
     yield Entry("table", text_item(page, text, box), table=table.to_json())
 
 
-def chart_entry(package: Package, part: str, relation: str, page: int, box: Box, alt: str) -> Entry:
-    """A line that names a chart, which the app cannot draw."""
+def chart_entry(
+    package: Package, part: str, relation: str, page: int, box: Box, alt: str
+) -> tuple[Entry, RemovedReason | None]:
+    """The chart or, for one the app cannot draw as it is, a line that names it, and why."""
     link = package.links(part).get(relation)
     root = package.xml(link.target) if link is not None and not link.external else None
-    title = child(root, "c:chart", "c:title")
-    parts = [e.text or "" for e in title.iter() if e.tag == "a:t"] if title is not None else []
-    name = " ".join("".join(parts).split()) or alt
-    return Entry("text", text_item(page, f"Chart: {name}" if name else "Chart", box), first=True)
+    found = read_office_chart(root)
+    name = found.name or alt
+    item = text_item(page, f"Chart: {name}" if name else "Chart", box)
+    if found.chart is None:
+        return Entry("text", item, first=True), "unsupported"
+    return Entry("chart", item, graph=found.chart.to_json(), caption=found.caption or alt), None
 
 
 def diagram_lines(package: Package, part: str, relation: str) -> list[tuple[int, str]]:

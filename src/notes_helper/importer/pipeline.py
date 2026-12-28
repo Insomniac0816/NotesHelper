@@ -353,6 +353,7 @@ def _save(
                     source_page=node_draft.source_page if draft.pages else None,
                     image_path=image,
                     marks=node_draft.marks,
+                    graph=node_draft.graph,
                 )
                 ids[id(node_draft)] = node.id
                 if saved % SAVE_REPORT_EVERY == 0 or saved == total:

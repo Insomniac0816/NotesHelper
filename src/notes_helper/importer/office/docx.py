@@ -386,10 +386,10 @@ class _Reader:
             elif e.tag == "v:textpath":
                 found.watermark = " ".join((e.get("string") or "").split())
             elif e.tag == "c:chart":
-                entry = chart_entry(
-                    self._package, self._part, e.get("r:id", ""), PAGE, NO_BOX, alt_text(about)
+                relation, alt = e.get("r:id", ""), alt_text(about)
+                found.drawings.append(
+                    chart_entry(self._package, self._part, relation, PAGE, NO_BOX, alt)
                 )
-                found.drawings.append((entry, "unsupported"))
             elif e.tag == "dgm:relIds":
                 lines = diagram_lines(self._package, self._part, e.get("r:dm", ""))
                 for i, (level, text) in enumerate(lines):

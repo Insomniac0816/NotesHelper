@@ -8,7 +8,7 @@ levels are in the file, nothing is guessed from sizes and places as ``build.py``
   and so are its siblings of that level; the rest are blocks.
 - A list item goes under the nearest item before it with a lower level, in the same text box or
   run of paragraphs. A list after a plain line that ends in ":" goes under that line.
-- Pictures and tables go under the title they come after, in their place among its lines.
+- Pictures, charts and tables go under the title they come after, in their place among its lines.
 - A slide title that repeats the one before ("Memory (cont.)") is merged into it.
 
 ``OutlineReview`` is ``review.Review`` for these files: restoring an item puts it back in its
@@ -29,7 +29,7 @@ from notes_helper.importer.items import Box, Image, Item, Line, Page, Removed
 NO_BOX: Final[Box] = (0.0, 0.0, 0.0, 0.0)  # Word files say nothing about places
 _ENDS_WITH_COLON: Final = (":", "\uff1a")
 
-Kind = Literal["title", "text", "picture", "table"]
+Kind = Literal["title", "text", "picture", "table", "chart"]
 
 
 def text_item(page: int, text: str, box: Box = NO_BOX, size: float = 0.0, angle: int = 0) -> Line:
@@ -60,6 +60,8 @@ class Entry:
     first: bool = False  # starts a new text box: nothing before it is its parent
     note: bool = False  # a footnote: under the line before it, which stays the parent
     table: str = ""  # a table's content (``core.table``)
+    graph: str = ""  # a chart (``core.chart``), and what is written under it
+    caption: str = ""
 
     @property
     def text(self) -> str:
@@ -132,14 +134,17 @@ def _node(entry: Entry) -> DraftNode:
         "text": NodeType.LINE,
         "picture": NodeType.IMAGE,
         "table": NodeType.TABLE,
+        "chart": NodeType.IMAGE,
     }
+    text = entry.caption if entry.kind == "chart" else entry.table or entry.text
     return DraftNode(
         type=types[entry.kind],
-        content=entry.table or entry.text,
+        content=text,
         source_page=entry.item.page,
         image_path=entry.item.path if isinstance(entry.item, Image) else None,
         sources=(entry.item,),
         marks=entry.marks,
+        graph=entry.graph or None,
     )
 
 

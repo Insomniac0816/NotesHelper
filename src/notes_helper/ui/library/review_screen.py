@@ -78,8 +78,8 @@ REASON_HELP: Final[dict[RemovedReason, str]] = {
     "scanned_page": "The picture of a page whose text was read from it.",
     "uncertain_text": "Text in a picture that is unclear, very small, or on something in a photo.",
     "speaker_notes": "The notes written under a slide.",
-    "unsupported": "A chart, or a picture in a format this app can't show. Restoring it adds a "
-    "line with its name.",
+    "unsupported": "A kind of chart, or a picture in a format, that this app can't show. Restoring "
+    "it adds a line with its name.",
 }
 RESTORE_LABEL: Final = "Restore"
 REMOVE_AGAIN_LABEL: Final = "Remove again"
@@ -123,6 +123,8 @@ def removed_summary(removed: Removed) -> str:
 
 def node_label(node: DraftNode) -> str:
     if node.type == NodeType.IMAGE:
+        if node.graph is not None:
+            return f"Chart: {node.content}" if node.content else "Chart"
         return node.content or "Picture"
     if node.type == NodeType.TABLE:
         return "Table: " + " ".join(Table.from_json(node.content).cell_text().split())

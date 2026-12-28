@@ -31,8 +31,8 @@ Box = tuple[float, float, float, float]
 # uncertain_text: text the OCR is not sure of, or that is turned or vertical.
 # Found when reading a PowerPoint or Word file (office/, task 8.5), besides those above:
 # speaker_notes: the notes under a slide; one item for the whole slide.
-# unsupported: a chart, or a picture in a format the app cannot draw (EMF, WMF, TIFF), as a line
-#   that names it.
+# unsupported: a kind of chart, or a picture in a format, that the app cannot draw (stacked bars,
+#   EMF, WMF, TIFF), as a line that names it.
 RemovedReason = Literal[
     "hidden_text",
     "hidden_image",

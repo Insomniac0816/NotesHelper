@@ -17,6 +17,7 @@ from PySide6.QtWidgets import QToolTip, QWidget
 from pytestqt.qtbot import QtBot
 
 from import_helpers import lecture_pdf
+from notes_helper.core.drawing import is_chart
 from notes_helper.core.markdown import to_markdown
 from notes_helper.core.model import Note
 from notes_helper.db import Repository, connect
@@ -27,6 +28,7 @@ from notes_helper.ui.library.import_screen import ImportScreen
 from notes_helper.ui.library.notebooks_screen import NotebooksScreen
 from notes_helper.ui.library.review_screen import RemovedRow, ReviewScreen
 from notes_helper.ui.main_window import MainWindow
+from notes_helper.ui.reader.graph_row import GraphRow
 from notes_helper.ui.reader.pdf_place import PdfMode
 from notes_helper.ui.reader.reader_screen import (
     OPEN_ORIGINAL_TEXT,
@@ -204,6 +206,15 @@ def test_word_rows_have_no_page(qtbot: QtBot, app: App) -> None:
     (note,) = import_files(qtbot, app, HANDOUT)
     nodes = [item.node for root in app.repo.load_tree(note.id) for item in root.walk()]
     assert nodes and all(node.source_page is None for node in nodes)
+
+
+def test_a_chart_is_drawn_in_the_note(qtbot: QtBot, app: App) -> None:
+    (note,) = import_files(qtbot, app, SLIDES)
+    nodes = [item.node for root in app.repo.load_tree(note.id) for item in root.walk()]
+    (chart,) = [node for node in nodes if is_chart(node.graph)]
+    row = app.reader.note_view.row(chart.id)
+    assert isinstance(row, GraphRow) and row.is_chart and row.isVisible()
+    assert "Cells" in row.accessibleName() and "Mon, 1; Tue, 2" in row.accessibleName()
 
 
 def test_the_new_note_points_to_open_original(qtbot: QtBot, app: App) -> None:

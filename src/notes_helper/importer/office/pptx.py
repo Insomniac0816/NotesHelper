@@ -57,6 +57,7 @@ SLIDE_LEVEL: Final = 2
 _DEFAULT_SIZE: Final = 18.0  # of a text box; the size of a title only has to be larger
 _TITLE_SIZE: Final = 40.0
 _TITLES: Final = frozenset({"title", "ctrTitle"})
+_PICTURES: Final = ("picture", "chart")  # kinds of entry
 _FLAGGED: Final[dict[str, RemovedReason]] = {
     "ftr": "footer",
     "dt": "footer",
@@ -222,7 +223,7 @@ class _Reader:
             for entry in (p.entry for p in content if id(p.entry.item) not in flagged):
                 reason = _FLAGGED.get(shape.kind)
                 if hidden:
-                    reason = "hidden_image" if entry.kind == "picture" else "hidden_text"
+                    reason = "hidden_image" if entry.kind in _PICTURES else "hidden_text"
                 if reason is not None:
                     slide.flagged.append(Removed(entry.item, reason))
             if content:
@@ -271,16 +272,14 @@ class _Reader:
                         yield _Paragraph(entry, _DEFAULT_SIZE)
                 elif found.tag == "c:chart":
                     link = found.get("r:id", "")
-                    entry = chart_entry(self._package, part, link, page, box, alt)
-                    yield flagged(entry, "unsupported")
+                    yield flagged(*chart_entry(self._package, part, link, page, box, alt))
                 else:  # an embedded object shows as a picture; a new kind of chart does not
                     picture = next((e for e in found.iter() if e.tag == "p:pic"), None)
                     if picture is not None:
                         _, target = blip_part(self._package, part, picture)
                         yield flagged(*self._pictures.entry(target, page, box, alt))
                     else:
-                        entry = chart_entry(self._package, part, "", page, box, alt)
-                        yield flagged(entry, "unsupported")
+                        yield flagged(*chart_entry(self._package, part, "", page, box, alt))
             return
         fill = element if element.tag == "p:pic" else child(element, "p:spPr", "a:blipFill")
         has_picture, target = blip_part(self._package, part, fill)
@@ -368,7 +367,7 @@ class _Reader:
                     item = piece.entry.item
                     slide.body.append(piece.entry)
                     reason: RemovedReason = "repeated_image"
-                    if piece.entry.kind != "picture":
+                    if piece.entry.kind not in _PICTURES:
                         middle = (shape.box[1] + shape.box[3]) / 2
                         reason = "header" if middle < self._height / 2 else "footer"
                     own = next((r.reason for r in art.flagged if r.item is item), reason)
@@ -396,7 +395,10 @@ class _Reader:
         pages = []
         for slide in slides:
             entries = [*([slide.title] if slide.title is not None else []), *slide.body]
-            items = tuple(e.item for e in entries if id(e.item) not in flagged)
+            # A chart has no words of its own there: two without a title are not a repeat.
+            items = tuple(
+                e.item for e in entries if e.kind != "chart" and id(e.item) not in flagged
+            )
             pages.append(Page(slide.page, self._width, self._height, 0, items, scanned=False))
         return list(clean(ExtractResult(tuple(pages), ())).removed)
 

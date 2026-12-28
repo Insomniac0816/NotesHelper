@@ -91,6 +91,7 @@ class DraftNode:
     # The last page of a slide title merged with its repeats; None if it has none.
     last_page: int | None = None
     marks: Marks = ()  # Formula marks of text set in a maths font (task 7.23)
+    graph: str | None = None  # an image node the app draws: a chart of an Office file (9.22)
 
     @property
     def page_range(self) -> tuple[int, int]:
