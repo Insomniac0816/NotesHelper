@@ -10,7 +10,7 @@ from __future__ import annotations
 import json
 import sqlite3
 from collections import defaultdict
-from collections.abc import Callable, Collection, Iterable, Iterator, Mapping
+from collections.abc import Callable, Collection, Iterable, Iterator, Mapping, Sequence
 from contextlib import contextmanager
 from dataclasses import replace
 from datetime import UTC, datetime
@@ -27,6 +27,22 @@ from notes_helper.core.board import (
     card_name,
 )
 from notes_helper.core.flashcards import CardRow, Grade, Memory, Phase
+from notes_helper.core.links import (
+    CHOICES,
+    LINKABLE,
+    Backlink,
+    Choices,
+    LinkTarget,
+    best,
+    from_each_note,
+    outside_targets,
+    refreshed,
+    repointed,
+    retitled,
+    short_title,
+    snippet,
+    title_of,
+)
 from notes_helper.core.marks import Marks, from_json, to_json
 from notes_helper.core.model import (
     CENTRE,
@@ -752,6 +768,9 @@ class Repository:
         made while reading, task 8.8): the next version has it, and a restore keeps the note
         as it is first.
 
+        Links in other notes to a row that has another title now, or came back, are changed to
+        match (task 9.9), with no version or draft of theirs touched.
+
         Returns the real id of every new node, by its temporary id.
         """
         if tree.note_id not in (None, note_id):
@@ -793,13 +812,20 @@ class Repository:
                     ),
                 )
                 ids[node.id] = _lastrowid(cur)
+            for node in tree.walk():  # a link may lead to a row stored after its own
+                if node.id in ids and (marks := repointed(node.marks, ids)) != node.marks:
+                    self._conn.execute(
+                        "UPDATE nodes SET marks = ? WHERE id = ?", (to_json(marks), ids[node.id])
+                    )
             # Kept nodes move to their new parents before anything is deleted, so a
             # deleted parent's cascade never takes a node that moved out from under it.
             for node in tree.walk():
                 before = stored.get(node.id)
                 if before is None:
                     continue
-                after = replace(node, parent_id=real(node.parent_id))
+                after = replace(
+                    node, parent_id=real(node.parent_id), marks=repointed(node.marks, ids)
+                )
                 if after == before:
                     continue
                 self._conn.execute(
@@ -821,10 +847,14 @@ class Repository:
                 )
             gone = [(node_id,) for node_id in stored if node_id not in tree]
             self._conn.executemany("DELETE FROM nodes WHERE id = ?", gone)
-            for old_id, temporary in (came_back or {}).items():
-                if temporary in ids:
-                    self._row_came_back(old_id, ids[temporary])
-                    self._card_came_back(old_id, ids[temporary])
+            back = {
+                o: ids[temporary] for o, temporary in (came_back or {}).items() if temporary in ids
+            }
+            for old_id, new_id in back.items():
+                self._row_came_back(old_id, new_id)
+                self._card_came_back(old_id, new_id)
+                self._link_came_back(note_id, old_id, new_id)
+            self._follow_links(note_id, tree, stored, ids)
             if board is not None:
                 self._write_layout(board.renumbered(ids))
             if title is not None:
@@ -886,13 +916,14 @@ class Repository:
         return None if row is None else NoteVersion(*row)
 
     def version_tree(self, version_id: int) -> Tree:
-        """A version's nodes as a tree, with the ids they had when it was taken."""
+        """A version's nodes as a tree, with the ids they had when it was taken. Links to other
+        notes are as those are now (task 9.9)."""
         version = self._require_version(version_id)
         (data,) = self._conn.execute(
             "SELECT data FROM note_versions WHERE id = ?", (version_id,)
         ).fetchone()
-        items = json.loads(data)["nodes"]
-        return Tree(_node_from_dict(version.note_id, item) for item in items)
+        nodes = [_node_from_dict(version.note_id, item) for item in json.loads(data)["nodes"]]
+        return Tree(self.refresh_links(nodes))
 
     def rename_version(self, version_id: int, name: str | None) -> NoteVersion:
         """Name a version, or clear its name (None or blank). Named versions are kept."""
@@ -933,7 +964,12 @@ class Repository:
                 return None if node_id is None else temporary.get(node_id, node_id)
 
             tree = Tree(
-                replace(node, id=temporary.get(node.id, node.id), parent_id=mapped(node.parent_id))
+                replace(
+                    node,
+                    id=temporary.get(node.id, node.id),
+                    parent_id=mapped(node.parent_id),
+                    marks=repointed(node.marks, temporary),
+                )
                 for node in old.walk()
             )
             ids = self.save_tree(
@@ -1012,10 +1048,8 @@ class Repository:
         if row is None:
             return None
         title, nodes, saved_at = row
-        items = json.loads(nodes)
-        return NoteDraft(
-            note_id, title, tuple(_node_from_dict(note_id, item) for item in items), saved_at
-        )
+        read = [_node_from_dict(note_id, item) for item in json.loads(nodes)]
+        return NoteDraft(note_id, title, self.refresh_links(read), saved_at)
 
     def delete_draft(self, note_id: int) -> None:
         """Forget the note's draft, if it has one."""
@@ -1528,6 +1562,180 @@ class Repository:
             " AND NOT EXISTS (SELECT 1 FROM nodes WHERE id <> ?"
             f" AND (id = ? OR id IN ({_SAME_CARD})))",
             (new_id, old_id, old_id, new_id, old_id, old_id),
+        )
+
+    # Links between notes (task 9.9)
+
+    def link_targets(self, ids: Iterable[int]) -> dict[int, LinkTarget]:
+        """The rows ``ids`` that are there, by the id asked for; one that came back under
+        another id is found by its old one too. None for a row that is gone."""
+        found: dict[int, LinkTarget] = {}
+        for asked in ids:
+            node_id, seen = asked, {asked}
+            while (target := self._link_target(node_id)) is None:
+                row = self._conn.execute(
+                    "SELECT came_back_as FROM lost_rows WHERE id = ?", (node_id,)
+                ).fetchone()
+                if row is None or row[0] is None or row[0] in seen:
+                    break
+                node_id = row[0]
+                seen.add(node_id)
+            if target is not None:
+                found[asked] = target
+        return found
+
+    def _link_target(self, node_id: int) -> LinkTarget | None:
+        node = self.get_node(node_id)
+        if node is None:
+            return None
+        note, notebook_id, notebook = self._conn.execute(
+            "SELECT notes.title, notebooks.id, notebooks.name FROM notes"
+            " JOIN notebooks ON notebooks.id = notes.notebook_id WHERE notes.id = ?",
+            (node.note_id,),
+        ).fetchone()
+        return LinkTarget(node_id, title_of(node), node.note_id, note, notebook_id, notebook)
+
+    def lost_in(self, ids: Iterable[int]) -> dict[int, int]:
+        """The notes the deleted rows ``ids`` were in, as far as it is known."""
+        found = {}
+        for node_id in ids:
+            row = self._conn.execute(
+                "SELECT note_id FROM lost_rows WHERE id = ?", (node_id,)
+            ).fetchone()
+            if row is not None:
+                found[node_id] = row[0]
+        return found
+
+    def refresh_links(self, nodes: Sequence[Node]) -> tuple[Node, ...]:
+        """All of a note's ``nodes`` as they were kept aside (a version, a draft), with their
+        links to rows of other notes as those are now."""
+        found = self.link_targets(outside_targets(nodes))
+        return tuple(refreshed(node, found) for node in nodes) if found else tuple(nodes)
+
+    def backlinks(self, note_id: int) -> dict[int, tuple[Backlink, ...]]:
+        """The links to rows of the note, by the row they lead to: its own first, then those of
+        its notebook, then the others, each note's in reading order."""
+        rows = self._conn.execute(
+            f"SELECT node_links.target_id, notes.title, notebooks.id, notebooks.name,"
+            f" {_columns_of('n')} FROM nodes AS target"
+            " JOIN node_links ON node_links.target_id = target.id"
+            " JOIN nodes AS n ON n.id = node_links.node_id"
+            " JOIN notes ON notes.id = n.note_id"
+            " JOIN notebooks ON notebooks.id = notes.notebook_id"
+            " JOIN notes AS here ON here.id = target.note_id"
+            " WHERE target.note_id = ? AND n.note_id NOT IN (SELECT note_id FROM boards)"
+            " ORDER BY notes.id != here.id, notebooks.id != here.notebook_id,"
+            " notebooks.name COLLATE NOCASE, notebooks.id, notes.position, notes.id",
+            (note_id,),
+        ).fetchall()
+        order: dict[int, dict[int, int]] = {}
+        found: dict[int, list[Backlink]] = {}
+        for target, note, notebook_id, notebook, *columns in rows:
+            node = _node(tuple(columns))
+            if node.note_id not in order:
+                order[node.note_id] = {
+                    i: at for at, i in enumerate(self._reading_order(node.note_id))
+                }
+            text = snippet(node.content, node.marks, target)
+            found.setdefault(target, []).append(
+                Backlink(node.id, node.note_id, note, notebook_id, notebook, *text)
+            )
+        notes = list(order)
+        return {
+            target: tuple(
+                sorted(
+                    links,
+                    key=lambda link: (
+                        notes.index(link.note_id),
+                        order[link.note_id].get(link.node_id, 0),
+                    ),
+                )
+            )
+            for target, links in found.items()
+        }
+
+    def link_choices(
+        self, query: str, note_id: int, *, here: bool, skip_notebook: int | None = None
+    ) -> Choices:
+        """The rows of other notes to link to from note ``note_id``: of its own notebook
+        (``here``) or of the others, the best first (``core.links.best``). With nothing typed,
+        some of each note."""
+        words = query.split()
+        kinds = ", ".join(f"'{kind.value}'" for kind in sorted(LINKABLE))
+        where, params = "", [note_id, note_id]
+        extra: list[object] = []
+        for word in words:
+            where += " AND (n.content || ' ' || notes.title) LIKE ? ESCAPE '\\'"
+            escaped = word.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+            extra.append(f"%{escaped}%")
+        if skip_notebook is not None:
+            where += " AND notebooks.id != ?"
+            extra.append(skip_notebook)
+        first = " ".join(words).replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+        rows = self._conn.execute(
+            "SELECT n.id, n.content, notes.id, notes.title, notebooks.id, notebooks.name,"
+            " count(*) OVER () FROM nodes AS n JOIN notes ON notes.id = n.note_id"
+            " JOIN notebooks ON notebooks.id = notes.notebook_id"
+            f" WHERE n.type IN ({kinds}) AND trim(n.content) <> '' AND n.note_id != ?"
+            f" AND notebooks.id {'=' if here else '!='}"
+            " (SELECT notebook_id FROM notes WHERE id = ?)"
+            f" AND n.note_id NOT IN (SELECT note_id FROM boards){where}"
+            " ORDER BY n.content NOT LIKE ? ESCAPE '\\', n.content NOT LIKE ? ESCAPE '\\',"
+            " notebooks.name COLLATE NOCASE, notebooks.id, notes.position, notes.id,"
+            " n.type = 'block', n.id LIMIT ?",
+            (*params, *extra, f"{first}%", f"%{first}%", CHOICES if words else -1),
+        ).fetchall()
+        found = [LinkTarget(row[0], short_title(row[1]), *row[2:6]) for row in rows]
+        return best(found, query, rows[0][6] if rows else 0) if words else from_each_note(found)
+
+    def _link_came_back(self, note_id: int, old_id: int, new_id: int) -> None:
+        """A deleted row is stored again as ``new_id``: the links stored lead there. What is
+        kept aside with the old id finds it by ``lost_rows``."""
+        self._conn.execute(
+            "INSERT OR REPLACE INTO lost_rows(id, note_id, came_back_as) VALUES (?, ?, ?)",
+            (old_id, note_id, new_id),
+        )
+        for holder in self._link_holders(old_id):
+            self._set_text(holder, holder.content, repointed(holder.marks, {old_id: new_id}))
+
+    def _follow_links(
+        self, note_id: int, tree: Tree, stored: Mapping[int, Node], ids: Mapping[int, int]
+    ) -> None:
+        """The links in other notes to rows of ``tree``, just stored over ``stored``, show the
+        rows' titles as they are now, and so do links to the rows changed by that."""
+        todo = [
+            ids.get(node.id, node.id)
+            for node in tree.walk()
+            if (before := stored.get(node.id)) is None or before.content != node.content
+        ]
+        done: set[int] = set()
+        while todo:
+            target = todo.pop()
+            if target in done:
+                continue
+            done.add(target)
+            for holder in self._link_holders(target):
+                if holder.note_id == note_id:
+                    continue  # the edit saw to its own links
+                node = self._require_node(target)
+                content, marks = retitled(holder.content, holder.marks, {target: title_of(node)})
+                if content != holder.content:
+                    self._set_text(holder, content, marks)
+                    todo.append(holder.id)
+
+    def _link_holders(self, target: int) -> list[Node]:
+        rows = self._conn.execute(
+            f"SELECT {_columns_of('n')} FROM node_links"
+            " JOIN nodes AS n ON n.id = node_links.node_id"
+            " WHERE target_id = ?",
+            (target,),
+        ).fetchall()
+        return [_node(row) for row in rows]
+
+    def _set_text(self, node: Node, content: str, marks: Marks) -> None:
+        self._conn.execute(
+            "UPDATE nodes SET content = ?, marks = ? WHERE id = ?",
+            (content, to_json(marks), node.id),
         )
 
     # The graph sketcher (task 8.10): saved graphs, for the whole app, and the Workshop's plane

@@ -209,6 +209,7 @@ def test_the_format_menu_acts_like_the_keys(qtbot: QtBot, window: Window) -> Non
         f"Subscript\t{tip_text('Ctrl+=')}",  # task 7.20
         f"Superscript\t{tip_text('Ctrl+Shift+=')}",
         f"Symbol\u2026\t{tip_text('Ctrl+Shift+G')}",  # task 7.22
+        f"Link to a heading\u2026\t{tip_text('Ctrl+K')}",  # task 9.9
         f"Equation\u2026\t{tip_text('Ctrl+Shift+Q')}",  # task 7.24
         "Size",  # 8.30: Size and Text colour are here at every width
         "Text colour",

@@ -37,6 +37,9 @@ which their widgets handle themselves, so they are fixed.
 
 Task 8.23 added Find (Ctrl+F) and Search all notes (Ctrl+Shift+F).
 
+Task 9.9 added Link to a heading (Ctrl+K, as most apps have it) and Follow a link
+(Ctrl+Enter), both on the note only.
+
 Task 6.9 added Insert table (Ctrl+Shift+T).
 
 Task 7.24 added Equation (Ctrl+Shift+Q, free on every layout: Ctrl+Alt+E is AltGr+E, the
@@ -437,6 +440,20 @@ SHORTCUTS: Final[tuple[Shortcut, ...]] = (
         "While typing: pick a Greek letter, maths symbol or arrow to put at the cursor. "
         "Typing a LaTeX name such as \\sigma and a space works too.",
         ("Ctrl+Shift+G",),
+    ),
+    Shortcut(
+        "link",
+        Group.EDITING,
+        "Link to a heading",
+        "While typing: pick a heading or block of any note to link to. Typing [[ works too.",
+        ("Ctrl+K",),
+    ),
+    Shortcut(
+        "follow_link",
+        Group.READING,
+        "Follow a link",
+        "Go to the heading the row's link leads to. On a heading with links to it, show them.",
+        ("Ctrl+Return", "Ctrl+Enter"),
     ),
     Shortcut(
         "copy_rows",

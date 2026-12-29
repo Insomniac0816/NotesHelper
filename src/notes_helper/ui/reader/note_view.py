@@ -66,6 +66,11 @@ cursor says no. Near the top or bottom edge the page scrolls. Letting go asks ``
 to move the nodes (one undo step); Escape, or anything that redraws the page, cancels with
 no change.
 
+Links between notes (task 9.9): a click on a link while reading, Ctrl/Cmd+click while editing,
+or ``follow_from_row`` (a key) asks the reader to go there (``note_link_followed``). A row that
+others link to has a chip under it with the list of them (``BacklinksPanel``). What each link
+leads to, and what links here, the reader says with ``set_links``.
+
 Rows not made yet (task 9.10): a long note has thousands of rows, so only those near the
 view are widgets, and the rest are made as the student scrolls to them. ``_slots`` holds every
 row of the page, made or not; a ``Filler`` keeps the room of those that are not, at a guessed
@@ -118,8 +123,9 @@ from __future__ import annotations
 
 import bisect
 import math
+import sys
 from collections.abc import Callable, Collection, Iterable, Iterator, Mapping, Sequence
-from contextlib import contextmanager
+from contextlib import contextmanager, nullcontext
 from dataclasses import dataclass
 from itertools import islice
 from pathlib import Path
@@ -147,6 +153,7 @@ from PySide6.QtWidgets import (
     QMenu,
     QScrollArea,
     QSizePolicy,
+    QToolTip,
     QVBoxLayout,
     QWidget,
 )
@@ -156,6 +163,14 @@ from notes_helper.core import design_scale, marks
 from notes_helper.core.callout import CALLOUT_TYPES, Callout, callout_of
 from notes_helper.core.drawing import DrawingKind
 from notes_helper.core.hoist import branch_forest, fallback, find, path_to
+from notes_helper.core.links import (
+    BROKEN_TEXT,
+    Backlink,
+    LinkTarget,
+    count_text,
+    place_name,
+    targets_of,
+)
 from notes_helper.core.model import Node, NodeType, TreeNode
 from notes_helper.core.outline import (
     collapsible_ids,
@@ -204,16 +219,20 @@ from notes_helper.ui.callouts import CalloutMenu, paint_box
 from notes_helper.ui.editor.cell_editor import CellEditor, CellHost
 from notes_helper.ui.editor.equation_editor import EquationEditor
 from notes_helper.ui.editor.inline_editor import InlineEditor
+from notes_helper.ui.editor.link_picker import Group
 from notes_helper.ui.note_font import NoteFonts
+from notes_helper.ui.reader.backlinks import ROOM, BacklinksPanel
 from notes_helper.ui.reader.blank_editor import BlankEditor
 from notes_helper.ui.reader.filler import Filler, RowLook, expected_height
 from notes_helper.ui.reader.graph_row import GraphRow
 from notes_helper.ui.reader.node_row import (
     CALLOUT_INSET,
     CALLOUT_SPACE,
+    EDIT_PAD_X,
     GUTTER,
     INDENT_STEP,
     LEADING,
+    PANEL_GAP,
     CalloutBox,
     EquationRow,
     ImageRow,
@@ -570,6 +589,7 @@ class NoteView(QScrollArea):
     link_requested = Signal(object, int)
     move_under_requested = Signal(object)  # row ids: Move under… in a menu (task 8.30)
     unlink_requested = Signal(object, int)
+    note_link_followed = Signal(int, int)  # the row left, and the one to go to (task 9.9)
 
     def __init__(self, parent: QWidget | None = None) -> None:
         super().__init__(parent)
@@ -654,6 +674,13 @@ class NoteView(QScrollArea):
         self.callout_state: Callable[[Collection[int]], CalloutState] = lambda ids: CalloutState(
             None, False, False
         )
+        # Links between notes (task 9.9): the rows that links lead to, by id (one that is not
+        # here is gone; None: links do nothing on this page), and the links to this note's rows.
+        self._link_targets: Mapping[int, LinkTarget] | None = None
+        self._backlinks: Mapping[int, tuple[Backlink, ...]] = {}
+        self._link_place = (0, 0)  # the open note and its notebook
+        self._open_backlinks: set[int] = set()  # the rows whose list is open
+        self.link_choices: Callable[[int, str], tuple[Sequence[Group], int]] | None = None
         self._equation_editor: EquationEditor | None = None  # task 7.24, once opened
         self._equation_row: NodeRow | None = None  # the row it is open under
         self._changed: frozenset[int] = frozenset()
@@ -857,6 +884,8 @@ class NoteView(QScrollArea):
             height = self._heights[node_id] = expected_height(
                 slot.item.node, slot.kind, slot.indent, self._row_width(slot), look
             )
+            if node_id in self._backlinks and self._study is None:
+                height = self._heights[node_id] = height + ROOM + PANEL_GAP
         return height
 
     def _expected_entry(self, node_id: int, filler: Filler) -> int | None:
@@ -1001,6 +1030,7 @@ class NoteView(QScrollArea):
         if node_id in self._collapsed:
             row.set_collapsed(True, self._counts.get(node_id, 0))
         self._paint_row_study(row)
+        self._show_backlinks(row)
         self._paint_callout(row)
         self._paint_row_matches(row)
         self.text_select.paint_row(row)
@@ -1534,6 +1564,7 @@ class NoteView(QScrollArea):
             out.triggered.connect(lambda: self.hoist_requested.emit(parent))
             whole = menu.addAction(LEAVE_FOCUS_TEXT)
             whole.triggered.connect(lambda: self.hoist_requested.emit(None))
+        self._note_link_actions(menu, row)
         self._card_actions(menu, row)
         if self._editing and row.item.node.type is NodeType.LINE:
             chosen = self.selected_ids if row.node_id in self._selection else ()
@@ -1674,6 +1705,183 @@ class NoteView(QScrollArea):
         menu.exec(at)
         menu.deleteLater()
 
+    # Links between notes (task 9.9)
+
+    def preset_links(
+        self,
+        note_id: int,
+        notebook_id: int,
+        targets: Mapping[int, LinkTarget],
+        backlinks: Mapping[int, tuple[Backlink, ...]],
+    ) -> None:
+        """``set_links`` for the note that ``set_note`` is about to show."""
+        if self._link_place[0] != note_id:
+            self._open_backlinks.clear()
+        self._link_place = (note_id, notebook_id)
+        self._link_targets, self._backlinks = targets, backlinks
+
+    def set_links(
+        self,
+        targets: Mapping[int, LinkTarget],
+        backlinks: Mapping[int, tuple[Backlink, ...]],
+    ) -> None:
+        """What the note's links lead to, and what links to its rows, changed: draw again only
+        the rows that show it."""
+        was, before = self._link_targets, self._backlinks
+        if targets == was and backlinks == before:
+            return
+        self._link_targets, self._backlinks = targets, backlinks
+        turned = (was.keys() ^ targets.keys()) if was is not None else targets.keys()
+        rooms = before.keys() ^ backlinks.keys()
+        for node_id in rooms:
+            self._heights.pop(node_id, None)
+        with self._still(), self._one_layout() if rooms else nullcontext():
+            for row in self._by_id.values():
+                if turned and not turned.isdisjoint(targets_of(row.marks)):
+                    row.restyle()
+                self._show_backlinks(row)
+            if rooms:
+                self._measure_fillers()
+        if turned and self._editor is not None and self._editor_row is not None:
+            self._editor.restyle_links()
+        self.sync_editor()
+
+    def _show_backlinks(self, row: NodeRow) -> None:
+        """The chip of links to ``row`` under it, if there are any. Not in study mode: the list
+        could show what a blank hides."""
+        links = self._backlinks.get(row.node_id, ()) if self._study is None else ()
+        panel = row.panel
+        if panel is not None and not isinstance(panel, BacklinksPanel):
+            return  # the equation editor: it gives the room back
+        if not links:
+            if panel is not None:
+                if panel.isAncestorOf(QApplication.focusWidget() or self):
+                    row.setFocus(Qt.FocusReason.OtherFocusReason)
+                row.set_panel(None)
+                panel.hide()
+                panel.deleteLater()
+            return
+        if panel is not None:
+            panel.set_links(links)
+            return
+        node_id = row.node_id
+        made = BacklinksPanel(
+            links,
+            self._link_place[1],
+            open_=node_id in self._open_backlinks,
+            inset=EDIT_PAD_X if self._editing else 0,
+        )
+        made.chosen.connect(lambda link: self.note_link_followed.emit(node_id, link.node_id))
+        made.opened.connect(lambda open_: self._backlinks_opened(node_id, open_))
+        made.resized.connect(lambda: self._backlinks_resized(node_id))
+        made.left.connect(lambda: self._leave_backlinks(node_id))
+        row.set_panel(made)
+
+    def _backlinks_opened(self, node_id: int, open_: bool) -> None:
+        (self._open_backlinks.add if open_ else self._open_backlinks.discard)(node_id)
+        row = self._by_id.get(node_id)
+        if open_ and row is not None and row.panel is not None:
+            self.ensureWidgetVisible(row.panel, 0, 24)
+
+    def _backlinks_resized(self, node_id: int) -> None:
+        row = self._by_id.get(node_id)
+        if row is not None and not self._arranging:
+            row.updateGeometry()
+            self._settle()
+            row.place_panel()
+
+    def _leave_backlinks(self, node_id: int) -> None:
+        row = self._by_id.get(node_id)
+        if row is not None:
+            self.focus_row(row)
+
+    def link_broken(self, target: int) -> bool:
+        """RowHost: whether the row a link leads to is gone."""
+        return self._link_targets is not None and target not in self._link_targets
+
+    def link_tip(self, target: int) -> str:
+        """RowHost: where a link goes; "" while links do nothing (highlighting goes on)."""
+        targets = self._link_targets
+        if targets is None or self.text_select.pen is not None:
+            return ""
+        found = targets.get(target)
+        if found is None:
+            return BROKEN_TEXT
+        here = found.note_id == self._link_place[0]
+        place = place_name(found.notebook, found.note)
+        if not self._editing:
+            return "In this note" if here else place
+        key = "Cmd" if sys.platform == "darwin" else "Ctrl"
+        return f"{f'{found.title}, in this note' if here else place}. {key}+click to open"
+
+    def follow_link(self, row: NodeRow, target: int) -> bool:
+        """RowHost: a link of ``row`` was clicked."""
+        targets = self._link_targets
+        if targets is None or target not in targets or self.text_select.pen is not None:
+            return False
+        self.note_link_followed.emit(row.node_id, target)
+        return True
+
+    def links_of(self, row: NodeRow) -> list[LinkTarget]:
+        """The rows that the links of ``row`` lead to, in the order of the text."""
+        targets = self._link_targets or {}
+        found = dict.fromkeys(target for _, _, target in marks.link_marks(row.marks))
+        return [targets[target] for target in found if target in targets]
+
+    def follow_from_row(self) -> bool:
+        """The key: follow the link at the cursor, or the only one of the row in use. With
+        several a short menu asks which. A row with no link opens the list of links to it."""
+        node_id = self.focused_node()
+        row = self.row(node_id) if node_id is not None and self.has(node_id) else None
+        if row is None or self._link_targets is None:
+            return False
+        editor = self._editor
+        if self._editor_row is row and editor is not None and editor.hasFocus():
+            at = editor.link_at_cursor()
+            if at is not None and self.follow_link(row, at):
+                return True
+        found = self.links_of(row)
+        if len(found) == 1:
+            return self.follow_link(row, found[0].node_id)
+        if found:
+            menu = QMenu(self)
+            menu.setObjectName("noteLinks")
+            self._note_link_entries(menu, row, found)
+            menu.setActiveAction(menu.actions()[0])
+            menu.exec(row.mapToGlobal(row.editor_rect().bottomLeft().toPoint()))
+            menu.deleteLater()
+            return True
+        if isinstance(row.panel, BacklinksPanel):
+            row.panel.toggle()
+            return True
+        if any(self.link_broken(target) for target in targets_of(row.marks)):
+            place = row.mapToGlobal(row.editor_rect().bottomLeft().toPoint())
+            QToolTip.showText(place, BROKEN_TEXT, row)
+        return False
+
+    def _note_link_entries(self, menu: QMenu, row: NodeRow, found: list[LinkTarget]) -> None:
+        for target in found:
+            title = target.title.replace("&", "&&")
+            action = menu.addAction(f"Go to “{title}”")
+            action.setObjectName("followLink")
+            set_icon(action, "link", "text")
+            action.triggered.connect(lambda _=False, to=target.node_id: self.follow_link(row, to))
+
+    def _note_link_actions(self, menu: QMenu, row: NodeRow) -> None:
+        """A row's menu: follow each of its links, and open or close the list of links to it."""
+        found = self.links_of(row)
+        panel = row.panel
+        if not found and not isinstance(panel, BacklinksPanel):
+            return
+        menu.addSeparator()
+        self._note_link_entries(menu, row, found)
+        if isinstance(panel, BacklinksPanel):
+            count = count_text(len(self._backlinks.get(row.node_id, ())))
+            label = f"{'Hide' if panel.is_open else 'Show'} {count} to this"
+            action = menu.addAction(label)
+            action.setObjectName("showBacklinks")
+            action.triggered.connect(lambda: QTimer.singleShot(0, panel, panel.toggle))
+
     def _hide_action(self, menu: QMenu, row: NodeRow) -> None:
         """Edit mode, on a highlight (task 6.17): hide it in study mode, or show it. While
         typing in the row it acts on the highlight at the cursor, else on the highlights
@@ -1736,6 +1944,7 @@ class NoteView(QScrollArea):
         row = self._editor_row
         if row is None or not self._editing:
             return
+        self._note_link_actions(menu, row)
         self._card_actions(menu, row)
         self._move_action(menu, row)
         self._link_actions(menu, row)
@@ -2395,6 +2604,10 @@ class NoteView(QScrollArea):
             if self._text_editor is None:
                 self._text_editor = InlineEditor(host)
                 self._text_editor.extend_menu = self._text_menu
+                self._text_editor.link_broken = self.link_broken
+                self._text_editor.link_tip = self.link_tip
+                self._text_editor.follow_link = self._follow_from_text
+            self._text_editor.link_choices = self.link_choices
             editor = self._text_editor
         editor.symbol_names = self._symbol_names
         editor.fonts = self._fonts
@@ -2403,6 +2616,10 @@ class NoteView(QScrollArea):
             self._editor.setParent(self)
         self._editor = editor
         return editor
+
+    def _follow_from_text(self, target: int) -> None:
+        if self._editor_row is not None:
+            self.follow_link(self._editor_row, target)
 
     def _open_editor(
         self, row: NodeRow, cell: tuple[int, int] | None = None
@@ -2603,6 +2820,11 @@ class NoteView(QScrollArea):
             picture=picture,
         )
         self._equation_row = row
+        chip = row.panel
+        if chip is not None:
+            row.set_panel(None)
+            chip.hide()
+            chip.deleteLater()
         row.set_panel(editor)
         self._settle()
         row.place_panel()
@@ -2681,6 +2903,7 @@ class NoteView(QScrollArea):
             return
         if row is not None and isValid(row):
             row.set_panel(None)
+            self._show_backlinks(row)
         editor.hide()
         editor.setParent(self)
 
@@ -3055,9 +3278,14 @@ class NoteView(QScrollArea):
         """Study mode on with ``session`` (what happened to each blank), or off (None)."""
         self._release_blank()
         self.text_select.cancel()
+        turned = (self._study is None) != (session is None)
         self._study = session
         if self._built:
             self._paint_study()
+            if turned and self._backlinks:
+                self._forget_heights()
+                for row in self._by_id.values():
+                    self._show_backlinks(row)
         self.study_changed.emit()
 
     def repaint_study(self) -> None:
@@ -3617,6 +3845,7 @@ class NoteView(QScrollArea):
                     item.node = changed.get(item.node.id, item.node)
             for node_id, node in changed.items():
                 row, slot = self._by_id.get(node_id), self._slots.get(node_id)
+                self._heights.pop(node_id, None)
                 if row is not None:
                     row.set_node(node)
                 elif slot is not None:
@@ -4092,6 +4321,8 @@ class NoteView(QScrollArea):
             self._update_drop()
         if not self._filling:
             self.text_select.page_moved()
+            if self._editor is not None:
+                self._editor.place_links()
 
     @Slot()
     def _save_scroll(self) -> None:

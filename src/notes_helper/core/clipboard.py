@@ -23,12 +23,13 @@ import base64
 import binascii
 import json
 from collections.abc import Callable, Collection, Iterable
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Any, Final
 
 from notes_helper.core import marks as fmt
 from notes_helper.core.drawing import description, read_drawing
 from notes_helper.core.editing import pasted_lines
+from notes_helper.core.links import repointed
 from notes_helper.core.marks import Marks
 from notes_helper.core.model import Node, NodeType, Style
 from notes_helper.core.table import Table
@@ -284,6 +285,8 @@ def paste_nodes(
                 graph=node.graph,
             )
         )
+    if copied.cut and new_id is not None:  # links among rows moved to another note go along (9.9)
+        out = [replace(node, marks=repointed(node.marks, ids)) for node in out]
     return tuple(out)
 
 

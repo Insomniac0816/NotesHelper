@@ -16,6 +16,7 @@ deleted.
 from __future__ import annotations
 
 from collections import OrderedDict
+from collections.abc import Callable
 from typing import Final
 
 from notes_helper.core.tree import Tree
@@ -57,6 +58,15 @@ class KeptHistories[T]:
             del self._kept[note_id]
             return None
         return value
+
+    def change(self, note_id: int, change: Callable[[Tree, T], tuple[Tree, T]]) -> None:
+        """Put ``change(tree, value)`` in place of what is kept for the note, if anything is:
+        the stored note was changed the same way (titles of links, task 9.9)."""
+        entry = self._kept.get(note_id)
+        if entry is not None:
+            tree, title, value = entry
+            tree, value = change(tree, value)
+            self._kept[note_id] = (tree, title, value)
 
     def drop(self, note_id: int) -> None:
         self._kept.pop(note_id, None)

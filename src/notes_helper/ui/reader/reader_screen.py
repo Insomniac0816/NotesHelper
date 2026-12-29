@@ -131,6 +131,7 @@ skips hidden text while it is on.
 from __future__ import annotations
 
 from collections.abc import Callable, Collection
+from dataclasses import dataclass, replace
 from enum import Enum, auto
 from functools import partial
 from pathlib import Path
@@ -196,9 +197,17 @@ from notes_helper.core.editing import EditSummary
 from notes_helper.core.geometry import Diagram
 from notes_helper.core.graph import Graph
 from notes_helper.core.guide import GUIDE_LINKS
-from notes_helper.core.history import BEFORE_SAVE, EditSession
+from notes_helper.core.history import BEFORE_SAVE, EditSession, relinked
 from notes_helper.core.hoist import branch_forest, find, in_branch, path_to
 from notes_helper.core.kept_history import KeptHistories
+from notes_helper.core.links import (
+    Backlink,
+    LinkTarget,
+    backlinks_in,
+    choices_in,
+    targets_of,
+    title_of,
+)
 from notes_helper.core.marks import Format
 from notes_helper.core.model import NodeType, Note, Notebook, TreeNode
 from notes_helper.core.note_order import neighbour_note
@@ -236,6 +245,7 @@ from notes_helper.ui.chart.drawing import drawing_png
 from notes_helper.ui.chart.popup import ChartPopup
 from notes_helper.ui.diagram.popup import DiagramPopup
 from notes_helper.ui.editor.inline_editor import InlineEditor
+from notes_helper.ui.editor.link_picker import OTHERS, THIS_NOTE, THIS_NOTEBOOK, Group
 from notes_helper.ui.editor.move_picker import MovePickerPopup
 from notes_helper.ui.editor.note_editor import KeptEdit, NoteEditor
 from notes_helper.ui.editor.page_link import PageLinkPopup
@@ -245,6 +255,7 @@ from notes_helper.ui.graph.painter import GraphLook
 from notes_helper.ui.graph.popup import GraphPopup
 from notes_helper.ui.graph.saved import SaveGraphPopup, suggested_name
 from notes_helper.ui.help.editing_guide import EditingGuidePanel
+from notes_helper.ui.help.guide_notebook import guide_id
 from notes_helper.ui.help.practice_banner import PracticeBanner
 from notes_helper.ui.help.tips import EDIT_TIP, LeftOutBanner, NoticeBar, offer_tip
 from notes_helper.ui.icon_motion import animate_icons
@@ -433,6 +444,26 @@ NOTE_CHANGING_KEYS: Final = frozenset(
 )
 # Inline formatting keys (task 6.4), by the format they toggle.
 FORMAT_KEYS: Final = {name: fmt for fmt, name in FORMAT_SHORTCUTS.items()}
+
+
+FROM_LINK_TEXT: Final = "Opened from a link."
+BACK_TO_LINK_TEXT: Final = "Back to the link"
+NO_LINK_HERE_TEXT: Final = "Links go into a row's text: click into it first."
+
+
+@dataclass(frozen=True)
+class LinkPlace:
+    """Where a link was followed from (task 9.9)."""
+
+    notebook_id: int
+    note_id: int
+    node_id: int
+    title: str  # the note's
+
+
+def back_to_note_text(title: str) -> str:
+    short = title if len(title) <= 40 else title[:39].rstrip() + "…"
+    return f"Back to {short}".replace("&", "&&")
 
 
 def first_source_page(forest: list[TreeNode]) -> int | None:
@@ -709,6 +740,8 @@ class ReaderScreen(QWidget):
     drill_requested = Signal(int, object, object)
     review_requested = Signal()
     box_requested = Signal()  # back to the Card box (task 9.12)
+    # A link leads to another notebook (task 9.9): open its note (notebook id, note id), at once.
+    notebook_link_followed = Signal(int, int)
     full_screen_requested = Signal()  # enter or leave it (task 9.26)
     sidebar_needed = Signal()  # renaming and the outline are in the sidebar: leave it now
     study_round_finished = Signal()  # the last covered blank was answered (8.22)
@@ -743,6 +776,12 @@ class ReaderScreen(QWidget):
         self._editor: NoteEditor | None = None
         # Undo history kept after Save, for the next time a note is edited (task 6.10)
         self._kept: KeptHistories[KeptEdit] = KeptHistories()
+        # Links between notes (task 9.9): the rows of other notes that links lead to (None:
+        # gone), the links to this note's rows from other notes, and the way back.
+        self._linked_rows: dict[int, LinkTarget | None] = {}
+        self._links_here: dict[int, tuple[Backlink, ...]] = {}
+        self._link_trail: list[LinkPlace] = []
+        self._following = False
         self._undo_notice = ""  # the edit status, if it says an undo went back past a Save
         # Highlights made while reading since the note was opened (task 9.28): how many of the
         # newest undo steps are one, and how many of them were undone.
@@ -952,6 +991,8 @@ class ReaderScreen(QWidget):
         self.note_view.can_link_pages = self.can_link_pages
         self.note_view.link_requested.connect(self._later(self.link_page))
         self.note_view.unlink_requested.connect(self._later(self.unlink_page))
+        self.note_view.note_link_followed.connect(self._later(self.follow_link))
+        self.note_view.link_choices = self.link_choices
         self.note_view.move_under_requested.connect(self._later(self.move_under))
         self.note_view.can_make_cards = lambda: self._note is not None and self._viewing is None
         self.note_view.card_requested.connect(self._later(self.toggle_card))
@@ -1000,7 +1041,11 @@ class ReaderScreen(QWidget):
         self.box_button = self.box_notice.add_button(BACK_TO_BOX_TEXT)
         self.box_button.clicked.connect(self.box_requested)
         self.box_notice.dismissed.connect(self.focus_note)
-        for notice in (self.review_notice, self.box_notice, self.card_notice):
+        self.link_notice = NoticeBar("linkNotice", "Dismiss the message")  # task 9.9
+        self.link_button = self.link_notice.add_button(BACK_TO_LINK_TEXT)
+        self.link_button.clicked.connect(self.back_from_link)
+        self.link_notice.dismissed.connect(self._dismiss_link_notice)
+        for notice in (self.link_notice, self.review_notice, self.box_notice, self.card_notice):
             notice_row = QHBoxLayout()
             notice_row.setContentsMargins(PAGE_BAR_MARGIN, 0, 18, 0)
             notice_row.addWidget(notice)
@@ -1149,6 +1194,16 @@ class ReaderScreen(QWidget):
                 guard=self._key_guard("symbol"),
             )
         )
+        # Links between notes (task 9.9): make one while typing, follow one from its row.
+        self._shortcuts += [
+            bind(self.note_view, "link", self.open_links, guard=self._key_guard("link")),
+            bind(
+                self.note_view,
+                "follow_link",
+                self.note_view.follow_from_row,
+                guard=self._key_guard("follow_link"),
+            ),
+        ]
         self._shortcuts += [
             bind(self, "note_previous", self.previous_note, guard=self._note_key_guard),
             bind(self, "note_next", self.next_note, guard=self._note_key_guard),
@@ -1253,6 +1308,7 @@ class ReaderScreen(QWidget):
         bar.script_chosen.connect(self.toggle_script)
         # After the Format menu has closed and given the focus back to the row.
         bar.symbol_clicked.connect(lambda: QTimer.singleShot(0, self.open_symbol_picker))
+        bar.link_clicked.connect(lambda: QTimer.singleShot(0, self.open_links))
         bar.equation_clicked.connect(lambda: QTimer.singleShot(0, self.insert_equation))
         bar.highlight_chosen.connect(self.highlight)
         bar.highlight_toggled.connect(self.toggle_highlight)
@@ -1629,6 +1685,8 @@ class ReaderScreen(QWidget):
             self.card_notice.hide()
             self.save_banner.hide()
             self._marks_made = self._marks_undone = 0
+            if not self._following:
+                self._forget_link_trail()
         self._viewing = None
         self.note_view.text_select.allowed = True
         self._shown_id = note.id
@@ -1643,6 +1701,8 @@ class ReaderScreen(QWidget):
         self._from_start = not again and self._prefs.get(store.OPEN_AT) is OpenAt.FIRST_CHAPTER
         self._apply_view_settings(opening=True)
         self.note_view.preset_hoist(self._state.hoist(note.id))
+        self._read_links()
+        self.note_view.preset_links(note.id, note.notebook_id, *self._links_shown())
         self.note_view.set_note(
             self._forest,
             self._state.collapsed(note.id) if remember else set(),
@@ -1824,18 +1884,10 @@ class ReaderScreen(QWidget):
         """Go to a row of the note just opened (task 8.23): ``text`` in the search bar, its
         match in the row as the current one, what hides the row opened, and the focus on
         it. A row that an unsaved draft deleted: the nearest one the draft still has."""
-        if self._note is None:
-            return False
-        if not self.note_shown():
-            self.set_pdf_mode(PdfMode.SPLIT)
-        target = self._nearest_kept(node_id)
+        target = self._make_way_to(node_id)
         if target is None:
             return False
         view = self.note_view
-        if view.hoist is not None and not any(n.node.id == target for n in _walk(view)):
-            self.hoist(None)  # the hoist hides it: the whole note
-        # Here, not where the note was left.
-        self._open_at_top = self._from_start = self._pending_scroll = False
         self.search.setText(text)
         self._find(Match(target, 0, 0), jump=True)
         row = view.row(target)
@@ -1843,6 +1895,212 @@ class ReaderScreen(QWidget):
             return False
         view.focus_row(row)
         return True
+
+    def _make_way_to(self, node_id: int) -> int | None:
+        """Show the note, whole if need be, to go to ``node_id``: the row to go to, or None."""
+        if self._note is None:
+            return None
+        if not self.note_shown():
+            self.set_pdf_mode(PdfMode.SPLIT)
+        target = self._nearest_kept(node_id)
+        if target is None:
+            return None
+        view = self.note_view
+        if view.hoist is not None and not any(n.node.id == target for n in _walk(view)):
+            self.hoist(None)  # the hoist hides it: the whole note
+        # Here, not where the note was left.
+        self._open_at_top = self._from_start = self._pending_scroll = False
+        return target
+
+    # Links between notes (task 9.9)
+
+    def _read_links(self) -> None:
+        """Forget what is known of other notes, and read the links to this one again."""
+        self._linked_rows.clear()
+        note = self._note
+        self._links_here = self._repo.backlinks(note.id) if note is not None else {}
+
+    def refresh_links(self) -> None:
+        """Another note changed: show the links of the open one as they are now."""
+        if self._note is not None:
+            self._read_links()
+            self.note_view.set_links(*self._links_shown())
+
+    def _here(self) -> LinkTarget:
+        """The open note, as the place of its rows."""
+        note = self._note
+        assert note is not None
+        title = self._editor.title if self._editor is not None else note.title
+        return LinkTarget(0, "", note.id, title, note.notebook_id, self._notebook_name)
+
+    def _links_shown(self) -> tuple[dict[int, LinkTarget], dict[int, tuple[Backlink, ...]]]:
+        """What the links of the note as shown lead to, and what links to its rows."""
+        nodes = [item.node for root in self._forest for item in root.walk()]
+        here = self._here()
+        wanted = {target for node in nodes if node.marks for target in targets_of(node.marks)}
+        found: dict[int, LinkTarget] = {}
+        if wanted:
+            found = {
+                node.id: replace(here, node_id=node.id, title=title_of(node))
+                for node in nodes
+                if node.id in wanted
+            }
+            outside = wanted - found.keys()
+            missing = outside - self._linked_rows.keys()
+            if missing:
+                read = self._repo.link_targets(missing)
+                self._linked_rows.update({i: read.get(i) for i in missing})
+            own = here.note_id  # a row of this note that is not shown was deleted in this edit
+            found |= {
+                i: row
+                for i in outside
+                if (row := self._linked_rows[i]) is not None
+                and (row.note_id != own or self._viewing is not None)
+            }
+        if self._viewing is not None:
+            return found, {}
+        links = backlinks_in(nodes, here)
+        ids = {node.id for node in nodes}
+        for target, others in self._links_here.items():
+            outer = tuple(link for link in others if link.note_id != here.note_id)
+            if outer and target in ids:
+                links[target] = links.get(target, ()) + outer
+        return found, links
+
+    def link_choices(self, node_id: int, query: str) -> tuple[list[Group], int]:
+        """The rows to link to from row ``node_id``, for what was typed after the brackets."""
+        note, editor = self._note, self._editor
+        if note is None or editor is None:
+            return [], 0
+        repo = self._repo
+        groups = [
+            (THIS_NOTE, choices_in(editor.tree, query, self._here(), skip=node_id)),
+            (THIS_NOTEBOOK, repo.link_choices(query, note.id, here=True)),
+        ]
+        if query.strip():  # links to other notebooks are rare: only once they are looked for
+            guide = guide_id(repo, self._prefs)
+            others = repo.link_choices(query, note.id, here=False, skip_notebook=guide)
+            groups.append((OTHERS, others))
+        return groups, note.notebook_id
+
+    def open_links(self) -> bool:
+        """The key, or Link... in the Format menu: the list of rows to link to, under the
+        cursor. On a row not being typed in, the link goes to its end."""
+        if self._editor is None or popup_open(self):
+            return False
+        view = self.note_view
+        if view.editing_row is None:
+            row = view.current_row
+            if row is None or not view.holds(row) or not view.edit(row.node_id):
+                self.edit_status.setText(NO_LINK_HERE_TEXT)
+                return False
+        box = view.editor
+        if box is None or not box.open_links():
+            self.edit_status.setText(NO_LINK_HERE_TEXT)
+            return False
+        return True
+
+    def follow_link(self, source: int, target: int) -> bool:
+        """Go to the row ``target``, from the row ``source`` of the open note, with a strip
+        that offers the way back. An edit is saved as on any way out of a note."""
+        note = self._note
+        found = self._link_place(target)
+        if note is None or found is None or popup_open(self):
+            return False
+        title = self._editor.title if self._editor is not None else note.title
+        self._link_trail.append(LinkPlace(note.notebook_id, note.id, source, title))
+        if not self._go_to(found.notebook_id, found.note_id, found.node_id):
+            if self._link_trail:
+                self._link_trail.pop()
+            return False
+        self._show_link_notice()
+        return True
+
+    @Slot()
+    def back_from_link(self) -> bool:
+        """Back to the row with the link that was followed last."""
+        if not self._link_trail or popup_open(self):
+            return False
+        place = self._link_trail.pop()
+        found = self._link_place(place.node_id)
+        node_id = found.node_id if found is not None else place.node_id
+        done = self._go_to(place.notebook_id, place.note_id, node_id)
+        there = self._repo.get_note(place.note_id) is not None
+        if not done and there and self.note_id != place.note_id:
+            self._link_trail.append(place)  # the open note could not be saved: still here
+        self._show_link_notice()
+        if not done:
+            self.focus_note()
+        return done
+
+    def _link_place(self, node_id: int) -> LinkTarget | None:
+        """Where the row is now; None if it is gone."""
+        if any(item.node.id == node_id for root in self._forest for item in root.walk()):
+            return replace(self._here(), node_id=node_id)
+        return self._repo.link_targets([node_id]).get(node_id)
+
+    def _go_to(self, notebook_id: int, note_id: int, node_id: int) -> bool:
+        """Open the note if it is another one, and put the focus on the row."""
+        self._following = True
+        try:
+            if self.note_id != note_id:
+                if self._notebook_id == notebook_id:
+                    self.open_note(note_id)
+                else:
+                    self.notebook_link_followed.emit(notebook_id, note_id)
+            elif self._viewing is not None and node_id not in reading_order(self._forest):
+                self.view_current()
+        finally:
+            self._following = False
+        return self.note_id == note_id and self.go_to_row(node_id)
+
+    def go_to_row(self, node_id: int) -> bool:
+        """Show a row of the open note, with the focus on it."""
+        target = self._make_way_to(node_id)
+        if target is None:
+            return False
+        view = self.note_view
+
+        def move() -> bool:
+            row = view.row(target)
+            if row is None or not view.reveal(target):
+                return False
+            view.close_editor()
+            view.focus_row(row)
+            return True
+
+        return view.jump_to(target, move)
+
+    def _show_link_notice(self) -> None:
+        """The strip above the note, while there is a way back from a link."""
+        if not self._link_trail:
+            self.link_notice.hide()
+            return
+        place = self._link_trail[-1]
+        same = place.note_id == self.note_id
+        self.link_button.setText(BACK_TO_LINK_TEXT if same else back_to_note_text(place.title))
+        self.link_notice.show_text(FROM_LINK_TEXT)
+
+    def _forget_link_trail(self) -> None:
+        self._link_trail.clear()
+        self.link_notice.hide()
+
+    @Slot()
+    def _dismiss_link_notice(self) -> None:
+        self._link_trail.clear()
+        self.focus_note()
+
+    def _kept_edit(self, tree: Tree, note: Note) -> KeptEdit | None:
+        """The note's undo history kept at its last save, if the note is still as saved. The
+        titles its links show may have changed since, in other notes."""
+
+        def fresh(kept_tree: Tree, kept: KeptEdit) -> tuple[Tree, KeptEdit]:
+            found = self._repo.link_targets(kept.history.outside_links())
+            history = relinked(kept.history, found)
+            return (history.tree if found else kept_tree), replace(kept, history=history)
+
+        self._kept.change(note.id, fresh)
+        return self._kept.get(note.id, tree, note.title)
 
     def _nearest_kept(self, node_id: int) -> int | None:
         """``node_id`` if the note shown has it, else the nearest row of the saved note
@@ -1918,6 +2176,7 @@ class ReaderScreen(QWidget):
         if not event.spontaneous() and self._note is not None:
             self._pdf_pages.open(self.pdf_path())  # let go of while hidden
             self._apply_pdf_mode()
+            self.refresh_links()  # another screen may have changed what they lead to
         self._fit_sidebar()
         if self._pending_scroll:
             QTimer.singleShot(0, self._apply_scroll)
@@ -2122,6 +2381,7 @@ class ReaderScreen(QWidget):
             show_not_saved(self, error)
             return
         self._show_sidebar()
+        self.refresh_links()
         self.note_deleted.emit(note.id)
 
     def _remove_note(self, note: Note) -> None:
@@ -2248,7 +2508,7 @@ class ReaderScreen(QWidget):
         if new or draft is not None:  # a draft goes on from its own edits, not a Save
             self._kept.drop(note.id)
         else:  # the history kept at the last Save, if the note is still as saved
-            kept = self._kept.get(note.id, tree, note.title)
+            kept = self._kept_edit(tree, note)
         editor = NoteEditor(
             self._repo,
             note,
@@ -2586,6 +2846,7 @@ class ReaderScreen(QWidget):
         if editor is None:
             return
         self._forest = editor.forest
+        self.note_view.set_links(*self._links_shown())
         self.refresh_search()
         self._show_history()
         self._show_hoist()  # the breadcrumb follows renamed or moved ancestors
@@ -2826,6 +3087,10 @@ class ReaderScreen(QWidget):
             self._show_not_saved(editor, error)
             return Stored.FAILED
         self._new_ids = ids
+        self._link_trail = [
+            replace(p, node_id=ids.get(p.node_id, p.node_id)) if p.note_id == note.id else p
+            for p in self._link_trail
+        ]
         session.renumber(ids)
         self._keep_view_state(note.id, ids)
         self._keep_history(note.id, editor)
@@ -3200,7 +3465,7 @@ class ReaderScreen(QWidget):
         if note is None or not left or not self.note_view.text_select.possible():
             return False
         tree = Tree.from_forest(self._forest)
-        if self._kept.get(note.id, tree, note.title) is None:  # the note changed some other way
+        if self._kept_edit(tree, note) is None:  # the note changed some other way
             self._marks_made = self._marks_undone = 0
             return False
         after = self._store_reading(
@@ -3321,7 +3586,7 @@ class ReaderScreen(QWidget):
         strip above the note says (``failed``): nothing has changed then."""
         note = self._note
         assert note is not None
-        kept = self._kept.get(note.id, tree, note.title)
+        kept = self._kept_edit(tree, note)
         session = EditSession(
             tree, title=note.title, note_id=note.id, kept=kept.history if kept else None
         )
@@ -3870,6 +4135,7 @@ class ReaderScreen(QWidget):
         self.note_view.text_select.allowed = False
         self._forest = self._repo.version_tree(version_id).to_forest()
         self.note_view.preset_hoist(None)  # a version shows whole
+        self.note_view.preset_links(note.id, note.notebook_id, *self._links_shown())
         self.hoist_bar.set_path("", [])
         self.note_view.set_note(
             self._forest,

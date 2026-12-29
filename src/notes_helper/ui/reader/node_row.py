@@ -73,7 +73,7 @@ from PySide6.QtWidgets import QApplication, QSizePolicy, QToolTip, QWidget
 from notes_helper.core import design_scale
 from notes_helper.core.callout import Callout, callout_label, tone
 from notes_helper.core.equation import Drawn, render
-from notes_helper.core.marks import Format, Marks, highlight_of
+from notes_helper.core.marks import Format, Marks, highlight_of, link_marks
 from notes_helper.core.model import Node, TreeNode
 from notes_helper.core.study import Display, Piece, blanks
 from notes_helper.core.table import Widths
@@ -273,6 +273,18 @@ class RowHost(Protocol):
         """Edit mode: double-click or Enter on a graph (task 8.10) or a chart (task 9.21):
         open the graph sketcher or the chart pop-up on it."""
 
+    def link_broken(self, target: int) -> bool:
+        """Whether the row a link leads to is gone (task 9.9)."""
+        ...
+
+    def link_tip(self, target: int) -> str:
+        """What the pointer over a link says; "" if links do not work here."""
+        ...
+
+    def follow_link(self, row: NodeRow, target: int) -> bool:
+        """A link was clicked. False if it leads nowhere."""
+        ...
+
     def press_text(self, pos: QPointF) -> None:
         """The left button went down at ``pos`` (global), on nothing with a use of its own:
         while reading, a drag from here selects text (task 9.28)."""
@@ -363,6 +375,7 @@ class NodeRow(QWidget):
         self._hover = False
         self._press_at: QPointF | None = None  # where the drag handle was pressed
         self._dragging = False  # moved past the drag distance since
+        self._link_pressed: int | None = None  # the link the button went down on (9.9)
         self._peeking: int | None = None  # study mode: the blank whose eye is held down
         self._focus_before: QWidget | None = None  # the focus as the pointer got to an eye
         self._highlights: list[tuple[int, int]] = []  # (start, length) in the text
@@ -815,6 +828,28 @@ class NodeRow(QWidget):
         layout, _ = self._text_layout(self._text_width(self.width()))
         return bool(self.text) and _on_line(layout, point - self._text_origin())
 
+    def link_at(self, point: QPointF) -> int | None:
+        """The link under ``point``: the id of the row it leads to. None in a covered blank."""
+        links = link_marks(self.marks)
+        if not links:
+            return None
+        layout, _ = self._text_layout(self._text_width(self.width()))
+        text, inner = self.shown_text, point - self._text_origin()
+        covered = blanks(self.text, self.marks) if self._study is not None else []
+        for start, end, target in links:
+            if any(blank.start < end and start < blank.end for blank in covered):
+                continue
+            first, last = to_qt(text, self.text_place(start)), to_qt(text, self.text_place(end))
+            for index in range(layout.lineCount()):
+                line = layout.lineAt(index)
+                a = max(first, line.textStart())
+                b = min(last, line.textStart() + line.textLength())
+                if a < b and line.y() <= inner.y() < line.y() + line.height():
+                    x1, x2 = sorted((_cursor_x(line, a), _cursor_x(line, b)))
+                    if x1 <= inner.x() < x2:
+                        return target
+        return None
+
     def set_text_size(self, size: int) -> None:
         self._base_size = size
         scale, weight, _, _ = ROW_LOOK[self._kind]
@@ -988,9 +1023,17 @@ class NodeRow(QWidget):
         # layout_text keeps every place
         shown = self._study
         formats = (
-            study_ranges(self.text, self.marks, shown, tint=self._editing)
+            study_ranges(
+                self.text,
+                self.marks,
+                shown,
+                tint=self._editing,
+                broken=self._host.link_broken,
+            )
             if shown is not None
-            else format_ranges(self.text, self.marks, tint=self._editing)
+            else format_ranges(
+                self.text, self.marks, tint=self._editing, broken=self._host.link_broken
+            )
         )
         formats = [*language_ranges(text, self._fonts, self.text), *formats]
         if badge:
@@ -1189,6 +1232,12 @@ class NodeRow(QWidget):
         ):
             QToolTip.showText(event.globalPos(), callout_label(self._callout.preset), self)
             return True
+        if event.type() == QEvent.Type.ToolTip and isinstance(event, QHelpEvent):
+            target = self.link_at(QPointF(event.pos()))
+            tip = self._host.link_tip(target) if target is not None else ""
+            if tip:
+                QToolTip.showText(event.globalPos(), tip, self)
+                return True
         return super().event(event)
 
     @property
@@ -1431,6 +1480,13 @@ class NodeRow(QWidget):
             self._host.blank_clicked(self, blank)
             event.accept()
             return
+        link = self.link_at(event.position()) if not hit else None
+        if self._editing:  # a click there is for typing: Ctrl/Cmd+click follows a link
+            link = link if mode is SelectMode.TOGGLE else None
+        self._link_pressed = link
+        if self._editing and link is not None:
+            event.accept()
+            return
         if mode is not None and hit != "toggle":
             self._host.select_row(self, mode)
             event.accept()
@@ -1472,7 +1528,12 @@ class NodeRow(QWidget):
             self.setCursor(Qt.CursorShape.OpenHandCursor)
             self.setToolTip(handle_tip())
         else:
-            hand = bool(self._hit(event.position()))
+            over = self.link_at(event.position())
+            if self._editing and select_mode(event.modifiers()) is not SelectMode.TOGGLE:
+                over = None
+            hand = bool(self._hit(event.position())) or (
+                over is not None and bool(self._host.link_tip(over))
+            )
             shape = Qt.CursorShape.PointingHandCursor if hand else Qt.CursorShape.ArrowCursor
             if not hand and self.blank_at(event.position()) is not None:
                 shape = Qt.CursorShape.IBeamCursor  # study mode: type in the blank
@@ -1493,9 +1554,18 @@ class NodeRow(QWidget):
             QToolTip.hideText()
             event.accept()
             return
-        if event.button() == Qt.MouseButton.LeftButton and self._host.release_text():
-            event.accept()
-            return
+        if event.button() == Qt.MouseButton.LeftButton:
+            pressed, self._link_pressed = self._link_pressed, None
+            held = self._host.release_text()
+            # A click on a link follows it; a drag that started on one selected its text.
+            if pressed is not None and not self._host.text_selected():
+                if self.link_at(event.position()) == pressed:
+                    self._host.follow_link(self, pressed)
+                event.accept()
+                return
+            if held:
+                event.accept()
+                return
         if self._press_at is None or event.button() != Qt.MouseButton.LeftButton:
             super().mouseReleaseEvent(event)
             return
@@ -1902,7 +1972,7 @@ class EquationRow(NodeRow):
 
     def _highlight_colour(self) -> Format | None:
         marks = self.marks
-        return highlight_of(frozenset(Format(m.format) for m in marks)) if marks else None
+        return highlight_of(frozenset(m.format for m in marks)) if marks else None
 
     # Study mode
 

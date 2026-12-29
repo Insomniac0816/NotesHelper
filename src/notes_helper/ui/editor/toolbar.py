@@ -75,6 +75,7 @@ FORMAT_ICONS: Final = {
 }
 
 
+LINK_MENU_LABEL: Final = "Link to a heading…"
 HIGHLIGHT_TIP: Final = "Highlight"
 NO_HIGHLIGHT: Final = "No highlight"
 DEFAULT_COLOUR: Final = "Default colour"
@@ -243,6 +244,7 @@ class EditToolbar(QFrame):
     type_chosen = Signal(object)  # NodeType
     format_chosen = Signal(object)  # core.marks.Format
     script_chosen = Signal(object)  # core.scripts.Script: Subscript or Superscript
+    link_clicked = Signal()  # Link to a heading... in the Format menu (9.9)
     symbol_clicked = Signal()  # Symbol... in the Format menu: the symbol picker (7.22)
     equation_clicked = Signal()  # Equation... in the Format menu: the equation editor (7.24)
     highlight_chosen = Signal(object)  # a core.marks.HIGHLIGHTS format, or None
@@ -314,6 +316,9 @@ class EditToolbar(QFrame):
         self.symbol_action = self.format_menu.addAction(SYMBOL_LABEL, self.symbol_clicked.emit)
         self.symbol_action.setObjectName("format_symbol")
         set_icon(self.symbol_action, "symbol", "text")
+        self.link_action = self.format_menu.addAction(LINK_MENU_LABEL, self.link_clicked.emit)
+        self.link_action.setObjectName("format_link")
+        set_icon(self.link_action, "link", "text")
         self.equation_action = self.format_menu.addAction(
             choices.EQUATION_LABEL, self.equation_clicked.emit
         )
@@ -629,6 +634,7 @@ class EditToolbar(QFrame):
             self.format_actions[fmt].setText(f"{label}\t{tip_keys(FORMAT_SHORTCUTS[fmt])}")
         for kind, action in self.script_actions.items():
             action.setText(f"{LABELS[kind]}\t{tip_keys(kind.value)}")
+        self.link_action.setText(f"{LINK_MENU_LABEL}\t{tip_keys('link')}")
         self.symbol_action.setText(f"{SYMBOL_LABEL}\t{tip_keys('symbol')}")
         self.equation_action.setText(f"{choices.EQUATION_LABEL}\t{tip_keys('equation')}")
         self.highlight_action.setText(f"{choices.HIGHLIGHT_LABEL}\t{tip_keys('highlight')}")

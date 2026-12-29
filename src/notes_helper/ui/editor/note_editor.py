@@ -63,6 +63,7 @@ from notes_helper.core.history import (
     Split,
 )
 from notes_helper.core.hoist import keeps_branch
+from notes_helper.core.links import sound_links
 from notes_helper.core.marks import Format, Marks
 from notes_helper.core.model import Node, NodeType, Note, Style, TreeNode
 from notes_helper.core.table import Table, Widths, node_text
@@ -72,6 +73,7 @@ from notes_helper.ui.editor.inline_editor import SYMBOL_LABEL
 from notes_helper.ui.reader.note_view import NoteView
 
 AUTOSAVE_MS: Final = 1000
+TEXT_TYPES: Final = (NodeType.CHAPTER, NodeType.HEADING, NodeType.BLOCK, NodeType.LINE)
 
 
 @dataclass(frozen=True)
@@ -290,8 +292,9 @@ class NoteEditor(QObject):
         if node_id not in self.session.tree:
             return
         # Never the title, even in a chapter.
+        before = self.session.tree
         self.session.push(SetContent(node_id, text, marks=marks))
-        self._show_row(node_id)
+        self._show_row(node_id, before)
 
     def heading_typed(self, node_id: int) -> None:
         """ "# " was just typed at the start of the node: it becomes a heading without the
@@ -326,14 +329,32 @@ class NoteEditor(QObject):
             return
         history = self.session.history
         history.end_typing()
+        before = self.session.tree
         self.session.push(SetContent(node_id, text, label=label, marks=marks))
         history.end_typing()  # what is typed next is a step of its own
-        self._show_row(node_id)
+        self._show_row(node_id, before)
 
-    def _show_row(self, node_id: int) -> None:
+    def _show_row(self, node_id: int, before: Tree | None = None) -> None:
+        """The row's text changed, from what it was in ``before``: other rows may link to it, and
+        show its new title (task 9.9)."""
+        tree = self.session.tree
+        node = tree[node_id]
         row = self._view.row(node_id)
         if row is not None:
-            row.set_node(self.session.tree[node_id])
+            row.set_node(node)
+        editor = self._view.editor
+        if (  # a link changed inside is none now
+            editor is not None
+            and editor.node_id == node_id
+            and node.type in TEXT_TYPES
+            and editor.text == node.content
+            and editor.marks != node.marks
+        ):
+            editor.set_text(node.content, node.marks)
+        if before is not None:
+            others = [n for i, n in diff(before, tree).items() if n is not None and i != node_id]
+            if others:
+                self._view.update_nodes(others)
         self._view.sync_editor()
         self._changed()
 
@@ -721,6 +742,7 @@ class NoteEditor(QObject):
             new_id=None if move else self.session.new_id,
             picture=lambda node: self._pasted_picture(node, keep=move),
         )
+        nodes = sound_links(nodes, self.tree, same_note=copied.note_id == self._note_id)
         return self._paste(after_id, nodes, "Move" if move else "Paste")
 
     def paste_text(self, after_id: int, text: str) -> bool:

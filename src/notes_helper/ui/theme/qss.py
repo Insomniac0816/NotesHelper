@@ -1488,6 +1488,14 @@ QFrame#popover {
     border: 1px solid $border;
     border-radius: $corner_large;
 }
+QFrame#linkPicker {
+    background-color: $surface;
+    border: 1px solid $border;
+    border-radius: $corner_medium;
+}
+QScrollArea#linkPickerArea, QScrollArea#linkPickerArea > QWidget > QWidget {
+    background-color: transparent;
+}
 QLabel#popoverTitle {
     color: $text_muted;
     font-size: $size_body;
@@ -2134,13 +2142,14 @@ QLabel#practiceText {
     font-size: $size_hint;
 }
 QFrame#tipBanner, QFrame#leftOutBanner, QFrame#saveBanner, QFrame#cardNotice,
-QFrame#reviewNotice, QFrame#boxNotice {
+QFrame#reviewNotice, QFrame#boxNotice, QFrame#linkNotice {
     background-color: $accent_soft;
     border: 1px solid $border;
     border-radius: $corner_medium;
 }
 QFrame#tipBanner QLabel, QFrame#leftOutBanner QLabel, QFrame#saveBanner QLabel,
-QFrame#cardNotice QLabel, QFrame#reviewNotice QLabel, QFrame#boxNotice QLabel {
+QFrame#cardNotice QLabel, QFrame#reviewNotice QLabel, QFrame#boxNotice QLabel,
+QFrame#linkNotice QLabel {
     background-color: transparent;
     color: $text;
     font-size: $size_hint;
@@ -2310,7 +2319,7 @@ QToolTip {
     background-color: $surface_raised;
 }
 QMenu, QComboBox QAbstractItemView, QFrame#cardMenuPopup, QFrame#colourMenu,
-QFrame#popover, QFrame#dayPicker, QFrame[role="popup"] {
+QFrame#popover, QFrame#linkPicker, QFrame#dayPicker, QFrame[role="popup"] {
     background-color: $surface;
 }
 QLabel[role="screenTitle"] {

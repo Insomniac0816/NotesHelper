@@ -593,6 +593,50 @@ _M0021_NOTEBOOK_FONT: Final = """
 ALTER TABLE notebooks ADD COLUMN font TEXT CHECK (font IS NULL OR font <> '');
 """
 
+# Links between notes (task 9.9). A link is a mark of the row it is in, ``[start, end, "link",
+# id]``: ``node_links`` only lists them, kept by the triggers whatever writes the row, to find
+# what leads to a row. No foreign key on ``target_id``: a link outlives the row it leads to.
+#
+# ``lost_rows`` says of a deleted row what its links need: the note it was in and, when an undo
+# or an older version brought it back, its new id. Ids are never reused (migration 16).
+_M0022_LINKS: Final = """
+CREATE TABLE node_links (
+    node_id   INTEGER NOT NULL REFERENCES nodes(id) ON DELETE CASCADE,
+    target_id INTEGER NOT NULL,
+    PRIMARY KEY (node_id, target_id)
+) WITHOUT ROWID;
+CREATE INDEX node_links_target ON node_links(target_id);
+
+CREATE TABLE lost_rows (
+    id           INTEGER PRIMARY KEY,
+    note_id      INTEGER NOT NULL,
+    came_back_as INTEGER
+);
+
+CREATE TRIGGER node_links_insert AFTER INSERT ON nodes
+WHEN instr(new.marks, '"link"') > 0
+BEGIN
+    INSERT OR IGNORE INTO node_links(node_id, target_id)
+        SELECT new.id, json_extract(value, '$[3]') FROM json_each(new.marks)
+        WHERE json_extract(value, '$[2]') = 'link';
+END;
+
+CREATE TRIGGER node_links_update AFTER UPDATE OF marks ON nodes
+WHEN new.marks <> old.marks AND instr(new.marks || old.marks, '"link"') > 0
+BEGIN
+    DELETE FROM node_links WHERE node_id = new.id;
+    INSERT OR IGNORE INTO node_links(node_id, target_id)
+        SELECT new.id, json_extract(value, '$[3]') FROM json_each(new.marks)
+        WHERE json_extract(value, '$[2]') = 'link';
+END;
+
+CREATE TRIGGER lost_rows_keep BEFORE DELETE ON nodes
+WHEN EXISTS (SELECT 1 FROM node_links WHERE target_id = old.id)
+BEGIN
+    INSERT OR REPLACE INTO lost_rows(id, note_id) VALUES (old.id, old.note_id);
+END;
+"""
+
 MIGRATIONS: Final[tuple[str, ...]] = (
     _M0001_INITIAL,
     _M0002_IMAGE_PATH,
@@ -615,6 +659,7 @@ MIGRATIONS: Final[tuple[str, ...]] = (
     _M0019_PAUSED_CARDS,
     _M0020_INITIALS,
     _M0021_NOTEBOOK_FONT,
+    _M0022_LINKS,
 )
 
 

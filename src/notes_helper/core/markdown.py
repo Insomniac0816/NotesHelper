@@ -39,6 +39,8 @@ All text is escaped so that it shows as typed: ``1. Intro`` stays text instead o
 becoming a numbered list, ``#include <stdio.h>`` keeps its ``<stdio.h>``, ``2 * 3`` is not
 emphasis.
 
+A link (task 9.9) is written as plain text, the title it shows: Markdown has no row ids.
+
 Inline formatting (task 6.4, ``core.marks``) is written as ``**bold**``, ``*italic*``,
 `` `code` `` and ``$formula$``. Emphasis nests properly however the spans overlap (closed
 and opened again where needed); spaces at the edge of a span go outside it, where
@@ -62,7 +64,14 @@ from typing import Final
 from notes_helper.core.callout import callout_of
 from notes_helper.core.drawing import description, read_drawing
 from notes_helper.core.equation import markdown_lines
-from notes_helper.core.marks import HIGHLIGHTS, Format, FormatSet, Marks, formats_per_char
+from notes_helper.core.marks import (
+    HIGHLIGHTS,
+    Format,
+    FormatSet,
+    Marks,
+    formats_per_char,
+    without_links,
+)
 from notes_helper.core.model import Node, NodeType, TreeNode
 from notes_helper.core.table import Table
 
@@ -107,7 +116,7 @@ def text_lines(content: str) -> list[str]:
 def formatted_lines(content: str, marks: Marks = ()) -> list[Line]:
     """``text_lines`` with the formats of each run. A space left between two words keeps
     only the formats on both sides of it, so no span starts or ends with a space."""
-    formats = formats_per_char(len(content), marks)
+    formats = formats_per_char(len(content), without_links(marks))
     lines: list[Line] = []
     start = 0
     for stop, after in [(m.start(), m.end()) for m in _BREAKS.finditer(content)] + [

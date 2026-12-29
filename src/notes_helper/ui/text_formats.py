@@ -15,13 +15,16 @@ Qt counts text in UTF-16 units and Python in code points; the two differ after a
 character outside the Basic Multilingual Plane (most emoji). ``to_qt`` and ``from_qt``
 convert, so marks stay right in such text.
 
+A link (task 9.9) is in the accent colour, underlined; one to a row that is gone (``broken`` says
+so of its target) is muted and struck through.
+
 In study mode (task 6.17) a row draws ``core.study.display``'s text: ``study_ranges``
 gives its look, the marks moved along with the text and each blank's own look.
 """
 
 from __future__ import annotations
 
-from collections.abc import Iterable
+from collections.abc import Callable, Iterable
 from functools import cache
 from importlib.resources import files
 from typing import Final
@@ -41,16 +44,19 @@ from notes_helper.core.marks import (
     ORDER,
     Format,
     FormatSet,
+    Link,
     Mark,
     Marks,
     from_formats,
     highlight_of,
+    link_of,
     runs,
 )
 from notes_helper.core.study import Display, Piece, Result
 from notes_helper.ui.theme import ThemeTokens, current_tokens
 
 FORMATS_PROPERTY: Final = int(QTextFormat.Property.UserProperty) + 64
+Broken = Callable[[int], bool]  # whether the row a link leads to is gone
 MATH_FAMILIES: Final = ["STIX Two Math", "Cambria Math", "Times New Roman", "Times", "serif"]
 # The letters of a formula: STIX Two Text's own italic, not Qt's slanted upright letters.
 MATH_ITALIC_FAMILIES: Final = ["STIX Two Text", *MATH_FAMILIES]
@@ -94,6 +100,7 @@ def char_format(
     italic: bool = False,
     tint: bool = True,
     tokens: ThemeTokens | None = None,
+    broken: Broken | None = None,
 ) -> QTextCharFormat:
     """The look of text with ``formats`` (none: the plain text of the row). In a formula,
     ``italic`` is for its letters (``core.formula.pieces``), and ``tint`` puts the
@@ -101,7 +108,17 @@ def char_format(
     colours to use (None: the app's theme now; PDF export passes paper's)."""
     tokens = tokens or current_tokens()
     look = QTextCharFormat()
-    look.setProperty(FORMATS_PROPERTY, ",".join(f.value for f in ORDER if f in formats))
+    names = [f.value for f in ORDER if f in formats]
+    link = link_of(formats)
+    if link is not None:
+        names.append(f"{link.value}:{link.target}")
+        if broken is not None and broken(link.target):
+            look.setForeground(QColor(tokens.text_muted))
+            look.setFontStrikeOut(True)
+        else:
+            look.setForeground(QColor(tokens.accent))
+            look.setFontUnderline(True)
+    look.setProperty(FORMATS_PROPERTY, ",".join(names))
     if Format.BOLD in formats:
         look.setFontWeight(QFont.Weight.Bold)
     if Format.ITALIC in formats:
@@ -126,14 +143,23 @@ def math_look(look: QTextCharFormat, *, italic: bool) -> None:
 
 
 def formatted_pieces(
-    text: str, formats: FormatSet, *, tint: bool = True, tokens: ThemeTokens | None = None
+    text: str,
+    formats: FormatSet,
+    *,
+    tint: bool = True,
+    tokens: ThemeTokens | None = None,
+    broken: Broken | None = None,
 ) -> list[tuple[int, int, QTextCharFormat]]:
     """The looks of ``text`` (one run of ``formats``) as ``(start, end, look)``: one piece,
     or a formula's italic and upright pieces (``tokens``: see ``char_format``)."""
     if Format.MATH not in formats or Format.CODE in formats:
-        return [(0, len(text), char_format(formats, tint=tint, tokens=tokens))]
+        return [(0, len(text), char_format(formats, tint=tint, tokens=tokens, broken=broken))]
     return [
-        (p.start, p.end, char_format(formats, italic=p.italic, tint=tint, tokens=tokens))
+        (
+            p.start,
+            p.end,
+            char_format(formats, italic=p.italic, tint=tint, tokens=tokens, broken=broken),
+        )
         for p in pieces(text)
     ]
 
@@ -144,7 +170,11 @@ def formats_of(look: QTextCharFormat) -> FormatSet:
     value = look.property(FORMATS_PROPERTY)
     if not isinstance(value, str) or not value:
         return frozenset()
-    return frozenset(Format(name) for name in value.split(",") if name in Format)
+    names = value.split(",")
+    links = (name.removeprefix("link:") for name in names if name.startswith("link:"))
+    return frozenset(
+        [*(Format(name) for name in names if name in Format), *(Link(int(to)) for to in links)]
+    )
 
 
 def to_qt(text: str, index: int) -> int:
@@ -163,15 +193,15 @@ def from_qt(text: str, position: int) -> int:
 
 
 def format_ranges(
-    text: str, marks: Iterable[Mark], *, tint: bool = True
+    text: str, marks: Iterable[Mark], *, tint: bool = True, broken: Broken | None = None
 ) -> list[QTextLayout.FormatRange]:
-    """The formatted stretches of ``text`` as ranges for a ``QTextLayout`` (``tint``: see
-    ``char_format``)."""
+    """The formatted stretches of ``text`` as ranges for a ``QTextLayout`` (``tint``, ``broken``:
+    see ``char_format``)."""
     ranges = []
     at = 0
     for part, formats in runs(text, marks):
         if formats:
-            for start, end, look in formatted_pieces(part, formats, tint=tint):
+            for start, end, look in formatted_pieces(part, formats, tint=tint, broken=broken):
                 span = QTextLayout.FormatRange()
                 span.start = to_qt(text, at + start)
                 span.length = to_qt(text, at + end) - span.start
@@ -218,7 +248,12 @@ def _study_look(piece: Piece, result: Result, colour: Format | None) -> QTextCha
 
 
 def study_ranges(
-    text: str, marks: Iterable[Mark], shown: Display, *, tint: bool = False
+    text: str,
+    marks: Iterable[Mark],
+    shown: Display,
+    *,
+    tint: bool = False,
+    broken: Broken | None = None,
 ) -> list[QTextLayout.FormatRange]:
     """The look of ``shown`` (study mode's version of ``text``) for a ``QTextLayout``:
     the text's own formats where it is unchanged, each blank's look over its pieces."""
@@ -235,7 +270,9 @@ def study_ranges(
     for part, formats in runs(text, marks):
         if formats and Format.HIDDEN not in formats:  # hidden text is in a blank
             start = shown.place(at)
-            for piece_start, piece_end, look in formatted_pieces(part, formats, tint=tint):
+            for piece_start, piece_end, look in formatted_pieces(
+                part, formats, tint=tint, broken=broken
+            ):
                 add(start + piece_start, start + piece_end, look)
         at += len(part)
     for piece in shown.spans:

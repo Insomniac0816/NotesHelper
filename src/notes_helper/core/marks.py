@@ -21,6 +21,11 @@ highlight colour; a new one replaces the old. They combine with every other form
 A highlight can be hidden for study mode (task 6.17): a ``hidden`` mark over the same
 characters. It only ever sits on highlighted text (``from_formats`` drops it elsewhere),
 so taking the highlight away takes the hiding with it; changing the colour keeps it.
+
+A link to a heading, chapter or block (task 9.9, ``core.links``) is a mark too, with a ``Link``
+in place of a ``Format``: the id of the row it leads to, stored as a fourth item,
+``[4, 12, "link", 57]``. The text under it is that row's title. A link is one piece: cut in
+two, or changed inside, its text stays as plain text. A character is in one link at most.
 """
 
 from __future__ import annotations
@@ -43,6 +48,21 @@ class Format(StrEnum):
     HIGHLIGHT_PINK = "highlight_pink"
     HIGHLIGHT_ORANGE = "highlight_orange"
     HIDDEN = "hidden"
+
+
+@dataclass(frozen=True)
+class Link:
+    """The text leads to the row ``target``."""
+
+    target: int  # a node id, of any note; the row may be gone
+
+    @property
+    def value(self) -> str:
+        """Its name in the stored JSON, as a ``Format`` has."""
+        return "link"
+
+
+Kind = Format | Link
 
 
 HIGHLIGHTS: Final = (
@@ -73,24 +93,45 @@ _EXCLUSIVE: Final[dict[Format, frozenset[Format]]] = {
 class Mark:
     start: int
     end: int
-    format: Format
+    format: Kind
 
 
 Marks = tuple[Mark, ...]
-FormatSet = frozenset[Format]
+FormatSet = frozenset[Kind]
 PLAIN: Final[FormatSet] = frozenset()
 
 
-def _sort_key(mark: Mark) -> tuple[int, int, int]:
-    return (mark.start, mark.end, _RANK[mark.format])
+def _sort_key(mark: Mark) -> tuple[int, int, int, int]:
+    if isinstance(mark.format, Link):
+        return (mark.start, mark.end, len(ORDER), mark.format.target)
+    return (mark.start, mark.end, _RANK[mark.format], 0)
+
+
+def _kind(kind: Kind) -> Kind:
+    return kind if isinstance(kind, Link) else Format(kind)
+
+
+def link_of(formats: FormatSet) -> Link | None:
+    """The link among ``formats``, or None."""
+    return next((f for f in formats if isinstance(f, Link)), None)
+
+
+def link_marks(marks: Iterable[Mark]) -> list[tuple[int, int, int]]:
+    """The links among ``marks``, in order: (start, end, target)."""
+    return [(m.start, m.end, m.format.target) for m in marks if isinstance(m.format, Link)]
+
+
+def without_links(marks: Iterable[Mark]) -> Marks:
+    """``marks`` with every link plain text."""
+    return tuple(m for m in marks if not isinstance(m.format, Link))
 
 
 def formats_per_char(length: int, marks: Iterable[Mark]) -> list[FormatSet]:
     """The formats of each of ``length`` characters."""
-    sets: list[set[Format]] = [set() for _ in range(length)]
+    sets: list[set[Kind]] = [set() for _ in range(length)]
     for mark in marks:
         for i in range(max(mark.start, 0), min(mark.end, length)):
-            sets[i].add(Format(mark.format))
+            sets[i].add(_kind(mark.format))
     return [frozenset(s) for s in sets]
 
 
@@ -101,7 +142,9 @@ def from_formats(sets: Sequence[FormatSet]) -> Marks:
         s - {Format.HIDDEN} if Format.HIDDEN in s and highlight_of(s) is None else s for s in sets
     ]
     marks: list[Mark] = []
-    for fmt in ORDER:
+    kinds: list[Kind] = [*ORDER]
+    kinds += {f for s in sets for f in s if isinstance(f, Link)}
+    for fmt in kinds:
         start: int | None = None
         for i, formats in enumerate([*sets, PLAIN]):
             if fmt in formats and start is None:
@@ -122,6 +165,9 @@ def normalise(marks: Iterable[Mark], length: int) -> Marks:
         colours = [h for h in HIGHLIGHTS if h in formats]
         if len(colours) > 1:  # the last colour in ``HIGHLIGHTS`` wins: any rule will do
             formats = formats - set(colours[:-1])
+        links = [f for f in formats if isinstance(f, Link)]
+        if len(links) > 1:
+            formats = formats - set(sorted(links, key=lambda link: link.target)[1:])
         sets[i] = formats
     return from_formats(sets)
 
@@ -267,11 +313,14 @@ def set_format(marks: Iterable[Mark], length: int, fmt: Format, *, on: bool) -> 
 
 
 def cut(marks: Iterable[Mark], start: int, end: int) -> Marks:
-    """The marks of the text ``[start, end)``, counted from ``start``."""
+    """The marks of the text ``[start, end)``, counted from ``start``. A link that is only
+    partly in it is none."""
     out = [
         Mark(max(m.start, start) - start, min(m.end, end) - start, m.format)
         for m in marks
-        if m.end > start and m.start < end
+        if m.end > start
+        and m.start < end
+        and not (isinstance(m.format, Link) and (m.start < start or m.end > end))
     ]
     return tuple(sorted((m for m in out if m.end > m.start), key=_sort_key))
 
@@ -286,7 +335,8 @@ def adjust(marks: Iterable[Mark], old: str, new: str) -> Marks:
     """Marks of ``old`` moved along with an edit that turned it into ``new``: the edit is
     taken as one replaced stretch between the common start and end. A mark around the
     whole stretch covers what replaced it; text typed just before or after a mark stays
-    outside it; a mark partly inside the stretch loses that part."""
+    outside it; a mark partly inside the stretch loses that part, and a link changed inside
+    is none any more."""
     marks = tuple(marks)
     if old == new or not marks:
         return normalise(marks, len(new))
@@ -309,7 +359,11 @@ def adjust(marks: Iterable[Mark], old: str, new: str) -> Marks:
             return pos
         return pos - old_end + new_end if pos >= old_end else head
 
-    moved = (Mark(start(m.start), end(m.end), m.format) for m in marks)
+    moved = (
+        Mark(start(m.start), end(m.end), m.format)
+        for m in marks
+        if not (isinstance(m.format, Link) and head < m.end and old_end > m.start)
+    )
     return normalise(moved, len(new))
 
 
@@ -331,7 +385,13 @@ def runs(text: str, marks: Iterable[Mark]) -> list[tuple[str, FormatSet]]:
 
 
 def to_json(marks: Iterable[Mark]) -> str:
-    return json.dumps([[m.start, m.end, m.format.value] for m in marks], separators=(",", ":"))
+    return json.dumps([_to_item(m) for m in marks], separators=(",", ":"))
+
+
+def _to_item(mark: Mark) -> list[int | str]:
+    if isinstance(mark.format, Link):
+        return [mark.start, mark.end, mark.format.value, mark.format.target]
+    return [mark.start, mark.end, mark.format.value]
 
 
 def from_json(text: str | None) -> Marks:
@@ -345,9 +405,10 @@ def from_json(text: str | None) -> Marks:
     for item in data:
         if (
             not isinstance(item, list)
-            or len(item) != 3
-            or not all(isinstance(n, int) and not isinstance(n, bool) for n in item[:2])
+            or len(item) != (4 if item[2:3] == ["link"] else 3)
+            or not all(isinstance(n, int) and not isinstance(n, bool) for n in item[:2] + item[3:])
         ):
             raise ValueError(f"a mark must be [start, end, format], got {item!r}")
-        marks.append(Mark(item[0], item[1], Format(item[2])))
+        kind = Link(item[3]) if len(item) == 4 else Format(item[2])
+        marks.append(Mark(item[0], item[1], kind))
     return tuple(sorted(marks, key=_sort_key))

@@ -34,6 +34,13 @@ from dataclasses import dataclass, replace
 
 from notes_helper.core import tree as ops
 from notes_helper.core.editing import EditSummary, edit_summary, one_line
+from notes_helper.core.links import (
+    LinkTarget,
+    follow_titles,
+    outside_targets,
+    refreshed,
+    repointed,
+)
 from notes_helper.core.marks import Marks
 from notes_helper.core.model import Node, NodeType, Style
 from notes_helper.core.tree import Changes, Tree, diff, patch
@@ -369,9 +376,10 @@ class _Step:
 def _renumber_node(node: Node, ids: Mapping[int, int]) -> Node:
     parent_id = node.parent_id
     new_parent = None if parent_id is None else ids.get(parent_id, parent_id)
-    if node.id not in ids and new_parent == parent_id:
+    marks = repointed(node.marks, ids)
+    if node.id not in ids and new_parent == parent_id and marks == node.marks:
         return node
-    return replace(node, id=ids.get(node.id, node.id), parent_id=new_parent)
+    return replace(node, id=ids.get(node.id, node.id), parent_id=new_parent, marks=marks)
 
 
 def _renumber_changes(changes: Changes, ids: Mapping[int, int]) -> Changes:
@@ -405,6 +413,29 @@ class SavedHistory:
         ids = [n.id for n in self.tree.walk()]
         ids += [i for step in (*self.undo, *self.redo) for i in step.node_ids()]
         return min([0, *ids])
+
+    def outside_links(self) -> set[int]:
+        """The rows that links in it lead to and that are not its own (task 9.9)."""
+        steps = [c for step in (*self.undo, *self.redo) for c in (step.undo, step.redo)]
+        nodes = [*self.tree.walk(), *(n for c in steps for n in c.values() if n is not None)]
+        return outside_targets(nodes)
+
+
+def relinked(saved: SavedHistory, found: Mapping[int, LinkTarget]) -> SavedHistory:
+    """A kept history with its links to rows of other notes as those are now (task 9.9): they
+    may have been renamed, or be back under another id, since it was kept."""
+    if not found:
+        return saved
+
+    def fresh(changes: Changes) -> Changes:
+        return {i: None if n is None else refreshed(n, found) for i, n in changes.items()}
+
+    return replace(
+        saved,
+        tree=Tree(refreshed(node, found) for node in saved.tree.walk()),
+        undo=tuple(replace(s, undo=fresh(s.undo), redo=fresh(s.redo)) for s in saved.undo),
+        redo=tuple(replace(s, undo=fresh(s.undo), redo=fresh(s.redo)) for s in saved.redo),
+    )
 
 
 class History:
@@ -480,6 +511,7 @@ class History:
         """
         before, title_before = self._tree, self._title
         after, title_after = command.apply_note(before, title_before)
+        after = follow_titles(before, after)  # links to what changed, in the same step (9.9)
         now = self._clock()
         typing = command.node_id if isinstance(command, SetContent) else None
         # self._typing_node is only set while the top undo step is typing into it.

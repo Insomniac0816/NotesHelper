@@ -74,7 +74,7 @@ from notes_helper.core.callout import Callout, callout_of, tone
 from notes_helper.core.drawing import read_drawing
 from notes_helper.core.equation import render
 from notes_helper.core.languages import LanguageFonts
-from notes_helper.core.marks import Format, Marks, highlight_of, runs
+from notes_helper.core.marks import Format, Marks, highlight_of, runs, without_links
 from notes_helper.core.model import NodeType, TreeNode
 from notes_helper.core.pill import shows_as_pill
 from notes_helper.core.table import Table
@@ -463,9 +463,9 @@ class _Builder:
 
     def _text(self, text: str, marks: Marks, base: QTextCharFormat) -> None:
         """``text`` with its marks over ``base``. Study blanks (``hidden``) print as the
-        highlight they are."""
+        highlight they are, and a link as plain text (task 9.9)."""
         tokens = self.look.tokens
-        for part, formats in runs(text, marks):
+        for part, formats in runs(text, without_links(marks)):
             shown = formats - {Format.HIDDEN}
             if not shown:
                 self._plain(self.cursor, part, base, text)

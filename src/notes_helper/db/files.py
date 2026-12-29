@@ -27,12 +27,13 @@ import filecmp
 import os
 import shutil
 import threading
-from collections.abc import Callable, Collection, Mapping
+from collections.abc import Callable, Collection, Iterable, Mapping
 from dataclasses import replace
 from pathlib import Path, PurePosixPath
 from typing import Final
 
 from notes_helper.core.board import Board
+from notes_helper.core.links import NOWHERE, outside_targets, repointed
 from notes_helper.core.model import Notebook, TreeNode
 from notes_helper.db.repository import NotFoundError, Repository
 
@@ -71,8 +72,9 @@ def duplicate_notebook(repo: Repository, notebook_id: int, library_dir: Path) ->
     pictures). The copy is named "<name> (copy)", numbered if that name is taken
     (``unique_copy_name``), and uses the same cover photo, with the same focus point, and
     the same card colour (task 7.9), initials (task 9.6), font (task 9.8) and tags (task
-    8.15), and its boards (task 8.11), whose placed cards point at the copied rows. Drafts are
-    not copied: the copy holds the saved notes.
+    8.15), and its boards (task 8.11), whose placed cards point at the copied rows. A link to a
+    row of the notebook leads to the copy of that row, and one to another notebook to where it
+    did (task 9.9). Drafts are not copied: the copy holds the saved notes.
 
     All or nothing: if any step fails, the database is rolled back and the copied files
     are deleted.
@@ -95,6 +97,7 @@ def duplicate_notebook(repo: Repository, notebook_id: int, library_dir: Path) ->
                 repo.set_notebook_tag(copy.id, tag.id, True)
             rows: dict[int, int] = {}  # each copied row's id, by its original's
             folders: list[tuple[str, str]] = []
+            notes: list[int] = []
 
             def copy_files(old_id: int, new_id: int) -> tuple[str, str]:
                 prefixes = (f"{NOTES_DIR}/{old_id}/", f"{NOTES_DIR}/{new_id}/")
@@ -115,7 +118,10 @@ def duplicate_notebook(repo: Repository, notebook_id: int, library_dir: Path) ->
                     repo.update_note(new.id, source_file=_moved(note.source_file, prefixes))
                 for top in repo.load_tree(note.id):
                     _copy_subtree(repo, new.id, None, top, prefixes, rows)
-                repo.add_version(new.id)  # a fresh history: the copy as it starts (6.1)
+                notes.append(new.id)
+            _copy_links(repo, notebook_id, notes, rows)
+            for new_id in notes:
+                repo.add_version(new_id)  # a fresh history: the copy as it starts (6.1)
             boards = []
             for board in reversed(repo.list_boards(notebook_id)):  # the last changed last
                 new_id = repo.create_board(copy.id, board.title).note_id
@@ -154,6 +160,23 @@ def _copy_subtree(
     rows[node.id] = new.id
     for child in item.children:
         _copy_subtree(repo, note_id, new.id, child, prefixes, rows)
+
+
+def _copy_links(
+    repo: Repository, source_id: int, notes: Iterable[int], rows: Mapping[int, int]
+) -> None:
+    """The links in the copied ``notes``: those inside the notebook lead to the copied rows.
+    Called once every note is copied, for a link may lead to a later one. A link to a deleted
+    row of the notebook leads nowhere in the copy, also if that row comes back."""
+    here = {note.id for note in repo.list_notes(source_id)}
+    for note_id in notes:
+        nodes = [item.node for top in repo.load_tree(note_id) for item in top.walk()]
+        targets = outside_targets(nodes)
+        lost = repo.lost_in(targets - rows.keys() - repo.link_targets(targets).keys())
+        ids = {**rows, **{i: NOWHERE for i, was_in in lost.items() if was_in in here}}
+        for node in nodes:
+            if (marks := repointed(node.marks, ids)) != node.marks:
+                repo.update_node(node.id, marks=marks)
 
 
 def _copy_board(

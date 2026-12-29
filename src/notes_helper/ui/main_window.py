@@ -314,6 +314,7 @@ class MainWindow(QMainWindow):
         page.drill_requested.connect(self.drill)
         page.review_requested.connect(self.open_workshop)
         page.box_requested.connect(self.back_to_box)
+        page.notebook_link_followed.connect(self.open_notebook)
         self._workshop = workshop
         for widget in (notebooks, page, workshop):
             self._stack.addWidget(widget)  # Settings is built when first opened

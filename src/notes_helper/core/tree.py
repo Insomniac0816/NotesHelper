@@ -111,6 +111,9 @@ class Tree:
     def __getitem__(self, node_id: int) -> Node:
         return self._require(node_id)
 
+    def get(self, node_id: int) -> Node | None:
+        return self._nodes.get(node_id)
+
     def __eq__(self, other: object) -> bool:
         # Positions are normalised, so equal nodes mean equal structure.
         return isinstance(other, Tree) and self._nodes == other._nodes
@@ -567,6 +570,20 @@ def set_source_page(tree: Tree, node_id: int, page: int | None) -> Tree:
     return draft.done()
 
 
+def _whole_links(node: Node, content: str, marks: Marks) -> Marks:
+    """``marks`` of the row's new text without the links that lost or gained a part of their
+    own: a link is one piece, so what is left of it is plain text."""
+    was: dict[int, set[str]] = {}
+    for start, end, target in fmt.link_marks(node.marks):
+        was.setdefault(target, set()).add(node.content[start:end])
+    broken = {
+        fmt.Mark(start, end, fmt.Link(target))
+        for start, end, target in fmt.link_marks(marks)
+        if target in was and content[start:end] not in was[target]
+    }
+    return tuple(m for m in marks if m not in broken) if broken else marks
+
+
 def set_content(tree: Tree, node_id: int, content: str, marks: Marks | None = None) -> Tree:
     """Change the node's text (for an image, its caption) and its formatting: ``marks``
     as given, or None to move the formatting it had along with the edit. A picture's
@@ -582,11 +599,21 @@ def set_content(tree: Tree, node_id: int, content: str, marks: Marks | None = No
     elif marks is None:
         new_marks = fmt.adjust(node.marks, node.content, content)
     else:
-        new_marks = fmt.normalise(marks, len(content))
+        new_marks = _whole_links(node, content, fmt.normalise(marks, len(content)))
     if content == node.content and new_marks == node.marks:
         return tree
     draft = _Draft(tree)
     draft.nodes[node_id] = replace(node, content=content, marks=new_marks)
+    return draft.done()
+
+
+def set_texts(tree: Tree, texts: Mapping[int, tuple[str, Marks]]) -> Tree:
+    """Give several rows their text and marks as they are, at once (a link's new title)."""
+    if not texts:
+        return tree
+    draft = _Draft(tree)
+    for node_id, (content, marks) in texts.items():
+        draft.nodes[node_id] = replace(tree[node_id], content=content, marks=marks)
     return draft.done()
 
 

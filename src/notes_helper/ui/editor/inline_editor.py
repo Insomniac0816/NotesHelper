@@ -42,6 +42,12 @@ a code mark or a caption. While typing, each formula's letters stay italic and t
 upright (``_restyle_formulas``). Each language's characters are drawn in its font
 (``_restyle_languages``, task 9.7), captions and table cells too. Text an input method
 commits (Microsoft Pinyin) converts as typed text does.
+Links (task 9.9): ``[[`` (or ``【【``, as Microsoft Pinyin types it), or ``open_links``, opens the
+list of rows to link to under the cursor (``LinkPicker``). What is typed next narrows it; Up and
+Down move in it, Enter or a click puts the link in place of what was typed, as one undo step, and
+Escape leaves the text as it is. A link is one piece: the cursor does not stop inside it,
+Backspace after it or Delete before it takes all of it, and what is typed beside it is not part
+of it. Ctrl/Cmd+click follows it.
 Its context menu holds the text box's own actions, then what ``extend_menu`` adds.
 """
 
@@ -51,26 +57,29 @@ from collections.abc import Callable, Sequence
 from itertools import groupby
 from typing import Final, Protocol
 
-from PySide6.QtCore import QEvent, QMimeData, QPoint, QRect, Qt
+from PySide6.QtCore import QEvent, QMimeData, QPoint, QPointF, QRect, Qt
 from PySide6.QtGui import (
     QColor,
     QContextMenuEvent,
     QFocusEvent,
     QFont,
+    QHelpEvent,
     QImage,
     QInputMethodEvent,
     QKeyEvent,
+    QMouseEvent,
     QTextBlockFormat,
     QTextCharFormat,
     QTextCursor,
     QTextFormat,
     QTextOption,
 )
-from PySide6.QtWidgets import QFrame, QMenu, QTextEdit, QWidget
+from PySide6.QtWidgets import QFrame, QMenu, QTextEdit, QToolTip, QWidget
 
 from notes_helper.core.editing import is_multiline, pasted_lines
 from notes_helper.core.equation import typed_equation
 from notes_helper.core.formula import apply_typed, pieces, typed_formula
+from notes_helper.core.links import LINK_LABEL, OPENERS, LinkTarget, typed_opener, with_link
 from notes_helper.core.marks import (
     HIGHLIGHTS,
     Format,
@@ -78,6 +87,8 @@ from notes_helper.core.marks import (
     hidden_state,
     highlight_of,
     highlighted,
+    link_marks,
+    link_of,
     set_highlight,
     toggle,
     toggle_hidden,
@@ -92,6 +103,7 @@ from notes_helper.core.toolbar import (
     INSERT_KEYS,
     SHOW_LABEL,
 )
+from notes_helper.ui.editor.link_picker import Group, LinkPicker
 from notes_helper.ui.note_font import NoteFonts, language_ranges
 from notes_helper.ui.shortcuts import insert_name, matches
 from notes_helper.ui.text_formats import (
@@ -106,6 +118,7 @@ from notes_helper.ui.text_formats import (
 from notes_helper.ui.theme import current_tokens
 
 _NOTE_KEYS: Final = ("undo", "redo", "save")  # the note's, not the text box's
+MAX_QUERY: Final = 60  # characters after "[[": more is no title being looked for
 SYMBOL_LABEL: Final = "Symbol"  # the undo step of a picked or typed symbol
 FORMULA_LABEL: Final = "Formula"  # the undo step of a typed $...$
 # Room right of the wrap width: the text wraps exactly where the row's does, but a glyph's
@@ -197,6 +210,18 @@ class InlineEditor(QTextEdit):
         self.cursorPositionChanged.connect(self._on_cursor_moved)
         # Adds the row's actions to the context menu (``NoteView``).
         self.extend_menu: Callable[[QMenu], None] | None = None
+        # Links (task 9.9), the page's to answer: the rows to link to for what was typed, by
+        # group, and the open notebook; whether a link's row is gone; what a link's tip says; and
+        # going there. None: no list opens.
+        self.link_choices: Callable[[int, str], tuple[Sequence[Group], int]] | None = None
+        self.link_broken: Callable[[int], bool] = lambda target: False
+        self.link_tip: Callable[[int], str] = lambda target: ""
+        self.follow_link: Callable[[int], object] = lambda target: None
+        self._links: LinkPicker | None = None  # while the list is open
+        self._link_from = 0  # where its brackets are in the text
+        self._link_pressed: int | None = None
+        self._was_at = 0  # the cursor before it moved
+        self.viewport().setMouseTracking(True)
         self.hide()
 
     def set_host(self, host: EditorHost) -> None:
@@ -235,6 +260,7 @@ class InlineEditor(QTextEdit):
         """Edit ``text`` of ``node_id`` with its ``marks``, drawn like the row: ``font``,
         ``colour`` and ``leading`` pixels between lines. ``formatting`` False: plain text
         only (a picture's caption)."""
+        self.close_links()
         self._node_id = node_id
         self._leading = leading
         self._formatting = formatting
@@ -286,7 +312,7 @@ class InlineEditor(QTextEdit):
         cursor = QTextCursor(self.document())
         cursor.select(QTextCursor.SelectionType.Document)
         cursor.setCharFormat(char_format(frozenset()))
-        for span in format_ranges(self.toPlainText(), marks):
+        for span in format_ranges(self.toPlainText(), marks, broken=self.link_broken):
             cursor.setPosition(span.start)
             cursor.setPosition(span.start + span.length, QTextCursor.MoveMode.KeepAnchor)
             cursor.setCharFormat(span.format)
@@ -295,6 +321,12 @@ class InlineEditor(QTextEdit):
         here = self.textCursor()
         if not here.hasSelection():
             self.setCurrentCharFormat(here.charFormat())
+            self._type_outside_links()
+
+    def restyle_links(self) -> None:
+        """A row that a link leads to went or came back: draw the links again."""
+        if self._formatting and link_marks(self.marks):
+            self.set_text(self.toPlainText(), self.marks)
 
     def toggle_format(self, fmt: Format) -> bool:
         """The format key or button: ``fmt`` on or off over the selection, as one undo
@@ -377,6 +409,229 @@ class InlineEditor(QTextEdit):
     def _on_cursor_moved(self) -> None:
         if not self._script_typing and not self._loading:
             self._script = None  # moved elsewhere: script typing ends, as in Word
+        if not self._loading and self._node_id is not None:
+            self._keep_links_whole()
+            self._narrow_links()
+
+    # Links (task 9.9)
+
+    def _type_outside_links(self) -> None:
+        """What is typed after a link is no part of it."""
+        now = formats_of(self.currentCharFormat())
+        link = link_of(now)
+        if link is not None:
+            self.setCurrentCharFormat(char_format(now - {link}))
+
+    def _link_places(self) -> list[tuple[int, int, int]]:
+        """The links as (start, end, target), in Qt positions."""
+        if not self._formatting or self._node_id is None:
+            return []
+        text = self.toPlainText()
+        return [(to_qt(text, s), to_qt(text, e), target) for s, e, target in link_marks(self.marks)]
+
+    def _keep_links_whole(self) -> None:
+        """The cursor moved: out of a link, on the side it was going to, and a selection over
+        a part of a link takes all of it."""
+        cursor = self.textCursor()
+        was, self._was_at = self._was_at, cursor.position()
+        places = self._link_places()
+        if not places:
+            return
+        anchor, position = cursor.anchor(), cursor.position()
+        for start, end, _ in places:
+            if start < position < end:
+                if was in (start, end):
+                    position = end if was == start else start
+                elif cursor.hasSelection():
+                    position = end if position >= anchor else start
+                else:
+                    position = start if position - start < end - position else end
+            if start < anchor < end:
+                anchor = start if position >= end else end
+        if (anchor, position) != (cursor.anchor(), cursor.position()):
+            if not cursor.hasSelection():
+                anchor = position
+            self._was_at = position
+            cursor.setPosition(anchor)
+            cursor.setPosition(position, QTextCursor.MoveMode.KeepAnchor)
+            self.setTextCursor(cursor)
+        if not self.textCursor().hasSelection():
+            self._type_outside_links()
+
+    def _take_link(self, event: QKeyEvent) -> None:
+        """Backspace after a link, or Delete before it, is about to run: all of it."""
+        cursor = self.textCursor()
+        key = event.key()
+        if cursor.hasSelection() or key not in (Qt.Key.Key_Backspace, Qt.Key.Key_Delete):
+            return
+        for start, end, _ in self._link_places():
+            if cursor.position() == (end if key == Qt.Key.Key_Backspace else start):
+                cursor.setPosition(start)
+                cursor.setPosition(end, QTextCursor.MoveMode.KeepAnchor)
+                self.setTextCursor(cursor)
+                return
+
+    def link_at_cursor(self) -> int | None:
+        """The link the cursor touches: the id of the row it leads to."""
+        at = self.textCursor().position()
+        touched = [target for start, end, target in self._link_places() if start <= at <= end]
+        return touched[0] if touched else None
+
+    def _link_under(self, point: QPointF) -> int | None:
+        layout = self.document().documentLayout()
+        at = layout.hitTest(point, Qt.HitTestAccuracy.ExactHit)
+        return next((to for start, end, to in self._link_places() if start <= at < end), None)
+
+    @property
+    def links(self) -> LinkPicker | None:
+        """The list of rows to link to, while it is open."""
+        return self._links
+
+    def open_links(self) -> bool:
+        """The key or the menu: the list under the cursor, as typing ``[[`` opens it. Selected
+        text is what it looks for. False where no link can go."""
+        if self._node_id is None or not self._formatting or self.link_choices is None:
+            return False
+        if self._links is not None:
+            return True
+        cursor = self.textCursor()
+        chosen = " ".join(cursor.selectedText().split())
+        if len(chosen) > MAX_QUERY:
+            return False
+        text = self.toPlainText()
+        at = from_qt(text, cursor.position())
+        left = max(text.rfind(opener, 0, at) for opener in OPENERS)
+        typed = text[left:at] if left >= 0 and not chosen else ""
+        if typed and len(typed) <= MAX_QUERY + 2 and "\n" not in typed and "]" not in typed:
+            self._show_links(left)  # brackets typed before, and Escape
+            return True
+        self._host.typing_paused()
+        start = from_qt(text, cursor.selectionStart())
+        cursor.insertText(OPENERS[0] + chosen, self.currentCharFormat())
+        self.setTextCursor(cursor)
+        self._show_links(start)
+        return True
+
+    def _show_links(self, start: int) -> None:
+        if self.link_choices is None:
+            return
+        self.close_links()
+        self._link_from = start
+        self._links = LinkPicker(self.window())
+        self._links.chosen.connect(self._choose_link)
+        self._narrow_links()
+
+    def _narrow_links(self) -> None:
+        """Show what fits the text after the brackets; without them, close the list."""
+        if self._links is None or self.link_choices is None or self._node_id is None:
+            return
+        text = self.toPlainText()
+        cursor = self.textCursor()
+        start, at = self._link_from, from_qt(text, cursor.position())
+        query = text[start + 2 : at]
+        gone = text[start : start + 2] not in OPENERS or at < start + 2 or "\n" in query
+        if gone or cursor.hasSelection() or len(query) > MAX_QUERY:
+            self.close_links()
+            return
+        groups, notebook_id = self.link_choices(self._node_id, query)
+        self._links.show_groups(groups, notebook_id, typed=bool(query.strip()))
+        self.place_links()
+
+    def place_links(self) -> None:
+        """Keep the list under its brackets as the page moves; close it with them out of view."""
+        if self._links is None:
+            return
+        spot = QTextCursor(self.document())
+        spot.setPosition(min(to_qt(self.toPlainText(), self._link_from), self._last_place()))
+        rect = self.cursorRect(spot)
+        if not self.isVisible() or self.visibleRegion().intersected(rect).isEmpty():
+            self.close_links()
+            return
+        self._links.show_at(QRect(self.viewport().mapToGlobal(rect.topLeft()), rect.size()))
+
+    def _last_place(self) -> int:
+        return self.document().characterCount() - 1
+
+    def close_links(self) -> bool:
+        """Close the list and leave the text as it is. False if it was not open."""
+        picker, self._links = self._links, None
+        if picker is None:
+            return False
+        picker.hide()
+        picker.deleteLater()
+        return True
+
+    def _choose_link(self, target: LinkTarget) -> None:
+        """Put the link in place of the brackets and what was typed after them."""
+        node_id = self._node_id
+        text = self.toPlainText()
+        start, end = self._link_from, from_qt(text, self.textCursor().position())
+        self.close_links()
+        if node_id is None or not target.title or end < start + 2:
+            return
+        new, marks = with_link(text, self.marks, start, end, target.node_id, target.title)
+        self.set_text(new, marks)
+        after = QTextCursor(self.document())
+        after.setPosition(to_qt(new, start + len(target.title)))
+        self.setTextCursor(after)
+        self._type_outside_links()
+        self._report_replaced(node_id, new, LINK_LABEL)
+        self.setFocus(Qt.FocusReason.OtherFocusReason)
+
+    def _links_key(self, event: QKeyEvent) -> bool:
+        """With the list open: move in it, pick, or close it."""
+        picker = self._links
+        if picker is None or event.modifiers() & ~Qt.KeyboardModifier.KeypadModifier:
+            return False
+        key = event.key()
+        if key == Qt.Key.Key_Escape:
+            return self.close_links()
+        if key in (Qt.Key.Key_Up, Qt.Key.Key_Down):
+            picker.step(-1 if key == Qt.Key.Key_Up else 1)
+            return True
+        current = picker.current
+        if key in (Qt.Key.Key_Return, Qt.Key.Key_Enter) and current is not None:
+            self._choose_link(current)
+            return True
+        return False
+
+    def mousePressEvent(self, event: QMouseEvent) -> None:
+        self._link_pressed = None
+        held = event.modifiers() & Qt.KeyboardModifier.ControlModifier
+        if held and event.button() == Qt.MouseButton.LeftButton:
+            self._link_pressed = self._link_under(event.position())
+            if self._link_pressed is not None:
+                event.accept()
+                return
+        super().mousePressEvent(event)
+
+    def mouseMoveEvent(self, event: QMouseEvent) -> None:
+        held = event.modifiers() & Qt.KeyboardModifier.ControlModifier
+        over = self._link_under(event.position()) if held else None
+        hand = over is not None and bool(self.link_tip(over))
+        self.viewport().setCursor(
+            Qt.CursorShape.PointingHandCursor if hand else Qt.CursorShape.IBeamCursor
+        )
+        if self._link_pressed is None:
+            super().mouseMoveEvent(event)
+
+    def mouseReleaseEvent(self, event: QMouseEvent) -> None:
+        pressed, self._link_pressed = self._link_pressed, None
+        if pressed is None:
+            super().mouseReleaseEvent(event)
+            return
+        event.accept()
+        if self._link_under(event.position()) == pressed:
+            self.follow_link(pressed)
+
+    def viewportEvent(self, event: QEvent) -> bool:
+        if event.type() == QEvent.Type.ToolTip and isinstance(event, QHelpEvent):
+            target = self._link_under(QPointF(event.pos()))
+            tip = self.link_tip(target) if target is not None else ""
+            if tip:
+                QToolTip.showText(event.globalPos(), tip, self)
+                return True
+        return super().viewportEvent(event)
 
     def insert_symbol(self, char: str) -> bool:
         """Put ``char`` (from the symbol picker) at the cursor, in place of any selection,
@@ -587,6 +842,7 @@ class InlineEditor(QTextEdit):
 
     def finish(self) -> None:
         """Stop editing: the editor hides and forgets its node."""
+        self.close_links()
         self._node_id = None
         self._script = None
         self.setExtraSelections([])
@@ -648,6 +904,7 @@ class InlineEditor(QTextEdit):
                 self._change_look(self._restyle_formulas)
             self._change_look(self._restyle_languages)
             self._host.text_edited(self._node_id, self.toPlainText(), self.marks)
+            self._narrow_links()
 
     def event(self, event: QEvent) -> bool:
         # Claim the note's own keys before window shortcuts (or the text box) see them.
@@ -671,6 +928,10 @@ class InlineEditor(QTextEdit):
             super().keyPressEvent(event)
             return
         host = self._host
+        if self._links_key(event):
+            event.accept()
+            return
+        self._take_link(event)
         if is_redo(event):
             host.redo()
         elif matches("undo", event):
@@ -704,6 +965,13 @@ class InlineEditor(QTextEdit):
         symbol, ``$...$`` a formula."""
         if typed == " " and self._heading_mark_typed():
             self._host.heading_typed(node_id)
+        elif typed and typed in "[【" and self._formatting and self._links is None:
+            text = self.toPlainText()
+            at = typed_opener(text, from_qt(text, self.textCursor().position()))
+            if at is not None and not any(
+                m.format is Format.CODE and m.start < at + 2 and at < m.end for m in self.marks
+            ):
+                self._show_links(at)
         elif self.symbol_names and ends_name(typed):
             self._convert_typed_name(node_id)
             if typed == "$" and not self._convert_typed_formula(node_id):
@@ -778,4 +1046,6 @@ class InlineEditor(QTextEdit):
 
     def focusOutEvent(self, event: QFocusEvent) -> None:
         super().focusOutEvent(event)
+        if event.reason() != Qt.FocusReason.ActiveWindowFocusReason:
+            self.close_links()
         self._host.typing_paused()

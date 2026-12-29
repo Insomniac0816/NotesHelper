@@ -60,6 +60,10 @@ Node: `id, note_id, parent_id, position, type, content, style, source_page, imag
   answer (none: no card for now). FSRS dates and the review log are in tables of their own by node
   id, with no foreign key, so a row that undo or a restore brings back still has its dates.
   `list_cards` leaves out paused cards (`paused_cards`): only the Card box asks for them.
+- A link to a chapter, heading or block of any note is a mark that holds its node id
+  (`core/links.py`); the text under it is that row's title, changed with it: in the same undo step in
+  its own note, by `save_tree` in others. `node_links` lists the links, `lost_rows` a deleted row's
+  new id once it is back.
 - **The node tree in SQLite is the source of truth. Markdown is an export format.**
   Markdown cannot hold colour, size or stable node ids, so never round-trip through it.
 
