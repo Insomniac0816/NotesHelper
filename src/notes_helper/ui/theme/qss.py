@@ -1724,6 +1724,19 @@ QFrame[role="popup"] > QPushButton:focus, QWidget#importScreen QPushButton:focus
 QWidget#importScreen QPushButton[role="primary"]:focus {
     border-color: $text; /* the button is the accent colour itself */
 }
+QWidget#importSay, QWidget#importGuide, QWidget#importNotebook, QScrollArea#importMessage {
+    background-color: transparent;
+}
+QFrame#importGuideBox {
+    background-color: $accent_soft;
+    border-radius: $corner_large;
+}
+QLabel#importGuideTitle {
+    font-weight: 600;
+}
+QFrame#importGuideBox QComboBox, QFrame#importGuideBox QLineEdit {
+    background-color: $surface;
+}
 QFrame[role="popup"] QLabel, QFrame[role="popup"] QScrollArea,
 QFrame[role="popup"] #coverGrid, QFrame[role="popup"] #positionPanel {
     background-color: transparent;

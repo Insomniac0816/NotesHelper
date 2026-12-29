@@ -25,6 +25,7 @@ import numpy as np
 import pytest
 from PySide6.QtCore import QPoint, QRect, QSettings
 from PySide6.QtGui import QColor, QImage
+from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QApplication, QComboBox, QLineEdit, QToolButton, QWidget
 from pytestqt.qtbot import QtBot
 
@@ -42,6 +43,7 @@ from notes_helper.ui.graph.saved import changed_text
 from notes_helper.ui.library.import_screen import ImportScreen
 from notes_helper.ui.library.notebooks_screen import SEARCH_MAX, NotebooksScreen
 from notes_helper.ui.main_window import MainWindow
+from notes_helper.ui.overlay import FADE_MS
 from notes_helper.ui.reader import header
 from notes_helper.ui.reader.export_popup import ExportPopup
 from notes_helper.ui.reader.history_panel import HistoryPanel
@@ -242,8 +244,7 @@ def test_selected_text_in_a_field_can_be_read(app: App) -> None:
 @THEMES
 def test_every_drop_down_has_an_arrow(app: App) -> None:
     theme = app.theme
-    app.window.open_getting_started()  # the import screen has a list only from here
-    app.reader.import_action.trigger()
+    app.window.open_getting_started()  # the import pop-up has a list only from here
     screens: list[QWidget] = [app.importer, app.settings()]
     boxes = [box for screen in screens for box in screen.findChildren(QComboBox)]
     assert len(boxes) > 5
@@ -251,15 +252,17 @@ def test_every_drop_down_has_an_arrow(app: App) -> None:
         assert isinstance(box, Dropdown), box.accessibleName()
     combo = app.importer.notebook_combo
     app.window.leave_settings()
-    assert app.window.current_page() is app.importer and combo.isVisible()
+    app.reader.import_action.trigger()
+    QTest.qWait(FADE_MS + 100)
+    assert app.importer.is_open and combo.isVisible()
     painted = Painted(app.window)
     colours = painted.colours(combo, combo.arrow_rect())
-    assert theme.surface_sunken in colours
-    background = QColor(theme.surface_sunken).lightness()
+    assert theme.surface in colours
+    background = QColor(theme.surface).lightness()
     arrow = max(abs(QColor(c).lightness() - background) for c in colours)
     assert arrow > 60  # drawn, and easy to see
     left = combo.arrow_rect().translated(-24, 0)
-    assert painted.colours(combo, left) == {theme.surface_sunken}
+    assert painted.colours(combo, left) == {theme.surface}
 
 
 # An empty notebook

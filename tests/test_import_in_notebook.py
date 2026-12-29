@@ -1,9 +1,9 @@
 """An import starts only from inside a notebook (task 8.32).
 
 Checks, as in the task's "Done when": a PDF dragged over Home, Settings or the Workshop is
-refused and the screen stays; an import from a notebook goes into it without asking, and the
-import screen names it; Getting started still asks for a real notebook; an older settings.ini
-with a default notebook in it still opens, and the default is ignored.
+refused and the screen stays; an import from a notebook goes into it without asking (in a
+pop-up over it, task 9.29); Getting started still asks for a real notebook; an older
+settings.ini with a default notebook in it still opens, and the default is ignored.
 """
 
 from __future__ import annotations
@@ -22,7 +22,8 @@ from import_helpers import LECTURE_TITLE, lecture_pdf
 from notes_helper.core.model import NodeType
 from notes_helper.db import Repository, connect
 from notes_helper.ui.help.guide_notebook import guide_id
-from notes_helper.ui.library.import_screen import NEW_NOTEBOOK_LABEL, ImportScreen
+from notes_helper.ui.library.import_screen import ImportScreen
+from notes_helper.ui.library.notebook_field import NEW_NOTEBOOK_LABEL
 from notes_helper.ui.library.notebooks_screen import NotebooksScreen
 from notes_helper.ui.main_window import MainWindow
 from notes_helper.ui.reader.reader_screen import ReaderScreen
@@ -144,7 +145,7 @@ def pick_import(app: App) -> None:
     QTimer.singleShot(150, choose)
     click(app.reader.add_button)
     app.qtbot.waitUntil(lambda: bool(done))
-    app.qtbot.waitUntil(lambda: app.page is app.screen)
+    app.qtbot.waitUntil(lambda: app.screen.is_open)
 
 
 def import_and_wait(app: App) -> None:
@@ -152,11 +153,11 @@ def import_and_wait(app: App) -> None:
         click(app.screen.import_button)
 
 
-def assert_names(app: App, name: str) -> None:
-    """The import screen says where the notes go, with nothing to choose."""
+def assert_into(app: App, notebook_id: int) -> None:
+    """The import pop-up is over that notebook, with nothing to choose."""
     screen = app.screen
-    assert app.page is screen
-    assert screen.target_label.isVisible() and screen.target_label.text() == name
+    assert screen.is_open and app.page is app.reader
+    assert app.reader.notebook_id == notebook_id == screen.target_notebook
     assert not screen.notebook_combo.isVisible() and not screen.notebook_name.isVisible()
 
 
@@ -171,7 +172,7 @@ def test_a_pdf_is_refused_outside_a_notebook(app: App, pdf: Path, place: str) ->
     if place == "board":
         app.window.open_row(book, app.repo.create_board(book, "Map").note_id, 0, "")
     page = app.page
-    assert page is not app.reader and page is not app.screen
+    assert page is not app.reader
 
     targets = [page, *(w for w in page.findChildren(QWidget) if w.isVisible())]
     if place == "board":
@@ -180,7 +181,7 @@ def test_a_pdf_is_refused_outside_a_notebook(app: App, pdf: Path, place: str) ->
         assert not drag(target, pdf), target
     assert not drop_on_window(app, pdf)
 
-    assert app.page is page
+    assert app.page is page and not app.screen.is_open
     assert app.screen.chosen_pdfs == [] and app.titles(book) == ["Earlier"]
 
 
@@ -192,7 +193,7 @@ def test_import_pdf_in_the_add_menu(app: App, pdf: Path, monkeypatch: pytest.Mon
     book = app.notebook()
     app.window.open_notebook(book)
     pick_import(app)
-    assert_names(app, "Computer")
+    assert_into(app, book)
     monkeypatch.setattr(QFileDialog, "getOpenFileNames", lambda *_: ([str(pdf)], ""))
     click(app.screen.choose_button)
     import_and_wait(app)
@@ -205,7 +206,7 @@ def test_a_pdf_dropped_on_an_open_note(app: App, pdf: Path) -> None:
     book = app.notebook()
     app.window.open_notebook(book)
     assert drag(app.reader.note_view.viewport(), pdf)
-    assert_names(app, "Computer")
+    assert_into(app, book)
     assert app.screen.file_label.text() == pdf.name
     import_and_wait(app)
     assert app.titles(book) == ["Earlier", LECTURE_TITLE]
@@ -217,44 +218,28 @@ def test_a_pdf_dropped_on_an_empty_notebook(app: App, pdf: Path) -> None:
     app.window.open_notebook(book)
     with app.qtbot.waitSignal(app.screen.imported, timeout=WAIT_MS):
         assert drag(app.reader.drop_zone, pdf)  # it starts at once
-        assert_names(app, "Computer")
+        assert_into(app, book)
     assert app.titles(book) == [LECTURE_TITLE]
 
 
-def test_a_pdf_dropped_on_the_import_screen(app: App, pdf: Path) -> None:
+def test_a_pdf_dropped_on_the_import_pop_up(app: App, pdf: Path) -> None:
     book = app.notebook()
     app.window.open_notebook(book)
     pick_import(app)
     assert drag(app.screen, pdf)
-    assert_names(app, "Computer")
+    assert_into(app, book)
     import_and_wait(app)
     assert app.titles(book) == ["Earlier", LECTURE_TITLE]
 
 
-def test_the_import_screen_names_the_notebook_it_was_opened_from(app: App) -> None:
+def test_each_import_goes_into_the_notebook_it_was_opened_from(app: App) -> None:
     first, second = app.notebook("First"), app.notebook("Second")
-    for book, name in ((first, "First"), (second, "Second"), (first, "First")):
+    for book in (first, second, first):
         app.window.open_notebook(book)
         pick_import(app)
-        assert_names(app, name)
-        click(app.screen.back_button)
+        assert_into(app, book)
+        click(app.screen.close_button)
         assert app.page is app.reader and app.reader.notebook_id == book
-
-
-def test_an_odd_name_is_shown_as_typed(app: App) -> None:
-    app.window.open_notebook(app.notebook("<b>Maths</b> & more"))
-    pick_import(app)
-    assert_names(app, "<b>Maths</b> & more")
-    assert app.screen.target_label.textFormat() is Qt.TextFormat.PlainText
-
-
-def test_a_very_long_name_is_shortened(app: App) -> None:
-    name = "Introduction to everything, " * 12 + "part 2"
-    app.window.open_notebook(app.notebook(name))
-    pick_import(app)
-    label = app.screen.target_label
-    assert label.text().endswith("…") and label.toolTip() == name
-    assert app.screen.width() <= app.window.width()
 
 
 # From Getting started
@@ -269,7 +254,7 @@ def test_getting_started_asks_for_a_real_notebook(app: App, pdf: Path) -> None:
     assert drag(app.reader.note_view.viewport(), pdf)
 
     screen, combo = app.screen, app.screen.notebook_combo
-    assert app.page is screen and not screen.target_label.isVisible()
+    assert screen.is_open and app.page is app.reader
     assert combo.isVisible() and combo.currentIndex() == -1
     assert [combo.itemText(i) for i in range(combo.count())] == ["Computer", NEW_NOTEBOOK_LABEL]
     assert not screen.import_button.isEnabled()  # until one is picked
@@ -299,14 +284,15 @@ def test_getting_started_with_no_notebooks_offers_a_new_one(app: App, pdf: Path)
     assert app.titles(guide) == before
 
 
-def test_a_notebook_after_getting_started_is_named_again(app: App) -> None:
+def test_a_notebook_after_getting_started_is_not_asked_for(app: App) -> None:
     book = app.notebook()
     app.window.open_getting_started()
     pick_import(app)
     assert app.screen.notebook_combo.isVisible()
+    click(app.screen.close_button)
     app.window.open_notebook(book)
     pick_import(app)
-    assert_names(app, "Computer")
+    assert_into(app, book)
 
 
 # The setting that is gone
@@ -322,7 +308,7 @@ def test_an_older_settings_file_still_opens(qtbot: QtBot, tmp_path: Path, pdf: P
     assert first == 1  # the default that the file names
     app.window.open_notebook(second)
     assert drag(app.reader.note_view.viewport(), pdf)
-    assert_names(app, "Second")
+    assert_into(app, second)
     import_and_wait(app)
     assert app.titles(first) == ["Earlier"] and LECTURE_TITLE in app.titles(second)
     app.rail(SETTINGS)

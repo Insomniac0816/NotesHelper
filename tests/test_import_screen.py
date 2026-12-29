@@ -1,4 +1,4 @@
-"""The import screen and its worker thread (ui/library/import_screen.py, import_worker.py).
+"""The import form and its worker thread (ui/library/import_screen.py, import_worker.py).
 
 Reading a PDF ends in a draft handed on for review; saving it is tested with the review
 screen (test_review_screen.py)."""
@@ -37,7 +37,6 @@ from notes_helper.importer.pipeline import (
 )
 from notes_helper.ui.library.import_screen import (
     CANCELLED_MESSAGE,
-    NEW_NOTEBOOK_LABEL,
     NOT_SAVED_MESSAGE,
     ImportScreen,
     files_from_mime,
@@ -52,6 +51,7 @@ from notes_helper.ui.library.import_worker import (
     WorkerRunner,
     read_task,
 )
+from notes_helper.ui.library.notebook_field import NEW_NOTEBOOK_LABEL
 from notes_helper.ui.main_window import MainWindow
 
 WAIT_MS = 120_000  # a scan takes up to 40 s to read on a slow test Mac

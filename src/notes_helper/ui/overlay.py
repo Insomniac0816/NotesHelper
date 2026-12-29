@@ -11,6 +11,9 @@ does the same as Cancel (a pop-up can keep what is unsaved from a stray click:
 ``clicked_outside``). Focus stays inside the pop-up. The overlay fades in and out over
 ``FADE_MS``.
 
+A pop-up is deleted with its overlay, unless it is opened with ``keep=True``: then it is hidden
+in the window again, with all it holds, and can be opened again (the import form, task 9.29).
+
 Pop-ups can open on top of one another (a confirmation from inside a dialog): each new
 overlay blurs everything below it, the earlier overlay included.
 """
@@ -115,6 +118,16 @@ class Popup(QFrame):
     def finished(self) -> bool:
         return self._finished
 
+    def reopen(self) -> None:
+        """Ready to be shown again, after ``accept()`` or ``reject()``."""
+        self._finished = False
+        self.setEnabled(True)
+
+    @property
+    def is_open(self) -> bool:
+        """Shown over the window now, and not closing."""
+        return isinstance(self.parentWidget(), PopupOverlay) and not self._finished
+
     @Slot()
     def accept(self) -> None:
         if not self._finished:
@@ -160,17 +173,19 @@ class Popup(QFrame):
 
 class PopupOverlay(QWidget):
     """A full-window cover holding one ``Popup``. Made by ``show_popup()``; closes itself
-    (fading out, then deleting itself) once the pop-up is accepted or rejected."""
+    (fading out, then deleting itself) once the pop-up is accepted or rejected. ``keep``: the
+    pop-up is not deleted with it."""
 
     closed = Signal()  # after the fade-out, just before the overlay is deleted
 
-    def __init__(self, host: QWidget, popup: Popup) -> None:
+    def __init__(self, host: QWidget, popup: Popup, *, keep: bool = False) -> None:
         super().__init__(host)
         self.setObjectName("popupOverlay")
         self.setAttribute(Qt.WidgetAttribute.WA_OpaquePaintEvent)
         self.setFocusPolicy(Qt.FocusPolicy.NoFocus)
         self._host = host
         self._popup = popup
+        self._keep = keep
         self._backdrop: QPixmap | None = None
         self._closing = False
         self._animation: QPropertyAnimation | None = None
@@ -179,6 +194,9 @@ class PopupOverlay(QWidget):
         self._regrab_timer.setSingleShot(True)
         self._regrab_timer.timeout.connect(self._on_host_resized)
         popup.setParent(self)
+        if keep:
+            popup.reopen()
+            popup.show()  # it was hidden as it closed the last time
         popup.accepted.connect(self._fade_out)
         popup.rejected.connect(self._fade_out)
         host.installEventFilter(self)
@@ -201,6 +219,9 @@ class PopupOverlay(QWidget):
         self._place_popup()
         self.raise_()
         self.show()
+        if self._keep:
+            # The style sheet is applied as it is first shown, and changes its size.
+            self._place_popup()
         self._fade(0.0, 1.0)
         self._popup.initial_focus().setFocus(Qt.FocusReason.PopupFocusReason)
 
@@ -327,6 +348,9 @@ class PopupOverlay(QWidget):
     @Slot()
     def _faded_out(self) -> None:
         self.hide()
+        if self._keep and self._popup.parentWidget() is self:  # not open again already
+            self._popup.hide()
+            self._popup.setParent(self._host)
         self.closed.emit()
         self.deleteLater()
 
@@ -349,17 +373,25 @@ class PopupOverlay(QWidget):
             self._host.setFocus(Qt.FocusReason.PopupFocusReason)
 
 
+def top_popup(anchor: QWidget) -> Popup | None:
+    """The pop-up open over ``anchor``'s window, the top one if there are several."""
+    overlays = [
+        child
+        for child in anchor.window().children()
+        if isinstance(child, PopupOverlay) and not child._closing
+    ]
+    return overlays[-1].popup if overlays else None
+
+
 def popup_open(anchor: QWidget) -> bool:
     """True while a pop-up is open over ``anchor``'s window (window-wide shortcuts wait)."""
-    window = anchor.window()
-    return any(
-        isinstance(child, PopupOverlay) and not child._closing for child in window.children()
-    )
+    return top_popup(anchor) is not None
 
 
-def show_popup(anchor: QWidget, popup: Popup) -> PopupOverlay:
-    """Open ``popup`` over ``anchor``'s window. Returns the overlay showing it."""
-    overlay = PopupOverlay(anchor.window(), popup)
+def show_popup(anchor: QWidget, popup: Popup, *, keep: bool = False) -> PopupOverlay:
+    """Open ``popup`` over ``anchor``'s window. Returns the overlay showing it. ``keep``: it
+    can be opened again after it closes."""
+    overlay = PopupOverlay(anchor.window(), popup, keep=keep)
     overlay.open()
     return overlay
 

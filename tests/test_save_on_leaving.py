@@ -211,6 +211,8 @@ def test_every_way_of_leaving_saves_once_and_keeps_undo(app: App, how: str) -> N
     assert app.repo.load_draft(app.note) is None
 
     # Back to it: a note to read, and undo goes back past the save.
+    if how in ("import", "dropped PDF"):
+        press(Key.Key_Escape)  # the import pop-up is over the note (task 9.29)
     app.window.open_notebook(app.book, app.note)
     assert app.reader.note_id == app.note and not app.reader.is_editing()
     click(app.reader.edit_button)

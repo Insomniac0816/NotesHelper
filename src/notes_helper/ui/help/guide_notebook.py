@@ -3,7 +3,7 @@
 It is a real notebook made of real nodes, so everything in the app works in it, and the
 student can try anything there. But it is not one of their notebooks:
 
-- it is hidden from the Notebooks screen and the import screen's notebook list, and opens
+- it is hidden from the Notebooks screen and the import form's notebook list, and opens
   only from Help (the rail's "?" or F1);
 - it is thrown away and made again, clean, at every start of the app and every time it is
   opened from outside it (``reset_guide``), so whatever the student did there is gone,

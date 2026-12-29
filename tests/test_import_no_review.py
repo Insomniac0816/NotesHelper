@@ -38,7 +38,6 @@ from notes_helper.ui.main_window import MainWindow
 from notes_helper.ui.reader.reader_screen import ReaderScreen
 from notes_helper.ui.settings import store
 from notes_helper.ui.settings.store import AppSettings
-from notes_helper.ui.side_rail import NOTEBOOKS
 
 WAIT_MS = 120_000  # a scan takes up to 40 s to read on a slow test Mac
 SCAN = Path(__file__).parent / "data" / "scan-en-zh.pdf"  # four pages, pictures only
@@ -250,7 +249,7 @@ def test_a_failed_save_says_why_and_keeps_nothing(qtbot: QtBot, app: App) -> Non
     app.gate.broken = "lecture.pdf"
     book = start(app, lecture_pdf(app.folder / "in"))
     qtbot.waitUntil(lambda: not app.screen.is_importing(), timeout=WAIT_MS)
-    assert app.window.current_page() is app.screen
+    assert app.screen.is_open
     assert app.screen.status_label.text() == UNEXPECTED_MESSAGE.format(error="disk full")
     assert titles(app, book) == [] and files_in(app.folder / "library") == []
     assert app.screen.import_button.isEnabled()  # to try again
@@ -263,7 +262,7 @@ def test_cancel_keeps_nothing_of_one_pdf(stage: str, qtbot: QtBot, app: App) -> 
     qtbot.waitUntil(app.gate.waiting.is_set, timeout=WAIT_MS)
     click(app.screen.cancel_button)
     qtbot.waitUntil(lambda: not app.screen.is_importing(), timeout=WAIT_MS)
-    assert app.window.current_page() is app.screen
+    assert app.screen.is_open
     assert app.screen.status_label.text() == CANCELLED_MESSAGE
     assert titles(app, book) == [] and files_in(app.folder / "library") == []
 
@@ -276,7 +275,7 @@ def test_several_pdfs_end_on_the_summary(qtbot: QtBot, app: App) -> None:
     with qtbot.waitSignal(app.screen.batch_finished, timeout=WAIT_MS):
         book = start(app, *lectures(app, 2), scan)
     assert app.reviews == []
-    assert app.window.current_page() is app.screen
+    assert app.screen.is_open
     text = app.screen.status_label.text()
     assert text.startswith("Imported 2 of 3 files into Computer. Left out 8 items")
     assert CROP_BACK_TEXT in text and f"{scan.name}: {SCANNED_MESSAGE}" in text
@@ -322,23 +321,6 @@ def test_cancelling_several_before_any_is_saved(qtbot: QtBot, app: App) -> None:
     qtbot.waitUntil(lambda: not app.screen.is_importing(), timeout=WAIT_MS)
     assert app.screen.status_label.text() == CANCELLED_MESSAGE
     assert titles(app, book) == [] and app.screen.import_button.isEnabled()
-
-
-def test_a_note_open_meanwhile_is_left_alone_until_the_batch_ends(qtbot: QtBot, app: App) -> None:
-    other = app.repo.create_notebook("Physics")
-    note = app.repo.create_note(other.id, "Waves")
-    app.gate.hold = "Lecture 2.pdf"
-    start(app, *lectures(app, 2))
-    app.window.open_notebook(other.id, note.id)
-    qtbot.waitUntil(app.gate.waiting.is_set, timeout=WAIT_MS)  # the first one is saved
-    assert app.window.current_page() is app.reader and app.reader.note_id == note.id
-    with qtbot.waitSignal(app.screen.batch_finished, timeout=WAIT_MS):
-        app.gate.release.set()
-    assert app.window.current_page() is app.screen
-    assert "Imported 2 of 2 files" in app.screen.status_label.text()
-    assert app.window.focusWidget() is app.screen.open_button
-    rail = app.window.side_rail
-    assert rail is not None and rail.current() == NOTEBOOKS
 
 
 # The setting

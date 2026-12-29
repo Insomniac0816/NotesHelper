@@ -41,7 +41,7 @@ released; their task lists are in Git history.
 - [x] 9.15 Import accuracy and speed.
 - [x] 9.22 Import charts from PowerPoint and Word.
 - [x] 9.16 One scale for corners and text.
-- [ ] 9.29 Import as a pop-up.
+- [x] 9.29 Import as a pop-up.
 - [ ] 9.17 Final clean-up and smoothness.
 - [ ] 9.18 v1.4 Settings, guide and changelog.
 - [ ] 9.19 Release 1.4.0.

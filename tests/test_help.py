@@ -278,13 +278,13 @@ def test_nothing_is_imported_into_the_guide(qtbot: QtBot, app: App) -> None:
     guide = _open_guide(app)
     app.reader.import_action.trigger()  # + > Import PDF... in the guide
     screen = app.import_screen
-    assert app.window.current_page() is screen
+    assert screen.is_open and app.window.current_page() is app.reader
     assert screen.target_notebook is None and screen.notebook_combo.isVisible()
     assert screen.notebook_combo.currentIndex() == -1  # the student picks one
 
     pdf = lecture_pdf(app.folder / "in")
     app.window.import_pdf(guide, pdf)  # a PDF dropped while in the guide
-    assert app.window.current_page() is screen and not screen.is_importing()
+    assert screen.is_open and not screen.is_importing()
     assert screen.file_label.text() == pdf.name  # waiting for the student to start it
     assert not screen.import_button.isEnabled()  # and to pick a notebook first
 
@@ -358,14 +358,13 @@ def test_an_empty_notebook_offers_a_drop_zone_and_new_note(qtbot: QtBot, app: Ap
     pdf = lecture_pdf(app.folder / "in")
     assert _drop(reader.drop_zone, pdf)
     screen = app.import_screen
-    assert app.window.current_page() is screen
-    assert screen.target_notebook == book.id
+    assert screen.is_open and screen.target_notebook == book.id
     qtbot.waitUntil(lambda: app.window.review_screen is not None, timeout=WAIT_MS)
     review = app.window.review_screen
     assert review is not None and review.pending.notebook == book.id
 
     review.back_button.click()  # nothing saved; New note works too
-    app.window.open_notebook(book.id)
+    screen.close_button.click()
     reader.empty_new_button.click()
     assert not reader.is_empty() and reader.is_editing() and reader.is_new_note()
 
@@ -657,6 +656,7 @@ def test_the_review_tip_shows_once(qtbot: QtBot, app: App) -> None:
         shown = review.tip_banner.tip if not review.tip_banner.isHidden() else None
         review.back_button.click()
         assert app.window.review_screen is None
+        screen.close_button.click()
         return shown
 
     assert review_once() is REVIEW_TIP

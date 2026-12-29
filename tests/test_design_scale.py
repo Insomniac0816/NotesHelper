@@ -10,7 +10,6 @@ from collections.abc import Iterator
 from pathlib import Path
 
 import pytest
-from PySide6.QtCore import QPoint
 from PySide6.QtGui import QFont
 from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QApplication, QLabel, QWidget
@@ -188,26 +187,25 @@ def test_a_square_label_is_found(qtbot: QtBot) -> None:
 # The import form
 
 
-def test_the_import_form_is_like_the_other_screens(app: App) -> None:
+def test_the_import_form_is_like_the_other_pop_ups(app: App) -> None:
     app.window.show_import(app.book)
-    QTest.qWait(50)
     form = app.window.import_screen
     assert form is not None
-    card = form.import_button.parentWidget()
-    assert card is not None
     for width in (960, 1500):
         app.wide(width)
         QTest.qWait(20)
-        left = card.mapTo(form, QPoint(0, 0)).x()
-        assert abs(left - (form.width() - left - card.width())) <= 1  # in the middle
-        assert card.width() == min(720, form.width() - 96)
+        assert abs(form.x() - (app.window.width() - form.x() - form.width())) <= 1
+        assert form.width() == 640
     # The buttons of a pop-up: all one height, close to that of the fields beside them
-    form.open_button.show()
-    form.cancel_button.show()
-    QTest.qWait(20)
     buttons = (form.import_button, form.cancel_button, form.open_button)
-    assert len({button.height() for button in buttons}) == 1
+    heights = {form.import_button.height()}
+    for button in buttons[1:]:  # one of them at a time, under Import
+        button.show()
+        QTest.qWait(20)
+        heights.add(button.height())
+        button.hide()
+    assert len(heights) == 1
     assert form.choose_button.height() < form.import_button.height()  # it is in a line of text
-    assert abs(form.import_button.height() - form.notebook_name.sizeHint().height()) <= 4
+    assert abs(form.import_button.height() - form.notebook_combo.sizeHint().height()) <= 4
     for button in (form.choose_button, *buttons):
         assert button.fontInfo().pixelSize() == design_scale.BODY

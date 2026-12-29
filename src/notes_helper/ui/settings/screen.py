@@ -185,7 +185,6 @@ APP_NAME: Final = "Notes Helper"
 # Where leaving Settings goes (task 5.11), on the close button and the rail's Settings icon.
 BACK_TO_NOTE: Final = "Back to your note"
 BACK_TO_NOTEBOOKS: Final = "Back to Notebooks"
-BACK_TO_IMPORT: Final = "Back to Import"
 TEXT_SIZES: Final = (12, 13, 14, 15, 16, 17, 18, 20, 22, 24)
 SPEED_LABELS: Final = {30: "30 seconds", 60: "1 minute", 300: "5 minutes", 900: "15 minutes"}
 ROTATION_TEXT: Final = (

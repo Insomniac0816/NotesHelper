@@ -1,4 +1,4 @@
-"""Shared PDFs and checks for the import pipeline and import screen tests."""
+"""Shared PDFs and checks for the import pipeline and import form tests."""
 
 from __future__ import annotations
 

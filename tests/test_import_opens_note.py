@@ -1,5 +1,5 @@
 """An import ends on the new note (task 8.24): saving the review of one PDF opens its note,
-and several PDFs end on a summary with "Open notebook". Where an import can start is in
+and several PDFs end on a summary with "Open first note". Where an import can start is in
 test_import_in_notebook.py."""
 
 from __future__ import annotations
@@ -101,7 +101,7 @@ def drop(app: App, *paths: Path) -> None:
         Qt.KeyboardModifier.NoModifier,
     )
     app.window.dropEvent(event)
-    assert app.window.current_page() is app.screen
+    assert app.screen.is_open
 
 
 def next_review(qtbot: QtBot, app: App, after: ReviewScreen | None = None) -> ReviewScreen:
@@ -229,10 +229,10 @@ def test_the_next_import_starts_with_nothing_old_on_it(qtbot: QtBot, app: App, p
     book = drop_on_new_notebook(app, pdf)
     import_one(qtbot, app)
     app.reader.import_action.trigger()
-    assert app.window.current_page() is app.screen
+    assert app.screen.is_open
     assert app.screen.status_label.text() == ""
     assert app.screen.file_label.text() == "No file chosen"
-    click(app.screen.back_button)  # and Back returns to the note imported
+    click(app.screen.close_button)  # and closing it shows the note imported
     assert_on_new_note(app, book)
 
 
@@ -294,7 +294,7 @@ def test_a_batch_ends_on_the_summary_and_opens_its_first_note(qtbot: QtBot, app:
     import_batch(qtbot, app, book.id)
 
     screen = app.screen
-    assert app.window.review_screen is None and app.window.current_page() is screen
+    assert app.window.review_screen is None and screen.is_open
     lines = screen.status_label.text().splitlines()
     assert lines[0].startswith("Imported 2 of 4 files into Physics.")
     assert lines[1] == "Not saved at review: Lecture 1.pdf."
@@ -329,7 +329,7 @@ def test_a_batch_with_nothing_saved_has_no_open_notebook(qtbot: QtBot, app: App)
     first = next_review(qtbot, app)
     click(first.back_button)
     click(next_review(qtbot, app, first).back_button)
-    assert app.window.current_page() is app.screen
+    assert app.screen.is_open
     assert app.screen.status_label.text().startswith("None of the 2 files was imported.")
     assert not app.screen.open_button.isVisible()
 
@@ -337,13 +337,13 @@ def test_a_batch_with_nothing_saved_has_no_open_notebook(qtbot: QtBot, app: App)
 # As before: Back, and a save that is cancelled or fails
 
 
-def test_back_from_the_review_stays_on_the_import_screen(qtbot: QtBot, app: App, pdf: Path) -> None:
+def test_back_from_the_review_shows_the_pop_up_again(qtbot: QtBot, app: App, pdf: Path) -> None:
     book = app.repo.create_notebook("Computer")
     app.window.open_notebook(book.id)
     drop(app, pdf)
     click(app.screen.import_button)
     click(next_review(qtbot, app).back_button)
-    assert app.window.current_page() is app.screen
+    assert app.screen.is_open
     assert app.screen.status_label.text() == NOT_SAVED_MESSAGE
     assert app.screen.file_label.text() == "lecture.pdf"
     assert app.repo.list_notes(book.id) == []

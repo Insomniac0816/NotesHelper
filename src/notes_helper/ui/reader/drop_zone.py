@@ -5,7 +5,7 @@ notebook.svg``): "Drop a lecture file here or choose a file". PDF, PowerPoint an
 Files dropped on it (``pdf_dropped``, one or more since task 7.11) or chosen with its link
 (``choose_clicked``) are imported into the notebook at once. It accepts a drag of local files
 with at least one of these among them, and lights up while one is over it; anything else goes on
-to the window, which explains what it takes. The import screen says why any other files in
+to the window, which explains what it takes. The import pop-up says why any other files in
 the drag were left out.
 """
 

@@ -19,7 +19,6 @@ from notes_helper.ui.library.notebooks_screen import NotebooksScreen
 from notes_helper.ui.main_window import MainWindow
 from notes_helper.ui.reader.pdf_place import PdfMode
 from notes_helper.ui.settings.screen import (
-    BACK_TO_IMPORT,
     BACK_TO_NOTE,
     BACK_TO_NOTEBOOKS,
     SettingsScreen,
@@ -194,25 +193,6 @@ def test_settings_from_notebooks_goes_back_to_notebooks(window: MainWindow) -> N
     window.leave_settings()
     assert window.current_page() is window.notebooks_screen
     assert window.settings_return is None
-
-
-def test_settings_from_import_goes_back_to_import_as_it_was(window: MainWindow) -> None:
-    repo = _repo(window)
-    repo.create_notebook("Other")
-    book = repo.create_notebook("Computer")
-    window.open_notebook(book.id, _long_note(window, book.id, "Chapter 4"))
-    reader = window.reader
-    screen = window.import_screen
-    assert reader is not None and screen is not None
-    reader.import_action.trigger()
-    assert window.current_page() is screen
-    window.open_settings()
-    assert _settings(window).close_button.toolTip().startswith(BACK_TO_IMPORT)
-    window.leave_settings()
-    assert window.current_page() is screen
-    assert screen.target_notebook == book.id and screen.target_label.text() == "Computer"
-    QTest.mouseClick(screen.back_button, Qt.MouseButton.LeftButton)  # its own Back stays
-    assert window.current_page() is reader
 
 
 # The four ways out
@@ -417,7 +397,7 @@ def test_settings_and_import_from_the_guide_keep_its_close_button(window: MainWi
     window.leave_settings()
     assert reader.notebook_id == guide and reader.close_guide_button.isVisible()
     reader.import_action.trigger()
-    QTest.mouseClick(screen.back_button, Qt.MouseButton.LeftButton)
+    QTest.mouseClick(screen.close_button, Qt.MouseButton.LeftButton)
     assert reader.notebook_id == guide and reader.close_guide_button.isVisible()
     reader.close_guide_button.click()
     assert reader.notebook_id == book.id

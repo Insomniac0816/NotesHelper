@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from dataclasses import dataclass
 from functools import partial
 from pathlib import Path
@@ -24,6 +25,7 @@ from PySide6.QtWidgets import (
     QMainWindow,
     QStackedWidget,
     QToolTip,
+    QVBoxLayout,
     QWidget,
 )
 from shiboken6 import isValid
@@ -46,7 +48,7 @@ from notes_helper.ui.library.notebooks_screen import NotebooksScreen
 from notes_helper.ui.library.review_screen import ReviewScreen
 from notes_helper.ui.notemate.files import NotemateFiles
 from notes_helper.ui.notemate.view import Notemate
-from notes_helper.ui.overlay import ConfirmPopup, MessagePopup, popup_open, show_popup
+from notes_helper.ui.overlay import ConfirmPopup, MessagePopup, popup_open, show_popup, top_popup
 from notes_helper.ui.reader.reader_screen import ReaderScreen
 from notes_helper.ui.settings import store
 from notes_helper.ui.settings.backup import BackupManager
@@ -54,7 +56,6 @@ from notes_helper.ui.settings.customise import theme_for
 from notes_helper.ui.settings.rotation import HomeRotation
 from notes_helper.ui.settings.screen import (
     APPEARANCE,
-    BACK_TO_IMPORT,
     BACK_TO_NOTE,
     BACK_TO_NOTEBOOKS,
     SettingsScreen,
@@ -110,14 +111,17 @@ class MainWindow(QMainWindow):
     """The window.
 
     With a ``notebooks_screen`` it shows the side rail and starts on the Notebooks screen.
-    Opening a notebook shows it in the reader, whose + goes to the import screen with that
-    notebook chosen. Without one it shows only the import screen, when given one.
+    Opening a notebook shows it in the reader, whose + opens the import form for that
+    notebook, as a pop-up over it (task 9.29). Without one the window shows only the import
+    form, when given one.
 
-    Each PDF read goes to a review screen; a batch of them (task 7.11) to one review after
-    another. Saving the review of one PDF opens its note; a batch ends on the import
-    screen's summary, with "Open notebook" (task 8.24). An import starts inside a notebook
-    (task 8.32): PDFs dropped on an open notebook, or on the import screen, go to the import
-    screen, unless a review or a pop-up is open. Every other screen refuses them.
+    With "Review before saving" on, each PDF read goes to a review screen, and the pop-up
+    closes; a batch of them (task 7.11) to one review after another. Saving the review of one
+    PDF opens its note; a batch ends on its summary in the pop-up, with "Open first note" (task
+    8.24). An import starts inside a notebook (task 8.32): PDFs dropped on an open notebook,
+    or on the import pop-up, go to the pop-up, unless a review or another pop-up is open.
+    Every other screen refuses them. Closing the pop-up gives back the note as it was, with
+    the focus on it.
 
     Settings (task 5.2) live in ``prefs``; the window applies the app-wide ones as they
     change (theme, Play animated pictures, Interface motion, the two wallpapers) and the
@@ -125,14 +129,14 @@ class MainWindow(QMainWindow):
 
     Settings opens from the rail or Ctrl/Cmd+, (task 5.11), and remembers the screen it
     was opened from. The rail icon again, Ctrl/Cmd+, , Esc or the close button go back to
-    it (``leave_settings``): the note at the same place, in reading mode, the Notebooks
-    screen or the import screen. In the same way, Getting started opened from Help has a
+    it (``leave_settings``): the note at the same place, in reading mode, or the Notebooks
+    screen. In the same way, Getting started opened from Help has a
     close button that goes back to where Help was used (``close_guide``).
 
     Help (task 5.3): the rail's "?" and F1 open the Help menu (in edit mode, F1 opens the
     editing guide instead): Getting started, Editing guide, Keyboard shortcuts (a pop-up)
     and Show tips again. Getting started is a sandbox notebook, hidden from the Notebooks
-    screen and the import screen: opened from outside, it is made again clean first
+    screen and the import form: opened from outside, it is made again clean first
     (``ui.help.guide_notebook``), and nothing is ever imported into it. The review screen
     shows its one-time tip the first time.
 
@@ -172,7 +176,7 @@ class MainWindow(QMainWindow):
         self._notebooks = notebooks_screen
         self._review: ReviewScreen | None = None
         self._save_fn = save_fn
-        self._return_to: QWidget | None = None  # where Back on the import screen goes
+        self._import_page: QWidget | None = None  # holds the form in a window with no library
         self._settings_return: ReturnPlace | None = None  # where leaving Settings goes
         self._search_return: ReturnPlace | None = None  # the note Ctrl/Cmd+Shift+F left
         self._guide_return: ReturnPlace | None = None  # where closing Getting started goes
@@ -208,14 +212,20 @@ class MainWindow(QMainWindow):
         else:
             self.setCentralWidget(self._stack)
         if import_screen is not None:
-            self._stack.addWidget(import_screen)
             import_screen.drafted.connect(self._open_review)
             import_screen.batch_finished.connect(self._on_batch_finished)
             if notebooks_screen is not None:
-                import_screen.set_back_visible(True)
-                import_screen.back_requested.connect(self._leave_import)
+                import_screen.setParent(self)  # its pop-up's overlay takes it from here
+                import_screen.hide()
+                import_screen.close_requested.connect(self._leave_import)
                 import_screen.imported.connect(self._on_imported)
-                import_screen.open_requested.connect(self.open_notebook)
+                import_screen.open_requested.connect(self._open_imported)
+            else:
+                self._import_page = QWidget()
+                import_screen.close_button.hide()  # there is nothing behind it
+                around = QVBoxLayout(self._import_page)
+                around.addWidget(import_screen, 0, Qt.AlignmentFlag.AlignCenter)
+                self._stack.addWidget(self._import_page)
         elif notebooks_screen is None:
             self._stack.addWidget(QWidget())
         theme_container(self, self._stack)
@@ -623,47 +633,82 @@ class MainWindow(QMainWindow):
 
     @Slot(int)
     def show_import(self, notebook_id: int) -> None:
-        """The import screen, for the notebook ``notebook_id``. Never into the Getting
-        started sandbox: from there it asks for a real notebook."""
-        screen = self._import_screen
-        if screen is None:
+        """The import pop-up, for the open notebook ``notebook_id``. Never into the Getting
+        started sandbox: from there it asks for a real notebook. An open edit is saved first,
+        as Done saves it, so the note keeps its place; if it cannot be, it stays open and
+        there is no pop-up."""
+        screen, page = self._import_screen, self._reader
+        if screen is None or page is None:
             return
-        if not self._leave_reader():  # a dropped PDF: the note on screen is left too
+        if self._stack.currentWidget() is not page or page.notebook_id != notebook_id:
+            self.open_notebook(notebook_id)  # an import starts inside its notebook
+            if self._stack.currentWidget() is not page:
+                return
+        if not self._end_edit(page):
             return
-        current = self._stack.currentWidget()
-        if current is not screen:
-            self._return_to = current
+        screen.start_over()
         if notebook_id == self._guide_id():
             screen.ask_notebook()
         else:
             screen.import_into(notebook_id)
-        self._stack.setCurrentWidget(screen)
-        screen.choose_button.setFocus(Qt.FocusReason.OtherFocusReason)
+        self._open_import()
+
+    def _end_edit(self, page: ReaderScreen) -> bool:
+        """Leave edit mode with the note still on show. A new note left untouched is deleted,
+        as on any way out of it (task 4.6), and the notebook shows another. False if the edit
+        could not be saved."""
+        if not page.is_editing():
+            return True
+        if page.leaving_deletes():
+            notebook_id, note_id = page.notebook_id, page.note_id
+            if not page.leave_edit_mode():
+                return False
+            return notebook_id is None or page.show_notebook(notebook_id, note_id)
+        if page.save_edits():
+            return True
+        page.focus_note()
+        return False
+
+    def _open_import(self) -> None:
+        """Show the import form over the notebook, as it is."""
+        screen = self._import_screen
+        if screen is None or self._import_page is not None:
+            return
+        if screen.is_open:
+            screen.take_focus()
+        else:
+            show_popup(self, screen, keep=True)
 
     @Slot(int, object)
     def import_pdf(self, notebook_id: int, paths: Path | list[Path]) -> None:
         """Import the PDFs into the notebook at once (the empty notebook's drop zone):
-        the import screen shows its progress, then the reviews follow."""
+        the import pop-up shows its progress, then the reviews follow."""
         screen = self._import_screen
         if screen is None:
             return
         into_guide = notebook_id == self._guide_id()
         self.show_import(notebook_id)
-        if self._stack.currentWidget() is not screen:
+        if not screen.is_open:
             return  # the note being edited could not be saved
-        if not screen.is_importing() and not screen.is_reviewing_batch():
-            taken = screen.set_pdfs([paths] if isinstance(paths, Path) else paths)
-            if taken and not into_guide:  # from the sandbox, the student picks a real notebook
-                screen.start_import()
+        taken = screen.set_pdfs([paths] if isinstance(paths, Path) else paths)
+        if taken and not into_guide:  # from the sandbox, the student picks a real notebook
+            screen.start_import()
 
     @Slot()
     def _leave_import(self) -> None:
-        back, self._return_to = self._return_to, None
-        page = self._reader
-        if page is not None and back is page and page.notebook_id is not None:
-            self.open_notebook(page.notebook_id, page.note_id)
-        else:
-            self.show_notebooks()
+        """The student closed the import pop-up: the note is still there, as it was."""
+        screen, page = self._import_screen, self._reader
+        if screen is None or page is None or not screen.is_open:
+            return
+        screen.accept()
+        page.focus_in_place()
+
+    @Slot(int, int)
+    def _open_imported(self, notebook_id: int, note_id: int) -> None:
+        """ "Open first note" on a batch's summary."""
+        if self._import_screen is not None:
+            self._import_screen.accept()
+        self.open_notebook(notebook_id, note_id)
 
     @Slot(str)
     def _on_rail(self, key: str) -> None:
@@ -770,7 +815,7 @@ class MainWindow(QMainWindow):
         """Show ``back`` again. A note opens in reading mode, at its saved place and with
         the sidebar as it was. A note deleted meanwhile opens its notebook on the first
         note; a notebook deleted meanwhile, or nowhere known, leads to Notebooks."""
-        page, screen, rail = self._reader, self._import_screen, self._rail
+        page, rail = self._reader, self._rail
         if back is not None and page is not None and back.page is page:
             if back.notebook_id is not None and page.resume(back.notebook_id, back.note_id):
                 # Nothing to draw again (task 7.18): the reader as it was, focus included.
@@ -791,14 +836,6 @@ class MainWindow(QMainWindow):
                 focus = page.add_button if page.is_empty() else page.note_view
                 focus.setFocus(Qt.FocusReason.OtherFocusReason)
                 return
-        elif back is not None and screen is not None and back.page is screen:
-            # As it was: an import running carries on, and its Back target stays.
-            self._stack.setCurrentWidget(screen)
-            if rail is not None:
-                rail.set_current(back.rail_key)
-            target: QWidget = screen.choose_button
-            (target if target.isEnabled() else screen).setFocus(Qt.FocusReason.OtherFocusReason)
-            return
         elif back is not None and back.page is self._settings_page:
             self._show_settings(back.settings)
             return
@@ -815,8 +852,6 @@ class MainWindow(QMainWindow):
     def _back_text(self, back: ReturnPlace) -> str:
         if back.page is self._reader and back.notebook_id is not None:
             return BACK_TO_NOTE
-        if back.page is self._import_screen:
-            return BACK_TO_IMPORT
         if back.page is self._settings_page:
             return BACK_TO_SETTINGS
         if back.page is self._workshop:
@@ -1017,47 +1052,34 @@ class MainWindow(QMainWindow):
     @Slot(object)
     def _on_imported(self, outcome: ImportOutcome) -> None:
         """An import was saved: open its note (task 8.24), with what was left out above it
-        if there was no review. In a batch the reader only has it ready behind the next
-        review or the summary, for the import screen's Back. A batch with no review leaves
-        the screens alone until it ends: the student may be using them meanwhile."""
+        if there was no review. The notes of a batch wait for its summary."""
         page, screen, note = self._reader, self._import_screen, outcome.note
-        batch_running = screen is not None and screen.is_saving_batch()
-        if self._notebooks is not None and not batch_running:
-            self._notebooks.reload()
         if page is None or screen is None:
             return
+        in_batch = screen.is_saving_batch() or screen.is_reviewing_batch()
+        if self._notebooks is not None and not in_batch:
+            self._notebooks.reload()
         # A deleted note's id can be used again: the new note takes over none of its places.
         if page.note_id == note.id:
             page.close_notebook()
         page.state.forget_note(note.id)
-        if batch_running:
+        if in_batch:
             return
-        if screen.is_reviewing_batch():
-            page.show_notebook(note.notebook_id, note.id)
-            self._return_to = page
-        else:
-            screen.clear_status()  # the note says it: nothing old to read at the next import
-            self.open_notebook(note.notebook_id, note.id)
-            left_out = 0 if screen.reviews_first else outcome.removed
-            page.show_import_notice(left_out, outcome.read, outcome.pages)
+        if screen.is_open:
+            screen.accept()
+        self.open_notebook(note.notebook_id, note.id)
+        left_out = 0 if screen.reviews_first else outcome.removed
+        page.show_import_notice(left_out, outcome.read, outcome.pages)
 
     @Slot()
     def _on_batch_finished(self) -> None:
-        """Several PDFs were imported with no review: show the summary, wherever the
-        student is, as it says what was left out and which files failed."""
+        """Several PDFs were imported: show the summary over the notebook, which lists the
+        new notes. It says what was left out and which files failed."""
         if self._notebooks is not None:
             self._notebooks.reload()
-        screen = self._import_screen
-        if screen is None:
-            return
-        if self._stack.currentWidget() is not screen:
-            self._stack.setCurrentWidget(screen)
-            if self._rail is not None:
-                self._rail.set_current(NOTEBOOKS)
-        button = screen.open_button
-        (button if not button.isHidden() else screen.choose_button).setFocus(
-            Qt.FocusReason.OtherFocusReason
-        )
+        if self._reader is not None:
+            self._reader.notes_added()
+        self._open_import()
 
     # Help (task 5.3)
 
@@ -1210,6 +1232,8 @@ class MainWindow(QMainWindow):
         review.saved.connect(self._on_saved)
         review.closed.connect(self._on_review_closed)
         self._review = review
+        if screen.is_open:
+            screen.accept()
         if self._rail is not None:
             self._rail.setEnabled(False)  # finish or leave the review first
         self._stack.addWidget(review)
@@ -1219,43 +1243,53 @@ class MainWindow(QMainWindow):
 
     @Slot(object)
     def _on_saved(self, outcome: ImportOutcome) -> None:
-        self._close_review()
-        if self._import_screen is not None:
-            self._import_screen.show_saved(outcome)
+        screen = self._import_screen
+        assert screen is not None
+        self._end_review(partial(screen.show_saved, outcome))
 
     @Slot()
     def _on_review_closed(self) -> None:
-        self._close_review()
-        if self._import_screen is not None:
-            self._import_screen.show_not_saved()
+        screen = self._import_screen
+        assert screen is not None
+        self._end_review(screen.show_not_saved)
+        if self._review is None:
+            self._open_import()  # the file is still chosen, and it says nothing was saved
 
-    def _close_review(self) -> None:
-        review, self._review = self._review, None
+    def _end_review(self, tell_form: Callable[[], None]) -> None:
+        """The open review is over. ``tell_form`` lets the import form go on: with the next
+        review of a batch, else with the note or the summary, over the notebook."""
+        screen, review = self._import_screen, self._review
+        self._review = None
         if self._rail is not None:
             self._rail.setEnabled(True)
-        if self._import_screen is not None:
-            self._stack.setCurrentWidget(self._import_screen)
+        behind = self._reader if self._reader is not None else self._import_page
+        if screen is not None and not screen.more_reviews and behind is not None:
+            self._stack.setCurrentWidget(behind)
+        tell_form()
         if review is not None:
             self._stack.removeWidget(review)
             review.deleteLater()
 
     # Dropping a PDF
 
-    def _drop_place(self) -> bool:
-        """The screen shown takes PDFs: an open notebook, or the import screen. Home,
-        Settings and the Workshop do not, as nothing there says which notebook (8.32)."""
-        page, current = self._reader, self._stack.currentWidget()
-        if current is self._import_screen:
-            return True
-        return page is not None and current is page and page.notebook_id is not None
+    def _import_shown(self) -> bool:
+        """The import form is what the student sees, with no other pop-up over it."""
+        if self._import_page is not None:
+            return self._stack.currentWidget() is self._import_page
+        return self._import_screen is not None and top_popup(self) is self._import_screen
 
     def _accepts_drop(self) -> bool:
-        screen = self._import_screen
+        """The import form takes PDFs, and so does an open notebook. Home, Settings and the
+        Workshop do not, as nothing there says which notebook (8.32)."""
+        screen, page = self._import_screen, self._reader
+        if screen is None or self._review is not None or screen.is_importing():
+            return False
+        if self._import_shown():
+            return True
         return (
-            screen is not None
-            and self._drop_place()
-            and self._review is None
-            and not screen.is_importing()
+            page is not None
+            and self._stack.currentWidget() is page
+            and page.notebook_id is not None
             and not popup_open(self)
         )
 
@@ -1272,10 +1306,10 @@ class MainWindow(QMainWindow):
             event.ignore()
             return
         page = self._reader
-        if self._stack.currentWidget() is not screen:
-            assert page is not None and page.notebook_id is not None  # see _drop_place
+        if not self._import_shown():
+            assert page is not None and page.notebook_id is not None  # see _accepts_drop
             self.show_import(page.notebook_id)
-            if self._stack.currentWidget() is not screen:
+            if not self._import_shown():
                 event.ignore()  # the note being edited could not be saved
                 return
         screen.set_pdfs(paths)

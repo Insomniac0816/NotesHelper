@@ -473,7 +473,7 @@ def test_ctrl_f_on_home_goes_to_its_search_bar(app: App) -> None:
     assert focused() is app.home.search
 
 
-@pytest.mark.parametrize("start", ["home", "note", "edit", "settings", "workshop", "import"])
+@pytest.mark.parametrize("start", ["home", "note", "edit", "settings", "workshop"])
 def test_ctrl_shift_f_searches_all_notes_from_any_screen(app: App, start: str) -> None:
     app.home.set_search_notes(False)
     if start in ("note", "edit"):
@@ -488,8 +488,6 @@ def test_ctrl_shift_f_searches_all_notes_from_any_screen(app: App, start: str) -
     assert rail is not None
     if start in ("settings", "workshop"):
         QTest.mouseClick(rail.button(SETTINGS if start == "settings" else WORKSHOP), LEFT)
-    if start == "import":
-        app.window.show_import(app.physics)
     QTest.keyClick(focused(), Key.Key_F, CTRL | SHIFT)
     assert app.window.current_page() is app.home and focused() is app.home.search
     assert app.home.search_notes  # turned on: it is what was asked for

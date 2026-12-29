@@ -11,7 +11,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 import pytest
-from PySide6.QtCore import QMimeData, QPointF, Qt, QUrl
+from PySide6.QtCore import QMimeData, QPointF, QSettings, Qt, QUrl
 from PySide6.QtGui import QDragEnterEvent, QDropEvent
 from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QWidget
@@ -32,6 +32,7 @@ from notes_helper.ui.library.import_screen import (
     files_text,
     natural_sorted,
 )
+from notes_helper.ui.library.notebooks_screen import NotebooksScreen
 from notes_helper.ui.library.review_screen import SKIP_TEXT, ReviewScreen
 from notes_helper.ui.main_window import MainWindow
 from notes_helper.ui.reader.drop_zone import PdfDropZone
@@ -141,11 +142,17 @@ def test_batch_percent_moves_through_the_files() -> None:
     assert batch_percent(3, 4, "saving", 1, 1) == 100
 
 
-def test_files_text_names_the_first_few() -> None:
-    paths = [Path(f"L{n}.pdf") for n in range(1, 7)]
-    assert files_text(paths[:1]) == "L1.pdf"
-    assert files_text(paths[:2]) == "2 PDFs: L1.pdf, L2.pdf"
-    assert files_text(paths) == "6 PDFs: L1.pdf, L2.pdf, L3.pdf, L4.pdf and 2 more"
+def test_files_text_names_as_many_as_fit() -> None:
+    names = [f"L{n}.pdf" for n in range(1, 7)]
+
+    def upto(length: int) -> Callable[[str], bool]:
+        return lambda text: len(text) <= length
+
+    assert files_text(names[:1], "PDFs", upto(0)) == "L1.pdf"
+    assert files_text(names[:2], "PDFs", upto(99)) == "2 PDFs: L1.pdf, L2.pdf"
+    assert files_text(names, "PDFs", upto(99)).endswith("L5.pdf, L6.pdf")
+    assert files_text(names, "files", upto(40)) == "6 files: L1.pdf, L2.pdf and 4 more"
+    assert files_text(names, "PDFs", upto(10)) == "6 PDFs"
 
 
 def test_batch_summary_lists_saved_skipped_and_failed() -> None:
@@ -411,10 +418,19 @@ def test_closing_the_window_mid_batch_keeps_nothing(
 
 
 def test_import_pdf_from_the_reader_starts_a_batch(
-    qtbot: QtBot, window: MainWindow, library: Library, tmp_path: Path
+    qtbot: QtBot, library: Library, tmp_path: Path
 ) -> None:
+    settings = QSettings(str(tmp_path / "settings.ini"), QSettings.Format.IniFormat)
+    window = MainWindow(
+        ImportScreen(library.repo, library.db_path, library.folder),
+        notebooks_screen=NotebooksScreen(library.repo, library.folder, settings=settings),
+    )
+    window.prefs.set(REVIEW_IMPORTS, True)
+    qtbot.addWidget(window)
+    window.show()
     book = library.repo.create_notebook("Physics")
     pdfs = [lecture(tmp_path / "in", n) for n in (2, 1)]
+    window.open_notebook(book.id)
     window.import_pdf(book.id, pdfs)
     review = next_review(qtbot, window, None)
     assert review.batch_label.text() == "File 1 of 2: Lecture 1.pdf"

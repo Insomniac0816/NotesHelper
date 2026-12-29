@@ -1540,6 +1540,10 @@ class ReaderScreen(QWidget):
         """True while the open note is a blank note never saved (task 4.6)."""
         return self._note is not None and self._new_note_id == self._note.id
 
+    def leaving_deletes(self) -> bool:
+        """The open note is new and untouched: leaving edit mode deletes it (task 4.6)."""
+        return self.is_new_note() and self._editor is not None and not self._editor.session.changed
+
     def is_empty(self) -> bool:
         return self._pages_stack.currentWidget() is self.empty_state
 
@@ -3037,7 +3041,7 @@ class ReaderScreen(QWidget):
         if editor is None or note is None:
             return True
         self.sidebar.commit_rename()
-        if self.is_new_note() and not editor.session.changed:
+        if self.leaving_deletes():
             self._end_edit_mode()
             self._close_pages()
             self._forget(note)
@@ -3952,6 +3956,31 @@ class ReaderScreen(QWidget):
             view.focus_row(row)
         else:
             view.setFocus(Qt.FocusReason.OtherFocusReason)
+
+    def focus_in_place(self) -> None:
+        """The keyboard to the note with the page left where it is: the row last used if it
+        is in view, else one that is. In an empty notebook, to the + button."""
+        if self.is_empty():
+            self.add_button.setFocus(Qt.FocusReason.OtherFocusReason)
+        elif self.note_shown():
+            row = self.note_view.current_row
+            node_id = row.node_id if row is not None else None
+            if not self.note_view.node_in_view(node_id):
+                node_id = None
+            self.note_view.focus_in_view(node_id)
+        else:
+            self.focus_note()
+
+    def notes_added(self) -> None:
+        """An import put notes in the notebook on show (task 9.29): list them. The open note
+        stays as it is; a notebook that was empty shows its first note."""
+        if self._notebook_id is None:
+            return
+        if self._note is None:
+            self.show_notebook(self._notebook_id)
+            return
+        self._notes = self._repo.list_notes(self._notebook_id)
+        self._show_sidebar()
 
     # Full screen (task 9.26, ``ui.full_screen``)
 

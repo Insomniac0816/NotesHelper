@@ -93,10 +93,10 @@ def test_import_from_a_notebook_and_back(
     screen = window.import_screen
     assert page is not None and screen is not None
     page.import_action.trigger()  # + > Import PDF...
-    assert window.current_page() is screen
+    assert screen.is_open and window.current_page() is page
     assert screen.target_notebook == book.id
-    assert screen.back_button.isVisible()
-    QTest.mouseClick(screen.back_button, Qt.MouseButton.LeftButton)
+    assert screen.close_button.isVisible()
+    QTest.mouseClick(screen.close_button, Qt.MouseButton.LeftButton)
     assert window.current_page() is page and page.notebook_id == book.id
     rail = window.side_rail  # the reader has no Back: the rail goes back
     assert rail is not None
@@ -120,8 +120,8 @@ def test_import_and_back_returns_to_the_open_note(
     reader.open_note(second.id)
     reader.import_action.trigger()  # + > Import PDF...
     screen = window.import_screen
-    assert screen is not None and window.current_page() is screen
-    QTest.mouseClick(screen.back_button, Qt.MouseButton.LeftButton)
+    assert screen is not None and screen.is_open
+    QTest.mouseClick(screen.close_button, Qt.MouseButton.LeftButton)
     assert window.current_page() is reader and reader.note_id == second.id
 
 
@@ -158,7 +158,7 @@ def test_dropping_a_pdf_on_a_notebook_imports_into_it(
     )
     window.dropEvent(drop)
     screen = window.import_screen
-    assert screen is not None and window.current_page() is screen
+    assert screen is not None and screen.is_open
     assert screen.file_label.text() == "lecture.pdf"
     assert screen.target_notebook == book.id
 
