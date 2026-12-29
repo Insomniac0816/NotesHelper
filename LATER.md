@@ -68,6 +68,17 @@ fit; build on both. The discrete ones (binomial, Poisson) need bars, not a curve
 lengths and angles, 3D solids, and more of TikZ. Left out of task 9.25, which draws points, lines, circles and
 angle marks; build on its named points.
 
+**A second note to read beside the open one.** A read-only pane where the PDF goes in Split: it shows the PDF
+or another note, so a student can look at one note while writing another. Only if students ask for it. Task 9.11
+(two notes side by side or in tabs) was dropped on 2026-12-30 in its favour.
+- Read-only: no edit mode and no view buttons of its own. Edit, Done, undo, search and the view modes stay with
+  the open note, so nothing is edited or saved in the wrong one.
+- Why not two full notes: every control acts on "the open note", so there would be two sets of them, or one that
+  changes with the focus; two editors on the same data can also clash (a renamed heading changes links in others).
+- Why not tabs: the sidebar already lists the notebook's notes, and each reopens where it was left.
+- To plan: how the note is picked, whether it may come from another notebook, linked scrolling (off for a note),
+  full screen, and narrow windows (each pane needs 360 px).
+
 ## Deferred: sync
 On hold since 2026-12-16, with the mobile app's sync. Every way to sync a phone had a cost not
 worth paying yet: on Android, a shared folder needs a second sync app (Syncthing, FolderSync),
