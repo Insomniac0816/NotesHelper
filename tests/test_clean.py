@@ -241,6 +241,60 @@ def test_credit_line_in_the_corner_is_a_watermark() -> None:
     assert len(result.removed) == 4
 
 
+CREDIT = "SLIDE BY LECTURER@EXAMPLE.EDU [UPDATE:2025]"
+
+
+def credit_deck(*last: Item, text: str = CREDIT) -> ExtractResult:
+    """Four slides with ``text`` in the bottom corner, then a fifth that holds ``last``."""
+    deck: list[list[Item]] = [
+        [*body(n, f"Text {NAMES[n]}"), line(n, text, 480, 520, 10)] for n in range(1, 5)
+    ]
+    return doc(*deck, last)
+
+
+def test_credit_line_moved_sideways_is_a_watermark() -> None:
+    result = clean(credit_deck(*body(5, "Last"), line(5, CREDIT, 200, 520, 10)))
+    assert kept(result)[4] == ["Last"]
+    assert (5, "watermark", CREDIT) in removed(result)
+
+
+def test_credit_line_moved_onto_a_picture_is_a_watermark_and_the_picture_stays() -> None:
+    picture = image(5, (20, 10, 700, 530), "diagram")
+    result = clean(credit_deck(picture, line(5, CREDIT, 250, 300, 10)))
+    assert kept(result)[4] == ["<image>"]
+    assert (5, "watermark", CREDIT) in removed(result)
+
+
+def test_moved_credit_line_with_a_stray_space_or_another_year_is_a_watermark() -> None:
+    for text in (CREDIT.replace("2025]", "202 6 ]"), CREDIT.replace("2025", "2026")):
+        result = clean(credit_deck(*body(5, "Last"), line(5, text, 250, 300, 10)))
+        assert kept(result)[4] == ["Last"]
+        assert (5, "watermark", text) in removed(result)
+
+
+def test_credit_line_not_repeated_in_the_margin_is_kept() -> None:
+    # Once on its own, and on every page but never in one place: neither proves a repeat.
+    once = [body(1, "One"), body(2, "Two"), [*body(3, "Three"), line(3, CREDIT, 250, 300, 10)]]
+    assert clean(doc(*once)).removed == ()
+    wandering = [[*body(n, NAMES[n]), line(n, CREDIT, 60, 250 + 40 * n, 10)] for n in range(1, 5)]
+    assert clean(doc(*wandering)).removed == ()
+
+
+def test_words_of_the_credit_line_in_other_print_or_a_longer_sentence_are_kept() -> None:
+    longer = f"Write to {CREDIT}"
+    result = clean(
+        credit_deck(line(5, CREDIT, 60, 200, 24), line(5, longer, 60, 300, 10)),
+    )
+    assert kept(result)[4] == [CREDIT, longer]
+
+
+def test_ordinary_footer_moved_into_the_body_is_kept() -> None:
+    text = "Data Structures | Faculty Notes"
+    result = clean(credit_deck(line(5, text, 250, 300, 10), text=text))
+    assert kept(result)[4] == [text]
+    assert [r.reason for r in result.removed] == ["footer"] * 4
+
+
 def test_see_through_text_repeated_over_the_body_is_a_watermark() -> None:
     deck = [
         [*body(n, "Body text"), line(n, "DRAFT", 200, 200, 90, opacity=0.3)] for n in range(1, 4)

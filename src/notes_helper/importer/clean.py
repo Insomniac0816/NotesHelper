@@ -10,6 +10,8 @@ Built on what the extraction spike found (``docs/spike-extraction.md``, problems
   watermark only if it is see-through, rotated, or a credit line. So a slide title repeated
   over a few slides, or one at the top of most slides in a short deck but lower down on
   others, stays.
+- A credit line found that way is a watermark on every page that has it, in the same print,
+  wherever it sits: lecturers move it aside, or onto a picture that fills the slide.
 - A page number is a bare number in the margin, in the same place on many pages, whose
   value follows the page index. Numbered section badges ("01" to "10") do not.
 - A table of contents has a title such as "Contents", "Coverage" or "What We'll Cover",
@@ -106,6 +108,11 @@ def _without(page: Page, taken: set[int]) -> Page:
 def _key(text: str) -> str:
     """The text as compared across pages: case and spacing ignored, digits as ``#``."""
     return _DIGITS.sub("#", " ".join(text.casefold().split()))
+
+
+def _loose_key(text: str) -> str:
+    """``_key`` without any spaces, so a number split in two ("202 6") is still one number."""
+    return _DIGITS.sub("#", "".join(text.casefold().split()))
 
 
 def _repeats(lines: list[Line]) -> list[list[Line]]:
@@ -250,6 +257,7 @@ def _find_repeated_text(
         if band:
             margin[(_key(line.text), band)].append(line)
     found: list[tuple[str, str, Box, RemovedReason]] = []  # key, band, span, reason
+    credit_lines: dict[tuple[str, str], float] = {}  # text and font: size
     for (key, band), lines in margin.items():
         for group in _same_place(lines, config.position_slack_pt):
             for repeat in _repeats(group):
@@ -258,9 +266,16 @@ def _find_repeated_text(
                 reason: RemovedReason = "header" if band == "top" else "footer"
                 if any(p.search(repeat[0].text) for p in credits):
                     reason = "watermark"
+                    credit_lines[(_loose_key(repeat[0].text), repeat[0].font)] = repeat[0].size
                 for line in repeat:
                     take(line, reason)
                 found.append((key, band, _span(line.box for line in repeat), reason))
+
+    # The same credit line, in the same print, on the pages where it was moved.
+    for _, line in list(_lines(pages, taken)):
+        size = credit_lines.get((_loose_key(line.text), line.font))
+        if size is not None and abs(line.size - size) <= _SIZE_SLACK_PT:
+            take(line, "watermark")
 
     # What is left of a repeat where a picture covers part of it ("Faculty N ... es"): a
     # piece of its text, inside its span, at its height.
