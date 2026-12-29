@@ -44,6 +44,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from notes_helper.core import design_scale
 from notes_helper.core.cover_colours import cover_fill, ink_on
 from notes_helper.core.customise import card_tint
 from notes_helper.core.library import changed_day, count_label, shown_initials
@@ -64,7 +65,7 @@ CARD_MARGIN: Final = 14
 CARD_BORDER: Final = 2  # the focus ring's, in the style sheet
 # The cover in a full-size card.
 COVER_AREA: Final = QSize(CARD_SIZE.width() - 2 * (CARD_MARGIN + CARD_BORDER), 188)
-COVER_RADIUS: Final = 16.0
+COVER_RADIUS: Final = float(design_scale.LARGE)
 INITIALS_PX: Final = 46
 PILL_GAP: Final = 8
 LIFT_PX: Final = 4  # how far a card rises on hover (task 7.8)
@@ -373,11 +374,12 @@ class NotebookCard(QFrame):
         painter.setPen(Qt.PenStyle.NoPen)
         painter.setBrush(fill)
         box = QRectF(self.rect()).adjusted(2, 2, -2, -2)
-        painter.drawRoundedRect(box, 22, 22)
+        corner = design_scale.PANEL - 2
+        painter.drawRoundedRect(box, corner, corner)
         if self.underMouse() and not self.hasFocus():
             painter.setPen(QPen(QColor(tokens.text_muted), 1))
             painter.setBrush(Qt.BrushStyle.NoBrush)
-            painter.drawRoundedRect(box.adjusted(0.5, 0.5, -0.5, -0.5), 22, 22)
+            painter.drawRoundedRect(box.adjusted(0.5, 0.5, -0.5, -0.5), corner, corner)
         painter.end()
 
     def _on_wallpaper(self) -> bool:
@@ -584,4 +586,5 @@ def paint_lift_shadow(painter: QPainter, card: QRectF, lift: float) -> None:
         colour = QColor(0, 0, 0, round(22 * lift * (1 - layer / layers)))
         painter.setBrush(colour)
         rect = card.adjusted(-spread / 2, spread, spread / 2, spread)
-        painter.drawRoundedRect(rect, 18 + spread, 18 + spread)
+        corner = design_scale.LARGE + spread
+        painter.drawRoundedRect(rect, corner, corner)

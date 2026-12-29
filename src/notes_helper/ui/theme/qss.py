@@ -2,13 +2,17 @@
 
 from __future__ import annotations
 
+import re
 from string import Template
 from typing import Final
 
+from notes_helper.core import design_scale
 from notes_helper.core.theme_styles import GLASS_ALPHA
 from notes_helper.ui.theme.tokens import ThemeTokens
 
-# ``$token`` placeholders are filled from ThemeTokens; no colour literals belong here.
+# ``$token`` placeholders are filled from ThemeTokens; no colour literals belong here. Nor do
+# corners and text sizes: ``$corner_small`` and ``$size_body`` are on the app's one scale
+# (``core/design_scale.py``), and ``$round_40`` is the corner of a pill 40 px high.
 _QSS_TEMPLATE = Template(
     """
 QWidget {
@@ -28,15 +32,16 @@ QToolTip {
     background-color: $surface_raised;
     color: $text;
     border: 1px solid $border;
-    border-radius: 8px;
+    border-radius: $corner_small;
     padding: 5px 8px;
-    font-size: 13px;
+    font-size: $size_hint;
 }
 QLabel[role="muted"] {
     color: $text_muted;
+    font-size: $size_hint;
 }
 QLabel[role="title"] {
-    font-size: 24px;
+    font-size: $size_title;
     font-weight: 600;
 }
 QLabel[role="error"] {
@@ -44,7 +49,7 @@ QLabel[role="error"] {
 }
 QFrame[role="card"] {
     background-color: $surface;
-    border-radius: 24px;
+    border-radius: $corner_panel;
 }
 QFrame[role="card"] QLabel {
     background-color: transparent;
@@ -52,13 +57,13 @@ QFrame[role="card"] QLabel {
 QFrame[role="dropzone"] {
     background-color: $surface_sunken;
     border: 2px dashed $border;
-    border-radius: 16px;
+    border-radius: $corner_large;
 }
 QComboBox {
     background-color: $surface_sunken;
     color: $text;
     border: 1px solid $border;
-    border-radius: 10px;
+    border-radius: $corner_medium;
     padding: 6px 12px;
 }
 QComboBox:hover {
@@ -75,7 +80,7 @@ QComboBox QAbstractItemView {
     background-color: $surface;
     color: $text;
     border: 1px solid $border;
-    border-radius: 14px;
+    border-radius: $corner_medium;
     padding: 6px;
     outline: none;
     selection-background-color: $accent_soft;
@@ -84,7 +89,7 @@ QComboBox QAbstractItemView {
 QComboBox QAbstractItemView::item {
     min-height: 30px;
     padding: 0 10px;
-    border-radius: 8px;
+    border-radius: $corner_small;
 }
 QComboBox QAbstractItemView::item:hover, QComboBox QAbstractItemView::item:selected {
     background-color: $accent_soft;
@@ -93,12 +98,12 @@ QComboBox QAbstractItemView::item:hover, QComboBox QAbstractItemView::item:selec
 QProgressBar {
     background-color: $surface_sunken;
     border: none;
-    border-radius: 4px;
+    border-radius: $round_8;
     max-height: 8px;
 }
 QProgressBar::chunk {
     background-color: $accent;
-    border-radius: 4px;
+    border-radius: $round_8;
 }
 QPushButton:disabled, QPushButton[role="primary"]:disabled {
     background-color: $surface_raised;
@@ -108,7 +113,7 @@ QPushButton {
     background-color: $surface_raised;
     color: $text;
     border: none;
-    border-radius: 10px;
+    border-radius: $corner_medium;
     padding: 6px 14px;
 }
 QPushButton#studyToggle:checked {
@@ -139,28 +144,28 @@ QLineEdit {
     background-color: $surface_sunken;
     color: $text;
     border: 1px solid $border;
-    border-radius: 10px;
+    border-radius: $corner_medium;
     padding: 6px 12px;
     selection-background-color: $accent_soft;
     selection-color: $text;
 }
 QFrame[role="panel"] {
     background-color: $surface;
-    border-radius: 16px;
+    border-radius: $corner_large;
 }
 QFrame[role="panel"] QLabel, QFrame[role="panel"] QScrollArea,
 QFrame[role="panel"] #removedList {
     background-color: transparent;
 }
 QLabel[role="panelTitle"] {
-    font-size: 15px;
+    font-size: $size_body;
     font-weight: 600;
 }
 QTreeWidget {
     background-color: $surface_sunken;
     color: $text;
     border: none;
-    border-radius: 10px;
+    border-radius: $corner_medium;
     padding: 4px;
     selection-background-color: $accent_soft;
     selection-color: $text;
@@ -178,7 +183,7 @@ QHeaderView::section {
 QFrame[role="removedRow"] {
     background-color: $surface_sunken;
     border: 1px solid $border;
-    border-radius: 10px;
+    border-radius: $corner_medium;
 }
 QFrame[role="removedRow"][restored="true"] {
     border-color: $accent;
@@ -211,7 +216,7 @@ QFrame#sideRail QLabel {
 QToolButton[role="railItem"] {
     background-color: transparent;
     border: none;
-    border-radius: 20px;
+    border-radius: $round_40;
     padding: 8px;
 }
 QToolButton[role="railItem"]:hover {
@@ -224,57 +229,57 @@ QToolButton[role="railItem"]:focus {
     border: 2px solid $accent;
 }
 QLabel[role="screenTitle"] {
-    font-size: 30px;
+    font-size: $size_screen;
     font-weight: 600;
 }
 QLabel[role="pill"] {
     background-color: $surface_raised;
     color: $text_muted;
-    border-radius: 15px;
+    border-radius: $round_32;
     padding: 5px 12px;
-    font-size: 14px;
+    font-size: $size_body;
     font-weight: 500;
 }
 QLabel#noteResultsHeading {
-    font-size: 18px;
+    font-size: $size_heading;
     font-weight: 600;
 }
 QLabel#noteResultsCount {
     background-color: $surface_raised;
     color: $text_muted;
-    border-radius: 12px;
+    border-radius: $corner_medium;
     padding: 4px 12px;
-    font-size: 13px;
+    font-size: $size_hint;
 }
 QLabel#noteResultsEnd {
-    font-size: 14px;
+    font-size: $size_body;
 }
 QFrame#noteResultCard {
     background-color: $surface;
-    border-radius: 20px;
+    border-radius: $corner_large;
 }
 QLabel#noteResultTitle {
     background-color: transparent;
-    font-size: 16px;
+    font-size: $size_heading;
     font-weight: 600;
 }
 QLabel#noteResultNotebook {
     background-color: $accent_soft;
     color: $accent;
-    border-radius: 13px; /* half its fixed height */
+    border-radius: $round_26;
     padding: 0 11px;
-    font-size: 13px;
+    font-size: $size_hint;
 }
 QWidget#noteResult {
-    font-size: 15px;
+    font-size: $size_body;
 }
 QLineEdit#notebookSearch {
     background-color: $window_bg;
     border: 1px solid $border;
-    border-radius: 24px;
+    border-radius: $round_48;
     padding: 0 16px 0 8px;
     min-height: 46px;
-    font-size: 15px;
+    font-size: $size_body;
 }
 QLineEdit#notebookSearch:focus {
     border-color: $accent;
@@ -282,7 +287,7 @@ QLineEdit#notebookSearch:focus {
 QToolButton[role="iconRound"] {
     background-color: $surface_raised;
     border: none;
-    border-radius: 24px;
+    border-radius: $round_48;
 }
 QToolButton[role="iconRound"]:hover, QToolButton[role="iconRound"]:focus {
     background-color: $accent_soft;
@@ -295,10 +300,10 @@ QPushButton[role="primaryLarge"] {
     background-color: $accent;
     color: $on_accent;
     border: 2px solid transparent; /* the focus ring then takes no room from the text */
-    border-radius: 24px;
+    border-radius: $round_48;
     padding: 0 26px;
     min-height: 48px;
-    font-size: 15px;
+    font-size: $size_body;
     font-weight: 600;
 }
 QPushButton[role="primaryLarge"]:focus {
@@ -312,10 +317,10 @@ QPushButton[role="plainLarge"] {
     background-color: $surface_raised;
     color: $text;
     border: 2px solid transparent;
-    border-radius: 24px;
+    border-radius: $round_48;
     padding: 0 22px;
     min-height: 44px;
-    font-size: 15px;
+    font-size: $size_body;
     font-weight: 600;
 }
 QPushButton[role="plainLarge"]:hover {
@@ -328,9 +333,9 @@ QPushButton#workshopCrumb {
     background-color: transparent;
     color: $accent;
     border: 2px solid transparent;
-    border-radius: 10px;
+    border-radius: $corner_medium;
     padding: 0 4px 0 0;
-    font-size: 30px;
+    font-size: $size_screen;
 }
 QPushButton#workshopCrumb:hover {
     background-color: $surface_raised;
@@ -340,18 +345,18 @@ QPushButton#workshopCrumb:focus {
 }
 QLabel#workshopSeparator {
     color: $text_muted;
-    font-size: 28px;
+    font-size: $size_screen;
 }
 QFrame#workshopTools {
     background-color: $surface_raised;
-    border-radius: 24px;
+    border-radius: $round_48;
 }
 QToolButton[role="workshopTool"] {
     background-color: transparent; /* a sliding pill shows the tool in use */
     border: 2px solid transparent;
-    border-radius: 20px;
+    border-radius: $round_40;
     padding: 0 20px;
-    font-size: 15px;
+    font-size: $size_body;
     font-weight: 600;
 }
 QToolButton[role="workshopTool"]:hover {
@@ -367,7 +372,7 @@ QToolButton[role="workshopTool"]:focus {
 QPushButton#workshopRow {
     background-color: $surface;
     border: 2px solid transparent;
-    border-radius: 20px;
+    border-radius: $corner_large;
     padding: 0;
 }
 QPushButton#workshopRow:hover {
@@ -379,28 +384,28 @@ QPushButton#workshopRow:focus {
 QPushButton#workshopRow QLabel, QFrame#workshopEmpty QLabel,
 QFrame#workshopNone QLabel[role="muted"] {
     background-color: transparent;
-    font-size: 15px;
+    font-size: $size_body;
 }
 QPushButton#workshopRow QLabel[role="cardTitle"] {
-    font-size: 19px;
+    font-size: $size_heading;
 }
 QPushButton#workshopRow QLabel#workshopTile {
     background-color: $accent_soft;
     color: $accent;
-    border-radius: 12px;
-    font-size: 17px;
+    border-radius: $corner_medium;
+    font-size: $size_heading;
     font-weight: 600;
 }
 QPushButton#workshopRow QLabel#workshopTile[long="true"] {
-    font-size: 14px;
+    font-size: $size_body;
 }
 QFrame#workshopEmpty QLabel#workshopEmptyTitle {
-    font-size: 17px;
+    font-size: $size_heading;
     font-weight: 600;
 }
 QFrame#workshopEmpty QLabel#workshopEmptyIcon {
     background-color: $surface_raised;
-    border-radius: 36px;
+    border-radius: $round_72;
 }
 QPushButton[role="primaryLarge"][lit="true"] {
     background-color: $accent_soft;
@@ -412,11 +417,11 @@ QPushButton[role="plainLarge"][lit="true"] {
 }
 QFrame#rescheduleStrip {
     background-color: $surface;
-    border-radius: 22px;
+    border-radius: $round_44;
 }
 QFrame#rescheduleStrip QLabel {
     background-color: transparent;
-    font-size: 14px;
+    font-size: $size_body;
 }
 QPushButton#workshopRow QWidget#dueColumn, QFrame#cardNoteRow QWidget#dueColumn,
 QFrame#cardNoteRow QLabel, QFrame#missedRow QLabel, QFrame#gradeCount QLabel,
@@ -429,41 +434,42 @@ QWidget#reviewBar QProgressBar {
     background-color: $surface_raised;
 }
 QLabel#cardsSummary, QFrame#cardNoteRow QLabel {
-    font-size: 15px;
+    font-size: $size_body;
 }
 QFrame#cardNoteRow QLabel[role="cardTitle"] {
-    font-size: 17px;
+    font-size: $size_heading;
 }
 QPushButton#workshopRow QLabel[role="duePill"], QFrame#cardNoteRow QLabel[role="duePill"] {
     background-color: $accent_soft;
     color: $accent;
-    border-radius: 14px;
+    border-radius: $round_28;
     padding: 4px 14px;
-    font-size: 15px;
+    min-height: 20px;
+    font-size: $size_body;
     font-weight: 600;
 }
 QFrame#cardNoteRow {
     background-color: $surface;
-    border-radius: 18px;
+    border-radius: $corner_large;
 }
 QPushButton#drillButton, QPushButton#openInNote, QPushButton#noticeButton,
 QPushButton#rescheduleUndo {
     background-color: $surface_raised;
     border: 2px solid transparent;
-    border-radius: 18px;
+    border-radius: $round_36;
     padding: 0 18px;
     min-height: 34px;
-    font-size: 14px;
+    font-size: $size_body;
     font-weight: 600;
 }
 QPushButton#noticeButton {
-    border-radius: 14px;
+    border-radius: $round_28;
     padding: 0 14px;
     min-height: 26px;
-    font-size: 13px;
+    font-size: $size_hint;
 }
 QPushButton#rescheduleUndo {
-    border-radius: 18px; /* the strip's 22px - the 4px beside the button */
+    border-radius: $round_36;
     padding: 0 16px;
     min-height: 32px;
 }
@@ -476,7 +482,7 @@ QPushButton#rescheduleUndo:focus {
 }
 QFrame#boxCard {
     background-color: $surface;
-    border-radius: 20px;
+    border-radius: $corner_panel;
 }
 QFrame#boxCard QStackedWidget, QFrame#boxCard QLabel, QWidget#boxNothing,
 QWidget#boxHeader, QWidget#daysGraph,
@@ -495,11 +501,11 @@ QPushButton[role="plainLarge"][iconOnly="true"] {
     min-width: 42px;
 }
 QLabel#boxTitle, QWidget#boxNothing QLabel#workshopEmptyTitle {
-    font-size: 17px;
+    font-size: $size_heading;
     font-weight: 600;
 }
 QFrame#boxCard QLabel[role="muted"] {
-    font-size: 14px;
+    font-size: $size_body;
 }
 QFrame#boxLine {
     background-color: $border;
@@ -507,10 +513,10 @@ QFrame#boxLine {
 QLineEdit#boxSearch {
     background-color: $surface;
     border: 1px solid $border;
-    border-radius: 20px;
+    border-radius: $round_40;
     padding: 0 10px;
     min-height: 38px;
-    font-size: 15px;
+    font-size: $size_body;
 }
 QLineEdit#boxSearch:focus {
     border-color: $accent;
@@ -518,10 +524,10 @@ QLineEdit#boxSearch:focus {
 QComboBox#boxFilter {
     background-color: $surface_raised;
     border: 2px solid transparent;
-    border-radius: 20px;
+    border-radius: $round_40;
     padding: 0 10px 0 14px;
     min-height: 36px;
-    font-size: 14px;
+    font-size: $size_body;
     font-weight: 600;
 }
 QComboBox#boxFilter:hover {
@@ -532,16 +538,16 @@ QComboBox#boxFilter:focus, QComboBox#boxFilter:on {
 }
 QLabel#boxColumn {
     color: $text_muted;
-    font-size: 13px;
+    font-size: $size_hint;
     font-weight: 600;
 }
 QPushButton#boxSort {
     background-color: transparent;
     color: $text_muted;
     border: 2px solid transparent;
-    border-radius: 10px;
+    border-radius: $corner_medium;
     padding: 3px 8px;
-    font-size: 13px;
+    font-size: $size_hint;
     font-weight: 600;
 }
 QPushButton#boxSort[lit="true"] {
@@ -556,16 +562,16 @@ QPushButton#boxSort:focus {
 QPushButton#boxAction, QPushButton#boxDay, QPushButton#dayPickerButton {
     background-color: $surface_raised;
     border: 2px solid transparent;
-    border-radius: 18px;
+    border-radius: $round_36;
     padding: 0 14px;
     min-height: 32px;
-    font-size: 14px;
+    font-size: $size_body;
     font-weight: 600;
 }
 QPushButton#boxDay {
     background-color: $accent_soft;
     color: $accent;
-    border-radius: 20px;
+    border-radius: $round_40;
     min-height: 36px;
 }
 QPushButton#boxAction:hover, QPushButton#dayPickerButton:hover {
@@ -580,13 +586,13 @@ QPushButton#boxAction:disabled, QPushButton#dayPickerButton:disabled {
 QFrame#dayPicker {
     background-color: $surface;
     border: 1px solid $border;
-    border-radius: 16px;
+    border-radius: $corner_large;
 }
 QFrame#dayPicker QLabel, QWidget#monthGrid {
     background-color: transparent;
 }
 QLabel#dayPickerMonth {
-    font-size: 15px;
+    font-size: $size_body;
     font-weight: 600;
 }
 QPushButton[role="plainLarge"]:disabled {
@@ -595,7 +601,7 @@ QPushButton[role="plainLarge"]:disabled {
 QFrame#reviewCard {
     background-color: $surface;
     border: 2px solid transparent;
-    border-radius: 24px;
+    border-radius: $corner_panel;
 }
 QFrame#reviewCard:focus {
     border-color: $accent;
@@ -609,9 +615,9 @@ QFrame#reviewDivider {
     background-color: $border;
 }
 QLabel#practiceChip {
-    border-radius: 12px;
+    border-radius: $corner_medium;
     padding: 3px 11px;
-    font-size: 13px;
+    font-size: $size_hint;
     font-weight: 600;
 }
 QFrame#reviewCard QLabel#practiceChip {
@@ -620,7 +626,7 @@ QFrame#reviewCard QLabel#practiceChip {
 QPushButton#gradeButton {
     background-color: $surface_raised;
     border: 2px solid transparent;
-    border-radius: 20px;
+    border-radius: $corner_large;
     padding: 0;
     text-align: left;
 }
@@ -634,15 +640,15 @@ QLabel#keyCap, QPushButton#gradeButton QLabel#keyCap, QFrame#workshopEmpty QLabe
     background-color: transparent;
     color: $text_muted;
     border: 1px solid $border;
-    border-radius: 8px;
-    font-size: 13px;
+    border-radius: $corner_small;
+    font-size: $size_hint;
     font-weight: 600;
 }
 QFrame#workshopEmpty QLabel#keyCap {
     padding: 3px 9px;
 }
 QLabel#gradeName {
-    font-size: 17px;
+    font-size: $size_heading;
     font-weight: 600;
 }
 QLabel#gradeName[grade="missed"] {
@@ -659,26 +665,26 @@ QLabel#gradeName[grade="easy"] {
 }
 QFrame#gradeCount, QFrame#missedRow {
     background-color: $surface_sunken;
-    border-radius: 16px;
+    border-radius: $corner_large;
 }
 QFrame#gradeCount QLabel#gradeName {
-    font-size: 14px;
+    font-size: $size_body;
 }
 QLabel#gradeNumber, QLabel#reviewEndTitle {
-    font-size: 24px;
+    font-size: $size_title;
     font-weight: 600;
 }
 QLabel#missedTitle {
-    font-size: 15px;
+    font-size: $size_body;
     font-weight: 600;
 }
 QLabel#missedText {
-    font-size: 16px;
+    font-size: $size_body;
     font-weight: 600;
 }
 QFrame#reviewEnd QLabel#workshopEmptyIcon {
     background-color: $accent_soft;
-    border-radius: 32px;
+    border-radius: $round_64;
 }
 QWidget#workshopChips, QWidget#boardBar {
     background-color: transparent;
@@ -686,10 +692,10 @@ QWidget#workshopChips, QWidget#boardBar {
 QPushButton#workshopChip {
     background-color: $surface_raised;
     border: 2px solid transparent;
-    border-radius: 12px;
+    border-radius: $corner_medium;
     padding: 0 14px;
     min-height: 34px;
-    font-size: 14px;
+    font-size: $size_body;
     font-weight: 600;
 }
 QPushButton#workshopChip:hover {
@@ -701,7 +707,7 @@ QPushButton#workshopChip:focus {
 QFrame#boardTile {
     background-color: $surface;
     border: 2px solid transparent;
-    border-radius: 24px;
+    border-radius: $corner_panel;
 }
 QFrame#boardTile:hover {
     background-color: $surface_raised;
@@ -714,15 +720,15 @@ QFrame#boardTile QLabel {
 }
 QFrame#boardPicture {
     background-color: $surface_sunken;
-    border-radius: 16px;
+    border-radius: $corner_large;
 }
 QLineEdit#boardName {
     background-color: $window_bg;
     color: $text;
     border: 2px solid $accent;
-    border-radius: 14px;
+    border-radius: $corner_medium;
     padding: 2px 10px;
-    font-size: 30px;
+    font-size: $size_screen;
     font-weight: 600;
     selection-background-color: $accent;
     selection-color: $on_accent;
@@ -730,9 +736,9 @@ QLineEdit#boardName {
 QToolButton#boardTool {
     background-color: $surface_raised;
     border: 2px solid transparent;
-    border-radius: 20px;
+    border-radius: $round_40;
     padding: 0 8px;
-    font-size: 15px;
+    font-size: $size_body;
     font-weight: 600;
 }
 QToolButton#boardTool:hover, QToolButton#boardTool:checked {
@@ -752,14 +758,14 @@ QWidget#boardEmpty, QWidget#boardEmpty QLabel {
     background-color: transparent;
 }
 QWidget#boardEmpty QLabel#workshopEmptyTitle {
-    font-size: 17px;
+    font-size: $size_heading;
     font-weight: 600;
 }
 QPlainTextEdit#boardCardEditor {
     background-color: $window_bg;
     color: $text;
     border: 2px solid $accent;
-    border-radius: 12px;
+    border-radius: $corner_medium;
     padding: 0;
     selection-background-color: $accent;
     selection-color: $on_accent;
@@ -767,12 +773,12 @@ QPlainTextEdit#boardCardEditor {
 QFrame#boardLineBar {
     background-color: $surface;
     border: 1px solid $border;
-    border-radius: 14px;
+    border-radius: $corner_medium;
 }
 QLineEdit#boardLineLabel {
     background-color: $window_bg;
     border: 2px solid $border;
-    border-radius: 10px;
+    border-radius: $corner_medium;
     padding: 4px 9px;
     selection-background-color: $accent;
     selection-color: $on_accent;
@@ -782,7 +788,7 @@ QLineEdit#boardLineLabel:focus {
 }
 QToolButton#boardLineButton {
     border: 2px solid transparent;
-    border-radius: 17px;
+    border-radius: $round_34;
 }
 QToolButton#boardLineButton:focus {
     border-color: $accent;
@@ -790,13 +796,13 @@ QToolButton#boardLineButton:focus {
 QFrame#boardPanel {
     background-color: $surface_sunken;
     border: 1px solid $border;
-    border-radius: 20px;
+    border-radius: $corner_panel;
 }
 QTreeWidget#boardRows {
     background-color: transparent;
     padding: 0;
     outline: none;
-    font-size: 14px;
+    font-size: $size_body;
     show-decoration-selected: 0;
 }
 QTreeWidget#boardRows::item {
@@ -812,7 +818,7 @@ QTreeWidget#boardRows::indicator {
     width: 16px;
     height: 16px;
     border: 1px solid $text_muted;
-    border-radius: 5px;
+    border-radius: $corner_tiny;
     background-color: $window_bg;
 }
 QTreeWidget#boardRows::indicator:checked {
@@ -822,13 +828,13 @@ QTreeWidget#boardRows::indicator:checked {
 QLabel#boardEditingNote {
     background-color: $accent_soft;
     border: 1px solid $border;
-    border-radius: 12px;
+    border-radius: $corner_medium;
     padding: 8px 12px;
-    font-size: 13px;
+    font-size: $size_hint;
 }
 QFrame#graphPanel {
     background-color: $surface;
-    border-radius: 24px;
+    border-radius: $corner_panel;
 }
 QFrame#graphRow, QFrame#graphPanel QLabel, QFrame#graphPanel QWidget#graphClear,
 QFrame#graphPopup QWidget#graphClear, QScrollArea#graphLines,
@@ -836,21 +842,21 @@ QScrollArea#graphLines > QWidget#qt_scrollarea_viewport {
     background-color: transparent;
 }
 QToolButton#graphRound {
-    border-radius: 20px;
+    border-radius: $round_40;
 }
 QToolButton#graphRound:focus {
     border: 2px solid $accent;
 }
 QFrame#graphMode {
     background-color: $surface_raised;
-    border-radius: 20px;
+    border-radius: $round_40;
 }
 QPushButton#graphModeButton {
     background-color: transparent; /* a sliding pill shows the side in use */
     border: 2px solid transparent;
-    border-radius: 17px;
+    border-radius: $round_34;
     padding: 0;
-    font-size: 14px;
+    font-size: $size_body;
     font-weight: 600;
 }
 QPushButton#graphModeButton:checked {
@@ -872,9 +878,9 @@ QLineEdit#graphEnd {
     background-color: transparent;
     color: $text_muted;
     border: 1px solid transparent;
-    border-radius: 6px;
+    border-radius: $corner_small;
     padding: 0 2px;
-    font-size: 13px;
+    font-size: $size_hint;
 }
 QLineEdit#graphEnd:hover, QLineEdit#graphEnd:focus {
     color: $text;
@@ -885,12 +891,12 @@ QLineEdit#graphEnd:focus {
 }
 QLabel#graphError {
     color: $danger;
-    font-size: 13px;
+    font-size: $size_hint;
     padding-bottom: 6px;
 }
 QLabel#graphShadeNote {
     color: $text_muted;
-    font-size: 13px;
+    font-size: $size_hint;
     padding: 2px 0 6px 0;
 }
 QFrame#graphPanel QLabel#graphFit {
@@ -900,15 +906,15 @@ QFrame#graphPanel QLabel#graphFit {
 QFrame#graphPanel QLabel#graphCount {
     background-color: $surface;
     color: $text_muted;
-    border-radius: 9px; /* more than half its height, and Qt draws square corners */
-    font-size: 13px;
+    border-radius: $corner_small;
+    font-size: $size_hint;
     padding: 2px 8px;
 }
 QPushButton#graphAdd {
     background-color: transparent;
     color: $accent;
     border: 2px solid transparent;
-    border-radius: 14px;
+    border-radius: $round_28;
     padding: 6px 16px 6px 12px;
     font-weight: 600;
     text-align: left;
@@ -930,7 +936,7 @@ QPlainTextEdit#graphCode {
     background-color: $window_bg;
     color: $text;
     border: 2px solid $border;
-    border-radius: 14px;
+    border-radius: $corner_medium;
     padding: 10px 6px 10px 2px;
     selection-background-color: $accent;
     selection-color: $on_accent;
@@ -940,25 +946,25 @@ QPlainTextEdit#graphCode:focus {
 }
 QLabel#graphProblem {
     color: $danger;
-    font-size: 14px;
+    font-size: $size_body;
     font-weight: 600;
 }
 QLabel#graphNote {
     color: $text_muted;
-    font-size: 13px;
+    font-size: $size_hint;
 }
 QLabel#graphKeysHint {
     background-color: $surface_raised;
     color: $text;
-    border-radius: 17px;
+    border-radius: $round_34;
     padding: 8px 18px;
-    font-size: 13px;
+    font-size: $size_hint;
 }
 QPushButton#graphButton {
     border: 2px solid transparent;
-    border-radius: 20px;
+    border-radius: $round_40;
     padding: 0 18px;
-    font-size: 15px;
+    font-size: $size_body;
     font-weight: 600;
 }
 QPushButton#graphButton:focus {
@@ -979,7 +985,7 @@ QScrollArea#chartCells QScrollBar:horizontal {
 }
 QScrollArea#chartCells QScrollBar::handle:horizontal {
     background: $border;
-    border-radius: 4px;
+    border-radius: $round_8;
     min-width: 24px;
 }
 QScrollArea#chartCells QScrollBar::add-line:horizontal,
@@ -992,14 +998,14 @@ QScrollArea#chartCells QScrollBar::sub-page:horizontal {
 }
 QFrame#chartTable {
     background-color: $border; /* the lines between the cells */
-    border-radius: 12px;
+    border-radius: $corner_medium;
 }
 QLineEdit#chartCell {
     background-color: $surface_sunken;
     border: 2px solid $surface_sunken;
     border-radius: 0;
     padding: 0 9px;
-    font-size: 14px;
+    font-size: $size_body;
     selection-background-color: $accent;
     selection-color: $on_accent;
 }
@@ -1009,16 +1015,16 @@ QLineEdit#chartCell[head="true"] {
     font-weight: 600;
 }
 QLineEdit#chartCell[corner="top-left"] {
-    border-top-left-radius: 11px;
+    border-top-left-radius: $corner_medium;
 }
 QLineEdit#chartCell[corner="top-right"] {
-    border-top-right-radius: 11px;
+    border-top-right-radius: $corner_medium;
 }
 QLineEdit#chartCell[corner="bottom-left"] {
-    border-bottom-left-radius: 11px;
+    border-bottom-left-radius: $corner_medium;
 }
 QLineEdit#chartCell[corner="bottom-right"] {
-    border-bottom-right-radius: 11px;
+    border-bottom-right-radius: $corner_medium;
 }
 QLineEdit#chartCell[unused="true"] {
     color: $text_muted;
@@ -1031,30 +1037,30 @@ QLineEdit#chartCell:focus {
 }
 QPushButton#chartButton {
     border: 2px solid transparent;
-    border-radius: 18px;
+    border-radius: $round_36;
     padding: 0 14px 0 12px;
-    font-size: 14px;
+    font-size: $size_body;
     font-weight: 600;
 }
 QPushButton#chartButton:focus {
     border-color: $accent;
 }
 QLabel#chartMessage {
-    font-size: 14px;
+    font-size: $size_body;
 }
 QLabel#chartHint {
     color: $text_muted;
-    font-size: 13px;
+    font-size: $size_hint;
 }
 QFrame#diagramTools {
     background-color: $surface;
     border: 1px solid $border;
-    border-radius: 23px;
+    border-radius: $round_46;
 }
 QToolButton#diagramTool {
     background-color: transparent;
     border: 2px solid transparent;
-    border-radius: 20px;
+    border-radius: $round_40;
     padding: 0;
 }
 QToolButton#diagramTool:hover {
@@ -1073,7 +1079,7 @@ QFrame#diagramRule {
 QListWidget#diagramList {
     background-color: $window_bg;
     border: 1px solid $border;
-    border-radius: 12px;
+    border-radius: $corner_medium;
     padding: 4px;
     outline: none;
 }
@@ -1081,7 +1087,7 @@ QListWidget#diagramList:focus {
     border-color: $accent;
 }
 QListWidget#diagramList::item {
-    border-radius: 8px;
+    border-radius: $corner_small;
 }
 QListWidget#diagramList::item:hover {
     background-color: $surface_raised;
@@ -1091,15 +1097,15 @@ QListWidget#diagramList::item:selected {
 }
 QFrame#diagramChoices {
     background-color: $surface_raised;
-    border-radius: 18px;
+    border-radius: $round_36;
 }
 QFrame#diagramChoices QPushButton#graphModeButton {
-    border-radius: 15px;
+    border-radius: $round_30;
 }
 QToolButton#diagramDelete {
     background-color: $surface_raised;
     border: 2px solid transparent;
-    border-radius: 18px;
+    border-radius: $round_36;
     padding: 0;
 }
 QToolButton#diagramDelete:hover {
@@ -1110,21 +1116,21 @@ QToolButton#diagramDelete:focus {
 }
 QLabel#diagramRow {
     color: $text_muted;
-    font-size: 14px;
+    font-size: $size_body;
     font-weight: 600;
 }
 QLabel#diagramTitle {
-    font-size: 16px;
+    font-size: $size_heading;
     font-weight: 600;
 }
 QLabel#diagramWrong {
     color: $danger;
-    font-size: 13px;
+    font-size: $size_hint;
 }
 QLineEdit#diagramField {
     background-color: $window_bg;
     border: 2px solid $border;
-    border-radius: 10px;
+    border-radius: $corner_medium;
     padding: 0 9px;
     selection-background-color: $accent;
     selection-color: $on_accent;
@@ -1141,22 +1147,22 @@ QWidget#diagramClear, QWidget#diagramClear QLabel {
 }
 QFrame#graphUndo {
     background-color: $surface_raised;
-    border-radius: 20px;
+    border-radius: $round_40;
 }
 QFrame#graphUndo QPushButton#graphAdd {
-    border-radius: 16px; /* the strip's 20px - the 4px beside the button */
+    border-radius: $round_32;
 }
 QLineEdit#graphSearch {
     background-color: $window_bg;
-    border-radius: 22px;
-    font-size: 15px;
+    border-radius: $round_44;
+    font-size: $size_body;
 }
 QLineEdit#graphSearch:focus {
     border: 2px solid $accent;
 }
 QLineEdit#pageLinkField {
     background-color: $window_bg;
-    border-radius: 10px;
+    border-radius: $corner_medium;
     padding: 6px 10px;
 }
 QLineEdit#pageLinkField:focus {
@@ -1164,31 +1170,31 @@ QLineEdit#pageLinkField:focus {
     padding: 5px 9px;
 }
 QLabel#graphName {
-    font-size: 17px;
+    font-size: $size_heading;
     font-weight: 600;
 }
 QLabel#graphStatus {
     color: $text_muted;
-    font-size: 13px;
+    font-size: $size_hint;
 }
 QFrame#graphMenu {
     background-color: $surface;
     border: 1px solid $border;
-    border-radius: 12px;
+    border-radius: $corner_medium;
 }
 QFrame#graphMenu QLabel, QFrame#graphMenu QCheckBox, QFrame#graphMenu QWidget#graphMenuClear,
 QScrollArea#graphMenuClear > QWidget#qt_scrollarea_viewport {
     background-color: transparent;
 }
 QFrame#graphMenu QLabel#graphMenuLabel {
-    font-size: 14px;
+    font-size: $size_body;
 }
 QCheckBox#graphCheck {
     border: 2px solid transparent;
-    border-radius: 8px;
+    border-radius: $corner_small;
     padding: 4px 8px 4px 4px;
     spacing: 10px;
-    font-size: 14px;
+    font-size: $size_body;
 }
 QCheckBox#graphCheck:focus {
     border-color: $accent;
@@ -1197,7 +1203,7 @@ QCheckBox#graphCheck::indicator {
     width: 18px;
     height: 18px;
     border: 1px solid $text_muted;
-    border-radius: 5px;
+    border-radius: $corner_tiny;
     background-color: $window_bg;
 }
 QCheckBox#graphCheck::indicator:checked {
@@ -1206,7 +1212,7 @@ QCheckBox#graphCheck::indicator:checked {
 }
 QFrame#graphMenu QLineEdit {
     background-color: $window_bg;
-    border-radius: 10px;
+    border-radius: $corner_medium;
     padding: 6px 10px;
 }
 QFrame#graphMenu QLineEdit:focus {
@@ -1220,7 +1226,7 @@ QFrame#graphMenu QLineEdit[wrong="true"] {
 QFrame[role="notebookCard"] {
     background-color: $surface;
     border: 2px solid transparent;
-    border-radius: 24px;
+    border-radius: $corner_panel;
 }
 QFrame[role="notebookCard"]:hover {
     background-color: $surface_raised;
@@ -1233,25 +1239,25 @@ QFrame[role="notebookCard"] QLabel {
 }
 QFrame[role="notebookCard"] QLabel[role="pill"] {
     background-color: $surface_raised;
-    border-radius: 11px; /* under half the height, or Qt draws square corners */
+    border-radius: $corner_medium;
     padding: 3px 10px;
-    min-height: 17px;
-    font-size: 12px;
+    min-height: 18px;
+    font-size: $size_hint;
 }
 QFrame[role="notebookCard"] QLabel[role="muted"] {
-    font-size: 13px; /* well under the name, or the card looks crowded */
+    font-size: $size_hint;
 }
 QLabel[role="cardTitle"] {
-    font-size: 19px;
+    font-size: $size_heading;
     font-weight: 600;
 }
 QFrame[role="notebookCard"] QLabel[role="cardTitle"] {
-    font-size: 17px;
+    font-size: $size_heading;
 }
 QToolButton[role="cardMenu"] {
     background-color: $surface_raised;
     border: none;
-    border-radius: 8px;
+    border-radius: $corner_small;
 }
 QToolButton[role="cardMenu"]:hover, QToolButton[role="cardMenu"]:focus,
 QToolButton[role="cardMenu"][open="true"] {
@@ -1260,10 +1266,10 @@ QToolButton[role="cardMenu"][open="true"] {
 QFrame#cardMenuPopup, QFrame#colourMenu {
     background-color: $surface;
     border: 1px solid $border;
-    border-radius: 12px;
+    border-radius: $corner_medium;
 }
 QFrame#cardMenuPopup {
-    border-radius: 14px; /* its items' 8px + the 6px around them */
+    border-radius: $corner_medium;
 }
 QFrame#colourMenu QLabel, QAbstractButton#colourDot {
     background-color: transparent;
@@ -1278,9 +1284,9 @@ QPushButton[role="menuItem"], QPushButton[role="menuItemDanger"] {
     background-color: transparent;
     text-align: left;
     border: 1px solid transparent;
-    border-radius: 8px;
+    border-radius: $corner_small;
     padding: 7px 14px 7px 10px;
-    font-size: 14px;
+    font-size: $size_body;
 }
 QPushButton[role="menuItemDanger"] {
     color: $danger;
@@ -1300,12 +1306,12 @@ QMenu {
     background-color: $surface;
     color: $text;
     border: 1px solid $border;
-    border-radius: 14px;
+    border-radius: $corner_medium;
     padding: 6px;
 }
 QMenu::item {
     padding: 7px 18px 7px 28px;
-    border-radius: 8px;
+    border-radius: $corner_small;
 }
 QMenu::item:selected {
     background-color: $accent_soft;
@@ -1324,7 +1330,7 @@ QMenu::section {
     padding: 4px 10px;
 }
 QLabel[role="readerTitle"] {
-    font-size: 30px;
+    font-size: $size_screen;
     font-weight: 600;
     border-bottom: 2px solid $text;
     padding-bottom: 2px;
@@ -1342,10 +1348,10 @@ QLabel[role="pill"]:disabled {
 QLineEdit#readerSearch {
     background-color: $window_bg;
     border: 1px solid $border;
-    border-radius: 24px;
+    border-radius: $round_48;
     padding: 0 16px 0 10px;
     min-height: 46px;
-    font-size: 15px;
+    font-size: $size_body;
 }
 QLineEdit#readerSearch:focus {
     border-color: $accent;
@@ -1354,7 +1360,7 @@ QLineEdit#readerSearch:disabled {
     color: $text_muted;
 }
 QLabel#matchCount {
-    font-size: 14px;
+    font-size: $size_body;
     padding: 0 4px;
 }
 QToolButton[role="iconRound"]:disabled {
@@ -1365,12 +1371,12 @@ QWidget#readerHeader, QWidget#searchTail {
 }
 QLabel#searchCount, QLabel#studyCount {
     background-color: transparent;
-    font-size: 14px;
+    font-size: $size_body;
 }
 QToolButton[role="searchStep"] {
     background-color: $surface_raised;
     border: none;
-    border-radius: 13px;
+    border-radius: $round_26;
 }
 QToolButton[role="searchStep"]:hover, QToolButton[role="searchStep"]:focus {
     background-color: $accent_soft;
@@ -1382,9 +1388,9 @@ QToolButton[role="headerEdit"] {
     background-color: $surface_raised;
     color: $text;
     border: none;
-    border-radius: 24px;
+    border-radius: $round_48;
     padding: 0 10px 0 14px;
-    font-size: 14px;
+    font-size: $size_body;
     font-weight: 600;
 }
 QToolButton[role="headerEdit"][compact="true"] {
@@ -1416,7 +1422,7 @@ QToolButton[role="headerEdit"]:disabled {
 QToolButton[role="iconSmall"] {
     background-color: transparent;
     border: none;
-    border-radius: 18px;
+    border-radius: $round_28; /* the lowest of them: 28 to 36 px */
 }
 QToolButton[role="iconSmall"]:hover, QToolButton[role="iconSmall"]:focus {
     background-color: $surface_raised;
@@ -1424,33 +1430,33 @@ QToolButton[role="iconSmall"]:hover, QToolButton[role="iconSmall"]:focus {
 QFrame#editBar {
     background-color: $toolbar_bg;
     border: 1px solid $toolbar_border;
-    border-radius: 24px;
+    border-radius: $corner_panel;
 }
 QFrame#editBar QWidget#toolRow, QFrame#editBar QLabel {
     background-color: transparent;
 }
 QFrame#editBar QPushButton {
-    border-radius: 16px;
+    border-radius: $round_32;
     min-height: 20px;
     padding: 8px 18px;
-    font-size: 14px;
+    font-size: $size_body;
 }
 QFrame#editStatusBanner {
     background-color: $surface_raised;
     border: 1px solid $border;
-    border-radius: 12px;
+    border-radius: $corner_medium;
 }
 QLabel#editStatus {
     color: $text_muted;
-    font-size: 13px;
+    font-size: $size_hint;
 }
 QLabel#selectedCount {
     background-color: $accent_soft;
     color: $accent;
     border: 1px solid $toolbar_border;
-    border-radius: 16px;
+    border-radius: $round_32;
     padding: 6px 16px;
-    font-size: 14px;
+    font-size: $size_body;
     font-weight: 500;
 }
 QFrame#toolbarDivider {
@@ -1460,13 +1466,13 @@ QToolButton#toolbarDropdown {
     background-color: $surface_raised;
     color: $text;
     border: none;
-    border-radius: 16px;
+    border-radius: $round_32;
     padding: 7px 12px;
-    font-size: 14px;
+    font-size: $size_body;
 }
 QToolButton#toolbarInsert {
     background-color: $surface_raised;
-    border-radius: 16px;
+    border-radius: $round_32;
 }
 QToolButton#toolbarDropdown:hover, QToolButton#toolbarInsert:hover {
     background-color: $border;
@@ -1480,21 +1486,21 @@ QToolButton#toolbarDropdown::menu-indicator {
 QFrame#popover {
     background-color: $surface;
     border: 1px solid $border;
-    border-radius: 16px;
+    border-radius: $corner_large;
 }
 QLabel#popoverTitle {
     color: $text_muted;
-    font-size: 15px;
+    font-size: $size_body;
 }
 QPushButton#popoverItem {
     background-color: $surface_raised;
     color: $text;
     border: none;
-    border-radius: 10px;
+    border-radius: $corner_medium;
     padding: 9px 16px;
     min-width: 150px;
     text-align: left;
-    font-size: 15px;
+    font-size: $size_body;
 }
 QPushButton#popoverItem:hover, QPushButton#popoverItem:focus {
     background-color: $border;
@@ -1502,13 +1508,13 @@ QPushButton#popoverItem:hover, QPushButton#popoverItem:focus {
 QFrame#equationEditor {
     background-color: $surface_sunken;
     border: 1px solid $accent;
-    border-radius: 16px;
+    border-radius: $corner_large;
 }
 QPlainTextEdit#equationSource {
     background-color: $surface;
     color: $text;
     border: 1px solid $border;
-    border-radius: 8px;
+    border-radius: $corner_small;
     padding: 2px 4px;
 }
 QPlainTextEdit#equationSource:focus {
@@ -1516,17 +1522,17 @@ QPlainTextEdit#equationSource:focus {
 }
 QLabel#equationHint {
     color: $text_muted;
-    font-size: 12px;
+    font-size: $size_hint;
 }
 QLabel#symbolSection {
     color: $text_muted;
-    font-size: 13px;
+    font-size: $size_hint;
 }
 QListWidget#symbolGrid, QListWidget#symbolRecent {
     background-color: $surface_sunken;
     color: $text;
     border: 1px solid $border;
-    border-radius: 12px;
+    border-radius: $corner_medium;
     padding: 4px;
     outline: none;
 }
@@ -1535,7 +1541,7 @@ QListWidget#symbolGrid:focus, QListWidget#symbolRecent:focus {
 }
 QListWidget#symbolGrid::item, QListWidget#symbolRecent::item {
     color: $text;
-    border-radius: 8px;
+    border-radius: $corner_small;
 }
 QListWidget#symbolGrid::item:hover, QListWidget#symbolRecent::item:hover {
     background-color: $surface_raised;
@@ -1548,9 +1554,9 @@ QPushButton#symbolGroup {
     background-color: $surface_raised;
     color: $text;
     border: 2px solid transparent;
-    border-radius: 12px;
+    border-radius: $corner_medium;
     padding: 3px 10px;
-    font-size: 13px;
+    font-size: $size_hint;
 }
 QPushButton#symbolGroup:hover {
     background-color: $border;
@@ -1564,17 +1570,17 @@ QPushButton#symbolGroup:checked {
 }
 QToolButton#swatch {
     border: 2px solid transparent;
-    border-radius: 15px;
+    border-radius: $round_30;
 }
 QToolButton#swatch[shape="square"] {
-    border-radius: 6px;
+    border-radius: $corner_small;
 }
 QToolButton#swatch:hover, QToolButton#swatch:focus {
     border-color: $text;
 }
 QLineEdit#titleEdit {
     background-color: transparent;
-    font-size: 30px;
+    font-size: $size_screen;
     font-weight: 600;
     border: none;
     border-bottom: 2px solid $accent;
@@ -1588,7 +1594,7 @@ QTextEdit#inlineEditor, QTextEdit#inlineEditor > QWidget#qt_scrollarea_viewport 
 QToolButton[role="sidebarAdd"] {
     background-color: $accent;
     border: none;
-    border-radius: 8px;
+    border-radius: $corner_small;
 }
 QToolButton[role="sidebarAdd"]:hover, QToolButton[role="sidebarAdd"]:focus {
     border: 2px solid $text;
@@ -1598,7 +1604,7 @@ QToolButton[role="sidebarAdd"]::menu-indicator {
     width: 0;
 }
 QFrame#chapterSidebar, QFrame#readerPanel {
-    border-radius: 24px;
+    border-radius: $corner_panel;
 }
 QFrame#chapterSidebar #sidebarList, QFrame#readerPanel QStackedWidget,
 QFrame#readerPanel #noteView, QFrame#readerPanel #noteContent,
@@ -1607,25 +1613,25 @@ QFrame#readerPanel #readerEmptyState, QFrame#readerPanel #readerEmptyState > QLa
 }
 QFrame#dropIndicator {
     background-color: $accent;
-    border-radius: 1px;
+    border-radius: $round_2;
 }
 QLabel[role="sidebarTitle"] {
     color: $text_muted;
-    font-size: 13px;
+    font-size: $size_hint;
     font-weight: 600;
     padding: 8px 2px 0 2px;
 }
 QToolButton[role="sidebarToggle"] {
     background-color: $surface_raised;
     border: none;
-    border-radius: 8px;
+    border-radius: $corner_small;
 }
 QToolButton[role="sidebarToggle"]:hover, QToolButton[role="sidebarToggle"]:focus {
     background-color: $accent_soft;
 }
 QFrame[role="sidebarNote"] {
     background-color: transparent;
-    border-radius: 16px;
+    border-radius: $corner_large;
 }
 QFrame[role="sidebarNote"]:hover, QFrame[role="sidebarNote"]:focus {
     background-color: $surface_raised;
@@ -1637,7 +1643,7 @@ QLabel[role="sidebarNoteText"], QTextEdit#sidebarRename {
     background-color: transparent;
     color: $text;
     padding: 2px 0;
-    font-size: 15px;
+    font-size: $size_body;
     font-weight: 600;
 }
 QLabel[role="sidebarNoteText"][current="true"] {
@@ -1657,7 +1663,7 @@ QTextEdit#sidebarRename > QWidget#qt_scrollarea_viewport {
 QToolButton[role="sidebarMenu"] {
     background-color: transparent;
     border: none;
-    border-radius: 8px;
+    border-radius: $corner_small;
 }
 QToolButton[role="sidebarMenu"]:hover, QToolButton[role="sidebarMenu"]:focus,
 QToolButton[role="sidebarMenu"][open="true"] {
@@ -1666,11 +1672,11 @@ QToolButton[role="sidebarMenu"][open="true"] {
 QFrame[role="popup"] {
     background-color: $surface;
     border: 1px solid $border;
-    border-radius: 20px;
+    border-radius: $corner_panel;
 }
 QLabel#customiseHead {
     color: $text_muted;
-    font-size: 11px;
+    font-size: $size_hint;
     font-weight: 600;
 }
 QPushButton#slotReset {
@@ -1678,7 +1684,7 @@ QPushButton#slotReset {
     color: $accent;
     font-weight: 600;
     border: 1px solid transparent;
-    border-radius: 10px;
+    border-radius: $corner_medium;
     padding: 4px 10px;
 }
 QPushButton#slotReset:disabled {
@@ -1692,12 +1698,12 @@ QLabel#customiseNotice {
     background-color: $surface_sunken;
     color: $text;
     border: 1px solid $border;
-    border-radius: 10px;
+    border-radius: $corner_medium;
     padding: 8px 12px;
 }
 QFrame[role="popup"] > QPushButton {
     border: 2px solid transparent;
-    border-radius: 16px; /* under half the height, or Qt draws square corners */
+    border-radius: $round_34;
     padding: 7px 18px;
 }
 QFrame[role="popup"] > QPushButton:focus {
@@ -1711,12 +1717,12 @@ QListWidget#movePickerList, QListWidget#historyList {
     background-color: $surface_sunken;
     color: $text;
     border: 1px solid $border;
-    border-radius: 12px;
+    border-radius: $corner_medium;
     padding: 4px;
     outline: none;
 }
 QListWidget#movePickerList::item, QListWidget#historyList::item {
-    border-radius: 8px;
+    border-radius: $corner_small;
     padding: 6px 8px;
 }
 QListWidget#movePickerList::item:hover, QListWidget#historyList::item:hover {
@@ -1727,7 +1733,7 @@ QListWidget#movePickerList::item:selected, QListWidget#historyList::item:selecte
     color: $text;
 }
 QLabel[role="popupTitle"] {
-    font-size: 20px;
+    font-size: $size_title;
     font-weight: 600;
 }
 QPushButton[role="dangerFilled"] {
@@ -1745,32 +1751,32 @@ QScrollBar:vertical {
 }
 QScrollBar::handle:vertical {
     background: $border;
-    border-radius: 4px;
+    border-radius: $round_8;
     min-height: 24px;
 }
 QScrollBar::add-line, QScrollBar::sub-line {
     height: 0;
 }
 QLabel#pageTitle {
-    font-size: 26px;
+    font-size: $size_title;
     font-weight: 700;
 }
 QLabel#navGroupLabel, QLabel#pageGroupLabel {
     color: $text_muted;
-    font-size: 11px;
+    font-size: $size_hint;
     font-weight: 600;
 }
 QLabel#navGroupLabel {
     padding: 6px 10px 4px 10px;
 }
 QLabel#sectionLabel {
-    font-size: 20px;
+    font-size: $size_heading;
     font-weight: 600;
     padding-left: 16px;
 }
 QFrame#settingsSidebar {
     background-color: $surface;
-    border-radius: 20px;
+    border-radius: $corner_panel;
 }
 QFrame#settingsSidebar QScrollBar:vertical {
     background: $surface;
@@ -1784,10 +1790,10 @@ QTreeWidget#settingsSections {
     border: none;
     padding: 0px;
     outline: none;
-    font-size: 13px;
+    font-size: $size_hint;
 }
 QTreeWidget#settingsSections::item {
-    border-radius: 6px;
+    border-radius: $corner_small;
     padding: 4px 4px;
 }
 QTreeWidget#settingsSections::item:hover {
@@ -1802,7 +1808,7 @@ QTreeWidget#settingsSections::branch {
 QToolButton#settingsFold {
     background-color: transparent;
     border: none;
-    border-radius: 6px;
+    border-radius: $corner_small;
 }
 QToolButton#settingsFold:hover {
     background-color: $surface_raised;
@@ -1810,32 +1816,32 @@ QToolButton#settingsFold:hover {
 QLabel#navCount {
     color: $text_muted;
     background-color: $surface_raised;
-    border-radius: 9px;
+    border-radius: $corner_small;
     padding: 1px 7px;
-    font-size: 12px;
+    font-size: $size_hint;
 }
 QLabel#fontPreview {
     color: $text_muted;
-    font-size: 14px;
+    font-size: $size_body;
 }
 QLabel#languageName {
-    font-size: 14px;
+    font-size: $size_body;
 }
 QLabel#languageSample {
     color: $text_muted;
-    font-size: 16px;
+    font-size: $size_body;
 }
 QLabel#languageHint {
     color: $text_muted;
-    font-size: 13px;
+    font-size: $size_hint;
 }
 QLineEdit#settingsSearch {
     background-color: $window_bg;
     border: 1px solid $border;
-    border-radius: 22px;
+    border-radius: $round_44;
     padding: 0 16px 0 10px;
     min-height: 42px;
-    font-size: 15px;
+    font-size: $size_body;
 }
 QLineEdit#settingsSearch:focus {
     border-color: $accent;
@@ -1846,8 +1852,8 @@ QPushButton#settingsNav {
     text-align: left;
     padding: 7px 12px 7px 8px;
     border: 2px solid transparent;
-    border-radius: 17px;
-    font-size: 14px;
+    border-radius: $round_34;
+    font-size: $size_body;
 }
 QPushButton#settingsNav:hover {
     background-color: $surface_raised;
@@ -1866,26 +1872,26 @@ QPushButton#resetButton {
     text-align: left;
     padding: 10px 18px;
     border: 2px solid transparent;
-    border-radius: 16px;
-    font-size: 14px;
+    border-radius: $round_32;
+    font-size: $size_body;
 }
 QPushButton#resetButton:hover {
     background-color: $surface_raised;
 }
 QFrame#settingRow {
     background-color: $surface;
-    border-radius: 6px;
+    border-radius: $corner_small;
 }
 QFrame#settingRow[place="first"] {
-    border-top-left-radius: 22px;
-    border-top-right-radius: 22px;
+    border-top-left-radius: $corner_panel;
+    border-top-right-radius: $corner_panel;
 }
 QFrame#settingRow[place="last"] {
-    border-bottom-left-radius: 22px;
-    border-bottom-right-radius: 22px;
+    border-bottom-left-radius: $corner_panel;
+    border-bottom-right-radius: $corner_panel;
 }
 QFrame#settingRow[place="only"] {
-    border-radius: 22px;
+    border-radius: $corner_panel;
 }
 QFrame#settingRow[match="current"] {
     background-color: $accent_soft;
@@ -1905,14 +1911,14 @@ QFrame#settingRow QWidget#notemateSide {
 }
 QLabel#notemateTileName, QLabel#notemateHint {
     color: $text_muted;
-    font-size: 12px;
+    font-size: $size_hint;
 }
 QLabel#notemateMore {
     background-color: $surface_sunken;
     border: 1px solid $border;
-    border-radius: 10px;
+    border-radius: $corner_medium;
     color: $text_muted;
-    font-size: 18px;
+    font-size: $size_heading;
     font-weight: 600;
 }
 QLabel#notemateTileName[main="true"] {
@@ -1921,48 +1927,48 @@ QLabel#notemateTileName[main="true"] {
 }
 QLabel#accentName, QLabel#creditText {
     color: $text_muted;
-    font-size: 13px;
+    font-size: $size_hint;
 }
 QFrame#settingRow:disabled QLabel#settingTitle {
     color: $text_muted;
 }
 QLabel#settingTitle {
-    font-size: 16px;
-    font-weight: 500;
+    font-size: $size_body;
+    font-weight: 600;
 }
 QLabel#settingDescription, QLabel#pageIntro, QLabel#sectionNote, QLabel#keyJoiner {
     color: $text_muted;
 }
 QLabel#settingDescription {
-    font-size: 13px;
+    font-size: $size_hint;
 }
 QLabel#settingDescription[warning="true"] {
     color: $danger;
 }
 QLabel#settingValue {
     color: $text_muted;
-    font-size: 15px;
+    font-size: $size_body;
 }
 QPushButton#changelogButton:checked {
     background-color: $accent_soft;
 }
 QLabel#changelogTitle {
-    font-size: 14px;
+    font-size: $size_body;
     font-weight: 600;
 }
 QLabel#changelogText {
     color: $text_muted;
-    font-size: 13px;
+    font-size: $size_hint;
 }
 QFrame#segmented {
     background-color: $surface_sunken;
-    border-radius: 18px;
+    border-radius: $round_36;
 }
 QPushButton#segment {
     background-color: transparent;
     color: $text;
     border: 2px solid transparent;
-    border-radius: 14px;
+    border-radius: $round_28;
     padding: 6px 16px;
 }
 QPushButton#segment:checked {
@@ -1976,7 +1982,7 @@ QPushButton#segment:focus {
 QLabel#keyCap {
     background-color: $surface_sunken;
     border: 1px solid $border;
-    border-radius: 8px;
+    border-radius: $corner_small;
     padding: 4px 10px;
     font-weight: 600;
 }
@@ -1987,7 +1993,7 @@ QSpinBox#percentInput {
     background-color: $surface_sunken;
     color: $text;
     border: 1px solid $border;
-    border-radius: 10px;
+    border-radius: $corner_medium;
     padding: 5px 10px;
     selection-background-color: $accent_soft;
 }
@@ -1997,7 +2003,7 @@ QLabel#recordPrompt {
 }
 QPushButton#recordReset {
     background-color: transparent;
-    border-radius: 14px;
+    border-radius: $round_28;
     padding: 6px;
 }
 QPushButton#recordReset:hover {
@@ -2008,19 +2014,19 @@ QSlider#tintSlider::groove:horizontal {
     height: 6px;
     background: $surface_raised;
     border: none;
-    border-radius: 3px;
+    border-radius: $round_6;
 }
 QSlider#wallpaperSlider::add-page:horizontal,
 QSlider#tintSlider::add-page:horizontal {
     background: $surface_raised;
     border: none;
-    border-radius: 3px;
+    border-radius: $round_6;
 }
 QSlider#wallpaperSlider::sub-page:horizontal,
 QSlider#tintSlider::sub-page:horizontal {
     background: $accent;
     border: none;
-    border-radius: 3px;
+    border-radius: $round_6;
 }
 QSlider#wallpaperSlider::handle:horizontal,
 QSlider#tintSlider::handle:horizontal {
@@ -2028,7 +2034,7 @@ QSlider#tintSlider::handle:horizontal {
     width: 18px;
     height: 18px;
     margin: -6px 0;
-    border-radius: 9px;
+    border-radius: $round_18;
 }
 QSlider#wallpaperSlider::handle:horizontal:focus,
 QSlider#tintSlider::handle:horizontal:focus {
@@ -2037,12 +2043,12 @@ QSlider#tintSlider::handle:horizontal:focus {
 QWidget#cornerScreen {
     background-color: $surface_sunken;
     border: 1px solid $border;
-    border-radius: 8px;
+    border-radius: $corner_small;
 }
 QToolButton#cornerButton {
     background-color: $surface_raised;
     border: 2px solid transparent;
-    border-radius: 4px;
+    border-radius: $corner_tiny;
 }
 QToolButton#cornerButton:checked {
     background-color: $accent_soft;
@@ -2063,14 +2069,14 @@ QFrame#pdfDropZone QLabel, QToolButton#dropArrow, QToolButton#helpButtonIcon {
     border: none;
 }
 QLabel#dropText {
-    font-size: 16px;
+    font-size: $size_body;
 }
 QPushButton#helpLink {
     background-color: transparent;
     color: $accent;
     text-decoration: underline;
     padding: 2px 2px;
-    font-size: 15px;
+    font-size: $size_body;
 }
 QPushButton#helpLink:hover {
     color: $text;
@@ -2078,27 +2084,27 @@ QPushButton#helpLink:hover {
 QFrame#hoistBar {
     background-color: $surface_sunken;
     border: 1px solid $border;
-    border-radius: 12px;
+    border-radius: $corner_medium;
 }
 QPushButton#hoistCrumb {
     background-color: transparent;
     color: $accent;
     border: none;
     padding: 4px 6px;
-    font-size: 14px;
+    font-size: $size_body;
 }
 QPushButton#hoistCrumb:hover, QPushButton#hoistCrumb:focus {
     background-color: $surface_raised;
-    border-radius: 8px;
+    border-radius: $corner_small;
     color: $text;
 }
 QFrame#hoistBar QLabel {
     background-color: transparent;
-    font-size: 14px;
+    font-size: $size_body;
 }
 QFrame#hoistBar QLabel#hoistOutside {
     color: $text_muted;
-    font-size: 13px;
+    font-size: $size_hint;
 }
 QLabel#hoistCurrent {
     font-weight: 600;
@@ -2107,35 +2113,35 @@ QLabel#hoistCurrent {
 QFrame#practiceBanner {
     background-color: $accent_soft;
     border: 1px solid $border;
-    border-radius: 14px;
+    border-radius: $corner_medium;
 }
 QFrame#practiceBanner QLabel {
     background-color: transparent;
     color: $text;
 }
 QLabel#practiceTitle {
-    font-size: 14px;
+    font-size: $size_body;
     font-weight: 600;
 }
 QLabel#practiceText {
-    font-size: 13px;
+    font-size: $size_hint;
 }
 QFrame#tipBanner, QFrame#leftOutBanner, QFrame#saveBanner, QFrame#cardNotice,
 QFrame#reviewNotice, QFrame#boxNotice {
     background-color: $accent_soft;
     border: 1px solid $border;
-    border-radius: 12px;
+    border-radius: $corner_medium;
 }
 QFrame#tipBanner QLabel, QFrame#leftOutBanner QLabel, QFrame#saveBanner QLabel,
 QFrame#cardNotice QLabel, QFrame#reviewNotice QLabel, QFrame#boxNotice QLabel {
     background-color: transparent;
     color: $text;
-    font-size: 13px;
+    font-size: $size_hint;
 }
 QFrame#editingGuide, QFrame#historyPanel {
     background-color: $surface_sunken;
     border: 1px solid $border;
-    border-radius: 20px;
+    border-radius: $corner_panel;
 }
 QFrame#sidebarOutline {
     background-color: transparent;
@@ -2145,10 +2151,10 @@ QTreeWidget#outlineTree {
     border: none;
     padding: 0px;
     outline: none;
-    font-size: 14px;
+    font-size: $size_body;
 }
 QTreeWidget#outlineTree::item {
-    border-radius: 6px;
+    border-radius: $corner_small;
     padding: 5px 4px;
 }
 QTreeWidget#outlineTree::item:hover {
@@ -2164,37 +2170,37 @@ QFrame#editingGuide QWidget#editingGuideBody, QFrame#editingGuide QWidget#helpBu
     background-color: transparent;
 }
 QLabel#helpPanelTitle {
-    font-size: 18px;
+    font-size: $size_heading;
     font-weight: 600;
 }
 QLabel#helpGroupTitle {
     color: $accent;
-    font-size: 12px;
+    font-size: $size_hint;
     font-weight: 700;
     letter-spacing: 1px;
 }
 QLabel#helpRowText {
-    font-size: 13px;
+    font-size: $size_hint;
 }
 QLabel#helpRowLabel {
-    font-size: 13px;
+    font-size: $size_hint;
     font-weight: 700;
 }
 QLabel#helpRowDescription {
     color: $text_muted;
-    font-size: 12px;
+    font-size: $size_hint;
 }
 QFrame#editingGuide QWidget#helpTwoLineRow {
     background-color: transparent;
 }
 QLabel#helpButtonName {
     color: $text_muted;
-    font-size: 12px;
+    font-size: $size_hint;
 }
 QFrame#editingGuide QLabel#keyCap, QFrame#shortcutsPopup QLabel#keyCap {
     background-color: $surface_sunken;
     padding: 2px 7px;
-    font-size: 12px;
+    font-size: $size_hint;
 }
 QFrame#shortcutsPopup QScrollArea, QFrame#shortcutsPopup QWidget#shortcutsBody,
 QFrame#shortcutsPopup QLabel, QFrame#shortcutsPopup #keyCaps {
@@ -2204,17 +2210,17 @@ QFrame#libraryIntro QLabel {
     background-color: transparent;
 }
 QLabel#introTitle {
-    font-size: 20px;
+    font-size: $size_title;
     font-weight: 600;
 }
 QFrame#viewModes {
     background-color: $surface_raised;
-    border-radius: 24px;
+    border-radius: $round_48;
 }
 QToolButton[role="viewMode"] {
     background-color: transparent;
     border: 2px solid transparent;
-    border-radius: 20px;
+    border-radius: $round_40;
 }
 QToolButton[role="viewMode"]:hover {
     background-color: $accent_soft;
@@ -2227,7 +2233,7 @@ QToolButton[role="viewMode"]:checked {
 }
 QSplitter#readerSplit::handle {
     background-color: transparent;
-    border-radius: 3px;
+    border-radius: $round_6;
     margin: 40px 5px; /* DIVIDER_SIDE_MARGIN in reader_screen.py */
 }
 QSplitter#readerSplit::handle:hover, QSplitter#readerSplit::handle:pressed {
@@ -2235,7 +2241,7 @@ QSplitter#readerSplit::handle:hover, QSplitter#readerSplit::handle:pressed {
 }
 QFrame#pdfPane QScrollArea#pdfPageArea, QWidget#pdfViewport {
     background-color: $surface_sunken;
-    border-radius: 12px;
+    border-radius: $corner_medium;
 }
 QScrollArea#pdfPageArea:focus {
     border: 2px solid $accent;
@@ -2257,9 +2263,9 @@ QLabel#pdfCropNote {
     background-color: $surface;
     color: $text;
     border: 1px solid $border;
-    border-radius: 10px;
+    border-radius: $corner_medium;
     padding: 8px 14px;
-    font-size: 13px;
+    font-size: $size_hint;
 }
 QWidget#pdfCropOverlay {
     background-color: transparent;
@@ -2269,12 +2275,12 @@ QWidget#pdfToolbar, QWidget#pdfToolGroup {
     background-color: transparent;
 }
 QLineEdit#pdfPageBox {
-    border-radius: 12px;
+    border-radius: $corner_medium;
     padding: 3px 6px;
 }
 QLabel#pdfZoom, QLabel#pdfMessage {
     color: $text_muted;
-    font-size: 13px;
+    font-size: $size_hint;
 }
 QToolButton[role="iconSmall"]:checked {
     background-color: $accent_soft;
@@ -2302,19 +2308,19 @@ QFrame#popover, QFrame#dayPicker, QFrame[role="popup"] {
 }
 QLabel[role="screenTitle"] {
     background-color: $glass_surface;
-    border-radius: 20px;
+    border-radius: $round_40;
     padding: 4px 16px;
 }
 QLabel#libraryNoMatch, QPushButton#chipsClearFilters, QLabel#noteResultsHeading,
 QLabel#noteResultsEnd {
     background-color: $glass_surface;
-    border-radius: 15px;
+    border-radius: $round_30;
     padding: 5px 14px;
 }
 QLineEdit#titleEdit {
     background-color: $glass_surface;
-    border-top-left-radius: 16px;
-    border-top-right-radius: 16px;
+    border-top-left-radius: $corner_large;
+    border-top-right-radius: $corner_large;
     padding: 2px 14px 2px 14px;
 }
 """
@@ -2346,6 +2352,18 @@ def _panel_rules(tokens: ThemeTokens, glass: bool) -> str:
     return "".join(rules)
 
 
+def _sizes(template: str) -> dict[str, str]:
+    """The corners and text sizes ``template`` names (task 9.16)."""
+    sizes = {f"corner_{name}": f"{px}px" for name, px in design_scale.CORNERS.items()}
+    sizes |= {f"size_{name}": f"{px}px" for name, px in design_scale.TEXT_SIZES.items()}
+    for height in set(re.findall(r"\$round_(\d+)", template)):
+        sizes[f"round_{height}"] = f"{design_scale.pill(int(height)):g}px"
+    return sizes
+
+
+_SIZES: Final = _sizes(_QSS_TEMPLATE.template + _GLASS_SOLID.template)
+
+
 def build_qss(tokens: ThemeTokens, *, glass: bool = False) -> str:
     """Return the full QSS for ``tokens``. Raises KeyError on an unknown placeholder.
 
@@ -2354,7 +2372,7 @@ def build_qss(tokens: ThemeTokens, *, glass: bool = False) -> str:
     reading column, fields) let only a little of the picture through (``GLASS_ALPHA``),
     so no text sits on the bare picture. Screen headers get a surface of their own."""
     colours = tokens.colours()
-    values = {**colours, "base_bg": colours["window_bg"]}
+    values = {**colours, **_SIZES, "base_bg": colours["window_bg"]}
     if not glass:
         return _QSS_TEMPLATE.substitute(values) + _panel_rules(tokens, glass)
     for name in _GLASS_TOKENS:

@@ -25,13 +25,14 @@ from PySide6.QtGui import (
 )
 from PySide6.QtWidgets import QLabel, QToolButton, QWidget
 
+from notes_helper.core import design_scale
 from notes_helper.core.graph import Graph, GraphRead, View, read_graph
 from notes_helper.core.graph_shade import description
 from notes_helper.ui.graph.painter import PLANE_LINE, GraphLook, paint_graph
 from notes_helper.ui.theme import ThemeTokens, current_tokens
 from notes_helper.ui.themed import set_icon, theme_signal
 
-RADIUS: Final = 24.0
+RADIUS: Final = float(design_scale.PANEL)
 MOVE: Final = 0.1  # an arrow moves by this share of the plane
 FINE_MOVE: Final = 0.02  # with Shift
 ZOOM: Final = 1.25  # a key or a button zooms by this

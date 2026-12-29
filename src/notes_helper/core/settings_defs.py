@@ -303,7 +303,9 @@ NOTE_FONT: Final = Setting("reader/font_family", "", _text)
 # Task 9.7: the fonts of other languages, as JSON (``core.languages.read_fonts``); "" for none.
 LANGUAGE_FONTS: Final = Setting("reader/language_fonts", "", _text)
 SIDEBAR_START: Final = Setting("reader/sidebar_start", SidebarStart.EXPANDED, EnumOf(SidebarStart))
-READER_WIDTH: Final = Setting("reader/width", ReaderWidth.WIDE, EnumOf(ReaderWidth))
+# Narrow since task 9.16, about 90 characters a line; an older install keeps its width
+# (``AppSettings.keep_old_width``).
+READER_WIDTH: Final = Setting("reader/width", ReaderWidth.NARROW, EnumOf(ReaderWidth))
 LINE_SPACING: Final = Setting("reader/line_spacing", LineSpacing.COMFORTABLE, EnumOf(LineSpacing))
 PAGE_TAGS: Final = Setting("reader/page_tags", PageTags.HOVER, EnumOf(PageTags))
 OPEN_AT: Final = Setting("reader/open_at", OpenAt.LAST_PLACE, EnumOf(OpenAt))
@@ -566,4 +568,5 @@ ALL_SETTINGS: Final[tuple[Setting[Any], ...]] = (
 )
 
 SHORTCUT_PREFIX: Final = "shortcuts/"
+WIDTH_SETTLED: Final = "reader/width_settled"  # True once an old install kept its width
 TIP_PREFIX: Final = "tips/"  # one key per one-time tip already shown (task 5.3)

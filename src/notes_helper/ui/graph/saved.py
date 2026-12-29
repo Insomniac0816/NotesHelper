@@ -38,6 +38,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from notes_helper.core import design_scale
 from notes_helper.core.dates import day_text
 from notes_helper.core.graph import Graph
 from notes_helper.core.graph_shade import description
@@ -144,13 +145,14 @@ class GraphCard(QAbstractButton):
         hovered = self.underMouse() and not chosen
         fill = tokens.accent_soft if chosen or hovered else tokens.surface_raised
         painter.setBrush(QColor(fill))
-        painter.drawRoundedRect(QRectF(self.rect()).adjusted(1, 1, -1, -1), 17, 17)
+        corner = design_scale.LARGE
+        painter.drawRoundedRect(QRectF(self.rect()).adjusted(1, 1, -1, -1), corner, corner)
         painter.drawPixmap(PREVIEW.topLeft(), self._preview())
         name = QFont(self.font())
-        name.setPixelSize(16)
+        name.setPixelSize(design_scale.HEADING)
         name.setWeight(QFont.Weight.DemiBold)
         when = QFont(self.font())
-        when.setPixelSize(13)
+        when.setPixelSize(design_scale.HINT)
         width = self.width() - 32
         for font, text, top, colour in (
             (name, self.saved.name, 162, tokens.text),

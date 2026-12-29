@@ -53,6 +53,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from notes_helper.core import design_scale
 from notes_helper.ui import motion
 from notes_helper.ui.icons import icon
 from notes_helper.ui.shortcuts import event_keys, is_mac, key_caps
@@ -61,7 +62,7 @@ from notes_helper.ui.themed import set_icon
 
 SWITCH_SIZE: Final = QSize(52, 30)
 ROW_ICON_SIZE: Final = 22
-SEGMENT_RADIUS: Final = 14.0  # the chosen option's pill, as ``QPushButton#segment``
+SEGMENT_RADIUS: Final = design_scale.pill(28)  # the chosen option's, as ``QPushButton#segment``
 
 
 class ToggleSwitch(QAbstractButton):

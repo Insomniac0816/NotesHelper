@@ -36,6 +36,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from notes_helper.core import design_scale
 from notes_helper.core.notemate import CORNER_NAMES, Corner
 from notes_helper.ui.animation import PlaybackGate
 from notes_helper.ui.notemate.player import FramePlayer
@@ -123,14 +124,15 @@ class NotematePreview(QWidget):
         painter.setRenderHint(QPainter.RenderHint.Antialiasing)
         painter.setPen(QColor(tokens.border))
         painter.setBrush(QColor(tokens.surface_sunken))
-        painter.drawRoundedRect(QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5), 10, 10)
+        corner = design_scale.MEDIUM
+        painter.drawRoundedRect(QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5), corner, corner)
         if self._selected:
             width = 2.5 if self._focused else 1.5
             painter.setPen(QPen(QColor(tokens.accent), width))
             painter.setBrush(Qt.BrushStyle.NoBrush)
             inset = width / 2
             painter.drawRoundedRect(
-                QRectF(self.rect()).adjusted(inset, inset, -inset, -inset), 10, 10
+                QRectF(self.rect()).adjusted(inset, inset, -inset, -inset), corner, corner
             )
         if self._player is not None:
             frame = self._player.pixmap()

@@ -28,6 +28,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from notes_helper.core import design_scale
 from notes_helper.core import geometry as geo
 from notes_helper.core.geometry import Diagram, Ref, Tool
 from notes_helper.core.geometry_edit import DiagramSession
@@ -140,7 +141,7 @@ class DiagramPopup(Popup):
         switch.addWidget(self.drawing_button)
         switch.addWidget(self.latex_button)
         self._pill = motion.SlidingPill(
-            self.mode_switch, [self.drawing_button, self.latex_button], 17
+            self.mode_switch, [self.drawing_button, self.latex_button], design_scale.pill(34)
         )
         undo_keys, redo_keys = (
             QKeySequence(key).toString(QKeySequence.SequenceFormat.NativeText)

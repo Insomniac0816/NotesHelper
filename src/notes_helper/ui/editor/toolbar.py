@@ -41,6 +41,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from notes_helper.core import design_scale
 from notes_helper.core import toolbar as choices
 from notes_helper.core.marks import Format
 from notes_helper.core.model import NodeType, Style
@@ -102,7 +103,7 @@ class NoColourSwatch(QToolButton):
         box = self.rect().adjusted(5, 5, -5, -5)
         painter.setBrush(Qt.BrushStyle.NoBrush)
         painter.setPen(QPen(QColor(tokens.text if hovered else tokens.text_muted), 1.6))
-        painter.drawRoundedRect(box, 4, 4)
+        painter.drawRoundedRect(box, design_scale.TINY, design_scale.TINY)
         painter.setPen(QPen(QColor(tokens.danger), 1.8))
         painter.drawLine(box.bottomLeft() + QPoint(2, -2), box.topRight() + QPoint(-2, 2))
         painter.end()

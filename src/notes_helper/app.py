@@ -161,6 +161,7 @@ def run(argv: Sequence[str] | None = None) -> int:
         load_maths_fonts()  # the formula fonts (task 7.23)
         restored = restore_at_start(folder)  # a backup chosen before the last restart
         db_path = folder / DATABASE_NAME
+        used_before = db_path.exists()
         conn = connect(db_path)
         cleanup: StartCleanup | None = None
         try:
@@ -169,6 +170,7 @@ def run(argv: Sequence[str] | None = None) -> int:
             # Settings live in the data folder with the library, so a backup holds both.
             settings = QSettings(str(folder / SETTINGS_NAME), QSettings.Format.IniFormat)
             prefs = AppSettings(settings)
+            prefs.keep_old_width(used_before=used_before)
             load_styles(folder, prefs)  # before the theme is applied (task 7.19)
             shortcuts.set_custom(prefs.custom_shortcuts())  # the guide is written with them
             reset_guide(repo, prefs, folder)  # the Getting started sandbox, clean and current

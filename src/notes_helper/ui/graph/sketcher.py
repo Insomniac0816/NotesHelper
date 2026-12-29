@@ -28,6 +28,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from notes_helper.core import design_scale
 from notes_helper.core.graph import (
     MAX_LINES,
     SLIDER_HIGH,
@@ -145,7 +146,7 @@ class GraphSketcher(QWidget):
         switch.addWidget(self.lines_button)
         switch.addWidget(self.latex_button)
         self._pill = motion.SlidingPill(
-            self.mode_switch, [self.lines_button, self.latex_button], 17
+            self.mode_switch, [self.lines_button, self.latex_button], design_scale.pill(34)
         )
         self.undo_button = self._round_button("undo", "Undo", QKeySequence.StandardKey.Undo)
         self.redo_button = self._round_button("redo", "Redo", QKeySequence.StandardKey.Redo)

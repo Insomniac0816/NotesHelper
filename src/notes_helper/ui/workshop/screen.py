@@ -60,6 +60,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from notes_helper.core import design_scale
 from notes_helper.core.board import DEFAULT_TITLE, BoardInfo
 from notes_helper.core.card_box import (
     box_cards,
@@ -153,7 +154,7 @@ NAME_SHARE: Final = 0.26  # of a row's width, so the boards of every row start i
 NARROW: Final = 1000  # px: "Back to notes" is only its arrow below this, beside other buttons
 ROW_HEIGHT: Final = 78
 HEADER_HEIGHT: Final = 52  # its tallest button
-PILL_RADIUS: Final = 20
+PILL_RADIUS: Final = design_scale.pill(40)
 MARGINS: Final = (36, 28, 40, 0)  # the graph sketcher keeps 24 px under itself
 FULL_MARGINS: Final = (24, 24, 24, 0)  # in full screen (task 9.26)
 

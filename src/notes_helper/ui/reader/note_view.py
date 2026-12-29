@@ -152,7 +152,7 @@ from PySide6.QtWidgets import (
 )
 from shiboken6 import delete, isValid
 
-from notes_helper.core import marks
+from notes_helper.core import design_scale, marks
 from notes_helper.core.callout import CALLOUT_TYPES, Callout, callout_of
 from notes_helper.core.drawing import DrawingKind
 from notes_helper.core.hoist import branch_forest, fallback, find, path_to
@@ -243,7 +243,7 @@ DRILL_BRANCH_TEXT: Final = "Drill this branch"  # task 8.8
 PAGE_MARGIN_X: Final = 18  # plus the row gutter: text starts 36 px in, as in the mockup
 PAGE_MARGIN_Y: Final = 28
 CARD_GAP: Final = 12
-CARD_RADIUS: Final = 16
+CARD_RADIUS: Final = design_scale.LARGE
 CARD_PAD_Y: Final = 12
 CARD_PAD_RIGHT: Final = 14
 SAVE_SCROLL_MS: Final = 400
@@ -450,7 +450,7 @@ class DragGhost(QWidget):
                 badge = QRectF(self.width() - width - 6, 4, width, 20)
                 painter.setPen(Qt.PenStyle.NoPen)
                 painter.setBrush(QColor(tokens.accent))
-                painter.drawRoundedRect(badge, 10, 10)
+                painter.drawRoundedRect(badge, design_scale.pill(20), design_scale.pill(20))
                 painter.setPen(QColor(tokens.on_accent))
                 painter.drawText(badge, Qt.AlignmentFlag.AlignCenter, text)
         finally:
@@ -487,7 +487,10 @@ class ParentMark(QWidget):
             painter.setRenderHint(QPainter.RenderHint.Antialiasing)
             painter.setPen(QPen(accent, 1.0))
             painter.setBrush(fill)
-            painter.drawRoundedRect(QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5), 9, 9)
+            corner = design_scale.SMALL
+            painter.drawRoundedRect(
+                QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5), corner, corner
+            )
         finally:
             painter.end()
 

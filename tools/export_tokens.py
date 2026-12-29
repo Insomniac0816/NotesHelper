@@ -1,7 +1,8 @@
 """Write ``docs/design/tokens.json``: the app's design data as plain JSON (task 7.4).
 
 It holds the theme tokens per theme (Default's light and dark), every style's tokens with
-its True black surfaces and every accent (task 7.6), the chart colours (task 9.12), the text
+its True black surfaces and every accent (task 7.6), the app's corners and text sizes
+(task 9.16), the chart colours (task 9.12), the note text
 size, text colour and highlight names, the notebook tag colours (task 8.15), the default
 shortcuts, the icon names, every setting's key, default and valid values, and Customise's
 panels, swatches and limits (task 7.9), for mockups and a later port that cannot read the
@@ -26,7 +27,7 @@ from enum import StrEnum
 from pathlib import Path
 from typing import Any
 
-from notes_helper.core import customise, settings_defs
+from notes_helper.core import customise, design_scale, settings_defs
 from notes_helper.core.settings_defs import (
     ALL_SETTINGS,
     PANELS,
@@ -172,6 +173,8 @@ def build() -> dict[str, object]:
         "themes": _themes(),
         "styles": _styles(),
         "accents": _accents(),
+        "corners": design_scale.CORNERS,
+        "app_text_sizes": design_scale.TEXT_SIZES,
         "chart_colours": {"light": list(CHART_LIGHT), "dark": list(CHART_DARK)},
         "text_sizes": [
             {"name": name, "label": label, "scale": SIZE_SCALE.get(name or "", 1.0)}

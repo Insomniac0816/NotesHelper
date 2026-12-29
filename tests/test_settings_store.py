@@ -79,6 +79,29 @@ def test_unreadable_or_out_of_range_values_fall_back(tmp_path: Path) -> None:
     assert prefs.get(store.DRAG_HANDLES) is True
 
 
+def test_a_new_install_reads_narrow(tmp_path: Path) -> None:
+    prefs = AppSettings(_ini(tmp_path))
+    prefs.keep_old_width(used_before=False)
+    assert prefs.get(store.READER_WIDTH) is store.ReaderWidth.NARROW
+    prefs.keep_old_width(used_before=True)  # its second start: the library is there now
+    assert prefs.get(store.READER_WIDTH) is store.ReaderWidth.NARROW
+
+
+@pytest.mark.parametrize("chosen", [None, *store.ReaderWidth])
+def test_an_install_in_use_keeps_its_width(
+    tmp_path: Path, chosen: store.ReaderWidth | None
+) -> None:
+    """Wide, unless the student chose one; Reset to defaults then gives Narrow, for good."""
+    prefs = AppSettings(_ini(tmp_path))
+    if chosen is not None:
+        prefs.set(store.READER_WIDTH, chosen)
+    prefs.keep_old_width(used_before=True)
+    assert prefs.get(store.READER_WIDTH) is (chosen or store.ReaderWidth.WIDE)
+    prefs.reset()
+    prefs.keep_old_width(used_before=True)
+    assert prefs.get(store.READER_WIDTH) is store.ReaderWidth.NARROW
+
+
 def test_changed_fires_once_per_real_change() -> None:
     prefs = AppSettings()
     seen: list[str] = []
@@ -101,7 +124,7 @@ def test_reset_restores_every_setting(tmp_path: Path) -> None:
         store.NOTE_FONT: "Arial",
         store.LANGUAGE_FONTS: '{"greek": "Arial"}',  # task 9.7
         store.SIDEBAR_START: store.SidebarStart.COLLAPSED,
-        store.READER_WIDTH: store.ReaderWidth.NARROW,
+        store.READER_WIDTH: store.ReaderWidth.WIDE,
         store.LINE_SPACING: store.LineSpacing.COMPACT,
         store.PAGE_TAGS: store.PageTags.NEVER,
         store.OPEN_AT: store.OpenAt.FIRST_CHAPTER,

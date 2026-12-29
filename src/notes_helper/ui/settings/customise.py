@@ -35,6 +35,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from notes_helper.core import design_scale
 from notes_helper.core.customise import (
     MAX_OPACITY,
     MIN_OPACITY,
@@ -124,10 +125,11 @@ class ColourChip(QAbstractButton):
         if self.hasFocus():
             painter.setPen(QPen(QColor(tokens.accent), 2))
             painter.setBrush(Qt.BrushStyle.NoBrush)
-            painter.drawRoundedRect(box.adjusted(-3, -3, 3, 3), 10, 10)
+            corner = design_scale.SMALL + 3
+            painter.drawRoundedRect(box.adjusted(-3, -3, 3, 3), corner, corner)
         painter.setPen(QPen(QColor(tokens.border), 1))
         painter.setBrush(QColor(self.colour))
-        painter.drawRoundedRect(box, 8, 8)
+        painter.drawRoundedRect(box, design_scale.SMALL, design_scale.SMALL)
         painter.end()
 
 
@@ -199,7 +201,8 @@ class PreviewCard(QWidget):
         w, h = self.width(), self.height()
         painter.setPen(QPen(QColor(t.border), 1))
         painter.setBrush(QColor(t.window_bg))
-        painter.drawRoundedRect(QRectF(0.5, 0.5, w - 1, h - 1), 14, 14)
+        corner = design_scale.MEDIUM
+        painter.drawRoundedRect(QRectF(0.5, 0.5, w - 1, h - 1), corner, corner)
         painter.setPen(Qt.PenStyle.NoPen)
 
         def box(x: float, y: float, bw: float, bh: float, colour: str, r: float = 8) -> None:

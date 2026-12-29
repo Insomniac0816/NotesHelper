@@ -32,13 +32,14 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from notes_helper.core import design_scale
 from notes_helper.core.graph_tikz import MAX_LENGTH, Code, Problem
 from notes_helper.ui.graph.painter import code_families
 from notes_helper.ui.icons import icon
 from notes_helper.ui.theme import current_tokens
 from notes_helper.ui.themed import theme_signal
 
-CODE_SIZE: Final = 13
+CODE_SIZE: Final = design_scale.HINT
 STILL_DRAWN: Final = "The rest is still drawn. Change or remove this line to go back to {0}."
 KEPT_ONE: Final = "Line {0} is kept as a comment. pgfplots cannot draw it, but the app still does."
 KEPT_MANY: Final = (

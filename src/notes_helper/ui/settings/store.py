@@ -122,6 +122,7 @@ from notes_helper.core.settings_defs import (
     TRUE_BLACK,
     WAIT_CHOICES,
     WALLPAPER,
+    WIDTH_SETTLED,
     WORKSHOP_TOOL,
     BlankLength,
     CardOrder,
@@ -243,6 +244,19 @@ class AppSettings(QObject):
 
     def is_default[T](self, setting: Setting[T]) -> bool:
         return self.get(setting) == setting.default
+
+    def keep_old_width(self, *, used_before: bool) -> None:
+        """Reader width was Wide until task 9.16. An install in use since before then
+        (``used_before``) that never chose one keeps Wide; looked at once, so Reset to
+        defaults still gives the default of now. Call it before anything reads the width."""
+        if self._raw(WIDTH_SETTLED) is not None:
+            return
+        if used_before and self._raw(READER_WIDTH.key) is None:
+            self._store(READER_WIDTH, ReaderWidth.WIDE)
+        if self._settings is None:
+            self._memory[WIDTH_SETTLED] = True
+        else:
+            self._settings.setValue(WIDTH_SETTLED, True)
 
     def reset(self) -> None:
         """Every setting back to its default, recorded shortcuts included. Wallpapers go

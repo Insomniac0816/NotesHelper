@@ -31,6 +31,7 @@ from PySide6.QtGui import (
 )
 from PySide6.QtWidgets import QSizePolicy, QWidget
 
+from notes_helper.core import design_scale
 from notes_helper.core.card_box import Bar, bar_name
 from notes_helper.ui.theme import current_tokens
 from notes_helper.ui.themed import theme_signal
@@ -72,7 +73,8 @@ def swatch(painter: QPainter, x: float, middle: float, colour: QColor) -> None:
     """The square that stands for a notebook."""
     painter.setPen(Qt.PenStyle.NoPen)
     painter.setBrush(colour)
-    painter.drawRoundedRect(QRectF(x, middle - 5.5, 11, 11), 3, 3)
+    corner = design_scale.TINY
+    painter.drawRoundedRect(QRectF(x, middle - 5.5, 11, 11), corner, corner)
 
 
 class Readout(QWidget):
@@ -99,20 +101,21 @@ class Readout(QWidget):
         painter.setRenderHint(QPainter.RenderHint.Antialiasing)
         painter.setPen(QPen(QColor(tokens.border), 1))
         painter.setBrush(QColor(tokens.surface_raised))
-        painter.drawRoundedRect(QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5), 12, 12)
+        corner = design_scale.MEDIUM
+        painter.drawRoundedRect(QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5), corner, corner)
         middle = Qt.AlignmentFlag.AlignVCenter
         painter.setPen(QColor(tokens.text))
-        painter.setFont(_font(self, 14, bold=True))
+        painter.setFont(_font(self, design_scale.BODY, bold=True))
         painter.drawText(QRectF(14, 8, self.width() - 28, 24), middle, self.title)
         for n, (name, number, colour) in enumerate(self.lines):
             top = 33 + 22 * n
             swatch(painter, 14, top + 11, colour)
             painter.setPen(QColor(tokens.text))
-            painter.setFont(_font(self, 13))
+            painter.setFont(_font(self, design_scale.HINT))
             room = self.width() - 88
             short = painter.fontMetrics().elidedText(name, Qt.TextElideMode.ElideRight, room)
             painter.drawText(QRectF(32, top, room, 22), middle, short)
-            painter.setFont(_font(self, 13, bold=True))
+            painter.setFont(_font(self, design_scale.HINT, bold=True))
             right = Qt.AlignmentFlag.AlignRight | middle
             painter.drawText(QRectF(self.width() - 64, top, 50, 22), right, f"{number:,}")
         painter.end()
@@ -294,7 +297,7 @@ class DaysGraph(QWidget):
         if not self._any():
             weeks = bool(self.bars) and self.bars[0].days > 1
             painter.setPen(QColor(tokens.text_muted))
-            painter.setFont(_font(self, 15))
+            painter.setFont(_font(self, design_scale.BODY))
             time = f"{len(self.bars)} {'weeks' if weeks else 'days'}"
             painter.drawText(
                 self.rect(), Qt.AlignmentFlag.AlignCenter, NOTHING_COMES.format(time=time)
@@ -314,13 +317,14 @@ class DaysGraph(QWidget):
                 painter.setPen(QPen(QColor(tokens.accent), 2) if n == shown else Qt.PenStyle.NoPen)
                 lit = n == self.chosen
                 painter.setBrush(QColor(tokens.accent_soft) if lit else Qt.BrushStyle.NoBrush)
-                painter.drawRoundedRect(slot.adjusted(1.5, 1, -1.5, -1), 8, 8)
+                corner = design_scale.SMALL
+                painter.drawRoundedRect(slot.adjusted(1.5, 1, -1.5, -1), corner, corner)
             painter.setOpacity(1.0 if self.chosen in (None, n) else FADED)
             top = self._paint_bar(painter, slot, plot, bar, highest)
             painter.setOpacity(1.0)
             if bar.total and n in (0, first_most, self.chosen):
                 painter.setPen(QColor(tokens.text))
-                painter.setFont(_font(self, 13, bold=True))
+                painter.setFont(_font(self, design_scale.HINT, bold=True))
                 over = QRectF(slot.center().x() - 40, top - 19, 80, 17)
                 painter.drawText(over, Qt.AlignmentFlag.AlignCenter, f"{bar.total:,}")
             text = self._date(n, dates_every)
@@ -328,13 +332,13 @@ class DaysGraph(QWidget):
                 strong = n in (0, self.chosen)
                 colour = tokens.accent if n == self.chosen else tokens.text_muted
                 painter.setPen(QColor(tokens.text if n == 0 and n != self.chosen else colour))
-                painter.setFont(_font(self, 12, bold=strong))
+                painter.setFont(_font(self, design_scale.HINT, bold=strong))
                 under = QRectF(slot.center().x() - 50, plot.bottom() + 5, 100, 17)
                 painter.drawText(under, Qt.AlignmentFlag.AlignCenter, text)
         painter.end()
 
     def _paint_legend(self, painter: QPainter) -> None:
-        painter.setFont(_font(self, 13))
+        painter.setFont(_font(self, design_scale.HINT))
         metrics = painter.fontMetrics()
         spare = 35  # the square, and the room after a name
         wide = [metrics.horizontalAdvance(s.name) + 2 for s in self.series]
@@ -356,7 +360,7 @@ class DaysGraph(QWidget):
         tokens = current_tokens()
         lines = 3 if plot.height() >= 60 else 2
         step = next((s for s in STEPS if s * (lines + 1) > highest), STEPS[-1])
-        painter.setFont(_font(self, 12))
+        painter.setFont(_font(self, design_scale.HINT))
         for value in range(0, highest + 1, step):
             y = round(plot.bottom() - plot.height() * value / highest) + 0.5
             painter.setOpacity(1.0 if value == 0 else 0.55)
@@ -394,7 +398,11 @@ class DaysGraph(QWidget):
     def _dates_every(self, wide: float) -> int:
         """Every how many bars a date fits."""
         weeks = self.bars[0].days > 1
-        room = QFontMetrics(_font(self, 12)).horizontalAdvance("28 Mar") + 6 if weeks else 26
+        room = (
+            QFontMetrics(_font(self, design_scale.HINT)).horizontalAdvance("28 Mar") + 6
+            if weeks
+            else 26
+        )
         return max(1, -(-room // max(int(wide), 1)))
 
     def _date(self, n: int, every: int) -> str:

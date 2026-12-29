@@ -17,6 +17,7 @@ from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QApplication, QMenu, QWidget
 
 from notes_helper.core.model import NodeType
+from notes_helper.core.settings_defs import READER_WIDTH, ReaderWidth
 from notes_helper.core.table import MIN_WIDTH, SHARED_MIN_WIDTH, Table
 from notes_helper.ui.editor.cell_editor import CellEditor
 from notes_helper.ui.editor.note_editor import NoteEditor
@@ -171,6 +172,7 @@ def test_a_large_table_lays_out_only_the_cell_that_changed(
 
 
 def test_a_table_that_fits_does_not_scroll(setup: Setup) -> None:
+    setup.reader.prefs.set(READER_WIDTH, ReaderWidth.WIDE)
     row = _table_row(setup, _show(setup, _big(4, 8)))
     assert row.bar_rect().isNull()
     assert not row.scroll_to_x(100) and row.scroll_x == 0

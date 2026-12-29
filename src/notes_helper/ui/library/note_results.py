@@ -35,6 +35,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from notes_helper.core import design_scale
 from notes_helper.core.model import NodeType
 from notes_helper.core.note_search import FoundNote, FoundNotes, FoundRow, found_label, mark
 from notes_helper.ui.icons import icon
@@ -174,11 +175,11 @@ class ResultRow(QWidget):
         if self.hasFocus():
             painter.setPen(QPen(QColor(tokens.accent), 2))
             painter.setBrush(QColor(tokens.accent_soft))
-            painter.drawRoundedRect(box, 10, 10)
+            painter.drawRoundedRect(box, design_scale.MEDIUM, design_scale.MEDIUM)
         elif self.underMouse():
             painter.setPen(Qt.PenStyle.NoPen)
             painter.setBrush(QColor(tokens.surface_raised))
-            painter.drawRoundedRect(box, 10, 10)
+            painter.drawRoundedRect(box, design_scale.MEDIUM, design_scale.MEDIUM)
         metrics = self.fontMetrics()
         left, _ = self._sides()
         name = None if self.more else TYPE_ICONS.get(self.row.type)
@@ -192,7 +193,8 @@ class ResultRow(QWidget):
             x = left + metrics.horizontalAdvance(shown[:start])
             wide = metrics.horizontalAdvance(shown[: start + length]) + left - x
             high = metrics.height() + 2
-            painter.drawRoundedRect(QRectF(x - 1, (ROW_HEIGHT - high) / 2, wide + 2, high), 4, 4)
+            mark = QRectF(x - 1, (ROW_HEIGHT - high) / 2, wide + 2, high)
+            painter.drawRoundedRect(mark, design_scale.TINY, design_scale.TINY)
         baseline = (ROW_HEIGHT + metrics.ascent() - metrics.descent()) // 2
         painter.setPen(QColor(tokens.accent if self.more else tokens.text))
         painter.drawText(left, baseline, shown)

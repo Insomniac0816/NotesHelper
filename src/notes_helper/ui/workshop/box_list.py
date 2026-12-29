@@ -48,6 +48,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from notes_helper.core import design_scale
 from notes_helper.core.card_box import BoxCard, Sort, due_text, stability_text
 from notes_helper.core.flashcards import local_day
 from notes_helper.ui import shortcuts
@@ -139,7 +140,8 @@ class _Line(QStyledItemDelegate):
             painter.setPen(QPen(QColor(tokens.accent), 2) if here else Qt.PenStyle.NoPen)
             fill = tokens.accent_soft if chosen else tokens.surface_raised if hovered else None
             painter.setBrush(QColor(fill) if fill else Qt.BrushStyle.NoBrush)
-            painter.drawRoundedRect(QRectF(area).adjusted(7, 2, -7, -2), 10, 10)
+            corner = design_scale.MEDIUM
+            painter.drawRoundedRect(QRectF(area).adjusted(7, 2, -7, -2), corner, corner)
         faded = 0.5 if card.card.paused else 1.0
         painter.setOpacity(faded)
         middle = area.center().y() + 0.5
@@ -158,19 +160,20 @@ class _Line(QStyledItemDelegate):
             box = QRect(area.left() + left, area.top(), wide, area.height())
             painter.drawText(box, Qt.AlignmentFlag.AlignVCenter, short)
 
-        write("card", card.text, tokens.text, 15)
-        write("note", card.note, tokens.text_muted, 14)
+        write("card", card.text, tokens.text, design_scale.BODY)
+        write("note", card.note, tokens.text_muted, design_scale.BODY)
         memory = card.memory
-        write("stability", stability_text(memory), tokens.text, 14)
+        write("stability", stability_text(memory), tokens.text, design_scale.BODY)
         missed = memory.lapses if memory is not None else 0
-        write("missed", f"{missed}×" if missed else "-", tokens.text, 14)  # noqa: RUF001
+        write("missed", f"{missed}×" if missed else "-", tokens.text, design_scale.BODY)  # noqa: RUF001
         painter.setOpacity(1.0)
         due = due_text(card.card, self._view.model_.today)
         if card.card.paused:
-            write("due", due, tokens.text_muted, 14, bold=True)
+            write("due", due, tokens.text_muted, design_scale.BODY, bold=True)
         else:
             come = memory is not None and local_day(memory.due) <= self._view.model_.today
-            write("due", due, tokens.accent if come else tokens.text, 14, bold=come)
+            token = tokens.accent if come else tokens.text
+            write("due", due, token, design_scale.BODY, bold=come)
         painter.restore()
 
 

@@ -47,6 +47,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from notes_helper.core import design_scale
 from notes_helper.core.theme_styles import (
     ACCENTS,
     STYLES,
@@ -104,7 +105,7 @@ def two_lines(text: str, metrics: QFontMetrics, width: int) -> list[str]:
 
 def _small(font: QFont) -> QFont:
     small = QFont(font)
-    small.setPixelSize(13)
+    small.setPixelSize(design_scale.HINT)
     return small
 
 
@@ -114,11 +115,11 @@ def paint_preview(painter: QPainter, rect: QRectF, tokens: ThemeTokens) -> None:
     x, y, w, h = rect.x(), rect.y(), rect.width(), rect.height()
     painter.setPen(QPen(QColor(tokens.border), 1))
     painter.setBrush(QColor(tokens.surface))
-    painter.drawRoundedRect(rect, 8, 8)
+    painter.drawRoundedRect(rect, design_scale.SMALL, design_scale.SMALL)
     painter.setPen(Qt.PenStyle.NoPen)
     painter.setBrush(QColor(tokens.window_bg))
     side = QRectF(x + 1, y + 1, 34, h - 2)
-    painter.drawRoundedRect(side, 7, 7)
+    painter.drawRoundedRect(side, design_scale.SMALL - 1, design_scale.SMALL - 1)
     painter.drawRect(QRectF(x + 28, y + 1, 7, h - 2))
 
     def bar(bx: float, by: float, bw: float, bh: float, colour: str) -> None:
@@ -133,7 +134,7 @@ def paint_preview(painter: QPainter, rect: QRectF, tokens: ThemeTokens) -> None:
     bar(44, 9, 46, 5, tokens.accent)
     bar(44, 21, w - 54, 3.5, tokens.text)
     painter.setBrush(QColor(tokens.highlight_yellow))
-    painter.drawRoundedRect(QRectF(x + 42, y + 29, w - 62, 9), 2, 2)
+    painter.drawRoundedRect(QRectF(x + 42, y + 29, w - 62, 9), design_scale.TINY, design_scale.TINY)
     bar(44, 32, w - 70, 3.5, tokens.text)
     bar(44, 43, w - 78, 3.5, tokens.text_muted)
 
@@ -226,17 +227,18 @@ class StyleTile(QAbstractButton):
             outline = tokens.text_muted if self.hasFocus() else tokens.border
             painter.setPen(QPen(QColor(outline), 2 if self.hasFocus() else 1))
             painter.setBrush(QColor(tokens.surface_sunken))
-        painter.drawRoundedRect(box, 14, 14)
+        painter.drawRoundedRect(box, design_scale.MEDIUM, design_scale.MEDIUM)
         if chosen and self.hasFocus():  # the focus also shows on the chosen tile
             painter.setPen(QPen(QColor(tokens.text), 1, Qt.PenStyle.DashLine))
             painter.setBrush(Qt.BrushStyle.NoBrush)
-            painter.drawRoundedRect(box.adjusted(3, 3, -3, -3), 11, 11)
+            corner = design_scale.MEDIUM - 3
+            painter.drawRoundedRect(box.adjusted(3, 3, -3, -3), corner, corner)
         preview = QRectF(QPointF(9, (self.height() - PREVIEW_SIZE.height()) / 2), PREVIEW_SIZE)
         paint_preview(painter, preview, self.style_.tokens(light=self.light))
         left = preview.right() + 16
         right = self.width() - 44  # room for the check and the ⋮ button
         name = QFont(self.font())
-        name.setPixelSize(15)
+        name.setPixelSize(design_scale.BODY)
         name.setWeight(QFont.Weight.DemiBold)
         painter.setFont(name)
         painter.setPen(QColor(tokens.accent if chosen else tokens.text))
@@ -256,12 +258,10 @@ class StyleTile(QAbstractButton):
                              Qt.AlignmentFlag.AlignVCenter, line)  # fmt: skip
         credit = self.credit_text()
         if credit:
-            small.setPixelSize(11)
-            painter.setFont(small)
             credit = painter.fontMetrics().elidedText(
                 credit, Qt.TextElideMode.ElideRight, int(right - left)
             )
-            painter.drawText(QRectF(left, top + 50 + extra, right - left, 14),
+            painter.drawText(QRectF(left, top + 50 + extra, right - left, 18),
                              Qt.AlignmentFlag.AlignVCenter, credit)  # fmt: skip
         if chosen:
             centre = QPointF(self.menu_button.geometry().center().x() + 0.5, 20)
@@ -331,7 +331,7 @@ class ImportTile(QAbstractButton):
         pen.setStyle(Qt.PenStyle.SolidLine if focus else Qt.PenStyle.DashLine)
         painter.setPen(pen)
         painter.setBrush(Qt.BrushStyle.NoBrush)
-        painter.drawRoundedRect(box, 14, 14)
+        painter.drawRoundedRect(box, design_scale.MEDIUM, design_scale.MEDIUM)
         centre = QPointF(9 + 20, self.height() / 2)
         painter.setPen(QPen(QColor(tokens.accent), 2))
         painter.drawEllipse(centre, 13, 13)
@@ -339,7 +339,7 @@ class ImportTile(QAbstractButton):
         painter.drawLine(QPointF(centre.x(), centre.y() - 6), QPointF(centre.x(), centre.y() + 6))
         left, right = 64.0, self.width() - 14.0
         name = QFont(self.font())
-        name.setPixelSize(15)
+        name.setPixelSize(design_scale.BODY)
         name.setWeight(QFont.Weight.DemiBold)
         painter.setFont(name)
         painter.setPen(QColor(tokens.accent))

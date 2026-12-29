@@ -46,6 +46,7 @@ from PySide6.QtWidgets import (
 )
 from shiboken6 import getCppPointer, isValid
 
+from notes_helper.core import design_scale
 from notes_helper.core.settings_defs import Motion
 from notes_helper.ui.theme import current_tokens
 
@@ -378,7 +379,7 @@ class _Glow(QWidget):
         painter.setRenderHint(QPainter.RenderHint.Antialiasing)
         painter.setPen(Qt.PenStyle.NoPen)
         painter.setBrush(colour)
-        painter.drawRoundedRect(QRectF(self.rect()), 8, 8)
+        painter.drawRoundedRect(QRectF(self.rect()), design_scale.SMALL, design_scale.SMALL)
         painter.end()
 
 

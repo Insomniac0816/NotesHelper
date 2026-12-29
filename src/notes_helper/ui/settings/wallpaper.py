@@ -32,6 +32,7 @@ from PySide6.QtCore import QEvent, QObject, QRectF, QSize, Qt, Slot
 from PySide6.QtGui import QColor, QPainter, QPaintEvent
 from PySide6.QtWidgets import QWidget
 
+from notes_helper.core import design_scale
 from notes_helper.core.model import CENTRE, CoverImage
 from notes_helper.db.files import WALLPAPERS_DIR
 from notes_helper.ui import motion
@@ -316,18 +317,19 @@ class WallpaperPreview(QWidget):
             painter.setRenderHint(QPainter.RenderHint.Antialiasing)
             painter.setPen(Qt.PenStyle.NoPen)
             painter.setBrush(colour)
-            painter.drawRoundedRect(card, 8, 8)
+            painter.drawRoundedRect(card, design_scale.SMALL, design_scale.SMALL)
             painter.setBrush(QColor(tokens.text_muted))
             for row, share in enumerate((0.6, 0.8, 0.45)):
                 line = QRectF(card.left() + 10, card.top() + 12 + row * 14, 0, 5)
                 line.setWidth((card.width() - 20) * share)
-                painter.drawRoundedRect(line, 2.5, 2.5)
+                painter.drawRoundedRect(line, design_scale.pill(5), design_scale.pill(5))
 
-        paint_rounded(painter, area, 12, draw)
+        corner = design_scale.MEDIUM
+        paint_rounded(painter, area, corner, draw)
         painter.setRenderHint(QPainter.RenderHint.Antialiasing)
         painter.setPen(QColor(tokens.border))
         painter.setBrush(Qt.BrushStyle.NoBrush)
-        painter.drawRoundedRect(QRectF(area).adjusted(0.5, 0.5, -0.5, -0.5), 12, 12)
+        painter.drawRoundedRect(QRectF(area).adjusted(0.5, 0.5, -0.5, -0.5), corner, corner)
 
 
 def window_shape(window: QSize, width: int = PREVIEW_WIDTH) -> QSize:

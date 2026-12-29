@@ -42,6 +42,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from notes_helper.core import design_scale
 from notes_helper.core.model import CENTRE, CoverImage, Notebook
 from notes_helper.ui.animation import CoverArt, Focus, PlaybackGate, fill_source, paint_rounded
 from notes_helper.ui.icons import icon
@@ -114,7 +115,7 @@ class CoverTile(QAbstractButton):
             painter.fillRect(inner, QColor(tokens.surface_sunken))
             self.art.paint(painter, QRectF(inner))
 
-        paint_rounded(painter, inner, 10, draw)
+        paint_rounded(painter, inner, design_scale.SMALL, draw)
         if self.art.animated and not self.isChecked():
             self._paint_badge(painter, inner)
         ring = None
@@ -125,7 +126,10 @@ class CoverTile(QAbstractButton):
         if ring is not None:
             painter.setPen(QPen(ring, 3))
             painter.setBrush(Qt.BrushStyle.NoBrush)
-            painter.drawRoundedRect(QRectF(self.rect()).adjusted(1.5, 1.5, -1.5, -1.5), 13, 13)
+            corner = design_scale.MEDIUM
+            painter.drawRoundedRect(
+                QRectF(self.rect()).adjusted(1.5, 1.5, -1.5, -1.5), corner, corner
+            )
         if self.ticks and self.isChecked():
             self._paint_tick(painter, inner)
 
@@ -142,13 +146,13 @@ class CoverTile(QAbstractButton):
     def _paint_badge(self, painter: QPainter, inner: QRect) -> None:
         tokens = current_tokens()
         font = QFont(self.font())
-        font.setPixelSize(11)
+        font.setPixelSize(design_scale.HINT)
         font.setWeight(QFont.Weight.Bold)
         painter.setFont(font)
         badge = QRect(inner.left() + 6, inner.bottom() - 24, 34, 18)
         painter.setPen(Qt.PenStyle.NoPen)
         painter.setBrush(QColor(tokens.surface))
-        painter.drawRoundedRect(badge, 6, 6)
+        painter.drawRoundedRect(badge, design_scale.TINY, design_scale.TINY)
         painter.setPen(QColor(tokens.text))
         painter.drawText(badge, Qt.AlignmentFlag.AlignCenter, "GIF")
 
@@ -307,12 +311,13 @@ class CoverPositionView(QWidget):
             if self._art is not None:
                 self._art.paint(painter, QRectF(area), self._focus)
 
-        paint_rounded(painter, area, 16, draw)
+        paint_rounded(painter, area, design_scale.LARGE, draw)
         if self.hasFocus():
             painter.setRenderHint(QPainter.RenderHint.Antialiasing)
             painter.setPen(QPen(QColor(tokens.accent), 3))
             painter.setBrush(Qt.BrushStyle.NoBrush)
-            painter.drawRoundedRect(QRectF(area).adjusted(1.5, 1.5, -1.5, -1.5), 15, 15)
+            corner = design_scale.LARGE - 1
+            painter.drawRoundedRect(QRectF(area).adjusted(1.5, 1.5, -1.5, -1.5), corner, corner)
 
 
 class Gallery(Protocol):

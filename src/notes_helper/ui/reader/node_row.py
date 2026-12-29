@@ -70,6 +70,7 @@ from PySide6.QtGui import (
 from PySide6.QtSvg import QSvgRenderer
 from PySide6.QtWidgets import QApplication, QSizePolicy, QToolTip, QWidget
 
+from notes_helper.core import design_scale
 from notes_helper.core.callout import Callout, callout_label, tone
 from notes_helper.core.equation import Drawn, render
 from notes_helper.core.marks import Format, Marks, highlight_of
@@ -94,7 +95,7 @@ from notes_helper.ui.theme import ThemeTokens, current_tokens
 GUTTER: Final = 18  # room left of the text for the chevron
 INDENT_STEP: Final = 22  # per level of nesting inside a card
 TAG_SPACE: Final = 56  # room kept right of the text for the page tag
-TAG_FONT_PX: Final = 12
+TAG_FONT_PX: Final = design_scale.HINT
 IMAGE_MAX_HEIGHT: Final = 360
 IMAGE_GAP: Final = 8  # between a picture and its caption
 LEADING: Final = 0.3  # extra space between lines of text, times the font size: Comfortable
@@ -113,7 +114,8 @@ CALLOUT_ICON_LEFT: Final = 10  # from the box's left edge to the icon
 CALLOUT_INSET: Final = 14  # inside a card: from the row's level to the box, near its text
 CALLOUT_GAP: Final = 4  # inside a card: above and below a callout's box
 CALLOUT_PAD: Final = 8  # inside a card: between the box's edge and its first and last rows
-CALLOUT_RADIUS: Final = 12.0
+ROW_RADIUS: Final = float(design_scale.SMALL)  # the ring, tint and marks of a row
+CALLOUT_RADIUS: Final = float(design_scale.MEDIUM)
 CODE_PAD: Final = 4.0  # around LaTeX the app cannot draw, shown as code
 CARD_MARK: Final = 18  # the mark after a flashcard's text (task 8.8)
 CARD_MARK_GAP: Final = 9  # between the text and the mark
@@ -1155,7 +1157,7 @@ class NodeRow(QWidget):
                 ring = QPen(QColor(tokens.accent), 1.5)
                 painter.setPen(ring)
                 painter.setBrush(Qt.BrushStyle.NoBrush)
-                painter.drawRoundedRect(self.band_rect(), 8, 8)
+                painter.drawRoundedRect(self.band_rect(), ROW_RADIUS, ROW_RADIUS)
             self._paint_content(painter)
             if self.is_card:
                 self._paint_card_mark(painter)
@@ -1216,12 +1218,14 @@ class NodeRow(QWidget):
             pen.setCosmetic(True)
         painter.setPen(pen)
         painter.setBrush(Qt.BrushStyle.NoBrush)
-        painter.drawRoundedRect(self.outline_rect().adjusted(0.5, 0.5, -0.5, -0.5), 8, 8)
+        painter.drawRoundedRect(
+            self.outline_rect().adjusted(0.5, 0.5, -0.5, -0.5), ROW_RADIUS, ROW_RADIUS
+        )
 
     def _paint_selected(self, painter: QPainter) -> None:
         painter.setPen(Qt.PenStyle.NoPen)
         painter.setBrush(QColor(current_tokens().accent_soft))
-        painter.drawRoundedRect(self.outline_rect(), 8, 8)
+        painter.drawRoundedRect(self.outline_rect(), ROW_RADIUS, ROW_RADIUS)
 
     def _band_base(self) -> QRectF:
         """The shape a band follows in this row: the edit outline, or the focus ring."""
@@ -1250,7 +1254,7 @@ class NodeRow(QWidget):
     def _paint_band(self, painter: QPainter) -> None:
         painter.setPen(Qt.PenStyle.NoPen)
         painter.setBrush(QColor(current_tokens().accent_soft))
-        painter.drawRoundedRect(self.band_rect(), 8, 8)
+        painter.drawRoundedRect(self.band_rect(), ROW_RADIUS, ROW_RADIUS)
 
     def _paint_changed(self, painter: QPainter) -> None:
         painter.setPen(Qt.PenStyle.NoPen)
@@ -1278,7 +1282,7 @@ class NodeRow(QWidget):
         area = self.match_tint_rect()
         painter.setPen(Qt.PenStyle.NoPen)
         painter.setBrush(QColor(tokens.accent_soft))
-        painter.drawRoundedRect(area, 8, 8)
+        painter.drawRoundedRect(area, ROW_RADIUS, ROW_RADIUS)
         bar = QRectF(area.left(), area.top() + 4, MATCH_BAR_WIDTH, max(area.height() - 8, 4))
         painter.setBrush(QColor(tokens.accent))
         painter.drawRoundedRect(bar, MATCH_BAR_WIDTH / 2, MATCH_BAR_WIDTH / 2)
@@ -1716,7 +1720,7 @@ class ImageRow(NodeRow):
         else:
             painter.setPen(QPen(QColor(tokens.border), 1, Qt.PenStyle.DashLine))
             painter.setBrush(Qt.BrushStyle.NoBrush)
-            painter.drawRoundedRect(target, 8, 8)
+            painter.drawRoundedRect(target, ROW_RADIUS, ROW_RADIUS)
             painter.setPen(QColor(tokens.text_muted))
             painter.drawText(target, Qt.AlignmentFlag.AlignCenter, PICTURE_MISSING_TEXT)
         if self._shows_caption():
@@ -1939,7 +1943,9 @@ class EquationRow(NodeRow):
             painter.setPen(Qt.PenStyle.NoPen)
             painter.setBrush(QColor(fill))
             cover = self._cover_rect()
-            painter.drawRoundedRect(cover.united(self._eye_rect()).adjusted(0, 0, 4, 0), 6, 6)
+            painter.drawRoundedRect(
+                cover.united(self._eye_rect()).adjusted(0, 0, 4, 0), ROW_RADIUS, ROW_RADIUS
+            )
             eye = self._eye_rect()
             size = round(eye.height())
             pixmap = icon("eye", tokens.text, size).pixmap(size, size)
@@ -1958,7 +1964,7 @@ class EquationRow(NodeRow):
         if renderer is None:
             painter.setPen(Qt.PenStyle.NoPen)
             painter.setBrush(QColor(back or tokens.surface_raised))
-            painter.drawRoundedRect(rect, 6, 6)
+            painter.drawRoundedRect(rect, ROW_RADIUS, ROW_RADIUS)
             self._paint_selected_ring(painter, rect)
             self._paint_warning(painter)
             self._paint_text(painter, rect.top() + CODE_PAD)
@@ -1968,7 +1974,7 @@ class EquationRow(NodeRow):
             painter.setBrush(QColor(back))
             pad = EQUATION_PAD
             box = rect.adjusted(-pad, -pad / 2, pad, pad / 2)
-            painter.drawRoundedRect(box, 6, 6)
+            painter.drawRoundedRect(box, ROW_RADIUS, ROW_RADIUS)
             self._paint_selected_ring(painter, box)
         renderer.render(painter, rect)
 
@@ -1976,7 +1982,7 @@ class EquationRow(NodeRow):
         if self._text_part is not None:
             painter.setPen(QPen(QColor(current_tokens().accent), 1.5))
             painter.setBrush(Qt.BrushStyle.NoBrush)
-            painter.drawRoundedRect(box, 6, 6)
+            painter.drawRoundedRect(box, ROW_RADIUS, ROW_RADIUS)
 
     def _paint_text(self, painter: QPainter, top: float) -> None:
         """The source as code: drawn inside the code box, with no search tint of its own

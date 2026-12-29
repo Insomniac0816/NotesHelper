@@ -44,6 +44,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from notes_helper.core import design_scale
 from notes_helper.core.equation import render
 from notes_helper.core.graph import (
     LINE_LENGTH,
@@ -140,7 +141,8 @@ class KeyButton(QAbstractButton):
         if self.underMouse() or self.hasFocus():
             painter.setPen(QPen(QColor(tokens.accent), 2) if self.hasFocus() else Qt.PenStyle.NoPen)
             painter.setBrush(QColor(tokens.accent_soft))
-            painter.drawRoundedRect(self.rect().adjusted(1, 1, -1, -1), 10, 10)
+            corner = design_scale.MEDIUM
+            painter.drawRoundedRect(self.rect().adjusted(1, 1, -1, -1), corner, corner)
         middle = QPointF(self.width() / 2, self.height() / 2)
         if self._wrong or self._line.hidden:
             name, colour = (
@@ -170,7 +172,8 @@ class KeyButton(QAbstractButton):
             fill.setAlphaF(0.35)
             painter.setPen(Qt.PenStyle.NoPen)
             painter.setBrush(fill)
-            painter.drawRoundedRect(QRectF(middle.x() - 10, middle.y(), 20, 12), 3, 3)
+            corner = design_scale.TINY
+            painter.drawRoundedRect(QRectF(middle.x() - 10, middle.y(), 20, 12), corner, corner)
         pen = curve_pen(colour, LineStyle.SOLID, 4)
         if self._line.style is not LineStyle.SOLID:
             dashed = self._line.style is LineStyle.DASHED
@@ -614,7 +617,7 @@ class LineRow(QFrame):
         painter.setPen(pen)
         painter.setBrush(QColor(tokens.surface_raised))
         rect = QRectF(self.rect()).adjusted(inset, inset, -inset, -inset)
-        painter.drawRoundedRect(rect, 14, 14)
+        painter.drawRoundedRect(rect, design_scale.MEDIUM, design_scale.MEDIUM)
 
 
 def _add_button(text: str, name: str) -> QPushButton:

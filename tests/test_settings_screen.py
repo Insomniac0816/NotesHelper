@@ -209,12 +209,12 @@ def test_controls_write_their_settings_and_persist(qtbot: QtBot, tmp_path: Path)
     switch.click()
     width = screen.controls[store.READER_WIDTH.key]
     assert isinstance(width, SegmentedControl)
-    width.button("narrow").click()
+    width.button("wide").click()
     app.prefs.sync()
 
     again = AppSettings(QSettings(str(tmp_path / "settings.ini"), QSettings.Format.IniFormat))
     assert again.get(store.DRAG_HANDLES) is False
-    assert again.get(store.READER_WIDTH) is store.ReaderWidth.NARROW
+    assert again.get(store.READER_WIDTH) is store.ReaderWidth.WIDE
 
 
 def test_clicking_a_row_toggles_its_switch(app: App) -> None:
@@ -286,6 +286,7 @@ def test_text_size_width_and_spacing_change_an_open_note_at_once(app: App) -> No
     app.prefs.set(store.TEXT_SIZE, 22)
     assert row.text_font.pixelSize() > before and view.text_size == 22
 
+    app.prefs.set(store.READER_WIDTH, store.ReaderWidth.WIDE)
     wide = view.page_width()
     app.prefs.set(store.READER_WIDTH, store.ReaderWidth.NARROW)
     assert view.narrow and view.page_width() <= NARROW_WIDTH < wide
@@ -736,7 +737,7 @@ def test_a_two_choice_segment_flips_on_any_click(app: App) -> None:
     app.screen.show_category("reader")
     width = app.screen.controls[store.READER_WIDTH.key]
     assert isinstance(width, SegmentedControl)
-    assert app.prefs.get(store.READER_WIDTH) is store.ReaderWidth.WIDE
+    app.prefs.set(store.READER_WIDTH, store.ReaderWidth.WIDE)
     QTest.mouseClick(width.button("wide"), Qt.MouseButton.LeftButton)  # the chosen half
     assert app.prefs.get(store.READER_WIDTH) is store.ReaderWidth.NARROW
     assert width.value == "narrow"

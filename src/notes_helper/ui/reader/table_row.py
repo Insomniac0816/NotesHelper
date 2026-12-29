@@ -46,6 +46,7 @@ from PySide6.QtGui import (
 )
 from PySide6.QtWidgets import QApplication, QWidget
 
+from notes_helper.core import design_scale
 from notes_helper.core.marks import Marks
 from notes_helper.core.model import Node, TreeNode
 from notes_helper.core.table import MIN_WIDTH, Table, Widths, clean_width
@@ -67,7 +68,7 @@ from notes_helper.ui.theme import current_tokens
 
 CELL_PAD_X: Final = 8
 CELL_PAD_Y: Final = 4
-GRID_RADIUS: Final = 6.0
+GRID_RADIUS: Final = float(design_scale.SMALL)
 BORDER_GRAB: Final = 4.0  # how near a column's border the pointer takes hold of it
 FIT_SLACK: Final = 2.0  # a fitted column's spare room, so rounding never wraps its text
 BAR_ROOM: Final = 14  # under a table that scrolls sideways, for its bar

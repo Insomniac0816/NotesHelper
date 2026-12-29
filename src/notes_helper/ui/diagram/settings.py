@@ -30,6 +30,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from notes_helper.core import design_scale
 from notes_helper.core import geometry as geo
 from notes_helper.core.geometry import Arrow, Diagram, Fill, Mark, Pen, Ref, Side8, Sign, Tool
 from notes_helper.core.graph import LineStyle
@@ -146,7 +147,7 @@ class Choices(QFrame):
             row.addWidget(button)
             self.buttons[value] = button
         self.setSizePolicy(QSizePolicy.Policy.Fixed, QSizePolicy.Policy.Fixed)
-        self._pill = motion.SlidingPill(self, list(self.buttons.values()), 15)
+        self._pill = motion.SlidingPill(self, list(self.buttons.values()), design_scale.pill(30))
 
     def set_names(self, names: dict[Any, str]) -> None:
         """Call the choices something else."""

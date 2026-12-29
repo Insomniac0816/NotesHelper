@@ -34,6 +34,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from notes_helper.core import design_scale
 from notes_helper.core.flashcards import DAY
 from notes_helper.ui.library.notebooks_screen import PressButton
 from notes_helper.ui.reader.note_nav import NavButton
@@ -166,7 +167,7 @@ class MonthGrid(QWidget):
             return made
 
         painter.setPen(QColor(tokens.text_muted))
-        painter.setFont(font(12, bold=True))
+        painter.setFont(font(design_scale.HINT, bold=True))
         for n, name in enumerate(WEEKDAYS):
             painter.drawText(QRect(n * CELL.width(), 0, CELL.width(), HEAD), centre, name)
         most = max(self.counts.values(), default=0)
@@ -179,16 +180,17 @@ class MonthGrid(QWidget):
             if can and (day in (self.at, self._hovered)):
                 painter.setPen(QPen(QColor(tokens.accent), 2) if here else Qt.PenStyle.NoPen)
                 painter.setBrush(QColor(tokens.accent_soft))
-                painter.drawRoundedRect(QRectF(cell).adjusted(2, 1, -2, -1), 10, 10)
+                corner = design_scale.MEDIUM
+                painter.drawRoundedRect(QRectF(cell).adjusted(2, 1, -2, -1), corner, corner)
             inside = day.month == self.month.month
             painter.setPen(QColor(tokens.text if inside else tokens.text_muted))
-            painter.setFont(font(14, bold=day in (self.at, self.today)))
+            painter.setFont(font(design_scale.BODY, bold=day in (self.at, self.today)))
             painter.drawText(cell.adjusted(0, 2, 0, -14), centre, str(day.day))
             number = self.counts.get(day, 0)
             if number and can:
                 heavy = number > 1 and number * 2 > most
                 painter.setPen(QColor(tokens.accent if heavy else tokens.text_muted))
-                painter.setFont(font(11))
+                painter.setFont(font(design_scale.HINT))
                 painter.drawText(cell.adjusted(0, 22, 0, -2), centre, f"{number:,}")
         painter.end()
 

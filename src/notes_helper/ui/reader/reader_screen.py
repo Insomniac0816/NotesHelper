@@ -181,7 +181,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from notes_helper.core import clipboard
+from notes_helper.core import clipboard, design_scale
 from notes_helper.core import toolbar as toolbar_choices
 from notes_helper.core.blank_note import (
     BLOCK_ID,
@@ -673,7 +673,7 @@ LOOK_KEYS: Final = frozenset(
 )
 
 
-VIEW_MODE_RADIUS: Final = 20.0  # the pill behind the view shown, as the buttons' corners
+VIEW_MODE_RADIUS: Final = design_scale.pill(40)  # behind the view shown, as the buttons' corners
 
 
 def _round_button(name: str, tip: str) -> QToolButton:

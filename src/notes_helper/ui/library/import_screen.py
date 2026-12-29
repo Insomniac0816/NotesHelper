@@ -309,6 +309,7 @@ class ImportScreen(QWidget):
         self.drop_hint = QLabel("Drop one or more files anywhere on this window, or")
         self.drop_hint.setProperty("role", "muted")
         self.choose_button = QPushButton("Choose files…")
+        self.choose_button.setProperty("role", "plainLarge")
         self.choose_button.setToolTip("Pick one or more PDF, PowerPoint or Word files to import")
         self.choose_button.clicked.connect(self.choose_pdf)
         self.file_label = QLabel("No file chosen")
@@ -346,7 +347,7 @@ class ImportScreen(QWidget):
         notebook_row.addWidget(self.notebook_name, 1)
 
         self.import_button = QPushButton("Import")
-        self.import_button.setProperty("role", "primary")
+        self.import_button.setProperty("role", "primaryLarge")
         self.import_button.clicked.connect(self.start_import)
         action_row = QHBoxLayout()
         action_row.addStretch()
@@ -380,13 +381,12 @@ class ImportScreen(QWidget):
         self.status_label = QLabel()
         self.status_label.setObjectName("importStatus")
         self.status_label.setWordWrap(True)
+        self.status_label.hide()  # empty, it still took a line of the card
         self.open_button = QPushButton("Open notebook")
+        self.open_button.setProperty("role", "plainLarge")
         self.open_button.setToolTip("Open the first note imported")
         self.open_button.clicked.connect(self._open_first_saved)
         self.open_button.hide()
-        open_row = QHBoxLayout()
-        open_row.addWidget(self.open_button)
-        open_row.addStretch()
 
         card = QFrame()
         card.setProperty("role", "card")
@@ -401,7 +401,7 @@ class ImportScreen(QWidget):
         body.addLayout(action_row)
         body.addLayout(progress_layout)
         body.addWidget(self.status_label)
-        body.addLayout(open_row)
+        body.addWidget(self.open_button, 0, Qt.AlignmentFlag.AlignLeft)
 
         self.back_button = QToolButton()
         self.back_button.setProperty("role", "iconRound")
@@ -417,7 +417,12 @@ class ImportScreen(QWidget):
         outer.setContentsMargins(48, 48, 48, 48)
         outer.setSpacing(16)
         outer.addWidget(self.back_button)
-        outer.addWidget(card)
+        # In the middle, with its top in place: it grows as an import runs.
+        middle = QHBoxLayout()
+        middle.addStretch(1)
+        middle.addWidget(card, 100)  # as wide as it may be before the space beside it grows
+        middle.addStretch(1)
+        outer.addLayout(middle)
         outer.addStretch()
 
         self.refresh_notebooks()

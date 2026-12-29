@@ -44,6 +44,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from notes_helper.core import design_scale
 from notes_helper.core.equation import render
 from notes_helper.core.graph import (
     COLOURS,
@@ -147,11 +148,12 @@ class _Pill(QAbstractButton):
         ring = tokens.accent if chosen else tokens.text_muted if self.hasFocus() else None
         painter.setPen(QPen(QColor(ring), 2) if ring else Qt.PenStyle.NoPen)
         painter.setBrush(QColor(tokens.accent_soft if chosen else tokens.surface_raised))
-        painter.drawRoundedRect(self.rect().adjusted(1, 1, -1, -1), 17, 17)
+        corner = design_scale.pill(self.height()) - 1
+        painter.drawRoundedRect(self.rect().adjusted(1, 1, -1, -1), corner, corner)
         if chosen and self.hasFocus():
             painter.setPen(QPen(QColor(tokens.text), 1))
             painter.setBrush(Qt.BrushStyle.NoBrush)
-            painter.drawRoundedRect(self.rect().adjusted(4, 4, -4, -4), 14, 14)
+            painter.drawRoundedRect(self.rect().adjusted(4, 4, -4, -4), corner - 3, corner - 3)
         self._paint_choice(painter)
 
     def _paint_choice(self, painter: QPainter) -> None:
@@ -182,7 +184,7 @@ class _WordButton(_Pill):
     def _paint_choice(self, painter: QPainter) -> None:
         tokens = current_tokens()
         font = self.font()
-        font.setPixelSize(14)
+        font.setPixelSize(design_scale.BODY)
         font.setBold(self.isChecked())
         painter.setFont(font)
         colour = tokens.accent if self.isChecked() else tokens.text
@@ -217,7 +219,8 @@ class _CurveButton(QAbstractButton):
         painter.setPen(QPen(QColor(tokens.accent), 2) if self.hasFocus() else Qt.PenStyle.NoPen)
         over = tokens.surface_raised if self.underMouse() else "transparent"
         painter.setBrush(QColor(tokens.accent_soft if chosen else over))
-        painter.drawRoundedRect(self.rect().adjusted(1, 1, -1, -1), 9, 9)
+        corner = design_scale.SMALL
+        painter.drawRoundedRect(self.rect().adjusted(1, 1, -1, -1), corner, corner)
         middle = self.height() / 2
         colour = str(getattr(tokens, f"note_{self._line.colour}"))
         pen = curve_pen(colour, LineStyle.SOLID, 4)

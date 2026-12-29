@@ -33,6 +33,7 @@ from PySide6.QtGui import (
 )
 from PySide6.QtWidgets import QButtonGroup, QFrame, QHBoxLayout, QLabel, QToolButton, QWidget
 
+from notes_helper.core import design_scale
 from notes_helper.core import geometry as geo
 from notes_helper.core.geometry import Diagram, Pen, Place, Ref, Spot, Tool
 from notes_helper.ui.diagram.painter import ARC, Scene
@@ -40,7 +41,7 @@ from notes_helper.ui.graph.painter import GraphLook
 from notes_helper.ui.theme import current_tokens
 from notes_helper.ui.themed import set_icon, theme_signal
 
-RADIUS: Final = 24.0
+RADIUS: Final = float(design_scale.PANEL)
 MARGIN: Final = 16
 START_CELL: Final = 80.0  # px of a square in an empty diagram
 CELLS: Final = (4.0, 400.0)
@@ -860,7 +861,7 @@ class DiagramArea(QWidget):
         if self._diagram.is_blank() and not self.busy and self._editable:
             painter.setPen(QColor(tokens.text_muted))
             font = QPainter.font(painter)
-            font.setPixelSize(15)
+            font.setPixelSize(design_scale.BODY)
             painter.setFont(font)
             below = rect.adjusted(0, rect.height() * 0.62, 0, 0)
             painter.drawText(
@@ -930,7 +931,7 @@ class DiagramArea(QWidget):
             return
         tokens = current_tokens()
         font = self.font()
-        font.setPixelSize(13)
+        font.setPixelSize(design_scale.HINT)
         painter.setFont(font)
         wide = painter.fontMetrics().horizontalAdvance(ON_CIRCLE) + 24
         box = QRectF(at.x() + 24, at.y() + 12, wide, 30)
@@ -938,7 +939,7 @@ class DiagramArea(QWidget):
             box.moveRight(at.x() - 24)
         painter.setPen(QPen(QColor(tokens.border), 1))
         painter.setBrush(QColor(tokens.surface))
-        painter.drawRoundedRect(box, 8, 8)
+        painter.drawRoundedRect(box, design_scale.SMALL, design_scale.SMALL)
         painter.setPen(QColor(tokens.text))
         painter.drawText(box, Qt.AlignmentFlag.AlignCenter, ON_CIRCLE)
 

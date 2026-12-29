@@ -27,6 +27,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from notes_helper.core import design_scale
 from notes_helper.core.chart import (
     MAX_COLUMNS,
     MAX_ROWS,
@@ -93,10 +94,11 @@ class ChartView(QWidget):
         painter = QPainter(self)
         chart = Chart() if message else self.chart
         look = GraphLook.of(tokens)
-        paint_chart(painter, QRectF(self.rect()), chart, look, font=self.font(), radius=24)
+        corner = design_scale.PANEL
+        paint_chart(painter, QRectF(self.rect()), chart, look, font=self.font(), radius=corner)
         if message:
             font = QFont(self.font())
-            font.setPixelSize(15)
+            font.setPixelSize(design_scale.BODY)
             painter.setFont(font)
             painter.setPen(QColor(tokens.text_muted))
             painter.drawText(self.rect(), Qt.AlignmentFlag.AlignCenter, message)
@@ -200,7 +202,9 @@ class ChartPopup(Popup):
             switch.addWidget(button)
             self.kind_buttons[kind] = button
         self.kind_buttons[self._before.kind].setChecked(True)
-        self._pill = motion.SlidingPill(self.kind_switch, list(self.kind_buttons.values()), 17)
+        self._pill = motion.SlidingPill(
+            self.kind_switch, list(self.kind_buttons.values()), design_scale.pill(34)
+        )
         undo_keys, redo_keys = (
             QKeySequence(key).toString(QKeySequence.SequenceFormat.NativeText)
             for key in (QKeySequence.StandardKey.Undo, QKeySequence.StandardKey.Redo)

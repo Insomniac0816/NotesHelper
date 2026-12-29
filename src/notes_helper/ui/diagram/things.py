@@ -27,6 +27,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from notes_helper.core import design_scale
 from notes_helper.core import geometry as geo
 from notes_helper.core.geometry import Diagram, Ref
 from notes_helper.ui.icons import icon
@@ -78,7 +79,7 @@ class _Row(QStyledItemDelegate):
             place = QRect(rect.left() + 8, rect.center().y() - 7, 16, 16)
             icon(sign, tokens.accent if chosen else tokens.text_muted, 16).paint(painter, place)
         font = painter.font()
-        font.setPixelSize(14)
+        font.setPixelSize(design_scale.BODY)
         painter.setFont(font)
         metrics = painter.fontMetrics()
         left = rect.left() + (32 if sign else 54)
@@ -100,7 +101,8 @@ class _Row(QStyledItemDelegate):
         if here and (index.data(SEVERAL) or not chosen):  # one selected shows it itself
             painter.setRenderHint(QPainter.RenderHint.Antialiasing)
             painter.setPen(QPen(QColor(tokens.accent), 1.5))
-            painter.drawRoundedRect(QRectF(rect).adjusted(1, 1, -1, -1), 8, 8)
+            corner = design_scale.SMALL
+            painter.drawRoundedRect(QRectF(rect).adjusted(1, 1, -1, -1), corner, corner)
         painter.restore()
 
 

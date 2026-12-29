@@ -31,6 +31,7 @@ from PySide6.QtWidgets import (
 )
 from shiboken6 import isValid
 
+from notes_helper.core import design_scale
 from notes_helper.core.theme_styles import AccentName, StyleName, resolve
 from notes_helper.ui.icons import icon
 from notes_helper.ui.theme import DARK, ThemeTokens, build_qss, current_tokens
@@ -90,14 +91,14 @@ def tokens_for(
 # where it wins over the application's older one. Tooltips have no parent window: they
 # always take their colours from the tooltip palette, set on every switch.
 CHEAP_WIDGETS: Final = 400  # up to this many widgets, the application's sheet is changed
-TOOLTIP_RULE: Final = """
-QToolTip {
+TOOLTIP_RULE: Final = f"""
+QToolTip {{
     background-color: palette(tool-tip-base);
     color: palette(tool-tip-text);
     border: 1px solid palette(mid);
-    border-radius: 8px;
+    border-radius: {design_scale.SMALL}px;
     padding: 5px 8px;
-}
+}}
 """
 THEMED_PROPERTY: Final = "themedSheet"  # set on a window whose sheet apply_theme gave it
 CONTAINER_PROPERTY: Final = "themeContainer"  # see theme_container()
@@ -120,6 +121,10 @@ def apply_theme(app: QApplication, tokens: ThemeTokens = DARK) -> None:
     if not app.property(FUSION_PROPERTY):  # once: with a style sheet on, setStyle is slow
         app.setStyle("Fusion")  # same base look on macOS and Windows; QSS sits on top
         app.setProperty(FUSION_PROPERTY, True)
+    font = app.font()  # text no rule gives a size (task 9.16): the system's is another one
+    if font.pixelSize() != design_scale.BODY:
+        font.setPixelSize(design_scale.BODY)
+        app.setFont(font)
     tips = QPalette(QToolTip.palette())
     tips.setColor(QPalette.ColorRole.ToolTipBase, QColor(tokens.surface_raised))
     tips.setColor(QPalette.ColorRole.ToolTipText, QColor(tokens.text))

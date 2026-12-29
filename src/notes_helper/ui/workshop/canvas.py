@@ -52,6 +52,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from notes_helper.core import design_scale
 from notes_helper.core.board import (
     Arrow,
     Board,
@@ -93,7 +94,7 @@ from notes_helper.ui.workshop.card_art import (
 )
 
 ROWS_MIME: Final = "application/x-notes-helper-rows"
-RADIUS: Final = 24.0
+RADIUS: Final = float(design_scale.PANEL)
 DOTS: Final = 28.0  # between the dots of the ground, in board units
 STEP: Final = 24.0  # Ctrl+Shift+arrow moves a card by this
 NEW_GAP: Final = 90.0  # from a card to a new one joined to it
@@ -1360,7 +1361,7 @@ class BoardCanvas(QWidget):
             painter.setBrush(Qt.BrushStyle.NoBrush)
             box = QRectF(0, 0, 160 * self.zoom, 56 * self.zoom)
             box.moveCenter(self._drop_at)
-            painter.drawRoundedRect(box, 12, 12)
+            painter.drawRoundedRect(box, design_scale.MEDIUM, design_scale.MEDIUM)
         painter.end()
 
     def _paint_dots(self, painter: QPainter, colour: QColor) -> None:

@@ -32,6 +32,7 @@ from PySide6.QtGui import (
 )
 from PySide6.QtWidgets import QAbstractButton, QApplication, QWidget
 
+from notes_helper.core import design_scale
 from notes_helper.core.marks import Format
 from notes_helper.core.toolbar import HIGHLIGHT_COLOURS
 from notes_helper.ui.icons import icon
@@ -170,18 +171,20 @@ class _BarButton(_Button):
         if self.marked:
             painter.setPen(QPen(QColor(tokens.text), 2.0))
             painter.setBrush(Qt.BrushStyle.NoBrush)
-            painter.drawRoundedRect(area.adjusted(1, 1, -1, -1), 6, 6)
+            corner = design_scale.SMALL
+            painter.drawRoundedRect(area.adjusted(1, 1, -1, -1), corner, corner)
         if self._icon:
             _draw_icon(painter, self._icon, tokens.text, area.center(), 20)
         elif self._colour is not None:
             painter.setPen(QPen(QColor(tokens.border), 1.0))
             painter.setBrush(QColor(getattr(tokens, self._colour.value)))
-            painter.drawRoundedRect(area.adjusted(5.5, 5.5, -5.5, -5.5), 5, 5)
+            corner = design_scale.TINY
+            painter.drawRoundedRect(area.adjusted(5.5, 5.5, -5.5, -5.5), corner, corner)
         else:  # a hollow square with a slash: none, and not one more colour
             box = area.adjusted(6, 6, -6, -6)
             painter.setPen(QPen(QColor(tokens.text_muted), 1.6))
             painter.setBrush(Qt.BrushStyle.NoBrush)
-            painter.drawRoundedRect(box, 4, 4)
+            painter.drawRoundedRect(box, design_scale.TINY, design_scale.TINY)
             painter.setPen(QPen(QColor(tokens.danger), 1.8))
             painter.drawLine(box.bottomLeft() + QPointF(2, -2), box.topRight() + QPointF(-2, 2))
         painter.end()
@@ -243,7 +246,7 @@ class HighlightBar(QWidget):
         painter = QPainter(self)
         painter.setRenderHint(QPainter.RenderHint.Antialiasing)
         body = QRectF(self.rect()).adjusted(SHADOW, SHADOW, -SHADOW, -SHADOW)
-        _paint_panel(painter, body, 14, tokens.surface, tokens.border)
+        _paint_panel(painter, body, design_scale.MEDIUM, tokens.surface, tokens.border)
         line = QRectF(body.left() + DIVIDER_X, body.top() + 11, 1, 20)
         painter.fillRect(line, QColor(tokens.border))
         painter.end()
@@ -264,7 +267,7 @@ class HighlightPill(QWidget):
         self._over = over
         self._colour = Format.HIGHLIGHT_YELLOW
         font = QFont(self.font())
-        font.setPixelSize(14)
+        font.setPixelSize(design_scale.BODY)
         self.setFont(font)
         self.stop_button = _StopButton(self)
         metrics = QFontMetrics(font)
@@ -308,7 +311,8 @@ class HighlightPill(QWidget):
         _paint_panel(painter, body, PILL_HEIGHT / 2 - 0.5, tokens.surface_raised, tokens.accent)
         painter.setPen(QPen(QColor(tokens.text_muted), 1.0))
         painter.setBrush(QColor(getattr(tokens, self._colour.value)))
-        painter.drawRoundedRect(QRectF(body.left() + 16, body.center().y() - 8, 16, 16), 4, 4)
+        mark = QRectF(body.left() + 16, body.center().y() - 8, 16, 16)
+        painter.drawRoundedRect(mark, design_scale.TINY, design_scale.TINY)
         middle = Qt.AlignmentFlag.AlignVCenter
         painter.setPen(QColor(tokens.text))
         painter.drawText(body.adjusted(40, 0, 0, 0), middle, self.WORDS)
@@ -327,7 +331,7 @@ class _StopButton(_Button):
         super().__init__(STOP_TEXT, parent)
         self.setText("Stop")
         font = QFont(self.font())
-        font.setPixelSize(14)
+        font.setPixelSize(design_scale.BODY)
         font.setWeight(QFont.Weight.DemiBold)
         self.setFont(font)
         self.setFixedSize(QFontMetrics(font).horizontalAdvance(self.text()) + 32, STOP_HEIGHT)
