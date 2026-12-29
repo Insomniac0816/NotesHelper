@@ -13,7 +13,7 @@ import pytest
 from PySide6.QtCore import QPoint
 from PySide6.QtGui import QFont
 from PySide6.QtTest import QTest
-from PySide6.QtWidgets import QApplication, QLabel, QPushButton, QWidget
+from PySide6.QtWidgets import QApplication, QLabel, QWidget
 from pytestqt.qtbot import QtBot
 
 import notes_helper.ui
@@ -201,10 +201,12 @@ def test_the_import_form_is_like_the_other_screens(app: App) -> None:
         left = card.mapTo(form, QPoint(0, 0)).x()
         assert abs(left - (form.width() - left - card.width())) <= 1  # in the middle
         assert card.width() == min(720, form.width() - 96)
-    for button in (form.choose_button, form.import_button):
-        assert button.height() >= 44 and button.fontInfo().pixelSize() == design_scale.BODY
-    home = app.window.notebooks_screen
-    assert home is not None
-    app.window.show_notebooks()
-    new = next(b for b in home.findChildren(QPushButton) if b.text().endswith("New Notebook"))
-    assert form.import_button.height() == new.height()
+    # The buttons of a pop-up: all one height, close to that of the fields beside them
+    form.open_button.show()
+    form.cancel_button.show()
+    QTest.qWait(20)
+    buttons = (form.choose_button, form.import_button, form.cancel_button, form.open_button)
+    assert len({button.height() for button in buttons}) == 1
+    assert abs(form.import_button.height() - form.notebook_name.sizeHint().height()) <= 4
+    for button in buttons:
+        assert button.fontInfo().pixelSize() == design_scale.BODY

@@ -1701,13 +1701,16 @@ QLabel#customiseNotice {
     border-radius: $corner_medium;
     padding: 8px 12px;
 }
-QFrame[role="popup"] > QPushButton {
+QFrame[role="popup"] > QPushButton, QWidget#importScreen QPushButton {
     border: 2px solid transparent;
     border-radius: $round_34;
     padding: 7px 18px;
 }
-QFrame[role="popup"] > QPushButton:focus {
+QFrame[role="popup"] > QPushButton:focus, QWidget#importScreen QPushButton:focus {
     border-color: $accent;
+}
+QWidget#importScreen QPushButton[role="primary"]:focus {
+    border-color: $text; /* the button is the accent colour itself */
 }
 QFrame[role="popup"] QLabel, QFrame[role="popup"] QScrollArea,
 QFrame[role="popup"] #coverGrid, QFrame[role="popup"] #positionPanel {
