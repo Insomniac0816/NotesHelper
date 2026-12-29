@@ -1706,6 +1706,10 @@ QFrame[role="popup"] > QPushButton, QWidget#importScreen QPushButton {
     border-radius: $round_34;
     padding: 7px 18px;
 }
+QWidget#importScreen QPushButton#importChoose {
+    border-radius: $round_28;
+    padding: 4px 14px; /* it is part of a line of text */
+}
 QFrame[role="popup"] > QPushButton:focus, QWidget#importScreen QPushButton:focus {
     border-color: $accent;
 }

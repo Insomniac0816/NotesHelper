@@ -205,8 +205,9 @@ def test_the_import_form_is_like_the_other_screens(app: App) -> None:
     form.open_button.show()
     form.cancel_button.show()
     QTest.qWait(20)
-    buttons = (form.choose_button, form.import_button, form.cancel_button, form.open_button)
+    buttons = (form.import_button, form.cancel_button, form.open_button)
     assert len({button.height() for button in buttons}) == 1
+    assert form.choose_button.height() < form.import_button.height()  # it is in a line of text
     assert abs(form.import_button.height() - form.notebook_name.sizeHint().height()) <= 4
-    for button in buttons:
+    for button in (form.choose_button, *buttons):
         assert button.fontInfo().pixelSize() == design_scale.BODY

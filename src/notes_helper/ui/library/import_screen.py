@@ -309,6 +309,7 @@ class ImportScreen(QWidget):
         self.drop_hint = QLabel("Drop one or more files anywhere on this window, or")
         self.drop_hint.setProperty("role", "muted")
         self.choose_button = QPushButton("Choose files…")
+        self.choose_button.setObjectName("importChoose")
         self.choose_button.setToolTip("Pick one or more PDF, PowerPoint or Word files to import")
         self.choose_button.clicked.connect(self.choose_pdf)
         self.file_label = QLabel("No file chosen")
