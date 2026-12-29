@@ -81,7 +81,7 @@ BOOKMARK: Final = "bookmark"  # task 8.14: bookmark the notebook, or remove its 
 DUPLICATE: Final = "duplicate"
 DELETE: Final = "delete"
 CARD_ACTIONS: Final = (
-    MenuAction(RENAME, "rename", "Rename"),
+    MenuAction(RENAME, "rename", "Rename and initials…"),
     MenuAction(CHANGE_COVER, "image", "Change cover"),
     MenuAction(COLOUR, "droplet", "Colour"),
     MenuAction(FONT, "font", "Font…"),
@@ -253,7 +253,7 @@ class TagPill(QLabel):
 
 
 class CardMenu(MoreMenu):
-    """The card's three-dot menu: Rename, Change cover, Colour, Font…, Edit tags…,
+    """The card's three-dot menu: Rename and initials…, Change cover, Colour, Font…, Edit tags…,
     Duplicate, then Delete notebook in red. ``chosen(action)`` fires with one of RENAME,
     CHANGE_COVER, COLOUR, FONT, TAGS, DUPLICATE, DELETE."""
 

@@ -290,7 +290,7 @@ def test_menu_opens_from_button_and_keys(qtbot: QtBot, library: Library) -> None
     assert menu is not None and menu.isVisible()
     labels = [b.text() for b in menu.buttons.values()]
     assert labels == [
-        "Rename",
+        "Rename and initials…",
         "Change cover",
         "Colour",
         "Font…",
