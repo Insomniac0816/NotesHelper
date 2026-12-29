@@ -20,12 +20,13 @@ from notes_helper.core.equation import MARKDOWN_FENCE, markdown_lines
 from notes_helper.core.markdown import MAX_HEADING_LEVEL, MISSING_PICTURE, text_lines
 from notes_helper.core.marks import Format, runs
 from notes_helper.core.model import NodeType, TreeNode
+from notes_helper.core.table import Table
 
 
 @dataclass(frozen=True)
 class Block:
     kind: str  # "h1".."h6", "bold", "item", "item-bold", "image", "item-image", "missing",
-    # "equation", "item-equation" (task 7.24: its LaTeX source, read back raw), ...
+    # "table", "equation", "item-equation" (task 7.24: its LaTeX source, read back raw), ...
     text: str  # lines joined by "\n"; for a picture, its caption
     depth: int = 0  # bullets only: 0 for a top-level bullet
     src: str = ""  # pictures only
@@ -78,8 +79,7 @@ def _inline(token: Token) -> _Inline:
 
 def rendered_outline(markdown: str) -> list[Block]:
     """What a viewer shows for ``markdown``, block by block. Raises AssertionError for
-    anything the export never writes on purpose (links, code, HTML other than <br>, tables,
-    quotes...)."""
+    anything the export never writes on purpose (links, code, HTML other than <br>, quotes...)."""
     blocks: list[Block] = []
     depth = -1  # bullet list nesting; -1 outside lists
     tokens = parser().parse(markdown)
@@ -117,12 +117,29 @@ def rendered_outline(markdown: str) -> list[Block]:
                 assert inline.bold, f"a paragraph that is not a bold title: {inline.text!r}"
                 blocks.append(Block("bold", inline.text))
             i += 2
+        elif kind == "table_open":
+            end = next(k for k in range(i, len(tokens)) if tokens[k].type == "table_close")
+            rows: list[list[str]] = []
+            for part in tokens[i:end]:
+                if part.type == "tr_open":
+                    rows.append([])
+                elif part.type == "inline":
+                    rows[-1].append(_inline(part).text)
+            blocks.append(Block("table", _cells(rows)))
+            i = end
         elif kind in ("list_item_open", "list_item_close", "paragraph_close", "heading_close"):
             pass
         else:
             raise AssertionError(f"unexpected Markdown block {kind}: {token.content!r}")
         i += 1
     return blocks
+
+
+def _cells(rows: Sequence[Sequence[str]]) -> str:
+    """A table's cells in one text, to compare two. An empty header row is what the export
+    writes for a table with no header."""
+    shown = [[" ".join(cell.split()) for cell in row] for row in rows]
+    return "\n".join(" | ".join(row) for row in shown if any(row))
 
 
 def _equation(token: Token) -> str | None:
@@ -171,7 +188,9 @@ def expected_outline(
     def section(items: Sequence[TreeNode], level: int) -> None:
         for item in items:
             node, text = item.node, _text(item)
-            if node.type is NodeType.EQUATION:
+            if node.type is NodeType.TABLE:
+                blocks.append(Block("table", _cells(Table.from_json(node.content).rows)))
+            elif node.type is NodeType.EQUATION:
                 if node.content.strip():
                     blocks.append(Block("equation", _equation_source(item)))
             elif node.type is NodeType.IMAGE:
@@ -193,6 +212,9 @@ def expected_outline(
     def bullets(items: Sequence[TreeNode], depth: int) -> None:
         for item in items:
             node, text = item.node, _text(item)
+            if node.type is NodeType.TABLE:
+                blocks.append(Block("table", _cells(Table.from_json(node.content).rows)))
+                continue
             if node.type is NodeType.EQUATION:
                 if node.content.strip():
                     blocks.append(Block("item-equation", _equation_source(item), depth))

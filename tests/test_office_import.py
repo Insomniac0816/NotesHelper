@@ -4,7 +4,7 @@ cases Office files hold that those do not."""
 from __future__ import annotations
 
 import json
-from collections.abc import Iterator
+from collections.abc import Iterator, Sequence
 from pathlib import Path
 from typing import Any
 
@@ -592,3 +592,55 @@ def test_restoring_an_agenda_brings_back_all_of_it(tmp_path: Path) -> None:
     assert node is not None and _tree(node.children) == ["Cell parts", "Division", "Sizes of cells"]
     draft.review.remove_again(agenda)
     assert draft.review.node_for(agenda.item) is None
+
+
+def _diagram(tmp_path: Path, texts: Sequence[str], picture_of: int | None = None) -> ImportDraft:
+    """A slide with a SmartArt diagram: the first text, and the others under it."""
+    blip = '<dgm:spPr><a:blipFill><a:blip r:embed="p"/></a:blipFill></dgm:spPr>'
+    marks = [f'<dgm:pt modelId="{i}"><dgm:t><a:p><a:r><a:t>{t}</a:t></a:r></a:p></dgm:t></dgm:pt>'
+             for i, t in enumerate(texts, start=1)]  # fmt: skip
+    if picture_of is not None:
+        marks.append(
+            f'<dgm:pt modelId="99" type="pres"><dgm:prSet presAssocID="{picture_of}"/>'
+            f"{blip}</dgm:pt>"
+        )
+    joins = "".join(
+        f'<dgm:cxn modelId="{100 + i}" srcId="{min(i, 1)}" destId="{i + 1}" srcOrd="{i}"/>'
+        for i in range(len(texts))
+    )
+    data = (
+        f'<dgm:dataModel {NAMESPACES}><dgm:ptLst><dgm:pt modelId="0" type="doc"/>{"".join(marks)}'
+        f"</dgm:ptLst><dgm:cxnLst>{joins}</dgm:cxnLst></dgm:dataModel>"
+    )
+    links = (
+        '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
+        '<Relationship Id="p" Target="../media/face.png" Type="http://schemas.openxmlformats.org'
+        '/officeDocument/2006/relationships/image"/></Relationships>'
+    )
+    slide = Slide(
+        [
+            shape(para("T"), kind="title", box=(50, 30, 800, 80)),
+            graphic("diagram", '<dgm:relIds r:dm="d"/>', (50, 150, 800, 200)),
+        ],
+        {"d": ("diagramData", "ppt/diagrams/data.xml")},
+    )
+    extra: dict[str, str | bytes] = {
+        "ppt/diagrams/data.xml": data,
+        "ppt/diagrams/_rels/data.xml.rels": links,
+        "ppt/media/face.png": png(),
+    }
+    return _read(make_pptx(tmp_path / "a.pptx", [slide], extra), tmp_path)
+
+
+def test_a_picture_in_smartart_goes_under_its_text(tmp_path: Path) -> None:
+    draft = _diagram(tmp_path, ["Boss", "Worker", "Helper"], picture_of=2)
+    assert _under_chapter(draft) == [("Boss", [("Worker", ["[]"]), "Helper"])]
+    (picture,) = [node for node in _walk(draft) if node.type is NodeType.IMAGE]
+    assert picture.image_path is not None
+    assert draft.review.removed == ()
+
+
+def test_smartart_with_no_text_is_left_out_by_name(tmp_path: Path) -> None:
+    draft = _diagram(tmp_path, ["", "", ""])
+    (left,) = draft.review.left_out
+    assert (left.reason, left.content) == ("unsupported", "Diagram")

@@ -31,7 +31,7 @@ from notes_helper.importer.office.drawing import (
     alt_text,
     blip_part,
     chart_entry,
-    diagram_lines,
+    diagram_entries,
     is_decorative,
     points,
     table_entries,
@@ -391,11 +391,10 @@ class _Reader:
                     chart_entry(self._package, self._part, relation, PAGE, NO_BOX, alt)
                 )
             elif e.tag == "dgm:relIds":
-                lines = diagram_lines(self._package, self._part, e.get("r:dm", ""))
-                for i, (level, text) in enumerate(lines):
-                    item = text_item(PAGE, text)
-                    entry = Entry("text", item, level=level, listed=True, first=i == 0)
-                    found.drawings.append((entry, None))
+                relation, alt = e.get("r:dm", ""), alt_text(about)
+                found.drawings += diagram_entries(
+                    self._package, self._part, relation, self._pictures, PAGE, NO_BOX, alt
+                )
             elif e.tag == "mc:AlternateContent":
                 branch = chosen(e, frozenset({"wps:wsp", "wpg:wgp", "pic:pic"}))
                 if branch is not None:

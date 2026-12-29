@@ -107,6 +107,8 @@ class ExtractConfig:
     # its caption instead of being flagged as hidden.
     own_text_min_width_share: float = 0.5
     own_text_max_lines: float = 4.0
+    # Set False to keep the text of tables drawn with lines as lines.
+    tables: bool = True
 
 
 @dataclass(frozen=True)
@@ -247,6 +249,13 @@ class Line:
     z: int  # drawing order of its first text object; higher is drawn later (on top)
     # Stretches of ``text`` set in a maths font, ``(start, end)``: Formula marks (task 7.23).
     maths: tuple[tuple[int, int], ...] = ()
+    # The style of its first and last words, maths left out: font, bold and colour. None if it
+    # has none, or was not measured. A line's own style is that of most of its text.
+    head: tuple[str, bool, str] | None = None
+    tail: tuple[str, bool, str] | None = None
+    # A table drawn with lines (``grids``): its cells, as a table node's content
+    # (``core.table``). ``text`` is then the words of its cells and ``box`` the whole table.
+    table: str = ""
 
 
 @dataclass(frozen=True)

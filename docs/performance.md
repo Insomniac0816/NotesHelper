@@ -404,3 +404,40 @@ are one run each, so allow for some noise.
 - **With a screen reader** (`ui/screen_reader.py`) the note opens as fast, then the other rows are
   made in steps of about 50 ms: 79 of them for fixture F. After that, edits take as long as before.
 - `tests/test_rows_near_view.py` fails if opening a note of 1,200 rows makes 150 or more.
+
+# Import accuracy and speed (task 9.15)
+
+Same machine and tool as task 5.5. Scanned pages in the lecture mix are read by OCR since task 8.4, so
+its times are not those of the table at the top. Both versions were timed right after each other on a
+quiet machine: the times taken when the task began were nearly twice as long for the same code, as the
+computer was busy, and are not used here.
+
+Lecture mix (200 pages, 54 of them scanned), in seconds:
+
+| Step                    | Before | After     |
+|-------------------------|-------:|----------:|
+| Reading                 | 6.41   | 6.10      |
+| Recognising             | 68.88  | **53.74** |
+| Cleaning and building   | 0.21   | 0.23      |
+| Saving                  | 1.43   | 1.55      |
+| **Import, total**       | 77.14  | **61.80** |
+
+Reading PDFs with a text layer, the better of two runs, in seconds. "After" includes looking for tables:
+
+| Fixture            | Before | After |
+|--------------------|-------:|------:|
+| F, 134 pages       | 10.71  | 8.90  |
+| G, 75 pages        | 2.27   | 1.80  |
+| B, 103 pages       | 1.35   | 1.17  |
+| E, 38 pages        | 1.28   | 1.15  |
+| H, 7 pages         | 1.18   | 0.97  |
+
+What changed:
+
+- **Two scanned pages are read side by side**, with four threads each, not one with eight: the model
+  gains little from more than four. Pages are still drawn one at a time (PDFium's lock), results are
+  taken in page order, and a cancel stops both.
+- **One text object's font, size, angle and colour are read once**, not for every character.
+
+Not done: three or four pages at once. It was no faster, and each page takes some 600 MB while it is
+read (peak 0.9 GB for one at a time, 1.5 GB for two, 2.7 GB for four).

@@ -122,8 +122,9 @@ def build_outline(outline: Outline, left_out: set[int]) -> tuple[DraftNode, ...]
             (lines or titles)[-1].node.children.append(node)
             if not entry.note:
                 lines.append(_Open(node, entry.level, entry.listed))
-        else:
-            titles[-1].node.children.append(_node(entry))
+        else:  # a picture of a SmartArt diagram goes under its text
+            under = lines or titles if entry.listed else titles
+            under[-1].node.children.append(_node(entry))
     _name_headings(chapter, levels)
     return (chapter,)
 

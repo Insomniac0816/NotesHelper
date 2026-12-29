@@ -121,6 +121,13 @@ def test_a_stretch_covers_whole_maths_runs_and_the_spaces_inside_only() -> None:
     assert _spans(words) == ["x + y"]
 
 
+def test_letters_and_numbers_beside_a_spaced_sign_join_the_formula() -> None:
+    line = [("so", "Arial"), ("y", "Arial-Italic"), ("=", "CMSY10"), ("2", "Arial")]
+    assert _spans([*line, ("+", "CMSY10"), ("x", "CMMI10")]) == ["y = 2 + x"]
+    # A word beside the sign is a word.
+    assert _spans([("mass", "Arial-Italic"), ("=", "CMSY10"), ("m", "CMMI10")]) == ["= m"]
+
+
 def test_a_lone_digit_or_punctuation_in_a_maths_font_is_left_out() -> None:
     assert _spans([("see", "Calibri"), ("2", "CMMI10"), ("and", "Calibri"), (",", "CMSY10")]) == []
     assert _spans([("page", "Calibri"), ("x", "CambriaMath")]) == ["x"]

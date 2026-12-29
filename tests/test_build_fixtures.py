@@ -53,6 +53,7 @@ from fixture_loader import (
 )
 from notes_helper.core import model
 from notes_helper.core.marks import Format
+from notes_helper.core.table import Table
 from notes_helper.db import Repository, connect
 from notes_helper.importer.build import BuildResult, DraftNode, build_tree, title_key
 from notes_helper.importer.clean import clean
@@ -72,6 +73,9 @@ def _norm(text: str) -> str:
 
 def _key(node: ExpectedNode | DraftNode) -> Key:
     text = "" if node.type == "image" else _norm(node.content)
+    if node.type == "table" and isinstance(node, DraftNode):  # as SCHEMA.md writes a table
+        rows = Table.from_json(node.content).rows
+        text = _norm(" ".join(" | ".join(row) for row in rows))
     return (str(node.type), text, node.source_page)
 
 
@@ -218,6 +222,14 @@ def test_score_counts_order_and_extras_unless_partial() -> None:
 def test_score_ignores_image_captions_and_quote_style() -> None:
     expected = _expected(_e("chapter", "It\u2019s", 1, _e("image", "my words", 1)))
     assert score(expected, [_d("chapter", "It's", 1, _d("image", "", 1))]).value == 1
+
+
+def test_score_compares_the_cells_of_a_table() -> None:
+    expected = _expected(_e("chapter", "C", 1, _e("table", "Name | Count\nApple | 3", 1)))
+    right = Table((("Name", "Count"), ("Apple", "3")), header=True).to_json()
+    wrong = Table((("Name", "Count"), ("Apple", "")), header=True).to_json()
+    assert score(expected, [_d("chapter", "C", 1, _d("table", right, 1))]).value == 1
+    assert score(expected, [_d("chapter", "C", 1, _d("table", wrong, 1))]).right == 1
 
 
 # --- The fixtures ----------------------------------------------------------------------

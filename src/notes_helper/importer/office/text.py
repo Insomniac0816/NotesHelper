@@ -13,26 +13,7 @@ from xml.etree.ElementTree import Element
 from notes_helper.core.marks import Format, Mark, Marks, normalise
 from notes_helper.core.scripts import Script, script_of
 from notes_helper.importer.office.package import child, value
-
-# The Symbol font's letters (codes 0x41-0x5A and 0x61-0x7A) and signs (0xA1-0xD9), which Word
-# keeps as private-use characters. Any other code stays as it is.
-_SYMBOL_UPPER: Final = "ΑΒΧ∆ΕΦΓΗΙϑΚΛΜΝΟΠΘΡΣΤΥςΩΞΨΖ"  # noqa: RUF001
-_SYMBOL_LOWER: Final = "αβχδεφγηιϕκλμνοπθρστυϖωξψζ"
-_SYMBOL_SIGNS: Final = {
-    0x22: "∀", 0x24: "∃", 0x27: "∋", 0x2D: "−", 0x40: "≅", 0x5C: "∴", 0x5E: "⊥", 0xA1: "ϒ",  # noqa: RUF001
-    0xA2: "′", 0xA3: "≤", 0xA4: "⁄", 0xA5: "∞", 0xAB: "↔", 0xAC: "←", 0xAD: "↑", 0xAE: "→",  # noqa: RUF001
-    0xAF: "↓", 0xB0: "°", 0xB1: "±", 0xB2: "″", 0xB3: "≥", 0xB4: "×", 0xB5: "∝", 0xB6: "∂",  # noqa: RUF001
-    0xB7: "•", 0xB8: "÷", 0xB9: "≠", 0xBA: "≡", 0xBB: "≈", 0xBC: "…", 0xC4: "⊗", 0xC5: "⊕",
-    0xC6: "∅", 0xC7: "∩", 0xC8: "∪", 0xC9: "⊃", 0xCA: "⊇", 0xCB: "⊄", 0xCC: "⊂", 0xCD: "⊆",  # noqa: RUF001
-    0xCE: "∈", 0xCF: "∉", 0xD0: "∠", 0xD1: "∇", 0xD5: "∏", 0xD6: "√", 0xD7: "⋅", 0xD8: "¬",
-    0xD9: "∧", 0xDA: "∨", 0xDB: "⇔", 0xDC: "⇐", 0xDD: "⇑", 0xDE: "⇒", 0xDF: "⇓", 0xE5: "∑",  # noqa: RUF001
-    0xF2: "∫",
-}  # fmt: skip
-# Wingdings signs in ordinary text: Word types the arrows itself for "-->" and "<--".
-_WINGDINGS: Final = {
-    0x4A: "☺", 0x4C: "☹", 0xA7: "▪", 0xA8: "◻", 0xD8: "➢", 0xDF: "←", 0xE0: "→", 0xE1: "↑",
-    0xE2: "↓", 0xE8: "➔", 0xF0: "⇨", 0xF3: "⬄", 0xFB: "✗", 0xFC: "✓", 0xFE: "☑",
-}  # fmt: skip
+from notes_helper.importer.symbol_fonts import WINGDINGS_SIGNS, symbol_sign
 
 
 def symbol(char: str, font: str | None) -> str:
@@ -41,12 +22,8 @@ def symbol(char: str, font: str | None) -> str:
     if not 0x20 <= code <= 0xFF:
         return char
     if font is not None and font.lower().startswith("wingdings"):
-        return _WINGDINGS.get(code, char)
-    if 0x41 <= code <= 0x5A:
-        return _SYMBOL_UPPER[code - 0x41]
-    if 0x61 <= code <= 0x7A:
-        return _SYMBOL_LOWER[code - 0x61]
-    return _SYMBOL_SIGNS.get(code) or (chr(code) if code < 0x7F else char)
+        return WINGDINGS_SIGNS.get(code, char)
+    return symbol_sign(code) or char
 
 
 class Text:

@@ -228,6 +228,10 @@ def document_maths_fonts(fonts: Iterable[str]) -> frozenset[str]:
     return frozenset(f for f in counts if _TEX_TEXT_FONT.search(f))
 
 
+_SIGNS: Final = frozenset("=+-\u2212<>\u2264\u2265\u2260\u2208\u2192")
+_BETWEEN: Final = _SIGNS | frozenset("()[]|/\u00b7\u00d7 ")
+
+
 def formula_spans(
     texts: Sequence[str],
     fonts: Sequence[str],
@@ -263,12 +267,32 @@ def formula_spans(
         for i, char in enumerate(line):
             if flags[i] or not (_is_script(char) or (italic[i] and char.isalpha())):
                 continue
-            if (i > 0 and flags[i - 1]) or (i + 1 < len(line) and flags[i + 1]):
+            touches = (i > 0 and flags[i - 1]) or (i + 1 < len(line) and flags[i + 1])
+            if (
+                touches
+                or any(  # or a letter by itself beside a spaced sign: "y = ax"
+                    0 <= sign < len(line)
+                    and flags[sign]
+                    and line[sign] in _SIGNS
+                    and line[(i + sign) // 2] == " "
+                    and not line[max(i - 1, 0) : i].isalpha()
+                    and not line[i + 1 : i + 2].isalpha()
+                    for sign in (i - 2, i + 2)
+                )
+            ):
                 flags[i] = grown = True
     i = 0
     while i < len(line):  # what lies between maths, touching it on both sides: "x+2x"
         end = i
         while end < len(line) and not flags[end] and line[end] != " ":
+            end += 1
+        if end > i and i > 0 and end < len(line) and flags[i - 1] and flags[end]:
+            flags[i:end] = [True] * (end - i)
+        i = max(end, i + 1)
+    i = 0
+    while i < len(line):  # numbers and signs between maths, with spaces: "x² - 2x = (x - 2)"
+        end = i
+        while end < len(line) and not flags[end] and (line[end] in _BETWEEN or line[end].isdigit()):
             end += 1
         if end > i and i > 0 and end < len(line) and flags[i - 1] and flags[end]:
             flags[i:end] = [True] * (end - i)

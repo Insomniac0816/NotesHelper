@@ -84,6 +84,8 @@ Node: `id, note_id, parent_id, position, type, content, style, source_page, imag
   and pictures the app cannot draw (EMF, WMF), which restore as a line with their name.
 - Everything about pages (PDF pane, view buttons, crop tool, page links) is only for a note whose
   original is a PDF: ask `ReaderScreen.pdf_path()`, not `source_file`. Other notes have Open original.
+- A table is imported from a PDF only where the page draws its lines (`importer/grids.py`); its text is
+  never guessed into columns.
 - A page with no text layer is read by OCR (English, Simplified and Traditional Chinese, left to
   right), and the new note says to check it. In a PDF that is all scans the page picture is flagged
   as removed; in a mixed one it stays, under the slide's title. A PDF with no text even in its

@@ -6,7 +6,10 @@ from __future__ import annotations
 import re
 import socket
 import sys
+import threading
+import time
 from collections.abc import Callable
+from concurrent.futures import CancelledError
 from dataclasses import replace
 from importlib.metadata import version
 from pathlib import Path
@@ -19,6 +22,7 @@ import pytest
 from import_helpers import files_in, scanned_pdf
 from notes_helper.db import Repository, connect
 from notes_helper.importer import ocr
+from notes_helper.importer import scan as scan_module
 from notes_helper.importer.cjk import has_cjk
 from notes_helper.importer.extract import extract
 from notes_helper.importer.items import SCANNED_MESSAGE, ExtractResult, ScannedPdfError
@@ -321,3 +325,107 @@ def test_crop_text_reads_the_box_only() -> None:
 
 def test_crop_text_finds_nothing_in_an_empty_box() -> None:
     assert crop_text(SCAN, 1, (500, 300, 700, 400)) == []
+
+
+# Pages read side by side (task 9.15)
+
+
+def _scans(folder: Path, count: int) -> Path:
+    path = build_pdf(folder / "one.pdf", [PageSpec(720, 540).text("Typed", 50, 60, 24)])
+    with open_pdf(path) as typed, open_pdf(SCAN) as scan:
+        for _ in range(count):
+            typed.import_pages(scan, [0])
+        typed.save(folder / "scans.pdf")
+    return folder / "scans.pdf"
+
+
+class Slow:
+    """Reads "Page 1", "Page 2"... by the order the pictures come in; the later, the faster."""
+
+    def __init__(self, fail_at: int = 0) -> None:
+        self.lock = threading.Lock()
+        self.threads: set[str] = set()
+        self.calls = self.stopped = self.at_once = self.most = 0
+        self.fail_at = fail_at
+
+    def __call__(self, picture: Pixels, check: Callable[[], None] = lambda: None) -> list[OcrText]:
+        with self.lock:
+            self.calls += 1
+            number = self.calls
+            self.threads.add(threading.current_thread().name)
+            self.at_once += 1
+            self.most = max(self.most, self.at_once)
+        try:
+            if number == self.fail_at:
+                raise ValueError("broken")
+            for _ in range(20 if number % 2 else 2):
+                time.sleep(0.01)
+                check()
+        except CancelledError:
+            self.stopped += 1
+            raise
+        finally:
+            with self.lock:
+                self.at_once -= 1
+        return [text_at(f"Page {number} with enough letters to be read as text", 100, 100)]
+
+
+def _side_by_side(monkeypatch: pytest.MonkeyPatch, reader: Slow) -> None:
+    """``reader`` in the place of the app's own, two pages at once on any machine."""
+    monkeypatch.setattr(scan_module, "read_picture", reader)
+    monkeypatch.setattr(scan_module, "pictures_at_once", lambda: 2)
+
+
+def test_pages_read_side_by_side_keep_their_order(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    reader = Slow()
+    _side_by_side(monkeypatch, reader)
+    pdf = _scans(tmp_path, 5)
+    seen: list[tuple[int, int]] = []
+    after = read_scanned_pages(
+        pdf,
+        extract(pdf, tmp_path / "a", scans=True),
+        reader=reader,
+        progress=lambda done, total: seen.append((done, total)),
+    )
+    first = [page.lines[0].text.split(" with")[0] for page in after.pages if page.lines]
+    assert [text for text in first if text.startswith("Page")] == [f"Page {n}" for n in range(1, 6)]
+    assert seen == [(n, 5) for n in range(6)]
+    assert reader.most == 2
+
+
+def test_a_cancel_stops_the_pages_being_read(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    reader = Slow()
+    _side_by_side(monkeypatch, reader)
+    pdf = _scans(tmp_path, 5)
+    extracted = extract(pdf, tmp_path / "a", scans=True)
+    checked: set[str] = set()
+
+    def check() -> None:
+        checked.add(threading.current_thread().name)
+        if reader.calls >= 2:
+            raise ImportCancelledError()
+
+    with pytest.raises(ImportCancelledError):
+        read_scanned_pages(pdf, extracted, reader=reader, check=check)
+    assert reader.calls <= 3
+    assert reader.at_once == 0  # none goes on behind the student's back
+    assert checked == {threading.current_thread().name}
+
+
+def test_an_error_on_one_page_ends_the_import(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    reader = Slow(fail_at=2)
+    _side_by_side(monkeypatch, reader)
+    pdf = _scans(tmp_path, 4)
+    with pytest.raises(ValueError, match="broken"):
+        read_scanned_pages(pdf, extract(pdf, tmp_path / "a", scans=True), reader=reader)
+    assert reader.at_once == 0
+
+
+def test_two_pictures_at_most_are_read_at_once() -> None:
+    assert 1 <= ocr.pictures_at_once() <= 2

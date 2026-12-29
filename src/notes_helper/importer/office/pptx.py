@@ -35,7 +35,7 @@ from notes_helper.importer.office.drawing import (
     alt_text,
     blip_part,
     chart_entry,
-    diagram_lines,
+    diagram_entries,
     is_decorative,
     points,
     table_entries,
@@ -265,11 +265,11 @@ class _Reader:
                     for entry in table_entries(_rows(found), header, page, box):
                         yield _Paragraph(entry, _DEFAULT_SIZE)
                 elif found.tag == "dgm:relIds":
-                    lines = diagram_lines(self._package, part, found.get("r:dm", ""))
-                    for i, (level, text) in enumerate(lines):
-                        item = text_item(page, text, _slice(box, i, len(lines)), _DEFAULT_SIZE)
-                        entry = Entry("text", item, level=level, listed=True, first=i == 0)
-                        yield _Paragraph(entry, _DEFAULT_SIZE)
+                    link = found.get("r:dm", "")
+                    for drawn in diagram_entries(
+                        self._package, part, link, self._pictures, page, box, alt
+                    ):
+                        yield flagged(*drawn)
                 elif found.tag == "c:chart":
                     link = found.get("r:id", "")
                     yield flagged(*chart_entry(self._package, part, link, page, box, alt))

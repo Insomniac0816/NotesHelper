@@ -36,6 +36,7 @@ class TextOp:
     rgba: RGBA
     angle: float  # degrees counter-clockwise, turned about the start of the baseline
     font_file: Path | None = None  # an embedded font instead of Helvetica
+    font: str = "Helvetica"  # one of PDF's standard fonts
 
 
 @dataclass(frozen=True)
@@ -51,13 +52,21 @@ class ImageOp:
     mark: bool = False  # a dark block in the middle (like a diagram's content)
 
 
+@dataclass(frozen=True)
+class LineOp:
+    x0: float
+    top0: float
+    x1: float
+    top1: float
+
+
 @dataclass
 class PageSpec:
     width: float = 600
     height: float = 800
     rotation: int = 0
     # Drawn in this order: later entries are on top.
-    ops: list[TextOp | ImageOp] = field(default_factory=list)
+    ops: list[TextOp | ImageOp | LineOp] = field(default_factory=list)
 
     def text(
         self,
@@ -69,11 +78,25 @@ class PageSpec:
         rgba: RGBA = (0, 0, 0, 255),
         angle: float = 0,
         font_file: Path | None = None,
+        font: str = "Helvetica",
     ) -> PageSpec:
         """Text whose glyphs start about ``top`` points from the top edge. ``rgba``'s alpha
         makes it see-through; ``angle`` turns it counter-clockwise. ``font_file``: a font
         to embed and draw it in (a maths font, say) instead of Helvetica."""
-        self.ops.append(TextOp(text, x, top, size, mode, rgba, angle, font_file))
+        self.ops.append(TextOp(text, x, top, size, mode, rgba, angle, font_file, font))
+        return self
+
+    def line(self, x0: float, top0: float, x1: float, top1: float) -> PageSpec:
+        """A thin black line, from the top edge down."""
+        self.ops.append(LineOp(x0, top0, x1, top1))
+        return self
+
+    def grid(self, xs: list[float], tops: list[float]) -> PageSpec:
+        """The lines of a table with these column and row edges."""
+        for top in tops:
+            self.line(xs[0], top, xs[-1], top)
+        for x in xs:
+            self.line(x, tops[0], x, tops[-1])
         return self
 
     def spaced(self, text: str, x: float, top: float, size: float, gap: float) -> PageSpec:
@@ -127,6 +150,13 @@ def _build_pdf(path: Path, pages: list[PageSpec]) -> Path:
         for op in spec.ops:
             if isinstance(op, TextOp):
                 _add_text(doc, page, spec, op)
+            elif isinstance(op, LineOp):
+                drawn = raw.FPDFPageObj_CreateNewPath(op.x0, spec.height - op.top0)
+                raw.FPDFPath_LineTo(drawn, op.x1, spec.height - op.top1)
+                raw.FPDFPageObj_SetStrokeColor(drawn, 0, 0, 0, 255)
+                raw.FPDFPageObj_SetStrokeWidth(drawn, 0.75)
+                raw.FPDFPath_SetDrawMode(drawn, raw.FPDF_FILLMODE_NONE, True)
+                raw.FPDFPage_InsertObject(page.raw, drawn)
             else:
                 _add_image(doc, page, spec, op)
         if spec.rotation:
@@ -140,7 +170,7 @@ def _build_pdf(path: Path, pages: list[PageSpec]) -> Path:
 
 def _add_text(doc: pdfium.PdfDocument, page: pdfium.PdfPage, spec: PageSpec, op: TextOp) -> None:
     if op.font_file is None:
-        obj = raw.FPDFPageObj_NewTextObj(doc.raw, b"Helvetica", ctypes.c_float(op.size))
+        obj = raw.FPDFPageObj_NewTextObj(doc.raw, op.font.encode(), ctypes.c_float(op.size))
     else:
         data = op.font_file.read_bytes()
         font = raw.FPDFText_LoadFont(

@@ -6,6 +6,7 @@ from __future__ import annotations
 import hashlib
 import re
 from collections.abc import Iterable, Iterator, Sequence
+from dataclasses import replace
 from pathlib import Path
 from typing import Final
 from xml.etree.ElementTree import Element
@@ -166,11 +167,16 @@ def chart_entry(
     return Entry("chart", item, graph=found.chart.to_json(), caption=found.caption or alt), None
 
 
-def diagram_lines(package: Package, part: str, relation: str) -> list[tuple[int, str]]:
-    """The text of a SmartArt diagram, as (level, text), in its own order."""
+def diagram_entries(
+    package: Package, part: str, relation: str, pictures: Pictures, page: int, box: Box, alt: str
+) -> Iterator[tuple[Entry, RemovedReason | None]]:
+    """A SmartArt diagram as list items, in its own order, each with its picture under it. One
+    with nothing in it is a line that names it, left out: the app cannot draw the shape."""
     link = package.links(part).get(relation)
-    root = package.xml(link.target) if link is not None and not link.external else None
+    data = link.target if link is not None and not link.external else None
+    root = package.xml(data) if data is not None else None
     texts: dict[str, str] = {}
+    shown: dict[str, list[str | None]] = {}  # the pictures of each point, by their parts
     top: list[str] = []
     for point in _children(root, "dgm:ptLst"):
         name, kind = point.get("modelId", ""), point.get("type", "node")
@@ -181,27 +187,50 @@ def diagram_lines(package: Package, part: str, relation: str) -> list[tuple[int,
             paragraphs = [e for e in body if e.tag == "a:p"] if body is not None else []
             words = ("".join(e.text or "" for e in p.iter() if e.tag == "a:t") for p in paragraphs)
             texts[name] = " ".join(" ".join(words).split())
+        elif kind == "pres" and data is not None:  # how a point is drawn
+            has_picture, picture = blip_part(package, data, child(point, "dgm:spPr"))
+            about = child(point, "dgm:prSet")
+            if has_picture and about is not None:
+                shown.setdefault(about.get("presAssocID", ""), []).append(picture)
     below: dict[str, list[tuple[int, str]]] = {}
-    for link_ in _children(root, "dgm:cxnLst"):
-        if link_.get("type", "parOf") == "parOf":
-            order = int(link_.get("srcOrd") or 0)
-            below.setdefault(link_.get("srcId", ""), []).append((order, link_.get("destId", "")))
-    lines: list[tuple[int, str]] = []
+    for join in _children(root, "dgm:cxnLst"):
+        if join.get("type", "parOf") == "parOf":
+            order = int(join.get("srcOrd") or 0)
+            below.setdefault(join.get("srcId", ""), []).append((order, join.get("destId", "")))
+    found: list[tuple[int, str | None, str | None]] = []  # level, then a text or a picture
     seen: set[str] = set()
 
     def walk(name: str, level: int) -> None:
         for _, at in sorted(below.get(name, ())):
-            if at in seen or at not in texts:
-                continue
-            seen.add(at)
-            if texts[at]:
-                lines.append((level, texts[at]))
-            walk(at, level + 1 if texts[at] else level)
+            if at not in seen and at in texts:
+                add(at, level)
+                walk(at, level + 1 if texts[at] else level)
+
+    def add(name: str, level: int) -> None:
+        seen.add(name)
+        if texts[name]:
+            found.append((level, texts[name], None))
+        for picture in shown.pop(name, ()):
+            found.append((level + 1 if texts[name] else level, None, picture))
 
     for name in top:
         walk(name, 0)
-    lines += [(0, text) for name, text in texts.items() if text and name not in seen]
-    return lines
+    for name in texts:
+        if name not in seen:
+            add(name, 0)
+    found += [(0, None, picture) for others in shown.values() for picture in others]
+    if not found:
+        text = f"Diagram: {alt}" if alt else "Diagram"
+        yield Entry("text", text_item(page, text, box), first=True), "unsupported"
+    height = (box[3] - box[1]) / max(len(found), 1)
+    for i, (level, line, picture) in enumerate(found):
+        y = box[1] + i * height
+        reason: RemovedReason | None = None
+        if line is not None:
+            entry = Entry("text", text_item(page, line, (box[0], y, box[2], y + height)))
+        else:  # how large it is drawn is not said here
+            entry, reason = pictures.entry(picture, page, (box[0], y, box[0], y), "")
+        yield replace(entry, level=level, listed=True, first=i == 0), reason
 
 
 def _children(root: Element | None, name: str) -> Iterable[Element]:

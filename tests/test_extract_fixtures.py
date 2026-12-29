@@ -67,7 +67,7 @@ def _order_problem(fixture: Fixture, result: ExtractResult) -> str | None:
         for siblings in fixture.expected.sibling_lists():
             pos = 0
             for node in (n for n in siblings if n.source_page == page.number):
-                needle = _IMAGE if node.type == "image" else _squeeze(_norm(node.content))
+                needle = _IMAGE if node.type == "image" else _squeeze(_norm(node.printed))
                 found = text.find(needle, pos)
                 if found < 0:
                     return (

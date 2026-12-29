@@ -863,3 +863,124 @@ def test_an_equation_picture_keeps_its_text_as_the_caption_where_it_was_read() -
         ("image", "lim x→2 x² = 4"),
         ("line", "by the product rule."),
     ]
+
+
+# Numbered sections, wrapped text and formulas (task 9.15)
+
+
+def paper(*pages: Sequence[Item]) -> ExtractResult:
+    """Pages taller than wide: a document, not slides."""
+    result = doc(*pages)
+    tall = tuple(dataclasses.replace(p, width=600.0, height=800.0) for p in result.pages)
+    return dataclasses.replace(result, pages=tall)
+
+
+def prose(page: int, top: float, count: int = 3) -> list[Item]:
+    """A paragraph of ``count`` full lines."""
+    text = "plain words that go on to the very end of the line here"
+    return [ln(page, text if i else text.capitalize(), 60, top + 14 * i, 12) for i in range(count)]
+
+
+def test_numbered_titles_of_a_document_are_its_headings() -> None:
+    pages = [
+        [
+            ln(1, "1. Numbers", 60, 40, 16, bold=True),
+            *prose(1, 70),
+            ln(1, "1.1. Kinds of numbers", 60, 140, 12, bold=True),
+            *prose(1, 170),
+        ],
+        [ln(2, "2. Functions", 60, 40, 16, bold=True), *prose(2, 70)],
+    ]
+
+    def titles(*all_pages: list[Item]) -> list[str]:
+        lines = outline(build_tree(paper(*all_pages)))
+        return [line for line in lines if "plain words" not in line.lower()]
+
+    course = [ln(1, "Calculus", 60, 10, 26, bold=True), *pages[0]]
+    assert titles(course, pages[1]) == [
+        "chapter: Calculus @1",
+        "  heading: 1. Numbers @1",
+        "    heading: 1.1. Kinds of numbers @1",
+        "  heading: 2. Functions @2",
+    ]
+    # With no title over them, the sections are the chapters.
+    assert titles(*pages) == [
+        "chapter: 1. Numbers @1",
+        "  heading: 1.1. Kinds of numbers @1",
+        "chapter: 2. Functions @2",
+    ]
+
+
+def test_a_numbered_list_on_a_slide_is_not_sections() -> None:
+    slide = [
+        ln(1, "Steps", 60, 30, 36, bold=True),
+        ln(1, "1. Plan the work", 60, 120, 20, bold=True),
+        ln(1, "2. Do the work", 60, 160, 20, bold=True),
+        ln(1, "3. Check the work", 60, 200, 20, bold=True),
+    ]
+    nodes = [n for top in build_tree(doc(slide)).nodes for n in top.walk()]
+    (steps,) = [n for n in nodes if n.content == "Steps"]
+    assert [c.content for c in steps.children] == [
+        "1. Plan the work",
+        "2. Do the work",
+        "3. Check the work",
+    ]
+
+
+def test_a_chapter_label_joins_the_title_under_it() -> None:
+    page = [ln(1, "Chapter 3", 60, 40, 18), ln(1, "Limits", 60, 66, 26, bold=True), *prose(1, 130)]
+    assert build_tree(paper(page)).nodes[0].content == "Chapter 3 Limits"
+
+
+def test_a_wrapped_hyphen_goes_only_when_the_whole_word_is_elsewhere() -> None:
+    def joined(other: str) -> str:
+        wrapped = [
+            ln(1, "This is a long sentence that is about how a separ-", 60, 40, 12),
+            ln(1, "ation of the parts can be told from the whole of it", 60, 54, 12),
+        ]
+        nodes = build_tree(paper([*wrapped, ln(1, other, 60, 200, 12)])).nodes
+        return next(n.content for top in nodes for n in top.walk() if "sentence" in n.content)
+
+    assert "a separation of" in joined("The separation is clean.")
+    assert "a separ-ation of" in joined("Nothing else is said.")
+
+
+def test_two_equations_under_each_other_stay_two_lines() -> None:
+    page = [ln(1, "f(x) = x + 2", 60, 40, 12), ln(1, "g(x) = x + 3", 60, 54, 12), *prose(1, 120)]
+    texts = [n.content for top in build_tree(paper(page)).nodes for n in top.walk()]
+    assert any(t.endswith("f(x) = x + 2") for t in texts)
+    assert "g(x) = x + 3" in texts
+
+
+def test_pieces_of_a_formula_are_not_titles() -> None:
+    page = [
+        *prose(1, 40),
+        ln(1, "lim", 100, 110, 16),
+        ln(1, "x\u21920", 100, 128, 9),
+        *prose(1, 160),
+    ]
+    nodes = [n for top in build_tree(paper(page)).nodes[0:] for n in top.walk()]
+    assert all(n.type not in ("heading", "block") for n in nodes if n.content.startswith("lim"))
+
+
+def test_a_table_is_a_node_under_its_title() -> None:
+    cells = '{"header": true, "rows": [["Name", "Count"], ["Apple", "3"]]}'
+    table = dataclasses.replace(ln(1, "Name Count Apple 3", 60, 150), table=cells)
+    slide = [ln(1, "Fruit", 60, 30, 36, bold=True), ln(1, "A list", 60, 100), table]
+    nodes = [n for top in build_tree(doc(slide)).nodes for n in top.walk()]
+    (found,) = [n for n in nodes if n.type == "table"]
+    assert found.content == cells
+    (title,) = [n for n in nodes if n.content == "Fruit"]
+    assert found in title.children
+
+
+def test_the_last_text_of_a_slide_is_no_title_of_the_next() -> None:
+    first = [
+        ln(1, "Step one", 60, 30, 36, bold=True),
+        ln(1, "Some text to read here", 60, 120, 20),
+        ln(1, "Size = 24", 60, 300, 28),
+    ]
+    second = [ln(2, "Step two", 60, 30, 36, bold=True), ln(2, "More text to read", 60, 120, 20)]
+    nodes = [n for top in build_tree(doc(first, second)).nodes for n in top.walk()]
+    (last,) = [n for n in nodes if n.content == "Size = 24"]
+    assert (last.type, last.children) == ("line", [])

@@ -10,7 +10,8 @@ from pathlib import Path
 import pypdfium2 as pdfium
 import pytest
 
-from notes_helper.importer.extract import extract
+from notes_helper.core.table import Table
+from notes_helper.importer.extract import _Char, _join_slashes, _spaces, extract
 from notes_helper.importer.items import (
     SCANNED_MESSAGE,
     ExtractConfig,
@@ -574,3 +575,129 @@ def test_the_letters_of_a_ligature_share_its_box(tmp_path: Path) -> None:
     box = whole.lines[0].box
     assert box[0] == pytest.approx(50, abs=0.1)
     assert box[2] == pytest.approx(68, abs=0.1)
+
+
+# Tables, spaces and signs (task 9.15)
+
+
+def _table_page() -> PageSpec:
+    page = (
+        PageSpec().text("Before the table", 50, 40).grid([50, 150, 300, 400], [80, 100, 120, 140])
+    )
+    cells = (
+        ("Name", "Where", "Count"),
+        ("Apple", "In the bowl", "3"),
+        ("Pear", "On the tree", "12"),
+    )
+    for r, row in enumerate(cells):
+        for x, text in zip((55, 155, 305), row, strict=True):
+            page.text(text, x, 84 + 20 * r, rgba=(200, 0, 0, 255) if r == 0 else (0, 0, 0, 255))
+    return page.text("After the table", 50, 170)
+
+
+def test_a_table_drawn_with_lines_is_one_line_with_its_cells(tmp_path: Path) -> None:
+    pdf = build_pdf(tmp_path / "t.pdf", [_table_page()])
+    before, table, after = extract(pdf, None).lines
+    assert (before.text, after.text) == ("Before the table", "After the table")
+    read = Table.from_json(table.table)
+    assert read.header  # its style is another than the rows'
+    assert read.rows == (
+        ("Name", "Where", "Count"),
+        ("Apple", "In the bowl", "3"),
+        ("Pear", "On the tree", "12"),
+    )
+    assert table.text.startswith("Name Where Count Apple")
+
+
+def test_tables_can_be_left_as_lines(tmp_path: Path) -> None:
+    pdf = build_pdf(tmp_path / "t.pdf", [_table_page()])
+    lines = extract(pdf, None, ExtractConfig(tables=False)).lines
+    assert "In the bowl" in _texts(lines)
+    assert not any(line.table for line in lines)
+
+
+def test_a_merged_cell_holds_its_text_once(tmp_path: Path) -> None:
+    page = PageSpec()
+    for top in (80, 100, 120):
+        page.line(50, top, 350, top)
+    page.line(50, 80, 50, 120).line(350, 80, 350, 120)
+    page.line(250, 80, 250, 120).line(150, 100, 150, 120)
+    page.text("A heading over two", 55, 84).text("Count", 255, 84)
+    page.text("one", 55, 104).text("two", 155, 104).text("3", 255, 104)
+    (line,) = extract(build_pdf(tmp_path / "m.pdf", [page]), None).lines
+    assert Table.from_json(line.table).rows == (
+        ("A heading over two", "", "Count"),
+        ("one", "two", "3"),
+    )
+
+
+def test_text_in_columns_with_no_lines_is_no_table(tmp_path: Path) -> None:
+    page = PageSpec()
+    for r in range(3):
+        page.text(f"Left {r}", 50, 80 + 20 * r).text(f"Right {r}", 300, 80 + 20 * r)
+    lines = extract(build_pdf(tmp_path / "c.pdf", [page]), None).lines
+    assert len(lines) == 6
+    assert not any(line.table for line in lines)
+
+
+def test_the_axes_of_a_graph_are_no_table(tmp_path: Path) -> None:
+    page = PageSpec().line(50, 200, 350, 200).line(200, 80, 200, 320)
+    page.text("x", 340, 205).text("y", 205, 85).text("0", 190, 205).text("1", 190, 100)
+    lines = extract(build_pdf(tmp_path / "g.pdf", [page]), None).lines
+    assert not any(line.table for line in lines)
+
+
+def test_words_word_draws_an_o_before_are_points(tmp_path: Path) -> None:
+    page = PageSpec().text("o", 60, 80, font="Courier").text("Take the reverse", 78, 80)
+    page.text("o", 60, 100, font="Courier").text("Simple", 78, 100)
+    page.text("o is a letter", 60, 160)
+    assert _texts(extract(build_pdf(tmp_path / "o.pdf", [page]), None).lines) == [
+        "\u25e6 Take the reverse",
+        "\u25e6 Simple",
+        "o is a letter",
+    ]
+
+
+def _char(text: str, x: float, *, width: float = 5.0, font: str = "CMR10") -> _Char:
+    return _Char(
+        text=text,
+        box=(x, 0.0, x + width, 10.0),
+        origin=(x, 8.0),
+        size=10.0,
+        font=font,
+        bold=False,
+        rgba=(0, 0, 0, 255),
+        angle=0,
+        z=0,
+        hidden=False,
+        covered=False,
+        space_before=False,
+        real_space=False,
+    )
+
+
+def test_a_slash_drawn_through_a_sign_is_one_sign() -> None:
+    def joined(slash: str, font: str, sign: str, apart: float = 0.0) -> str:
+        chars = [_char("a", 0), _char(slash, 10, font=font), _char(sign, 10 + apart)]
+        return "".join(c.text for c in _join_slashes(chars))
+
+    assert joined("\u0338", "CMSY10", "=") == "a\u2260"
+    assert joined("6", "CMSY10", "=") == "a\u2260"  # how old LaTeX fonts name the slash
+    assert joined("6", "CMSY10", "\u2261") == "a\u2262"
+    assert joined("6", "CMR10", "=") == "a6="  # a digit
+    assert joined("6", "CMSY10", "=", apart=6) == "a6="
+
+
+def test_a_narrow_gap_is_a_space_where_letters_touch() -> None:
+    def line(text: str, letter_gap: float, word_gap: float) -> str:
+        chars, x = [], 0.0
+        for word in text.split():
+            for ch in word:
+                chars.append(_char(ch, x))
+                x += 5 + letter_gap
+            x += word_gap - letter_gap
+        spaces = _spaces(chars)
+        return "".join((" " if s else "") + c.text for c, s in zip(chars, spaces, strict=True))
+
+    assert line("tight set words", 0.0, 1.7) == "tight set words"
+    assert line("apart", 1.7, 0.0) == "apart"  # letter-spaced: the same gap is none

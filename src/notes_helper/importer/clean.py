@@ -343,7 +343,8 @@ def _is_toc(entries: Sequence[Line], later: str, config: CleanConfig) -> bool:
 
 def _find_tables_of_contents(pages: Sequence[Page], config: CleanConfig, take: Take) -> None:
     """A contents, outline or agenda page: a title, then entries. The title and everything
-    after it on the page (in reading order) are removed as one item."""
+    after it on the page (in reading order) are removed as one item. A page of only entries
+    right after it, in the same print, is more of the table and goes too, as an item of its own."""
     texts = [" ".join(_words(line.text) for line in page.lines) for page in pages]
     for index, page in enumerate(pages):
         lines = page.lines
@@ -353,4 +354,30 @@ def _find_tables_of_contents(pages: Sequence[Page], config: CleanConfig, take: T
                 if _is_toc(lines[i + 1 :], later, config):
                     start = page.items.index(line)
                     take(line, "table_of_contents", page.items[start + 1 :])
+                    _take_more_contents(
+                        pages[index + 1 :], texts[index + 1 :], lines[i + 1 :], take, config
+                    )
                 break
+
+
+def _take_more_contents(
+    pages: Sequence[Page],
+    texts: Sequence[str],
+    entries: Sequence[Line],
+    take: Take,
+    config: CleanConfig,
+) -> None:
+    """Remove the pages at the start of ``pages`` that go on with a table of contents whose
+    lines are ``entries``. ``texts`` are the words of each page."""
+    sizes = Counter(line.size for line in entries)
+    size = sizes.most_common(1)[0][0] if sizes else 0.0
+    for index, page in enumerate(pages):
+        lines = page.lines
+        later = f" {' '.join(texts[index + 1 :])} "
+        # The same small print all down the page: a page of text that starts right after the
+        # table, or a list of points that later pages repeat, is not in it.
+        if any(abs(line.size - size) > _SIZE_SLACK_PT for line in lines) or not _is_toc(
+            lines, later, config
+        ):
+            return
+        take(page.items[0], "table_of_contents", page.items[1:])

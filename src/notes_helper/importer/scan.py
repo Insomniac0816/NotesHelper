@@ -30,9 +30,12 @@ import difflib
 import itertools
 import math
 import statistics
+import threading
 import unicodedata
-from collections import Counter, defaultdict
-from collections.abc import Callable, Iterable, Sequence
+from collections import Counter, defaultdict, deque
+from collections.abc import Callable, Generator, Iterable, Sequence
+from concurrent.futures import CancelledError, Future, ThreadPoolExecutor, wait
+from contextlib import closing
 from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, Final
@@ -59,7 +62,7 @@ from notes_helper.importer.items import (
     Page,
     Removed,
 )
-from notes_helper.importer.ocr import OcrText, Reader, read_picture
+from notes_helper.importer.ocr import OcrText, Reader, pictures_at_once, read_picture
 from notes_helper.importer.render import PDFIUM_LOCK
 
 if TYPE_CHECKING:
@@ -98,6 +101,8 @@ SCAN_SHARE: Final = 0.9  # a PDF is a scan when this much of it is (one typed co
 LITTLE_TEXT: Final = 40  # a scanned page with fewer letters than this keeps its picture
 SAME_TEXT: Final = 0.85  # how alike a misread repeat is to the text it should have
 SAME_LINE_SHARE: Final = 0.5  # of the smaller height: how much of it two boxes on a line share
+
+WAIT_S: Final = 0.1  # how often a cancel is looked for while pages are being read
 
 OCR_FONT: Final = "OCR"
 
@@ -156,18 +161,17 @@ def read_scanned_pages(
     with PDFIUM_LOCK:
         pdf = pdfium.PdfDocument(pdf_path)
     try:
-        for done, page in enumerate(todo, start=1):
-            check()
-            picture, scale = _draw_page(pdf, page)
-            texts = [] if picture is None else reader(picture, check)
-            read = [_to_found(text, scale) for text in texts]
-            read = _levelled(read, page.width / 2, page.height / 2)
-            photos[page.number] = in_photo = _in_photos(read)
-            found[page.number] = [f for f in read if f not in in_photo]
-            if picture is not None:
-                insets.append(_blank_strips(picture, scale))
-            if progress is not None:
-                progress(done, len(todo))
+        reading = closing(_pictures_read(pdf, todo, reader, check))
+        with reading as pictures:
+            for done, (page, picture, scale, texts) in enumerate(pictures, start=1):
+                read = [_to_found(text, scale) for text in texts]
+                read = _levelled(read, page.width / 2, page.height / 2)
+                photos[page.number] = in_photo = _in_photos(read)
+                found[page.number] = [f for f in read if f not in in_photo]
+                if picture is not None:
+                    insets.append(_blank_strips(picture, scale))
+                if progress is not None:
+                    progress(done, len(todo))
     finally:
         with PDFIUM_LOCK:
             pdf.close()
@@ -193,6 +197,54 @@ def read_scanned_pages(
         removed.extend(left_out)
     removed.sort(key=lambda r: r.page)
     return ExtractResult(pages=tuple(pages), removed=tuple(removed))
+
+
+def _pictures_read(
+    pdf: Any, pages: Sequence[Page], reader: Reader, check: Check
+) -> Generator[tuple[Page, Pixels | None, float, list[OcrText]]]:
+    """Each of ``pages`` in order, with its picture, its scale and the text read from it.
+
+    The app's own reader reads a few pages side by side (``pictures_at_once``), which uses the
+    processor better than one page on all of it. Pages are drawn here, one at a time as PDFium
+    needs, and only one more than are being read are held. ``check`` is called on this thread
+    alone, also while it waits; when it raises, the pages being read stop too.
+    """
+    at_once = pictures_at_once() if reader is read_picture else 1
+    if at_once == 1 or len(pages) == 1:
+        for page in pages:
+            check()
+            picture, scale = _draw_page(pdf, page)
+            yield page, picture, scale, [] if picture is None else reader(picture, check)
+        return
+    stopped = threading.Event()
+
+    def stop() -> None:
+        if stopped.is_set():
+            raise CancelledError
+
+    waiting: deque[tuple[Page, Pixels | None, float, Future[list[OcrText]] | None]] = deque()
+
+    def first() -> tuple[Page, Pixels | None, float, list[OcrText]]:
+        page, picture, scale, reading = waiting.popleft()
+        while reading is not None:
+            check()
+            if wait([reading], timeout=WAIT_S).done:
+                return page, picture, scale, reading.result()
+        return page, picture, scale, []
+
+    with ThreadPoolExecutor(at_once, thread_name_prefix="ocr") as pool:
+        try:
+            for page in pages:
+                check()
+                picture, scale = _draw_page(pdf, page)
+                reading = None if picture is None else pool.submit(reader, picture, stop)
+                waiting.append((page, picture, scale, reading))
+                if len(waiting) > at_once:
+                    yield first()
+            while waiting:
+                yield first()
+        finally:
+            stopped.set()  # after an error or a cancel: the pool waits for its threads to end
 
 
 def crop_text(

@@ -21,7 +21,7 @@ import pytest
 
 FIXTURES_DIR: Final = Path(__file__).resolve().parents[1] / "fixtures"
 
-NodeType = Literal["chapter", "heading", "block", "line", "image"]
+NodeType = Literal["chapter", "heading", "block", "line", "image", "table"]
 Category = Literal[
     "slide_export",
     "word_export",
@@ -61,6 +61,11 @@ class ExpectedNode:
     content: str
     source_page: int
     children: tuple[ExpectedNode, ...] = ()
+
+    @property
+    def printed(self) -> str:
+        """Its text as the page shows it: a table's without the marks between its cells."""
+        return self.content.replace("|", " ") if self.type == "table" else self.content
 
     def walk(self) -> Iterator[ExpectedNode]:
         """This node, then its descendants, depth first."""

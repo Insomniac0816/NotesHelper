@@ -273,7 +273,7 @@ class _Writer:
 
     def _paragraph(self, lines: Sequence[str]) -> None:
         """A paragraph or heading, after a blank line."""
-        if self._out:
+        if self._out and self._out[-1]:
             self._out.append("")
         self._out.extend(lines)
         self._in_list = False
@@ -285,6 +285,16 @@ class _Writer:
         self._out.append(INDENT * depth + "- " + lines[0])
         self._out.extend(INDENT * (depth + 1) + line for line in lines[1:])
         self._in_list = True
+
+    def _table(self, item: TreeNode, depth: int) -> None:
+        """A table among bullets at nesting ``depth``, indented as part of the bullet it is
+        under: at the left edge it would end the list, and a bullet after it that is indented
+        would show as code."""
+        rows = pipe_table(Table.from_json(item.node.content))
+        if depth and self._in_list:
+            self._out += ["", *(INDENT * depth + row for row in rows), ""]
+        else:
+            self._paragraph(rows)
 
     def _picture(self, item: TreeNode) -> list[str]:
         node = item.node
@@ -367,7 +377,7 @@ class _Writer:
             node = item.node
             lines = formatted_lines(node.content, node.marks)
             if node.type is NodeType.TABLE:
-                self._paragraph(pipe_table(Table.from_json(node.content)))
+                self._table(item, depth)
                 continue
             if node.type is NodeType.EQUATION:
                 if node.content.strip():

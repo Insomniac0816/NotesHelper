@@ -28,8 +28,8 @@ its siblings (see `tests/test_build_fixtures.py`).
 
 - **Subtitle under a slide title becomes a block** (E, page 4). A short 15 pt subtitle above
   smaller card labels counts as a title, so the cards nest under it.
-- **Table cells become lines or blocks** (E, pages 4 and 9 onward; D, page 6). Tables are not
-  recognised: each cell is a paragraph, and an all-caps cell such as a column type can become
+- **Table cells become lines or blocks**. Fixed for tables drawn with lines (task 9.15), as on E's and
+  D's pages; in a table without lines each cell is a paragraph, and an all-caps cell such as a column type can become
   a block.
 - **Labels beside text interleave with it** (C, page 3). Titles in a right-hand column and
   text on the left come out in a mixed order, so some lines land under the wrong label.
@@ -63,7 +63,7 @@ Left as they are:
   "INSERT" in two rows), not repeated slides.
 - **A table header that repeats the slide title** (B, page 21): the slide titles
   "Terminology" and "Terminology (Cont.)" merge, but the table's "Terminology" column header
-  on page 21 stays a block, as tables are not recognised yet.
+  on page 21 stayed a block. It is a cell of its table since task 9.15.
 - **Different titles with the same first words** ("Direct Mapping - Step 1", "Step 2") are
   not merged; only titles that are the same once markers are dropped.
 
@@ -188,7 +188,8 @@ covered. Other covered text is still removed as `hidden_text`.
 - **A limit beside a wrapped line**: a line of maths right under a prose line, at line
   spacing and starting where it starts, is the end of that sentence and stays text, even
   if it was meant as a short display line.
-- **Tables of maths** (F, page 59) stay text: rows of a table are not a fraction's parts.
+- **Tables of maths** stay text unless the page draws their lines (task 9.15): rows of a table are
+  not a fraction's parts.
 - **A PDF of nothing but display equations** imports as pictures, but the builder finds no
   title and reports an empty note; no fixture has one.
 - **Search needs the caption's characters**, as for scripts: "x²" finds "x²", not "x^2".
@@ -219,8 +220,8 @@ is what most of the missing rows have wrong.
 
 ## Seen after task 7.11: symbol-font characters
 
-Found in a student's own slide export (not a fixture), imported after task 7.11. Not fixed;
-no task yet.
+Found in a student's own slide export (not a fixture), imported after task 7.11. The arrows are
+fixed since task 9.15 (`importer/symbol_fonts.py`): the font's name decides which sign a code is.
 
 - **Arrows from a Symbol or Wingdings font come in as private-use characters.** The PDF's
   font has no real Unicode mapping for its arrow glyphs, so "Y ← A + B" imports as
@@ -239,3 +240,42 @@ no task yet.
   character. Qt then logs "OpenType support missing for ..., script 19" for every font it
   tries while drawing it. The PDF's text says this letter, so it is left as it is; the
   student can delete the row.
+
+## Task 9.15: accuracy
+
+| Fixture | Before | After | |
+|---|---:|---:|---|
+| H | 13%  | 73%  | 11 of 15 |
+| G | 62%  | 100% | 48 of 48 |
+| F | 11%  | 96%  | 44 of 46 (its tree gained the title of chapter 3) |
+| E | 96%  | 96%  | 25 of 26 |
+| B | 100% | 100% | 19 of 19 |
+
+Fixed, each with a test on made-up pages:
+
+- **Numbered sections** ("6. Examples", "6.1 ...") are headings at the level their number gives, when
+  they are bold or larger than the text and the numbers go on. Points right after one another are a
+  list. A document that starts with "1. ..." and has no title over it gets a chapter for each section.
+- **"Chapter 3" over its title** is one title.
+- **A table of contents that goes on over the page** is removed whole, one item for each page.
+- **A word that wraps at a hyphen** is joined when the whole word is elsewhere in the PDF.
+- **Maths**: pieces of a formula are not titles, "≠" is one sign, narrow spaces in LaTeX text are kept,
+  and two equations under each other stay two rows.
+- **Tables drawn with lines** are table nodes, with merged cells (`importer/grids.py`).
+- **The last text of a slide** is not a title of the next slide.
+- **Word's "o" bullets** in a PDF are bullets.
+- **SmartArt in PowerPoint and Word**: its pictures go under their text, and a diagram with no text in it
+  is flagged. Both were lost without a word before.
+- **Markdown export**: a table under a bullet is part of the list. The rows after it showed as code.
+
+Left as they are:
+
+- **A hyphen stays** when the whole word is nowhere else in the PDF ("re-flection", H).
+- **Tables with no lines** stay text. A graph with a grid behind it could look like a table: grids that
+  are half empty, or cross without a frame, are not taken as one.
+- **A text box in the middle of a paragraph** (Word saved as PDF): the lines run round it on both sides,
+  and that paragraph comes out in pieces, in the wrong order. The Word file itself imports whole.
+- **A SmartArt chart of levels in a PDF** gives its boxes as a flat list, as the PDF holds no levels. The
+  PowerPoint file gives them.
+- **A table's header row in a PDF** is found by its style, so one that looks like the rows is a row.
+- **Fractions inside a line** still break apart (F, H).

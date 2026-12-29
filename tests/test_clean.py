@@ -433,3 +433,26 @@ def test_thresholds_come_from_the_config() -> None:
     strict = CleanConfig(repeat_page_share=1.0)
     assert not any(r.reason == "footer" for r in clean(source, strict).removed)
     assert any(r.reason == "footer" for r in clean(source).removed)
+
+
+def test_contents_that_go_on_over_the_page_are_removed_whole() -> None:
+    first = [line(1, "Contents", 60, 40, 30)]
+    first += [line(1, f"{NAMES[i]} ........ {i + 2}", 60, 100 + 30 * i, 12) for i in range(1, 6)]
+    second = [line(2, f"{NAMES[i]} ........ {i + 2}", 60, 40 + 30 * i, 12) for i in range(6, 11)]
+    text = body(3, "Alpha", "Some text to read")
+    result = clean(doc(first, second, text))
+    assert kept(result)[:2] == [[], []]
+    assert kept(result)[2] == ["Alpha", "Some text to read"]
+    # One item for each page, so that each can be restored by itself.
+    assert [(r.page, r.reason) for r in result.removed] == [
+        (1, "table_of_contents"),
+        (2, "table_of_contents"),
+    ]
+
+
+def test_a_page_of_text_after_the_contents_is_kept() -> None:
+    first = [line(1, "Contents", 60, 40, 30)]
+    first += [line(1, f"{NAMES[i]} ........ {i + 2}", 60, 100 + 30 * i, 12) for i in range(1, 6)]
+    second = [line(2, "Alpha", 60, 40, 24), line(2, "All that starts here is text", 60, 90, 12)]
+    result = clean(doc(first, second, body(3, "Bravo")))
+    assert kept(result)[1] == ["Alpha", "All that starts here is text"]

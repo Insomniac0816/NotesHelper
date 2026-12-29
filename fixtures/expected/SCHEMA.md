@@ -34,7 +34,7 @@ written yet.
 
 | Key           | Required | Meaning |
 |---------------|----------|---------|
-| `type`        | yes      | `chapter`, `heading`, `block`, `line` or `image` |
+| `type`        | yes      | `chapter`, `heading`, `block`, `line`, `image` or `table` |
 | `content`     | yes, except for `image` | The text, copied exactly from the PDF. For an image it is optional: a few words of your own so you can tell images apart (not alt text, and never compared). |
 | `source_page` | yes      | Page number the node comes from, counting from 1 as the PDF viewer shows it. |
 | `children`    | no       | Nodes under this one. |
@@ -47,6 +47,7 @@ Choosing a type (compare `docs/design/General Notes.png`):
 | `heading` | "1. Key Characteristics of Computer Memory" | A section title. It groups blocks (or sub-headings) and is not drawn as a card. |
 | `block`   | Each card: "Location", "Capacity", "Unit of transfer" | A short title (a few words) with the lines directly under it. Shown as one card. |
 | `line`    | Each sentence inside a card | One sentence or bullet point. Nest sub-bullets as `children` of their bullet. |
+| `table`   | (none in the mockup) | A table drawn with lines. `content` holds its rows, one on each line, with ` \| ` between the cells; a merged cell is empty after its first place. A table drawn without lines imports as `line` nodes. |
 | `image`   | (none in the mockup) | A picture, chart or diagram that carries content (not a logo on every page). |
 
 Heading or block? If the title has other titled parts under it, it is a **heading**. If only

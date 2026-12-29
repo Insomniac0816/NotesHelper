@@ -43,6 +43,7 @@ DETECT_MODEL: Final = "PP-OCRv6_det_small.onnx"
 READ_MODEL: Final = "PP-OCRv6_rec_small.onnx"
 
 MAX_THREADS: Final = 8  # and at most half the processor's, so the window stays smooth
+PAGE_THREADS: Final = 4  # of them for one picture: more hardly read it faster
 DET_MIN_SIDE: Final = 736
 DET_MAX_SIDE: Final = 2000
 DET_STEP: Final = 32  # the model needs sides that are a multiple of this
@@ -109,15 +110,26 @@ def _nothing() -> None:
     pass
 
 
+def threads() -> int:
+    """How many threads reading may use on this machine, for all pictures together."""
+    return max(1, min(MAX_THREADS, (os.cpu_count() or 2) // 2))
+
+
+def pictures_at_once() -> int:
+    """How many pictures to read side by side, each with ``PAGE_THREADS`` threads: two at most,
+    as each takes some 600 MB while it is read, and three or four are no faster."""
+    return max(1, threads() // PAGE_THREADS)
+
+
 class OcrEngine:
     """The two models, loaded when made. Safe to use from several threads."""
 
-    def __init__(self, models: Path = MODELS_DIR) -> None:
+    def __init__(self, models: Path = MODELS_DIR, page_threads: int = PAGE_THREADS) -> None:
         import onnxruntime as ort
 
         ort.disable_telemetry_events()
         options = ort.SessionOptions()
-        options.intra_op_num_threads = max(1, min(MAX_THREADS, (os.cpu_count() or 2) // 2))
+        options.intra_op_num_threads = min(page_threads, threads())
         options.inter_op_num_threads = 1
         options.enable_cpu_mem_arena = False  # give the memory back between pages
         options.log_severity_level = 3

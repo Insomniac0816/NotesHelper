@@ -118,7 +118,7 @@ class ImportDraft:
 
     @property
     def title(self) -> str:
-        """The note's title: the chapter's text, or the file name when it has none."""
+        """The note's title: see ``_title``."""
         return _title(self.review.nodes, self.path)
 
     def discard(self) -> None:
@@ -411,7 +411,9 @@ def _in_order(
 
 
 def _title(nodes: tuple[DraftNode, ...], path: Path) -> str:
-    """The chapter's title, or the file name when the chapter has no text."""
+    """The chapter's title, or the file name when the chapter has no text or there are several."""
+    if len(nodes) > 1:
+        return path.stem
     for top in nodes:
         text = " ".join(top.content.split())
         if text:

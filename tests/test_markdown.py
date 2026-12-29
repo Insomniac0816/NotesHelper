@@ -11,6 +11,7 @@ import pytest
 from markdown_check import Block, expected_outline, rendered_outline
 from notes_helper.core.markdown import escape, text_lines, to_markdown
 from notes_helper.core.model import Node, NodeType, Style, TreeNode
+from notes_helper.core.table import Table
 from notes_helper.db import NotFoundError, Repository, connect
 from notes_helper.db.export import (
     IMAGES_FOLDER,
@@ -409,3 +410,16 @@ def test_a_failed_write_leaves_no_file(tmp_path: Path, monkeypatch: pytest.Monke
 def test_exporting_an_unknown_note_fails(repo: Repository, tmp_path: Path) -> None:
     with pytest.raises(NotFoundError):
         export_note(repo, 99, tmp_path, tmp_path)
+
+
+def test_a_table_under_a_bullet_stays_in_the_list() -> None:
+    cells = Table((("Name", "Count"), ("Apple", "3")), header=True)
+    shown = Block("table", "Name | Count\nApple | 3")
+    table = n("table", cells.to_json())
+    kinds = n("block", "Kinds", n("block", "Fruit", table, n("line", "After it")), n("line", "End"))
+    forest = [n("chapter", "Food", n("heading", "Lists", n("block", "All", kinds)))]
+    text = to_markdown(forest)
+    assert "  | Name | Count |" in text  # indented with its bullet
+    assert rendered_outline(text) == expected_outline(forest)
+    assert shown in rendered_outline(text)
+    assert Block("item", "After it", 2) in rendered_outline(text)  # a bullet, not code

@@ -20,20 +20,24 @@ from __future__ import annotations
 
 import ctypes
 import dataclasses
+import functools
 import hashlib
 import itertools
 import math
 import re
 import statistics
+import unicodedata
 from collections import Counter
 from collections.abc import Callable, Iterable
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Any, Final
 
 import pypdfium2 as pdfium
 import pypdfium2.raw as raw
 
+from notes_helper.core.table import Table
+from notes_helper.importer.grids import Grid, Rule, find_grids, is_table
 from notes_helper.importer.image_files import ImageWriter
 from notes_helper.importer.items import (
     Box,
@@ -53,15 +57,19 @@ from notes_helper.importer.maths import (
     document_maths_fonts,
     find_regions,
     formula_spans,
+    is_maths_font,
 )
 from notes_helper.importer.maths import caption as maths_caption
 from notes_helper.importer.maths import reading_order as maths_reading_order
 from notes_helper.importer.png import PngMode, bgr_to_rgb, encode_png
 from notes_helper.importer.render import PDFIUM_LOCK
 from notes_helper.importer.scripts import Glyph, ScriptConfig, attach_point, find, render
+from notes_helper.importer.symbol_fonts import pdf_symbol
 
 ProgressCallback = Callable[[int, int], None]
 
+_SLASH: Final = "\u0338"  # combining long solidus overlay: "=" and this are "≠"
+_TEX_SYMBOLS: Final = re.compile(r"^CMSY\d")
 _SUBSET_PREFIX: Final = re.compile(r"^[A-Z]{6}\+")
 # A short label that belongs to the text after it, even across a tab: bullets (including
 # symbol-font bullets in the private use area), "1.", "1.2", "a)", "(iv)".
@@ -72,6 +80,16 @@ _LABEL: Final = re.compile(
 _INVISIBLE_MODES: Final = frozenset({raw.FPDF_TEXTRENDERMODE_INVISIBLE, 7})  # 7: clip only
 _HYPHEN_MARKER: Final = 0x02  # PDFium's code for a hyphen at the end of a line
 _BOLD_WEIGHT: Final = 600
+# In a line with no space characters whose letters are at most this far apart (font sizes), a gap
+# of ``_TIGHT_GAP_EM`` is a space: LaTeX's letters are within 0.04 of each other, its words 0.16.
+_TOUCHING_EM: Final = 0.03
+_TIGHT_GAP_EM: Final = 0.15
+_RULE_PT: Final = 2.5  # a bar at most this thick is a line
+_STRAIGHT_PT: Final = 0.5
+_MAX_SEGMENTS: Final = 400  # a path of more is a drawing
+_MATHS_SIGNS: Final = frozenset("=+\u2212<>\u2264\u2265\u2192")
+# LaTeX's bold fonts, whose names and weights do not say so: CMBX10, CMSSBX10, CMB10, SFBX1000.
+_TEX_BOLD: Final = re.compile(r"^(?:cm|sf|ec|la)(?:ss)?b(?:x|xti|xsl)?\d", re.IGNORECASE)
 # How plain a picture is, is measured without this share of it on each side (its frame).
 _PLAIN_MARGIN: Final = 0.1
 _PLAIN_SHORT_MARGIN: Final = 0.25
@@ -220,6 +238,10 @@ def _union(boxes: Iterable[Box]) -> Box:
 
 def _project(box: Box, vx: float, vy: float) -> tuple[float, float]:
     """Extent of a box along the direction (vx, vy)."""
+    if vy == 0 and vx == 1:  # nearly all text: level, and measured along or across
+        return box[0], box[2]
+    if vx == 0 and vy == 1:
+        return box[1], box[3]
     values = [x * vx + y * vy for x in (box[0], box[2]) for y in (box[1], box[3])]
     return min(values), max(values)
 
@@ -242,10 +264,84 @@ def _addr(handle: Any) -> int:
     return ctypes.cast(handle, ctypes.c_void_p).value or 0
 
 
+@dataclass
+class _Rules:
+    """The straight lines drawn on a page, for its tables (``grids``)."""
+
+    across: list[Rule] = field(default_factory=list)
+    down: list[Rule] = field(default_factory=list)
+
+    def add(self, box: Box) -> None:
+        """A thin bar is a line, and a box is its four edges."""
+        x0, top, x1, bottom = box
+        if bottom - top <= _RULE_PT:
+            if x1 - x0 > _RULE_PT:
+                self.across.append(Rule((top + bottom) / 2, x0, x1))
+        elif x1 - x0 <= _RULE_PT:
+            self.down.append(Rule((x0 + x1) / 2, top, bottom))
+        else:
+            self.across += [Rule(top, x0, x1), Rule(bottom, x0, x1)]
+            self.down += [Rule(x0, top, bottom), Rule(x1, top, bottom)]
+
+
+def _add_path(
+    rules: _Rules, obj: pdfium.PdfObject, view: _View, forms: list[pdfium.PdfMatrix]
+) -> None:
+    """Add the lines a path draws: a bar or a box, or a stroked path of upright lines."""
+    fill, stroke = ctypes.c_int(), ctypes.c_int()
+    if not raw.FPDFPath_GetDrawMode(obj.raw, ctypes.byref(fill), ctypes.byref(stroke)):
+        return
+    if not (fill.value or stroke.value):
+        return  # only a clip: nothing is drawn
+    left, bottom, right, top = obj.get_bounds()
+    for parent in reversed(forms):
+        left, bottom, right, top = parent.on_rect(left, bottom, right, top)
+    box = view.box(left, bottom, right, top)
+    count = raw.FPDFPath_CountSegments(obj.raw)
+    thin = min(box[2] - box[0], box[3] - box[1]) <= _RULE_PT
+    if not thin and not 4 <= count <= _MAX_SEGMENTS:
+        return
+    if thin:
+        rules.add(box)
+        return
+    matrix = obj.get_matrix()
+    for parent in reversed(forms):
+        matrix = matrix.multiply(parent)
+    pieces: list[Box] = []
+    here = start = (0.0, 0.0)
+    for i in range(count):
+        segment = raw.FPDFPath_GetPathSegment(obj.raw, i)
+        kind = raw.FPDFPathSegment_GetType(segment)
+        if kind == raw.FPDF_SEGMENT_BEZIERTO:
+            return  # a rounded or drawn shape
+        x, y = ctypes.c_float(), ctypes.c_float()
+        raw.FPDFPathSegment_GetPoint(segment, ctypes.byref(x), ctypes.byref(y))
+        px, py = matrix.on_point(x.value, y.value)
+        point = view.box(px, py, px, py)[:2]
+        if kind == raw.FPDF_SEGMENT_MOVETO:
+            start = point
+        else:
+            pieces.append((*here, *point))
+        here = point
+        if raw.FPDFPathSegment_GetClose(segment) and here != start:
+            pieces.append((*here, *start))
+            here = start
+    for x0, y0, x1, y1 in pieces:
+        if abs(x1 - x0) > _STRAIGHT_PT and abs(y1 - y0) > _STRAIGHT_PT:
+            return  # a slanted line: a drawing
+    for x0, y0, x1, y1 in pieces:
+        if max(abs(x1 - x0), abs(y1 - y0)) > _RULE_PT:
+            rules.add((min(x0, x1), min(y0, y1), max(x0, x1), max(y0, y1)))
+
+
 def _collect_objects(
-    page: pdfium.PdfPage, view: _View, config: ExtractConfig | None = None
+    page: pdfium.PdfPage,
+    view: _View,
+    config: ExtractConfig | None = None,
+    rules: _Rules | None = None,
 ) -> tuple[list[_ImageObj], dict[int, int]]:
-    """Images on the page, and the drawing order (z) of every object by handle address."""
+    """Images on the page, and the drawing order (z) of every object by handle address. The
+    lines it draws are added to ``rules``, when given."""
     config = config or ExtractConfig()
     images: list[_ImageObj] = []
     z_of: dict[int, int] = {}
@@ -273,6 +369,9 @@ def _collect_objects(
                 view.box(left, bottom, right, top),
                 size.value * math.hypot(matrix.c, matrix.d),
             )
+            continue
+        if obj.type == raw.FPDF_PAGEOBJ_PATH and rules is not None:
+            _add_path(rules, obj, view, form_stack)
             continue
         if obj.type != raw.FPDF_PAGEOBJ_IMAGE or not isinstance(obj, pdfium.PdfImage):
             continue
@@ -383,8 +482,52 @@ def _font_info(tp: Any, i: int) -> tuple[str, bool]:
         name = _SUBSET_PREFIX.sub("", buf.value.decode("utf-8", "replace"))
     weight = raw.FPDFText_GetFontWeight(tp, i)
     lowered = name.lower()
-    bold = weight >= _BOLD_WEIGHT or any(w in lowered for w in ("bold", "black", "heavy"))
+    bold = (
+        weight >= _BOLD_WEIGHT
+        or any(w in lowered for w in ("bold", "black", "heavy"))
+        or _TEX_BOLD.match(name) is not None
+    )
     return name, bold
+
+
+@dataclass(frozen=True)
+class _Run:
+    """What every character of one text object shares: one PDFium call each, not one for every
+    character."""
+
+    size: float
+    font: str
+    bold: bool
+    rgba: tuple[int, int, int, int]
+    angle: int
+    z: int
+    invisible: bool
+
+
+def _run_style(tp: Any, i: int, obj: Any, z: int, view: _View) -> _Run:
+    """The style of the text object ``obj``, read from its character ``i``."""
+    matrix = raw.FS_MATRIX()
+    size, angle = float(raw.FPDFText_GetFontSize(tp, i)), 0.0
+    if raw.FPDFText_GetMatrix(tp, i, ctypes.byref(matrix)):
+        size *= math.hypot(matrix.c, matrix.d)
+        angle = math.degrees(math.atan2(matrix.b, matrix.a))
+    font, bold = _font_info(tp, i)
+    r, g, b, a = (ctypes.c_uint() for _ in range(4))
+    rgba = (0, 0, 0, 255)
+    if raw.FPDFText_GetFillColor(
+        tp, i, ctypes.byref(r), ctypes.byref(g), ctypes.byref(b), ctypes.byref(a)
+    ):
+        rgba = (r.value, g.value, b.value, a.value)
+    mode = raw.FPDFTextObj_GetTextRenderMode(obj) if obj else 0
+    return _Run(
+        size=round(size * 2) / 2,
+        font=font,
+        bold=bold,
+        rgba=rgba,
+        angle=round(angle - view.rotation) % 360,
+        z=z,
+        invisible=mode in _INVISIBLE_MODES or rgba[3] == 0,
+    )
 
 
 def _collect_chars(
@@ -398,7 +541,7 @@ def _collect_chars(
     chars: list[_Char] = []
     glyphs: list[_GlyphKey] = []  # the glyph each character was drawn with
     space_before = real_space = False
-    font_cache: dict[int, tuple[str, bool]] = {}
+    runs: dict[int, _Run] = {}  # by the address of the text object
     count = raw.FPDFText_CountChars(tp)
     skip = False
     for i in range(count):
@@ -442,42 +585,27 @@ def _collect_chars(
         raw.FPDFText_GetCharOrigin(tp, i, ctypes.byref(x), ctypes.byref(y))
         origin = view.box(x.value, y.value, x.value, y.value)[:2]
 
-        matrix = raw.FS_MATRIX()
-        nominal = float(raw.FPDFText_GetFontSize(tp, i))
-        size, angle = nominal, 0.0
-        if raw.FPDFText_GetMatrix(tp, i, ctypes.byref(matrix)):
-            size = nominal * math.hypot(matrix.c, matrix.d)
-            angle = math.degrees(math.atan2(matrix.b, matrix.a))
-
         obj = raw.FPDFText_GetTextObject(tp, i)
-        z = z_of.get(_addr(obj), -1) if obj else -1
-        mode = raw.FPDFTextObj_GetTextRenderMode(obj) if obj else 0
         key = _addr(obj)
-        if key not in font_cache:
-            font_cache[key] = _font_info(tp, i)
-        font, bold = font_cache[key]
+        run = runs.get(key) if obj else None
+        if run is None:
+            run = runs[key] = _run_style(tp, i, obj, z_of.get(key, -1) if obj else -1, view)
+        if 0xF020 <= code <= 0xF0FF:
+            text = pdf_symbol(code, run.font)
 
-        r, g, b, a = (ctypes.c_uint() for _ in range(4))
-        rgba = (0, 0, 0, 255)
-        if raw.FPDFText_GetFillColor(
-            tp, i, ctypes.byref(r), ctypes.byref(g), ctypes.byref(b), ctypes.byref(a)
-        ):
-            rgba = (r.value, g.value, b.value, a.value)
-
-        covered = _is_covered(tight, z, images, config)
-        hidden = mode in _INVISIBLE_MODES or rgba[3] == 0 or covered
+        covered = bool(images) and _is_covered(tight, run.z, images, config)
         chars.append(
             _Char(
                 text=text,
                 box=box,
-                size=round(size * 2) / 2,
-                font=font,
-                bold=bold,
-                rgba=rgba,
-                angle=round(angle - view.rotation) % 360,
-                z=z,
-                hidden=hidden,
-                covered=covered and mode not in _INVISIBLE_MODES and rgba[3] != 0,
+                size=run.size,
+                font=run.font,
+                bold=run.bold,
+                rgba=run.rgba,
+                angle=run.angle,
+                z=run.z,
+                hidden=run.invisible or covered,
+                covered=covered and not run.invisible,
                 space_before=space_before,
                 origin=origin,
                 real_space=real_space,
@@ -486,7 +614,31 @@ def _collect_chars(
         glyphs.append((key, box, origin))
         space_before = real_space = False
     _share_ligatures(chars, glyphs)
-    return chars
+    return _join_slashes(chars)
+
+
+def _join_slashes(chars: list[_Char]) -> list[_Char]:
+    """``chars`` with each "not" slash joined to the sign it is drawn through. LaTeX draws "≠" as
+    two glyphs at one spot: a slash, which old fonts report as a "6", then "="."""
+    result: list[_Char] = []
+    for char in chars:
+        slash = result[-1] if result else None
+        if (
+            slash is not None
+            and (slash.text == _SLASH or (slash.text == "6" and _TEX_SYMBOLS.match(slash.font)))
+            and math.dist(slash.origin, char.origin) <= 0.05 * max(char.size, 1.0)
+            and len(joined := unicodedata.normalize("NFC", char.text + _SLASH)) == 1
+        ):
+            result[-1] = replace(
+                char,
+                text=joined,
+                space_before=slash.space_before,
+                real_space=slash.real_space,
+                z=min(slash.z, char.z),
+            )
+        else:
+            result.append(char)
+    return result
 
 
 def _share_ligatures(chars: list[_Char], glyphs: list[_GlyphKey]) -> None:
@@ -538,9 +690,12 @@ def _is_covered(box: Box, z: int, images: list[_ImageObj], config: ExtractConfig
     )
 
 
+@functools.cache
 def _direction(angle: int) -> tuple[float, float, float, float]:
     """Unit vectors along and across the text for a counter-clockwise angle, in top-left
     page coordinates (y grows downwards)."""
+    if angle == 0:
+        return 1.0, 0.0, 0.0, 1.0
     rad = math.radians(angle)
     return math.cos(rad), -math.sin(rad), math.sin(rad), math.cos(rad)
 
@@ -579,6 +734,19 @@ def _segment(chars: list[_Char], config: ExtractConfig) -> list[_Segment]:
             segments[-1].chars.append(char)
         else:
             segments.append(_Segment([char]))
+    for i, seg in enumerate(segments):
+        # Word's second kind of bullet is the letter "o" in Courier New, set off by a tab.
+        # Kept as it is, it would be a word ("o Simple").
+        first, other = seg.chars[0], segments[i + 1 : i + 2]
+        follows = seg.chars[1:2] or [s.chars[0] for s in other]
+        if (
+            first.text == "o"
+            and first.font.lower().startswith("courier")
+            and follows
+            and not follows[0].font.lower().startswith("courier")
+            and follows[0].box[0] - first.box[2] >= _TIGHT_GAP_EM * first.size
+        ):
+            first.text = "\u25e6"
     return _attach_scripts(_merge_labels(segments, config))
 
 
@@ -761,7 +929,21 @@ def _spaces(chars: list[_Char], word_gap_em: float = 0.2) -> list[bool]:
         _project(b.box, ux, uy)[0] - _project(a.box, ux, uy)[1]
         for a, b in itertools.pairwise(chars)
     ]
-    usual = max(0.0, statistics.median(gaps)) if len(gaps) >= 3 else 0.0
+    # Letters only: a formula has a space round most of its signs ("a = b = 0").
+    inside = [
+        gap
+        for gap, (a, b) in zip(gaps, itertools.pairwise(chars), strict=True)
+        if a.text.isalpha() and b.text.isalpha()
+    ]
+    usual = max(0.0, statistics.median(inside)) if len(inside) >= 3 else 0.0
+    # LaTeX draws no spaces, and a tight justified line has narrow ones. Its letters touch, so
+    # there a smaller gap is a space for sure.
+    if (
+        (len(inside) >= 3 or any(c.text in _MATHS_SIGNS for c in chars))
+        and usual <= _TOUCHING_EM * chars[0].size
+        and not any(c.real_space for c in chars)
+    ):
+        word_gap_em = min(word_gap_em, _TIGHT_GAP_EM)
     return [False] + [
         char.space_before or gap > usual + word_gap_em * char.size
         for char, gap in zip(chars[1:], gaps, strict=True)
@@ -781,6 +963,11 @@ def _to_line(
     main = [c for c in chars if not c.script] or chars
     r, g, b, a = _dominant(c.rgba for c in main)
     spaces = _spaces(chars, config.word_gap_em)
+    letters = (c for c in main if c.text.isalpha() and not _is_maths(c.font, extra))
+    head = next(letters, None)
+    tail = next(
+        (c for c in reversed(main) if c.text.isalpha() and not _is_maths(c.font, extra)), None
+    )
     return Line(
         page=page,
         text=_text(chars, config.word_gap_em),
@@ -793,7 +980,149 @@ def _to_line(
         angle=_dominant(c.angle for c in main),
         z=min(c.z for c in chars),
         maths=formula_spans([c.text for c in chars], [c.font for c in chars], spaces, extra),
+        head=_style(head) if head else None,
+        tail=_style(tail) if tail else None,
     )
+
+
+def _is_maths(font: str, extra: frozenset[str]) -> bool:
+    return font in extra or is_maths_font(font)
+
+
+def _style(char: _Char) -> tuple[str, bool, str]:
+    r, g, b, _ = char.rgba
+    return char.font, char.bold, f"#{r:02x}{g:02x}{b:02x}"
+
+
+# --- Tables (``grids``) ----------------------------------------------------------------
+
+
+def _find_tables(
+    rules: _Rules, lines: list[Line], segment_of: dict[int, _Segment], config: ExtractConfig
+) -> tuple[list[Line], list[Line]]:
+    """The page's tables, one line each, and the lines that are in none."""
+    tables: list[Line] = []
+    for grid in find_grids(rules.across, rules.down):
+        inside = [line for line in lines if line.angle == 0 and _middle_in(line.box, grid.box)]
+        table = _read_table(grid, inside, segment_of, config)
+        if table is not None:
+            tables.append(table)
+            taken = {id(line) for line in inside}
+            lines = [line for line in lines if id(line) not in taken]
+    return tables, lines
+
+
+def _middle_in(box: Box, outer: Box) -> bool:
+    x, y = (box[0] + box[2]) / 2, (box[1] + box[3]) / 2
+    return outer[0] <= x <= outer[2] and outer[1] <= y <= outer[3]
+
+
+def _read_table(
+    grid: Grid, lines: list[Line], segment_of: dict[int, _Segment], config: ExtractConfig
+) -> Line | None:
+    """The table with the text of ``lines`` in its cells, or None if it is none after all:
+    its cells are mostly empty, or text runs over its edge."""
+    cells: list[list[tuple[Box, str, bool, str]]] = [[] for _ in grid.cells]
+    for line in lines:
+        # A line can run over several narrow cells, as only a wide gap ends it.
+        runs: list[tuple[int, list[_Char]]] = []
+        chars = segment_of[id(line)].chars
+        spaces = _spaces(chars, config.word_gap_em)
+        for char, space in zip(chars, spaces, strict=True):
+            at = grid.cell_at((char.box[0] + char.box[2]) / 2, (char.box[1] + char.box[3]) / 2)
+            if at is None:
+                return None
+            if runs and runs[-1][0] == at:
+                runs[-1][1].append(char)
+            elif runs and not space and char.text.isalpha() and runs[-1][1][-1].text.isalpha():
+                return None  # a line through a word: a drawing
+            else:
+                runs.append((at, [char]))
+        for at, run in runs:
+            text = _text(run, config.word_gap_em).strip()
+            if text:
+                box = _union(c.box for c in run)
+                cells[at].append((box, text, line.bold, line.colour))
+    texts = [_cell_text([(box, text) for box, text, _, _ in cell]) for cell in cells]
+    if not is_table(grid, texts):
+        return None
+    # A merged cell's text goes in its first cell. Rows of numbers with no lines between them
+    # are rows of their own.
+    drawn = [[""] * (len(grid.xs) - 1) for _ in range(len(grid.ys) - 1)]
+    stacks: dict[int, dict[int, list[tuple[Box, str]]]] = {}
+    for cell, text, found in zip(grid.cells, texts, cells, strict=True):
+        drawn[cell.row][cell.column] = text
+        if found:
+            stacks.setdefault(cell.row, {})[cell.column] = [(box, t) for box, t, _, _ in found]
+    rows: list[list[str]] = []
+    row_of: list[int] = []  # the grid's row each row comes from
+    for r, row in enumerate(drawn):
+        for split in _number_rows(stacks.get(r, {}), len(row)) or [row]:
+            rows.append(split)
+            row_of.append(r)
+    looks: dict[int, list[tuple[bool, str]]] = {}
+    for cell, found in zip(grid.cells, cells, strict=True):
+        looks.setdefault(cell.row, []).extend((bold, colour) for _, _, bold, colour in found)
+    # Rows and columns with nothing in them are borders or a margin round the table.
+    kept = [r for r, row in enumerate(rows) if any(row)]
+    columns = [c for c in range(len(rows[0])) if any(row[c] for row in rows)]
+    # A header is set in another style than each row under it.
+    styles = [_dominant(looks[r]) for r in sorted({row_of[k] for k in kept}) if looks.get(r)]
+    table = Table(
+        tuple(tuple(rows[r][c] for c in columns) for r in kept),
+        header=styles[0] not in styles[1:],
+    )
+    common = _dominant((ln.font, ln.size, ln.bold, ln.colour) for ln in lines)
+    usual = next(ln for ln in lines if (ln.font, ln.size, ln.bold, ln.colour) == common)
+    return replace(
+        usual,
+        text=" ".join(table.cell_text().split()),
+        box=grid.box,
+        z=min(line.z for line in lines),
+        maths=(),
+        head=None,
+        tail=None,
+        table=table.to_json(),
+    )
+
+
+def _number_rows(cells: dict[int, list[tuple[Box, str]]], width: int) -> list[list[str]]:
+    """The rows of a table row that holds a column of numbers in each cell (LaTeX tables often
+    have lines only under the header), or [] if it is one row: with words, or not level."""
+    stacks = [sorted(cell, key=lambda p: p[0][1]) for cell in cells.values()]
+    if len(stacks) < 2 or len(stacks[0]) < 2 or len({len(s) for s in stacks}) > 1:
+        return []
+    for level in zip(*stacks, strict=True):
+        tops = [box[1] for box, _ in level]
+        if max(tops) - min(tops) > 0.5 * (level[0][0][3] - level[0][0][1]):
+            return []
+        if any(len(re.findall(r"[^\W\d_]", text)) > 2 for _, text in level):
+            return []
+    if not all(any(c.isdigit() for c in stack[0][1]) for stack in stacks):
+        return []
+    rows = [[""] * width for _ in stacks[0]]
+    for column, stack in zip(cells, stacks, strict=True):
+        for row, (_, text) in zip(rows, stack, strict=True):
+            row[column] = text
+    return rows
+
+
+def _cell_text(pieces: list[tuple[Box, str]]) -> str:
+    """The text of a cell: its lines from the top down, joined as one paragraph, but a point
+    of a list starts a line of its own."""
+    rows: list[list[tuple[Box, str]]] = []
+    for piece in sorted(pieces, key=lambda p: ((p[0][1] + p[0][3]) / 2, p[0][0])):
+        middle = (piece[0][1] + piece[0][3]) / 2
+        if rows and middle < rows[-1][0][0][3]:
+            rows[-1].append(piece)
+        else:
+            rows.append([piece])
+    text = ""
+    for row in rows:
+        words = " ".join(t for _, t in sorted(row, key=lambda p: p[0][0]))
+        point = _LABEL.match(words.split()[0]) is not None and " " in words
+        text += ("\n" if point else " ") + words if text else words
+    return text
 
 
 # --- Images ----------------------------------------------------------------------------
@@ -964,7 +1293,8 @@ def _extract_page(
         width, height = view.size
         textpage = page.get_textpage()
         try:
-            image_objs, z_of = _collect_objects(page, view, config)
+            rules = _Rules()
+            image_objs, z_of = _collect_objects(page, view, config, rules)
             chars = _collect_chars(textpage, view, z_of, image_objs, config)
         finally:
             textpage.close()
@@ -987,6 +1317,10 @@ def _extract_page(
                     covered.add(id(line))
             else:
                 lines.append(line)
+
+        tables: list[Line] = []
+        if config.tables:
+            tables, lines = _find_tables(rules, lines, segment_of, config)
 
         equations: list[_Equation] = []
         if config.display_equations:
@@ -1026,9 +1360,9 @@ def _extract_page(
                 removed.append(Removed(image, "hidden_image"))
             else:
                 images.append(image)
-        scanned = _is_picture_page(lines, images, width, height, config)
+        scanned = _is_picture_page(lines + tables, images, width, height, config)
         images, removed = _pictures_of_own_text(images, lines, removed, covered, config)
-        lines = [line for line in lines if id(line) not in in_equation]
+        lines = [line for line in lines if id(line) not in in_equation] + tables
         images += [_equation_image(page, eq, number, image_dir, writer, config) for eq in equations]
         return (
             Page(
