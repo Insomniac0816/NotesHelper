@@ -115,6 +115,14 @@ class Review:
             self._restored.discard(id(removed.item))
             self._rebuild()
 
+    def remove_all_again(self, items: Iterable[Removed]) -> None:
+        """Undo the restore of every one of ``items`` at once (one rebuild). Those that were
+        not restored themselves stay as they are (see ``can_remove_again``)."""
+        gone = {id(r.item) for r in items} & self._restored
+        if gone:
+            self._restored -= gone
+            self._rebuild()
+
     def node_for(self, item: Item) -> DraftNode | None:
         """The node made from ``item`` (compared by identity), or None."""
         for top in self._built.nodes:

@@ -154,7 +154,7 @@ QFrame[role="panel"] {
     border-radius: $corner_large;
 }
 QFrame[role="panel"] QLabel, QFrame[role="panel"] QScrollArea,
-QFrame[role="panel"] #removedList {
+QFrame[role="panel"] #removedList, QFrame[role="panel"] #removedGroupBody {
     background-color: transparent;
 }
 QLabel[role="panelTitle"] {
@@ -179,6 +179,20 @@ QHeaderView::section {
     color: $text_muted;
     border: none;
     padding: 4px 6px;
+}
+QFrame[role="removedGroup"] {
+    border: 1px solid $border;
+    border-radius: $corner_medium;
+}
+QPushButton[role="removedGroupHeader"] {
+    background-color: transparent;
+    border: 1px solid transparent;
+    font-weight: 600;
+    text-align: left;
+    padding: 3px 4px;
+}
+QPushButton[role="removedGroupHeader"]:focus {
+    border-color: $accent;
 }
 QFrame[role="removedRow"] {
     background-color: $surface_sunken;

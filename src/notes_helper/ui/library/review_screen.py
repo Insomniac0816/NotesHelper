@@ -1,6 +1,10 @@
 """Import review screen: the tree beside the original page, the items the import left out
 with a Restore button each, and Save note or Back.
 
+The left-out items are in groups by reason (task 9.13), closed at first: a long lecture has
+hundreds, most of them page numbers and footers. A group's rows are made when it is first
+opened. "Restore all" and "Remove all again" work on a whole group, open or closed.
+
 Nothing is saved until the student chooses Save note: the draft lives in memory and in
 its staging folder. Back throws it away. Saving runs on a worker thread.
 
@@ -10,14 +14,17 @@ becomes Skip: this file is not saved, and the next one comes up for review.
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from pathlib import Path
 from typing import Final
 
-from PySide6.QtCore import QModelIndex, Qt, Signal, Slot
+from PySide6.QtCore import QEvent, QModelIndex, Qt, Signal, Slot
 from PySide6.QtGui import (
     QFont,
+    QKeyEvent,
 )
 from PySide6.QtWidgets import (
+    QApplication,
     QFrame,
     QHBoxLayout,
     QHeaderView,
@@ -37,7 +44,7 @@ from notes_helper.core.model import NodeType
 from notes_helper.core.source_file import is_pdf
 from notes_helper.core.table import Table
 from notes_helper.importer.build import DraftNode
-from notes_helper.importer.items import Image, Item, Page, Removed, RemovedReason
+from notes_helper.importer.items import Image, Item, Page, Removed, RemovedReason, by_reason
 from notes_helper.importer.pipeline import ImportOutcome, save_draft
 from notes_helper.ui.help.tips import TipBanner
 from notes_helper.ui.library.import_screen import progress_text
@@ -49,6 +56,7 @@ from notes_helper.ui.library.import_worker import (
 )
 from notes_helper.ui.page_view import NO_PAGE_MESSAGE, PageImages, PageView
 from notes_helper.ui.shortcuts import bind, set_tip
+from notes_helper.ui.themed import set_icon
 
 REASON_LABELS: Final[dict[RemovedReason, str]] = {
     "hidden_text": "Hidden text",
@@ -83,6 +91,8 @@ REASON_HELP: Final[dict[RemovedReason, str]] = {
 }
 RESTORE_LABEL: Final = "Restore"
 REMOVE_AGAIN_LABEL: Final = "Remove again"
+RESTORE_ALL_LABEL: Final = "Restore all"
+REMOVE_ALL_LABEL: Final = "Remove all again"
 SAVE_CANCELLED_MESSAGE: Final = "Saving cancelled. Nothing was saved."
 SUMMARY_MAX_CHARS: Final = 80
 _NODE_ROLE: Final = Qt.ItemDataRole.UserRole
@@ -142,10 +152,28 @@ def left_out_text(count: int) -> str:
     return "1 item left out" if count == 1 else f"{count} items left out"
 
 
+class ListButton(QPushButton):
+    """A button of the left-out list: pressed by Enter as by Space, and a click gives it the
+    keyboard on macOS too."""
+
+    def __init__(self, text: str) -> None:
+        super().__init__(text)
+        self.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
+
+    def keyPressEvent(self, event: QKeyEvent) -> None:
+        if event.key() in (Qt.Key.Key_Return, Qt.Key.Key_Enter):
+            if not event.isAutoRepeat():
+                self.click()
+        else:
+            super().keyPressEvent(event)
+
+
 class RemovedRow(QFrame):
-    """One left-out item: its page and reason (click to show it on the page), a Restore or
-    Remove again button, and its text underneath. ``place`` is what its page is called:
-    "Page", "Slide", or nothing for a Word file. Only a PDF's pages can be shown (``drawn``)."""
+    """One left-out item: its page (click to show it there), a Restore or Remove again button,
+    and its text underneath. Its reason is the group's name, so it is only in the accessible
+    name; there is no room for both. ``place`` is what its page is called: "Page", "Slide", or
+    nothing for a Word file, whose rows say the reason. Only a PDF's pages can be shown
+    (``drawn``)."""
 
     def __init__(
         self,
@@ -158,14 +186,16 @@ class RemovedRow(QFrame):
         super().__init__(parent)
         self.setProperty("role", "removedRow")
         self.removed = removed
-        where = f"{place} {removed.page} · " if place else ""
-        self.show_button = QPushButton(f"{where}{reason_label(removed)}")
+        reason = reason_label(removed)
+        self.show_button = ListButton(f"{place} {removed.page}" if place else reason)
+        if place:
+            self.show_button.setAccessibleName(f"{place} {removed.page}, {reason}")
         self.show_button.setProperty("role", "removedItem")
         self.show_button.setToolTip(
             REASON_HELP[removed.reason] + (" Click to show it on the page." if drawn else "")
         )
         self.show_button.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Fixed)
-        self.action_button = QPushButton(RESTORE_LABEL)
+        self.action_button = ListButton(RESTORE_LABEL)
         self.summary_label = QLabel(removed_summary(removed))
         self.summary_label.setProperty("role", "muted")
         self.summary_label.setWordWrap(True)
@@ -180,9 +210,10 @@ class RemovedRow(QFrame):
         layout.addWidget(self.summary_label)
 
     def set_state(self, *, restored: bool, can_remove_again: bool, busy: bool) -> None:
-        self.setProperty("restored", restored)
-        self.style().unpolish(self)
-        self.style().polish(self)
+        if bool(self.property("restored")) != restored:
+            self.setProperty("restored", restored)
+            self.style().unpolish(self)
+            self.style().polish(self)
         self.action_button.setText(REMOVE_AGAIN_LABEL if restored else RESTORE_LABEL)
         self.action_button.setEnabled(not busy and (not restored or can_remove_again))
         tip = (
@@ -191,6 +222,139 @@ class RemovedRow(QFrame):
             else "Put it back in the notes, where it was"
         )
         self.action_button.setToolTip(tip)
+
+
+class GroupHeader(ListButton):
+    """The name of a group: opens and closes it. Right opens and Left closes, as in a tree."""
+
+    def __init__(self, text: str) -> None:
+        super().__init__(text)
+        self.setProperty("role", "removedGroupHeader")
+        self.setCheckable(True)  # checked: open
+        self.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Fixed)
+
+    def keyPressEvent(self, event: QKeyEvent) -> None:
+        if event.key() in (Qt.Key.Key_Right, Qt.Key.Key_Left):
+            self.setChecked(event.key() == Qt.Key.Key_Right)
+        else:
+            super().keyPressEvent(event)
+
+
+class RemovedGroup(QFrame):
+    """The items left out for one reason: how many, what the reason means, "Restore all" and
+    "Remove all again", and a row for each, made by ``make_row`` when it is first opened."""
+
+    opened = Signal()  # its rows are made: they need their state and their place in Tab order
+
+    def __init__(self, reason: RemovedReason, make_row: Callable[[Removed], RemovedRow]) -> None:
+        super().__init__()
+        self.setProperty("role", "removedGroup")
+        self.reason = reason
+        self._make_row = make_row
+        self._items: tuple[Removed, ...] = ()
+        self._rows: dict[int, RemovedRow] = {}  # by id() of the removed item
+        self.header = GroupHeader(REASON_LABELS[reason])
+        self.header.toggled.connect(self._on_toggled)
+        self.count_label = QLabel()
+        self.count_label.setProperty("role", "muted")
+        self.count_label.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents)
+        on_header = QHBoxLayout(self.header)
+        on_header.setContentsMargins(0, 0, 8, 0)
+        on_header.addStretch()
+        on_header.addWidget(self.count_label)
+        help_label = QLabel(REASON_HELP[reason])
+        help_label.setProperty("role", "muted")
+        help_label.setWordWrap(True)
+        help_label.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred)
+        name = REASON_LABELS[reason]
+        self.restore_all_button = ListButton(RESTORE_ALL_LABEL)
+        self.restore_all_button.setToolTip("Put them all back in the notes, where they were")
+        self.restore_all_button.setAccessibleName(f"{RESTORE_ALL_LABEL}: {name}")
+        self.remove_all_button = ListButton(REMOVE_ALL_LABEL)
+        self.remove_all_button.setToolTip("Take the restored ones out of the notes again")
+        self.remove_all_button.setAccessibleName(f"{REMOVE_ALL_LABEL}: {name}")
+        buttons = QHBoxLayout()
+        buttons.addWidget(self.restore_all_button)
+        buttons.addWidget(self.remove_all_button)
+        buttons.addStretch()
+        self._body = QWidget()
+        self._body.setObjectName("removedGroupBody")
+        self._body_layout = QVBoxLayout(self._body)
+        self._body_layout.setContentsMargins(0, 4, 0, 0)
+        self._body_layout.setSpacing(6)
+        self._body.hide()
+        layout = QVBoxLayout(self)
+        layout.setContentsMargins(8, 6, 8, 8)
+        layout.setSpacing(4)
+        layout.addWidget(self.header)
+        layout.addWidget(help_label)
+        layout.addLayout(buttons)
+        layout.addWidget(self._body)
+        self._show_open(False)
+
+    @property
+    def is_open(self) -> bool:
+        return self.header.isChecked()
+
+    @property
+    def items(self) -> tuple[Removed, ...]:
+        return self._items
+
+    @property
+    def made_rows(self) -> list[RemovedRow]:
+        """The rows made so far, in order: none before the group is first opened."""
+        return [self._rows[id(r.item)] for r in self._items if id(r.item) in self._rows]
+
+    def set_items(self, items: tuple[Removed, ...]) -> None:
+        """The group's items. A restore can add some, so rows already made are kept."""
+        self._items = items
+        if self._rows:
+            self.make_rows()
+
+    def make_rows(self) -> None:
+        for index, removed in enumerate(self._items):
+            if id(removed.item) not in self._rows:
+                row = self._make_row(removed)
+                self._body_layout.insertWidget(index, row)
+                self._rows[id(removed.item)] = row
+
+    def tab_order(self) -> list[QWidget]:
+        found: list[QWidget] = [self.header, self.restore_all_button, self.remove_all_button]
+        for row in self.made_rows:
+            found += [row.show_button, row.action_button]
+        return found
+
+    def set_state(self, *, left_out: int, can_remove_again: bool, busy: bool) -> None:
+        """Bring the count and the two buttons up to date. If the one with the keyboard goes,
+        the other one gets it."""
+        total = len(self._items)
+        count = str(total) if left_out == total else f"{left_out} of {total}"
+        self.count_label.setText(count)
+        self.header.setAccessibleName(f"{REASON_LABELS[self.reason]}, {count} left out")
+        shown = {self.restore_all_button: left_out > 0, self.remove_all_button: can_remove_again}
+        focused = next((button for button in shown if button.hasFocus()), None)
+        for button, show in shown.items():
+            button.setEnabled(not busy)
+            if show:
+                button.show()
+        if focused is not None and not shown[focused]:
+            other = next((button for button, show in shown.items() if show), self.header)
+            other.setFocus(Qt.FocusReason.OtherFocusReason)
+        for button, show in shown.items():
+            if not show:
+                button.hide()
+
+    def _on_toggled(self, open_: bool) -> None:
+        if open_ and len(self._rows) < len(self._items):
+            self.make_rows()
+            self.opened.emit()
+        self._body.setVisible(open_)
+        self._show_open(open_)
+
+    def _show_open(self, open_: bool) -> None:
+        set_icon(self.header, "chevron_down" if open_ else "chevron_right", "text_muted", 14)
+        self.header.setAccessibleDescription("expanded" if open_ else "collapsed")
+        self.header.setToolTip("Hide these items" if open_ else "Show these items")
 
 
 class ReviewScreen(QWidget):
@@ -233,7 +397,8 @@ class ReviewScreen(QWidget):
         self._focus: tuple[Item, ...] = ()
         self._focus_is_removed = False
         self._nodes: list[DraftNode] = []  # by the index stored on each tree item
-        self._rows: dict[int, RemovedRow] = {}  # by id() of the removed item
+        self._groups: dict[RemovedReason, RemovedGroup] = {}
+        self._tab_order: list[int] = []  # id() of each button of the groups, as last set
         self._runner = WorkerRunner(self)
         self._runner.progressed.connect(self._on_progress)
         self._runner.succeeded.connect(self._on_saved)
@@ -389,9 +554,17 @@ class ReviewScreen(QWidget):
     def is_saving(self) -> bool:
         return self._runner.busy
 
+    def groups(self) -> list[RemovedGroup]:
+        """The groups of left-out items, from the top."""
+        return [self._groups[reason] for reason in by_reason(self._review.removed)]
+
     def rows(self) -> list[RemovedRow]:
-        """The left-out rows, in order."""
-        return [self._rows[id(r.item)] for r in self._review.removed]
+        """The left-out rows, by page. Makes them all, those of closed groups too: tests only."""
+        for group in self._groups.values():
+            group.make_rows()
+        self._fill_removed()
+        found = {id(row.removed.item): row for g in self._groups.values() for row in g.made_rows}
+        return [found[id(r.item)] for r in self._review.removed]
 
     def node_items(self) -> list[tuple[QTreeWidgetItem, DraftNode]]:
         """Every tree item and its node, depth first."""
@@ -462,6 +635,27 @@ class ReviewScreen(QWidget):
                 self._select_node(node)
             else:
                 self.show_page(removed.page)
+
+    def restore_group(self, reason: RemovedReason) -> None:
+        """Restore every item left out for ``reason``."""
+        self._change_group(self._review.restore_all, self._review.left_out, reason)
+
+    def remove_group_again(self, reason: RemovedReason) -> None:
+        """Take every item restored in the group ``reason`` out again."""
+        self._change_group(self._review.remove_all_again, self._review.removed, reason)
+
+    def _change_group(
+        self,
+        change: Callable[[list[Removed]], None],
+        items: tuple[Removed, ...],
+        reason: RemovedReason,
+    ) -> None:
+        if self.is_saving() or self._disposed:
+            return
+        change([r for r in items if r.reason == reason])
+        self._fill_tree()
+        self._fill_removed()
+        self._keep_place()
 
     @Slot()
     def save(self) -> None:
@@ -572,31 +766,79 @@ class ReviewScreen(QWidget):
         self._update_summary()
 
     def _fill_removed(self) -> None:
-        """Make a row for each left-out item (once), and bring every row up to date."""
-        removed = self._review.removed
-        if [id(r.item) for r in removed] != list(self._rows):
-            scroll = self.removed_scroll.verticalScrollBar().value()
-            for row in self._rows.values():
-                self._removed_layout.removeWidget(row)
-                row.deleteLater()
-            self._rows = {}
-            for index, r in enumerate(removed):
-                place = self._unit.capitalize() if self._numbered else ""
-                row = RemovedRow(r, place=place, drawn=self._drawn)
-                row.show_button.clicked.connect(lambda _=False, r=r: self.show_removed(r))
-                row.action_button.clicked.connect(lambda _=False, r=r: self.toggle(r))
-                self._removed_layout.insertWidget(index, row)
-                self._rows[id(r.item)] = row
-            self.removed_scroll.verticalScrollBar().setValue(scroll)
+        """Bring the groups and the rows made so far up to date. (Rows are made when a group
+        is opened.) A restore can add items, even a group, but none ever goes."""
+        review = self._review
         busy = self.is_saving() or self._disposed
-        for r in removed:
-            self._rows[id(r.item)].set_state(
-                restored=self._review.is_restored(r),
-                can_remove_again=self._review.can_remove_again(r),
+        for index, (reason, items) in enumerate(by_reason(review.removed).items()):
+            group = self._groups.get(reason)
+            if group is None:
+                group = self._groups[reason] = self._new_group(reason)
+                self._removed_layout.insertWidget(index, group)
+            group.set_items(items)
+            group.set_state(
+                left_out=sum(not review.is_restored(r) for r in items),
+                can_remove_again=any(review.can_remove_again(r) for r in items),
                 busy=busy,
             )
+            for row in group.made_rows:
+                row.set_state(
+                    restored=review.is_restored(row.removed),
+                    can_remove_again=review.can_remove_again(row.removed),
+                    busy=busy,
+                )
+        self._order_tabs()
         self.removed_title.setText(f"Left out ({len(self._review.left_out)})")
         self._update_summary()
+
+    def _new_group(self, reason: RemovedReason) -> RemovedGroup:
+        group = RemovedGroup(reason, self._new_row)
+        group.restore_all_button.clicked.connect(lambda: self.restore_group(reason))
+        group.remove_all_button.clicked.connect(lambda: self.remove_group_again(reason))
+        group.opened.connect(self._fill_removed)
+        group.header.toggled.connect(self._lay_out_removed)  # after the group's own slot
+        return group
+
+    @Slot()
+    def _lay_out_removed(self) -> None:
+        """Give the rows of a group just opened their places before they are painted, or they
+        would flash at the top of it first."""
+        viewport = self.removed_scroll.viewport()
+        viewport.setUpdatesEnabled(False)
+        try:
+            QApplication.sendPostedEvents(None, QEvent.Type.LayoutRequest)
+        finally:
+            viewport.setUpdatesEnabled(True)
+
+    def _new_row(self, removed: Removed) -> RemovedRow:
+        place = self._unit.capitalize() if self._numbered else ""
+        row = RemovedRow(removed, place=place, drawn=self._drawn)
+        row.show_button.clicked.connect(lambda: self.show_removed(removed))
+        row.action_button.clicked.connect(lambda: self.toggle(removed))
+        return row
+
+    def _order_tabs(self) -> None:
+        """Tab goes down the list: a row made later would else come after everything."""
+        order = [widget for group in self.groups() for widget in group.tab_order()]
+        if [id(widget) for widget in order] == self._tab_order:
+            return
+        self._tab_order = [id(widget) for widget in order]
+        before: QWidget = self.removed_scroll
+        for widget in order:
+            QWidget.setTabOrder(before, widget)
+            before = widget
+
+    def _keep_place(self) -> None:
+        """After a whole group changed: stay on the page, with what was outlined on it still
+        outlined, as a node or as a left-out item, whichever it is now."""
+        node = self._review.node_for(self._focus[0]) if self._focus else None
+        self._focus_is_removed = node is None
+        if node is not None:
+            self._focus = node.sources
+            self.tree.blockSignals(True)  # selecting it would turn to its page
+            self._select_node(node)
+            self.tree.blockSignals(False)
+        self.show_page(self._page)
 
     def _update_summary(self) -> None:
         pages = self._pending.draft.pages

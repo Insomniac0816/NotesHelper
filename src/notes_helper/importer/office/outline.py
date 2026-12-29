@@ -233,6 +233,10 @@ class OutlineReview:
         self._restored.discard(id(removed.item))
         self._nodes = self._build()
 
+    def remove_all_again(self, items: Iterable[Removed]) -> None:
+        self._restored -= {id(r.item) for r in items}
+        self._nodes = self._build()
+
     def node_for(self, item: Item) -> DraftNode | None:
         for top in self._nodes:
             for node in top.walk():

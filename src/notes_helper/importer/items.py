@@ -7,6 +7,7 @@ Must not import Qt.
 
 from __future__ import annotations
 
+from collections.abc import Iterable
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Final, Literal
@@ -306,6 +307,33 @@ class Removed:
     @property
     def content(self) -> str:
         return self.item.text if isinstance(self.item, Line) else self.item.description
+
+
+# The order of the groups of left-out items (task 9.13): the most likely to hold something
+# worth restoring first.
+REASON_ORDER: Final[tuple[RemovedReason, ...]] = (
+    "hidden_text",
+    "hidden_image",
+    "uncertain_text",
+    "unsupported",
+    "speaker_notes",
+    "table_of_contents",
+    "watermark",
+    "header",
+    "footer",
+    "repeated_image",
+    "decorative_image",
+    "scanned_page",
+    "page_number",
+)
+
+
+def by_reason(removed: Iterable[Removed]) -> dict[RemovedReason, tuple[Removed, ...]]:
+    """``removed`` in groups, in ``REASON_ORDER``; each keeps its order. No empty groups."""
+    found: dict[RemovedReason, list[Removed]] = {}
+    for r in removed:
+        found.setdefault(r.reason, []).append(r)
+    return {reason: tuple(found[reason]) for reason in REASON_ORDER if reason in found}
 
 
 @dataclass(frozen=True)

@@ -9,22 +9,27 @@ from __future__ import annotations
 
 from collections.abc import Iterable
 from pathlib import Path
+from typing import get_args
 
 import pytest
 
 from fixture_loader import FIXTURES_DIR
 from notes_helper.core.model import NodeType
+from notes_helper.importer import review as review_module
 from notes_helper.importer.build import DraftNode, build_tree
 from notes_helper.importer.clean import clean
 from notes_helper.importer.extract import extract
 from notes_helper.importer.items import (
+    REASON_ORDER,
     ExtractResult,
     Image,
     Item,
     Line,
     Page,
     Removed,
+    RemovedReason,
     ScannedPdfError,
+    by_reason,
 )
 from notes_helper.importer.review import Review, restore_pages
 from pdf_builder import PageSpec, build_pdf
@@ -209,6 +214,61 @@ def test_restore_pages_leaves_other_pages_alone(read: tuple[ExtractResult, Extra
         True,
     ]
     assert pages[3].items[0] is header.item
+
+
+# --- Groups by reason (task 9.13) ---------------------------------------------------------
+
+
+def test_every_reason_has_its_place_in_the_order() -> None:
+    assert sorted(REASON_ORDER) == sorted(get_args(RemovedReason))
+
+
+def test_the_groups_hold_every_item_by_page_in_the_agreed_order(review: Review) -> None:
+    groups = by_reason(review.removed)
+
+    assert list(groups) == [
+        "hidden_text",
+        "table_of_contents",
+        "header",
+        "repeated_image",
+        "page_number",
+    ]
+    assert [r.page for r in groups["header"]] == [1, 2, 3, 4, 5]
+    assert all(r.reason == reason for reason, items in groups.items() for r in items)
+    grouped = {id(r.item) for items in groups.values() for r in items}
+    assert grouped == {id(r.item) for r in review.removed}
+    assert by_reason(()) == {}
+
+
+def test_a_whole_group_goes_back_and_out_again_with_one_rebuild_each(
+    review: Review, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    builds: list[int] = []
+
+    def counted(*args: object, **kwargs: object) -> object:
+        builds.append(1)
+        return build_tree(*args, **kwargs)  # type: ignore[arg-type]
+
+    monkeypatch.setattr(review_module, "build_tree", counted)
+    covered = find(review, "hidden_text", 3)
+    review.restore(covered)
+    before = shape(review.nodes)
+    headers = by_reason(review.removed)["header"]
+    builds.clear()
+
+    review.restore_all(headers)
+    assert len(builds) == 1
+    assert all(review.is_restored(r) and review.can_remove_again(r) for r in headers)
+    assert sum(HEADER in line for line in outline(review.nodes)) == len(headers)
+
+    review.remove_all_again(headers)
+    assert len(builds) == 2
+    assert not any(review.is_restored(r) for r in headers)
+    assert review.is_restored(covered)  # another group is left as it was
+    assert shape(review.nodes) == before
+
+    review.remove_all_again(headers)  # nothing to undo: nothing built
+    assert len(builds) == 2
 
 
 # --- Pictures the builder flags (badges and panels) -------------------------------------

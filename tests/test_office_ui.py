@@ -26,7 +26,7 @@ from notes_helper.db.files import duplicate_notebook
 from notes_helper.importer.pipeline import library_path
 from notes_helper.ui.library.import_screen import ImportScreen
 from notes_helper.ui.library.notebooks_screen import NotebooksScreen
-from notes_helper.ui.library.review_screen import RemovedRow, ReviewScreen
+from notes_helper.ui.library.review_screen import ReviewScreen
 from notes_helper.ui.main_window import MainWindow
 from notes_helper.ui.reader.graph_row import GraphRow
 from notes_helper.ui.reader.pdf_place import PdfMode
@@ -262,9 +262,12 @@ def test_the_review_has_no_page_picture_and_restores(qtbot: QtBot, app: App) -> 
     review = open_review(qtbot, app, SLIDES)
     assert not review.page_view.isVisible()
     assert review.summary_label.text().startswith("9 slides · ")
-    rows = review.findChildren(RemovedRow)
-    footer = next(row for row in rows if row.removed.reason == "footer")
-    assert footer.show_button.text().startswith("Slide 1 · ")
+    footers = next(group for group in review.groups() if group.reason == "footer")
+    review.removed_scroll.ensureWidgetVisible(footers.header)
+    click(footers.header)
+    footer = footers.made_rows[0]
+    review.removed_scroll.ensureWidgetVisible(footer)
+    assert footer.show_button.text() == "Slide 1"
     click(footer.show_button)  # nothing to show, and nothing breaks
     click(footer.action_button)
     assert review.pending.draft.review.node_for(footer.removed.item) is not None
@@ -275,10 +278,24 @@ def test_the_review_has_no_page_picture_and_restores(qtbot: QtBot, app: App) -> 
     assert "BIO101 Cells" in texts
 
 
+def test_a_group_of_the_review_is_restored_and_removed_again(qtbot: QtBot, app: App) -> None:
+    review = open_review(qtbot, app, SLIDES)
+    draft = review.pending.draft.review
+    before = draft.nodes
+    group = next(group for group in review.groups() if group.reason == "footer")
+    review.removed_scroll.ensureWidgetVisible(group.restore_all_button)
+    click(group.restore_all_button)
+    assert all(draft.node_for(r.item) is not None for r in group.items)
+    click(group.remove_all_button)
+    assert all(draft.node_for(r.item) is None for r in group.items)
+    assert draft.nodes == before
+
+
 def test_the_review_of_a_word_file_names_no_pages(qtbot: QtBot, app: App) -> None:
     review = open_review(qtbot, app, HANDOUT)
     assert "page" not in review.summary_label.text().lower()
-    for row in review.findChildren(RemovedRow):
+    assert review.rows()
+    for row in review.rows():
         assert not row.show_button.text().startswith(("Page 1", "Slide 1"))
 
 

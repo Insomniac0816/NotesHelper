@@ -14,7 +14,8 @@ from pathlib import Path
 import pytest
 from PySide6.QtCore import QMimeData, QPointF, Qt, QUrl
 from PySide6.QtGui import QColor, QDragEnterEvent, QKeySequence
-from PySide6.QtWidgets import QApplication
+from PySide6.QtTest import QTest
+from PySide6.QtWidgets import QApplication, QWidget
 from pytestqt.qtbot import QtBot
 
 from import_helpers import (
@@ -30,6 +31,7 @@ from notes_helper.app import apply_theme
 from notes_helper.db import Repository, connect
 from notes_helper.db.files import NOTES_DIR
 from notes_helper.importer import pipeline
+from notes_helper.importer.items import Removed
 from notes_helper.importer.pipeline import (
     ImportDraft,
     ImportOutcome,
@@ -43,6 +45,7 @@ from notes_helper.ui.library.review_screen import (
     REMOVE_AGAIN_LABEL,
     RESTORE_LABEL,
     SAVE_CANCELLED_MESSAGE,
+    RemovedGroup,
     ReviewScreen,
 )
 from notes_helper.ui.main_window import MainWindow
@@ -119,7 +122,8 @@ def test_the_tree_the_first_page_and_what_was_left_out_are_shown(
 
     rows = screen.rows()
     assert len(rows) == LECTURE_REMOVED
-    assert rows[0].show_button.text() == "Page 1 · Page number"
+    assert rows[0].show_button.text() == "Page 1"
+    assert rows[0].show_button.accessibleName() == "Page 1, Page number"
     assert rows[0].summary_label.text() == "1"
     assert all(row.action_button.text() == RESTORE_LABEL for row in rows)
     assert screen.removed_title.text() == f"Left out ({LECTURE_REMOVED})"
@@ -234,6 +238,157 @@ def test_remove_again_takes_it_back_out(make_review: Callable[..., ReviewScreen]
     assert screen.rows()[index].action_button.text() == RESTORE_LABEL
     assert screen.current_page == 2
     assert screen.page_view.focus_boxes == [screen.rows()[index].removed.item.box]
+
+
+# Groups by reason (task 9.13), with real clicks and keys
+
+
+@pytest.fixture
+def shown(qtbot: QtBot, make_review: Callable[..., ReviewScreen]) -> ReviewScreen:
+    """A review with the keyboard, on the screen."""
+    screen = make_review()
+    screen.show()
+    qtbot.waitExposed(screen)
+    screen.activateWindow()
+    qtbot.waitUntil(screen.isActiveWindow, timeout=WAIT_MS)
+    return screen
+
+
+def click(widget: QWidget) -> None:
+    assert widget.isVisible() and widget.isEnabled()
+    QTest.mouseClick(widget, Qt.MouseButton.LeftButton)
+
+
+def only_group(screen: ReviewScreen) -> RemovedGroup:
+    (group,) = screen.groups()
+    assert group.reason == "page_number"
+    return group
+
+
+def test_groups_start_closed_with_their_count_and_no_rows(shown: ReviewScreen) -> None:
+    group = only_group(shown)
+    assert group.header.text() == "Page number"
+    assert group.count_label.text() == str(LECTURE_REMOVED)
+    assert group.header.accessibleName() == f"Page number, {LECTURE_REMOVED} left out"
+    assert group.header.accessibleDescription() == "collapsed"
+    assert not group.is_open and group.made_rows == []
+    assert group.restore_all_button.isVisible() and not group.remove_all_button.isVisible()
+
+
+def test_a_click_opens_a_group_and_an_item_is_restored_on_its_own(shown: ReviewScreen) -> None:
+    group = only_group(shown)
+
+    click(group.header)
+
+    assert group.is_open and group.header.hasFocus()
+    assert group.header.accessibleDescription() == "expanded"
+    rows = group.made_rows
+    assert [row.removed.page for row in rows] == list(range(1, LECTURE_REMOVED + 1))
+    assert all(row.isVisible() for row in rows)
+    tops = [row.y() for row in rows]  # laid out at once, one under the other
+    assert tops == sorted(set(tops)) and rows[0].height() > 0
+
+    shown.removed_scroll.ensureWidgetVisible(rows[1])
+    click(rows[1].action_button)
+
+    assert rows[1].action_button.hasFocus()  # the same row, now restored
+    assert group.made_rows == rows and rows[1].action_button.text() == REMOVE_AGAIN_LABEL
+    assert group.count_label.text() == f"{LECTURE_REMOVED - 1} of {LECTURE_REMOVED}"
+    assert group.restore_all_button.isVisible() and group.remove_all_button.isVisible()
+
+    shown.removed_scroll.ensureWidgetVisible(group.header)
+    click(group.header)
+    assert not group.is_open and not rows[0].isVisible() and group.header.hasFocus()
+
+
+def test_keys_open_and_close_a_group_and_reach_its_rows(shown: ReviewScreen) -> None:
+    group = only_group(shown)
+    group.header.setFocus()
+    for key, is_open in (
+        (Qt.Key.Key_Return, True),
+        (Qt.Key.Key_Space, False),
+        (Qt.Key.Key_Right, True),
+        (Qt.Key.Key_Right, True),
+        (Qt.Key.Key_Left, False),
+        (Qt.Key.Key_Left, False),
+        (Qt.Key.Key_Enter, True),
+    ):
+        QTest.keyClick(group.header, key)
+        assert group.is_open is is_open and group.header.hasFocus()
+
+    first, second = group.made_rows[:2]
+    for widget in (
+        group.restore_all_button,
+        first.show_button,
+        first.action_button,
+        second.show_button,
+    ):
+        focused = QApplication.focusWidget()
+        assert focused is not None
+        QTest.keyClick(focused, Qt.Key.Key_Tab)
+        assert QApplication.focusWidget() is widget
+    QTest.keyClick(second.show_button, Qt.Key.Key_Return)
+    assert shown.current_page == second.removed.page and second.show_button.hasFocus()
+
+
+def test_restore_all_and_remove_all_again_keep_the_keyboard_on_the_group(
+    shown: ReviewScreen, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    group = only_group(shown)
+    before = texts(shown)
+    review = shown.pending.draft.review
+    calls: list[int] = []
+
+    def counted(name: str) -> None:
+        real = getattr(review, name)
+
+        def call(items: list[Removed]) -> None:
+            calls.append(len(items))
+            real(items)
+
+        monkeypatch.setattr(review, name, call)
+
+    counted("restore_all")
+    counted("remove_all_again")
+    shown.show_page(3)
+
+    click(group.restore_all_button)
+
+    assert calls == [LECTURE_REMOVED]
+    assert len(texts(shown)) > len(before)
+    assert group.count_label.text() == f"0 of {LECTURE_REMOVED}"
+    assert shown.removed_title.text() == "Left out (0)"
+    assert not group.restore_all_button.isVisible() and group.remove_all_button.hasFocus()
+    assert not group.is_open and group.made_rows == []
+    assert shown.current_page == 3 and shown.page_view.left_out_boxes == []
+
+    click(group.header)  # rows made now know they are restored
+    assert all(row.action_button.text() == REMOVE_AGAIN_LABEL for row in group.made_rows)
+    group.remove_all_button.setFocus()
+    QTest.keyClick(group.remove_all_button, Qt.Key.Key_Return)
+
+    assert calls == [LECTURE_REMOVED, LECTURE_REMOVED]
+    assert texts(shown) == before
+    assert not group.remove_all_button.isVisible() and group.restore_all_button.hasFocus()
+    assert group.is_open and shown.current_page == 3
+    assert all(row.action_button.text() == RESTORE_LABEL for row in group.made_rows)
+
+
+def test_a_restored_group_can_be_followed_in_the_outline_while_closed(shown: ReviewScreen) -> None:
+    group = only_group(shown)
+    click(group.restore_all_button)
+    item, node = next(
+        (i, n) for i, n in shown.node_items() if (n.content, n.source_page) == ("4", 4)
+    )
+
+    shown.tree.setCurrentItem(item)
+    assert shown.current_page == 4
+    assert shown.page_view.focus_boxes == [source.box for source in node.sources]
+
+    click(group.remove_all_button)  # what was selected is left out now, still outlined
+    assert shown.current_page == 4 and not group.is_open
+    assert shown.page_view.focus_boxes == [source.box for source in node.sources]
+    assert shown.tree.currentItem() is None
 
 
 # Saving, going back

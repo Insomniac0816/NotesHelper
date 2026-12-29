@@ -36,7 +36,7 @@ released; their task lists are in Git history.
 - [x] 9.25 Geometry diagrams.
 - [x] 9.27 Edit keeps the reading place, and graph LaTeX that compiles.
 - [x] 9.28 Highlight while reading.
-- [ ] 9.13 Group left-out items by reason.
+- [x] 9.13 Group left-out items by reason.
 - [x] 9.14 Notemate follow-up.
 - [x] 9.15 Import accuracy and speed.
 - [x] 9.22 Import charts from PowerPoint and Word.
