@@ -19,7 +19,12 @@ from pytestqt.qtbot import QtBot
 
 from notes_helper.app import apply_theme
 from notes_helper.db import Repository, connect
-from notes_helper.ui.editor.move_picker import INDENT, NO_MATCH_TEXT, MovePickerPopup
+from notes_helper.ui.editor.move_picker import (
+    INDENT,
+    NO_MATCH_TEXT,
+    MovePickerPopup,
+    message_text,
+)
 from notes_helper.ui.editor.note_editor import NoteEditor
 from notes_helper.ui.overlay import PopupOverlay
 from notes_helper.ui.reader.reader_screen import MOVE_UNDER_KEYS, native_keys
@@ -199,3 +204,9 @@ def test_button_and_double_click_open_a_collapsed_parent(qtbot: QtBot, setup: Se
     assert editor.tree[ids[REFERS]].parent_id == ids[CAPACITY]
     assert not view.is_hidden(ids[REFERS])  # the parent opened to show it
     assert setup.reader.selected_ids() == (ids[REFERS],)
+
+
+def test_the_message_fits_one_row_and_several() -> None:
+    end = " go to the end of the parent you pick."
+    assert message_text(1) == "The selected node and everything under it" + end
+    assert message_text(3) == "The 3 selected nodes and everything under them" + end

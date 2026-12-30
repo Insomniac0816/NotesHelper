@@ -12,7 +12,7 @@ import pytest
 from PySide6.QtCore import Qt
 from PySide6.QtGui import QColor, QFont
 from PySide6.QtTest import QTest
-from PySide6.QtWidgets import QApplication, QListWidget
+from PySide6.QtWidgets import QApplication, QLabel, QListWidget
 from pytestqt.qtbot import QtBot
 
 from notes_helper.app import apply_theme
@@ -269,3 +269,23 @@ def test_every_symbol_has_a_font_that_draws_it() -> None:
     base = QFont()
     missing = [s.char for s in SYMBOLS if not has_glyph(symbol_font(base, s.char), s.char)]
     assert missing == []
+
+
+def test_its_labels_have_no_strip_behind_them(qtbot: QtBot) -> None:
+    picker = SymbolPickerPopup([], QFont())
+    qtbot.addWidget(picker)
+    picker.show()
+    qtbot.waitExposed(picker)
+    image = picker.grab().toImage()
+    scale = image.devicePixelRatio()
+
+    def colour(x: int, y: int) -> str:
+        return image.pixelColor(round(x * scale), round(y * scale)).name()
+
+    behind = colour(6, picker.height() // 2)  # the pop-up's own colour, left of the grid
+    labels = [label for label in picker.findChildren(QLabel) if label.isVisible()]
+    assert len(labels) == 4  # the title, Recent, no recent symbols yet, the symbol's name
+    for label in labels:
+        # The right end of a label is empty: only what is behind the text shows there.
+        end = label.mapTo(picker, label.rect().topRight())
+        assert colour(end.x() - 2, end.y() + 2) == behind, label.text()

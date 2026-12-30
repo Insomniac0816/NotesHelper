@@ -1523,6 +1523,9 @@ QFrame#popover {
     border: 1px solid $border;
     border-radius: $corner_large;
 }
+QFrame#popover QLabel {
+    background-color: transparent;
+}
 QFrame#linkPicker {
     background-color: $surface;
     border: 1px solid $border;

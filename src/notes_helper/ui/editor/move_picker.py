@@ -40,11 +40,11 @@ _BOLD_TYPES: Final = (NodeType.CHAPTER, NodeType.HEADING)
 
 
 def message_text(count: int) -> str:
-    noun = "node" if count == 1 else "nodes"
-    return (
-        f"The {count:,} selected {noun} and everything under them go to the end of the "
-        "parent you pick."
-    )
+    if count == 1:
+        moved = "The selected node and everything under it"
+    else:
+        moved = f"The {count:,} selected nodes and everything under them"
+    return f"{moved} go to the end of the parent you pick."
 
 
 class MovePickerPopup(Popup):
