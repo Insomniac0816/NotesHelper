@@ -139,9 +139,10 @@ Getting started**. Try anything in it; it starts again clean each time you open 
 3. **Check it.** The new note opens, and a message above it says how many items the import left
    out (watermarks, headers, page numbers, the contents page). If something is missing, press
    Ctrl+Shift+R and draw a box around it on the original PDF. After several files, a summary says
-   what was imported: **Open notebook** opens the first note. To check each import before it is
+   what was imported: **Open first note** opens the first one. To check each import before it is
    saved, turn on **Settings > Import > Review before saving**: the review screen shows the new
-   tree, the original page and the list of what was left out, with **Restore** on each item.
+   tree, the original page and what was left out, in groups by reason, with **Restore** on each
+   item and **Restore all** on each group.
 4. **Read and search.** The sidebar lists the notebook's notes. Fold sections with their arrows. Type
    in the search bar to highlight every match, then press Enter for the next match and
    Shift+Enter for the one before. A row's page tag shows its original page; Ctrl+\\ steps

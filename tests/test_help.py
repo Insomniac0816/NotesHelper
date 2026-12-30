@@ -186,14 +186,14 @@ def test_every_start_makes_the_guide_again_clean(tmp_path: Path) -> None:
     repo.update_note(notes[0].id, title="Mine now")
     repo.create_note(first.id, "Scratch")
     picture_dir = note_dir(tmp_path, notes[1].id)
-    picture_dir.mkdir(parents=True)
+    picture_dir.mkdir(parents=True, exist_ok=True)
     (picture_dir / "image.png").write_bytes(b"png")
 
     again = reset_guide(repo, prefs, tmp_path)  # the next start
     assert prefs.get(store.GUIDE_NOTEBOOK) == again.id
     assert [n.name for n in repo.list_notebooks()] == [GUIDE_NOTEBOOK_NAME]  # one, not two
     assert _all_text(repo, again.id) == clean
-    assert not picture_dir.exists()
+    assert not (picture_dir / "image.png").exists()  # the folder may be the new guide's
 
     repo.delete_notebook(again.id)  # gone somehow: made again all the same
     assert reset_guide(repo, prefs, tmp_path).name == GUIDE_NOTEBOOK_NAME

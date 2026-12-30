@@ -18,6 +18,7 @@ from animated_images import animated_gif
 from notes_helper.core.dates import short_day_text
 from notes_helper.core.library import NotebookSort
 from notes_helper.core.model import NodeType
+from notes_helper.core.settings_defs import CardSize
 from notes_helper.db import Repository, connect
 from notes_helper.db.files import note_dir
 from notes_helper.ui import animation
@@ -29,9 +30,7 @@ from notes_helper.ui.library.cover_dialog import (
 from notes_helper.ui.library.cover_gallery import VIDEO_MESSAGE
 from notes_helper.ui.library.notebook_card import (
     CARD_BORDER,
-    CARD_MARGIN,
-    CARD_MIN_WIDTH,
-    CARD_SIZE,
+    CARD_SHAPES,
     CHANGE_COVER,
     DELETE,
     DUPLICATE,
@@ -125,15 +124,25 @@ def _rows(library: Library) -> list[list[int]]:
 
 
 @pytest.mark.parametrize(
-    ("window_width", "per_row", "narrowed"),
+    ("size", "window_width", "per_row", "narrowed"),
     [
-        (1536, [5, 1], True),  # the mockup's width (task 9.6): cards narrow so five fit
-        (1440, [4, 2], False),  # four at full size
+        (CardSize.COMPACT, 1536, [5, 1], True),  # task 9.6: cards narrow so five fit
+        (CardSize.COMPACT, 1440, [4, 2], False),  # four at full size
+        (CardSize.COMPACT, 960, [3, 3], True),
+        (CardSize.LARGE, 1536, [4, 2], False),  # task 9.18: as in version 1.3
+        (CardSize.LARGE, 960, [2, 2, 2], False),
     ],
 )
 def test_cards_narrow_to_fit_one_more_on_a_row(
-    qtbot: QtBot, library: Library, window_width: int, per_row: list[int], narrowed: bool
+    qtbot: QtBot,
+    library: Library,
+    size: CardSize,
+    window_width: int,
+    per_row: list[int],
+    narrowed: bool,
 ) -> None:
+    shape = CARD_SHAPES[size]
+    library.screen.set_card_size(size)
     for n in range(6):
         library.repo.create_notebook(f"Notebook {n}")
     library.screen.reload()
@@ -142,14 +151,14 @@ def test_cards_narrow_to_fit_one_more_on_a_row(
     widths = {card.width() for card in library.screen.cards()}
     assert len(widths) == 1  # every card the same width
     width = widths.pop()
-    assert CARD_MIN_WIDTH <= width <= CARD_SIZE.width()
-    assert (width < CARD_SIZE.width()) is narrowed
+    assert shape.min_width <= width <= shape.size.width()
+    assert (width < shape.size.width()) is narrowed
     grid = library.screen._grid_host
     for card in library.screen.cards():
-        assert card.height() == CARD_SIZE.height()
+        assert card.height() == shape.size.height()
         assert card.geometry().right() < grid.width()  # nothing cut off at the right
         # The cover follows the card; the border is there once the app is styled.
-        beside = card.width() - card.cover.width() - 2 * CARD_MARGIN
+        beside = card.width() - card.cover.width() - 2 * shape.margin
         assert beside in (0, 2 * CARD_BORDER)
 
 

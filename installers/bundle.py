@@ -17,6 +17,7 @@ Bundled, beyond what PyInstaller finds by following imports:
   loads it only for plain text set without a font, which the app never draws.
 - OCR (task 8.4): the two models and their licence (``notes_helper/importer/models``), and ONNX
   Runtime's and NumPy's libraries, which PyInstaller finds itself.
+- The Getting started guide's screenshots (``notes_helper/ui/help/pictures``, task 9.18).
 - The ``notes-helper`` package metadata, so Settings > About shows the real version.
 
 Left out: optional pypdfium2 extras (Pillow), packages ONNX Runtime needs only for its own
@@ -209,6 +210,9 @@ def datas(include_licenses: bool) -> list[tuple[str, str]]:
     found.append(
         (str(SRC / "notes_helper" / "ui" / "assets" / "fonts"), "notes_helper/ui/assets/fonts")
     )
+    # The guide's screenshots (task 9.18).
+    pictures = SRC / "notes_helper" / "ui" / "help" / "pictures"
+    found.append((str(pictures), "notes_helper/ui/help/pictures"))
     # The OCR models (task 8.4), with their licence beside them.
     models = SRC / "notes_helper" / "importer" / "models"
     found.append((str(models), "notes_helper/importer/models"))

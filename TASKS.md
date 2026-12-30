@@ -44,7 +44,7 @@ released; their task lists are in Git history.
 - [x] 9.29 Import as a pop-up.
 - [x] 9.17 Final clean-up and smoothness.
 - [x] 9.30 A calmer look, less like a template.
-- [ ] 9.18 v1.4 Settings, guide and changelog.
+- [x] 9.18 v1.4 Settings, guide and changelog.
 - [ ] 9.19 Release 1.4.0.
 
 ## Later

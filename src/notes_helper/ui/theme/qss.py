@@ -1377,7 +1377,7 @@ QLabel[role="readerTitle"][renamable="true"]:hover,
 QLabel[role="readerTitle"][renamable="true"]:focus {
     border-bottom-color: $accent;
 }
-QLineEdit#readerSearch {
+QLineEdit#readerSearch, QLineEdit#settingsSearch {
     background-color: $window_bg;
     border: 1px solid $border;
     border-radius: $round_48;
@@ -1385,15 +1385,11 @@ QLineEdit#readerSearch {
     min-height: 46px;
     font-size: $size_body;
 }
-QLineEdit#readerSearch:focus {
+QLineEdit#readerSearch:focus, QLineEdit#settingsSearch:focus {
     border-color: $accent;
 }
 QLineEdit#readerSearch:disabled {
     color: $text_muted;
-}
-QLabel#matchCount {
-    font-size: $size_body;
-    padding: 0 4px;
 }
 QToolButton[role="iconRound"]:disabled {
     background-color: transparent;
@@ -1897,17 +1893,6 @@ QLabel#languageSample {
 QLabel#languageHint {
     color: $text_muted;
     font-size: $size_hint;
-}
-QLineEdit#settingsSearch {
-    background-color: $window_bg;
-    border: 1px solid $border;
-    border-radius: $round_44;
-    padding: 0 16px 0 10px;
-    min-height: 42px;
-    font-size: $size_body;
-}
-QLineEdit#settingsSearch:focus {
-    border-color: $accent;
 }
 QPushButton#settingsNav {
     background-color: transparent;

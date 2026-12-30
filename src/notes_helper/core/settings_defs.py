@@ -62,6 +62,11 @@ class SidebarStart(StrEnum):
     LAST = "last"  # as the student last left it
 
 
+class CardSize(StrEnum):
+    COMPACT = "compact"
+    LARGE = "large"
+
+
 class ReaderWidth(StrEnum):
     NARROW = "narrow"
     WIDE = "wide"
@@ -294,6 +299,8 @@ CUSTOMISE_SETTINGS: Final[tuple[Setting[Any], ...]] = (
 # "Play animated pictures": animated covers and wallpapers play (the key is older).
 ANIMATIONS: Final = Setting("appearance/animations", True, _bool)
 INTERFACE_MOTION: Final = Setting("appearance/motion", Motion.SYSTEM, EnumOf(Motion))
+# Task 9.18: the notebook cards on Home. Large is about the size they had before 9.6.
+CARD_SIZE: Final = Setting("appearance/card_size", CardSize.COMPACT, EnumOf(CardSize))
 # Reader
 TEXT_SIZE: Final = Setting(
     TEXT_SIZE_SETTING, DEFAULT_TEXT_SIZE, IntIn(MIN_TEXT_SIZE, MAX_TEXT_SIZE)
@@ -518,6 +525,7 @@ ALL_SETTINGS: Final[tuple[Setting[Any], ...]] = (
     *CUSTOMISE_SETTINGS,
     ANIMATIONS,
     INTERFACE_MOTION,
+    CARD_SIZE,
     TEXT_SIZE,
     NOTE_FONT,
     LANGUAGE_FONTS,

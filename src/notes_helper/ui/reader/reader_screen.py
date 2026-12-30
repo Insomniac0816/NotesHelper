@@ -272,11 +272,9 @@ from notes_helper.ui.reader.breadcrumb import HoistBar
 from notes_helper.ui.reader.drop_zone import PdfDropZone
 from notes_helper.ui.reader.export_popup import ExportPopup, exported_message
 from notes_helper.ui.reader.header import (
-    CountLabel,
     EditButton,
     EditState,
     HeaderMenu,
-    HeaderSearch,
     ReaderHeader,
 )
 from notes_helper.ui.reader.highlight_popup import ONLY_COPY_TEXT, ReadingMarker
@@ -311,6 +309,7 @@ from notes_helper.ui.reader.view_sync import (
     page_near_row,
     shown_node,
 )
+from notes_helper.ui.search_field import CountLabel, SearchBar
 from notes_helper.ui.settings import store
 from notes_helper.ui.settings.store import (
     AppSettings,
@@ -363,6 +362,8 @@ READING_TIP: Final = "Reading time for this note"
 HISTORY_TIP: Final = "Version history"
 MORE_TIP: Final = "More: collapse, expand, version history"
 # The search box's hint leaves the keys out where it is narrow, so they are here too.
+SEARCH_HINT: Final = "Find block or keyword (Enter / Shift+Enter)"
+SHORT_SEARCH_HINT: Final = "Find block or keyword"
 SEARCH_TIP: Final = (
     f"Find in this note\n{tip_keys('next_match')}: next match, "
     f"{tip_keys('previous_match')}: previous match"
@@ -814,7 +815,7 @@ class ReaderScreen(QWidget):
         self.name_edit.finished.connect(self._end_notebook_rename)
         self.name_edit.hide()
         self.reading_pill = ReadingPill()
-        self.search = HeaderSearch()
+        self.search = SearchBar(SEARCH_HINT, SHORT_SEARCH_HINT)
         self.search.setObjectName("readerSearch")
         self.search.setAccessibleName("Find in this note")
         self.search.setToolTip(SEARCH_TIP)
@@ -825,12 +826,8 @@ class ReaderScreen(QWidget):
         self.search.previous_requested.connect(self.previous_match)
         self.match_count = self.search.match_count
         self.previous_button = self.search.previous_button
-        self.previous_button.setAccessibleName("Previous match")
-        set_tip(self.previous_button, "previous_match", "Previous match ({keys})")
         self.previous_button.clicked.connect(self.previous_match)
         self.next_button = self.search.next_button
-        self.next_button.setAccessibleName("Next match")
-        set_tip(self.next_button, "next_match", "Next match ({keys})")
         self.next_button.clicked.connect(self.next_match)
         self.hoist_button = _round_button("hoist", HOIST_TIP)
         self.hoist_button.setObjectName("hoistButton")

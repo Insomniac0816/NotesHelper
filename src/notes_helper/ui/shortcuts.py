@@ -894,10 +894,13 @@ def tip_keys(name: str, *, mac: bool | None = None) -> str:
 def shown_forms(item: Shortcut) -> list[str]:
     """The key combinations listed for ``item``: its first form, plus the other forms
     that are not just another way to type the same keys (Up and Down are both shown;
-    Ctrl+{ for Ctrl+Shift+[ is not, nor Ctrl+Shift++ for Ctrl++)."""
+    Ctrl+{ for Ctrl+Shift+[ is not, nor Ctrl+Shift++ for Ctrl++, nor the Enter of the number
+    pad, which reads the same as the other one)."""
     first, *others = keys(item.name)
     rest = [k for k in others if "{" not in k and "}" not in k and "Shift++" not in k]
-    return [first, *rest]
+    forms = [first, *rest]
+    names = [tip_text(form) for form in forms]
+    return [form for i, form in enumerate(forms) if names[i] not in names[:i]]
 
 
 def bind(

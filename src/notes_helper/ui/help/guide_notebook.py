@@ -17,6 +17,7 @@ student recorded.
 from __future__ import annotations
 
 from pathlib import Path
+from typing import Final
 
 from notes_helper.core.guide import EDITING_TITLE, guide_notes
 from notes_helper.core.model import Notebook
@@ -26,6 +27,9 @@ from notes_helper.db.repository import Repository
 from notes_helper.ui import shortcuts
 from notes_helper.ui.settings import store
 from notes_helper.ui.settings.store import AppSettings
+
+# The guide's screenshots, taken by ``tools/guide_pictures.py`` (task 9.18).
+PICTURES_DIR: Final = Path(__file__).resolve().parent / "pictures"
 
 
 def keys_text(name: str, *, mac: bool | None = None) -> str:
@@ -57,7 +61,9 @@ def reset_guide(repo: Repository, prefs: AppSettings, library_dir: Path) -> Note
     old = guide_notebook(repo, prefs)
     if old is not None:
         delete_notebook(repo, old.id, library_dir)
-    notebook = create_guide_notebook(repo, guide_notes(keys_text, mouse_text))
+    notebook = create_guide_notebook(
+        repo, guide_notes(keys_text, mouse_text), library_dir=library_dir, pictures=PICTURES_DIR
+    )
     prefs.set(store.GUIDE_NOTEBOOK, notebook.id)
     return notebook
 

@@ -505,4 +505,4 @@ def test_no_text_names_the_old_places(app: App) -> None:
     )
     assert "pencil" not in text and "Version history in the header" not in text
     assert "⋮ in the header > Version history" in text
-    assert "+ at the top of the sidebar" in text
+    assert "+ above the list of notes" in text

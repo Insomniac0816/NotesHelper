@@ -1,5 +1,5 @@
 """Version 1.3 wrap-up (task 8.18): its shortcuts on the Shortcuts card, the Getting started
-guide with its real callouts, the 1.3 changelog and the credits. Settings > Flashcards is in
+guide with its real callouts and the credits. Settings > Flashcards is in
 ``test_flashcards_review.py``."""
 
 from __future__ import annotations
@@ -22,7 +22,6 @@ from notes_helper.core.source_file import IMPORTABLE
 from notes_helper.ui import shortcuts
 from notes_helper.ui.help.guide_notebook import guide_id
 from notes_helper.ui.help.shortcuts_popup import ShortcutsPopup
-from notes_helper.ui.settings.changelog import CHANGELOG, release_text
 from notes_helper.ui.settings.screen import SettingsScreen
 from notes_helper.ui.shortcuts import SHORTCUTS, Group
 from test_settings_screen import App, _theme, _window  # noqa: F401 (fixtures)
@@ -127,7 +126,8 @@ def test_the_guide_describes_every_v13_feature() -> None:
         "Saved graphs",  # 8.10
         "Tidy as mind map",  # 8.11
         "Column width",  # 8.12
-        "<scroll_table>",
+        "[Shift+Wheel]",
+        "[Shift+Right]",
         "Format > Callout",  # 8.13
         "bookmark",  # 8.14
         "Edit tags…",  # 8.15
@@ -135,11 +135,11 @@ def test_the_guide_describes_every_v13_feature() -> None:
         "Notemate",  # 8.20
         "Reactions",  # 8.22
         "text in every note",  # 8.23
-        "the new note opens",  # 8.24
+        "The note opens by itself",  # 8.24
         "⋮ in the header",  # 8.27
         "Leaving a note saves it",  # 8.29
         "<more_tools>",  # 8.30
-        "Open a notebook and drop",  # 8.32
+        "drop the file on the open notebook",  # 8.32
         "like ink",  # 8.33
         "Review before saving",
         "New cards a day",
@@ -208,7 +208,9 @@ def test_the_callouts_of_the_guide_are_few_and_never_nested() -> None:
         assert all(node.type in CALLOUT_TYPES for node, _ in rows)
         found += [node for node, _ in rows]
     by_text = {node.content: node.callout for node in found}
-    assert next(c for t, c in by_text.items() if "read from a picture" in t) is Callout.WARNING
+    assert (
+        next(c for t, c in by_text.items() if "in a scan against the PDF" in t) is Callout.WARNING
+    )
     assert next(c for t, c in by_text.items() if "does not open again" in t) is Callout.IMPORTANT
     assert all(node.type is NodeType.LINE for node in found)
 
@@ -227,18 +229,6 @@ def test_the_guide_opens_with_its_callouts(app: App) -> None:
 
 
 # About
-
-
-def test_the_changelog_is_for_1_3_and_names_every_feature() -> None:
-    assert [release.version for release in CHANGELOG] == ["1.3"]
-    text = release_text(CHANGELOG[0])
-    for words in (
-        "PowerPoint", "Scanned", "Crop", "Link the note", "Workshop", "Flashcards", "Reschedule",
-        "Concept maps", "Graph sketcher", "Callouts", "Search every note", "Bookmark", "tag",
-        "Notemate", "Tables", "Ctrl+Shift+1", "Leaving a note", "Citrus", "Grimoire",
-        "Review before saving", "Fixes",
-    ):  # fmt: skip
-        assert words in text, words
 
 
 def test_about_credits_the_text_reader(app: App) -> None:

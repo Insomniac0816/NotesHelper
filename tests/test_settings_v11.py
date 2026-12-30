@@ -105,7 +105,12 @@ def test_the_list_holds_groups_categories_and_their_sections(app: App) -> None:
         assert nav.is_open(key)
     reader = nav.lists["reader"].titles()
     assert reader[-4:] == ["Focus mode", "Outline", "Original PDF", "Study mode"]
-    assert nav.lists["appearance"].titles() == ["Theme", "Note text", "Motion"]
+    assert nav.lists["appearance"].titles() == [
+        "Theme",
+        "Note text",
+        "Notebook cards",
+        "Motion",
+    ]
     assert "Version history" in nav.lists["storage"].titles()
     assert nav.lists["about"].titles() == [
         "Help",
@@ -511,7 +516,7 @@ def test_the_guide_documents_every_v11_feature() -> None:
 
 def test_whats_new_opens_the_changelog_under_version(qtbot: QtBot, app: App) -> None:
     screen = _open(app)
-    assert [r.version for r in CHANGELOG] == ["1.3"]  # older notes are on GitHub releases
+    assert [r.version for r in CHANGELOG] == ["1.4"]  # older notes are on GitHub releases
     row = screen.version_row
     assert row.title == "Version" and not screen.changelog_open  # closed at first
     button = screen.changelog_button
@@ -519,9 +524,9 @@ def test_whats_new_opens_the_changelog_under_version(qtbot: QtBot, app: App) -> 
     QTest.mouseClick(button, Qt.MouseButton.LeftButton)
     assert screen.changelog_open and button.isChecked()
     shown = "\n".join(label.text() for label in screen.changelog_texts)
-    assert "Version 1.3" in shown and "Version 1.2" not in shown
-    assert "PowerPoint" in shown and "Flashcards" in shown
-    assert "Fixes" in shown and "second new row" in shown
+    assert "Version 1.4" in shown and "Version 1.3" not in shown
+    assert "Card box" in shown and "Geometry diagrams" in shown
+    assert "Fixes" in shown and "backtick" in shown
     assert all(label.isVisible() for label in screen.changelog_texts)
     assert _focused() is button  # the keyboard stays on the button
     QTest.keyClick(button, Qt.Key.Key_Space)  # and it closes from the keyboard
@@ -566,7 +571,7 @@ def test_whats_new_opens_without_a_flash(qtbot: QtBot, app: App) -> None:
 
 def test_the_changelog_is_found_by_the_search_and_opens(app: App) -> None:
     screen = _open(app)
-    screen.search.setText("second new row")  # only in the changelog
+    screen.search.setText("backtick")  # only in the changelog
     assert [r.title for r in screen.matches] == ["Version"]
     assert screen.changelog_open
     screen.search.clear()

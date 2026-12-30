@@ -104,7 +104,7 @@ from notes_helper.core.notemate_pack import (
     Skipped,
 )
 from notes_helper.core.notemate_react import REACTIONS, SLEEP_AFTER, TYPING_LINGER
-from notes_helper.core.search import count_text
+from notes_helper.core.search import count_text, short_count_text
 from notes_helper.core.theme_import import FILE_FILTER as THEME_FILTER
 from notes_helper.core.theme_import import ThemeFileError, slug
 from notes_helper.core.theme_styles import (
@@ -146,7 +146,7 @@ from notes_helper.ui.overlay import (
     popup_open,
     show_popup,
 )
-from notes_helper.ui.search_field import SearchField
+from notes_helper.ui.search_field import SearchBar
 from notes_helper.ui.settings import store
 from notes_helper.ui.settings.appearance import AccentPicker, StylePicker, name_panel
 from notes_helper.ui.settings.backup import BackupManager, Job, parse_time
@@ -344,7 +344,9 @@ SHORTCUTS_EXPLAINED: Final = frozenset(
 )
 FIXED_KEYS_TIP: Final = "Fixed: these keys can't be changed"
 
-SEARCH_PLACEHOLDER: Final = "Find a setting (Enter / Shift+Enter to cycle)…"
+SEARCH_HINT: Final = "Find a setting (Enter / Shift+Enter)"
+SHORT_SEARCH_HINT: Final = "Find a setting"
+SEARCH_MAX: Final = 460  # as in a note
 CHANGELOG_BUTTON_TEXT: Final = "What's new"
 # Task 7.14: reporting problems, in the browser only on a click
 ISSUES_URL: Final = "https://github.com/Insomniac0816/NotesHelper/issues"
@@ -534,18 +536,6 @@ def platform_name() -> str:
     return platform.system() or "Desktop"
 
 
-def _round_button(name: str, tip: str) -> QToolButton:
-    """A round icon button, as the reader's search buttons."""
-    button = QToolButton()
-    button.setProperty("role", "iconRound")
-    set_icon(button, name, "text")
-    button.setIconSize(QSize(22, 22))
-    button.setFixedSize(48, 48)
-    button.setToolTip(tip)
-    button.setAccessibleName(tip)
-    return button
-
-
 Steps = Iterator[None]
 DONE: Final = object()
 
@@ -636,13 +626,12 @@ class SettingsScreen(QWidget):
         title_row.setContentsMargins(0, 0, 0, 0)
         title_row.addWidget(title)
         title_box.setFixedWidth(NAV_WIDTH + COLUMN_GAP)  # the search lines up with the page
-        self.search = SearchField()
+        self.search = SearchBar(SEARCH_HINT, SHORT_SEARCH_HINT)
         self.search.setObjectName("settingsSearch")
         self.search.setAccessibleName("Find a setting")
-        self.search.setPlaceholderText(SEARCH_PLACEHOLDER)
         self.search.setClearButtonEnabled(True)
         self.search.setMinimumWidth(200)
-        self.search.setMaximumWidth(560)
+        self.search.setMaximumWidth(SEARCH_MAX)
         search_field_icons(self.search, "Find a setting")
         self.search.textChanged.connect(self._on_search_changed)
         bind(
@@ -654,18 +643,11 @@ class SettingsScreen(QWidget):
         )
         self.search.next_requested.connect(self.next_match)
         self.search.previous_requested.connect(self.previous_match)
-        self.match_count = QLabel()
-        self.match_count.setObjectName("matchCount")
-        self.match_count.setProperty("role", "muted")
-        self.match_count.setAccessibleName("Matches")
-        self.match_count.hide()
-        self.previous_button = _round_button("match_previous", "Previous match")
+        self.match_count = self.search.match_count
+        self.previous_button = self.search.previous_button
         self.previous_button.clicked.connect(self.previous_match)
-        self.next_button = _round_button("match_next", "Next match")
+        self.next_button = self.search.next_button
         self.next_button.clicked.connect(self.next_match)
-        for button in (self.previous_button, self.next_button):
-            button.setFocusPolicy(Qt.FocusPolicy.NoFocus)  # the keyboard stays in the search
-            button.hide()
         self.close_button = QToolButton()
         self.close_button.setObjectName("settingsCloseButton")
         self.close_button.setProperty("role", "iconRound")
@@ -681,9 +663,6 @@ class SettingsScreen(QWidget):
         header.setSpacing(8)
         header.addWidget(title_box, 0, Qt.AlignmentFlag.AlignVCenter)
         header.addWidget(self.search, 1, Qt.AlignmentFlag.AlignVCenter)
-        header.addWidget(self.match_count, 0, Qt.AlignmentFlag.AlignVCenter)
-        header.addWidget(self.previous_button, 0, Qt.AlignmentFlag.AlignVCenter)
-        header.addWidget(self.next_button, 0, Qt.AlignmentFlag.AlignVCenter)
         header.addStretch(1)
         header.addWidget(self.close_button, 0, Qt.AlignmentFlag.AlignVCenter)
 
@@ -1078,6 +1057,18 @@ class SettingsScreen(QWidget):
             found_by="From the fonts on this computer. Headings keep their size and weight.",
         )
         self._build_language_fonts(note_text)
+        yield
+        cards = self._section(layout, "Notebook cards")
+        self._row(  # task 9.18
+            cards,
+            "Card size",
+            control=self._segmented(
+                store.CARD_SIZE,
+                [(store.CardSize.COMPACT, "Compact"), (store.CardSize.LARGE, "Large")],
+                "Card size",
+            ),
+            found_by="Compact or large cards on the Notebooks screen: more of a cover picture.",
+        )
         yield
         motion = self._section(layout, "Motion")
         self._row(
@@ -2824,13 +2815,13 @@ class SettingsScreen(QWidget):
 
     def _show_count(self) -> None:
         searching = bool(self.query)
-        self.match_count.setVisible(searching)
-        self.match_count.setText(
-            count_text(len(self.matches), self.current_match) if searching else ""
-        )
+        count, current = len(self.matches), self.current_match
+        full = count_text(count, current) if searching else ""
+        short = short_count_text(count, current) if searching else ""
+        self.search.set_searching(searching, full, short)
+        self.match_count.setToolTip(full)
         for button in (self.previous_button, self.next_button):
-            button.setVisible(searching)
-            button.setEnabled(len(self.matches) > 0)
+            button.setEnabled(count > 0)
         counts: dict[str, int] = {}
         per_section: dict[tuple[str, int], int] = {}
         for row in self.matches:

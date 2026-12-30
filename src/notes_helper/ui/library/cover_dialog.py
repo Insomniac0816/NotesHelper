@@ -44,15 +44,25 @@ from PySide6.QtWidgets import (
 
 from notes_helper.core import design_scale
 from notes_helper.core.model import CENTRE, CoverImage, Notebook
+from notes_helper.core.settings_defs import CardSize
 from notes_helper.ui.animation import CoverArt, Focus, PlaybackGate, fill_source, paint_rounded
 from notes_helper.ui.icons import icon
 from notes_helper.ui.library.cover_gallery import CoverGallery, CoverImageError, is_animated
-from notes_helper.ui.library.notebook_card import COVER_AREA
+from notes_helper.ui.library.notebook_card import CARD_SHAPES
 from notes_helper.ui.overlay import ConfirmPopup, Popup, show_popup
 from notes_helper.ui.theme import current_tokens
 
 TILE_SIZE: Final = 128
-PREVIEW_SIZE: Final = QSize(220, round(220 * COVER_AREA.height() / COVER_AREA.width()))
+PREVIEW_WIDTH: Final = 220
+
+
+def preview_size(size: CardSize) -> QSize:
+    """The preview for a card of ``size``: the shape of the cover on it."""
+    cover = CARD_SHAPES[size].cover_area
+    return QSize(PREVIEW_WIDTH, round(PREVIEW_WIDTH * cover.height() / cover.width()))
+
+
+PREVIEW_SIZE: Final = preview_size(CardSize.COMPACT)
 FOCUS_STEP: Final = 0.05  # an arrow key moves the focus by this share of the picture
 FINE_STEP: Final = 0.01  # with Shift
 TILE_SPACING: Final = 12
@@ -670,9 +680,21 @@ class ChangeCoverPopup(PicturePopup):
     ``cover_focus`` is the part of it the card shows (see ``Notebook``)."""
 
     def __init__(
-        self, notebook: Notebook, gallery: CoverGallery, parent: QWidget | None = None
+        self,
+        notebook: Notebook,
+        gallery: CoverGallery,
+        parent: QWidget | None = None,
+        *,
+        size: CardSize = CardSize.COMPACT,
     ) -> None:
-        super().__init__(notebook.name, gallery, notebook.cover, notebook.cover_focus, parent)
+        super().__init__(
+            notebook.name,
+            gallery,
+            notebook.cover,
+            notebook.cover_focus,
+            parent,
+            preview_size=preview_size(size),
+        )
         self.setObjectName("changeCoverPopup")
         self._notebook = notebook
 

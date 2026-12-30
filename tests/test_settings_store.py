@@ -162,6 +162,7 @@ def test_reset_restores_every_setting(tmp_path: Path) -> None:
         store.BACKUP_SCHEDULE: Schedule.WEEKLY,
         store.BACKUP_FOLDER: str(tmp_path),
         store.BACKUP_KEEP: 3,
+        store.CARD_SIZE: store.CardSize.LARGE,  # task 9.18
         store.HOME_ROTATION: store.Rotation.SLIDESHOW,
         store.HOME_SET: "a.png|b.png",
         store.HOME_SPEED: 300,

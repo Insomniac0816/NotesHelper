@@ -17,6 +17,7 @@ Task 8.15: under that line, the notebook's tags as coloured pills, the first two
 
 from __future__ import annotations
 
+from dataclasses import dataclass
 from pathlib import Path
 from typing import Final
 
@@ -39,6 +40,7 @@ from PySide6.QtWidgets import (
     QHBoxLayout,
     QLabel,
     QSizePolicy,
+    QSpacerItem,
     QToolButton,
     QVBoxLayout,
     QWidget,
@@ -49,6 +51,7 @@ from notes_helper.core.cover_colours import cover_fill, ink_on
 from notes_helper.core.customise import card_tint
 from notes_helper.core.library import changed_day, count_label, shown_initials
 from notes_helper.core.model import CENTRE, Notebook, NotebookSummary, Tag
+from notes_helper.core.settings_defs import CardSize
 from notes_helper.core.tags import card_tags, tag_colour
 from notes_helper.core.theme_styles import GLASS_ALPHA, mix
 from notes_helper.ui import motion
@@ -58,15 +61,34 @@ from notes_helper.ui.more_menu import MenuAction, MoreMenu
 from notes_helper.ui.theme import current_tokens
 from notes_helper.ui.themed import set_icon, theme_signal
 
-# Task 9.6: two rows of five fit on a 1536 x 816 window, and rows of three at 960 px.
-CARD_SIZE: Final = QSize(300, 316)  # the full size; the grid narrows a card to fit one more
-CARD_MIN_WIDTH: Final = 255  # the narrowest the grid makes a card (see NotebooksScreen)
-CARD_MARGIN: Final = 14
 CARD_BORDER: Final = 2  # the focus ring's, in the style sheet
-# The cover in a full-size card.
-COVER_AREA: Final = QSize(CARD_SIZE.width() - 2 * (CARD_MARGIN + CARD_BORDER), 188)
+
+
+@dataclass(frozen=True)
+class CardShape:
+    """How big a card is, and the space in it (Settings > Appearance > Card size)."""
+
+    size: QSize  # the full size; the grid narrows a card to fit one more
+    min_width: int  # the narrowest the grid makes a card (see NotebooksScreen)
+    cover_height: int
+    margin: int
+    bottom: int  # the margin under the tags
+    gaps: tuple[int, int, int]  # cover, name, note count, tags
+    initials_px: int
+
+    @property
+    def cover_area(self) -> QSize:
+        """The cover in a full-size card."""
+        return QSize(self.size.width() - 2 * (self.margin + CARD_BORDER), self.cover_height)
+
+
+CARD_SHAPES: Final[dict[CardSize, CardShape]] = {
+    # Task 9.6: two rows of five fit on a 1536 x 816 window, and rows of three at 960 px.
+    CardSize.COMPACT: CardShape(QSize(300, 316), 255, 188, 14, 10, (12, 2, 10), 46),
+    # Task 9.18: the size of version 1.3, four on a row at 1536 px.
+    CardSize.LARGE: CardShape(QSize(334, 452), 280, 278, 24, 24, (16, 10, 12), 68),
+}
 COVER_RADIUS: Final = float(design_scale.LARGE)
-INITIALS_PX: Final = 46
 PILL_GAP: Final = 8
 LIFT_PX: Final = 4  # how far a card rises on hover (task 7.8)
 SHADOW_PX: Final = 10  # how far its shadow spreads below it
@@ -99,6 +121,7 @@ class CoverView(QWidget):
         super().__init__(parent)
         self._covers_dir = covers_dir
         self._initials = ""
+        self.initials_px = CARD_SHAPES[CardSize.COMPACT].initials_px
         self._name = ""
         self._colour: str | None = None
         self._card_colour: str | None = None
@@ -187,7 +210,7 @@ class CoverView(QWidget):
 
     def _paint_initials(self, painter: QPainter, fill: str) -> None:
         font = QFont(self.font())
-        font.setPixelSize(INITIALS_PX)
+        font.setPixelSize(self.initials_px)
         font.setWeight(QFont.Weight.DemiBold)
         painter.setFont(font)
         painter.setPen(QColor(ink_on(current_tokens(), fill)))
@@ -268,15 +291,15 @@ class NotebookCard(QFrame):
     action_chosen = Signal(str, int)
 
     def __init__(
-        self, summary: NotebookSummary, covers_dir: Path, parent: QWidget | None = None
+        self,
+        summary: NotebookSummary,
+        covers_dir: Path,
+        parent: QWidget | None = None,
+        *,
+        size: CardSize = CardSize.COMPACT,
     ) -> None:
         super().__init__(parent)
         self.setProperty("role", "notebookCard")
-        # The height is fixed; the Notebooks grid sets the width, CARD_MIN_WIDTH to full.
-        self.setFixedHeight(CARD_SIZE.height())
-        self.setMinimumWidth(CARD_MIN_WIDTH)
-        self.setMaximumWidth(CARD_SIZE.width())
-        self.resize(CARD_SIZE)
         self.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
         self.setCursor(Qt.CursorShape.PointingHandCursor)
         self._summary = summary
@@ -286,7 +309,6 @@ class NotebookCard(QFrame):
         self._lift = 0.0  # 0 resting, 1 lifted: the pointer is on it
 
         self.cover = CoverView(covers_dir)
-        self.cover.setFixedHeight(COVER_AREA.height())  # as wide as the card allows
         self.name_label = ElidedLabel()
         self.name_label.setProperty("role", "cardTitle")
         self.menu_button = QToolButton()
@@ -325,18 +347,38 @@ class NotebookCard(QFrame):
         pills.addStretch()
         self._pills = pills
         layout = QVBoxLayout(self)
-        layout.setContentsMargins(CARD_MARGIN, CARD_MARGIN, CARD_MARGIN, 10)
         layout.setSpacing(0)
+        self._gaps = tuple(QSpacerItem(0, 0) for _ in range(3))
         layout.addWidget(self.cover)
-        layout.addSpacing(12)
+        layout.addSpacerItem(self._gaps[0])
         layout.addLayout(name_row)
-        layout.addSpacing(2)
+        layout.addSpacerItem(self._gaps[1])
         layout.addWidget(self.about_label)
-        layout.addSpacing(10)
+        layout.addSpacerItem(self._gaps[2])
         layout.addLayout(pills)
         layout.addStretch()
+        self.set_size(size)
         self.set_summary(summary)
         theme_signal().changed.connect(self.refresh_theme)
+
+    def set_size(self, size: CardSize) -> None:
+        """Compact or Large (task 9.18). The height is fixed; the Notebooks grid sets the
+        width, from the shape's ``min_width`` to its full width."""
+        shape = self.shape_now = CARD_SHAPES[size]
+        self.setFixedHeight(shape.size.height())
+        self.setMinimumWidth(shape.min_width)
+        self.setMaximumWidth(shape.size.width())
+        self.cover.setFixedHeight(shape.cover_height)  # as wide as the card allows
+        self.cover.initials_px = shape.initials_px
+        fixed = QSizePolicy.Policy.Fixed
+        for item, gap in zip(self._gaps, shape.gaps, strict=True):
+            item.changeSize(0, gap, QSizePolicy.Policy.Minimum, fixed)
+        layout = self.layout()
+        if layout is not None:
+            layout.setContentsMargins(shape.margin, shape.margin, shape.margin, shape.bottom)
+            layout.invalidate()
+        self.resize(shape.size)
+        self.cover.update()
 
     @property
     def notebook_id(self) -> int:
@@ -428,7 +470,7 @@ class NotebookCard(QFrame):
 
     def _fit_tags(self) -> None:
         """Shorten the longest tag names until the pills fit on the card's one line."""
-        room = self.width() - 2 * (CARD_MARGIN + CARD_BORDER)
+        room = self.width() - 2 * (self.shape_now.margin + CARD_BORDER)
         if not self.more_tags_pill.isHidden():
             self.more_tags_pill.ensurePolished()
             room -= self.more_tags_pill.sizeHint().width() + PILL_GAP

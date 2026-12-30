@@ -375,7 +375,7 @@ def test_students_see_one_kind_of_dots() -> None:
 def test_the_guide_and_the_shortcuts_name_the_buttons_as_they_are() -> None:
     guide = repr(guide_notes(tip_keys, tip_text))
     assert "..." not in guide
-    for button in ("Move under…", "Export…", "Back up…", "Restore…", "Choose…", "Import theme…"):
+    for button in ("Move under…", "Export…", "Back up…", "Restore…", "Import theme…"):
         assert button in guide, button
     labels = [f"{item.label} {item.description}" for item in SHORTCUTS]
     assert any("Move under…" in label for label in labels)

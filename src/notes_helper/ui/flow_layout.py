@@ -50,6 +50,11 @@ class FlowLayout(QLayout):
         self._slide = False  # the next placing slides (task 7.8)
         self.setContentsMargins(QMargins(0, 0, 0, 0))
 
+    def set_item_width(self, item_width: tuple[int, int]) -> None:
+        """Other least and most widths, for the items' new size."""
+        self._item_width = item_width
+        self.place_now()
+
     def slide_next(self) -> None:
         """Slide the items to their places the next time they are placed (Full only):
         call before changing them, and ``place_now`` after."""

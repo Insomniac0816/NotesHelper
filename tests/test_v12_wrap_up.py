@@ -74,15 +74,15 @@ def test_the_guide_documents_every_v12_feature() -> None:
         assert f"<{name}>" in text, name
     for words in (
         "H₂O",  # 7.2, 7.20
-        "picture cut from the page",  # 7.3
+        "Bigger equations come in as pictures",  # 7.3
         "Rotation",  # 7.5
-        "eight colour schemes",  # 7.6
+        "eight styles",  # 7.6
         "brush",  # 7.7
         "Interface motion",  # 7.8
         "Customise",  # 7.9
         "Copy to my notebooks",  # 7.10
-        "several files at once",  # 7.11
-        "PDF: the note as it looks",  # 7.13
+        "Every file gets its own note",  # 7.11
+        "Take PDF for printing or sharing",  # 7.13
         "Import theme",  # 7.19
         "symbol picker",  # 7.22
         "$x^2+1$",  # 7.23

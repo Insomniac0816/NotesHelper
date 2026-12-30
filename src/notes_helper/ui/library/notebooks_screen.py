@@ -56,6 +56,7 @@ from notes_helper.core.library import (
 )
 from notes_helper.core.model import NotebookSummary, Tag
 from notes_helper.core.note_search import FoundNotes, searchable
+from notes_helper.core.settings_defs import CardSize
 from notes_helper.db.files import COVERS_DIR, delete_notebook, duplicate_notebook
 from notes_helper.db.repository import SAVE_ERRORS, Repository
 from notes_helper.ui.colour_menu import AskColour, ColourMenu, ask_colour
@@ -67,8 +68,7 @@ from notes_helper.ui.library.font_popup import NotebookFontPopup
 from notes_helper.ui.library.note_results import NoteResults, ResultRow
 from notes_helper.ui.library.notebook_card import (
     BOOKMARK,
-    CARD_MIN_WIDTH,
-    CARD_SIZE,
+    CARD_SHAPES,
     CHANGE_COVER,
     COLOUR,
     DELETE,
@@ -164,6 +164,12 @@ def delete_message(summary: NotebookSummary) -> str:
     return f"“{name}” and its {notes} will be deleted. This cannot be undone."
 
 
+def _card_widths(size: CardSize) -> tuple[int, int]:
+    """The least and the most the grid makes a card's width."""
+    shape = CARD_SHAPES[size]
+    return shape.min_width, shape.size.width()
+
+
 class NotebooksScreen(QWidget):
     """``open_requested(id)`` asks the window to open a notebook; ``library_changed`` fires
     after a notebook is made, renamed, duplicated, deleted or gets a new cover;
@@ -194,6 +200,7 @@ class NotebooksScreen(QWidget):
         self._gallery = CoverGallery(repo, library_dir)
         self._summaries: list[NotebookSummary] = []
         self._cards: dict[int, NotebookCard] = {}
+        self._card_size = CardSize.COMPACT
         self._sort = self._stored_sort()
         self._search_notes = self._stored_search_notes()
         self._search_timer = QTimer(self)
@@ -320,7 +327,7 @@ class NotebooksScreen(QWidget):
         self._grid_host.setObjectName("notebookGrid")
         # Cards narrow from full size to fit one more on a row (five at 1536 px, task 9.6).
         self._flow = FlowLayout(
-            self._grid_host, spacing=20, item_width=(CARD_MIN_WIDTH, CARD_SIZE.width())
+            self._grid_host, spacing=20, item_width=_card_widths(self._card_size)
         )
         # Room for a card to lift on hover and for its shadow (task 7.8).
         self._flow.setContentsMargins(0, LIFT_PX + 2, 0, SHADOW_PX)
@@ -409,6 +416,16 @@ class NotebooksScreen(QWidget):
         layout.addWidget(self.intro_new_button, 0, Qt.AlignmentFlag.AlignLeft)
         box.hide()
         return box
+
+    def set_card_size(self, size: CardSize) -> None:
+        """Settings > Appearance > Card size (task 9.18): every card, at once."""
+        if size is self._card_size:
+            return
+        self._card_size = size
+        for card in self._cards.values():
+            card.set_size(size)
+        self._flow.set_item_width(_card_widths(size))
+        self._refresh_playback()
 
     def set_guide_lookup(self, guide_id: Callable[[], int | None]) -> None:
         """How to tell the Getting started sandbox (task 5.3), which is never shown here."""
@@ -731,7 +748,8 @@ class NotebooksScreen(QWidget):
         for summary in shown:
             card = self._cards.get(summary.notebook.id)
             if card is None:
-                card = NotebookCard(summary, self._library_dir / COVERS_DIR, self._grid_host)
+                covers = self._library_dir / COVERS_DIR
+                card = NotebookCard(summary, covers, self._grid_host, size=self._card_size)
                 card.open_requested.connect(self.open_requested)
                 card.action_chosen.connect(self._on_action)
                 self._cards[summary.notebook.id] = card
@@ -902,7 +920,7 @@ class NotebooksScreen(QWidget):
         summary = self._summary(notebook_id)
         if summary is None:
             return None
-        popup = ChangeCoverPopup(summary.notebook, self._gallery)
+        popup = ChangeCoverPopup(summary.notebook, self._gallery, size=self._card_size)
 
         def apply() -> None:
             if self._repo.get_notebook(notebook_id) is not None:

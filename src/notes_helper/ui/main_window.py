@@ -311,6 +311,7 @@ class MainWindow(QMainWindow):
         hints = QGuiApplication.styleHints()
         hints.colorSchemeChanged.connect(self._on_system_scheme)
         # Not a method of the window: the screen must not keep the window alive.
+        notebooks.set_card_size(self._prefs.get(store.CARD_SIZE))
         notebooks.set_guide_lookup(partial(guide_id, notebooks.repo, self._prefs))
         notebooks.open_requested.connect(self.open_notebook)
         notebooks.row_requested.connect(self.open_row)
@@ -550,6 +551,9 @@ class MainWindow(QMainWindow):
             set_animations_enabled(self._prefs.get(store.ANIMATIONS))
         elif key == store.INTERFACE_MOTION.key:
             motion.set_motion(self._prefs.get(store.INTERFACE_MOTION))
+        elif key == store.CARD_SIZE.key:
+            if self._notebooks is not None:
+                self._notebooks.set_card_size(self._prefs.get(store.CARD_SIZE))
         elif key.startswith("wallpaper/"):
             self._show_wallpapers()
         elif key.startswith(store.SHORTCUT_PREFIX):
