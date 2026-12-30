@@ -441,3 +441,78 @@ What changed:
 
 Not done: three or four pages at once. It was no faster, and each page takes some 600 MB while it is
 read (peak 0.9 GB for one at a time, 1.5 GB for two, 2.7 GB for four).
+
+# Clean-up and smoothness (task 9.17)
+
+Same machine as above, all off screen. "Before" is commit `4f896fd`; the two versions were timed in turn, two
+runs each unless noted, and the runs agreed to within about 10%.
+
+**A change of theme**, in Settings, with a note of 601 rows open behind it
+(`uv run python tools/perf_edit.py --theme`):
+
+| | Before | After |
+|---|---:|---:|
+| New look on screen, motion off | 238-246 ms | 226-228 ms |
+| Longest freeze after that | 296-304 ms | **82-86 ms** |
+| Freezes over 80 ms | 4 | 1 |
+| Everything styled, motion off | 2.1-2.2 s | 2.0-2.1 s |
+
+**Settings with a long history** (400 versions, 120 MB; one run):
+
+| | Before | After |
+|---|---:|---:|
+| One switch, slider step or other change | 100 ms | **11 ms** |
+| Opening Settings again | 119 ms | **28 ms** |
+
+**The first seconds after the start.** Two sample libraries: a small one, and a full one with 12 notebooks with
+photo covers, 4K wallpapers, a notemate and 58 MB of history. The app was left alone for 6 or 9 s; a moment
+counts as a freeze from 30 ms. Two runs each, except the first drawing after the change (one run):
+
+| | Before | After |
+|---|---:|---:|
+| Longest freeze while Settings is prepared, small library | 343-384 ms | **55-61 ms** |
+| The same, full library | 327-339 ms | **56-58 ms** |
+| All freezes together, small library | 1,109 ms | 207-217 ms |
+| First drawing of Home, full library | 263-296 ms | 175 ms |
+| First opening of Settings, once prepared (one run before, two after) | 70 ms | 105-109 ms |
+
+**Notes:**
+
+| | Before | After |
+|---|---:|---:|
+| Where a dragged row may drop, each mouse move, 8,401 rows (one run) | 5.4 ms | 2.2 ms |
+| Preparing the text for a search, 8,401 rows | 44-49 ms | 3-4 ms |
+| Saving 1,501 rows with 1 / 30 / 100 versions | 55-58 / 78-80 / 108-115 ms | 46-53 / 44-55 / 53-58 ms |
+| Saving 8,401 rows with 1 / 30 / 60 versions | 337-374 / 415-423 / 517-526 ms | 306-321 / 300-327 / 307-308 ms |
+| One Restore on the review screen, 134 pages | 468-477 ms | 304-308 ms |
+
+**Everyday actions.** About eighty were timed one by one on a small library with real lectures. The longest
+moment without an answer was under 170 ms for all but three:
+
+| | Before | After |
+|---|---:|---:|
+| Opening Keyboard shortcuts | 332-364 ms | **107-131 ms** |
+| Opening the Editing guide from outside a notebook (one run) | 321 ms | 230 ms |
+| Opening a notebook, 1,211 or 809 rows (median of 12) | 81 ms | 71 ms |
+| A change of style with Settings open | 219 ms | not changed |
+
+What changed:
+
+- **The keys of a shortcut are painted in one widget**, not a label for each key and each "+".
+- **The header of a note measures each button once** each time it is placed.
+- **Settings' long sections are styled in groups of up to 90 widgets**, and the Editing guide is built when it is
+  first opened. The parts out of view wait 0.25 s after each click, scroll or key.
+- **Settings is prepared in about 200 small steps after the start**, not one category at a time, and laid out
+  one category at a time. No step starts within 0.25 s of a click, scroll or key. The price is a slightly
+  slower first opening of Settings.
+- **A large JPEG is first read at the size it is shown.** Other pictures, such as PNG, gain nothing from it.
+- **"Space used" read every saved version at each change in Settings.** Now it is read when Settings opens or
+  the history setting changes, and SQLite gives the size of a text without loading it.
+- **A save reads the dates of the versions, not their titles**, which are inside their data.
+- **Marks are tidied only where there are any**, which was half of the time to build an imported note's tree.
+
+Slow tests: `test_build_fixtures.py` went from 359 to 41 s and `test_review.py` from 352 to about 100 s, as each
+sample PDF is read once in a file. The whole suite, 12 files at a time, took 334 s.
+
+Still slow, in `LATER.md`: Done and resizing in very long notes, and a change of theme after a long note was
+read to its end.

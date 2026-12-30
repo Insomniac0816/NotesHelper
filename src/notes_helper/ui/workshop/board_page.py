@@ -269,10 +269,6 @@ class BoardPage(QWidget):
     def title(self) -> str:
         return self.canvas.history.board.title
 
-    @property
-    def is_new(self) -> bool:
-        return self._new
-
     def open(self, note_id: int, *, new: bool = False, card: int | None = None) -> bool:
         """Show a board, whole; ``card`` gets the focus on it. False if it is gone."""
         info = self._repo.get_board(note_id)

@@ -609,6 +609,18 @@ class Session:
         return len(self._cards)
 
     @property
+    def to_repeat(self) -> int:
+        """Of the cards left, those answered already that come back."""
+        return sum(node_id in self._first for node_id in self._queue)
+
+    @property
+    def progress(self) -> float:
+        """How far through, from 0 to 1. A first answer counts for half of a card, so each one
+        shows, also for a card that comes back."""
+        done = len(self._first) + self.total - self.left
+        return done / (2 * self.total) if self.total else 0.0
+
+    @property
     def node_ids(self) -> list[int]:
         """Every card of the session, graded or not."""
         return list(self._cards)

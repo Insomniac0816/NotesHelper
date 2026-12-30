@@ -76,7 +76,7 @@ from notes_helper.core.equation import render
 from notes_helper.core.languages import LanguageFonts
 from notes_helper.core.marks import Format, Marks, highlight_of, runs, without_links
 from notes_helper.core.model import NodeType, TreeNode
-from notes_helper.core.pill import shows_as_pill
+from notes_helper.core.pill import item_shows_as_pill
 from notes_helper.core.table import Table
 from notes_helper.core.theme_styles import AccentName, resolve
 from notes_helper.core.toolbar import size_scale
@@ -345,7 +345,7 @@ class _Builder:
             return
         if card is not None:
             if kind is NodeType.LINE:
-                row_kind = RowKind.CHIP if _is_pill(item, parent) else RowKind.LINE
+                row_kind = RowKind.CHIP if item_shows_as_pill(item, parent) else RowKind.LINE
             else:
                 row_kind = RowKind.BLOCK_TITLE
             self._row(item, row_kind, indent)
@@ -356,7 +356,7 @@ class _Builder:
             row_kind = RowKind.CHAPTER
         elif kind is NodeType.HEADING:
             row_kind = RowKind.HEADING
-        elif _is_pill(item, parent):
+        elif item_shows_as_pill(item, parent):
             row_kind = RowKind.CHIP
         else:
             row_kind = RowKind.LINE
@@ -601,20 +601,6 @@ class _Builder:
         code.setFontFamilies([code_family()])
         code.setBackground(QColor(back or tokens.surface_raised))
         self.cursor.insertText(node.content.replace("\n", LINE_SEPARATOR), code)
-
-
-def _is_pill(item: TreeNode, parent: TreeNode | None) -> bool:
-    """``NoteView._is_pill``: whether a line shows as a pill."""
-    node = item.node
-    if node.type is not NodeType.LINE or callout_of(node) is not None:
-        return False
-    if node.style.pill is not None:
-        return node.style.pill
-    if parent is None or parent.node.type is not NodeType.CHAPTER:
-        return False
-    siblings = parent.children
-    index = next(i for i, s in enumerate(siblings) if s is item)
-    return shows_as_pill(node, parent.node, [s.node for s in siblings[:index]])
 
 
 def build_document(

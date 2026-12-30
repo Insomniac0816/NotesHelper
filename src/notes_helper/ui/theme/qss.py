@@ -513,6 +513,7 @@ QFrame#boxCard QScrollBar:vertical {
 QPushButton[role="plainLarge"][iconOnly="true"] {
     padding: 0;
     min-width: 42px;
+    border-radius: $round_42; /* narrower than its height, or Qt drops the rounding */
 }
 QLabel#boxTitle, QWidget#boxNothing QLabel#workshopEmptyTitle {
     font-size: $size_heading;
@@ -751,7 +752,7 @@ QToolButton#boardTool {
     background-color: $surface_raised;
     border: 2px solid transparent;
     border-radius: $round_40;
-    padding: 0 8px;
+    padding: 0 6px;
     font-size: $size_body;
     font-weight: 600;
 }
@@ -1203,24 +1204,30 @@ QScrollArea#graphMenuClear > QWidget#qt_scrollarea_viewport {
 QFrame#graphMenu QLabel#graphMenuLabel {
     font-size: $size_body;
 }
-QCheckBox#graphCheck {
+QScrollArea#tagScroll, QWidget#tagList, QWidget#tagList > QWidget,
+QScrollArea#tagScroll > QWidget#qt_scrollarea_viewport, QCheckBox#tagRow,
+QScrollArea#customiseScroll, QWidget#customiseBody, QWidget#customiseBody QLabel,
+QScrollArea#customiseScroll > QWidget#qt_scrollarea_viewport {
+    background-color: transparent;
+}
+QCheckBox#graphCheck, QCheckBox#tagRow {
     border: 2px solid transparent;
     border-radius: $corner_small;
     padding: 4px 8px 4px 4px;
     spacing: 10px;
     font-size: $size_body;
 }
-QCheckBox#graphCheck:focus {
+QCheckBox#graphCheck:focus, QCheckBox#tagRow:focus {
     border-color: $accent;
 }
-QCheckBox#graphCheck::indicator {
+QCheckBox#graphCheck::indicator, QCheckBox#tagRow::indicator {
     width: 18px;
     height: 18px;
     border: 1px solid $text_muted;
     border-radius: $corner_tiny;
     background-color: $window_bg;
 }
-QCheckBox#graphCheck::indicator:checked {
+QCheckBox#graphCheck::indicator:checked, QCheckBox#tagRow::indicator:checked {
     border-color: $accent;
     background-color: $accent;
 }
@@ -1357,7 +1364,7 @@ QLabel[role="pill"]:focus {
     border: 1px solid $accent;
 }
 QLabel[role="pill"]:disabled {
-    color: $border;
+    color: $text_muted;
 }
 QLineEdit#readerSearch {
     background-color: $window_bg;
@@ -1978,7 +1985,7 @@ QLabel#settingTitle {
     font-size: $size_body;
     font-weight: 600;
 }
-QLabel#settingDescription, QLabel#pageIntro, QLabel#sectionNote, QLabel#keyJoiner {
+QLabel#settingDescription, QLabel#pageIntro, QLabel#sectionNote {
     color: $text_muted;
 }
 QLabel#settingDescription {
@@ -2161,6 +2168,10 @@ QFrame#practiceBanner QLabel {
     background-color: transparent;
     color: $text;
 }
+QPushButton#practiceCopyButton, QPushButton#practiceOpenButton {
+    background-color: $surface;
+    border: 1px solid $border;
+}
 QLabel#practiceTitle {
     font-size: $size_body;
     font-weight: 600;
@@ -2238,11 +2249,6 @@ QFrame#editingGuide QWidget#helpTwoLineRow {
 }
 QLabel#helpButtonName {
     color: $text_muted;
-    font-size: $size_hint;
-}
-QFrame#editingGuide QLabel#keyCap, QFrame#shortcutsPopup QLabel#keyCap {
-    background-color: $surface_sunken;
-    padding: 2px 7px;
     font-size: $size_hint;
 }
 QFrame#shortcutsPopup QScrollArea, QFrame#shortcutsPopup QWidget#shortcutsBody,

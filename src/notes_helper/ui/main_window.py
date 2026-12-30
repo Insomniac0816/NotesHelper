@@ -7,7 +7,7 @@ from dataclasses import dataclass
 from functools import partial
 from pathlib import Path
 
-from PySide6.QtCore import QEvent, QPoint, Qt, QTimer, Signal, Slot
+from PySide6.QtCore import QEvent, QObject, QPoint, Qt, QTimer, Signal, Slot
 from PySide6.QtGui import (
     QCloseEvent,
     QColor,
@@ -58,6 +58,7 @@ from notes_helper.ui.settings.screen import (
     APPEARANCE,
     BACK_TO_NOTE,
     BACK_TO_NOTEBOOKS,
+    CATEGORIES,
     SettingsScreen,
     app_version,
 )
@@ -65,7 +66,13 @@ from notes_helper.ui.settings.store import AppSettings, Place, Theme
 from notes_helper.ui.settings.wallpaper import WallpaperGallery, WallpaperLayer
 from notes_helper.ui.side_rail import NOTEBOOKS, SETTINGS, WORKSHOP, SideRail
 from notes_helper.ui.theme import ThemeTokens, current_tokens
-from notes_helper.ui.themed import apply_theme, style_window, theme_container
+from notes_helper.ui.themed import (
+    INPUT_EVENTS,
+    PAUSE_MS,
+    apply_theme,
+    style_window,
+    theme_container,
+)
 from notes_helper.ui.workshop.screen import WorkshopScreen
 
 # Settings that change which theme tokens are used (task 7.6 adds the last three).
@@ -192,6 +199,7 @@ class MainWindow(QMainWindow):
         self.full_screen: FullScreen | None = None  # task 9.26
         self._settings_page: SettingsScreen | None = None
         self._prepare_timer: QTimer | None = None
+        self._to_lay_out = [key for key, *_ in CATEGORIES]  # of Settings, once it is built
         self._theme_timer = QTimer(self)  # Customise: one restyle for every key kept
         self._theme_timer.setSingleShot(True)
         self._theme_timer.setInterval(0)
@@ -381,6 +389,7 @@ class MainWindow(QMainWindow):
         page = self._make_settings(build_now=True)
         if page is not None:
             page.finish_building()
+            self._stop_preparing()  # nothing is left to prepare
         return page
 
     def _make_settings(self, *, build_now: bool) -> SettingsScreen | None:
@@ -399,16 +408,25 @@ class MainWindow(QMainWindow):
         return self._settings_page
 
     def prepare_settings(self, delay_ms: int = SETTINGS_PREPARE_DELAY_MS) -> None:
-        """Build Settings in the background once the app has started, one category per
+        """Build Settings in the background once the app has started, a few rows per
         idle moment, so opening it does not wait (it holds over a thousand widgets).
-        Each step is short, and input is handled between steps."""
+        Each step is short, and none runs while the student clicks, scrolls or types."""
         if self._prepare_timer is not None:
             return
         timer = QTimer(self)
-        timer.setInterval(0)  # runs when the event queue is empty
+        timer.setSingleShot(True)
         timer.timeout.connect(self._prepare_settings_step)
         self._prepare_timer = timer
-        QTimer.singleShot(delay_ms, timer.start)
+        timer.start(delay_ms)
+        window = self.windowHandle()
+        if window is not None:  # its input pauses the work; looked at only until it is done
+            window.installEventFilter(self)
+
+    def eventFilter(self, watched: QObject, event: QEvent) -> bool:
+        timer = self._prepare_timer
+        if timer is not None and timer.isActive() and event.type() in INPUT_EVENTS:
+            timer.start(max(PAUSE_MS, timer.remainingTime()))
+        return super().eventFilter(watched, event)
 
     @Slot()
     def _prepare_settings_step(self) -> None:
@@ -417,11 +435,15 @@ class MainWindow(QMainWindow):
             page = self._make_settings(build_now=False)
             if page is None:
                 self._stop_preparing()
-            return
-        if not page.build_next():
-            self._stop_preparing()
-            if self._stack.currentWidget() is not page:
+                return
+        elif not page.build_next():
+            if not self._to_lay_out or self._stack.currentWidget() is page:
+                self._stop_preparing()
+                return
+            with page.only(self._to_lay_out.pop(0)):
                 self._show_hidden(page)
+        if self._prepare_timer is not None:
+            self._prepare_timer.start(0)  # when the event queue is empty
 
     def _show_hidden(self, page: QWidget) -> None:
         """Show ``page`` once where nobody sees it: the first show of a page lays out and
@@ -442,6 +464,9 @@ class MainWindow(QMainWindow):
     def _stop_preparing(self) -> None:
         if self._prepare_timer is not None:
             self._prepare_timer.stop()
+        window = self.windowHandle()
+        if window is not None:
+            window.removeEventFilter(self)
 
     @property
     def prefs(self) -> AppSettings:
@@ -628,7 +653,7 @@ class MainWindow(QMainWindow):
         if self._rail is not None:
             self._rail.set_current(NOTEBOOKS)
         self._sync_guide_close()  # the reader may have been on screen already
-        focus = page.add_button if page.is_empty() else page.note_view
+        focus = page.empty_import_button if page.is_empty() else page.note_view
         focus.setFocus(Qt.FocusReason.OtherFocusReason)
 
     @Slot(int)

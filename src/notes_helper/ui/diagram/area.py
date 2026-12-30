@@ -64,6 +64,7 @@ TOOLS: Final = (
     (Tool.ANGLE, "Angle", "N", "tool_angle"),
     (Tool.TEXT, "Text", "T", "tool_text"),
 )
+UNDER: Final = 96.0  # px kept free under the drawing: the hint, and the labels of its lowest side
 MOVE_KEYS: Final = "Arrows move the cross  ·  Enter picks up  ·  Delete removes"
 SELECT_KEYS: Final = "Arrows move the cross  ·  Enter starts a box  ·  Delete removes"
 BOX_KEYS: Final = "Arrows size the box  ·  Enter selects what is in it  ·  Esc stops"
@@ -289,13 +290,13 @@ class DiagramArea(QWidget):
         bounds = geo.bounds(self._diagram)
         cell = START_CELL
         top = TOOLS_HEIGHT + MARGIN + 34.0
-        wide, high = self.width() - 150.0, self.height() - top - 60.0
+        wide, high = self.width() - 150.0, self.height() - top - UNDER
         if bounds.width > 0:
             cell = min(cell, wide / bounds.width)
         if bounds.height > 0:
             cell = min(cell, high / bounds.height)
         self._cell = min(max(cell, CELLS[0]), CELLS[1])
-        lower = (top - 60.0) / 2 / self._cell
+        lower = (top - UNDER) / 2 / self._cell
         self._centre = (
             (bounds.left + bounds.right) / 2,
             (bounds.bottom + bounds.top) / 2 + lower,

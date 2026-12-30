@@ -179,7 +179,7 @@ from notes_helper.core.outline import (
     prune_collapsed,
 )
 from notes_helper.core.page_link import UNLINK_LABEL, link_choices
-from notes_helper.core.pill import shows_as_pill
+from notes_helper.core.pill import item_shows_as_pill
 from notes_helper.core.search import Match
 from notes_helper.core.selection import Selection
 from notes_helper.core.study import (
@@ -556,6 +556,7 @@ class NoteView(QScrollArea):
 
     collapsed_changed = Signal()
     page_requested = Signal(int)
+    edit_wanted_here = Signal()  # double-clicked while reading (task 9.17)
     current_changed = Signal()  # the row in use (focused or edited) changed
     selection_changed = Signal()  # the selected nodes changed
     hoist_changed = Signal()  # the hoisted node changed (see ``hoist``)
@@ -1239,19 +1240,6 @@ class NoteView(QScrollArea):
             leading=self._leading,
         )
 
-    def _is_pill(self, item: TreeNode, parent: TreeNode | None) -> bool:
-        """``shows_as_pill`` for ``item``, a child of ``parent`` (None: a root)."""
-        node = item.node
-        if node.type is not NodeType.LINE or callout_of(node) is not None:
-            return False
-        if node.style.pill is not None:
-            return node.style.pill
-        if parent is None or parent.node.type is not NodeType.CHAPTER:
-            return False
-        siblings = parent.children
-        index = next(i for i, s in enumerate(siblings) if s is item)
-        return shows_as_pill(node, parent.node, [s.node for s in siblings[:index]])
-
     def _plan(self, forest: list[TreeNode]) -> list[_Slot]:
         """Where each node of ``forest`` goes, in reading order. Inside a card everything
         is a row of that card; on the page, blocks, pictures and callouts open a card of
@@ -1289,7 +1277,7 @@ class NoteView(QScrollArea):
                 callout = CalloutBox(item.node.id, preset, indent + CALLOUT_INSET)
                 indent += CALLOUT_INSET + CALLOUT_SPACE
             if kind is NodeType.LINE:
-                row_kind = RowKind.CHIP if self._is_pill(item, parent) else RowKind.LINE
+                row_kind = RowKind.CHIP if item_shows_as_pill(item, parent) else RowKind.LINE
             else:
                 row_kind = RowKind.BLOCK_TITLE
             slots.append(_Slot(item, row_kind, indent, parent_id, card, callout))
@@ -1300,7 +1288,7 @@ class NoteView(QScrollArea):
             row_kind = RowKind.CHAPTER
         elif kind is NodeType.HEADING:
             row_kind = RowKind.HEADING
-        elif self._is_pill(item, parent):
+        elif item_shows_as_pill(item, parent):
             row_kind = RowKind.CHIP
         else:
             row_kind = RowKind.LINE
@@ -3572,7 +3560,12 @@ class NoteView(QScrollArea):
             return ()
         if self._editing:
             return self._selection.ids
-        return () if self._framed is None else (self._framed,)
+        slot = self._slots.get(self._framed) if self._framed is not None else None
+        # A chapter or heading has its text in many boxes: each got a frame of its own, over the
+        # whole page (task 9.17). Its own row says where the keyboard is.
+        if slot is None or slot.item.node.type in (NodeType.CHAPTER, NodeType.HEADING):
+            return ()
+        return (slot.item.node.id,)
 
     def _band_root(self, node_id: int) -> int | None:
         """The outermost row whose band ``node_id`` is in, or None."""
@@ -3758,6 +3751,9 @@ class NoteView(QScrollArea):
             self.focus_row(row)
 
     # Text selected while reading (task 9.28)
+
+    def edit_wanted(self) -> None:
+        self.edit_wanted_here.emit()
 
     def press_text(self, pos: QPointF) -> None:
         self.text_select.press(pos)

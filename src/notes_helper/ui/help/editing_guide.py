@@ -10,6 +10,9 @@ started notebook (``chapter_requested``).
 A row with a label (Saving, task 7.14) takes two lines across the whole panel: the bold
 label with its keys and button at the right, then the description in muted text below, so
 it wraps at full width instead of a word a line beside the keys.
+
+With ``build_now`` off the rows are made by ``build()``, when the guide first opens: they are over
+half of the note screen's widgets, and most students never open it (task 9.17).
 """
 
 from __future__ import annotations
@@ -58,8 +61,9 @@ class EditingGuidePanel(QFrame):
     closed = Signal()  # the close button
     chapter_requested = Signal()  # the link to the editing chapter
 
-    def __init__(self, parent: QWidget | None = None) -> None:
+    def __init__(self, parent: QWidget | None = None, *, build_now: bool = True) -> None:
         super().__init__(parent)
+        self._built = False
         self.setObjectName("editingGuide")
         self.setProperty("role", "panel")
         self.setFixedWidth(PANEL_WIDTH)
@@ -113,11 +117,20 @@ class EditingGuidePanel(QFrame):
         divider.setFixedHeight(1)
         layout.addWidget(divider)
         layout.addWidget(self.chapter_link, 0, Qt.AlignmentFlag.AlignLeft)
-        self.refresh()
+        if build_now:
+            self.build()
+
+    def build(self) -> None:
+        """Make the rows, if they are not there yet."""
+        if not self._built:
+            self._built = True
+            self.refresh()
 
     @Slot()
     def refresh(self) -> None:
         """Build the rows again: the keys follow the keys the student recorded."""
+        if not self._built:
+            return
         _clear(self._rows)
         self.key_caps.clear()
         self.mouse_caps.clear()
@@ -184,12 +197,12 @@ class EditingGuidePanel(QFrame):
         column.setContentsMargins(0, 0, 0, 0)
         column.setSpacing(4)
         for name in row.shortcuts:
-            caps = KeyCaps(shown_forms(shortcut(name)))
+            caps = KeyCaps(shown_forms(shortcut(name)), small=True)
             caps.setToolTip(shortcut(name).label)
             self.key_caps[name] = caps
             column.addWidget(caps, 0, Qt.AlignmentFlag.AlignRight)
         if row.mouse:
-            caps = KeyCaps([row.mouse])
+            caps = KeyCaps([row.mouse], small=True)
             self.mouse_caps[row.mouse] = caps
             column.addWidget(caps, 0, Qt.AlignmentFlag.AlignRight)
         if row.button:

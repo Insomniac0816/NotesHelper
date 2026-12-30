@@ -23,10 +23,12 @@ from PySide6.QtCore import QPoint, QPointF, QRectF, QSize, Qt, Signal
 from PySide6.QtGui import QColor, QKeyEvent, QPainter, QPaintEvent, QPen
 from PySide6.QtWidgets import (
     QAbstractButton,
+    QFrame,
     QGridLayout,
     QHBoxLayout,
     QLabel,
     QPushButton,
+    QScrollArea,
     QSizePolicy,
     QSlider,
     QStyle,
@@ -65,6 +67,7 @@ from notes_helper.ui.themed import is_light, set_icon, tokens_for
 
 CHIP: Final = 30
 PREVIEW: Final = QSize(400, 280)
+NARROW_PREVIEW: Final = 220  # px wide, in the smallest window
 OWN_TEXT: Final = "Style's own"
 INTRO: Final = (
     "Only what you change is kept. Everything else follows the style, even after you switch styles."
@@ -143,6 +146,7 @@ class CapSlider(QSlider):
         self.setSingleStep(1)
         self.setPageStep(5)
         self.setFixedWidth(150)
+        self.setMinimumHeight(20)  # its handle was cut off at the top and bottom
         self.cap = MAX_OPACITY
         self.valueChanged.connect(self._hold)
 
@@ -187,8 +191,13 @@ class PreviewCard(QWidget):
         super().__init__(parent)
         self.setObjectName("customisePreview")
         self.tokens = current_tokens()
-        self.setFixedSize(PREVIEW)
+        self.setFixedHeight(PREVIEW.height())
+        self.setMinimumWidth(NARROW_PREVIEW)
+        self.setMaximumWidth(PREVIEW.width())
         self.setAccessibleName("Preview")
+
+    def sizeHint(self) -> QSize:
+        return PREVIEW
 
     def set_tokens(self, tokens: ThemeTokens) -> None:
         self.tokens = tokens
@@ -198,7 +207,8 @@ class PreviewCard(QWidget):
         t = self.tokens
         painter = QPainter(self)
         painter.setRenderHint(QPainter.RenderHint.Antialiasing)
-        w, h = self.width(), self.height()
+        w, h = PREVIEW.width(), PREVIEW.height()
+        painter.scale(self.width() / w, 1)  # all of it, also in a narrow window
         painter.setPen(QPen(QColor(t.border), 1))
         painter.setBrush(QColor(t.window_bg))
         corner = design_scale.MEDIUM
@@ -371,11 +381,21 @@ class CustomisePopup(Popup):
         right.addWidget(preview_note)
         right.addStretch()
 
-        columns = QHBoxLayout()
+        # In a low window the columns scroll: squeezed, the rows were over each other (task 9.17).
+        body = QWidget()
+        body.setObjectName("customiseBody")
+        columns = QHBoxLayout(body)
+        columns.setContentsMargins(0, 0, 10, 0)  # clear of the scroll bar
         columns.setSpacing(32)
         columns.addLayout(left, 1)
         columns.addLayout(right)
 
+        self.scroll_area = QScrollArea()
+        self.scroll_area.setObjectName("customiseScroll")
+        self.scroll_area.setWidgetResizable(True)
+        self.scroll_area.setFrameShape(QFrame.Shape.NoFrame)
+        self.scroll_area.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        self.scroll_area.setWidget(body)
         self.reset_all_button = QPushButton("Reset to style defaults")
         self.reset_all_button.setObjectName("resetButton")
         set_icon(self.reset_all_button, "reset", "danger", 18)
@@ -400,7 +420,7 @@ class CustomisePopup(Popup):
         layout.addWidget(title)
         layout.addWidget(intro)
         layout.addSpacing(6)
-        layout.addLayout(columns, 1)
+        layout.addWidget(self.scroll_area, 1)
         layout.addSpacing(6)
         layout.addLayout(footer)
         self.setSizePolicy(QSizePolicy.Policy.Preferred, QSizePolicy.Policy.Preferred)
@@ -409,8 +429,13 @@ class CustomisePopup(Popup):
     # The pop-up
 
     def preferred_size(self, window: QSize) -> QSize:
-        hint = self.sizeHint().expandedTo(self.minimumSizeHint())
-        return hint.expandedTo(QSize(1040, 0)).boundedTo(window - QSize(32, 32))
+        body = self.scroll_area.widget()
+        assert body is not None
+        body.ensurePolished()
+        around = self.sizeHint() - self.scroll_area.sizeHint()
+        bar = self.scroll_area.verticalScrollBar().sizeHint().width()
+        whole = body.sizeHint().expandedTo(body.minimumSizeHint()) + around + QSize(bar, 0)
+        return whole.expandedTo(QSize(1040, 0)).boundedTo(window - QSize(32, 32))
 
     def initial_focus(self) -> QWidget:
         return self.chips[next(iter(Slot))]  # the first panel's chip

@@ -25,6 +25,7 @@ from PySide6.QtCore import QEvent, QObject, QRect, QRectF, QSize, QSizeF, Qt, Si
 from PySide6.QtGui import (
     QGuiApplication,
     QImage,
+    QImageIOHandler,
     QImageReader,
     QMovie,
     QPainter,
@@ -164,17 +165,37 @@ class CoverArt(QObject):
             return self._paint_frame(painter, area, device, focus)
         return self._paint_still(painter, area, device, focus)
 
+    def _reader(self) -> QImageReader:
+        reader = QImageReader(str(self._path))
+        reader.setDecideFormatFromContent(True)
+        reader.setAutoTransform(True)
+        return reader
+
     def _still(self) -> QImage:
         if self._image is None:
-            reader = QImageReader(str(self._path))
-            reader.setDecideFormatFromContent(True)
-            reader.setAutoTransform(True)
-            self._image = reader.read()
+            self._image = self._reader().read()
         return self._image
+
+    def _first_look(self, device: QSize) -> QImage:
+        """The picture for its first paint. A JPEG much larger than ``device`` is read at the
+        size that fills it, two to three times as fast (task 9.17): the first screen shows
+        many covers at once. Another size or focus later reads the whole picture."""
+        reader = self._reader()
+        size = reader.size()
+        if self._image is None and self._scaled is None and reader.format() == b"jpeg":
+            turned = bool(
+                reader.transformation() & QImageIOHandler.Transformation.TransformationRotate90
+            )
+            wanted = device.transposed() if turned else device
+            fill = size.scaled(wanted, Qt.AspectRatioMode.KeepAspectRatioByExpanding)
+            if fill.width() < size.width():
+                reader.setScaledSize(fill)
+                return reader.read()
+        return self._still()
 
     def _paint_still(self, painter: QPainter, area: QRectF, device: QSize, focus: Focus) -> bool:
         if self._scaled is None or self._scaled[:2] != (device, focus):
-            image = self._still()
+            image = self._first_look(device)
             if image.isNull():
                 return False
             source = fill_source(QSizeF(image.size()), QSizeF(device), focus).toAlignedRect()

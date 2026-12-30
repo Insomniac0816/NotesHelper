@@ -96,6 +96,15 @@ class Scope:
     guide: bool = False
 
 
+def left_text(left: int, to_repeat: int) -> str:
+    """The cards left, and apart from them those answered that come back: with one number, a
+    student who answered six new cards still read "6 cards left" (task 9.17)."""
+    first = left - to_repeat
+    parts = [f"{cards_text(first)} left"] if first or not to_repeat else []
+    parts += [f"{to_repeat} to repeat"] if to_repeat else []
+    return "  ·  ".join(parts)
+
+
 class _Rows(NoteView):
     """Rows of a note, only to read: the keyboard and the clicks stay the review's."""
 
@@ -542,9 +551,9 @@ class ReviewPage(QStackedWidget):
         session = self.session
         if session is None:
             return
-        self.progress.setRange(0, max(session.total, 1))
-        self.progress.setValue(session.total - min(session.left, session.total))
-        self.left_label.setText(f"{cards_text(session.left)} left")
+        self.progress.setRange(0, 100)
+        self.progress.setValue(round(session.progress * 100))
+        self.left_label.setText(left_text(session.left, session.to_repeat))
         self.undo_button.setEnabled(session.can_undo and not self._ended)
 
     @Slot()

@@ -190,6 +190,7 @@ class PopupOverlay(QWidget):
         self._closing = False
         self._animation: QPropertyAnimation | None = None
         self._previous_focus = QApplication.focusWidget()
+        self._next_focus: QWidget | None = None  # where accepting the pop-up put the focus
         self._regrab_timer = QTimer(self)
         self._regrab_timer.setSingleShot(True)
         self._regrab_timer.timeout.connect(self._on_host_resized)
@@ -299,6 +300,8 @@ class PopupOverlay(QWidget):
         if self._closing or new is None or not self._is_top():
             return
         if new.window() is self._host.window() and not self.isAncestorOf(new):
+            if self._popup.finished:
+                self._next_focus = new
             self._popup.initial_focus().setFocus(Qt.FocusReason.PopupFocusReason)
 
     def _is_top(self) -> bool:
@@ -369,8 +372,11 @@ class PopupOverlay(QWidget):
             overlays[-1].popup.initial_focus().setFocus(Qt.FocusReason.PopupFocusReason)
         elif previous is not None and isValid(previous) and previous.isVisible():
             previous.setFocus(Qt.FocusReason.PopupFocusReason)
-        else:
-            self._host.setFocus(Qt.FocusReason.PopupFocusReason)
+        else:  # what opened it is gone: a card deleted, a screen left (task 9.17)
+            after = self._next_focus
+            if after is None or not isValid(after) or not after.isVisible():
+                after = self._host
+            after.setFocus(Qt.FocusReason.PopupFocusReason)
 
 
 def top_popup(anchor: QWidget) -> Popup | None:

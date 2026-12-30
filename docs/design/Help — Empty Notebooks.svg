@@ -17,14 +17,14 @@
   <text x="896" y="72" font-size="16" fill="#bac1cb">Search notebooks</text>
   <circle cx="1194" cy="66" r="24" fill="#2a3038"/>
   <rect x="1234" y="42" width="176" height="48" rx="24" fill="#a8c7fa"/>
-  <text x="1322" y="72" font-size="16" font-weight="600" fill="#102642" text-anchor="middle">+ New Notebook</text>
+  <text x="1322" y="72" font-size="16" font-weight="600" fill="#102642" text-anchor="middle">+ New notebook</text>
   <!-- Empty state: what the app does, where the guide is, and New Notebook -->
   <rect x="96" y="140" width="900" height="186" rx="20" fill="#1e2328"/>
   <text x="128" y="186" font-size="20" font-weight="600" fill="#e8eaed">Turn lecture files into clean notes you can edit, search and export.</text>
   <text x="128" y="218" font-size="15" fill="#bac1cb">Make a notebook for each subject, then add your lectures to it. Everything stays on this computer.</text>
   <text x="128" y="246" font-size="15" fill="#e8eaed">New here? Press ? at the bottom left, or F1, for the Getting started guide: a practice notebook where you can try everything.</text>
   <rect x="128" y="268" width="200" height="40" rx="20" fill="#a8c7fa"/>
-  <text x="228" y="294" font-size="16" font-weight="600" fill="#102642" text-anchor="middle">+ New Notebook</text>
+  <text x="228" y="294" font-size="16" font-weight="600" fill="#102642" text-anchor="middle">+ New notebook</text>
   <!-- Notes for the builder -->
   <text x="96" y="400" font-size="14" fill="#7fd1ae">The Getting started guide is a hidden sandbox notebook: never shown or counted here, opened only from Help (? or F1).</text>
   <text x="96" y="424" font-size="14" fill="#7fd1ae">The box shows while the student has no notebook; the F1 in it is the Help key in use.</text>

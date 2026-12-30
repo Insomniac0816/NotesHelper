@@ -285,6 +285,9 @@ class RowHost(Protocol):
         """A link was clicked. False if it leads nowhere."""
         ...
 
+    def edit_wanted(self) -> None:
+        """A row was double-clicked while reading, where nothing answers that."""
+
     def press_text(self, pos: QPointF) -> None:
         """The left button went down at ``pos`` (global), on nothing with a use of its own:
         while reading, a drag from here selects text (task 9.28)."""
@@ -377,6 +380,7 @@ class NodeRow(QWidget):
         self._dragging = False  # moved past the drag distance since
         self._link_pressed: int | None = None  # the link the button went down on (9.9)
         self._peeking: int | None = None  # study mode: the blank whose eye is held down
+        self._wants_edit = False  # double-clicked while reading: the button is still down
         self._focus_before: QWidget | None = None  # the focus as the pointer got to an eye
         self._highlights: list[tuple[int, int]] = []  # (start, length) in the text
         self._current_highlight: int | None = None  # index into _highlights
@@ -1502,6 +1506,13 @@ class NodeRow(QWidget):
             self._host.press_text(event.globalPosition())
         event.accept()
 
+    def mouseDoubleClickEvent(self, event: QMouseEvent) -> None:
+        at = event.position()
+        plain = event.button() == Qt.MouseButton.LeftButton and not self._hit(at)
+        free = plain and not self._editing and self.blank_at(at) is None
+        super().mouseDoubleClickEvent(event)  # as a press
+        self._wants_edit = free and self.link_at(at) is None
+
     def mouseMoveEvent(self, event: QMouseEvent) -> None:
         if self._host.move_text(event.globalPosition(), event.buttons()):
             event.accept()
@@ -1554,6 +1565,9 @@ class NodeRow(QWidget):
             QToolTip.hideText()
             event.accept()
             return
+        if self._wants_edit:  # now, as letting go would hide the hint
+            self._wants_edit = False
+            self._host.edit_wanted()
         if event.button() == Qt.MouseButton.LeftButton:
             pressed, self._link_pressed = self._link_pressed, None
             held = self._host.release_text()

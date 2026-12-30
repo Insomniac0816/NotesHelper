@@ -22,7 +22,6 @@ from PySide6.QtWidgets import (
     QLabel,
     QMenu,
     QPushButton,
-    QToolButton,
     QVBoxLayout,
     QWidget,
 )
@@ -42,6 +41,7 @@ from notes_helper.ui import motion
 from notes_helper.ui.chart.cells import ChartCells, cell_menu
 from notes_helper.ui.chart.painter import paint_chart
 from notes_helper.ui.dropdown import Dropdown
+from notes_helper.ui.graph.buttons import round_button, text_button
 from notes_helper.ui.graph.lines import is_redo
 from notes_helper.ui.graph.painter import GraphLook
 from notes_helper.ui.icons import icon
@@ -141,7 +141,7 @@ class ChartPopup(Popup):
         self.session = ChartSession(self._before)
         title = QLabel("New chart" if new else "Edit chart")
         title.setProperty("role", "popupTitle")
-        self.close_button = _round_button("close", "Cancel", "Cancel (Esc)")
+        self.close_button = round_button("close", "Cancel", "Cancel (Esc)")
         header = QHBoxLayout()
         header.addWidget(title)
         header.addStretch()
@@ -153,8 +153,8 @@ class ChartPopup(Popup):
         body.addLayout(self._build_side())
         body.addWidget(self.view, 1)
 
-        self.cancel_button = _button("Cancel")
-        self.done_button = _button("Insert" if new else "Update", "primary")
+        self.cancel_button = text_button("Cancel")
+        self.done_button = text_button("Insert" if new else "Update", "primary")
         footer = QHBoxLayout()
         footer.setSpacing(12)
         footer.addStretch()
@@ -209,8 +209,8 @@ class ChartPopup(Popup):
             QKeySequence(key).toString(QKeySequence.SequenceFormat.NativeText)
             for key in (QKeySequence.StandardKey.Undo, QKeySequence.StandardKey.Redo)
         )
-        self.undo_button = _round_button("undo", "Undo", f"Undo ({undo_keys})")
-        self.redo_button = _round_button("redo", "Redo", f"Redo ({redo_keys})")
+        self.undo_button = round_button("undo", "Undo", f"Undo ({undo_keys})")
+        self.redo_button = round_button("redo", "Redo", f"Redo ({redo_keys})")
         self.undo_button.clicked.connect(self.undo)
         self.redo_button.clicked.connect(self.redo)
         bar = QHBoxLayout()
@@ -475,33 +475,10 @@ def _allow(button: QPushButton, can: bool, tip: str, full: str) -> None:
     button.setToolTip(tip if can else full)
 
 
-def _button(text: str, role: str | None = None) -> QPushButton:
-    button = QPushButton(text)
-    button.setObjectName("graphButton")
-    button.setFixedHeight(40)
-    button.setAutoDefault(False)
-    button.setCursor(Qt.CursorShape.PointingHandCursor)
-    if role:
-        button.setProperty("role", role)
-    return button
-
-
 def _small_button(text: str, name: str) -> QPushButton:
-    button = _button(text)
+    button = text_button(text)
     button.setObjectName("chartButton")
     button.setFixedHeight(36)
     button.setIconSize(QSize(18, 18))
-    set_icon(button, name, "text")
-    return button
-
-
-def _round_button(name: str, said: str, tip: str) -> QToolButton:
-    button = QToolButton()
-    button.setObjectName("graphRound")
-    button.setProperty("role", "iconRound")
-    button.setFixedSize(40, 40)
-    button.setIconSize(QSize(20, 20))
-    button.setToolTip(tip)
-    button.setAccessibleName(said)
     set_icon(button, name, "text")
     return button

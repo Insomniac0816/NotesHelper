@@ -20,7 +20,7 @@ tree of notes, and export it as Markdown.
 Setup: `uv sync` (installs Python 3.12 deps and dev tools into `.venv`).
 Run: `uv run python -m notes_helper`. Test: `uv run pytest`.
 Lint: `uv run ruff check` and `uv run ruff format --check` (fix with `uv run ruff format`).
-Types: `uv run mypy` (strict; checks `src` and `tests`, configured in `pyproject.toml`).
+Types: `uv run mypy` (strict; checks `src`, `tests` and `tools`, configured in `pyproject.toml`).
 Progress: `uv run python tools/progress.py` (tasks done, next task, mismatches).
 Installers: `installers\windows\build.ps1` on Windows, `installers/macos/build.sh` on a Mac
 (PyInstaller is in the `build` dependency group; plain `uv sync` removes it again).

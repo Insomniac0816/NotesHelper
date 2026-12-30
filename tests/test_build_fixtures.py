@@ -31,12 +31,13 @@ from __future__ import annotations
 
 import bisect
 import re
-import tempfile
 from collections import defaultdict
 from collections.abc import Iterator, Sequence
 from dataclasses import dataclass, field
+from functools import cache
 from itertools import pairwise
 from pathlib import Path
+from tempfile import TemporaryDirectory
 
 import pytest
 
@@ -58,7 +59,7 @@ from notes_helper.db import Repository, connect
 from notes_helper.importer.build import BuildResult, DraftNode, build_tree, title_key
 from notes_helper.importer.clean import clean
 from notes_helper.importer.extract import extract
-from notes_helper.importer.items import BuildConfig
+from notes_helper.importer.items import BuildConfig, ExtractResult
 from notes_helper.importer.pipeline import import_file
 from pdf_builder import open_pdf
 
@@ -245,14 +246,23 @@ def _written() -> list[str]:
     return names
 
 
-def _build(pdf: Path, image_dir: Path) -> BuildResult:
-    return build_tree(clean(extract(pdf, image_dir)))
+_PICTURES = TemporaryDirectory(ignore_cleanup_errors=True)  # until the run ends
+
+
+@cache
+def _cleaned(pdf: Path) -> ExtractResult:
+    """Read once in a run, as reading takes nearly all of the time (task 9.17)."""
+    return clean(extract(pdf, Path(_PICTURES.name) / pdf.stem))
+
+
+def _build(pdf: Path) -> BuildResult:
+    return build_tree(_cleaned(pdf))
 
 
 @pytest.mark.parametrize("name", _written())
-def test_fixture_tree_matches_expected(name: str, tmp_path: Path) -> None:
+def test_fixture_tree_matches_expected(name: str) -> None:
     fixture = require_fixture(name)
-    result = score(fixture.expected, _build(fixture.pdf_path, tmp_path).nodes)
+    result = score(fixture.expected, _build(fixture.pdf_path).nodes)
     assert result.value >= fixture.expected.min_score, "\n".join(
         [f"score {result.value:.0%}", *result.failures, *result.extra]
     )
@@ -307,9 +317,9 @@ def _with_scripts() -> list[str]:
 
 
 @pytest.mark.parametrize("name", _with_scripts())
-def test_scripts_import_as_unicode_in_their_line(name: str, tmp_path: Path) -> None:
+def test_scripts_import_as_unicode_in_their_line(name: str) -> None:
     fixture = require_fixture(name)
-    assert scripts_missing(fixture.expected, _build(fixture.pdf_path, tmp_path).nodes) == []
+    assert scripts_missing(fixture.expected, _build(fixture.pdf_path).nodes) == []
 
 
 def equations_missing(expected: Expected, nodes: Sequence[DraftNode]) -> list[str]:
@@ -339,7 +349,7 @@ def _with_equations() -> list[str]:
 @pytest.mark.parametrize("name", _with_equations())
 def test_display_equations_import_as_pictures_found_by_search(name: str, tmp_path: Path) -> None:
     fixture = require_fixture(name)
-    assert equations_missing(fixture.expected, _build(fixture.pdf_path, tmp_path).nodes) == []
+    assert equations_missing(fixture.expected, _build(fixture.pdf_path).nodes) == []
     connection = connect()
     try:
         repo = Repository(connection)
@@ -377,19 +387,19 @@ def _with_formulas() -> list[str]:
 
 
 @pytest.mark.parametrize("name", _with_formulas())
-def test_maths_font_text_imports_as_formulas(name: str, tmp_path: Path) -> None:
+def test_maths_font_text_imports_as_formulas(name: str) -> None:
     fixture = require_fixture(name)
-    assert formulas_missing(fixture.expected, _build(fixture.pdf_path, tmp_path).nodes) == []
+    assert formulas_missing(fixture.expected, _build(fixture.pdf_path).nodes) == []
 
 
 _LIGATURE_WORD = re.compile(r"[A-Za-z]*(?:ff|fi|fl)[a-z]*")
 
 
-def broken_ligature_words(pdf: Path, image_dir: Path) -> list[str]:
+def broken_ligature_words(pdf: Path) -> list[str]:
     """Words with "ff", "fi" or "fl" in the PDF's own text that no node holds whole. A node
     begun on the page before counts too. Not on a contents page, which is removed. The parts
     of a word that wraps at a hyphen count as two words."""
-    cleaned = clean(extract(pdf, image_dir))
+    cleaned = _cleaned(pdf)
     contents = {item.page for item in cleaned.removed if item.reason == "table_of_contents"}
     texts: dict[int, list[str]] = defaultdict(list)
     for top in build_tree(cleaned).nodes:
@@ -416,14 +426,14 @@ def _latex() -> list[str]:
 
 
 @pytest.mark.parametrize("name", _latex())
-def test_words_with_ligatures_import_whole(name: str, tmp_path: Path) -> None:
-    assert broken_ligature_words(require_fixture(name).pdf_path, tmp_path) == []
+def test_words_with_ligatures_import_whole(name: str) -> None:
+    assert broken_ligature_words(require_fixture(name).pdf_path) == []
 
 
 @pytest.mark.parametrize("name", _written())
-def test_every_node_keeps_its_source_page(name: str, tmp_path: Path) -> None:
+def test_every_node_keeps_its_source_page(name: str) -> None:
     fixture = require_fixture(name)
-    result = _build(fixture.pdf_path, tmp_path)
+    result = _build(fixture.pdf_path)
     for top in result.nodes:
         for node in top.walk():
             assert node.source_page >= 1
@@ -455,15 +465,15 @@ def _repeated_titles(nodes: Sequence[DraftNode]) -> list[str]:
 
 
 @pytest.mark.parametrize("name", _text_fixtures(slides=True))
-def test_slide_fixtures_show_no_repeated_titles(name: str, tmp_path: Path) -> None:
+def test_slide_fixtures_show_no_repeated_titles(name: str) -> None:
     fixture = require_fixture(name)
-    assert _repeated_titles(_build(fixture.pdf_path, tmp_path).nodes) == []
+    assert _repeated_titles(_build(fixture.pdf_path).nodes) == []
 
 
 @pytest.mark.parametrize("name", _text_fixtures(slides=False))
-def test_other_fixtures_are_unchanged_by_the_merge(name: str, tmp_path: Path) -> None:
+def test_other_fixtures_are_unchanged_by_the_merge(name: str) -> None:
     fixture = require_fixture(name)
-    cleaned = clean(extract(fixture.pdf_path, tmp_path))
+    cleaned = _cleaned(fixture.pdf_path)
     merged = build_tree(cleaned).nodes
     unmerged = build_tree(cleaned, BuildConfig(merge_repeated_titles=False)).nodes
     assert [_key(n) for n, _, _ in _walk_result(merged)] == [
@@ -474,28 +484,23 @@ def test_other_fixtures_are_unchanged_by_the_merge(name: str, tmp_path: Path) ->
 def report() -> str:
     lines = []
     right = total = 0
-    with tempfile.TemporaryDirectory() as tmp:
-        for name in _written():
-            try:
-                fixture = load_fixture(name)
-            except FixtureMissingError:
-                lines.append(f"{name}: PDF missing, skipped")
-                continue
-            nodes = _build(fixture.pdf_path, Path(tmp) / name).nodes
-            result = score(fixture.expected, nodes)
-            right += result.right
-            total += result.total
-            lines.append(
-                f"{name}: {result.value:.0%} ({result.right} of {result.total} right"
-                f"{', partial' if fixture.expected.partial else ''})"
-            )
-            lines += [f"  {line}" for line in [*result.failures, *result.extra]]
-            lines += [
-                f"  script missing: {word}" for word in scripts_missing(fixture.expected, nodes)
-            ]
-            lines += [
-                f"  equation missing: {eq}" for eq in equations_missing(fixture.expected, nodes)
-            ]
+    for name in _written():
+        try:
+            fixture = load_fixture(name)
+        except FixtureMissingError:
+            lines.append(f"{name}: PDF missing, skipped")
+            continue
+        nodes = _build(fixture.pdf_path).nodes
+        result = score(fixture.expected, nodes)
+        right += result.right
+        total += result.total
+        lines.append(
+            f"{name}: {result.value:.0%} ({result.right} of {result.total} right"
+            f"{', partial' if fixture.expected.partial else ''})"
+        )
+        lines += [f"  {line}" for line in [*result.failures, *result.extra]]
+        lines += [f"  script missing: {word}" for word in scripts_missing(fixture.expected, nodes)]
+        lines += [f"  equation missing: {eq}" for eq in equations_missing(fixture.expected, nodes)]
     if total:
         lines.append(f"All fixtures: {right / total:.0%} ({right} of {total})")
     return "\n".join(lines)
@@ -506,10 +511,10 @@ if __name__ == "__main__":
 
 
 @pytest.mark.parametrize("name", _text_fixtures(slides=True))
-def test_slide_exports_gain_few_formulas(name: str, tmp_path: Path) -> None:
+def test_slide_exports_gain_few_formulas(name: str) -> None:
     """PowerPoint maths (Cambria Math) counts, but slides without maths gain next to no
     marks: no more than one node in twenty."""
     fixture = require_fixture(name)
-    nodes = [n for top in _build(fixture.pdf_path, tmp_path).nodes for n in top.walk()]
+    nodes = [n for top in _build(fixture.pdf_path).nodes for n in top.walk()]
     marked = [n for n in nodes if any(m.format is Format.MATH for m in n.marks)]
     assert len(marked) <= max(1, len(nodes) // 20), [n.content for n in marked]

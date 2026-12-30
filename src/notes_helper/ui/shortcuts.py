@@ -200,7 +200,7 @@ SHORTCUTS: Final[tuple[Shortcut, ...]] = (
         "find",
         Group.SEARCH,
         "Find",
-        "Put the cursor in the search bar of the note, or of the Notebooks screen.",
+        "Put the cursor in the search bar of the note, the Notebooks screen or Settings.",
         ("Ctrl+F",),
     ),
     Shortcut(
@@ -751,9 +751,13 @@ def is_custom(name: str) -> bool:
 
 def set_custom(custom: Mapping[str, str]) -> None:
     """Use the recorded keys in ``custom`` (name -> portable keys) from now on: rebinds
-    every live shortcut and redraws every tooltip set with ``set_tip()``."""
+    every live shortcut and redraws every tooltip set with ``set_tip()``. Nothing if they are
+    in use already: Settings asks at each change, and this goes through the whole app."""
+    wanted = {k: v for k, v in custom.items() if k in _BY_NAME and can_record(k) and v}
+    if wanted == _custom:
+        return
     _custom.clear()
-    _custom.update({k: v for k, v in custom.items() if k in _BY_NAME and can_record(k) and v})
+    _custom.update(wanted)
     app = QApplication.instance()
     if not isinstance(app, QApplication):
         return

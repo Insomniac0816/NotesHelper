@@ -194,7 +194,7 @@ def test_one_pdf_opens_its_note_and_says_what_was_left_out(qtbot: QtBot, app: Ap
     assert reader.note_id == app.repo.list_notes(book)[0].id
     assert banner.isVisible()
     assert banner.label.text() == left_out_notice(LECTURE_REMOVED)
-    assert banner.label.text().startswith("4 items were left out")
+    assert "were left out (4 items)" in banner.label.text()
     assert top(app, banner) < top(app, reader.note_view)
     assert reader.note_view.verticalScrollBar().value() == 0
     assert_focus_on_note(app)

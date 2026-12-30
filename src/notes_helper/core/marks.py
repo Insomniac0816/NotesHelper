@@ -142,9 +142,8 @@ def from_formats(sets: Sequence[FormatSet]) -> Marks:
         s - {Format.HIDDEN} if Format.HIDDEN in s and highlight_of(s) is None else s for s in sets
     ]
     marks: list[Mark] = []
-    kinds: list[Kind] = [*ORDER]
-    kinds += {f for s in sets for f in s if isinstance(f, Link)}
-    for fmt in kinds:
+    present = frozenset[Kind]().union(*sets)  # most text has one format, or none (task 9.17)
+    for fmt in present:
         start: int | None = None
         for i, formats in enumerate([*sets, PLAIN]):
             if fmt in formats and start is None:
@@ -158,6 +157,9 @@ def from_formats(sets: Sequence[FormatSet]) -> Marks:
 def normalise(marks: Iterable[Mark], length: int) -> Marks:
     """``marks`` kept inside a text of ``length`` characters, merged and sorted. Where
     code and formula overlap, the formula wins (it is the more specific)."""
+    marks = tuple(marks)
+    if not marks:
+        return ()
     sets = formats_per_char(length, marks)
     for i, formats in enumerate(sets):
         if Format.CODE in formats and Format.MATH in formats:

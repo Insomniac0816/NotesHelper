@@ -240,10 +240,6 @@ class CardArt:
         """The card in one line, for a hint or a screen reader."""
         return card_name(self.type, self.content)
 
-    def text_rect(self, box: QRectF) -> QRectF:
-        """Where the text is in a card drawn in ``box``: what the editor covers."""
-        return box.adjusted(PAD_X, PAD_Y, -PAD_X, -PAD_Y)
-
     def paint(self, painter: QPainter, box: QRectF, look: CardLook) -> None:
         tokens = current_tokens()
         painter.save()

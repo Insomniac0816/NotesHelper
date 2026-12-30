@@ -20,7 +20,7 @@ from enum import Enum, auto
 from typing import Final
 
 from PySide6.QtCore import QEvent, QPoint, QRect, QSize, Qt
-from PySide6.QtGui import QAction, QMouseEvent, QResizeEvent, QShowEvent
+from PySide6.QtGui import QAction, QColor, QIcon, QMouseEvent, QPaintEvent, QResizeEvent, QShowEvent
 from PySide6.QtWidgets import (
     QApplication,
     QHBoxLayout,
@@ -28,11 +28,15 @@ from PySide6.QtWidgets import (
     QLineEdit,
     QMenu,
     QSizePolicy,
+    QStyle,
+    QStyleOptionToolButton,
+    QStylePainter,
     QToolButton,
     QWidget,
 )
 
 from notes_helper.ui.search_field import SearchField
+from notes_helper.ui.theme import current_tokens
 from notes_helper.ui.themed import CLEAR_ACTION, set_icon
 
 HEIGHT: Final = 48
@@ -231,6 +235,35 @@ class EditButton(QToolButton):
         self.style().unpolish(self)
         self.style().polish(self)
 
+    def paintEvent(self, event: QPaintEvent) -> None:
+        """The icon and the text in the middle: Qt puts them at the left, which shows in a
+        button as wide as its longest text (task 9.17)."""
+        if self.property("compact"):
+            super().paintEvent(event)
+            return
+        option = QStyleOptionToolButton()
+        self.initStyleOption(option)
+        text, icon = self.text(), self.icon()
+        option.text, option.icon = "", QIcon()
+        painter = QStylePainter(self)
+        painter.drawComplexControl(QStyle.ComplexControl.CC_ToolButton, option)
+        size, gap = self.iconSize(), 6
+        width = self._text_width(text)
+        left = (self.width() - size.width() - gap - width) // 2
+        mode = QIcon.Mode.Normal if self.isEnabled() else QIcon.Mode.Disabled
+        icon.paint(
+            painter,
+            QRect(left, (self.height() - size.height()) // 2, size.width(), size.height()),
+            Qt.AlignmentFlag.AlignCenter,
+            mode,
+        )
+        colour = EDIT_LOOKS[self._state][2] if self.isEnabled() else "text_muted"
+        painter.setPen(QColor(current_tokens().colours()[colour]))
+        room = QRect(left + size.width() + gap, 0, width + 2, self.height())
+        flags = Qt.AlignmentFlag.AlignVCenter | Qt.TextFlag.TextShowMnemonic
+        painter.drawText(room, int(flags), text)
+        painter.end()
+
 
 class HeaderMenu(QMenu):
     """⋮. A click on its button while it is open closes it, and does not open it again."""
@@ -331,14 +364,23 @@ class ReaderHeader(QWidget):
         compact = False
         self._count.shorten(False)
 
+        widths: dict[tuple[QWidget, bool], int] = {}
+
+        def width_of(widget: QWidget, compact: bool) -> int:
+            """Measured once for each placing: opening a note places the header 15 times."""
+            known = widths.get((widget, compact))
+            if known is None:
+                known = widths[widget, compact] = self._width_of(widget, compact)
+            return known
+
         def room() -> int:
             """What is left for the search box."""
             taken = LEFT + name_width + SPACE
             if self._reading not in out:
-                taken += self._width_of(self._reading, False) + 2 * SPACE
+                taken += width_of(self._reading, False) + 2 * SPACE
             for widget in wanted:
                 if widget not in out:
-                    taken += SPACE + self._width_of(widget, compact)
+                    taken += SPACE + width_of(widget, compact)
             return self.width() - taken
 
         if room() < SEARCH_MIN:
@@ -347,6 +389,7 @@ class ReaderHeader(QWidget):
         if room() < SEARCH_MIN and tools:
             out.update(tools)
             self._count.shorten(True)
+            widths.pop((self._count, False), None)
         if room() < SEARCH_MIN and self._focus in wanted:
             out.add(self._focus)
         if room() < SEARCH_MIN and self._full in wanted:
@@ -361,13 +404,13 @@ class ReaderHeader(QWidget):
 
         x = self._put(name, LEFT, name_width) + SPACE
         if self._reading not in out:
-            x = self._put(self._reading, x, self._width_of(self._reading, False)) + 2 * SPACE
+            x = self._put(self._reading, x, width_of(self._reading, False)) + 2 * SPACE
         self._put(self._search, x, max(min(room(), SEARCH_MAX), 0), HEIGHT)
         self._edit.set_compact(compact)
         right = self.width()
         for widget in reversed(wanted):
             if widget not in out:
-                width = self._width_of(widget, compact)
+                width = width_of(widget, compact)
                 right -= width
                 self._put(widget, right, width, HEIGHT if widget is self._edit else None)
                 right -= SPACE

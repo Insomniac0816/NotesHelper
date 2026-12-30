@@ -7,12 +7,10 @@ from __future__ import annotations
 
 from typing import Final
 
-from PySide6.QtCore import QSize, Qt, Signal, Slot
+from PySide6.QtCore import QSize, Signal, Slot
 from PySide6.QtWidgets import (
     QHBoxLayout,
     QLabel,
-    QPushButton,
-    QToolButton,
     QVBoxLayout,
     QWidget,
 )
@@ -21,6 +19,7 @@ from notes_helper.core.graph import Graph
 from notes_helper.core.graph_edit import Sketch
 from notes_helper.core.model import SavedGraph
 from notes_helper.db.repository import SAVE_ERRORS, Repository
+from notes_helper.ui.graph.buttons import round_button, text_button
 from notes_helper.ui.graph.saved import SavedGraphsPopup, SaveGraphPopup, suggested_name
 from notes_helper.ui.graph.sketcher import FIX_FIRST, GraphSketcher, stored
 from notes_helper.ui.overlay import Popup, show_not_saved, show_popup
@@ -46,30 +45,23 @@ class GraphPopup(Popup):
         self.sketcher.start(Sketch(self._before))
         title = QLabel("New graph" if self._new else "Edit graph")
         title.setProperty("role", "popupTitle")
-        self.saved_button = _button("Saved graphs")
+        self.saved_button = text_button("Saved graphs")
         self.saved_button.setIconSize(QSize(20, 20))
         set_icon(self.saved_button, "folder", "text")
-        self.close_button = QToolButton()
-        self.close_button.setObjectName("graphRound")
-        self.close_button.setProperty("role", "iconRound")
-        self.close_button.setFixedSize(40, 40)
-        self.close_button.setIconSize(QSize(20, 20))
-        self.close_button.setToolTip("Cancel (Esc)")
-        self.close_button.setAccessibleName("Cancel")
-        set_icon(self.close_button, "close", "text")
+        self.close_button = round_button("close", "Cancel", "Cancel (Esc)")
         header = QHBoxLayout()
         header.setSpacing(12)
         header.addWidget(title)
         header.addStretch()
         header.addWidget(self.saved_button)
         header.addWidget(self.close_button)
-        self.save_button = _button("Save to Saved graphs")
+        self.save_button = text_button("Save to Saved graphs")
         self.save_button.setIconSize(QSize(20, 20))
         set_icon(self.save_button, "save", "text")
         self.saved_label = QLabel()
         self.saved_label.setProperty("role", "muted")
-        self.cancel_button = _button("Cancel")
-        self.done_button = _button("Insert" if self._new else "Update", "primary")
+        self.cancel_button = text_button("Cancel")
+        self.done_button = text_button("Insert" if self._new else "Update", "primary")
         footer = QHBoxLayout()
         footer.setSpacing(12)
         footer.addWidget(self.save_button)
@@ -154,14 +146,3 @@ class GraphPopup(Popup):
         """The line to type in; after a pop-up of its own, the button that opened it."""
         back, self._focus_back = self._focus_back, None
         return back or self.sketcher.start_widget()
-
-
-def _button(text: str, role: str | None = None) -> QPushButton:
-    button = QPushButton(text)
-    button.setObjectName("graphButton")
-    button.setFixedHeight(40)
-    button.setAutoDefault(False)
-    button.setCursor(Qt.CursorShape.PointingHandCursor)
-    if role:
-        button.setProperty("role", role)
-    return button

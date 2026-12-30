@@ -31,6 +31,26 @@ REPEAT_PAUSE: Final = 60.0  # s: an error that comes again at once (drawing) is 
 _ENTRY: Final = re.compile(rb"(?m)^(?=--- \d{4}-\d\d-\d\dT)")
 
 
+_running: ErrorLog | None = None  # the running app's log
+_noted: set[str] = set()
+
+
+def use_log(log: ErrorLog | None) -> None:
+    """Send what ``note_once`` is given to ``log`` from now on."""
+    global _running
+    _running = log
+    _noted.clear()
+
+
+def note_once(what: str, error: Exception) -> None:
+    """Write down an error the app deals with itself, such as a page that cannot be drawn: once
+    in a run for each ``what`` (task 9.17). Nothing with no app running (tests, tools)."""
+    if _running is None or what in _noted:
+        return
+    _noted.add(what)
+    _running.write(type(error), error, error.__traceback__)
+
+
 class ErrorLog:
     """Writes errors to ``path``. Any thread may call ``write``, and it never raises for a
     file that cannot be written. ``clock``: the time in seconds (tests pass their own)."""

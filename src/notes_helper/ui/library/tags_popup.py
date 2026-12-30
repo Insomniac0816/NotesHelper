@@ -33,6 +33,7 @@ from notes_helper.core.tags import TAG_COLOURS, find_tag, next_colour, tag_colou
 from notes_helper.db.repository import SAVE_ERRORS, DuplicateTagError, Repository
 from notes_helper.ui.overlay import ConfirmPopup, NamePopup, Popup, show_not_saved, show_popup
 from notes_helper.ui.theme import current_tokens
+from notes_helper.ui.themed import set_icon
 
 FIELD_PLACEHOLDER: Final = "Type to find or create a tag"
 
@@ -61,6 +62,11 @@ def delete_tag_message(name: str, count: int) -> str:
         return f"“{name}” is on no notebook. No notebook is deleted."
     notebooks = "1 notebook" if count == 1 else f"{count} notebooks"
     return f"“{name}” is removed from {notebooks}. No notebook is deleted."
+
+
+ROW_HEIGHT: Final = 38
+LIST_LEAST: Final = 120
+AROUND_LIST: Final = 224  # the title, the field, Create and Done
 
 
 class TagRow(QCheckBox):
@@ -180,14 +186,16 @@ class TagsPopup(Popup):
         self.empty_label = QLabel("No tags yet. Type a name and press Enter.")
         self.empty_label.setProperty("role", "muted")
         self._list = QWidget()
+        self._list.setObjectName("tagList")
         self._list_layout = QVBoxLayout(self._list)
         self._list_layout.setContentsMargins(0, 0, 0, 0)
         self._list_layout.setSpacing(2)
         scroll = QScrollArea()
+        scroll.setObjectName("tagScroll")
         scroll.setWidgetResizable(True)
         scroll.setFrameShape(QScrollArea.Shape.NoFrame)
         scroll.setWidget(self._list)
-        scroll.setMinimumHeight(220)
+        scroll.setMinimumHeight(LIST_LEAST)
         self.done_button = QPushButton("Done")
         self.done_button.setProperty("role", "primary")
         self.done_button.clicked.connect(self.accept)
@@ -208,7 +216,9 @@ class TagsPopup(Popup):
     # Pop-up
 
     def preferred_size(self, window: QSize) -> QSize:
-        return QSize(460, min(560, window.height() - 32))
+        """As tall as the tags there are, with some room for new ones."""
+        rows = min(max(len(self.rows) + 1, 4), 9) * ROW_HEIGHT
+        return QSize(460, min(AROUND_LIST + rows, window.height() - 32))
 
     def initial_focus(self) -> QWidget:
         row = self._row(self._focus_tag)
@@ -257,8 +267,9 @@ class TagsPopup(Popup):
             row.delete_requested.connect(lambda t=tag.id: self.delete(t))
             row.menu_requested.connect(lambda t=tag.id: self.open_row_menu(t))
             more = QToolButton()
-            more.setText("⋯")
-            more.setObjectName("tagMore")
+            set_icon(more, "more", "text", 18)
+            more.setProperty("role", "iconSmall")
+            more.setFixedSize(32, 32)
             more.setAccessibleName(f"More for tag {tag.name}")
             more.setToolTip(f"Rename, recolour or delete “{tag.name}”")
             more.setFocusPolicy(Qt.FocusPolicy.TabFocus)

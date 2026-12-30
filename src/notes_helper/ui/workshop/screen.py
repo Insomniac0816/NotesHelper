@@ -37,8 +37,9 @@ the window calls ``leave_board`` before any other screen shows.
 from __future__ import annotations
 
 from collections import Counter
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Collection, Sequence
 from datetime import UTC, date, datetime
+from itertools import pairwise
 from pathlib import Path
 from random import Random
 from typing import Final, NamedTuple
@@ -822,6 +823,7 @@ class WorkshopScreen(QWidget):
             row.set_boards(boards.get(row.notebook_id, []) if maps else None)
             mine = self._cards_of(row.notebook_id) if flashcards else None
             row.set_cards(mine, now, rules, sum(self._paused_of(row.notebook_id).values()))
+        self._used_first({c.notebook_id for c in self._every_card} if flashcards else set(boards))
         if board is not None:
             self.pages.setCurrentWidget(board)
         elif summary is not None and flashcards:
@@ -843,6 +845,23 @@ class WorkshopScreen(QWidget):
             self.pages.setCurrentWidget(self.rows_area)
         else:
             self.pages.setCurrentWidget(self._none_host)
+
+    def _used_first(self, used: Collection[int]) -> None:
+        """The notebooks with cards (or boards) above those with none, each part in the order
+        of Home (task 9.17)."""
+        home = {s.notebook.id: n for n, s in enumerate(self._summaries)}
+        last = len(home)  # a notebook that was just deleted
+        rows = sorted(
+            self.rows, key=lambda r: (r.notebook_id not in used, home.get(r.notebook_id, last))
+        )
+        if rows == self.rows:
+            return
+        self.rows = rows
+        for index, row in enumerate(rows):
+            self._rows_layout.insertWidget(index, row)
+        stops = [w for row in rows for w in (row, *row.findChildren(NavButton))]
+        for before, after in pairwise(stops):
+            QWidget.setTabOrder(before, after)
 
     def _show_back(self) -> None:
         """With other buttons beside it in a narrow window, the name gets the room. Not
@@ -921,7 +940,8 @@ class WorkshopScreen(QWidget):
         self.drill_button.setVisible(drills and not self.reviewing)
         due = count_due(cards, self.clock(), self._rules()).due if flashcards else 0
         text = f"Review {due} due" if due else NOTHING_DUE_TEXT
-        self.review_button.setText(REVIEW_TEXT if summary is None else text)
+        every = f"Review all {due} due" if due else REVIEW_TEXT
+        self.review_button.setText(every if summary is None else text)
         self.review_button.setEnabled(bool(due))
         shuffled = self._prefs.get(store.CARD_ORDER) is store.CardOrder.MIXED
         tip = (MIXED_TIP if shuffled else OVERDUE_TIP) if due else NOTHING_DUE_TEXT

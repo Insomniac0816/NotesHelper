@@ -102,6 +102,7 @@ SEARCH_NOTES_SETTING: Final = "library/search_notes"
 SEARCH_DELAY_MS: Final = 200  # after the last key, before the notes are searched
 SEARCH_TEXT: Final = "Search notebooks"
 SEARCH_BOTH_TEXT: Final = "Search notebooks and notes"
+SEARCH_SHORT_TEXT: Final = "Search"
 SEARCH_NOTES_TEXT: Final = "Search in notes"
 INTRO_TITLE: Final = "Turn lecture files into clean notes you can edit, search and export."
 INTRO_TEXT: Final = (
@@ -263,7 +264,7 @@ class NotebooksScreen(QWidget):
         self.appearance_button.setAccessibleName("Appearance")
         self.appearance_button.clicked.connect(self.appearance_requested)
         animate_icons(self.sort_button, self.appearance_button)  # task 7.8
-        self.new_button = QPushButton("+ New Notebook")
+        self.new_button = QPushButton("+ New notebook")
         self.new_button.setProperty("role", "primaryLarge")
         set_tip(self.new_button, "new_notebook", "New notebook ({keys})")
         self.new_button.clicked.connect(self.new_notebook)
@@ -394,7 +395,7 @@ class NotebooksScreen(QWidget):
         self.intro_help = QLabel()
         self.intro_help.setObjectName("introHelp")
         self.intro_help.setWordWrap(True)
-        self.intro_new_button = QPushButton("+ New Notebook")
+        self.intro_new_button = QPushButton("+ New notebook")
         self.intro_new_button.setProperty("role", "primary")
         set_tip(self.intro_new_button, "new_notebook", "New notebook ({keys})")
         self.intro_new_button.clicked.connect(self.new_notebook)
@@ -546,8 +547,15 @@ class NotebooksScreen(QWidget):
     def _name_search(self) -> None:
         """What the search bar says it searches, to the eye and to a screen reader."""
         text = SEARCH_BOTH_TEXT if self._search_notes else SEARCH_TEXT
-        self.search.setPlaceholderText(text)
         self.search.setAccessibleName(text)
+        self._fit_hint()
+
+    def _fit_hint(self) -> None:
+        """The hint in the search bar, or a shorter one where it would be cut off."""
+        text = self.search.accessibleName()
+        room = self.search.width() - 64  # the magnifier, the clear button and the padding
+        fits = self.search.fontMetrics().horizontalAdvance(text) <= room
+        self.search.setPlaceholderText(text if fits else SEARCH_SHORT_TEXT)
 
     def set_search_notes(self, on: bool) -> None:
         """Turn "Search in notes" on or off, and remember it."""
@@ -716,7 +724,9 @@ class NotebooksScreen(QWidget):
         wanted = {s.notebook.id for s in shown}
         for notebook_id in list(self._cards):
             if notebook_id not in wanted:
-                self._cards.pop(notebook_id).deleteLater()
+                gone = self._cards.pop(notebook_id)
+                gone.hide()  # now, or a closing pop-up gives it the focus back
+                gone.deleteLater()
         previous: QWidget = self.search
         for summary in shown:
             card = self._cards.get(summary.notebook.id)
@@ -785,6 +795,7 @@ class NotebooksScreen(QWidget):
     def resizeEvent(self, event: QResizeEvent) -> None:
         super().resizeEvent(event)
         self._refresh_playback()
+        self._fit_hint()
 
     def _set_error(self, message: str) -> None:
         self.error_label.setText(message)
@@ -811,6 +822,8 @@ class NotebooksScreen(QWidget):
                 card = self._cards[preceding[-1]]
             elif not shown:
                 target = self.clear_filters_button if self._tag_filter else self.sort_button
+                if not self._summaries:  # the last notebook was deleted
+                    target = self.intro_new_button
                 target.setFocus(Qt.FocusReason.OtherFocusReason)
                 return
         if card is not None:
@@ -1037,7 +1050,7 @@ class NotebooksScreen(QWidget):
             except SAVE_ERRORS as error:  # a picture a board still shows could not be copied
                 show_not_saved(self, error)
                 return
-            self._changed()
+            self._changed(notebook_id)
 
         popup.accepted.connect(apply)
         show_popup(self, popup)

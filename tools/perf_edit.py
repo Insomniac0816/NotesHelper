@@ -1,10 +1,11 @@
-"""Time the edit redraw, a large table, opening and closing Settings, opening a long note,
-and look for widget leaks (tasks 7.1, 7.18, 7.21 and 8.12).
+"""Time the edit redraw, a large table, opening and closing Settings, a theme change, opening a
+long note, and look for widget leaks (tasks 7.1, 7.18, 7.21, 8.12 and 9.17).
 
 Usage::
 
-    uv run python tools/perf_edit.py              # all seven
+    uv run python tools/perf_edit.py              # all eight
     uv run python tools/perf_edit.py --table      # the large table only
+    uv run python tools/perf_edit.py --theme      # the theme change only
     uv run python tools/perf_edit.py --rounds 50  # a longer leak check
 
 Everything runs in a real ``MainWindow`` on a library in a temporary folder, which is
@@ -22,6 +23,9 @@ deleted at the end. Record the numbers in ``docs/performance.md``.
   6.15), once after ``prepare_settings`` built it while the app was idle (as the app does).
 - **Settings, close**: back to the 1,501-node note being read, with no setting changed and
   with the text size changed. The median of 5 runs.
+- **Theme change**: a click on a style in Settings, over a 601-node note, with the interface motion
+  off and on (Full). How long until the new look is there, the longest freeze after that, how
+  many were over 80 ms, and when every hidden screen has the new look too. The median of 5 runs.
 - **Open a long note**: from Home, a note of 1,400 blocks of 5 lines (8,401 nodes, about
   as many as a 134-page lecture PDF gives), until the page is shown. The median of 3 runs.
 - **Leaks**: the widgets alive before and after rounds of what a long session does over
@@ -39,17 +43,21 @@ import tempfile
 import time
 from collections import Counter
 from collections.abc import Callable
+from functools import partial
 from pathlib import Path
 
 from PySide6.QtCore import QEvent, QPoint, QPointF, QSettings, Qt, QTimer
 from PySide6.QtTest import QTest
-from PySide6.QtWidgets import QApplication, QMenu
+from PySide6.QtWidgets import QApplication, QMenu, QWidget
 
 from notes_helper.app import apply_theme
 from notes_helper.core.history import Indent, Move
 from notes_helper.core.model import NodeType
+from notes_helper.core.settings_defs import Motion
 from notes_helper.core.table import Table
+from notes_helper.core.theme_styles import StyleName
 from notes_helper.db import Repository, connect
+from notes_helper.ui import ink, motion, themed
 from notes_helper.ui.library.import_screen import ImportScreen
 from notes_helper.ui.library.notebooks_screen import NotebooksScreen
 from notes_helper.ui.main_window import MainWindow
@@ -135,7 +143,7 @@ def edit_redraw(repo: Repository, folder: Path, notebook_id: int, blocks: int) -
         f"Move {statistics.median(move) * 1000:.0f} ms, "
         f"undo {statistics.median(undo) * 1000:.0f} ms"
     )
-    reader.cancel_edits()
+    reader.leave_edit_mode()
     window.close()
     window.deleteLater()
     settle()
@@ -159,12 +167,12 @@ def typing(repo: Repository, folder: Path, notebook_id: int, blocks: int) -> Non
     settle()
     field = view.editor
     assert field is not None
-    keys = [timed(lambda c=c: QTest.keyClicks(field, c)) for c in "abcdefghij" * 5]
+    keys = [timed(partial(QTest.keyClicks, field, c)) for c in "abcdefghij" * 5]
     print(
         f"Typing, {nodes} nodes: {statistics.median(keys) * 1000:.1f} ms per character "
         f"(slowest {max(keys) * 1000:.1f} ms)"
     )
-    reader.cancel_edits()
+    reader.leave_edit_mode()
     window.close()
     window.deleteLater()
     settle()
@@ -197,10 +205,14 @@ def table(repo: Repository, folder: Path, notebook_id: int, rows: int, columns: 
     assert editor is not None and view.edit_cell(node.id, rows // 2, columns // 2)
     settle()
 
-    def press(key: Qt.Key) -> float:
-        return timed(lambda: QTest.keyClick(view.editor, key))
+    def box() -> QWidget:  # another one after each Tab
+        assert view.editor is not None
+        return view.editor
 
-    keys = [timed(lambda c=c: QTest.keyClicks(view.editor, c)) for c in "abcdefghij" * 2]
+    def press(key: Qt.Key) -> float:
+        return timed(lambda: QTest.keyClick(box(), key))
+
+    keys = [timed(partial(QTest.keyClicks, box(), c)) for c in "abcdefghij" * 2]
     tabs = [press(Qt.Key.Key_Tab) for _ in range(20)]
     new_row, new_column, undo = [], [], []
     for _ in range(RUNS):
@@ -278,6 +290,50 @@ def settings_close(repo: Repository, folder: Path, notebook_id: int, blocks: int
         "changed"
     )
     prefs.set(store.TEXT_SIZE, size)
+    window.close()
+    window.deleteLater()
+    settle()
+
+
+def theme_change(repo: Repository, folder: Path, notebook_id: int, blocks: int) -> None:
+    """Click a style in Settings and time every turn of the event loop until all is styled."""
+    note_id, _ids = big_note(repo, notebook_id, blocks)
+    window = make_window(repo, folder)
+    window.resize(1536, 860)
+    window.open_notebook(notebook_id, note_id)
+    settle()
+    window.open_settings()
+    page = window.settings_screen
+    assert page is not None
+    page.show_category("appearance")
+    settle()
+    themed.finish_restyle()
+    styles = [StyleName.SAKURA, StyleName.CITRUS, StyleName.TERMINAL]
+    for level in (Motion.OFF, Motion.FULL):
+        motion.set_motion(level)
+        shown, longest, over, done = [], [], [], []
+        for run in range(RUNS):
+            tile = page.style_picker.tiles[styles[run % len(styles)]]
+            page.page_scroll.ensureWidgetVisible(tile)
+            settle()
+            start = time.perf_counter()
+            QTest.mouseClick(tile, Qt.MouseButton.LeftButton)
+            QApplication.processEvents()
+            shown.append(time.perf_counter() - start)
+            turns = [0.0]
+            while themed.restyle_waiting() or ink.current(window) is not None:
+                turn = time.perf_counter()
+                QApplication.processEvents()
+                turns.append(time.perf_counter() - turn)
+            done.append(time.perf_counter() - start)
+            longest.append(max(turns))
+            over.append(sum(turn > 0.08 for turn in turns))
+        print(
+            f"Theme change, motion {level.value}: new look after "
+            f"{statistics.median(shown) * 1000:.0f} ms, longest freeze after that "
+            f"{statistics.median(longest) * 1000:.0f} ms, over 80 ms: "
+            f"{statistics.median(over):.0f}, all done after {statistics.median(done):.2f} s"
+        )
     window.close()
     window.deleteLater()
     settle()
@@ -380,6 +436,7 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--rounds", type=int, default=20)
     parser.add_argument("--table", action="store_true", help="time the large table only")
+    parser.add_argument("--theme", action="store_true", help="time the theme change only")
     args = parser.parse_args()
     app = QApplication.instance() or QApplication([])
     assert isinstance(app, QApplication)
@@ -388,6 +445,9 @@ def main() -> None:
     try:
         repo = Repository(connect(folder / "library.db"))
         book = repo.create_notebook("Perf")
+        if args.theme:
+            theme_change(repo, folder, book.id, 100)
+            return
         table(repo, folder, book.id, 50, 8)
         if args.table:
             return
@@ -401,6 +461,7 @@ def main() -> None:
             edit_redraw(repo, folder, book.id, blocks)
         typing(repo, folder, book.id, 250)
         settings_close(repo, folder, book.id, 250)
+        theme_change(repo, folder, book.id, 100)
         open_long_note(repo, folder, book.id, 1400)
         leaks(repo, folder, book.id, args.rounds)
     finally:

@@ -483,10 +483,10 @@ def test_closing_the_add_menu_gives_the_keyboard_back(app: App) -> None:
     app.assert_focus_on_note()
 
 
-def test_an_empty_notebook_has_the_keyboard_on_add(app: App) -> None:
+def test_an_empty_notebook_has_the_keyboard_on_choose_a_file(app: App) -> None:
     empty = app.repo.create_notebook("Empty")
     app.window.open_notebook(empty.id)
-    assert app.reader.is_empty() and app.reader.add_button.hasFocus()
+    assert app.reader.is_empty() and app.reader.empty_import_button.hasFocus()
     assert not app.reader.more_button.isEnabled() and not app.reader.edit_button.isEnabled()
 
 

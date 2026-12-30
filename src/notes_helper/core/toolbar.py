@@ -53,7 +53,7 @@ from notes_helper.core.marks import Format
 from notes_helper.core.model import Node, NodeType, Style
 from notes_helper.core.table import Table, Widths, node_text
 from notes_helper.core.text_selection import TextSpan
-from notes_helper.core.tree import Tree, move_many
+from notes_helper.core.tree import Tree
 
 # Toolbar choices: (stored value, label). None is the default for the node's type.
 BLOCK_TYPES: Final[tuple[tuple[NodeType, str], ...]] = (
@@ -484,12 +484,14 @@ def drop_spot(
     parent_id = target_id if place is DropPlace.INSIDE else tree[target_id].parent_id
     if parent_id is not None and tree[parent_id].type in _NO_FORMAT:
         return None
-    siblings = [n.id for n in tree.children(parent_id) if n.id not in moving]
+    before = [n.id for n in tree.children(parent_id)]
+    siblings = [i for i in before if i not in moving]
     if place is DropPlace.INSIDE:
         index = len(siblings)
     else:
         index = siblings.index(target_id) + int(place is DropPlace.AFTER)
-    if move_many(tree, tops, parent_id, index) == tree:
+    # Not by trying the move: this runs at every mouse move, over the whole note (task 9.17).
+    if siblings[:index] + tops + siblings[index:] == before:
         return None
     return parent_id, index
 

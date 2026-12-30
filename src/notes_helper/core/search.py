@@ -43,6 +43,8 @@ def normalise_query(text: str) -> str:
 def fold(text: str) -> str:
     """``text`` in lower case, one character for one, so an index into the result is an
     index into ``text``. A character whose lower case is longer (such as "İ") is kept."""
+    if text.isascii():  # most notes, and many times faster in a long one (task 9.17)
+        return text.lower()
     return "".join(c if len(low := c.lower()) != 1 else low for c in text)
 
 

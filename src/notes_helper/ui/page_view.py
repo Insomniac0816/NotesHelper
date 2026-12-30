@@ -15,6 +15,7 @@ from PySide6.QtCore import Property, QRectF, Qt
 from PySide6.QtGui import QColor, QImage, QPainter, QPaintEvent, QPen
 from PySide6.QtWidgets import QWidget
 
+from notes_helper.error_log import note_once
 from notes_helper.importer.items import Box
 from notes_helper.importer.render import PageRenderer, RenderedPage
 
@@ -45,7 +46,8 @@ class PageImages:
     """Draws pages of one PDF and keeps the last ``cached`` of them, keyed by page and
     scale (task 5.8 draws at the zoom times the screen's pixel ratio).
 
-    A PDF that cannot be opened (moved or deleted) gives no pages: ``image()`` returns None.
+    A PDF that cannot be opened (moved or deleted) gives no pages: ``image()`` returns None. The
+    first error of each file goes to the error log, as the student sees only an empty page.
     Use it on one thread only (``ui.reader.pdf_pages`` gives the reader its own worker).
     Call ``close()`` when done, so the file is not held open.
     """
@@ -53,6 +55,7 @@ class PageImages:
     def __init__(
         self, pdf_path: Path | None, scale: float = RENDER_SCALE, *, cached: int = CACHED_PAGES
     ) -> None:
+        self._path = pdf_path
         self._scale = scale
         self._cached = cached
         self._images: OrderedDict[tuple[int, float], QImage] = OrderedDict()
@@ -60,8 +63,8 @@ class PageImages:
         if pdf_path is not None:
             try:
                 self._renderer = PageRenderer(pdf_path)
-            except Exception:
-                self._renderer = None
+            except Exception as error:
+                self._note(error)
 
     def __len__(self) -> int:
         return 0 if self._renderer is None else len(self._renderer)
@@ -77,7 +80,8 @@ class PageImages:
             return []
         try:
             return self._renderer.page_sizes()
-        except Exception:
+        except Exception as error:
+            self._note(error)
             return []
 
     def image(self, number: int, scale: float | None = None) -> QImage | None:
@@ -91,13 +95,17 @@ class PageImages:
             return None
         try:
             rendered = self._renderer.render(number, key[1])
-        except Exception:
+        except Exception as error:
+            self._note(error)
             return None
         image = to_qimage(rendered)
         self._images[key] = image
         while len(self._images) > self._cached:
             self._images.popitem(last=False)
         return image
+
+    def _note(self, error: Exception) -> None:
+        note_once(f"pages of {self._path}", error)
 
     def close(self) -> None:
         self._images.clear()

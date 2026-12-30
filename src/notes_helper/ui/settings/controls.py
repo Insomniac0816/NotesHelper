@@ -22,11 +22,13 @@ from collections.abc import Sequence
 from pathlib import PurePath
 from typing import Final, override
 
-from PySide6.QtCore import QEvent, QRectF, QSize, Qt, Signal, Slot
+from PySide6.QtCore import QEvent, QRect, QRectF, QSize, Qt, Signal, Slot
 from PySide6.QtGui import (
     QColor,
     QContextMenuEvent,
     QFocusEvent,
+    QFont,
+    QFontMetrics,
     QKeyEvent,
     QKeySequence,
     QPainter,
@@ -58,10 +60,13 @@ from notes_helper.ui import motion
 from notes_helper.ui.icons import icon
 from notes_helper.ui.shortcuts import event_keys, is_mac, key_caps
 from notes_helper.ui.theme import current_tokens
-from notes_helper.ui.themed import set_icon
+from notes_helper.ui.themed import set_icon, theme_container
 
 SWITCH_SIZE: Final = QSize(52, 30)
 ROW_ICON_SIZE: Final = 22
+CAP_PADDING: Final = QSize(10, 4)  # beside and above a key's name
+CAP_PADDING_SMALL: Final = QSize(7, 2)
+CAP_GAP: Final = 6  # between two keys
 SEGMENT_RADIUS: Final = design_scale.pill(28)  # the chosen option's, as ``QPushButton#segment``
 
 
@@ -245,30 +250,89 @@ class SegmentedControl(QFrame):
 
 class KeyCaps(QWidget):
     """Key combinations as caps. ``forms`` are Qt key strings ("Ctrl+S"); several forms
-    are shown side by side, separated by "/"."""
+    are shown side by side, separated by "/". ``small`` is for the help panels: closer, and filled.
+
+    One painted widget, not a label for each key: styling the hundreds of labels in Keyboard
+    shortcuts froze the app for a third of a second (task 9.17)."""
 
     def __init__(
-        self, forms: Sequence[str], parent: QWidget | None = None, *, mac: bool | None = None
+        self,
+        forms: Sequence[str],
+        parent: QWidget | None = None,
+        *,
+        mac: bool | None = None,
+        small: bool = False,
     ) -> None:
         super().__init__(parent)
         self.setObjectName("keyCaps")
-        mac = is_mac() if mac is None else mac
-        self.caps: list[list[str]] = [key_caps(form, mac=mac) for form in forms]
-        row = QHBoxLayout(self)
-        row.setContentsMargins(0, 0, 0, 0)
-        row.setSpacing(6)
-        for index, caps in enumerate(self.caps):
-            if index:
-                row.addWidget(_joiner("/"))
-            for position, cap in enumerate(caps):
-                if position and not mac:
-                    row.addWidget(_joiner("+"))
-                label = QLabel(cap)
-                label.setObjectName("keyCap")
-                label.setAlignment(Qt.AlignmentFlag.AlignCenter)
-                row.addWidget(label)
+        self.setSizePolicy(QSizePolicy.Policy.Preferred, QSizePolicy.Policy.Preferred)
+        self._mac = is_mac() if mac is None else mac
+        self._small = small
+        self.caps: list[list[str]] = [key_caps(form, mac=self._mac) for form in forms]
+        self._measured: tuple[QFont, list[tuple[str, bool, int]]] | None = None
         spoken = " or ".join("+".join(c) for c in self.caps)
         self.setAccessibleName(spoken)
+
+    def _cap_font(self) -> QFont:
+        font = QFont(self.font())
+        font.setPixelSize(design_scale.HINT)
+        font.setWeight(QFont.Weight.DemiBold)
+        return font
+
+    def _pieces(self) -> list[tuple[str, bool, int]]:
+        """What is shown, from the left: its text, whether it is a key, and its width."""
+        if self._measured is not None and self._measured[0] == self.font():
+            return self._measured[1]
+        plain, bold = QFontMetrics(self.font()), QFontMetrics(self._cap_font())
+        around = 2 * ((CAP_PADDING_SMALL if self._small else CAP_PADDING).width() + 1)
+        pieces: list[tuple[str, bool, int]] = []
+        for index, caps in enumerate(self.caps):
+            if index:
+                pieces.append(("/", False, plain.horizontalAdvance("/")))
+            for position, cap in enumerate(caps):
+                if position and not self._mac:
+                    pieces.append(("+", False, plain.horizontalAdvance("+")))
+                pieces.append((cap, True, bold.horizontalAdvance(cap) + around))
+        self._measured = (QFont(self.font()), pieces)
+        return pieces
+
+    def sizeHint(self) -> QSize:
+        self.ensurePolished()  # the style sheet gives the font
+        widths = [width for _text, _key, width in self._pieces()]
+        padding = CAP_PADDING_SMALL if self._small else CAP_PADDING
+        cap = QFontMetrics(self._cap_font()).height() + 2 * (padding.height() + 1)
+        height = max(cap, QFontMetrics(self.font()).height())
+        return QSize(sum(widths) + CAP_GAP * max(len(widths) - 1, 0), height)
+
+    def minimumSizeHint(self) -> QSize:
+        return self.sizeHint()
+
+    def changeEvent(self, event: QEvent) -> None:
+        super().changeEvent(event)
+        if event.type() == QEvent.Type.FontChange:
+            self.updateGeometry()
+
+    def paintEvent(self, event: QPaintEvent) -> None:
+        tokens = current_tokens()
+        painter = QPainter(self)
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+        bold, x = self._cap_font(), 0
+        height = self.sizeHint().height()
+        top = (self.height() - height) // 2
+        for text, key, width in self._pieces():
+            box = QRect(x, top, width, height)
+            painter.setFont(bold if key else self.font())
+            if key:
+                painter.setPen(QColor(tokens.border))
+                if self._small:
+                    painter.setBrush(QColor(tokens.surface_sunken))
+                radius = design_scale.SMALL - 0.5
+                edge = QRectF(box).adjusted(0.5, 0.5, -0.5, -0.5)
+                painter.drawRoundedRect(edge, radius, radius)
+            painter.setPen(QColor(tokens.text_muted))
+            painter.drawText(box, Qt.AlignmentFlag.AlignCenter, text)
+            x += width + CAP_GAP
+        painter.end()
 
     def text(self) -> str:
         """The caps as shown, for tests and tooltips."""
@@ -447,12 +511,6 @@ class ShortcutRecorder(QWidget):
         to_cancel = QApplication.focusWidget() is self.change_button
         if self._recording and not to_cancel and event.reason() != Qt.FocusReason.PopupFocusReason:
             self.stop()
-
-
-def _joiner(text: str) -> QLabel:
-    label = QLabel(text)
-    label.setObjectName("keyJoiner")
-    return label
 
 
 class SettingText(QLabel):
@@ -634,29 +692,56 @@ def _icon_pixmap(name: str, colour: str, size: int) -> QPixmap:
     return icon(name, colour, size).pixmap(size, size)
 
 
+GROUP_WIDGETS: Final = 90  # about 50 ms to style
+TITLE_GAP: Final = 10  # px under a section's title
+ROW_GAP: Final = 3
+
+
+class _RowGroup(QWidget):
+    """Some of a section's rows, styled in one go. Draws nothing of its own."""
+
+
 class SettingsSection(QWidget):
     """A small accent label, then the rows stacked with a small gap. The first row has
-    rounded top corners and the last rounded bottom corners, as one stack."""
+    rounded top corners and the last rounded bottom corners, as one stack.
+
+    The rows sit in groups of up to ``GROUP_WIDGETS`` widgets, each its own part of a theme
+    change (``ui/themed.py``): the Editing shortcuts styled in one go froze the app for a
+    third of a second (task 9.17)."""
 
     def __init__(self, title: str, parent: QWidget | None = None) -> None:
         super().__init__(parent)
         self.setObjectName("settingsSection")
         self.title_label = QLabel(title)
         self.title_label.setObjectName("sectionLabel")
+        theme_container(self)
         self._rows: list[SettingRow] = []
-        self._stack = QVBoxLayout()
-        self._stack.setSpacing(3)
-        layout = QVBoxLayout(self)
-        layout.setContentsMargins(0, 0, 0, 0)
-        layout.setSpacing(10)
-        layout.addWidget(self.title_label)
-        layout.addLayout(self._stack)
+        self._groups = QVBoxLayout(self)
+        self._groups.setContentsMargins(0, 0, 0, 0)
+        self._groups.setSpacing(ROW_GAP)
+        self._stack = self._new_group()
+        self._stack.addWidget(self.title_label)
+        self._stack.addSpacing(TITLE_GAP - ROW_GAP)
+        self._in_group = 0  # widgets in the last group
 
     @property
     def rows(self) -> list[SettingRow]:
         return list(self._rows)
 
+    def _new_group(self) -> QVBoxLayout:
+        group = _RowGroup()
+        stack = QVBoxLayout(group)
+        stack.setContentsMargins(0, 0, 0, 0)
+        stack.setSpacing(ROW_GAP)
+        self._groups.addWidget(group)
+        return stack
+
     def add(self, row: SettingRow) -> SettingRow:
+        widgets = 1 + len(row.findChildren(QWidget))
+        if self._in_group and self._in_group + widgets > GROUP_WIDGETS:
+            self._stack = self._new_group()
+            self._in_group = 0
+        self._in_group += widgets
         self._rows.append(row)
         self._stack.addWidget(row)
         for index, item in enumerate(self._rows):
@@ -665,6 +750,8 @@ class SettingsSection(QWidget):
                 place = "first"
             elif len(self._rows) > 1 and index == len(self._rows) - 1:
                 place = "last"
+            if item.property("place") == place:
+                continue
             item.setProperty("place", place)
             item.style().unpolish(item)
             item.style().polish(item)

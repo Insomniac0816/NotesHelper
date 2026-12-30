@@ -262,7 +262,7 @@ def test_a_missed_card_comes_back_in_the_same_review(app: App) -> None:
     for key in (Key.Key_1, Key.Key_4):
         app.key(Key.Key_Space)
         app.key(key)
-    assert app.question() == "One" and app.review.left_label.text() == "1 card left"
+    assert app.question() == "One" and app.review.left_label.text() == "1 to repeat"
     app.key(Key.Key_Space)
     app.key(Key.Key_4)
     assert app.review.left == 0

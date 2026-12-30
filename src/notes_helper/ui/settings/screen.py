@@ -45,7 +45,8 @@ import html
 import platform
 import re
 import sys
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Iterator, Sequence
+from contextlib import contextmanager
 from dataclasses import dataclass
 from datetime import datetime
 from enum import StrEnum
@@ -171,7 +172,7 @@ from notes_helper.ui.settings.wallpaper import (
     WallpaperPreview,
     set_count_text,
 )
-from notes_helper.ui.shortcuts import SHORTCUTS, Group, shown_forms
+from notes_helper.ui.shortcuts import SHORTCUTS, Group, bind, shown_forms
 from notes_helper.ui.theme import current_tokens
 from notes_helper.ui.themed import (
     is_light,
@@ -216,7 +217,27 @@ MOTION_TEXT: Final = (
     " you jump to, with no sliding. Follow system uses your computer's animation setting."
 )
 TRUE_BLACK_TEXT: Final = "A black page for OLED screens, in the dark version of every style."
-CREDITS_TEXT: Final = "Styles based on open-source colour schemes, used under their licenses."
+# Everyday words a setting is found by, though the page does not say them (task 9.17).
+CATEGORY_WORDS: Final = {
+    "flashcards": "quiz exam test spaced repetition",
+    "notemate": "pet mascot companion",
+    "shortcuts": "hotkeys hot keys key bindings",
+    "wallpaper": "background image",
+}
+OTHER_WORDS: Final = {
+    ("appearance", "Theme"): "dark mode light mode night mode",
+    ("appearance", "Style"): "colour scheme skin low vision colour blind accessibility",
+    ("appearance", "Text size"): "font size bigger text smaller text larger zoom accessibility",
+    ("appearance", "Interface motion"): "animations effects reduce motion",
+    ("reader", "Open notes at"): "startup start where I stopped",
+    ("editor", "Confirm before deleting blocks"): "ask warn",
+    ("storage", "Keep every version for"): "auto save undo older",
+    ("storage", "Restore from a backup"): "trash bin deleted undelete recover import settings",
+    ("storage", "Back up now"): "export settings move to another computer",
+    ("about", "Version"): "update privacy offline internet account password",
+}
+DATA_FOLDER_WORDS: Final = "where are my notes location move library files disk"
+CREDITS_TEXT: Final = "Styles based on open-source colour schemes, used under their licences."
 FLASHCARD_CREDITS_TEXT: Final = (
     "Reschedule and the graph of the Card box are inspired by WordVault, by César Del Solar"
     " (aerolith.org). The dates come from FSRS, by Open Spaced Repetition."
@@ -486,6 +507,17 @@ def _round_button(name: str, tip: str) -> QToolButton:
     return button
 
 
+Steps = Iterator[None]
+DONE: Final = object()
+
+
+def _polish(root: QWidget) -> None:
+    """The style sheet's work on what is new in ``root`` done now, not when it is shown."""
+    root.ensurePolished()
+    for widget in root.findChildren(QWidget):
+        widget.ensurePolished()
+
+
 class SettingsScreen(QWidget):
     """``category_changed(key)`` fires when another category comes into view.
 
@@ -546,6 +578,10 @@ class SettingsScreen(QWidget):
         self._sections: dict[str, list[SettingsSection]] = {}
         self._place: dict[SettingRow, tuple[str, int]] = {}  # row -> category, section
         self._extra_search: dict[SettingRow, str] = {}  # more words a row is found by
+        self._other_words: dict[SettingRow, str] = {}
+        # How many versions there are and their size: read once each time Settings opens, not at
+        # every change, as it goes through the whole history (task 9.17).
+        self._history: tuple[int, int] | None = None
         self._in_view: tuple[str, int | None] | None = None
         self._scroll_target: tuple[str, int | None, int] | None = None
         # Search (task 6.15)
@@ -570,6 +606,13 @@ class SettingsScreen(QWidget):
         self.search.setMaximumWidth(560)
         search_field_icons(self.search, "Find a setting")
         self.search.textChanged.connect(self._on_search_changed)
+        bind(
+            self,
+            "find",
+            self.focus_search,
+            context=Qt.ShortcutContext.WindowShortcut,
+            guard=lambda: self.isVisible() and not popup_open(self),
+        )
         self.search.next_requested.connect(self.next_match)
         self.search.previous_requested.connect(self.previous_match)
         self.match_count = QLabel()
@@ -611,7 +654,7 @@ class SettingsScreen(QWidget):
         page = QVBoxLayout(content)
         page.setContentsMargins(0, 0, 16, 24)
         page.setSpacing(40)
-        self._builders: dict[str, Callable[[QVBoxLayout], None]] = {
+        self._builders: dict[str, Callable[[QVBoxLayout], Steps]] = {
             "appearance": self._build_appearance,
             "wallpaper": self._build_wallpaper,
             "notemate": self._build_notemate,
@@ -625,7 +668,9 @@ class SettingsScreen(QWidget):
         }
         self._page_layout = page
         page.addStretch(1)  # categories go in above it
-        self._to_build = [key for key, *_ in CATEGORIES]
+        self._steps = self._build_steps()
+        self._built = False
+        self._laying_out = False
         self.page_scroll = QScrollArea()
         self.page_scroll.setObjectName("settingsPageScroll")
         self.page_scroll.setWidgetResizable(True)
@@ -650,24 +695,46 @@ class SettingsScreen(QWidget):
 
     @property
     def built(self) -> bool:
-        return not self._to_build and hasattr(self, "nav")
+        return self._built
 
     def build_next(self) -> bool:
-        """Build the next category, styled; after the last, the section list. True while
-        more is left to build."""
-        if self._to_build:
-            self._build_category(self._to_build.pop(0))
-            return True
-        if not hasattr(self, "nav"):
-            self._build_nav()
-        return False
+        """Do the next small step: a few rows, styled, or a part of the section list. True
+        while more is left to build."""
+        if self._built:
+            return False
+        self._built = next(self._steps, DONE) is DONE
+        return not self._built
+
+    def _build_steps(self) -> Steps:
+        """Every step, in order. Each is short: the app builds Settings just after it starts,
+        and a click waits for the step that runs (task 9.17)."""
+        for key, *_ in CATEGORIES:
+            yield from self._build_category(key)
+        yield from self._build_nav()
+
+    @contextmanager
+    def only(self, key: str) -> Iterator[None]:
+        """Only the category ``key`` on the page, for a first show that nobody sees: the first
+        layout of the whole page at once froze the app for a third of a second (task 9.17)."""
+        self._laying_out = True
+        bar = Qt.ScrollBarPolicy
+        self.page_scroll.setVerticalScrollBarPolicy(bar.ScrollBarAlwaysOn)  # its usual width
+        for other, block in self._blocks.items():
+            block.setVisible(other == key)
+        try:
+            yield
+        finally:
+            for block in self._blocks.values():
+                block.show()
+            self.page_scroll.setVerticalScrollBarPolicy(bar.ScrollBarAsNeeded)
+            self._laying_out = False
 
     def finish_building(self) -> None:
         """Build whatever is left, now."""
         while self.build_next():
             pass
 
-    def _build_category(self, key: str) -> None:
+    def _build_category(self, key: str) -> Steps:
         index = [k for k, *_ in CATEGORIES].index(key)
         _key, group_name, _icon, name = CATEGORIES[index]
         block = QWidget()
@@ -688,17 +755,22 @@ class SettingsScreen(QWidget):
         layout.addLayout(heading)
         self._building = key
         self._sections[key] = []
-        self._builders[key](layout)
-        self._building = ""
-        self._blocks[key] = block
         page = self._page_layout
         page.insertWidget(page.count() - 1, block)  # before the stretch
-        block.ensurePolished()  # the style sheet's work done now, not when shown
+        for _ in self._builders[key](layout):
+            _polish(block)
+            yield
+        self._building = ""
+        self._blocks[key] = block
+        _polish(block)
+        yield
 
-    def _build_nav(self) -> None:
+    def _build_nav(self) -> Steps:
         """The section list and Reset to defaults, then the controls filled in."""
-        self.nav = SettingsNav(
-            [
+        self.nav = SettingsNav()
+        self._columns.insertWidget(0, self.nav)
+        for key, group_name, icon_name, name in CATEGORIES:
+            self.nav.add_category(
                 NavCategory(
                     key,
                     group_name,
@@ -706,9 +778,9 @@ class SettingsScreen(QWidget):
                     name,
                     tuple(s.title_label.text() for s in self._sections[key]),
                 )
-                for key, group_name, icon_name, name in CATEGORIES
-            ]
-        )
+            )
+            _polish(self.nav)
+            yield
         self.nav.category_chosen.connect(self.show_category)
         self.nav.section_chosen.connect(self.show_section)
         self.nav.escape_pressed.connect(self.close_requested)
@@ -721,8 +793,11 @@ class SettingsScreen(QWidget):
         self.reset_button.setToolTip("Put every setting back as it was when the app was new")
         self.reset_button.clicked.connect(self.ask_reset)
         self.nav.add_footer(self.reset_button)
-        self._columns.insertWidget(0, self.nav)
-        self.nav.ensurePolished()
+        _polish(self.nav)
+        yield
+        for refresh in self._refreshers:
+            refresh()
+            yield
         self._prefs.changed.connect(self._on_setting)
         theme_signal().changed.connect(self._restyle)
         self.refresh()
@@ -859,6 +934,7 @@ class SettingsScreen(QWidget):
         row = SettingRow(icon_name, title, description, control)
         self._rows.append(row)
         self._place[row] = (self._building, self._sections[self._building].index(section))
+        self._other_words[row] = OTHER_WORDS.get((self._building, title), "")
         return section.add(row)
 
     def _toggle(self, setting: Setting[bool], name: str) -> ToggleSwitch:
@@ -931,7 +1007,7 @@ class SettingsScreen(QWidget):
         self.controls[setting.key] = combo
         return combo
 
-    def _build_appearance(self, layout: QVBoxLayout) -> None:
+    def _build_appearance(self, layout: QVBoxLayout) -> Steps:
         theme = self._section(layout, "Theme")
         self._row(
             theme,
@@ -948,7 +1024,9 @@ class SettingsScreen(QWidget):
                 "Theme",
             ),
         )
-        self._build_styles(theme)
+        yield
+        yield from self._build_styles(theme)
+        yield
         note_text = self._section(layout, "Note text")
         self._row(
             note_text,
@@ -965,6 +1043,7 @@ class SettingsScreen(QWidget):
             self._font_control(),
         )
         self._build_language_fonts(note_text)
+        yield
         motion = self._section(layout, "Motion")
         self._row(
             motion,
@@ -990,7 +1069,7 @@ class SettingsScreen(QWidget):
             ),
         )
 
-    def _build_styles(self, theme: SettingsSection) -> None:
+    def _build_styles(self, theme: SettingsSection) -> Steps:
         """Task 7.6: Style, Accent and True black, under Theme."""
         self.style_picker = StylePicker()
         self.style_picker.picked.connect(
@@ -1009,6 +1088,7 @@ class SettingsScreen(QWidget):
         self.style_row.set_details_open(True)
         self._style_search()
         self.controls[store.STYLE.key] = self.style_picker
+        yield
         # Task 7.9: the student's own panel and text colours, in a pop-up of their own.
         self.customise_button = QPushButton("Customise…")
         self.customise_button.setObjectName("customiseButton")
@@ -1269,7 +1349,7 @@ class SettingsScreen(QWidget):
 
         self._refreshers.append(refresh)
 
-    def _build_wallpaper(self, layout: QVBoxLayout) -> None:
+    def _build_wallpaper(self, layout: QVBoxLayout) -> Steps:
         intro = QLabel(
             "Your own picture behind the app. Cards, the sidebar and the reading column "
             "keep their surfaces, so text never sits on the bare picture."
@@ -1285,6 +1365,7 @@ class SettingsScreen(QWidget):
             Place.NOTEBOOK: "Inside a notebook: its notes, the reader and edit mode.",
         }
         for place in Place:
+            yield
             section = self._section(layout, PLACE_NAMES[place])
             preview = WallpaperPreview()
             choose = QPushButton("Choose…")
@@ -1421,7 +1502,7 @@ class SettingsScreen(QWidget):
 
     # Notemate (task 8.20)
 
-    def _build_notemate(self, layout: QVBoxLayout) -> None:
+    def _build_notemate(self, layout: QVBoxLayout) -> Steps:
         intro = QLabel(NOTEMATE_INTRO)
         intro.setObjectName("pageIntro")
         intro.setWordWrap(True)
@@ -1459,6 +1540,7 @@ class SettingsScreen(QWidget):
             self._toggle(store.NOTEMATE_SHOWN, "Show the notemate"),
         )
         # Task 8.22: the reactions, each with a set like Idle's, and their switch.
+        yield
         reactions = self._section(layout, "Reactions")
         self.notemate_reactions_row = self._row(
             reactions,
@@ -1470,6 +1552,7 @@ class SettingsScreen(QWidget):
         self._extra_search[self.notemate_reactions_row] = "typing happy sleeping reactions"
         for state in REACTIONS:
             self._notemate_set_row(reactions, state)
+        yield
         look = self._section(layout, "Size and look")
         size = PercentField(
             notemate.MAX_SIZE, "Notemate size", bottom=notemate.MIN_SIZE, suffix=" px"
@@ -1495,6 +1578,7 @@ class SettingsScreen(QWidget):
                 self._toggle(store.NOTEMATE_CLICK_THROUGH, "Click-through"),
             ),
         ]
+        yield
         position = self._section(layout, "Position")
         self.corner_picker = CornerPicker()
         self.corner_picker.picked.connect(
@@ -1775,7 +1859,7 @@ class SettingsScreen(QWidget):
         self._prefs.set_notemate_place(notemate.DEFAULT_FRACTION)
         self._prefs.set(store.NOTEMATE_SIZE, notemate.DEFAULT_SIZE)
 
-    def _build_reader(self, layout: QVBoxLayout) -> None:
+    def _build_reader(self, layout: QVBoxLayout) -> Steps:
         text = self._section(layout, "Text")
         self._row(
             text,
@@ -1802,6 +1886,7 @@ class SettingsScreen(QWidget):
                 "Reader width",
             ),
         )
+        yield
         page = self._section(layout, "Layout")
         self._row(
             page,
@@ -1833,6 +1918,7 @@ class SettingsScreen(QWidget):
                 "Page tags",
             ),
         )
+        yield
         opening = self._section(layout, "Opening notes")
         self._row(
             opening,
@@ -1855,9 +1941,10 @@ class SettingsScreen(QWidget):
             "Off opens every note fully expanded.",
             self._toggle(store.REMEMBER_COLLAPSED, "Remember collapsed sections"),
         )
-        self._build_reader_v11(layout)
+        yield
+        yield from self._build_reader_v11(layout)
 
-    def _build_reader_v11(self, layout: QVBoxLayout) -> None:
+    def _build_reader_v11(self, layout: QVBoxLayout) -> Steps:
         """The Reader sections of v1.1's features (task 6.15)."""
         focus = self._section(layout, "Focus mode")
         self._row(
@@ -1882,6 +1969,7 @@ class SettingsScreen(QWidget):
                 "Search in focus mode",
             ),
         )
+        yield
         outline = self._section(layout, "Outline")
         self._row(
             outline,
@@ -1900,6 +1988,7 @@ class SettingsScreen(QWidget):
                 "Outline depth",
             ),
         )
+        yield
         pdf = self._section(layout, "Original PDF")
         self._row(
             pdf,
@@ -1924,6 +2013,7 @@ class SettingsScreen(QWidget):
             "starts autoscroll.",
             self._toggle(store.PDF_DRAG_PAN, "Middle-drag moves the page"),
         )
+        yield
         study = self._section(layout, "Study mode")
         self._row(
             study,
@@ -1948,7 +2038,7 @@ class SettingsScreen(QWidget):
             self._toggle(store.STUDY_TYPOS, "Accept one typo"),
         )
 
-    def _build_flashcards(self, layout: QVBoxLayout) -> None:
+    def _build_flashcards(self, layout: QVBoxLayout) -> Steps:
         amount = self._section(layout, "Each day")
         self._row(
             amount,
@@ -1972,6 +2062,7 @@ class SettingsScreen(QWidget):
                 REVIEWS_TITLE,
             ),
         )
+        yield
         schedule = self._section(layout, "Schedule")
         share = PercentField(store.MAX_RETENTION, RETENTION_TITLE, bottom=store.MIN_RETENTION)
         share.slider.setPageStep(5)
@@ -1990,6 +2081,7 @@ class SettingsScreen(QWidget):
                 LONGEST_WAIT_TITLE,
             ),
         )
+        yield
         session = self._section(layout, "Reviews and drills")
         self._row(
             session,
@@ -2015,7 +2107,7 @@ class SettingsScreen(QWidget):
         toggle = self._toggle(store.DRILLS_COUNT, DRILLS_TITLE)
         self._row(session, "cards", DRILLS_TITLE, DRILLS_TEXT, toggle)
 
-    def _build_editor(self, layout: QVBoxLayout) -> None:
+    def _build_editor(self, layout: QVBoxLayout) -> Steps:
         blocks = self._section(layout, "Blocks")
         self._row(
             blocks,
@@ -2040,6 +2132,7 @@ class SettingsScreen(QWidget):
             "undone, so it always asks.",
             self._toggle(store.CONFIRM_DELETE, "Confirm before deleting blocks"),
         )
+        yield
         keyboard = self._section(layout, "Keyboard")
         self._row(
             keyboard,
@@ -2059,7 +2152,7 @@ class SettingsScreen(QWidget):
             self._toggle(store.SYMBOL_NAMES, "Type maths as in LaTeX"),
         )
 
-    def _build_shortcuts(self, layout: QVBoxLayout) -> None:
+    def _build_shortcuts(self, layout: QVBoxLayout) -> Steps:
         intro = QLabel(SHORTCUTS_INTRO)
         intro.setObjectName("pageIntro")
         intro.setWordWrap(True)
@@ -2086,6 +2179,7 @@ class SettingsScreen(QWidget):
                 self._shortcut_rows[item.name] = row
                 # Found by its keys too: "ctrl+shift+o", "alt+right".
                 self._extra_search[row] = " ".join(shortcuts.keys(item.name))
+                yield
         self._refreshers.append(self._show_shortcuts)
 
     @property
@@ -2134,7 +2228,7 @@ class SettingsScreen(QWidget):
             item = shortcuts.shortcut(name)
             recorder.show_keys(shown_forms(item), custom=shortcuts.is_custom(name))
 
-    def _build_import(self, layout: QVBoxLayout) -> None:
+    def _build_import(self, layout: QVBoxLayout) -> Steps:
         cleanup = self._section(layout, "Cleanup")
         for setting, icon_name, title, description in (
             (store.REMOVE_WATERMARKS, "droplet", "Remove watermarks", WATERMARK_TEXT),
@@ -2148,11 +2242,12 @@ class SettingsScreen(QWidget):
         note.setObjectName("sectionNote")
         note.setWordWrap(True)
         layout.addWidget(note)
+        yield
         review = self._section(layout, "Review")
         title = "Review before saving"
         self._row(review, "eye", title, REVIEW_TEXT, self._toggle(store.REVIEW_IMPORTS, title))
 
-    def _build_storage(self, layout: QVBoxLayout) -> None:
+    def _build_storage(self, layout: QVBoxLayout) -> Steps:
         data = self._section(layout, "Data folder")
         self.open_folder_button = QPushButton("Open folder")
         self.open_folder_button.setObjectName("openFolder")
@@ -2161,9 +2256,11 @@ class SettingsScreen(QWidget):
         self.data_folder_row = self._row(
             data, "folder", str(self._library_dir), DATA_FOLDER_TEXT, self.open_folder_button
         )
+        self._other_words[self.data_folder_row] = DATA_FOLDER_WORDS
         self.data_folder_row.title_label.setTextInteractionFlags(
             Qt.TextInteractionFlag.TextSelectableByMouse
         )
+        yield
         history = self._section(layout, "Version history")
         day_names = {1: "1 day", 7: "7 days", 30: "30 days"}
         self._row(
@@ -2190,6 +2287,7 @@ class SettingsScreen(QWidget):
         )
         self.history_row = self._row(history, "history", "Space used", HISTORY_KEPT_TEXT)
         self._refreshers.append(self._show_history_size)
+        yield
         export = self._section(layout, "Export")
         self._row(
             export,
@@ -2213,7 +2311,8 @@ class SettingsScreen(QWidget):
             export, "folder", "Folder", NO_FOLDER_TEXT, self.export_choose_button
         )
         self._refreshers.append(self._show_export_folder)
-        self._build_backup(layout)
+        yield
+        yield from self._build_backup(layout)
 
     @Slot()
     def show_tips_again(self) -> None:
@@ -2236,7 +2335,9 @@ class SettingsScreen(QWidget):
 
     def _show_history_size(self) -> None:
         """How much the notes' version history (task 6.1) takes in the library."""
-        count, size = self._repo.history_size() if self._repo is not None else (0, 0)
+        if self._history is None:
+            self._history = self._repo.history_size() if self._repo is not None else (0, 0)
+        count, size = self._history
         self.history_row.description_label.setText(history_text(count, size))
 
     def _show_export_folder(self) -> None:
@@ -2281,7 +2382,7 @@ class SettingsScreen(QWidget):
 
     # Backups (task 5.4)
 
-    def _build_backup(self, layout: QVBoxLayout) -> None:
+    def _build_backup(self, layout: QVBoxLayout) -> Steps:
         backup = self._section(layout, "Backup")
         self.backup_now_button = QPushButton("Back up…")
         self.backup_now_button.setObjectName("backupNow")
@@ -2295,6 +2396,7 @@ class SettingsScreen(QWidget):
         self.restore_row = self._row(
             backup, "restore", "Restore from a backup", RESTORE_TEXT, self.restore_button
         )
+        yield
         automatic = self._section(layout, "Automatic backups")
         self.schedule_control = SegmentedControl(
             [(s.value, s.value.capitalize()) for s in Schedule], "Automatic backups"
@@ -2467,7 +2569,7 @@ class SettingsScreen(QWidget):
     def open_data_folder(self) -> None:
         QDesktopServices.openUrl(QUrl.fromLocalFile(str(self._library_dir)))
 
-    def _build_about(self, layout: QVBoxLayout) -> None:
+    def _build_about(self, layout: QVBoxLayout) -> Steps:
         help_section = self._section(layout, "Help")
         self.show_tips_button = QPushButton(SHOW_TIPS_TEXT)
         self.show_tips_button.setObjectName("showTips")
@@ -2478,11 +2580,12 @@ class SettingsScreen(QWidget):
         self._refreshers.append(self._show_tips_state)
         # A tip seen while Settings is open (or built) re-enables the button at once.
         self._prefs.changed.connect(self._on_tip_changed)
+        yield
         about = self._section(layout, "About")
         for icon_name, title, description, value in (
-            ("notebook", "Application", "Organize notebooks, notes, and figures.", APP_NAME),
+            ("notebook", "Application", "", APP_NAME),
             ("info", "Version", "Works offline: no accounts, no tracking.", app_version()),
-            ("monitor", "Platform", "A study workspace built for desktop.", platform_name()),
+            ("monitor", "Platform", "", platform_name()),
         ):
             label = QLabel(value)
             label.setObjectName("settingValue")
@@ -2636,17 +2739,25 @@ class SettingsScreen(QWidget):
 
     def heading_text(self, row: SettingRow) -> str:
         """What ``row`` is found by at the start of a word: its section and category
-        ("study" finds all of Study mode; "page" does not find all of Homepage)."""
+        ("study" finds all of Study mode; "page" does not find all of Homepage), and other
+        words a student may have for them or for it (task 9.17)."""
         key, index = self._place[row]
         section = self._sections[key][index].title_label.text()
         name = next(n for k, _g, _i, n in CATEGORIES if k == key)
-        return f"{section} {name}"
+        also = f"{CATEGORY_WORDS.get(key, '')} {self._other_words.get(row, '')}"
+        return f"{section} {name} {also}"
 
     def is_match(self, row: SettingRow, query: str) -> bool:
         needle = _needle(query)
         if needle.search(self.search_text(row).casefold()):
             return True
         return any(needle.match(w) for w in _word_starts(self.heading_text(row)))
+
+    @Slot()
+    def focus_search(self) -> None:
+        """The cursor in the search bar, its text selected to type over."""
+        self.search.setFocus(Qt.FocusReason.ShortcutFocusReason)
+        self.search.selectAll()
 
     @Slot(str)
     def _on_search_changed(self, _text: str) -> None:
@@ -2760,6 +2871,10 @@ class SettingsScreen(QWidget):
 
     def refresh(self) -> None:
         """Show every setting's current value in its control."""
+        self._history = None  # notes may have been saved since
+        self._refresh()
+
+    def _refresh(self) -> None:
         for refresh in self._refreshers:
             refresh()
 
@@ -2769,7 +2884,8 @@ class SettingsScreen(QWidget):
             # A lower limit takes effect at once, so Space used goes down (cleanup v2 item 1).
             self._repo.retention = store.retention(self._prefs)
             self._repo.prune_all_versions()
-        self.refresh()
+            self._history = None
+        self._refresh()
 
     @Slot()
     def _restyle(self) -> None:
@@ -2789,6 +2905,8 @@ class SettingsScreen(QWidget):
     def showEvent(self, event: QShowEvent) -> None:
         self.finish_building()
         super().showEvent(event)
+        if self._laying_out:
+            return
         self.refresh()  # notebooks may have been added or renamed
         if not event.spontaneous():  # opened again, not the window coming back
             self.nav.open_all()  # folding a category is not kept (task 6.15)

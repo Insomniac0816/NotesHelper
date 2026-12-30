@@ -47,6 +47,9 @@ def intro_text(*, mac: bool | None = None) -> str:
     return INTRO + (" ⌘ is the Command key." if mac else "")
 
 
+MARGIN: Final = 32  # of the window, left and right of it together
+
+
 class ShortcutsPopup(Popup):
     def __init__(self, parent: QWidget | None = None) -> None:
         super().__init__(parent)
@@ -55,9 +58,11 @@ class ShortcutsPopup(Popup):
         title = QLabel(TITLE)
         title.setProperty("role", "popupTitle")
         self.close_button = QToolButton()
-        self.close_button.setProperty("role", "iconSmall")
-        set_icon(self.close_button, "close", "text", 18)
-        self.close_button.setFixedSize(36, 36)
+        self.close_button.setObjectName("graphRound")  # round at 40 px
+        self.close_button.setProperty("role", "iconRound")
+        set_icon(self.close_button, "close", "text")
+        self.close_button.setIconSize(QSize(20, 20))
+        self.close_button.setFixedSize(40, 40)
         self.close_button.setToolTip("Close")
         self.close_button.setAccessibleName("Close")
         self.close_button.clicked.connect(self.reject)
@@ -106,7 +111,7 @@ class ShortcutsPopup(Popup):
         for row, item in enumerate(s for s in SHORTCUTS if s.group is group):
             label = QLabel(item.label)
             label.setToolTip(item.description)
-            caps = KeyCaps(shown_forms(item))
+            caps = KeyCaps(shown_forms(item), small=True)
             self.key_caps[item.name] = caps
             grid.addWidget(label, row, 0)
             grid.addWidget(caps, row, 1, Qt.AlignmentFlag.AlignRight)
@@ -115,7 +120,17 @@ class ShortcutsPopup(Popup):
         return box
 
     def preferred_size(self, window: QSize) -> QSize:
-        return QSize(900, 680).boundedTo(window - QSize(48, 48))
+        # As wide as its columns, whatever the keys and the font: the end of a shortcut was cut
+        # off without a word (task 9.17).
+        body = self.scroll_area.widget()
+        assert body is not None
+        bar = self.scroll_area.verticalScrollBar().sizeHint().width()
+        margins = self.contentsMargins()
+        layout = self.layout()
+        if layout is not None:
+            margins += layout.contentsMargins()
+        wide = body.minimumSizeHint().width() + bar + margins.left() + margins.right()
+        return QSize(max(900, wide), 680).boundedTo(window - QSize(MARGIN, 48))
 
     def initial_focus(self) -> QWidget:
         return self.close_button

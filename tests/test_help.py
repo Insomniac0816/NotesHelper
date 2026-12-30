@@ -578,10 +578,13 @@ def test_the_overlay_and_the_guide_list_the_keys_of_the_table(qtbot: QtBot, app:
 def test_recorded_keys_show_in_the_overlay_and_the_guide(qtbot: QtBot, app: App) -> None:
     _open_guide_in_edit_mode(app)
     reader = app.reader
-    app.prefs.set_custom_shortcut("move_under", "F6")
+    app.prefs.set_custom_shortcut("move_under", "F6")  # before the guide was ever opened
+    reader.set_editing_guide_open(True)
     assert reader.editing_guide.key_caps["move_under"].text() == _caps_text(["F6"])
+    app.prefs.set_custom_shortcut("move_under", "F7")  # and while it is open
+    assert reader.editing_guide.key_caps["move_under"].text() == _caps_text(["F7"])
     popup = app.window.show_shortcuts()
-    assert popup is not None and popup.key_caps["move_under"].text() == _caps_text(["F6"])
+    assert popup is not None and popup.key_caps["move_under"].text() == _caps_text(["F7"])
     popup.reject()
     _wait_closed(qtbot, app)
 

@@ -21,7 +21,7 @@ from functools import lru_cache
 from typing import Final
 
 from PySide6.QtCore import QChildEvent, QEvent, QObject, QPoint, QRect, Qt, QTimer, Signal, Slot
-from PySide6.QtGui import QAction, QColor, QGuiApplication, QIcon, QPalette
+from PySide6.QtGui import QAction, QColor, QGuiApplication, QIcon, QPalette, QWindow
 from PySide6.QtWidgets import (
     QAbstractButton,
     QApplication,
@@ -182,6 +182,20 @@ def _put_sheet(widget: QWidget, sheet: str) -> None:
 # theme (the window paints the colour behind them), so they never need the new sheet:
 # it goes on each part inside them instead, the parts on screen at once and the others
 # one by one while the app is idle, or as soon as they come into view.
+#
+# A click waits while a part is being styled, at about half a millisecond a widget. So a part
+# should stay small (``SettingsSection`` splits a long one), the nearest to the view go
+# first, and the rest pause while the student clicks, scrolls or types (task 9.17).
+
+PAUSE_MS: Final = 250  # how long work out of view waits after a click, scroll or key
+INPUT_EVENTS: Final = frozenset(
+    {
+        QEvent.Type.MouseButtonPress,
+        QEvent.Type.MouseButtonRelease,
+        QEvent.Type.Wheel,
+        QEvent.Type.KeyPress,
+    }
+)
 
 
 def theme_container(*widgets: QWidget) -> None:
@@ -228,6 +242,11 @@ def set_glass(widget: QWidget, on: bool) -> None:
 def finish_restyle() -> None:
     """Style the parts still waiting for the theme, now."""
     _restyler().finish()
+
+
+def restyle_waiting() -> int:
+    """How many parts still wait for the theme."""
+    return len(_restyler()._waiting)
 
 
 @lru_cache(maxsize=4)
@@ -279,6 +298,16 @@ def _on_screen(widget: QWidget) -> bool:
     return True
 
 
+def _distance(widget: QWidget) -> tuple[bool, int]:
+    """What orders the parts out of view: the open screen's first, by how far they are
+    above or below the window, then the hidden screens'."""
+    if not isValid(widget) or not widget.isVisible():
+        return (True, 0)
+    window = widget.window()
+    top = widget.mapTo(window, QPoint(0, 0)).y()
+    return (False, max(top - window.height(), -(top + widget.height()), 0))
+
+
 class _Restyler(QObject):
     """Gives the parts of a window the theme's sheet: see ``theme_container``."""
 
@@ -286,9 +315,9 @@ class _Restyler(QObject):
         super().__init__(parent)
         self._waiting: list[QWidget] = []
         self._held = False
+        self._watched: QWindow | None = None  # the window whose input pauses the work
         self._timer = QTimer(self)
         self._timer.setSingleShot(True)
-        self._timer.setInterval(0)  # when the event queue is empty
         self._timer.timeout.connect(self._next)
 
     def restyle(self, window: QWidget) -> None:
@@ -307,8 +336,10 @@ class _Restyler(QObject):
         else:  # only its own parts: another window's may wait
             for part in parts:
                 self._style(part)
-        if self._waiting:  # the rest of the open screen first, then the hidden ones
-            self._waiting.sort(key=lambda part: not (isValid(part) and part.isVisible()))
+        if self._waiting:
+            self._waiting.sort(key=_distance)
+            if window.isVisible():  # not a hidden one: the student works in this one
+                self._watch(window.windowHandle())
             self._go_on()
 
     def hold(self, on: bool) -> None:
@@ -319,7 +350,19 @@ class _Restyler(QObject):
         if self._held:
             self._timer.stop()
         elif self._waiting:
-            self._timer.start()
+            self._timer.start(0)  # when the event queue is empty
+        else:
+            self._watch(None)
+
+    def _watch(self, window: QWindow | None) -> None:
+        """Look at the input of ``window``, only while parts wait: it slows every event."""
+        if window is self._watched:
+            return
+        if self._watched is not None and isValid(self._watched):
+            self._watched.removeEventFilter(self)
+        self._watched = window
+        if window is not None:
+            window.installEventFilter(self)
 
     def finish(self) -> None:
         while self._waiting:
@@ -349,7 +392,10 @@ class _Restyler(QObject):
 
     def eventFilter(self, watched: QObject, event: QEvent) -> bool:
         kind = event.type()
-        if kind == QEvent.Type.ChildPolished:  # added to a container after a switch
+        if watched is self._watched:
+            if self._waiting and not self._held and kind in INPUT_EVENTS:
+                self._timer.start(PAUSE_MS)
+        elif kind == QEvent.Type.ChildPolished:  # added to a container after a switch
             child = event.child() if isinstance(event, QChildEvent) else None
             if (
                 isinstance(child, QWidget)

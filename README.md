@@ -126,7 +126,7 @@ The app has a sandbox notebook that shows all of this: **Help (the ? on the left
 Getting started**. Try anything in it; it starts again clean each time you open it.
 
 1. **Make a notebook.** A notebook is a subject, such as Physics. On the Notebooks screen,
-   choose **+ New Notebook** (Ctrl+N; ⌘N on a Mac) and give it a name.
+   choose **+ New notebook** (Ctrl+N; ⌘N on a Mac) and give it a name.
 2. **Import a lecture.** Open the notebook and drop a PDF, PowerPoint (.pptx) or Word (.docx)
    file on the box there, or choose a file: the import starts at once. In a notebook that has
    notes, drop the file anywhere on it, or choose **+ > Import file…** and pick the file, then

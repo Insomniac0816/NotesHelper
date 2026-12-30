@@ -23,7 +23,6 @@ from PySide6.QtWidgets import (
     QLabel,
     QPushButton,
     QStackedWidget,
-    QToolButton,
     QVBoxLayout,
     QWidget,
 )
@@ -37,10 +36,10 @@ from notes_helper.ui import motion
 from notes_helper.ui.diagram.area import DiagramArea
 from notes_helper.ui.diagram.settings import SettingsPanel
 from notes_helper.ui.diagram.things import ThingsList
+from notes_helper.ui.graph.buttons import round_button, text_button
 from notes_helper.ui.graph.latex import LatexPanel, problem_text
 from notes_helper.ui.graph.lines import is_redo
 from notes_helper.ui.overlay import Popup
-from notes_helper.ui.themed import set_icon
 
 SIDE_WIDTH: Final = 320
 LATEX_WIDTH: Final = 440
@@ -75,7 +74,7 @@ class DiagramPopup(Popup):
 
         title = QLabel("New diagram" if self._new else "Edit diagram")
         title.setProperty("role", "popupTitle")
-        self.close_button = _round_button("close", "Cancel", "Cancel (Esc)")
+        self.close_button = round_button("close", "Cancel", "Cancel (Esc)")
         header = QHBoxLayout()
         header.addWidget(title)
         header.addStretch()
@@ -91,8 +90,8 @@ class DiagramPopup(Popup):
         body.addWidget(self._build_side())
         body.addWidget(self.area, 1)
 
-        self.cancel_button = _button("Cancel")
-        self.done_button = _button("Insert" if self._new else "Update", "primary")
+        self.cancel_button = text_button("Cancel")
+        self.done_button = text_button("Insert" if self._new else "Update", "primary")
         footer = QHBoxLayout()
         footer.setSpacing(12)
         footer.addStretch()
@@ -147,8 +146,8 @@ class DiagramPopup(Popup):
             QKeySequence(key).toString(QKeySequence.SequenceFormat.NativeText)
             for key in (QKeySequence.StandardKey.Undo, QKeySequence.StandardKey.Redo)
         )
-        self.undo_button = _round_button("undo", "Undo", f"Undo ({undo_keys})")
-        self.redo_button = _round_button("redo", "Redo", f"Redo ({redo_keys})")
+        self.undo_button = round_button("undo", "Undo", f"Undo ({undo_keys})")
+        self.redo_button = round_button("redo", "Redo", f"Redo ({redo_keys})")
         self.undo_button.clicked.connect(self.undo)
         self.redo_button.clicked.connect(self.redo)
         bar = QHBoxLayout()
@@ -473,26 +472,3 @@ class DiagramPopup(Popup):
 
     def initial_focus(self) -> QWidget:
         return self.area
-
-
-def _button(text: str, role: str | None = None) -> QPushButton:
-    button = QPushButton(text)
-    button.setObjectName("graphButton")
-    button.setFixedHeight(40)
-    button.setAutoDefault(False)
-    button.setCursor(Qt.CursorShape.PointingHandCursor)
-    if role:
-        button.setProperty("role", role)
-    return button
-
-
-def _round_button(name: str, said: str, tip: str) -> QToolButton:
-    button = QToolButton()
-    button.setObjectName("graphRound")
-    button.setProperty("role", "iconRound")
-    button.setFixedSize(40, 40)
-    button.setIconSize(QSize(20, 20))
-    button.setToolTip(tip)
-    button.setAccessibleName(said)
-    set_icon(button, name, "text")
-    return button

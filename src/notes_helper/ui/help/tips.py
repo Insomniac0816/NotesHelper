@@ -119,13 +119,13 @@ class TipBanner(NoticeBar):
 def left_out_notice(count: int, *, crop: bool = True) -> str:
     """What an import saved with no review left out, and how to get it back: with the crop tool
     (``crop``), or from the PowerPoint or Word file itself."""
-    items = "1 item was" if count == 1 else f"{count} items were"
+    items = "1 item" if count == 1 else f"{count:,} items"
     if crop:
         back = f"Crop it from the original PDF ({tip_keys('pdf_crop')})."
     else:
         back = "Copy it from the original file: ⋮, then Open original."
     return (
-        f"{items} left out of this import, such as page numbers, headers and decorations. "
+        f"Page numbers, headers, decorations and the like were left out ({items}). "
         f"Something missing? {back}"
     )
 

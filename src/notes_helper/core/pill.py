@@ -13,7 +13,7 @@ from collections.abc import Sequence
 from typing import Final
 
 from notes_helper.core.callout import callout_of
-from notes_helper.core.model import Node, NodeType
+from notes_helper.core.model import Node, NodeType, TreeNode
 
 PILL_MAX_CHARS: Final = 60
 
@@ -36,3 +36,18 @@ def shows_as_pill(node: Node, parent: Node | None, before: Sequence[Node]) -> bo
     if node.style.pill is not None:
         return node.style.pill
     return auto_pill(node, parent, before)
+
+
+def item_shows_as_pill(item: TreeNode, parent: TreeNode | None) -> bool:
+    """``shows_as_pill`` for ``item``, a child of ``parent`` (None: a root). It looks at the
+    siblings only when they matter: the page asks for every row."""
+    node = item.node
+    if node.type is not NodeType.LINE or callout_of(node) is not None:
+        return False
+    if node.style.pill is not None:
+        return node.style.pill
+    if parent is None or parent.node.type is not NodeType.CHAPTER:
+        return False
+    siblings = parent.children
+    index = next(i for i, s in enumerate(siblings) if s is item)
+    return shows_as_pill(node, parent.node, [s.node for s in siblings[:index]])

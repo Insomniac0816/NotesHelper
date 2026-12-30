@@ -98,6 +98,9 @@ _VERSION_COLUMNS: Final = (
     "id, note_id, created_at, name, json_extract(data, '$.title'),"
     " restored_from_at, restored_from_name"  # NoteVersion
 )
+# The same with no title, which is inside ``data``: reading that takes a while for a long note
+# with many versions, so what does not show titles asks for these (task 9.17).
+_VERSION_DATES: Final = _VERSION_COLUMNS.replace("json_extract(data, '$.title')", "''")
 _NODE_COLUMNS: Final = (
     "id, note_id, parent_id, position, type, content, style, source_page, image_path, marks, graph"
 )
@@ -777,7 +780,7 @@ class Repository:
             raise ValueError(f"the tree belongs to note {tree.note_id}, not {note_id}")
         with self.transaction():
             note = self._require_note(note_id)
-            if keep_original and not self.list_versions(note_id):
+            if keep_original and not self._version_dates(note_id):
                 self.add_version(note_id, now=parse_time(note.updated_at), name=BEFORE_EDIT_NAME)
             stored = {
                 item.node.id: item.node for root in self.load_tree(note_id) for item in root.walk()
@@ -902,8 +905,15 @@ class Repository:
 
     def list_versions(self, note_id: int) -> list[NoteVersion]:
         """The note's versions, newest first."""
+        return self._versions(note_id, _VERSION_COLUMNS)
+
+    def _version_dates(self, note_id: int) -> list[NoteVersion]:
+        """``list_versions`` with no titles, many times faster."""
+        return self._versions(note_id, _VERSION_DATES)
+
+    def _versions(self, note_id: int, columns: str) -> list[NoteVersion]:
         rows = self._conn.execute(
-            f"SELECT {_VERSION_COLUMNS} FROM note_versions WHERE note_id = ?"
+            f"SELECT {columns} FROM note_versions WHERE note_id = ?"
             " ORDER BY created_at DESC, id DESC",
             (note_id,),
         )
@@ -942,6 +952,9 @@ class Repository:
         the version."""
         version = self._require_version(version_id)
         with self.transaction():
+            # Read first: adding a version below prunes, which may take this very one.
+            old = self.version_tree(version_id)
+            board = self.version_board(version_id)
             # A note last saved before version history (or changed some other way) is
             # kept as a version first, so the restore loses nothing.
             row = self._conn.execute(
@@ -954,8 +967,6 @@ class Repository:
             stored = {
                 item.node.id for root in self.load_tree(version.note_id) for item in root.walk()
             }
-            old = self.version_tree(version_id)
-            board = self.version_board(version_id)
             temporary = {
                 node.id: -n for n, node in enumerate(old.walk(), start=1) if node.id not in stored
             }
@@ -981,13 +992,13 @@ class Repository:
                 came_back=temporary,
                 board=None if board is None else board.renumbered(temporary),
             )
-            latest = self.list_versions(version.note_id)[0]
+            latest = self._require_version(self._version_dates(version.note_id)[0].id)
         new_ids = {old_id: ids[temp] for old_id, temp in temporary.items()}
         return latest, new_ids
 
     def prune_versions(self, note_id: int, now: datetime | None = None) -> int:
         """Delete the note's versions that pruning does not keep; returns how many."""
-        versions = self.list_versions(note_id)
+        versions = self._version_dates(note_id)
         keep = versions_to_keep(versions, now or datetime.now(UTC), self.retention)
         gone = [(v.id,) for v in versions if v.id not in keep]
         self._conn.executemany("DELETE FROM note_versions WHERE id = ?", gone)
@@ -1006,8 +1017,11 @@ class Repository:
 
     def history_size(self) -> tuple[int, int]:
         """How many versions the library keeps, and the bytes of their data."""
+        # Newer versions of SQLite know the size of a text without reading it.
+        known = sqlite3.sqlite_version_info >= (3, 43)
+        length = "OCTET_LENGTH(data)" if known else "LENGTH(CAST(data AS BLOB))"
         count_, size = self._conn.execute(
-            "SELECT COUNT(*), COALESCE(SUM(LENGTH(CAST(data AS BLOB))), 0) FROM note_versions"
+            f"SELECT COUNT(*), COALESCE(SUM({length}), 0) FROM note_versions"
         ).fetchone()
         return int(count_), int(size)
 

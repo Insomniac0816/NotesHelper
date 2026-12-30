@@ -253,7 +253,7 @@ def paint_graph(
     areas = shades(graph, said, view, rect.width(), rect.height())
     for area in areas:
         _paint_shade(painter, places, area, look)
-    _paint_axes(painter, places, graph, look, detail, label_right, label_left)
+    _paint_axes(painter, places, graph, look, detail, label_right, label_left, covered)
     drawn = draw(graph, said, view, rect.width(), rect.height())
     for line in sorted(drawn, key=lambda d: d.index == focused):
         width = line_width * (FOCUSED if line.index == focused else 1.0)
@@ -525,6 +525,7 @@ def _paint_axes(
     detail: bool,
     label_right: float,
     label_left: float,
+    covered: Sequence[QRectF],
 ) -> None:
     rect, view = places.rect, places.view
     across = ticks(view.x_min, view.x_max, rect.width())
@@ -557,6 +558,7 @@ def _paint_axes(
     taken = [
         label.box(at.x(), at.y()) for label, at in ((x_label, x_at), (y_label, y_at)) if label.text
     ]
+    taken += covered  # a number half under a button cannot be read (task 9.17)
     painter.setFont(font)
     ground = QColor(look.ground)
     ground.setAlphaF(HALO)

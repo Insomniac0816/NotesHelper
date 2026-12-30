@@ -135,11 +135,14 @@ class SettingsNav(QFrame):
     section_chosen = Signal(str, int)  # category key, section index
     escape_pressed = Signal()  # Escape in a section list
 
-    def __init__(self, categories: Sequence[NavCategory], parent: QWidget | None = None):
+    def __init__(
+        self, categories: Sequence[NavCategory] = (), parent: QWidget | None = None
+    ) -> None:
         super().__init__(parent)
         self.setObjectName("settingsSidebar")
         self.setAccessibleName("Settings sections")
-        self._categories = {c.key: c for c in categories}
+        self._categories: dict[str, NavCategory] = {}
+        self._last_group = ""
         self._group = QButtonGroup(self)
         self._group.setExclusive(True)
         self.entries: dict[str, CategoryEntry] = {}
@@ -149,40 +152,12 @@ class SettingsNav(QFrame):
 
         content = QWidget()
         content.setObjectName("settingsNavContent")
-        column = QVBoxLayout(content)
-        self._column = column
-        column.setContentsMargins(10, 14, 10, 10)
-        column.setSpacing(2)
-        group = ""
-        for category in categories:
-            if category.group != group:
-                group = category.group
-                label = QLabel(group.upper())
-                label.setObjectName("navGroupLabel")
-                if column.count():
-                    column.addSpacing(10)
-                column.addWidget(label)
-            entry = CategoryEntry(category)
-            entry.button.clicked.connect(lambda _=False, k=category.key: self._chose(k))
-            entry.button.installEventFilter(self)  # Left / Right fold it
-            entry.fold_button.clicked.connect(lambda _=False, k=category.key: self.toggle(k))
-            self._group.addButton(entry.button)
-            sections = SectionList(category)
-            sections.jump_requested.connect(
-                lambda index, k=category.key: self.section_chosen.emit(k, index)
-            )
-            sections.escape_pressed.connect(self.escape_pressed)
-            holder = QWidget()  # indents the list under the category's icon
-            holder.setObjectName("settingsSectionHolder")
-            indent = QHBoxLayout(holder)
-            indent.setContentsMargins(FOLD_SIZE, 0, 0, 4)
-            indent.addWidget(sections)
-            self.entries[category.key] = entry
-            self.lists[category.key] = sections
-            self._holders[category.key] = holder
-            column.addWidget(entry)
-            column.addWidget(holder)
-        column.addStretch(1)
+        whole = QVBoxLayout(content)
+        whole.setContentsMargins(10, 14, 10, 10)
+        self._column = QVBoxLayout()
+        self._column.setSpacing(2)
+        whole.addLayout(self._column)
+        whole.addStretch(1)
         self.list_scroll = QScrollArea()
         self.list_scroll.setObjectName("settingsNavScroll")
         self.list_scroll.setWidgetResizable(True)
@@ -199,8 +174,41 @@ class SettingsNav(QFrame):
         layout.addWidget(self.list_scroll, 1)
         layout.addLayout(self._footer)
         self.setFixedWidth(NAV_WIDTH)
-        self.open_all()
+        for category in categories:
+            self.add_category(category)
         theme_signal().changed.connect(self._restyle)
+
+    def add_category(self, category: NavCategory) -> None:
+        """At the end of the list, open."""
+        column, self._categories[category.key] = self._column, category
+        if category.group != self._last_group:
+            self._last_group = category.group
+            label = QLabel(category.group.upper())
+            label.setObjectName("navGroupLabel")
+            if column.count():
+                column.addSpacing(10)
+            column.addWidget(label)
+        entry = CategoryEntry(category)
+        entry.button.clicked.connect(lambda _=False, k=category.key: self._chose(k))
+        entry.button.installEventFilter(self)  # Left / Right fold it
+        entry.fold_button.clicked.connect(lambda _=False, k=category.key: self.toggle(k))
+        self._group.addButton(entry.button)
+        sections = SectionList(category)
+        sections.jump_requested.connect(
+            lambda index, k=category.key: self.section_chosen.emit(k, index)
+        )
+        sections.escape_pressed.connect(self.escape_pressed)
+        holder = QWidget()  # indents the list under the category's icon
+        holder.setObjectName("settingsSectionHolder")
+        indent = QHBoxLayout(holder)
+        indent.setContentsMargins(FOLD_SIZE, 0, 0, 4)
+        indent.addWidget(sections)
+        self.entries[category.key] = entry
+        self.lists[category.key] = sections
+        self._holders[category.key] = holder
+        column.addWidget(entry)
+        column.addWidget(holder)
+        self.set_open(category.key, True)
 
     def eventFilter(self, watched: QObject, event: QEvent) -> bool:
         """Left folds a category and Right opens it, on its button: a button takes the

@@ -1074,7 +1074,7 @@ class ReaderScreen(QWidget):
         inner.addLayout(crumb_row)
         # The editing guide sits beside the note, under the edit bar: the bar keeps the
         # page's full width, so none of its controls get squeezed.
-        self.editing_guide = EditingGuidePanel()
+        self.editing_guide = EditingGuidePanel(build_now=False)
         self.editing_guide.closed.connect(lambda: self.set_editing_guide_open(False))
         self.editing_guide.chapter_requested.connect(self.guide_chapter_requested)
         self.editing_guide.hide()
@@ -1251,6 +1251,7 @@ class ReaderScreen(QWidget):
         self._highlight_colour = Format.HIGHLIGHT_YELLOW  # Ctrl/Cmd+Shift+H's colour
         self._show_editing_guide()
         self._prefs.changed.connect(self._on_setting)
+        self.note_view.edit_wanted_here.connect(self._say_how_to_edit)
         theme_signal().changed.connect(self.note_view.restyle)
 
     def _build_empty_state(self) -> QWidget:
@@ -1811,24 +1812,19 @@ class ReaderScreen(QWidget):
         first at or after it; with ``jump``, it is also brought into view."""
         shown = branch_forest(self._forest, self.note_view.hoist)
         skip = self.studying  # study mode: hidden text is no match (task 6.17)
-        if (
-            shown is not self._forest
-            and self.query
-            and self._prefs.get(store.HOIST_SEARCH) is HoistSearch.WHOLE
-            and len(find_matches(self._forest, self.query, skip_hidden=skip))
-            > len(find_matches(shown, self.query, skip_hidden=skip))
-            # Search in focus mode: Whole note (task 6.15). Matches outside the branch
-            # leave focus mode, and the search goes on in the whole note.
-            and self.hoist(None)
-        ):
-            shown = self._forest
         matches = find_matches(shown, self.query, skip_hidden=skip) if self._note else []
         # Hoisted, search stays in the branch; the count says what is outside (6.2).
-        self._outside = (
-            len(find_matches(self._forest, self.query, skip_hidden=skip)) - len(matches)
-            if shown is not self._forest and self.query
-            else 0
-        )
+        self._outside = 0
+        if shown is not self._forest and self.query:
+            everywhere = find_matches(self._forest, self.query, skip_hidden=skip)
+            outside = len(everywhere) - len(matches)
+            # Search in focus mode: Whole note (task 6.15). Matches outside the branch
+            # leave focus mode, and the search goes on in the whole note.
+            whole = self._prefs.get(store.HOIST_SEARCH) is HoistSearch.WHOLE
+            if whole and outside > 0 and self.hoist(None):
+                matches = everywhere
+            else:
+                self._outside = outside
         if not self.query:
             self.note_view.keep_peek()  # the search ended: what it opened stays open
         current = None
@@ -2490,6 +2486,8 @@ class ReaderScreen(QWidget):
         edit mode hides it; the setting brings it back when editing starts again."""
         open_ = self._prefs.get(store.EDITING_GUIDE_OPEN)
         shown = open_ and (self._editor is not None or self._guide_while_reading)
+        if shown:
+            self.editing_guide.build()
         self.editing_guide.setVisible(shown)
         self._fit_sidebar()
 
@@ -3687,6 +3685,15 @@ class ReaderScreen(QWidget):
         if row is not None:
             view.focus_row(row)  # the keyboard carries on in the branch, no click needed
         return True
+
+    @Slot()
+    def _say_how_to_edit(self) -> None:
+        """Under Edit, for a student who double-clicks a note to change it (task 9.17)."""
+        button = self.edit_button
+        if self._editor is None and button.isEnabled() and button.isVisible():
+            text = f"Press Edit ({tip_keys('edit')}) to change this note"
+            at = button.mapToGlobal(button.rect().bottomLeft())
+            QToolTip.showText(at, text, button)
 
     def _say_pick_a_row(self) -> None:
         crowded = self.header.crowded_out(self.hoist_button)

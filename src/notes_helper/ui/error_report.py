@@ -11,7 +11,7 @@ from typing import Final
 from PySide6.QtCore import QObject, Qt, Signal, Slot
 from PySide6.QtWidgets import QWidget
 
-from notes_helper.error_log import ErrorLog
+from notes_helper.error_log import ErrorLog, use_log
 from notes_helper.ui.overlay import MessagePopup, show_popup
 
 TITLE: Final = "Something went wrong"
@@ -39,10 +39,12 @@ class ErrorReporter(QObject):
 
     def install(self) -> None:
         self._before, self._thread_before = sys.excepthook, threading.excepthook
+        use_log(self.log)
         sys.excepthook = self._on_error
         threading.excepthook = self._on_thread_error
 
     def uninstall(self) -> None:
+        use_log(None)
         sys.excepthook, threading.excepthook = self._before, self._thread_before
 
     def _on_error(
