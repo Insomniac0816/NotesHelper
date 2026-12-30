@@ -167,7 +167,8 @@ def test_saving_rows_are_two_lines_at_full_width(qtbot: QtBot) -> None:
         assert description.y() > label.y()  # under its label
         assert description.width() >= body_width - 40  # the whole panel width
         # one line: no word-a-line squeeze
-        assert description.height() <= 2 * description.fontMetrics().lineSpacing()
+        # (under three lines: on a real screen a line is a pixel taller than its spacing)
+        assert description.height() < 3 * description.fontMetrics().lineSpacing()
 
 
 # About: Report a problem

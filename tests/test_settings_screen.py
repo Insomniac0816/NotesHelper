@@ -55,6 +55,7 @@ from notes_helper.ui.shortcuts import (
 from notes_helper.ui.theme import DARK, LIGHT, ThemeTokens, build_qss, current_tokens
 from screen_fit import needs_window
 from test_reader_screen import _lecture
+from window_size import resize_fully
 
 WAIT_MS = 3000
 CACHE = "Cache is another form of internal memory"
@@ -109,6 +110,7 @@ def _window(qtbot: QtBot, folder: Path, repo: Repository | None = None) -> App:
     window.resize(1400, 860)
     window.show()
     qtbot.waitExposed(window)
+    resize_fully(window, 1400, 860)
     return App(repo, folder, settings, prefs, window)
 
 

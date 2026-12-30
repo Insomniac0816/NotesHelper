@@ -36,6 +36,7 @@ from notes_helper.ui.reader.pdf_place import PdfMode
 from pdf_builder import PageSpec, build_pdf
 from test_original_pdf import _ready
 from test_outline_ui import _click_entry
+from test_quick_type import HELD
 from test_reader_screen import Setup, _open, _reader
 from test_reader_screen import _theme as _theme
 from test_responsive_edits import assert_matches_rebuild
@@ -620,7 +621,7 @@ def test_a_change_to_rows_not_made_is_marked_when_they_come(note: Long) -> None:
     note.click("Line 1.1.2")
     QTest.keyClick(note.view.verticalScrollBar(), Qt.Key.Key_End)
     note.click(f"Line 8.{BLOCKS}.{LINES}", SHIFT)
-    note.key(Qt.Key.Key_2, CTRL | SHIFT)  # Heading, all
+    note.key(Qt.Key.Key_2, HELD)  # Heading, all
     QApplication.processEvents()
     assert note.view.marked_ids()
     marked = note.view.marked_ids() - note.view.made_ids()

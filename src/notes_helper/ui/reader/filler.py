@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import bisect
 import math
+import sys
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field
 from typing import Final
@@ -38,6 +39,7 @@ PICTURE_HEIGHT: Final = 180  # a picture's, before its file is read
 DRAWING_HEIGHT: Final = 300  # a graph or a chart
 EQUATION_LINES: Final = 2.0  # a typed equation, in lines of text
 CELL_PAD: Final = 14  # above and below the text of a table's row
+PLAIN_TEXT: Final = "the quick brown fox jumps over the lazy dog and runs on"
 WIDE_FROM: Final = "\u2e80"  # Chinese, Japanese and Korean characters: as wide as they are tall
 
 
@@ -121,7 +123,10 @@ class RowLook:
             font.setPixelSize(px)
             font.setWeight(ROW_LOOK[kind][1])
             measured = QFontMetricsF(font)
-            known = self._fonts[(kind, px)] = (measured.height(), measured.averageCharWidth())
+            char = measured.averageCharWidth()
+            if sys.platform == "darwin":  # there it counts every wide character of the font
+                char = measured.horizontalAdvance(PLAIN_TEXT) / len(PLAIN_TEXT)
+            known = self._fonts[(kind, px)] = (measured.height(), char)
         return known
 
 

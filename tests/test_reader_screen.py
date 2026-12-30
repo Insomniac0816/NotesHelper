@@ -53,6 +53,7 @@ from notes_helper.ui.reader.sidebar import NOTE_MIME
 from notes_helper.ui.reader.state import TEXT_SIZE_SETTING, ReaderState
 from notes_helper.ui.theme import DARK
 from pdf_builder import PageSpec, build_pdf
+from window_size import resize_fully
 
 WAIT_MS = 5_000
 
@@ -80,6 +81,7 @@ def _reader(qtbot: QtBot, repo: Repository, folder: Path, settings: QSettings) -
     reader.resize(1500, 800)
     reader.show()
     qtbot.waitExposed(reader)
+    resize_fully(reader, 1500, 800)
     return reader
 
 

@@ -8,6 +8,7 @@ from pathlib import Path
 
 import pytest
 from PySide6.QtCore import QPoint, Qt
+from PySide6.QtGui import QFont, QRawFont
 from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QApplication
 from pytestqt.qtbot import QtBot
@@ -174,7 +175,11 @@ def test_a_mixed_row_beside_the_fonts_of_settings(setup: Setup, fonts: dict[Lang
     drawn = _drawn(_row(setup, line))
     assert {drawn[c] for c in "講義"} == {own}
     assert drawn["H"] == own
-    assert drawn["강"] == (own if own in families_for(K) else fonts[K])
+    if own not in families_for(K):
+        assert drawn["강"] == fonts[K]
+    elif QRawFont.fromFont(QFont(own)).supportsCharacter("강"):
+        assert drawn["강"] == own
+    # else it says it holds Korean and does not (Heiti SC on a Mac): the system picks a font
 
 
 # The pop-up

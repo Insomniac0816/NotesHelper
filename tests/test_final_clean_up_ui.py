@@ -20,7 +20,7 @@ from notes_helper.core.theme_styles import STYLES, StyleName
 from notes_helper.core.toolbar import set_card
 from notes_helper.core.tree import Tree
 from notes_helper.db import Repository, connect
-from notes_helper.ui import shortcuts, themed
+from notes_helper.ui import main_window, shortcuts, themed
 from notes_helper.ui.animation import CoverArt
 from notes_helper.ui.help.shortcuts_popup import ShortcutsPopup
 from notes_helper.ui.library.import_screen import ImportScreen
@@ -97,6 +97,10 @@ class App:
         return [ids[n.id] for n in nodes]
 
 
+# A slow Mac needs most of the real pause (PAUSE_MS) for the key press alone.
+LONG_PAUSE_MS = 2000
+
+
 @pytest.fixture
 def app(qtbot: QtBot, tmp_path: Path, qapp: QApplication) -> Iterator[App]:
     apply_theme(qapp, DARK)
@@ -156,14 +160,16 @@ def test_the_parts_out_of_view_wait_while_the_student_works(
     app: App, qapp: QApplication, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     page = app.settings()
+    monkeypatch.setattr(themed, "PAUSE_MS", LONG_PAUSE_MS)
     monkeypatch.setattr(themed, "CHEAP_WIDGETS", -1)  # as with the whole app built
     apply_theme(qapp, STYLES[StyleName.SAKURA].light)
     waiting = restyle_waiting()
     assert waiting > 5
     timer = themed._restyler()._timer
     page.search.setFocus()
+    QApplication.processEvents()
     app.key(Qt.Key.Key_Home)
-    assert timer.isActive() and timer.interval() == PAUSE_MS
+    assert timer.isActive() and timer.interval() == LONG_PAUSE_MS
     before = restyle_waiting()
     QTest.qWait(PAUSE_MS // 5)
     assert restyle_waiting() == before  # nothing is styled just after a key
@@ -220,14 +226,17 @@ def test_settings_is_built_in_small_steps(app: App) -> None:
     assert most < 90  # of over a thousand widgets
 
 
-def test_the_background_build_waits_while_the_student_works(app: App) -> None:
+def test_the_background_build_waits_while_the_student_works(
+    app: App, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(main_window, "PAUSE_MS", LONG_PAUSE_MS)
     window = app.window
     window.prepare_settings(delay_ms=0)
     app.qtbot.waitUntil(lambda: window._settings_page is not None)
     page, timer = window._settings_page, window._prepare_timer
     assert page is not None and timer is not None and not page.built
     app.key(Qt.Key.Key_Shift)
-    assert timer.isActive() and timer.interval() == PAUSE_MS
+    assert timer.isActive() and timer.interval() == LONG_PAUSE_MS
     before = len(page.findChildren(QWidget))
     QTest.qWait(PAUSE_MS // 5)
     assert len(page.findChildren(QWidget)) == before

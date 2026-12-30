@@ -4,6 +4,8 @@ copy and the PDF."""
 
 from __future__ import annotations
 
+import platform
+import sys
 import time
 from collections.abc import Iterator
 from pathlib import Path
@@ -141,6 +143,7 @@ def test_best_fit_by_mouse(qtbot: QtBot, sketcher: GraphSketcher) -> None:
     assert sketcher.graph.lines[0] == GraphLine(LAB)
 
 
+@pytest.mark.usefixtures("tab_reaches_buttons")
 def test_best_fit_by_keyboard(qtbot: QtBot, sketcher: GraphSketcher) -> None:
     start(sketcher, GraphLine("(0, 1), (1, 3)"))
     press(Key.Key_Backtab, Qt.KeyboardModifier.ShiftModifier)
@@ -251,7 +254,8 @@ def test_paste_in_the_right_click_menu(qtbot: QtBot, sketcher: GraphSketcher) ->
     action = menu.findChild(QAction, "edit-paste")
     assert isinstance(action, QAction)
     QTest.mouseClick(menu, LEFT, NONE, menu.actionGeometry(action).center())
-    qtbot.waitUntil(lambda: len(read_graph(sketcher.graph).lines[0].points) == 3)
+    # No line at all until it is pasted, which a slow Mac does a moment later
+    qtbot.waitUntil(lambda: [len(x.points) for x in read_graph(sketcher.graph).lines[:1]] == [3])
     qtbot.waitUntil(lambda: QApplication.focusWidget() is row(sketcher).field)
 
 
@@ -379,7 +383,9 @@ def test_a_slider_moves_the_line_without_a_stutter(sketcher: GraphSketcher) -> N
     QTest.mouseRelease(slider, LEFT, NONE, QPoint(220, 10))
     typical = sorted(times)[len(times) // 2]
     print(f"a step of the slider: {typical * 1000:.1f} ms, the longest {max(times) * 1000:.1f}")
-    assert typical < 0.05
+    # GitHub's Intel Mac is slow, and has taken 53 ms (task 9.20).
+    slow = sys.platform == "darwin" and platform.machine() == "x86_64"
+    assert typical < (0.1 if slow else 0.05)
 
 
 # In a note, a copy and the PDF

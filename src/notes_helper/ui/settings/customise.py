@@ -67,7 +67,7 @@ from notes_helper.ui.themed import is_light, set_icon, tokens_for
 
 CHIP: Final = 30
 PREVIEW: Final = QSize(400, 280)
-NARROW_PREVIEW: Final = 220  # px wide, in the smallest window
+NARROW_PREVIEW: Final = 200  # px wide, in the smallest window (text is wider on macOS)
 OWN_TEXT: Final = "Style's own"
 INTRO: Final = (
     "Only what you change is kept. Everything else follows the style, even after you switch styles."

@@ -251,6 +251,7 @@ def test_how_many_cards_fit(
     for tag in ("Sem 2", "A tag with a very long name", "Labs"):
         library.repo.set_notebook_tag(ids[0], library.repo.create_tag(tag, "tag_blue").id, True)
     library.screen.reload()
+    library.window.setMinimumSize(width, height)  # past the edge of a small screen, to stay
     library.window.resize(width, height)
     cards = library.screen.cards()
     library.qtbot.waitUntil(lambda: len({c.x() for c in cards}) == per_row, timeout=WAIT_MS)
@@ -281,7 +282,7 @@ def test_how_many_cards_fit(
 def test_type_initials_in_rename(library: Library) -> None:
     [book] = library.add("Bahasa Inggeris")
     popup = library.rename(book)
-    assert QApplication.focusWidget() is popup.name_edit
+    library.qtbot.waitUntil(lambda: QApplication.focusWidget() is popup.name_edit)
     assert popup.initials_edit.text() == "" and popup.initials_edit.placeholderText() == "BI"
     QTest.keyClick(popup.name_edit, Qt.Key.Key_Tab)
     assert QApplication.focusWidget() is popup.initials_edit

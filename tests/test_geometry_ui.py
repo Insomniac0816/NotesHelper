@@ -10,7 +10,7 @@ from pathlib import Path
 
 import pytest
 from PySide6.QtCore import QPoint, QSettings, Qt, QTimer
-from PySide6.QtGui import QInputMethodEvent
+from PySide6.QtGui import QInputMethodEvent, QTextCursor
 from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QApplication, QMenu, QWidget
 from pytestqt.qtbot import QtBot
@@ -57,6 +57,7 @@ from notes_helper.ui.reader.graph_row import GraphRow
 from notes_helper.ui.reader.node_row import NodeRow
 from notes_helper.ui.reader.reader_screen import ReaderScreen
 from notes_helper.ui.theme import DARK
+from window_size import resize_fully
 
 LEFT = Qt.MouseButton.LeftButton
 NONE = Qt.KeyboardModifier.NoModifier
@@ -199,6 +200,7 @@ def alone(qtbot: QtBot) -> Iterator[Show]:
         popup.resize(*size)
         popup.show()
         qtbot.waitExposed(popup)
+        resize_fully(popup, *size)
         popup.activateWindow()
         qtbot.waitUntil(popup.isActiveWindow)
         popup.initial_focus().setFocus(Qt.FocusReason.PopupFocusReason)
@@ -801,8 +803,11 @@ def test_latex_that_is_wrong_waits(alone: Show) -> None:
     hand = alone(TRIANGLE)
     popup = hand.popup
     click(popup.latex_button)
-    press(Key.Key_End, mods=CTRL)
-    press(Key.Key_Up, Key.Key_End, Key.Key_Return)
+    box = popup.latex.box  # not by key: End and Ctrl+End do something else on a Mac
+    for move in (QTextCursor.MoveOperation.End, QTextCursor.MoveOperation.Up):
+        box.moveCursor(move)
+    box.moveCursor(QTextCursor.MoveOperation.EndOfLine)
+    press(Key.Key_Return)
     type_in(r"\draw[red] (A) .. (C);")
     assert "has a curve (..)" in popup.problem()
     assert not popup.done_button.isEnabled() and popup.done_button.toolTip() == FIX_FIRST

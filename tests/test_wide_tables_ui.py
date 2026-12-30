@@ -12,7 +12,8 @@ import time
 from collections.abc import Callable
 
 import pytest
-from PySide6.QtCore import QMimeData, QPoint, QPointF, Qt, QTimer
+from PySide6.QtCore import QEvent, QMimeData, QObject, QPoint, QPointF, Qt, QTimer
+from PySide6.QtGui import QMouseEvent
 from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QApplication, QMenu, QWidget
 
@@ -88,13 +89,32 @@ def _border(row: TableRow, column: int, table_row: int = 0) -> QPoint:
     ).toPoint()
 
 
+class _RestingPointer(QObject):
+    """Drops the moves the system reports for the real pointer. It stays where a drag began,
+    and one that came late, after the drag's last move, put the border back there."""
+
+    def __init__(self, at: QPoint) -> None:
+        super().__init__()
+        self._at = at
+
+    def eventFilter(self, watched: QObject, event: QEvent) -> bool:
+        return (
+            isinstance(event, QMouseEvent)
+            and event.type() == QEvent.Type.MouseMove
+            and event.globalPosition().toPoint() == self._at
+        )
+
+
 def _drag(row: QWidget, start: QPoint, dx: int) -> None:
     QTest.mouseMove(row, start)
     QTest.mousePress(row, LEFT, NONE, start)
+    resting = _RestingPointer(row.mapToGlobal(start))
+    row.installEventFilter(resting)
     for step in (dx // 2, dx):
         QTest.mouseMove(row, start + QPoint(step, 0))
         QApplication.processEvents()
     QTest.mouseRelease(row, LEFT, NONE, start + QPoint(dx, 0))
+    row.removeEventFilter(resting)
     QApplication.processEvents()
 
 

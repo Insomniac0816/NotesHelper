@@ -16,6 +16,7 @@ see ``theme_container()``.
 
 from __future__ import annotations
 
+import sys
 from collections.abc import Iterator
 from functools import lru_cache
 from typing import Final
@@ -106,11 +107,31 @@ GLASS_PROPERTY: Final = "wallpaper"  # True on a screen with a wallpaper behind 
 # Set on the application once it has the Fusion style; ``style().name()`` cannot tell, as a
 # style sheet wraps the style.
 FUSION_PROPERTY: Final = "fusionStyle"
+# Widgets that macOS gives a font of its own (13 px for a label, 10 for a tool button), which
+# wins over the application's. On Windows they have the application's; lists and menus have
+# the system's (12 px) on both.
+MAC_FONT_CLASSES: Final = (
+    "QLabel",
+    "QPushButton",
+    "QToolButton",
+    "QCheckBox",
+    "QRadioButton",
+    "QComboMenuItem",
+    "QComboLineEdit",
+)
 
 
 def app_sheet(tokens: ThemeTokens) -> str:
     """The application's style sheet for ``tokens``."""
     return build_qss(tokens) + TOOLTIP_RULE
+
+
+def _set_mac_fonts(app: QApplication) -> None:
+    """Give those widgets the application's font. (PySide's hints say bytes: it takes str.)"""
+    font = app.font()
+    for name in MAC_FONT_CLASSES:
+        if app.font(name) != font:  # type: ignore[call-overload]
+            app.setFont(font, name)  # type: ignore[arg-type]
 
 
 def apply_theme(app: QApplication, tokens: ThemeTokens = DARK) -> None:
@@ -146,6 +167,8 @@ def apply_theme(app: QApplication, tokens: ThemeTokens = DARK) -> None:
         for window in windows:
             if window.parentWidget() is None:
                 _restyler().restyle(window)
+    if sys.platform == "darwin":
+        _set_mac_fonts(app)  # after the style sheet: a new one brings the system's back
     refresh_icons()
     if changed:
         theme_signal().changed.emit()

@@ -44,7 +44,13 @@ LONG_NAME = "Computer Organisation and Architecture, second semester"
 
 
 class App:
-    def __init__(self, qtbot: QtBot, folder: Path) -> None:
+    def __init__(
+        self,
+        qtbot: QtBot,
+        folder: Path,
+        *,
+        before_close: Callable[[QWidget], None] | None = None,
+    ) -> None:
         self.qtbot = qtbot
         library = folder / "library"
         self.repo = Repository(connect(folder / "library.db"))
@@ -64,7 +70,7 @@ class App:
             notebooks_screen=NotebooksScreen(self.repo, library, settings=settings),
             prefs=prefs,
         )
-        qtbot.addWidget(self.window)
+        qtbot.addWidget(self.window, before_close_func=before_close)
         self.window.resize(1500, 800)
         self.window.show()
         qtbot.waitExposed(self.window)
@@ -216,6 +222,8 @@ def test_the_right_end_stays_in_place(app: App) -> None:
     kept: tuple[QWidget, ...] = (reader.view_modes, reader.more_button, reader.edit_button)
     for width in (960, 1280, 1536):
         app.wide(width)
+        if reader.header.crowded_out(reader.full_button):
+            continue  # a Mac's wider text at 960 px: it comes back when Study goes
         reading = [widget.geometry() for widget in kept]
         box = reader.search.geometry()
         reader.search.setText("memory")
@@ -240,7 +248,9 @@ def test_what_gives_way_goes_into_the_menu(app: App) -> None:
     app.wide(960)
     assert not reader.reading_pill.isVisible() and not reader.hoist_button.isVisible()
     texts = [a.text().split("\t")[0] for a in app.menu().actions() if a.text()]
-    assert texts == ["Focus mode", "Collapse all", "Expand all", "Version history"]
+    # Full screen goes too where the text is wider, as on macOS 26.
+    full = ["Full screen"] if reader.header.crowded_out(reader.full_button) else []
+    assert texts == ["Focus mode", *full, "Collapse all", "Expand all", "Version history"]
     QTest.keyClick(reader.more_menu, Key.Key_Escape)
     app.settle()
     app.assert_focus_on_note()
@@ -363,8 +373,9 @@ def test_the_menu_from_the_keyboard(app: App) -> None:
     QTest.keyClick(reader.more_button, Key.Key_Space)
     menu = reader.more_menu
     assert menu.isVisible()
-    QTest.keyClick(menu, Key.Key_Down)
-    QTest.keyClick(menu, Key.Key_Down)
+    above = [reader.hoist_button, reader.full_button]  # those of them that ⋮ lists now
+    for _ in range(1 + sum(reader.header.crowded_out(button) for button in above)):
+        QTest.keyClick(menu, Key.Key_Down)
     assert menu.activeAction() is reader.collapse_all_action
     QTest.keyClick(menu, Key.Key_Return)
     app.settle()
@@ -390,8 +401,11 @@ def test_the_menu_is_grey_where_the_note_is_not_on_show(app: App) -> None:
     app.wide(960)
     assert reader.set_pdf_mode(PdfMode.PDF)
     listed = [a for a in app.menu().actions() if a.text()]
-    assert len(listed) == 4 and not any(a.isEnabled() for a in listed)
-    reader.more_menu.close()
+    count = 4 + reader.header.crowded_out(reader.full_button)
+    enabled = [a for a in listed if a.isEnabled()]
+    reader.more_menu.close()  # before a failure: an open menu keeps the keyboard
+    assert len(listed) == count
+    assert all(a is reader.full_action for a in enabled)  # the PDF can fill the screen too
     app.settle()
     focused = app.window.focusWidget()
     assert focused is not None and reader.pdf_pane.isAncestorOf(focused)

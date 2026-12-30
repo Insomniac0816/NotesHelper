@@ -12,14 +12,23 @@ from pathlib import Path
 import pytest
 from PySide6.QtGui import QFont
 from PySide6.QtTest import QTest
-from PySide6.QtWidgets import QApplication, QFrame, QLabel, QWidget
+from PySide6.QtWidgets import (
+    QApplication,
+    QCheckBox,
+    QFrame,
+    QLabel,
+    QLineEdit,
+    QPushButton,
+    QToolButton,
+    QWidget,
+)
 from pytestqt.qtbot import QtBot
 
 import notes_helper.ui
 from notes_helper.app import apply_theme
 from notes_helper.core import design_scale
 from notes_helper.ui.settings.controls import ROW_MIN_HEIGHT
-from notes_helper.ui.theme import DARK, build_qss, qss
+from notes_helper.ui.theme import DARK, LIGHT, build_qss, qss
 from notes_helper.ui.themed import app_sheet
 from qss_rules import corner, rules
 from test_reader_header import App
@@ -150,6 +159,13 @@ def test_text_with_no_size_of_its_own_is_on_it(qapp: QApplication, qtbot: QtBot)
     qtbot.addWidget(plain)
     plain.show()
     assert plain.fontInfo().pixelSize() == design_scale.BODY
+    # macOS has a font for each of these, and a new style sheet brings it back.
+    apply_theme(qapp, LIGHT)
+    apply_theme(qapp, DARK)
+    for made in (QLabel(), QPushButton(), QToolButton(), QCheckBox(), QLineEdit()):
+        qtbot.addWidget(made)
+        made.ensurePolished()
+        assert made.fontInfo().pixelSize() == design_scale.BODY, type(made).__name__
 
 
 # Round corners
@@ -161,6 +177,8 @@ def square(window: QWidget) -> list[str]:
     sheet = rules(build_qss(DARK))
     found = set()
     for widget in window.findChildren(QWidget):
+        if widget.objectName() == "qt_spinbox_lineedit":
+            continue  # the inside of a number box: Qt draws no border there
         if widget.isVisible() and widget.width() and widget.height():
             size, selector = corner(widget, sheet)
             if 2 * size > min(widget.width(), widget.height()):

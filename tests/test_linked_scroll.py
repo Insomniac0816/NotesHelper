@@ -209,7 +209,8 @@ def test_scrolling_the_note_turns_the_pane_once(
     _scroll_note(reader, ids["Line 4.2"])
     qtbot.wait(SETTLE_MS)
     assert pane.page == 4 and moves.pages == [4]
-    assert len(moves.values) == 1 and _top(reader) == ids["Line 4.2"]  # not moved back
+    # Not moved back. A pixel is the rows made on the way, not as tall as expected (9.10).
+    assert max(moves.values) - min(moves.values) <= 1 and _top(reader) == ids["Line 4.2"]
     assert _focused(reader) == ids["Line 1.1"]
 
 

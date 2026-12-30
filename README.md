@@ -4,7 +4,7 @@ An offline desktop notebook app for students. Import a lecture (PDF, PowerPoint 
 a clean, editable tree of notes (chapters, headings, blocks, lines and pictures). Read it, search
 it, fix it up, study from it with flashcards and concept maps, and export it as Markdown or PDF.
 
-**Version 1.3** for Windows; an experimental macOS build, not yet tested on a Mac. Free and open source
+**Version 1.4** for Windows; an experimental macOS build, not yet tested on a Mac. Free and open source
 ([MIT License](LICENSE)).
 Everything stays on your computer: no accounts, no internet, no telemetry.
 
@@ -12,36 +12,42 @@ Everything stays on your computer: no accounts, no internet, no telemetry.
 
 ## What it does
 
-- **Imports lectures**: PDFs (slides or handouts), and PowerPoint (.pptx) and Word (.docx) files
-  (new in 1.3). Each becomes a tree of notes, using the file's own titles or the font size,
-  numbering, bullets and indentation. Import several files at once, each as its own note. In a
-  PDF, slides with the same title ("Memory", "Memory (cont.)") become one heading, and every row
-  remembers the page it came from.
-- **Reads scanned PDFs** (new in 1.3): pages that are only pictures are read on your computer, in
+- **Imports lectures**: PDFs (slides or handouts), and PowerPoint (.pptx) and Word (.docx) files.
+  Each becomes a tree of notes, using the file's own titles or the font size, numbering, bullets
+  and indentation. Import several files at once, each as its own note. In a PDF, slides with the
+  same title ("Memory", "Memory (cont.)") become one heading, and every row remembers the page it
+  came from. New in 1.4: tables with drawn lines in a PDF become tables, and bar, line and pie
+  charts in PowerPoint and Word files become charts you can change.
+- **Reads scanned PDFs**: pages that are only pictures are read on your computer, in
   printed English, Simplified Chinese and Traditional Chinese.
 - **Cleans up the file**: it leaves out watermarks, headers, footers, page numbers, the table of
   contents, and hidden text. Nothing is thrown away silently: the new note says how many items
   were left out, and you can turn on a review screen to restore items before the note is saved.
 - **Keeps the original file** with the note. A PDF can be shown beside the note (Split), across
-  the window (PDF only), or in your own PDF viewer. New in 1.3: crop part of a page into the note
-  as a picture or as text, link a row to a page yourself, and let the note and the PDF scroll
-  together.
+  the window (PDF only), or in your own PDF viewer. Crop part of a page into the note as a picture
+  or as text, link a row to a page yourself, and let the note and the PDF scroll together.
 - **Reader** with a sidebar of notes, folding sections and search in the note, or in every note
-  at once (new in 1.3).
+  at once. New in 1.4: highlight while you read, and fill the screen with the note.
+- **Links between notes** (new in 1.4): type `[[` and the name of a heading in any note. A heading
+  that is linked to shows where the links are.
 - **Editor**: type in place, indent and outdent, Move under…, drag to reorder, text size and
   colour, pictures, undo and redo. Leaving a note saves it.
 - **Formatting and tables**: bold, italic, code and formulas inside a line, highlights in five
-  colours, quick insert keys, and copy, cut and paste of rows. New in 1.3: callouts (a coloured
-  box for a note, definition, tip, important point or warning), and tables with columns you can
-  size and lines inside a cell.
+  colours, quick insert keys, copy, cut and paste of rows, callouts (a coloured box for a
+  note, definition, tip, important point or warning), and tables with columns you can size and
+  lines inside a cell.
+- **Charts and geometry diagrams** (new in 1.4): bar, line and pie charts from your own numbers or
+  from a table, and points, lines, circles and angles that stay joined when you move them.
 - **Focus mode and outline**: show one part of a note on its own, or jump around with an outline
   of its chapters and headings.
 - **Study mode**: hide highlighted words and fill them in to test yourself.
-- **Workshop** (new in 1.3), a screen for studying:
+- **Workshop**, a screen for studying:
   - **Flashcards** made from the rows of your notes, with review dates that adapt to how well you
-    remember, drills, and Reschedule for a heavy week or an exam.
+    remember, drills, and Reschedule for a heavy week or an exam. New in 1.4: the Card box lists
+    every card and the day it comes back, and lets you move, pause or restart cards.
   - **Concept maps**: lay out rows from your notes on a board and join them up.
-  - **Graph sketcher**: draw graphs from equations, with sliders, and put them in a note.
+  - **Graph sketcher**: draw graphs from equations, with sliders, and put them in a note. New in
+    1.4: shade the area under a curve, and draw a line of best fit or a normal curve.
 - **Version history**: every save keeps a version you can read or restore, and undo goes back
   past a save.
 - **Maths**: subscripts and superscripts (H₂O, x²) from the PDF or typed, a symbol picker for
@@ -52,11 +58,12 @@ Everything stays on your computer: no accounts, no internet, no telemetry.
 - **Exports Markdown** with the pictures in an images folder, or **a PDF** that looks like the
   note, with its colours, highlights, tables and equations.
 - **Backups**: back up now or on a schedule, and restore from a backup.
-- **Bookmarks and tags** for notebooks (new in 1.3): keep some first, and filter the list.
+- **Bookmarks and tags** for notebooks: keep some first, and filter the list.
 - **Your look**: eight colour styles, each light and dark, with an accent colour; themes imported
   from VS Code, base16 and more; panel tints and a colour for each notebook card; notebook covers
-  and wallpapers, which can rotate; the font of your notes; short animations; a notemate, an
-  animated picture that keeps you company (new in 1.3); and keys you can change. Settings has a
+  and wallpapers, which can rotate; the font of your notes, and one of its own for each
+  notebook and for Chinese, Japanese, Arabic and other languages (new in 1.4); short animations; a
+  notemate, an animated picture that keeps you company; and keys you can change. Settings has a
   search bar to find any setting.
 - **Getting started**: a sandbox notebook that shows every feature, which you can copy to your
   own notebooks.
@@ -72,15 +79,15 @@ Download the installer for your computer from the
 
 | Computer | File |
 |----------|------|
-| Windows 10 or 11 (64-bit) | `NotesHelper-1.3.0-windows-x64-setup.exe` |
-| Mac with Apple silicon (M1 or later), macOS 14 Sonoma or later | `NotesHelper-1.3.0-macos-arm64.dmg` (experimental, untested on a Mac) |
-| Mac with an Intel processor, macOS 14 Sonoma or later | `NotesHelper-1.3.0-macos-x86_64.dmg` (experimental, untested on a Mac) |
+| Windows 10 or 11 (64-bit) | `NotesHelper-1.4.0-windows-x64-setup.exe` |
+| Mac with Apple silicon (M1 or later), macOS 14 Sonoma or later | `NotesHelper-1.4.0-macos-arm64.dmg` (experimental, untested on a Mac) |
+| Mac with an Intel processor, macOS 14 Sonoma or later | `NotesHelper-1.4.0-macos-x86_64.dmg` (experimental, untested on a Mac) |
 
 The app needs about 200 MB of disk space, plus room for your notes.
 
 ### Windows
 
-1. Run `NotesHelper-1.3.0-windows-x64-setup.exe`.
+1. Run `NotesHelper-1.4.0-windows-x64-setup.exe`.
 2. The app is not signed yet, so Windows may show **"Windows protected your PC"**. Choose
    **More info**, then **Run anyway**.
 3. Follow the installer. By default it installs for you only, with no administrator prompt.
@@ -97,7 +104,7 @@ you delete it yourself.
 
 The macOS version is built automatically on GitHub's Mac servers, but nobody has opened it on a
 real Mac yet. It is on a separate **pre-release** on the Releases page, named "experimental,
-untested on a Mac", not on the main 1.3.0 release. It may not start, and the macOS shortcuts
+untested on a Mac", not on the main 1.4.0 release. It may not start, and the macOS shortcuts
 (⌘ keys) are not checked yet. If you try it, please tell us how it went (see
 [Reporting problems](#reporting-problems)). Back up your notebooks first.
 
@@ -164,7 +171,7 @@ Getting started**. Try anything in it; it starts again clean each time you open 
    export is a copy.
 8. **Study.** Press Ctrl+Shift+D on a row to make it a flashcard: the row is the question and
    the rows under it are the answer. Review your cards in the **Workshop**, below Notebooks on
-   the left. Concept maps and the graph sketcher are there too.
+   the left. The Card box, concept maps and the graph sketcher are there too.
 9. **Back up.** Open **Settings** (the gear on the left, or Ctrl+,) **> Storage**. **Back
    up…** saves your whole library (notebooks, original files, pictures and settings) as one `.zip`
    file. Under **Automatic backups**, choose Daily or Weekly and a folder. **Restore…**
@@ -191,8 +198,11 @@ On a Mac, use ⌘ wherever this README says Ctrl.
 | Ctrl+Shift+R | ⇧⌘R | Crop part of a PDF page into the note |
 | Alt+→ / Alt+← | ⌥⌘→ / ⌥⌘← | Focus on the selected part / step back out |
 | Ctrl+Shift+O | ⇧⌘O | Show or hide the outline |
+| F11 | ⌃⌘F | Full screen, for a note or the graph sketcher |
 | Ctrl+B, Ctrl+I | ⌘B, ⌘I | Bold, italic (in edit mode) |
-| Ctrl+Shift+H | ⇧⌘H | Highlight (in edit mode) |
+| Ctrl+Shift+H | ⇧⌘H | Highlight, also while reading |
+| Ctrl+K | ⌘K | Link to a heading in any note (while typing) |
+| Ctrl+Enter | ⌘Return | Follow a link |
 | Ctrl+= / Ctrl+Shift+= | ⌘= / ⇧⌘= | Subscript / superscript (in edit mode) |
 | Ctrl+Shift+G | ⇧⌘G | Symbol picker: Greek letters, maths symbols, arrows (in edit mode) |
 | Ctrl+Shift+Q | ⇧⌘Q | Typed equation in LaTeX, on its own row (in edit mode) |
@@ -204,13 +214,14 @@ On a Mac, use ⌘ wherever this README says Ctrl.
 Every shortcut is listed in **Help > Keyboard shortcuts**, and you can change them in
 **Settings > Shortcuts**.
 
-## Not in version 1.3
+## Not in version 1.4
 
 - **Vertical text and handwriting in scanned PDFs**: vertical text (as in some Japanese and
   Taiwanese books) is not read, and handwriting is unreliable.
 - **Older PowerPoint and Word files** (`.ppt` and `.doc`): save them as `.pptx` or `.docx` first.
-- **Charts, and some pictures, in PowerPoint and Word files** (EMF and WMF): the app cannot draw
-  them. They are listed as left out; **⋮ > Open original** shows them.
+- **Some charts and pictures in PowerPoint and Word files**: charts other than simple bar, line
+  and pie charts, and EMF and WMF pictures, cannot be drawn by the app. They are
+  listed as left out; **⋮ > Open original** shows them.
 - **Sync between computers**: move your library with Back up and Restore instead.
 - **A tested macOS version**: the macOS build is experimental until it has been tried on a
   real Mac.

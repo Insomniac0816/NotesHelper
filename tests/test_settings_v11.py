@@ -625,7 +625,7 @@ def test_settings_is_built_in_the_background_after_start(qtbot: QtBot, app: App)
         page, timer = window._settings_page, window._prepare_timer
         return page is not None and page.built and timer is not None and not timer.isActive()
 
-    qtbot.waitUntil(done)
+    qtbot.waitUntil(done, timeout=30_000)  # GitHub's Macs have needed over 5 seconds
     page = window._settings_page
     assert page is not None and page.built and not page.isVisible()  # built, not shown
     assert window.current_page() is not page and window.updatesEnabled()

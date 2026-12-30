@@ -371,6 +371,8 @@ def test_inserted_rows_grow_in_deleted_ones_shrink_and_undo_grows_back(
 def test_the_drag_gap_slides_open_and_the_dropped_row_settles(
     qtbot: QtBot, setup: Setup, full: None
 ) -> None:
+    # macOS may fit the window to a small screen meanwhile: the page would scroll under the drag.
+    setup.reader.setMinimumSize(setup.reader.size())
     ids, _editor = _start_editing(setup)
     view = setup.reader.note_view
     source = _grab(setup, ids[CACHE])
@@ -672,6 +674,8 @@ def test_the_switch_knob_slides(qtbot: QtBot, full: None) -> None:
 
 
 def test_the_segment_pill_slides(qtbot: QtBot, full: None) -> None:
+    # The app's style: in the Mac's own, a click does not give a button the keyboard.
+    QApplication.setStyle("Fusion")
     control = SegmentedControl(
         [("light", "Light"), ("dark", "Dark"), ("system", "System")], "Theme"
     )
