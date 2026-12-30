@@ -198,6 +198,7 @@ class DiagramArea(QWidget):
         button = QToolButton(self)
         button.setObjectName("graphRound")
         button.setProperty("role", "iconRound")
+        button.setProperty("floating", True)  # over the drawing: it keeps its fill
         button.setFixedSize(40, 40)
         button.setIconSize(QSize(20, 20))
         button.setToolTip(tip)

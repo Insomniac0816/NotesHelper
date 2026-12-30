@@ -90,4 +90,5 @@ students look at the most.
   pop-up keeps its 48 px ✕, chosen in 9.29 as it is easy to hit. Its empty strip is the room for the progress
   text, so that the Import button never moves.
 - **Seen while fixing 2:** the round handles of the opacity sliders were cut off at the top and bottom.
-- **A, B, C, D, F and G** are task 9.30, with a mockup first. H and I stay as they are.
+- **A, B, C, D, F and G** were done in task 9.30, as approved from before and after pictures. H and I stay as
+  they are.

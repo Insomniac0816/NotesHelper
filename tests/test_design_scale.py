@@ -12,12 +12,13 @@ from pathlib import Path
 import pytest
 from PySide6.QtGui import QFont
 from PySide6.QtTest import QTest
-from PySide6.QtWidgets import QApplication, QLabel, QWidget
+from PySide6.QtWidgets import QApplication, QFrame, QLabel, QWidget
 from pytestqt.qtbot import QtBot
 
 import notes_helper.ui
 from notes_helper.app import apply_theme
 from notes_helper.core import design_scale
+from notes_helper.ui.settings.controls import ROW_MIN_HEIGHT
 from notes_helper.ui.theme import DARK, build_qss, qss
 from notes_helper.ui.themed import app_sheet
 from qss_rules import corner, rules
@@ -174,14 +175,17 @@ def test_nothing_turns_square(app: App, screen: str) -> None:
     assert square(app.window) == []
 
 
-def test_a_square_label_is_found(qtbot: QtBot) -> None:
+def test_a_square_row_is_found(qtbot: QtBot) -> None:
     box = QWidget()
     qtbot.addWidget(box)
-    label = QLabel("5 due", box)
-    label.setProperty("role", "pill")
-    label.resize(80, 24)
+    row = QFrame(box)
+    row.setObjectName("settingRow")
+    row.setProperty("place", "only")
+    row.resize(400, 47)
     box.show()
     assert len(square(box)) == 1
+    row.resize(400, ROW_MIN_HEIGHT)
+    assert square(box) == []
 
 
 # The import form

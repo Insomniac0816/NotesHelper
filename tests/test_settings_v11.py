@@ -107,7 +107,10 @@ def test_the_list_holds_groups_categories_and_their_sections(app: App) -> None:
     assert reader[-4:] == ["Focus mode", "Outline", "Original PDF", "Study mode"]
     assert nav.lists["appearance"].titles() == ["Theme", "Note text", "Motion"]
     assert "Version history" in nav.lists["storage"].titles()
-    assert nav.lists["about"].titles() == ["Help", "About"]  # What's new is under Version
+    assert nav.lists["about"].titles() == [
+        "Help",
+        "Version and credits",
+    ]  # What's new is under Version
     # The list can never be hidden: there is no button that hides it.
     assert not [b for b in nav.findChildren(QWidget) if b.objectName() == "sidebarToggle"]
 

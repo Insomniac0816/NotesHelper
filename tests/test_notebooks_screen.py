@@ -207,7 +207,7 @@ def test_clicking_a_card_opens_its_notebook(qtbot: QtBot, library: Library) -> N
     page = library.window.reader
     assert page is not None and library.window.current_page() is page
     assert page.title_label.text() == "Computer"
-    assert page.sidebar.title_label.text() == "COMPUTER"
+    assert page.sidebar.title_label.text() == "Notes"
     assert page.sidebar.entry_texts() == ["Lecture 1"]
 
 

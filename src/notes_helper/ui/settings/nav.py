@@ -1,12 +1,13 @@
 """The section list of the Settings screen (task 6.15, ``docs/design/Settings — Grouped
 list and search.svg``): the left pane, styled as the reader's sidebar with the outline.
 
-It keeps the model Settings always had: small group headers (App, Reading, ...), and under
-them the categories with their icons. Each category's sections fold out under it like the
-outline's entries (the same ``OutlineTree``, with its connector lines). Clicking a category
-or a section, or Enter on it, asks the screen to scroll there (``category_chosen``,
-``section_chosen``). The category in view keeps the open-note pill (its button is checked)
-and the section in view is drawn in the accent colour (``set_in_view``).
+It keeps the model Settings always had: the categories with their icons, in groups (App,
+Reading, ...) with a gap between them; the groups' names are not shown (task 9.30). Each
+category's sections fold out under it like the outline's entries (the same ``OutlineTree``,
+with its connector lines). Clicking a category or a section, or Enter on it, asks the screen
+to scroll there (``category_chosen``, ``section_chosen``). The category in view keeps the
+open-note pill (its button is checked) and the section in view is drawn in the accent colour
+(``set_in_view``).
 
 A category folds with its chevron, or Left / Right on its button. Every category is open
 again each time Settings opens (``open_all``): folding is not kept. The list itself can
@@ -183,11 +184,8 @@ class SettingsNav(QFrame):
         column, self._categories[category.key] = self._column, category
         if category.group != self._last_group:
             self._last_group = category.group
-            label = QLabel(category.group.upper())
-            label.setObjectName("navGroupLabel")
             if column.count():
                 column.addSpacing(10)
-            column.addWidget(label)
         entry = CategoryEntry(category)
         entry.button.clicked.connect(lambda _=False, k=category.key: self._chose(k))
         entry.button.installEventFilter(self)  # Left / Right fold it

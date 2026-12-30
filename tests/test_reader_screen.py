@@ -138,7 +138,7 @@ def test_empty_notebook_opens_on_the_drop_zone(setup: Setup) -> None:
     assert reader.drop_zone.isVisible() and reader.empty_new_button.isVisible()
     assert not reader.note_view.isVisible()
     assert reader.sidebar.entry_texts() == []
-    assert reader.sidebar.title_label.text() == "GENERAL NOTES"
+    assert reader.sidebar.title_label.text() == "Notes"
     assert reader.title_label.full_text == "General Notes"
     for widget in (reader.search, reader.reading_pill, reader.edit_button):
         assert not widget.isEnabled()
@@ -210,7 +210,7 @@ def test_sidebar_lists_note_titles_only(qtbot: QtBot, setup: Setup) -> None:
     setup.repo.add_node(second["note"], NodeType.CHAPTER, "Chapter 11 Multicore")
     _open(setup)
     sidebar = setup.reader.sidebar
-    assert sidebar.title_label.text() == "COMPUTER ORGANIZATION"
+    assert sidebar.title_label.text() == "Notes"
     assert sidebar.entry_texts() == ["Chapter 4 Memory", "Chapter 10 Parallelism"]
     assert setup.reader.note_id == first["note"]
     assert sidebar.note_entries()[first["note"]].property("current")
@@ -1103,7 +1103,7 @@ def test_double_click_renames_the_notebook_in_place(qtbot: QtBot, setup: Setup) 
     assert renamed.args == [book.id]
     assert not field.isVisible() and title.isVisible()
     assert title.full_text == "Biology 101"
-    assert reader.sidebar.title_label.text() == "BIOLOGY 101"
+    assert reader.sidebar.title_label.text() == "Notes"
     stored = setup.repo.get_notebook(book.id)
     assert stored is not None and stored.name == "Biology 101"
     assert reader.note_id is not None and not reader.is_editing()  # the note is untouched

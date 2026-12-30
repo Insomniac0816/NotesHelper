@@ -116,6 +116,12 @@ QPushButton {
     border-radius: $corner_medium;
     padding: 6px 14px;
 }
+QPushButton#studyToggle {
+    background-color: transparent;
+}
+QPushButton#studyToggle:hover {
+    background-color: $surface_raised;
+}
 QPushButton#studyToggle:checked {
     background-color: $accent;
     color: $on_accent;
@@ -246,23 +252,25 @@ QLabel[role="screenTitle"] {
     font-size: $size_screen;
     font-weight: 600;
 }
-QLabel[role="pill"] {
-    background-color: $surface_raised;
+QLabel[role="count"] { /* beside a title: plain text, no pill (task 9.30) */
+    background-color: transparent;
     color: $text_muted;
-    border-radius: $round_32;
-    padding: 5px 12px;
+    border: 1px solid transparent;
+    border-radius: $corner_small;
+    padding: 4px 5px;
     font-size: $size_body;
-    font-weight: 500;
+}
+QLabel[role="count"]:focus {
+    border-color: $accent;
 }
 QLabel#noteResultsHeading {
     font-size: $size_heading;
     font-weight: 600;
 }
 QLabel#noteResultsCount {
-    background-color: $surface_raised;
+    background-color: transparent;
     color: $text_muted;
-    border-radius: $corner_medium;
-    padding: 4px 12px;
+    padding: 4px 0;
     font-size: $size_hint;
 }
 QLabel#noteResultsEnd {
@@ -298,12 +306,24 @@ QLineEdit#notebookSearch {
 QLineEdit#notebookSearch:focus {
     border-color: $accent;
 }
+/* Filled only under the mouse or with the keyboard on it, which also gets a ring (task 9.30). */
 QToolButton[role="iconRound"] {
-    background-color: $surface_raised;
-    border: none;
+    background-color: transparent;
+    border: 2px solid transparent;
     border-radius: $round_48;
 }
-QToolButton[role="iconRound"]:hover, QToolButton[role="iconRound"]:focus {
+QToolButton[role="iconRound"]:hover {
+    background-color: $surface_raised;
+}
+QToolButton[role="iconRound"]:focus {
+    background-color: $surface_raised;
+    border-color: $accent;
+}
+QToolButton[role="iconRound"][floating="true"] {
+    background-color: $surface_raised;
+}
+QToolButton[role="iconRound"][floating="true"]:hover,
+QToolButton[role="iconRound"][floating="true"]:focus {
     background-color: $accent_soft;
 }
 QToolButton[role="iconRound"]::menu-indicator {
@@ -859,9 +879,6 @@ QScrollArea#graphLines > QWidget#qt_scrollarea_viewport {
 QToolButton#graphRound {
     border-radius: $round_40;
 }
-QToolButton#graphRound:focus {
-    border: 2px solid $accent;
-}
 QFrame#graphMode {
     background-color: $surface_raised;
     border-radius: $round_40;
@@ -1360,12 +1377,6 @@ QLabel[role="readerTitle"][renamable="true"]:hover,
 QLabel[role="readerTitle"][renamable="true"]:focus {
     border-bottom-color: $accent;
 }
-QLabel[role="pill"]:focus {
-    border: 1px solid $accent;
-}
-QLabel[role="pill"]:disabled {
-    color: $text_muted;
-}
 QLineEdit#readerSearch {
     background-color: $window_bg;
     border: 1px solid $border;
@@ -1385,6 +1396,9 @@ QLabel#matchCount {
     padding: 0 4px;
 }
 QToolButton[role="iconRound"]:disabled {
+    background-color: transparent;
+}
+QToolButton[role="iconRound"][floating="true"]:disabled {
     background-color: $surface;
 }
 QWidget#readerHeader, QWidget#searchTail {
@@ -1395,12 +1409,16 @@ QLabel#searchCount, QLabel#studyCount {
     font-size: $size_body;
 }
 QToolButton[role="searchStep"] {
-    background-color: $surface_raised;
-    border: none;
+    background-color: transparent;
+    border: 2px solid transparent;
     border-radius: $round_26;
 }
-QToolButton[role="searchStep"]:hover, QToolButton[role="searchStep"]:focus {
-    background-color: $accent_soft;
+QToolButton[role="searchStep"]:hover {
+    background-color: $surface_raised;
+}
+QToolButton[role="searchStep"]:focus {
+    background-color: $surface_raised;
+    border-color: $accent;
 }
 QToolButton[role="searchStep"]:disabled {
     background-color: transparent;
@@ -1646,17 +1664,21 @@ QFrame#dropIndicator {
 }
 QLabel[role="sidebarTitle"] {
     color: $text_muted;
-    font-size: $size_hint;
+    font-size: $size_body;
     font-weight: 600;
     padding: 8px 2px 0 2px;
 }
 QToolButton[role="sidebarToggle"] {
-    background-color: $surface_raised;
-    border: none;
+    background-color: transparent;
+    border: 2px solid transparent;
     border-radius: $corner_small;
 }
-QToolButton[role="sidebarToggle"]:hover, QToolButton[role="sidebarToggle"]:focus {
-    background-color: $accent_soft;
+QToolButton[role="sidebarToggle"]:hover {
+    background-color: $surface_raised;
+}
+QToolButton[role="sidebarToggle"]:focus {
+    background-color: $surface_raised;
+    border-color: $accent;
 }
 QFrame[role="sidebarNote"] {
     background-color: transparent;
@@ -1810,18 +1832,10 @@ QLabel#pageTitle {
     font-size: $size_title;
     font-weight: 700;
 }
-QLabel#navGroupLabel, QLabel#pageGroupLabel {
-    color: $text_muted;
-    font-size: $size_hint;
-    font-weight: 600;
-}
-QLabel#navGroupLabel {
-    padding: 6px 10px 4px 10px;
-}
 QLabel#sectionLabel {
     font-size: $size_heading;
     font-weight: 600;
-    padding-left: 16px;
+    padding-left: 14px; /* in line with the names in the rows */
 }
 QFrame#settingsSidebar {
     background-color: $surface;
@@ -1831,7 +1845,7 @@ QFrame#settingsSidebar QScrollBar:vertical {
     background: $surface;
 }
 QFrame#settingsSidebar QScrollArea, QWidget#settingsNavContent,
-QWidget#settingsCategoryEntry, QWidget#settingsSectionHolder, QLabel#navGroupLabel {
+QWidget#settingsCategoryEntry, QWidget#settingsSectionHolder {
     background-color: transparent;
 }
 QTreeWidget#settingsSections {
@@ -1978,12 +1992,12 @@ QLabel#accentName, QLabel#creditText {
     color: $text_muted;
     font-size: $size_hint;
 }
-QFrame#settingRow:disabled QLabel#settingTitle {
-    color: $text_muted;
-}
 QLabel#settingTitle {
     font-size: $size_body;
     font-weight: 600;
+}
+QLabel#settingTitle:disabled { /* not ":disabled" on the row: Qt then greys every name */
+    color: $text_muted;
 }
 QLabel#settingDescription, QLabel#pageIntro, QLabel#sectionNote {
     color: $text_muted;
@@ -2263,7 +2277,7 @@ QLabel#introTitle {
     font-weight: 600;
 }
 QFrame#viewModes {
-    background-color: $surface_raised;
+    background-color: transparent;
     border-radius: $round_48;
 }
 QToolButton[role="viewMode"] {
@@ -2272,7 +2286,7 @@ QToolButton[role="viewMode"] {
     border-radius: $round_40;
 }
 QToolButton[role="viewMode"]:hover {
-    background-color: $accent_soft;
+    background-color: $surface_raised;
 }
 QToolButton[role="viewMode"]:focus {
     border-color: $accent;
@@ -2354,6 +2368,17 @@ QToolTip {
 QMenu, QComboBox QAbstractItemView, QFrame#cardMenuPopup, QFrame#colourMenu,
 QFrame#popover, QFrame#linkPicker, QFrame#dayPicker, QFrame[role="popup"] {
     background-color: $surface;
+}
+QToolButton[role="iconRound"], QFrame#viewModes, QPushButton#studyToggle {
+    background-color: $glass_surface; /* an icon alone is hard to see on a picture */
+}
+QPushButton#studyToggle:checked {
+    background-color: $accent;
+}
+QLabel[role="count"], QLabel#noteResultsCount {
+    background-color: $glass_surface;
+    border-radius: $round_30;
+    padding: 5px 12px;
 }
 QLabel[role="screenTitle"] {
     background-color: $glass_surface;

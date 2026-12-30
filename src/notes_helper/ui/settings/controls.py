@@ -9,9 +9,9 @@ is described in ``screen.py``).
 - ``KeyCaps``: a shortcut's keys as caps, joined by "+" on Windows (not on macOS).
 - ``ShortcutRecorder``: a shortcut's keys, with Change to record new ones and Reset.
 - ``SettingText``: a row's text; a path or word too long for it is shortened in its middle.
-- ``SettingRow``: one setting as a tile: icon, title, muted description, control at right.
+- ``SettingRow``: one setting as a tile: title, muted description if any, control at right.
   Clicking the tile toggles a switch or a two-choice ``SegmentedControl``.
-- ``SettingsSection``: a small accent label over a stack of rows with rounded outer corners.
+- ``SettingsSection``: a small label (or none) over a stack of rows with rounded outer corners.
 - ``CategoryButton``: a category in the left column: icon and name, a pill when chosen.
 """
 
@@ -34,7 +34,6 @@ from PySide6.QtGui import (
     QPainter,
     QPaintEvent,
     QPen,
-    QPixmap,
     QResizeEvent,
     QTextDocumentFragment,
 )
@@ -57,13 +56,11 @@ from PySide6.QtWidgets import (
 
 from notes_helper.core import design_scale
 from notes_helper.ui import motion
-from notes_helper.ui.icons import icon
 from notes_helper.ui.shortcuts import event_keys, is_mac, key_caps
 from notes_helper.ui.theme import current_tokens
 from notes_helper.ui.themed import set_icon, theme_container
 
 SWITCH_SIZE: Final = QSize(52, 30)
-ROW_ICON_SIZE: Final = 22
 CAP_PADDING: Final = QSize(10, 4)  # beside and above a key's name
 CAP_PADDING_SMALL: Final = QSize(7, 2)
 CAP_GAP: Final = 6  # between two keys
@@ -592,25 +589,28 @@ class SettingText(QLabel):
         menu.popup(event.globalPos())
 
 
+# Twice the corner of a group (``$corner_panel``): Qt draws the corners of a lower row square.
+ROW_MIN_HEIGHT = 48
+
+
 class SettingRow(QFrame):
     """One setting as a tile. Clicking the tile (not on the control) gives the control
     the focus, or toggles a ``ToggleSwitch``."""
 
     def __init__(
         self,
-        icon_name: str,
         title: str,
         description: str = "",
         control: QWidget | None = None,
         parent: QWidget | None = None,
+        *,
+        found_by: str = "",
     ) -> None:
+        """``found_by``: what the row is about, not shown, for the search and screen readers."""
         super().__init__(parent)
         self.setObjectName("settingRow")
         self.control = control
-        self.icon_label = QLabel()
-        self.icon_label.setObjectName("settingIcon")
-        self.icon_label.setFixedSize(ROW_ICON_SIZE + 6, ROW_ICON_SIZE + 6)
-        self._icon_name = icon_name
+        self.found_by = found_by
         self.title_label = SettingText(title)
         self.title_label.setObjectName("settingTitle")
         self.title_label.setWordWrap(True)
@@ -627,6 +627,7 @@ class SettingRow(QFrame):
         texts.addWidget(self.title_label)
         texts.addWidget(self.description_label)
         outer = QVBoxLayout(self)  # the row, then a panel that can open below it
+        self.setMinimumHeight(ROW_MIN_HEIGHT)
         outer.setContentsMargins(18, 14, 20, 14)
         outer.setSpacing(12)
         row = QHBoxLayout()
@@ -635,20 +636,17 @@ class SettingRow(QFrame):
         outer.addLayout(row)
         self._outer = outer
         self.details: QWidget | None = None
-        row.addWidget(self.icon_label, 0, Qt.AlignmentFlag.AlignVCenter)
         row.addWidget(text_box, 1, Qt.AlignmentFlag.AlignVCenter)
         if control is not None:
             row.addWidget(control, 0, Qt.AlignmentFlag.AlignVCenter)
             if not control.accessibleName():
                 control.setAccessibleName(title)
-            if description and not control.accessibleDescription():
-                control.setAccessibleDescription(description)
+            if (description or found_by) and not control.accessibleDescription():
+                control.setAccessibleDescription(description or found_by)
         self.setSizePolicy(QSizePolicy.Policy.Preferred, QSizePolicy.Policy.Maximum)
-        self.restyle()
 
     def add_details(self, panel: QWidget) -> None:
         """A panel below the row, under its texts, closed until ``set_details_open``."""
-        panel.setContentsMargins(ROW_ICON_SIZE + 6 + 16, 0, 0, 0)
         self._outer.addWidget(panel)
         panel.hide()
         self.details = panel
@@ -669,11 +667,6 @@ class SettingRow(QFrame):
             return QTextDocumentFragment.fromHtml(label.text()).toPlainText()
         return label.text()
 
-    @Slot()
-    def restyle(self) -> None:
-        pixmap = _icon_pixmap(self._icon_name, current_tokens().text_muted, ROW_ICON_SIZE)
-        self.icon_label.setPixmap(pixmap)
-
     def mouseReleaseEvent(self, event: object) -> None:
         control = self.control
         if isinstance(control, ToggleSwitch) and control.isEnabled():
@@ -688,10 +681,6 @@ class SettingRow(QFrame):
             control.setFocus(Qt.FocusReason.MouseFocusReason)
 
 
-def _icon_pixmap(name: str, colour: str, size: int) -> QPixmap:
-    return icon(name, colour, size).pixmap(size, size)
-
-
 GROUP_WIDGETS: Final = 90  # about 50 ms to style
 TITLE_GAP: Final = 10  # px under a section's title
 ROW_GAP: Final = 3
@@ -702,16 +691,17 @@ class _RowGroup(QWidget):
 
 
 class SettingsSection(QWidget):
-    """A small accent label, then the rows stacked with a small gap. The first row has
+    """A small label (``titled``), then the rows stacked with a small gap. The first row has
     rounded top corners and the last rounded bottom corners, as one stack.
 
     The rows sit in groups of up to ``GROUP_WIDGETS`` widgets, each its own part of a theme
     change (``ui/themed.py``): the Editing shortcuts styled in one go froze the app for a
     third of a second (task 9.17)."""
 
-    def __init__(self, title: str, parent: QWidget | None = None) -> None:
+    def __init__(self, title: str, parent: QWidget | None = None, *, titled: bool = True) -> None:
         super().__init__(parent)
         self.setObjectName("settingsSection")
+        self.setAccessibleName(title)
         self.title_label = QLabel(title)
         self.title_label.setObjectName("sectionLabel")
         theme_container(self)
@@ -721,7 +711,9 @@ class SettingsSection(QWidget):
         self._groups.setSpacing(ROW_GAP)
         self._stack = self._new_group()
         self._stack.addWidget(self.title_label)
-        self._stack.addSpacing(TITLE_GAP - ROW_GAP)
+        self.title_label.setVisible(titled)  # it has a parent: this opens no window
+        if titled:
+            self._stack.addSpacing(TITLE_GAP - ROW_GAP)
         self._in_group = 0  # widgets in the last group
 
     @property

@@ -9,7 +9,9 @@ nodes, editing, undo or export.
   reader's outline. Reset to defaults sits under it. Up and Down move between categories,
   Left and Right fold one; every category is open again each time Settings opens.
 - Right, every category on one scrolling page, like a note: a category's title drawn like a
-  chapter, its sections' titles like headings, the setting rows as cards. Clicking a
+  chapter, its sections' titles like headings (none where it would repeat the first row),
+  the setting rows as cards. A row has a sentence only where its name is not clear by itself
+  (task 9.30); the search still finds it by the sentence it had (``found_by``). Clicking a
   category or a section scrolls there; the one in view is marked in the list.
 - In the header, a search bar like the reader's finds settings by name, description,
   section and category (and shortcuts by their keys). Matching words are highlighted, the
@@ -297,6 +299,49 @@ SHORTCUTS_INTRO: Final = (
     "Click Change, then press the keys you want; Esc cancels. Keys for moving between "
     "rows, searching and typing are fixed."
 )
+# The shortcuts whose name does not say when or where they work (task 9.30).
+SHORTCUTS_EXPLAINED: Final = frozenset(
+    (
+        "full_screen",
+        "scroll_table",
+        "find",
+        "pdf_focus",
+        "pdf_page_previous",
+        "pdf_page_next",
+        "pdf_first_page",
+        "pdf_last_page",
+        "pdf_zoom_in",
+        "pdf_zoom_out",
+        "pdf_fit_width",
+        "pdf_crop",
+        "pdf_link",
+        "hoist",
+        "outline",
+        "subscript",
+        "superscript",
+        "symbol",
+        "link",
+        "follow_link",
+        "paste_rows",
+        "row_menu",
+        "more_tools",
+        "split_row",
+        "line_break",
+        "join_rows",
+        "stop_typing",
+        "equation",
+        "highlight",
+        "flashcard",
+        "review_show",
+        "review_grade",
+        "review_open",
+        "board_new",
+        "board_connect",
+        "board_line",
+        "view_zoom",
+        "view_reset",
+    )
+)
 FIXED_KEYS_TIP: Final = "Fixed: these keys can't be changed"
 
 SEARCH_PLACEHOLDER: Final = "Find a setting (Enter / Shift+Enter to cycle)…"
@@ -388,12 +433,6 @@ NOTEMATE_STATE_TITLES: Final = {
     State.TYPING: "Typing",
     State.HAPPY: "Happy",
     State.SLEEPING: "Sleeping",
-}
-NOTEMATE_STATE_ICONS: Final = {
-    State.IDLE: "image",
-    State.TYPING: "keyboard",
-    State.HAPPY: "smile",
-    State.SLEEPING: "moon",
 }
 NOTEMATE_STATE_TEXTS: Final = {
     State.IDLE: NOTEMATE_PICTURE_TEXT,
@@ -735,24 +774,16 @@ class SettingsScreen(QWidget):
             pass
 
     def _build_category(self, key: str) -> Steps:
-        index = [k for k, *_ in CATEGORIES].index(key)
-        _key, group_name, _icon, name = CATEGORIES[index]
+        name = next(n for k, _g, _i, n in CATEGORIES if k == key)
         block = QWidget()
         block.setObjectName("settingsCategory")
         theme_container(block)
         layout = QVBoxLayout(block)
         layout.setContentsMargins(0, 0, 0, 0)
         layout.setSpacing(24)
-        heading = QVBoxLayout()
-        heading.setSpacing(2)
-        if index == 0 or CATEGORIES[index - 1][1] != group_name:
-            label = QLabel(group_name.upper())
-            label.setObjectName("pageGroupLabel")
-            heading.addWidget(label)
         category_title = QLabel(name)
         category_title.setObjectName("pageTitle")
-        heading.addWidget(category_title)
-        layout.addLayout(heading)
+        layout.addWidget(category_title)
         self._building = key
         self._sections[key] = []
         page = self._page_layout
@@ -917,8 +948,10 @@ class SettingsScreen(QWidget):
 
     # Building
 
-    def _section(self, layout: QVBoxLayout, title: str) -> SettingsSection:
-        section = SettingsSection(title)
+    def _section(self, layout: QVBoxLayout, title: str, *, titled: bool = True) -> SettingsSection:
+        """``titled`` False: the title is only in the section list, as on the page it would
+        say the same as the first row."""
+        section = SettingsSection(title, titled=titled)
         layout.addWidget(section)
         self._sections[self._building].append(section)
         return section
@@ -926,12 +959,15 @@ class SettingsScreen(QWidget):
     def _row(
         self,
         section: SettingsSection,
-        icon_name: str,
         title: str,
         description: str = "",
         control: QWidget | None = None,
+        *,
+        found_by: str = "",
     ) -> SettingRow:
-        row = SettingRow(icon_name, title, description, control)
+        """``found_by``: a sentence the row does not show, as its name is clear; the search
+        and a screen reader still have it."""
+        row = SettingRow(title, description, control, found_by=found_by)
         self._rows.append(row)
         self._place[row] = (self._building, self._sections[self._building].index(section))
         self._other_words[row] = OTHER_WORDS.get((self._building, title), "")
@@ -1008,13 +1044,11 @@ class SettingsScreen(QWidget):
         return combo
 
     def _build_appearance(self, layout: QVBoxLayout) -> Steps:
-        theme = self._section(layout, "Theme")
+        theme = self._section(layout, "Theme", titled=False)
         self._row(
             theme,
-            "palette",
             "Theme",
-            "Light or dark version of the style. System follows your computer's day and night.",
-            self._segmented(
+            control=self._segmented(
                 store.THEME,
                 [
                     (store.Theme.LIGHT, "Light"),
@@ -1023,6 +1057,9 @@ class SettingsScreen(QWidget):
                 ],
                 "Theme",
             ),
+            found_by=(
+                "Light or dark version of the style. System follows your computer's day and night."
+            ),
         )
         yield
         yield from self._build_styles(theme)
@@ -1030,31 +1067,27 @@ class SettingsScreen(QWidget):
         note_text = self._section(layout, "Note text")
         self._row(
             note_text,
-            "text_size",
             "Text size",
-            "Adjust note text without changing the rest of the app.",
-            self._combo(store.TEXT_SIZE, [(s, f"{s} px") for s in TEXT_SIZES], "Text size"),
+            control=self._combo(store.TEXT_SIZE, [(s, f"{s} px") for s in TEXT_SIZES], "Text size"),
+            found_by="Adjust note text without changing the rest of the app.",
         )
         self._row(
             note_text,
-            "edit",
             "Note font",
-            "From the fonts on this computer. Headings keep their size and weight.",
-            self._font_control(),
+            control=self._font_control(),
+            found_by="From the fonts on this computer. Headings keep their size and weight.",
         )
         self._build_language_fonts(note_text)
         yield
         motion = self._section(layout, "Motion")
         self._row(
             motion,
-            "sparkle",
             "Play animated pictures",
-            "Animated covers and wallpapers play. Off shows their first frame.",
-            self._toggle(store.ANIMATIONS, "Play animated pictures"),
+            control=self._toggle(store.ANIMATIONS, "Play animated pictures"),
+            found_by="Animated covers and wallpapers play. Off shows their first frame.",
         )
         self._row(  # task 7.8
             motion,
-            "monitor",
             "Interface motion",
             MOTION_TEXT,
             self._combo(
@@ -1083,7 +1116,7 @@ class SettingsScreen(QWidget):
         self.style_picker.export_requested.connect(self.export_style)
         self.style_picker.rename_requested.connect(self.rename_style)
         self.style_picker.remove_requested.connect(self.remove_style)
-        self.style_row = self._row(theme, "palette", "Style", STYLE_TEXT)
+        self.style_row = self._row(theme, "Style", found_by=STYLE_TEXT)
         self.style_row.add_details(self.style_picker)
         self.style_row.set_details_open(True)
         self._style_search()
@@ -1095,7 +1128,7 @@ class SettingsScreen(QWidget):
         self.customise_button.setAutoDefault(False)
         self.customise_button.clicked.connect(self.open_customise)
         self.customise_row = self._row(
-            theme, "brush", "Customise", "Your own colours.", self.customise_button
+            theme, "Customise", "Your own colours.", self.customise_button
         )
         self._extra_search[self.customise_row] = (
             "colour panel side rail sidebar page pdf pane home background toolbar text opacity"
@@ -1107,7 +1140,9 @@ class SettingsScreen(QWidget):
                 self.accent_picker.swatches[AccentName(value)], store.ACCENT, AccentName(value)
             )
         )
-        self.accent_row = self._row(theme, "sparkle", "Accent", ACCENT_TEXT, self.accent_picker)
+        self.accent_row = self._row(
+            theme, "Accent", control=self.accent_picker, found_by=ACCENT_TEXT
+        )
         # Both know the page's width by the style cards: they need about the same room.
         self.style_picker.columns_changed.connect(
             lambda columns: self.accent_picker.set_wrapped(columns == 1)
@@ -1118,7 +1153,6 @@ class SettingsScreen(QWidget):
         self.controls[store.ACCENT.key] = self.accent_picker
         self.true_black_row = self._row(
             theme,
-            "monitor",
             "True black",
             TRUE_BLACK_TEXT,
             self._toggle(store.TRUE_BLACK, "True black"),
@@ -1339,7 +1373,7 @@ class SettingsScreen(QWidget):
         """Task 9.7: a font for each language the student adds, listed under the row."""
         fonts = LanguageFontList(self._prefs)
         self.language_fonts = fonts
-        row = self._row(section, "globe", LANGUAGE_FONTS_TITLE, LANGUAGE_FONTS_TEXT, fonts.add)
+        row = self._row(section, LANGUAGE_FONTS_TITLE, LANGUAGE_FONTS_TEXT, fonts.add)
         row.add_details(fonts)
         self._extra_search[row] = " ".join(about.label for about in ABOUT.values())
 
@@ -1381,20 +1415,18 @@ class SettingsScreen(QWidget):
             row.addWidget(choose, 0, Qt.AlignmentFlag.AlignVCenter)
             self.previews[place] = preview
             self.choose_buttons[place] = choose
-            self._row(section, "image", "Picture", descriptions[place], holder)
+            self._row(section, "Picture", descriptions[place], holder)
             if place is Place.HOME:
                 self._build_rotation(section)
             keys = store.WALLPAPER[place]
             self._row(
                 section,
-                "droplet",
                 "Opacity",
-                "How much of the picture shows. Lower fades it into the background.",
-                self._slider(place, "opacity", keys.opacity, 100),
+                control=self._slider(place, "opacity", keys.opacity, 100),
+                found_by="How much of the picture shows. Lower fades it into the background.",
             )
             self._row(
                 section,
-                "monitor",
                 "Dimness",
                 "Darkens the picture, in Light and Dark.",
                 self._slider(place, "dim", keys.dim, store.MAX_DIM),
@@ -1407,7 +1439,6 @@ class SettingsScreen(QWidget):
         count."""
         self._row(
             section,
-            "history",
             "Rotation",
             ROTATION_TEXT,
             self._segmented(
@@ -1425,17 +1456,16 @@ class SettingsScreen(QWidget):
         button.setAccessibleName("Choose the pictures to rotate")
         button.clicked.connect(self.choose_home_set)
         self.home_set_button = button
-        self.home_set_row = self._row(section, "image", "Pictures", "", button)
+        self.home_set_row = self._row(section, "Pictures", "", button)
         self.home_speed_row = self._row(
             section,
-            "clock",
             "Speed",
-            SPEED_TEXT,
-            self._combo(
+            control=self._combo(
                 store.HOME_SPEED,
                 [(seconds, SPEED_LABELS[seconds]) for seconds in store.SLIDESHOW_SPEEDS],
                 "Slideshow speed",
             ),
+            found_by=SPEED_TEXT,
         )
         self._refreshers.append(self._show_rotation)
 
@@ -1518,7 +1548,6 @@ class SettingsScreen(QWidget):
         self._extra_search[idle.row] = "gif webp animated mascot companion zip pack"
         self.notemate_liveliness_row = self._row(
             picture,
-            "clock",
             NOTEMATE_LIVELINESS_TITLE,
             NOTEMATE_LIVELINESS_TEXT,
             self._segmented(
@@ -1534,7 +1563,6 @@ class SettingsScreen(QWidget):
         self._extra_search[self.notemate_liveliness_row] = "variants often calm lively timing"
         self.notemate_show_row = self._row(
             picture,
-            "eye",
             "Show the notemate",
             NOTEMATE_SHOW_TEXT.format(keys=shortcuts.tip_keys("notemate")),
             self._toggle(store.NOTEMATE_SHOWN, "Show the notemate"),
@@ -1544,7 +1572,6 @@ class SettingsScreen(QWidget):
         reactions = self._section(layout, "Reactions")
         self.notemate_reactions_row = self._row(
             reactions,
-            "bolt",
             "React to what you do",
             NOTEMATE_REACTIONS_TEXT,
             self._toggle(store.NOTEMATE_REACTIONS, "React to what you do"),
@@ -1568,11 +1595,10 @@ class SettingsScreen(QWidget):
             self.notemate_liveliness_row,
             self.notemate_show_row,
             self.notemate_reactions_row,
-            self._row(look, "resize", "Size", NOTEMATE_SIZE_TEXT, size),
-            self._row(look, "droplet", "Opacity", NOTEMATE_OPACITY_TEXT, opacity),
+            self._row(look, "Size", control=size, found_by=NOTEMATE_SIZE_TEXT),
+            self._row(look, "Opacity", control=opacity, found_by=NOTEMATE_OPACITY_TEXT),
             self._row(
                 look,
-                "pointer",
                 "Click-through",
                 NOTEMATE_CLICK_TEXT,
                 self._toggle(store.NOTEMATE_CLICK_THROUGH, "Click-through"),
@@ -1589,9 +1615,14 @@ class SettingsScreen(QWidget):
         self.notemate_reset.setAccessibleName("Reset the notemate's position")
         self.notemate_reset.clicked.connect(self.reset_notemate_place)
         self._notemate_rows += [
-            self._row(position, "corner", "Placement", NOTEMATE_PLACEMENT_TEXT, self.corner_picker),
             self._row(
-                position, "reset", "Reset position", NOTEMATE_RESET_TEXT, self.notemate_reset
+                position, "Placement", control=self.corner_picker, found_by=NOTEMATE_PLACEMENT_TEXT
+            ),
+            self._row(
+                position,
+                "Reset position",
+                control=self.notemate_reset,
+                found_by=NOTEMATE_RESET_TEXT,
             ),
         ]
         self._refreshers.append(self._show_notemate)
@@ -1619,9 +1650,7 @@ class SettingsScreen(QWidget):
         remove.clicked.connect(lambda: self.remove_notemate_picture(state))
         hint = NOTEMATE_HINT_TEXT if idle else NOTEMATE_REACTION_HINT_TEXT
         holder = NotemateSet(strip, hint, (use_main, remove))
-        row = self._row(
-            section, NOTEMATE_STATE_ICONS[state], label, NOTEMATE_STATE_TEXTS[state], add
-        )
+        row = self._row(section, label, NOTEMATE_STATE_TEXTS[state], add)
         row.add_details(holder)
         built = NotemateSetRow(state, row, add, strip, holder, use_main, remove)
         self.notemate_sets[state] = built
@@ -1863,10 +1892,8 @@ class SettingsScreen(QWidget):
         text = self._section(layout, "Text")
         self._row(
             text,
-            "spacing",
             "Line spacing",
-            "Room between the lines of a note.",
-            self._segmented(
+            control=self._segmented(
                 store.LINE_SPACING,
                 [
                     (store.LineSpacing.COMPACT, "Compact"),
@@ -1874,23 +1901,22 @@ class SettingsScreen(QWidget):
                 ],
                 "Line spacing",
             ),
+            found_by="Room between the lines of a note.",
         )
         self._row(
             text,
-            "width",
             "Reader width",
-            "Narrow keeps lines short and easy to read on a wide window.",
-            self._segmented(
+            control=self._segmented(
                 store.READER_WIDTH,
                 [(store.ReaderWidth.NARROW, "Narrow"), (store.ReaderWidth.WIDE, "Wide")],
                 "Reader width",
             ),
+            found_by="Narrow keeps lines short and easy to read on a wide window.",
         )
         yield
         page = self._section(layout, "Layout")
         self._row(
             page,
-            "sidebar_open",
             "Chapter sidebar",
             "Choose its starting state when you open a notebook.",
             self._combo(
@@ -1905,7 +1931,6 @@ class SettingsScreen(QWidget):
         )
         self._row(
             page,
-            "tag",
             "Page tags",
             "The page or slide number beside each line.",
             self._segmented(
@@ -1922,10 +1947,8 @@ class SettingsScreen(QWidget):
         opening = self._section(layout, "Opening notes")
         self._row(
             opening,
-            "bookmark",
             "Open notes at",
-            "Start at the first chapter, or where you stopped reading.",
-            self._combo(
+            control=self._combo(
                 store.OPEN_AT,
                 [
                     (store.OpenAt.FIRST_CHAPTER, "The first chapter"),
@@ -1933,13 +1956,13 @@ class SettingsScreen(QWidget):
                 ],
                 "Open notes at",
             ),
+            found_by="Start at the first chapter, or where you stopped reading.",
         )
         self._row(
             opening,
-            "collapse_all",
             "Remember collapsed sections",
-            "Off opens every note fully expanded.",
-            self._toggle(store.REMEMBER_COLLAPSED, "Remember collapsed sections"),
+            control=self._toggle(store.REMEMBER_COLLAPSED, "Remember collapsed sections"),
+            found_by="Off opens every note fully expanded.",
         )
         yield
         yield from self._build_reader_v11(layout)
@@ -1949,7 +1972,6 @@ class SettingsScreen(QWidget):
         focus = self._section(layout, "Focus mode")
         self._row(
             focus,
-            "hoist",
             "Show the path bar",
             "The bar above a focused part of a note, with the way back out. "
             "Step out still works without it.",
@@ -1957,7 +1979,6 @@ class SettingsScreen(QWidget):
         )
         self._row(
             focus,
-            "search",
             "Search in focus mode",
             "Find only in the focused part, or in the whole note (leaves focus mode).",
             self._segmented(
@@ -1970,13 +1991,11 @@ class SettingsScreen(QWidget):
             ),
         )
         yield
-        outline = self._section(layout, "Outline")
+        outline = self._section(layout, "Outline", titled=False)
         self._row(
             outline,
-            "outline",
             "Outline depth",
-            "How deep the sidebar outline goes. Deeper headings stay in the note.",
-            self._combo(
+            control=self._combo(
                 store.OUTLINE_DEPTH,
                 [
                     (store.OutlineDepth.CHAPTERS, "Chapters only"),
@@ -1987,19 +2006,18 @@ class SettingsScreen(QWidget):
                 ],
                 "Outline depth",
             ),
+            found_by="How deep the sidebar outline goes. Deeper headings stay in the note.",
         )
         yield
         pdf = self._section(layout, "Original PDF")
         self._row(
             pdf,
-            "view_split",
             "Same page when switching views",
             "The note and the PDF open where the other side was. Off: each keeps its place.",
             self._toggle(store.SYNC_VIEWS, "Same page when switching views"),
         )
         self._row(
             pdf,
-            "link",
             "Linked scrolling in Split",
             "Scroll the note or the PDF and the other follows. The Link button in Split "
             "turns it on and off too.",
@@ -2007,7 +2025,6 @@ class SettingsScreen(QWidget):
         )
         self._row(
             pdf,
-            "autoscroll",
             "Middle-drag moves the page",
             "Hold the middle button and drag to move a zoomed page. A click still "
             "starts autoscroll.",
@@ -2017,7 +2034,6 @@ class SettingsScreen(QWidget):
         study = self._section(layout, "Study mode")
         self._row(
             study,
-            "eye_off",
             "Blank length",
             "The same width for every blank, so it gives nothing away, or as long as the answer.",
             self._segmented(
@@ -2031,7 +2047,6 @@ class SettingsScreen(QWidget):
         )
         self._row(
             study,
-            "check",
             "Accept one typo",
             "On answers of 6 letters or more, one wrong, missing or extra letter still "
             "counts as right.",
@@ -2042,7 +2057,6 @@ class SettingsScreen(QWidget):
         amount = self._section(layout, "Each day")
         self._row(
             amount,
-            "plus",
             NEW_CARDS_TITLE,
             NEW_CARDS_TEXT,
             self._combo(
@@ -2053,7 +2067,6 @@ class SettingsScreen(QWidget):
         )
         self._row(
             amount,
-            "hash",
             REVIEWS_TITLE,
             REVIEWS_TEXT,
             self._combo(
@@ -2069,23 +2082,21 @@ class SettingsScreen(QWidget):
         share.changed.connect(lambda number: self._prefs.set(store.CARD_RETENTION, number))
         self._refreshers.append(lambda: share.set_value(self._prefs.get(store.CARD_RETENTION)))
         self.controls[store.CARD_RETENTION.key] = share
-        self._row(schedule, "check", RETENTION_TITLE, RETENTION_TEXT, share)
+        self._row(schedule, RETENTION_TITLE, RETENTION_TEXT, share)
         self._row(
             schedule,
-            "clock",
             LONGEST_WAIT_TITLE,
-            LONGEST_WAIT_TEXT,
-            self._combo(
+            control=self._combo(
                 store.LONGEST_WAIT,
                 [(days, WAIT_NAMES[days]) for days in store.WAIT_CHOICES],
                 LONGEST_WAIT_TITLE,
             ),
+            found_by=LONGEST_WAIT_TEXT,
         )
         yield
         session = self._section(layout, "Reviews and drills")
         self._row(
             session,
-            "list",
             CARD_ORDER_TITLE,
             CARD_ORDER_TEXT,
             self._segmented(
@@ -2099,26 +2110,23 @@ class SettingsScreen(QWidget):
         )
         self._row(
             session,
-            "eye",
             GRADE_DATES_TITLE,
-            GRADE_DATES_TEXT,
-            self._toggle(store.GRADE_DATES, GRADE_DATES_TITLE),
+            control=self._toggle(store.GRADE_DATES, GRADE_DATES_TITLE),
+            found_by=GRADE_DATES_TEXT,
         )
         toggle = self._toggle(store.DRILLS_COUNT, DRILLS_TITLE)
-        self._row(session, "cards", DRILLS_TITLE, DRILLS_TEXT, toggle)
+        self._row(session, DRILLS_TITLE, DRILLS_TEXT, toggle)
 
     def _build_editor(self, layout: QVBoxLayout) -> Steps:
         blocks = self._section(layout, "Blocks")
         self._row(
             blocks,
-            "grip",
             "Show block handles",
-            "Show drag handles beside editable blocks.",
-            self._toggle(store.DRAG_HANDLES, "Show block handles"),
+            control=self._toggle(store.DRAG_HANDLES, "Show block handles"),
+            found_by="Show drag handles beside editable blocks.",
         )
         self._row(
             blocks,
-            "select",
             "Select whole blocks",
             "Selecting a heading highlights its subtopics too, so you see what a move "
             "carries. Text edits still change only the rows you select.",
@@ -2126,17 +2134,17 @@ class SettingsScreen(QWidget):
         )
         self._row(
             blocks,
-            "delete",
             "Confirm before deleting blocks",
-            "Ask before Remove line and Drop block. Deleting a note or notebook can't be "
-            "undone, so it always asks.",
-            self._toggle(store.CONFIRM_DELETE, "Confirm before deleting blocks"),
+            control=self._toggle(store.CONFIRM_DELETE, "Confirm before deleting blocks"),
+            found_by=(
+                "Ask before Remove line and Drop block. Deleting a note or notebook can't be "
+                "undone, so it always asks."
+            ),
         )
         yield
         keyboard = self._section(layout, "Keyboard")
         self._row(
             keyboard,
-            "escape",
             "Escape leaves the rows",
             "Off: Escape stops typing, then clears the selection. On: a third Escape also "
             "takes the focus off the rows.",
@@ -2144,7 +2152,6 @@ class SettingsScreen(QWidget):
         )
         self._row(
             keyboard,
-            "formula",
             "Type maths as in LaTeX",
             "Typing \\sigma, \\int or \\to then a space makes σ, ∫ or →, and $x+1$ "  # noqa: RUF001
             "makes a formula. Turn it off if you write backslashes or dollar signs in "
@@ -2175,7 +2182,14 @@ class SettingsScreen(QWidget):
                 else:
                     control = self._fixed_caps.setdefault(item.name, KeyCaps(shown_forms(item)))
                     control.setToolTip(FIXED_KEYS_TIP)
-                row = self._row(section, "keyboard", item.label, item.description, control)
+                clear = item.name not in SHORTCUTS_EXPLAINED
+                row = self._row(
+                    section,
+                    item.label,
+                    "" if clear else item.description,
+                    control,
+                    found_by=item.description if clear else "",
+                )
                 self._shortcut_rows[item.name] = row
                 # Found by its keys too: "ctrl+shift+o", "alt+right".
                 self._extra_search[row] = " ".join(shortcuts.keys(item.name))
@@ -2215,12 +2229,8 @@ class SettingsScreen(QWidget):
         self._prefs.set_custom_shortcut(name, None)
 
     def _show_description(self, name: str, problem: str = "") -> None:
-        row = self._shortcut_rows[name]
-        label = row.description_label
-        label.setText(problem or shortcuts.shortcut(name).description)
-        label.setProperty("warning", bool(problem))
-        label.style().unpolish(label)
-        label.style().polish(label)
+        text = shortcuts.shortcut(name).description if name in SHORTCUTS_EXPLAINED else ""
+        self._set_description(self._shortcut_rows[name], problem or text, warning=bool(problem))
 
     def _show_shortcuts(self) -> None:
         shortcuts.set_custom(self._prefs.custom_shortcuts())  # before the keys are shown
@@ -2230,22 +2240,22 @@ class SettingsScreen(QWidget):
 
     def _build_import(self, layout: QVBoxLayout) -> Steps:
         cleanup = self._section(layout, "Cleanup")
-        for setting, icon_name, title, description in (
-            (store.REMOVE_WATERMARKS, "droplet", "Remove watermarks", WATERMARK_TEXT),
-            (store.REMOVE_HEADERS, "header", "Remove headers and footers", HEADERS_TEXT),
-            (store.REMOVE_PAGE_NUMBERS, "hash", "Remove page numbers", PAGE_NUMBERS_TEXT),
-            (store.REMOVE_CONTENTS, "list", "Remove the table of contents", CONTENTS_TEXT),
-            (store.REMOVE_SPEAKER_NOTES, "edit", "Remove speaker notes", SPEAKER_NOTES_TEXT),
+        for setting, title, description, found_by in (
+            (store.REMOVE_WATERMARKS, "Remove watermarks", WATERMARK_TEXT, ""),
+            (store.REMOVE_HEADERS, "Remove headers and footers", "", HEADERS_TEXT),
+            (store.REMOVE_PAGE_NUMBERS, "Remove page numbers", "", PAGE_NUMBERS_TEXT),
+            (store.REMOVE_CONTENTS, "Remove the table of contents", "", CONTENTS_TEXT),
+            (store.REMOVE_SPEAKER_NOTES, "Remove speaker notes", "", SPEAKER_NOTES_TEXT),
         ):
-            self._row(cleanup, icon_name, title, description, self._toggle(setting, title))
+            self._row(cleanup, title, description, self._toggle(setting, title), found_by=found_by)
         note = QLabel(CLEANUP_NOTE)
         note.setObjectName("sectionNote")
         note.setWordWrap(True)
         layout.addWidget(note)
         yield
-        review = self._section(layout, "Review")
+        review = self._section(layout, "Review", titled=False)
         title = "Review before saving"
-        self._row(review, "eye", title, REVIEW_TEXT, self._toggle(store.REVIEW_IMPORTS, title))
+        self._row(review, title, REVIEW_TEXT, self._toggle(store.REVIEW_IMPORTS, title))
 
     def _build_storage(self, layout: QVBoxLayout) -> Steps:
         data = self._section(layout, "Data folder")
@@ -2254,7 +2264,7 @@ class SettingsScreen(QWidget):
         set_icon(self.open_folder_button, "open_external", "text", 18)
         self.open_folder_button.clicked.connect(self.open_data_folder)
         self.data_folder_row = self._row(
-            data, "folder", str(self._library_dir), DATA_FOLDER_TEXT, self.open_folder_button
+            data, str(self._library_dir), DATA_FOLDER_TEXT, self.open_folder_button
         )
         self._other_words[self.data_folder_row] = DATA_FOLDER_WORDS
         self.data_folder_row.title_label.setTextInteractionFlags(
@@ -2265,7 +2275,6 @@ class SettingsScreen(QWidget):
         day_names = {1: "1 day", 7: "7 days", 30: "30 days"}
         self._row(
             history,
-            "clock",
             "Keep every version for",
             "Then one a day for a month, then one a week. Named versions are always kept.",
             self._combo(
@@ -2276,7 +2285,6 @@ class SettingsScreen(QWidget):
         )
         self._row(
             history,
-            "list",
             "Most versions per note",
             "Past this, a note's oldest versions go first. Named versions don't count.",
             self._combo(
@@ -2285,16 +2293,14 @@ class SettingsScreen(QWidget):
                 "Most versions per note",
             ),
         )
-        self.history_row = self._row(history, "history", "Space used", HISTORY_KEPT_TEXT)
+        self.history_row = self._row(history, "Space used", HISTORY_KEPT_TEXT)
         self._refreshers.append(self._show_history_size)
         yield
-        export = self._section(layout, "Export")
+        export = self._section(layout, "Export", titled=False)
         self._row(
             export,
-            "export",
             "Export folder",
-            "Where Markdown exports are saved first.",
-            self._combo(
+            control=self._combo(
                 store.EXPORT_FOLDER,
                 [
                     (store.ExportFolder.LAST, "The last folder used"),
@@ -2303,12 +2309,13 @@ class SettingsScreen(QWidget):
                 "Export folder",
                 self._pick_export_mode,
             ),
+            found_by="Where Markdown exports are saved first.",
         )
         self.export_choose_button = QPushButton("Choose…")
         self.export_choose_button.setAccessibleName(CHOOSE_EXPORT_TITLE)
         self.export_choose_button.clicked.connect(self.choose_export_folder)
         self.export_folder_row = self._row(
-            export, "folder", "Folder", NO_FOLDER_TEXT, self.export_choose_button
+            export, "Folder", NO_FOLDER_TEXT, self.export_choose_button
         )
         self._refreshers.append(self._show_export_folder)
         yield
@@ -2383,18 +2390,18 @@ class SettingsScreen(QWidget):
     # Backups (task 5.4)
 
     def _build_backup(self, layout: QVBoxLayout) -> Steps:
-        backup = self._section(layout, "Backup")
+        backup = self._section(layout, "Backup", titled=False)
         self.backup_now_button = QPushButton("Back up…")
         self.backup_now_button.setObjectName("backupNow")
         self.backup_now_button.clicked.connect(self.back_up_now)
         self.backup_now_row = self._row(
-            backup, "archive", "Back up now", BACKUP_NOW_TEXT, self.backup_now_button
+            backup, "Back up now", BACKUP_NOW_TEXT, self.backup_now_button
         )
         self.restore_button = QPushButton("Restore…")
         self.restore_button.setObjectName("restoreBackup")
         self.restore_button.clicked.connect(self.choose_restore)
         self.restore_row = self._row(
-            backup, "restore", "Restore from a backup", RESTORE_TEXT, self.restore_button
+            backup, "Restore from a backup", RESTORE_TEXT, self.restore_button
         )
         yield
         automatic = self._section(layout, "Automatic backups")
@@ -2403,16 +2410,15 @@ class SettingsScreen(QWidget):
         )
         self.schedule_control.changed.connect(self._pick_schedule)
         self.controls[store.BACKUP_SCHEDULE.key] = self.schedule_control
-        self._row(automatic, "clock", "Back up", SCHEDULE_TEXT, self.schedule_control)
+        self._row(automatic, "Back up", control=self.schedule_control, found_by=SCHEDULE_TEXT)
         self.backup_choose_button = QPushButton("Choose…")
         self.backup_choose_button.setAccessibleName(CHOOSE_BACKUP_FOLDER_TITLE)
         self.backup_choose_button.clicked.connect(self.choose_backup_folder)
         self.backup_folder_row = self._row(
-            automatic, "folder", "Folder", NO_FOLDER_TEXT, self.backup_choose_button
+            automatic, "Folder", NO_FOLDER_TEXT, self.backup_choose_button
         )
         self.keep_row = self._row(
             automatic,
-            "list",
             "Keep",
             KEEP_TEXT,
             self._combo(
@@ -2421,7 +2427,7 @@ class SettingsScreen(QWidget):
                 "Backups to keep",
             ),
         )
-        self.last_backup_row = self._row(automatic, "check", "Last backup", NEVER_TEXT)
+        self.last_backup_row = self._row(automatic, "Last backup", NEVER_TEXT)
         self._refreshers.append(self._show_backups)
         if self._backups is not None:
             self._backups.started.connect(self._on_backup_started)
@@ -2430,6 +2436,7 @@ class SettingsScreen(QWidget):
     def _set_description(self, row: SettingRow, text: str, *, warning: bool = False) -> None:
         label = row.description_label
         label.setText(text)
+        label.setVisible(bool(text))  # a row whose name is clear has one only for a problem
         label.setProperty("warning", warning)
         label.style().unpolish(label)
         label.style().polish(label)
@@ -2570,29 +2577,27 @@ class SettingsScreen(QWidget):
         QDesktopServices.openUrl(QUrl.fromLocalFile(str(self._library_dir)))
 
     def _build_about(self, layout: QVBoxLayout) -> Steps:
-        help_section = self._section(layout, "Help")
+        help_section = self._section(layout, "Help", titled=False)
         self.show_tips_button = QPushButton(SHOW_TIPS_TEXT)
         self.show_tips_button.setObjectName("showTips")
         self.show_tips_button.clicked.connect(self.show_tips_again)
-        self.tips_row = self._row(
-            help_section, "help", "Tips", TIPS_ROW_TEXT, self.show_tips_button
-        )
+        self.tips_row = self._row(help_section, "Tips", TIPS_ROW_TEXT, self.show_tips_button)
         self._refreshers.append(self._show_tips_state)
         # A tip seen while Settings is open (or built) re-enables the button at once.
         self._prefs.changed.connect(self._on_tip_changed)
         yield
-        about = self._section(layout, "About")
-        for icon_name, title, description, value in (
-            ("notebook", "Application", "", APP_NAME),
-            ("info", "Version", "Works offline: no accounts, no tracking.", app_version()),
-            ("monitor", "Platform", "", platform_name()),
+        about = self._section(layout, "Version and credits")
+        for title, description, value in (
+            ("Application", "", APP_NAME),
+            ("Version", "Works offline: no accounts, no tracking.", app_version()),
+            ("Platform", "", platform_name()),
         ):
             label = QLabel(value)
             label.setObjectName("settingValue")
             control: QWidget = label
             if title == "Version":
                 control = self._version_control(label)
-            row = self._row(about, icon_name, title, description, control)
+            row = self._row(about, title, description, control)
             if title == "Version":
                 self.version_row = row
                 row.add_details(self._changelog_panel())
@@ -2601,14 +2606,10 @@ class SettingsScreen(QWidget):
         self._build_credits(about)
         thanks = QLabel("WordVault and FSRS")
         thanks.setObjectName("settingValue")
-        self.flashcard_credits_row = self._row(
-            about, "cards", "Flashcards", FLASHCARD_CREDITS_TEXT, thanks
-        )
+        self.flashcard_credits_row = self._row(about, "Flashcards", FLASHCARD_CREDITS_TEXT, thanks)
         reader = QLabel("PP-OCRv6 and ONNX Runtime")  # task 8.18, for 8.4
         reader.setObjectName("settingValue")
-        self.ocr_credits_row = self._row(
-            about, "view_pdf", "Scanned pages", OCR_CREDITS_TEXT, reader
-        )
+        self.ocr_credits_row = self._row(about, "Scanned pages", OCR_CREDITS_TEXT, reader)
         self._build_report(about)
 
     def _build_report(self, about: SettingsSection) -> None:
@@ -2621,7 +2622,6 @@ class SettingsScreen(QWidget):
         self.report_button.clicked.connect(lambda: self._open_issues(self.report_button))
         self.report_row = self._row(
             about,
-            "info",
             "Problems and ideas",
             f"{REPORT_HINT}\n{ERROR_LOG_HINT.format(path=self._library_dir / ERROR_LOG_NAME)}",
             self.report_button,
@@ -2640,9 +2640,7 @@ class SettingsScreen(QWidget):
         self.credits_button.setLayoutDirection(Qt.LayoutDirection.RightToLeft)
         self.credits_button.setToolTip("The colour schemes behind the styles")
         set_icon(self.credits_button, "chevron_right", "text_muted", 14)
-        self.credits_row = self._row(
-            about, "palette", "Colour schemes", CREDITS_TEXT, self.credits_button
-        )
+        self.credits_row = self._row(about, "Colour schemes", CREDITS_TEXT, self.credits_button)
         panel = QWidget()
         panel.setObjectName("creditsPanel")
         column = QVBoxLayout(panel)
@@ -2732,9 +2730,14 @@ class SettingsScreen(QWidget):
         return " ".join(self.search.text().split())
 
     def search_text(self, row: SettingRow) -> str:
-        """What ``row`` is found by anywhere in it: its title, its description and a
-        shortcut's keys."""
-        words = (row.title, row.description_label.text(), self._extra_search.get(row, ""))
+        """What ``row`` is found by anywhere in it: its title, its description (shown or
+        not) and a shortcut's keys."""
+        words = (
+            row.title,
+            row.description_label.text(),
+            row.found_by,
+            self._extra_search.get(row, ""),
+        )
         return " ".join(_plain(w) for w in words)
 
     def heading_text(self, row: SettingRow) -> str:
@@ -2889,8 +2892,6 @@ class SettingsScreen(QWidget):
 
     @Slot()
     def _restyle(self) -> None:
-        for row in self._rows:
-            row.restyle()
         if hasattr(self, "style_picker"):  # System may have switched day and night
             self._show_style()
         if self.matches:  # the highlight colours are the theme's

@@ -7,7 +7,7 @@ from collections.abc import Callable
 from pathlib import Path
 
 import pytest
-from PySide6.QtCore import QPoint, QSettings, Qt
+from PySide6.QtCore import QPoint, QRect, QSettings, Qt
 from PySide6.QtGui import QColor
 from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QApplication, QWidget
@@ -96,8 +96,8 @@ def test_the_brush_sits_between_sort_and_new(window: MainWindow) -> None:
 def test_the_brush_is_drawn_in_the_style_colours(
     qtbot: QtBot, tmp_path: Path, qapp: QApplication, style: StyleName, light: bool
 ) -> None:
-    """In every style, Light and Dark: the round button in the icon-button colour and the
-    brush in the text colour, readable on it and on the focus colour."""
+    """In every style, Light and Dark: the round button has no fill of its own (task 9.30)
+    and the brush is in the text colour, readable on the window, under the mouse and in focus."""
     tokens = resolve(style, AccentName.OWN, light=light)
     apply_theme(qapp, tokens)
     repo = Repository(connect(tmp_path / "library.db"))
@@ -108,14 +108,18 @@ def test_the_brush_is_drawn_in_the_style_colours(
     home.show()
     qtbot.waitExposed(home)
     home.search.setFocus()  # not on the brush: no focus colour
-    image = home.appearance_button.grab().toImage()
-    ratio = image.devicePixelRatio()
+    QApplication.processEvents()
+    page = home.grab().toImage()
+    ratio = page.devicePixelRatio()
+    at = home.appearance_button.mapTo(home, QPoint(0, 0)) * ratio
+    size = home.appearance_button.size() * ratio
+    image = page.copy(QRect(at, size))
 
     def pixel(x: float, y: float) -> QColor:
         return image.pixelColor(int(x * ratio), int(y * ratio))
 
     background = pixel(24, 4)  # inside the circle, above the brush
-    assert background.name() == QColor(tokens.surface_raised).name()
+    assert background.name() == QColor(tokens.window_bg).name()
     ink = QColor(tokens.text)
     inked = sum(
         1
@@ -124,6 +128,7 @@ def test_the_brush_is_drawn_in_the_style_colours(
         if _close(image.pixelColor(x, y), ink)
     )
     assert inked > 20 * ratio * ratio  # the brush is drawn, in the text colour
+    assert contrast(tokens.text, tokens.window_bg) >= 3
     assert contrast(tokens.text, tokens.surface_raised) >= 3
     assert contrast(tokens.text, tokens.accent_soft) >= 3
 

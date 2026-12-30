@@ -212,7 +212,7 @@ class NotebooksScreen(QWidget):
         title = QLabel("Notebooks")
         title.setProperty("role", "screenTitle")
         self.count_pill = QLabel()
-        self.count_pill.setProperty("role", "pill")
+        self.count_pill.setProperty("role", "count")
         self.count_pill.setFixedHeight(32)  # as the reader's: round, not as tall as the title
         self.search = SearchField()
         self.search.setObjectName("notebookSearch")

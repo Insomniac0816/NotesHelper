@@ -1,8 +1,9 @@
-"""The reader's sidebar: the notebook (a subject) at the top, then the title of each
-note in it (a chapter or lecture). Under the open note's title, its chapters and headings
-fold out as a tree while its outline is on (task 6.3, ``set_outline``). The open note is
-highlighted. At the top right, "+" adds a note (task 8.27; the reader gives it its menu). The
-sidebar collapses to a narrow strip holding only its toggle button and, under it, "+".
+"""The reader's sidebar: "Notes" at the top (the header has the notebook's name), then the
+title of each note in the notebook (a chapter or lecture). Under the open note's title, its
+chapters and headings fold out as a tree while its outline is on (task 6.3, ``set_outline``).
+The open note is highlighted. At the top right, "+" adds a note (task 8.27; the reader gives
+it its menu). The sidebar collapses to a narrow strip holding only its toggle button and,
+under it, "+".
 
 Notes can be put in any order (an earlier chapter is often uploaded after a later one):
 drag a note's title to where a line shows it will go, or press Alt+Up / Alt+Down on it.
@@ -475,10 +476,9 @@ class ChapterSidebar(QFrame):
         self.outline_open = False  # the open note's outline folds out under its title
         self._outline: SidebarOutline | None = None
 
-        self.title_label = QLabel()
+        self.title_label = QLabel("Notes")
         self.title_label.setProperty("role", "sidebarTitle")
         self.title_label.setTextFormat(Qt.TextFormat.PlainText)
-        self.title_label.setWordWrap(True)  # a long subject name wraps, never widens
         self.toggle_button = QToolButton()
         self.toggle_button.setProperty("role", "sidebarToggle")
         self.toggle_button.setIconSize(QSize(20, 20))
@@ -545,12 +545,7 @@ class ChapterSidebar(QFrame):
         self.toggle_button.setToolTip(text)
         self.toggle_button.setAccessibleName(text)
 
-    def set_notebook_name(self, name: str) -> None:
-        self.title_label.setText(name.upper())
-        self.title_label.setToolTip(name)
-
-    def set_notebook(self, name: str, notes: list[SidebarNote]) -> None:
-        self.set_notebook_name(name)
+    def set_notes(self, notes: list[SidebarNote]) -> None:
         if [note.note_id for note in notes] == self._order and self._notes:
             # The same notes in the same order: change the titles in place, so a title
             # field being typed in, and the focus, stay where they are.

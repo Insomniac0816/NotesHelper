@@ -118,6 +118,9 @@ Node: `id, note_id, parent_id, position, type, content, style, source_page, imag
 
 ## UI
 - Follow `docs/design/`. Dark theme first; all colours are theme tokens used to build the QSS so Light and System work.
+- Keep it calm (task 9.30): a box, pill or fill must mean something (a callout, a picture, the main button), an
+  icon button is filled only under the mouse or the keyboard, and a setting gets a sentence only if its name is
+  not clear (else `found_by`, for the search). Over a wallpaper, buttons and text keep a fill.
 - Shortcuts: Enter / Shift+Enter (next / previous match), Ctrl/Cmd+S (save), Ctrl/Cmd+Z (undo),
   Ctrl/Cmd+N (new notebook, on the Notebooks screen).
 - Every drag action also has a keyboard or button equivalent.

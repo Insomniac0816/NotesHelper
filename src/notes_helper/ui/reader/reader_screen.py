@@ -513,7 +513,7 @@ class ReadingPill(QLabel):
     def __init__(self, parent: QWidget | None = None) -> None:
         super().__init__(parent)
         self.setObjectName("readingPill")
-        self.setProperty("role", "pill")
+        self.setProperty("role", "count")
         self.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
         self.setFixedHeight(32)  # QSS drops the rounding if the radius passes half the height
         self._stats = EMPTY_STATS
@@ -1567,7 +1567,7 @@ class ReaderScreen(QWidget):
         self._notebook_name = notebook.name
         self._notebook_font = notebook.font
         self._set_title(notebook.name)
-        self.sidebar.set_notebook(notebook.name, [self._sidebar_note(n) for n in self._notes])
+        self.sidebar.set_notes([self._sidebar_note(n) for n in self._notes])
         if note_id is None and self._prefs.get(store.OPEN_AT) is OpenAt.LAST_PLACE:
             note_id = self._state.last_note(notebook_id)  # where the notebook was left
         target = next((n for n in self._notes if n.id == note_id), None)
@@ -1605,7 +1605,7 @@ class ReaderScreen(QWidget):
         return SidebarNote(note.id, title)
 
     def _show_sidebar(self) -> None:
-        self.sidebar.set_notebook(self._notebook_name, [self._sidebar_note(n) for n in self._notes])
+        self.sidebar.set_notes([self._sidebar_note(n) for n in self._notes])
         if self._note is not None:
             self.sidebar.set_current(self._note.id)
         self._show_note_nav()  # the order or a title may have changed
@@ -2958,7 +2958,6 @@ class ReaderScreen(QWidget):
         self._notebook_name = name
         self.name_edit.set_title(name)
         self._set_title(name)
-        self.sidebar.set_notebook_name(name)
         self.notebook_renamed.emit(notebook_id)
         return True
 

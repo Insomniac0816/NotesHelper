@@ -866,7 +866,7 @@ def test_a_clash_is_named_and_recording_goes_on_until_escape(app: App) -> None:
     assert row.description_label.property("warning") is True
     QTest.keyClick(recorder, Qt.Key.Key_Escape)
     assert not recorder.recording
-    assert row.description_label.text() == shortcuts.shortcut("expand_all").description
+    assert row.description_label.text() == "" and row.description_label.isHidden()
     assert row.description_label.property("warning") is False
 
 

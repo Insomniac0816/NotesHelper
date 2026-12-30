@@ -4,8 +4,9 @@ How nodes are drawn (``docs/design/General Notes.png``):
 
 - a chapter is the page's big title; a short line right under it is a chip (a course code);
 - a heading is a section title on the page;
-- a block is a card: its title in the accent colour, and everything under it inside the
-  card, nested levels indented;
+- a block has its title in the accent colour and everything under it below, nested levels
+  indented. Its rows are in a ``Card``, which draws no box (task 9.30): a box means a picture
+  or a callout;
 - a picture is a card of its own, or sits inside the card of the block holding it;
 - a callout (task 8.13) is a tinted box with its preset's bar and icon around the row and
   everything under it: a card of its own on the page (a line too), and inside another card
@@ -515,27 +516,39 @@ class ParentMark(QWidget):
 
 
 class Card(QWidget):
-    """A rounded panel behind a block (or a picture). It paints from ``GUTTER`` in, so the
-    chevrons of the rows inside sit in its left padding."""
+    """The rows of a block, a picture or a callout. A picture and a callout get a rounded
+    panel (``boxed``), painted from ``GUTTER`` in, so the chevrons of the rows inside sit in
+    its left padding. A plain block's rows are placed as the page's own (task 9.30)."""
 
     def __init__(self, node_id: int, parent: QWidget | None = None) -> None:
         super().__init__(parent)
         self.node_id = node_id
         self.widgets: list[QWidget] = []  # what ``rows`` holds, in order (task 7.18)
         self.callout: Callout | None = None  # the card is this callout's box (task 8.13)
+        self.boxed = False
         self.rows = QVBoxLayout(self)
-        self.rows.setContentsMargins(GUTTER, CARD_PAD_Y, CARD_PAD_RIGHT, CARD_PAD_Y)
+        self.rows.setContentsMargins(0, 0, 0, 0)
         self.rows.setSpacing(0)
         policy = QSizePolicy(QSizePolicy.Policy.Preferred, QSizePolicy.Policy.Preferred)
         policy.setHeightForWidth(True)
         self.setSizePolicy(policy)
 
-    def set_callout(self, preset: Callout | None) -> None:
+    def set_box(self, boxed: bool, preset: Callout | None) -> None:
+        """Draw a box, as the callout ``preset`` or, with None, plain."""
+        if boxed is not self.boxed:
+            self.boxed = boxed
+            if boxed:
+                self.rows.setContentsMargins(GUTTER, CARD_PAD_Y, CARD_PAD_RIGHT, CARD_PAD_Y)
+            else:
+                self.rows.setContentsMargins(0, 0, 0, 0)
+            self.update()
         if preset is not self.callout:
             self.callout = preset
             self.update()
 
     def paintEvent(self, event: QPaintEvent) -> None:
+        if not self.boxed:
+            return
         painter = QPainter(self)
         try:
             painter.setRenderHint(QPainter.RenderHint.Antialiasing)
@@ -895,7 +908,7 @@ class NoteView(QScrollArea):
             return None
         if filler.parentWidget() is self._content and node_id in self._members:
             rows = [i for i in self._members[node_id] if i not in self._hidden]
-            return 2 * CARD_PAD_Y + sum(self._expected(i) for i in rows)
+            return 2 * self._card_pad(node_id) + sum(self._expected(i) for i in rows)
         return self._expected(node_id)
 
     def _measure_fillers(self) -> None:
@@ -972,8 +985,7 @@ class NoteView(QScrollArea):
     def _open_card(self, node_id: int) -> Card:
         """The card of a block, with room for its rows."""
         card = self._cards[node_id] = self._new_card(node_id)
-        callout = self._slots[node_id].callout
-        card.set_callout(callout.preset if callout is not None else None)
+        self._set_box(card)
         card.rows.setEnabled(False)  # until ``_one_layout`` ends
         return card
 
@@ -1113,7 +1125,9 @@ class NoteView(QScrollArea):
                 if not on_page or node_id not in self._members:
                     missing.append(node_id)
                     continue
-                at = y + filler.top_of(node_id) + CARD_PAD_Y  # a block: its rows in view
+                at = (
+                    y + filler.top_of(node_id) + self._card_pad(node_id)
+                )  # a block: its rows in view
                 found = [node_id]  # at least its title, so the block is made
                 for i in self._members[node_id]:
                     if i in self._hidden:
@@ -1316,7 +1330,23 @@ class NoteView(QScrollArea):
 
     def _row_width(self, slot: _Slot) -> int:
         """The width a new row starts at (Qt's default is 640), so it is laid out once."""
-        return self._card_width - (GUTTER + CARD_PAD_RIGHT if slot.card is not None else 0)
+        boxed = slot.card is not None and self._boxed(slot.card)
+        return self._card_width - (GUTTER + CARD_PAD_RIGHT if boxed else 0)
+
+    def _boxed(self, card: int) -> bool:
+        """Whether the card of node ``card`` is a box: a picture's or a callout's, not a plain
+        block's (task 9.30)."""
+        slot = self._slots[card]
+        return slot.callout is not None or slot.item.node.type is not NodeType.BLOCK
+
+    def _card_pad(self, card: int) -> int:
+        """The room above and below the rows of a card."""
+        return CARD_PAD_Y if self._boxed(card) else 0
+
+    def _set_box(self, card: Card) -> None:
+        callout = self._slots[card.node_id].callout
+        preset = callout.preset if callout is not None else None
+        card.set_box(self._boxed(card.node_id), preset)
 
     def _new_card(self, node_id: int) -> Card:
         card = Card(node_id)
@@ -2306,8 +2336,7 @@ class NoteView(QScrollArea):
         old_of, self._filler_of = self._filler_of, {}
         for node_id, card in cards.items():
             card.rows.setEnabled(False)
-            callout = self._slots[node_id].callout
-            card.set_callout(callout.preset if callout is not None else None)
+            self._set_box(card)
             held = self._with_room(self._members[node_id], rows, card, old_of)
             _fill(card.rows, card.widgets, held)
             card.widgets = held

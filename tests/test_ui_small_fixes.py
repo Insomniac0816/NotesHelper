@@ -352,8 +352,8 @@ def test_settings_finds_both_spellings(app: App) -> None:
     for typed in ("color", "colour", "Colors", "colours"):
         screen.search.setText(typed)
         found[typed] = list(screen.matches)
-        assert screen.style_row in found[typed]  # "Colours for the whole app..."
-        assert "<span" in screen.style_row.description_label.text()  # and it is marked
+        assert screen.style_row in found[typed]  # "Colours for the whole app...", not shown
+        assert "<span" in screen.customise_row.description_label.text()  # marked where it shows
     assert found["color"] == found["colour"] and found["Colors"] == found["colours"]
     assert screen.customise_row in found["color"]
 
