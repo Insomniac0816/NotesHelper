@@ -9,7 +9,7 @@ from pathlib import Path
 
 import pypdfium2.raw as raw
 import pytest
-from PySide6.QtCore import QLocale, QMarginsF
+from PySide6.QtCore import QLocale, QMarginsF, QSizeF
 from PySide6.QtGui import (
     QColor,
     QFont,
@@ -239,7 +239,7 @@ def test_the_document_keeps_colours_sizes_and_marks(sample: Sample) -> None:
 
 @pytest.mark.parametrize(
     ("widths", "share", "total"),
-    [((5.0, None), (0.13, 0.87), 100), ((5.0, 5.0), (0.5, 0.5), 27), ((60, 20), (0.75, 0.25), 100)],
+    [((5.0, None), (0.13, 0.87), 100), ((5.0, 5.0), (0.5, 0.5), 25), ((60, 20), (0.75, 0.25), 100)],
 )
 def test_sized_table_columns_keep_their_widths(
     qapp: QApplication,
@@ -255,7 +255,7 @@ def test_sized_table_columns_keep_their_widths(
     document, _ = build_document(repo.load_tree(note.id), tmp_path, _look())
     grids = [f for f in document.rootFrame().childFrames() if isinstance(f, QTextTable)]
     look = grids[0].format().toTableFormat()
-    assert look.width().rawValue() == pytest.approx(total, abs=1.5)
+    assert look.width().rawValue() == pytest.approx(total, abs=1)
     percents = [length.rawValue() for length in look.columnWidthConstraints()]
     assert percents == pytest.approx([s * 100 for s in share], abs=1)
     write_pdf(repo.load_tree(note.id), tmp_path, tmp_path / "sizes.pdf", _look())
@@ -320,16 +320,16 @@ def test_a_large_note_exports_in_reasonable_time(qapp: QApplication, tmp_path: P
 def test_a_card_split_by_a_page_break_stays_on_each_page(
     qapp: QApplication, tmp_path: Path
 ) -> None:
-    """A card that runs onto the next page is drawn as one box on each page, each around
+    """A picture's card that runs onto the next page is drawn as one box on each page, each around
     its own lines and inside the page: never tinting the margins or the gap between pages."""
     repo = Repository(connect(tmp_path / "library.db"))
     note = repo.create_note(repo.create_notebook("Book").id, "Trip")
     top = repo.add_node(note.id, NodeType.CHAPTER, "Working backward")
     for n in range(14):
         repo.add_node(note.id, NodeType.LINE, f"Intro {n}", parent_id=top.id)
-    block = repo.add_node(note.id, NodeType.BLOCK, "Planning a trip", parent_id=top.id)
+    picture = repo.add_node(note.id, NodeType.IMAGE, "Planning a trip", parent_id=top.id)
     for n in range(30):
-        repo.add_node(note.id, NodeType.LINE, f"Step {n}", parent_id=block.id)
+        repo.add_node(note.id, NodeType.LINE, f"Step {n}", parent_id=picture.id)
     look = _look()
     document, _ = build_document(repo.load_tree(note.id), tmp_path, look)
     writer = QPdfWriter(str(tmp_path / "trip.pdf"))
@@ -347,3 +347,37 @@ def test_a_card_split_by_a_page_break_stays_on_each_page(
         assert box.top() >= page * height + margin - pad
         assert box.bottom() <= (page + 1) * height - margin + pad
     del writer
+
+
+def test_a_plain_block_has_no_box_and_lines_up_with_the_headings(
+    qapp: QApplication, tmp_path: Path
+) -> None:
+    """As on the screen (task 9.30): only a picture or a callout is a box, and what is in a
+    plain block has the whole width of the page."""
+    wide = QImage(2000, 100, QImage.Format.Format_RGB32)
+    wide.fill(QColor("white"))
+    assert wide.save(str(tmp_path / "wide.png"))
+    repo = Repository(connect(tmp_path / "library.db"))
+    note = repo.create_note(repo.create_notebook("Book").id, "Trip")
+    top = repo.add_node(note.id, NodeType.HEADING, "Heading")
+    block = repo.add_node(note.id, NodeType.BLOCK, "Block", parent_id=top.id)
+    for parent in (block, top):
+        repo.add_node(note.id, NodeType.IMAGE, "", parent_id=parent.id, image_path="wide.png")
+    look = _look()
+    document, _ = build_document(repo.load_tree(note.id), tmp_path, look)
+    document.setPageSize(QSizeF(look.content_width + 2 * PAGE_MARGIN, 1100))
+    assert len(card_boxes(document, 1)) == 1  # the picture on the page
+    layout = document.documentLayout()
+    lefts, widths = {}, []
+    at = document.begin()
+    while at.isValid():
+        lefts[at.text()] = layout.blockBoundingRect(at).left()
+        found = at.begin()
+        while not found.atEnd():
+            look_of = found.fragment().charFormat()
+            if look_of.isImageFormat():
+                widths.append(look_of.toImageFormat().width())
+            found += 1
+        at = at.next()
+    assert lefts["Block"] == lefts["Heading"]
+    assert widths == pytest.approx([look.content_width, look.content_width - 26])

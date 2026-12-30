@@ -3,7 +3,8 @@
 Markdown export drops colour and size; this keeps them. The document is built from the
 node tree (the source of truth), never from Markdown: a ``QTextDocument`` with one block per
 row, laid out as the reader lays rows out (``note_view``'s plan: blocks and pictures on the
-page open a card; lines indent their children), and printed with ``QPdfWriter``.
+page open a card, and only a picture's or a callout's is a box; lines indent their children),
+and printed with ``QPdfWriter``.
 
 Kept: node types and indentation, text size and colour, bold, italic, code and formulas
 (6.4, 7.23), highlights (6.16), tables (6.9), pictures with their captions, the note font
@@ -14,9 +15,9 @@ are drawn as lines and text.
 Colours are the Light version of the student's style, for paper (``paper_tokens``). The page
 size follows the system locale (Letter where inches are used, else A4), with 2 cm margins
 and the page number in each footer. ``print_pages`` paints the pages, not
-``QTextDocument.print_``: that fills a card's background as one box, so a card split by a
+``QTextDocument.print_``: that fills a box's background as one, so a box split by a
 page break would tint the margins and the gap between the pages. Each page gets its own
-part of the card instead (``card_boxes``).
+part of the box instead (``card_boxes``).
 
 Everything here uses Qt GUI classes only (no widgets), so ``write_pdf`` runs on a worker
 thread: a long note never freezes the window. PySide holds Python's lock for the length of
@@ -107,6 +108,7 @@ INDENT_SCALE: Final = WRITER_DPI / SOURCE_DPI
 CARD_PADDING: Final = 12.0
 CARD_GAP: Final = 12.0
 CARD_BORDER: Final = 1.0
+BOX_EDGES: Final = 2 * (CARD_PADDING + CARD_BORDER)  # the width a box takes from its rows
 CELL_PADDING: Final = 6.0
 IMAGE_GAP: Final = 4.0  # between a picture and its caption
 EQUATION_PAD: Final = 4.0  # how far a highlight reaches around an equation
@@ -125,6 +127,7 @@ CARD_PROPERTY: Final = int(QTextFormat.Property.UserProperty) + 134  # on a card
 GRAPH_PROPERTY: Final = int(QTextFormat.Property.UserProperty) + 135  # its source
 ROOM_PROPERTY: Final = int(QTextFormat.Property.UserProperty) + 136  # the width it has
 CALLOUT_PROPERTY: Final = int(QTextFormat.Property.UserProperty) + 137  # on a callout's frame
+BOX_PROPERTY: Final = int(QTextFormat.Property.UserProperty) + 138  # on a card that is a box
 CALLOUT_GAP: Final = 6.0  # above and below a callout inside a card
 PAGE_MARGIN: Final = 2 / 2.54 * SOURCE_DPI  # 2 cm, in px
 CARD_RADIUS: Final = 12.0
@@ -273,7 +276,7 @@ class _Builder:
     document: QTextDocument = field(default_factory=QTextDocument)
     missing: list[str] = field(default_factory=list)
     _in_callout: bool = False  # what is written now is inside a callout (task 8.13)
-    _inset: float = 0.0  # the width a callout inside a card takes for its own edges
+    _edges: float = 0.0  # the width taken by the boxes around what is written now
     _fresh: bool = True  # the cursor's block is empty and unused: write into it
 
     def __post_init__(self) -> None:
@@ -317,14 +320,14 @@ class _Builder:
         line = item.node.type is NodeType.LINE
         frame = self._open_card(preset, inside=card is not None, left=left)
         self._in_callout = True
-        self._inset = left + 2 * (CARD_PADDING + CARD_BORDER) if card is not None else 0.0
+        around, self._edges = self._edges, self._edges + left + BOX_EDGES
         self._row(item, RowKind.LINE if line else RowKind.BLOCK_TITLE, CALLOUT_SPACE)
         # As the reader does: under a block's own title at its level, else a step in.
         step = INDENT_STEP if line or card is not None else 0
         for child in item.children:
             self._node(child, item, frame, CALLOUT_SPACE + step)
         self._shrink_last()
-        self._in_callout, self._inset = False, 0.0
+        self._in_callout, self._edges = False, around
         self._close(container)
 
     def _node(
@@ -336,11 +339,14 @@ class _Builder:
             self._callout(item, preset, card, indent if card is not None else 0)
             return
         if card is None and kind in (NodeType.BLOCK, NodeType.IMAGE):
-            frame = self._open_card()
+            boxed = kind is NodeType.IMAGE  # not a plain block, as in the reader (task 9.30)
+            frame = self._open_card(boxed=boxed)
+            self._edges = BOX_EDGES if boxed else 0.0
             self._row(item, RowKind.BLOCK_TITLE, 0)
             for child in item.children:
                 self._node(child, item, frame, 0)
             self._shrink_last()
+            self._edges = 0.0
             self._close(self.document.rootFrame())
             return
         if card is not None:
@@ -366,17 +372,23 @@ class _Builder:
             self._node(child, item, None, indent + step)
 
     def _open_card(
-        self, preset: Callout | None = None, *, inside: bool = False, left: int = 0
+        self,
+        preset: Callout | None = None,
+        *,
+        boxed: bool = True,
+        inside: bool = False,
+        left: int = 0,
     ) -> QTextFrame:
         """Start a card, or a callout's box: ``inside`` a card, from ``left``."""
         # No background or border here: Qt fills a frame's background as one box, across
-        # the gap between pages too. ``paint_boxes`` draws each page's part of the card.
+        # the gap between pages too. ``paint_boxes`` draws each page's part of the box.
         frame = QTextFrameFormat()
         frame.setProperty(CARD_PROPERTY, True)
         if preset is not None:
             frame.setProperty(CALLOUT_PROPERTY, preset.value)
         frame.setLeftMargin(left)
-        frame.setPadding(CARD_PADDING + CARD_BORDER)
+        frame.setProperty(BOX_PROPERTY, boxed)
+        frame.setPadding(CARD_PADDING + CARD_BORDER if boxed else 0)
         gap = CALLOUT_GAP if inside else CARD_GAP / 2
         frame.setTopMargin(gap)
         frame.setBottomMargin(gap)
@@ -497,7 +509,7 @@ class _Builder:
         node = item.node
         _, _, top, bottom = ROW_LOOK[RowKind.IMAGE]
         base = self._base(item, RowKind.IMAGE)
-        room = self.look.content_width - self._inset - indent - 2 * (CARD_PADDING + CARD_BORDER)
+        room = self.look.content_width - self._edges - indent
         if node.graph is not None:
             self._block(top, IMAGE_GAP if node.content else bottom, indent, spaced=False)
             graph = QTextCharFormat()
@@ -551,8 +563,7 @@ class _Builder:
         look.setLeftMargin(indent)
         look.setWidth(QTextLength(QTextLength.Type.PercentageLength, 100))
         if table.sized:  # the student's widths, all narrower if they do not fit the page
-            room = self.look.content_width - self._inset - indent
-            room = max(room - 2 * (CARD_PADDING + CARD_BORDER), 1.0)
+            room = max(self.look.content_width - self._edges - indent, 1.0)
             widths = table.column_widths(room, self.look.text_size)
             total = sum(widths)
             percent = QTextLength.Type.PercentageLength
@@ -612,13 +623,14 @@ def build_document(
     return builder.document, builder.missing
 
 
-def _cards(document: QTextDocument) -> list[QTextFrame]:
-    """The cards and callouts, each card before the callouts inside it."""
+def _boxes(document: QTextDocument) -> list[QTextFrame]:
+    """The cards that are boxes and the callouts, each card before the callouts inside it."""
     cards = [f for f in document.rootFrame().childFrames() if f.format().property(CARD_PROPERTY)]
     inside = (
         (c, [f for f in c.childFrames() if f.format().property(CARD_PROPERTY)]) for c in cards
     )
-    return [frame for card, boxes in inside for frame in (card, *boxes)]
+    frames = (frame for card, callouts in inside for frame in (card, *callouts))
+    return [frame for frame in frames if frame.format().property(BOX_PROPERTY)]
 
 
 def _line_spans(document: QTextDocument, frame: QTextFrame) -> list[tuple[float, float]]:
@@ -640,7 +652,7 @@ def _line_spans(document: QTextDocument, frame: QTextFrame) -> list[tuple[float,
 
 @dataclass(frozen=True)
 class PageBox:
-    """One page's part of a card or a callout."""
+    """One page's part of a picture's or a callout's box."""
 
     page: int
     rect: QRectF
@@ -654,13 +666,13 @@ def card_boxes(document: QTextDocument, scale: float) -> list[tuple[int, QRectF]
 
 
 def page_boxes(document: QTextDocument, scale: float) -> list[PageBox]:
-    """Each card's and callout's box on each page it is on, in document coordinates:
-    around the card's lines on that page, so a card split by a page break is two boxes
+    """Each picture's and callout's box on each page it is on, in document coordinates:
+    around the box's lines on that page, so a box split by a page break is two boxes
     and never runs into the margins. ``scale``: device pixels per px."""
     page_height = document.pageSize().height()
     pad = (CARD_PADDING + CARD_BORDER) * scale
     boxes: list[PageBox] = []
-    for frame in _cards(document):
+    for frame in _boxes(document):
         outer = document.documentLayout().frameBoundingRect(frame)
         name = frame.format().property(CALLOUT_PROPERTY)
         preset = Callout(name) if name else None
@@ -680,7 +692,7 @@ def page_boxes(document: QTextDocument, scale: float) -> list[PageBox]:
 def paint_boxes(
     painter: QPainter, boxes: Sequence[PageBox], tokens: ThemeTokens, scale: float
 ) -> None:
-    """One page's cards and callouts, behind its text."""
+    """One page's boxes, behind its text."""
     radius = CARD_RADIUS * scale
     for box in boxes:
         if box.preset is None:

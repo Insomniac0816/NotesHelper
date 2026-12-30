@@ -359,12 +359,9 @@ def test_the_pdf_draws_each_callout_and_splits_it_over_pages(
     assert [(b.page, b.preset) for b in boxes] == [
         (0, TIP),
         (1, TIP),
-        (1, None),
         (1, WARNING),
     ]
-    assert [b.icon_y is not None for b in boxes] == [True, False, False, True]  # one icon each
-    outer, inner = boxes[2].rect, boxes[3].rect
-    assert outer.contains(inner)
+    assert [b.icon_y is not None for b in boxes] == [True, False, True]  # one icon each
     height = document.pageSize().height()
     margin = PAGE_MARGIN * WRITER_DPI / SOURCE_DPI
     assert boxes[0].rect.bottom() < height and boxes[1].rect.top() > height + margin / 2
