@@ -62,11 +62,20 @@ _SHAPES: Final[dict[str, str]] = {
         '<path d="M6.5 6.5l1 13h9l1-13"/><path d="M10.5 10.5v6M13.5 10.5v6"/>'
     ),
     "plus": '<path d="M12 5v14M5 12h14"/>',
-    # "Add normal curve" in the graph sketcher (task 9.24).
+    # "Add distribution" in the graph sketcher (tasks 9.24 and 10.4) and what is in its list.
     "normal_curve": (
         '<path d="M3 19c5 0 5.5-13 9-13s4 13 9 13"/>'
         '<path d="M12 10.5V19" stroke-dasharray="1.5 3"/>'
     ),
+    "bars": (
+        '<path d="M3 19.5h18"/>'
+        '<path d="M5.5 19v-4M9.8 19V9M14.2 19V6M18.5 19v-7" stroke-width="2.6"/>'
+    ),
+    "t_curve": (
+        '<path d="M2.5 18c5.5-1 6-12 9.5-12s4 11 9.5 12"/>'
+        '<path d="M2.5 19.8h19" stroke-width="1.2"/>'
+    ),
+    "chi_curve": '<path d="M3.5 19c1.5-7 2.5-12.5 5-12.5 3.5 0 4 11 12.5 12"/>',
     "crop": '<path d="M7 3v14h14"/><path d="M3 7h14v14"/>',
     "hoist": (
         '<rect x="4.5" y="4.5" width="15" height="15" rx="2"/>'

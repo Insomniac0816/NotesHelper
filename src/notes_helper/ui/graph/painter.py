@@ -11,10 +11,10 @@ from __future__ import annotations
 
 import math
 import re
-from collections.abc import Sequence
+from collections.abc import Container, Iterator, Sequence
 from dataclasses import dataclass
 from functools import lru_cache
-from itertools import pairwise
+from itertools import groupby, pairwise
 from typing import Final
 
 from PySide6.QtCore import QBuffer, QByteArray, QIODevice, QPointF, QRectF, QSize, QSizeF, Qt
@@ -43,6 +43,7 @@ from notes_helper.core.graph import (
     read_graph,
     ticks,
 )
+from notes_helper.core.graph_chance import Bar, Bars, bars, shown
 from notes_helper.core.graph_expr import number_text
 from notes_helper.core.graph_fit import Pieces, equation, r_squared
 from notes_helper.core.graph_region import Corner, Region, corners, drawn, filled
@@ -284,7 +285,11 @@ def paint_graph(
     areas = shades(graph, said, view, rect.width(), rect.height())
     for area in areas:
         _paint_shade(painter, places, area, look)
-    _paint_axes(painter, places, graph, look, detail, label_right, label_left, covered)
+    there = bars(graph, said, view)
+    for one in there:
+        width = line_width * (FOCUSED if one.index == focused else 1.0)
+        _paint_bars(painter, places, one, look, width)
+    numbers = _paint_axes(painter, places, graph, look, detail, label_right, label_left, covered)
     lines = drawn(graph, said, view, rect.width(), rect.height())
     for line in sorted(lines, key=lambda d: d.index == focused):
         width = line_width * (FOCUSED if line.index == focused else 1.0)
@@ -298,6 +303,13 @@ def paint_graph(
     for area in areas:
         if (label := value_label(graph, said, area.index)) is not None:
             _paint_value(painter, places, area, label, look, detail, taken)
+    crowd = _crowd(places, lines) if there or areas else {}
+    for pieces, centre, spans in _chances(graph, said, places, there, areas, lines):
+        clear = [*taken, *covered]
+        size = PieceRow.size_of(pieces, detail)
+        box = chance_place(places.rect, size, centre, spans, clear, numbers, crowd)
+        _paint_chance(painter, box, pieces, look, detail)
+        taken.append(box)
     marked = corners(graph, said)
     if marked:
         taken += _paint_corners(painter, places, marked, look, line_width, detail, covered)
@@ -306,8 +318,8 @@ def paint_graph(
             rows = fit_rows(graph, said, line.index)
             if rows:
                 clear = [*taken, *covered]
-                box = _paint_fit(painter, places, line, lines, rows, look, detail, clear)
-                taken += [box] if box is not None else []
+                beside = _paint_fit(painter, places, line, lines, rows, look, detail, clear)
+                taken += [beside] if beside is not None else []
     painter.restore()
     if border:
         painter.setPen(QPen(QColor(look.border), 1))
@@ -496,12 +508,7 @@ def _paint_value(
     while any(box.intersects(other) for other in taken) and box.bottom() < room.bottom():
         box.translate(0, 4)
     taken.append(QRectF(box))
-    ground = QColor(look.ground)
-    ground.setAlphaF(HALO)
-    painter.setPen(Qt.PenStyle.NoPen)
-    painter.setBrush(ground)
-    painter.drawRoundedRect(box, 7 * scale, 7 * scale)
-    painter.setPen(QColor(look.label))
+    _paint_ground(painter, box, look, scale)
     baseline = box.top() + 18.5 * scale
     painter.setFont(word_font)
     painter.drawText(QPointF(box.left() + 6 * scale, baseline), word)
@@ -515,13 +522,13 @@ def value_place(places: Places, area: Shaded, size: QSizeF) -> QPointF | None:
     to one of them. None: nothing of the shade shows."""
     rect = places.rect
 
-    def shown(column: Column) -> tuple[float, float, float]:
+    def strip(column: Column) -> tuple[float, float, float]:
         ends = sorted(min(max(places.y(v), rect.top()), rect.bottom()) for v in column[1:])
         return places.x(column[0]), ends[0], ends[1]
 
     strips: list[tuple[float, float, float, float]] = []  # left, right, top, bottom
     for part in area.parts:
-        columns = [shown(column) for column in part]
+        columns = [strip(column) for column in part]
         for (x0, top0, bottom0), (x1, top1, bottom1) in pairwise(columns):
             left, right = max(x0, rect.left()), min(x1, rect.right())
             if right > left:
@@ -546,7 +553,7 @@ def value_place(places: Places, area: Shaded, size: QSizeF) -> QPointF | None:
     return QPointF(x, top - up - 8)
 
 
-# The label of a line of best fit
+# The label of a line or curve of best fit
 
 FIT_ROW: Final = 25.0  # the height of one of its rows, and
 FIT_GAP: Final = 10.0  # how far it stays from the line
@@ -567,19 +574,27 @@ def fit_rows(graph: Graph, read: GraphRead, index: int) -> tuple[Pieces, ...]:
 
 
 def fit_place(
-    ends: tuple[QPointF, QPointF],
+    path: Sequence[QPointF],
     size: QSizeF,
     room: QRectF,
     others: Sequence[QPointF],
     taken: Sequence[QRectF],
 ) -> QRectF:
-    """Where the label goes: beside the line between ``ends``, clear of its points and, if it
-    can be, of the ``others`` (points and curves). ``taken``: labels it may not cover."""
-    left, right = ends
-    rises = right.y() < left.y()
+    """Where the label goes: beside the line or the curve along ``path``, clear of its points
+    and, if it can be, of the ``others`` (points and curves). ``taken``: labels it may not
+    cover."""
+    pieces = list(pairwise(path))
+    lengths = [math.hypot(b.x() - a.x(), b.y() - a.y()) for a, b in pieces]
     best, least = QRectF(QPointF(room.left(), room.top()), size), math.inf
     for share in _ALONG:
-        at = left + (right - left) * share
+        left_over = share * sum(lengths)
+        which = 0
+        while which < len(pieces) - 1 and left_over > lengths[which]:
+            left_over -= lengths[which]
+            which += 1
+        start, end = pieces[which]
+        at = start + (end - start) * (left_over / lengths[which] if lengths[which] else 0.0)
+        rises = end.y() < start.y()
         for below in (True, False):
             # The corner nearest the line touches it, but for the gap.
             box = QRectF(QPointF(0, 0), size)
@@ -591,7 +606,7 @@ def fit_place(
             box.moveTop(max(min(box.top(), room.bottom() - size.height()), room.top()))
             near = box.adjusted(-6, -6, 6, 6)
             cost = 100.0 * sum(near.intersects(other) for other in taken)
-            cost += 50.0 * _crosses(box, left, right)
+            cost += 50.0 * any(_crosses(box, a, b) for a, b in pieces)
             cost += min(sum(near.contains(p) for p in others), 30)
             if cost < least:
                 best, least = box, cost
@@ -612,8 +627,31 @@ def _crosses(box: QRectF, start: QPointF, end: QPointF) -> bool:
     return ys[1] > box.top() and ys[0] < box.bottom()
 
 
-def _seen(line: Drawn, places: Places) -> tuple[QPointF, QPointF] | None:
-    """The ends of the straight part of ``line`` that shows, the left one first."""
+CURVE_POINTS: Final = 60  # of a curve, to look for room beside it
+
+
+def _seen(line: Drawn, places: Places) -> list[QPointF]:
+    """The line or curve of best fit as far as it shows, from left to right: of a curve in
+    several parts the longest. Empty: none of it shows."""
+    if len(line.paths) == 1 and len(line.paths[0]) == 2:
+        return _seen_straight(line, places)
+    runs: list[list[QPointF]] = [[]]
+    for path in line.paths:
+        for place in path:
+            point = places.point(place)
+            if places.rect.contains(point):
+                runs[-1].append(point)
+            elif runs[-1]:
+                runs.append([])
+        runs.append([])
+    longest = max(runs, key=lambda run: abs(run[-1].x() - run[0].x()) if run else -1.0)
+    if len(longest) < 2:
+        return []
+    step = max(len(longest) // CURVE_POINTS, 1)
+    return [*longest[:-1:step], longest[-1]]
+
+
+def _seen_straight(line: Drawn, places: Places) -> list[QPointF]:
     a, b = places.point(line.paths[0][0]), places.point(line.paths[0][-1])
     rect = places.rect
     low, high = 0.0, 1.0
@@ -623,13 +661,48 @@ def _seen(line: Drawn, places: Places) -> tuple[QPointF, QPointF] | None:
     ):
         if step == 0:
             if not least <= start <= most:
-                return None
+                return []
             continue
         one, other = sorted(((least - start) / step, (most - start) / step))
         low, high = max(low, one), min(high, other)
-    if low >= high:
-        return None
-    return a + (b - a) * low, a + (b - a) * high
+    return [a + (b - a) * low, a + (b - a) * high] if low < high else []
+
+
+class PieceRow:
+    """A row such as ``y = 2x^2 + 1``: its letters in italics, its powers small and raised."""
+
+    def __init__(self, pieces: Pieces, size: float) -> None:
+        self._size = size
+        self._parts: list[tuple[str, QFont, float, float]] = []  # text, font, x, how far up
+        x = 0.0
+        for text, italic, raised in pieces:
+            font = maths_font(size * (RAISED if raised else 1), italic=italic)
+            self._parts.append((text, font, x, size * 0.38 if raised else 0.0))
+            x += QFontMetricsF(font).horizontalAdvance(text)
+        self.width = x
+
+    @classmethod
+    def size_of(cls, pieces: Pieces, detail: bool) -> QSizeF:
+        """Of one row with its ground."""
+        scale = 1.0 if detail else 0.75
+        return QSizeF(cls(pieces, POINT_LABEL_SIZE * scale).width + 14 * scale, 28 * scale)
+
+    def paint(self, painter: QPainter, x: float, baseline: float) -> None:
+        for text, font, across, up in self._parts:
+            painter.setFont(font)
+            painter.drawText(QPointF(x + across, baseline - up), text)
+
+
+RAISED: Final = 0.72  # the size of a power, of the letter it stands beside
+
+
+def _paint_ground(painter: QPainter, box: QRectF, look: GraphLook, scale: float) -> None:
+    ground = QColor(look.ground)
+    ground.setAlphaF(HALO)
+    painter.setPen(Qt.PenStyle.NoPen)
+    painter.setBrush(ground)
+    painter.drawRoundedRect(box, 7 * scale, 7 * scale)
+    painter.setPen(QColor(look.label))
 
 
 def _paint_fit(
@@ -643,33 +716,178 @@ def _paint_fit(
     taken: Sequence[QRectF],
 ) -> QRectF | None:
     """``y = 2x + 1`` and r\u00b2 beside the line of best fit. Gives where that is."""
-    ends = _seen(line, places)
-    if ends is None:
+    path = _seen(line, places)
+    if not path:
         return None
     scale = 1.0 if detail else 0.75
-    fonts = {it: maths_font(POINT_LABEL_SIZE * scale, italic=it) for it in (False, True)}
-    metrics = {it: QFontMetricsF(font) for it, font in fonts.items()}
-    widths = [sum(metrics[it].horizontalAdvance(text) for text, it in row) for row in rows]
-    size = QSizeF(max(widths) + 14 * scale, (FIT_ROW * len(rows) + 4) * scale)
+    made = [PieceRow(row, POINT_LABEL_SIZE * scale) for row in rows]
+    width = max(row.width for row in made) + 14 * scale
+    size = QSizeF(width, (FIT_ROW * len(made) + 4) * scale)
     room = places.rect.adjusted(6, 6, -6, -6)
     others = [places.point(p) for one in drawn for p in one.points]
-    others += [
-        places.point(p) for one in drawn if one is not line for path in one.paths for p in path
-    ]
-    box = fit_place(ends, size, room, others, taken)
-    ground = QColor(look.ground)
-    ground.setAlphaF(HALO)
-    painter.setPen(Qt.PenStyle.NoPen)
-    painter.setBrush(ground)
-    painter.drawRoundedRect(box, 7 * scale, 7 * scale)
-    painter.setPen(QColor(look.label))
-    for index, row in enumerate(rows):
-        x = box.left() + 7 * scale
-        for text, italic in row:
-            painter.setFont(fonts[italic])
-            painter.drawText(QPointF(x, box.top() + (19 + FIT_ROW * index) * scale), text)
-            x += metrics[italic].horizontalAdvance(text)
+    others += _crowd(places, [one for one in drawn if one is not line]).values()
+    box = fit_place(path, size, room, others, taken)
+    _paint_ground(painter, box, look, scale)
+    for index, row in enumerate(made):
+        row.paint(painter, box.left() + 7 * scale, box.top() + (19 + FIT_ROW * index) * scale)
     return box
+
+
+# Distributions: their bars, and the probability of a part
+
+BAR_SHARE: Final = 0.8  # of its place, for a bar; no gap where that would be
+NARROW: Final = 8.0  # pixels for a place, or fewer: then only the outline of all is drawn
+BAR: Final = 0.3  # how opaque a bar is,
+BAR_CHOSEN: Final = 0.5  # one in the part,
+BAR_OUTSIDE: Final = 0.07  # and one outside it
+SIDE_OUTSIDE: Final = 0.55  # its sides
+
+type Span = tuple[float, float, float]  # left, right and top of a bar or a piece of curve
+
+
+def _bar_spans(places: Places, bars: Sequence[Bar]) -> list[Span]:
+    """Where each bar is. One that is far too high for the view ends a little above it."""
+    unit = places.x(1) - places.x(0)
+    half = unit * (0.5 if unit <= NARROW else BAR_SHARE / 2)
+    ceiling = places.rect.top() - 20
+    middle = [(places.x(bar.at), max(places.y(bar.height), ceiling)) for bar in bars]
+    return [(x - half, x + half, top) for x, top in middle]
+
+
+def _paint_bars(
+    painter: QPainter, places: Places, one: Bars, look: GraphLook, width: float
+) -> None:
+    axis = min(max(places.y(0), places.rect.top() - 20), places.rect.bottom() + 20)
+    narrow = places.x(1) - places.x(0) <= NARROW
+    spans = zip(_bar_spans(places, one.bars), one.bars, strict=True)
+    for chosen, group in groupby(spans, key=lambda pair: pair[1].chosen):
+        fill, side = QColor(look.lines[one.colour]), QColor(look.lines[one.colour])
+        fill.setAlphaF({None: BAR, True: BAR_CHOSEN, False: BAR_OUTSIDE}[chosen])
+        side.setAlphaF(SIDE_OUTSIDE if chosen is False else 1.0)
+        boxes = [QRectF(QPointF(a, top), QPointF(b, axis)) for (a, b, top), _ in group]
+        painter.setBrush(fill)
+        if not narrow:
+            painter.setPen(QPen(side, width * 0.7))
+            for box in boxes:
+                if box.height() >= 0.25:
+                    painter.drawRect(box)
+            continue
+        steps = [p for box in boxes for p in (box.topLeft(), box.topRight())]
+        ends = [QPointF(steps[-1].x(), axis), QPointF(steps[0].x(), axis)]
+        painter.setPen(Qt.PenStyle.NoPen)
+        painter.drawPolygon(QPolygonF([*steps, *ends]))
+        painter.setPen(QPen(side, width * 0.5))
+        painter.drawPolyline(QPolygonF(steps))
+
+
+CELL: Final = 8.0  # pixels: how finely room beside a curve is looked for
+
+
+def _cells(box: QRectF) -> Iterator[tuple[int, int]]:
+    for column in range(int(box.left() // CELL), int(box.right() // CELL) + 1):
+        for row in range(int(box.top() // CELL), int(box.bottom() // CELL) + 1):
+            yield column, row
+
+
+def _crowd(places: Places, lines: Sequence[Drawn]) -> dict[tuple[int, int], QPointF]:
+    """The squares of the plane that a curve goes through, each with one point of it."""
+    found: dict[tuple[int, int], QPointF] = {}
+    rect = places.rect
+    left, right, top, bottom = rect.left(), rect.right(), rect.top(), rect.bottom()
+    for line in lines:
+        for path in line.paths:
+            for x, y in path:
+                across, down = places.x(x), places.y(y)
+                if left <= across <= right and top <= down <= bottom:
+                    cell = int(across // CELL), int(down // CELL)
+                    if cell not in found:
+                        found[cell] = QPointF(across, down)
+    return found
+
+
+def chance_place(
+    rect: QRectF,
+    size: QSizeF,
+    centre: float,
+    spans: Sequence[Span],
+    taken: Sequence[QRectF],
+    numbers: Sequence[QRectF] = (),
+    crowd: Container[tuple[int, int]] = (),
+) -> QRectF:
+    """Where the probability goes: above its part, whose middle is ``centre``, or as near as
+    it is clear of the bars or the curve (``spans``) and of what is ``taken``; and if it can
+    be, of the ``numbers`` of the axes and the curves (``crowd``)."""
+    room = rect.adjusted(6, 6, -6, -6)
+    best, least = None, math.inf
+    for step in range(25):
+        x = centre + (step + 1) // 2 * (24 if step % 2 else -24) - size.width() / 2
+        x = max(min(x, room.right() - size.width()), room.left())
+        tops = [top for a, b, top in spans if b > x - 6 and a < x + size.width() + 6]
+        y = min([*tops, room.bottom()]) - 8 - size.height()
+        for higher in range(4):
+            box = QRectF(QPointF(x, y - higher * 16), size)
+            if box.top() < room.top() or any(box.intersects(other) for other in taken):
+                continue
+            cost = 0.1 * step + 0.1 * higher
+            if cost >= least:
+                break
+            cost += sum(box.intersects(number) for number in numbers)
+            cost += sum(cell in crowd for cell in _cells(box))
+            if cost < least:
+                best, least = box, cost
+    if best is not None:
+        return best
+    box = QRectF(QPointF(centre - size.width() / 2, room.top()), size)
+    box.moveLeft(max(min(box.left(), room.right() - size.width()), room.left()))
+    while any(box.intersects(other) for other in taken) and box.bottom() < room.bottom():
+        box.translate(0, 4)
+    return box
+
+
+def _middle(strips: Sequence[tuple[float, float, float]], rect: QRectF) -> float | None:
+    """The middle of ``strips`` (left, right, height) as far as they show, by their area."""
+    shown = [(max(a, rect.left()), min(b, rect.right()), h) for a, b, h in strips]
+    shown = [(a, b, h + 1e-3) for a, b, h in shown if b > a]
+    whole = sum((b - a) * h for a, b, h in shown)
+    return sum((b - a) * h * (a + b) / 2 for a, b, h in shown) / whole if shown else None
+
+
+def _paint_chance(
+    painter: QPainter, box: QRectF, pieces: Pieces, look: GraphLook, detail: bool
+) -> None:
+    """``P(x > 2) = 0.05`` in ``box``."""
+    scale = 1.0 if detail else 0.75
+    _paint_ground(painter, box, look, scale)
+    row = PieceRow(pieces, POINT_LABEL_SIZE * scale)
+    row.paint(painter, box.left() + 7 * scale, box.top() + 19.5 * scale)
+
+
+def _chances(
+    graph: Graph,
+    said: GraphRead,
+    places: Places,
+    there: Sequence[Bars],
+    areas: Sequence[Shaded],
+    lines: Sequence[Drawn],
+) -> Iterator[tuple[Pieces, float, list[Span]]]:
+    """Each probability to show, the middle of its part, and what it must be clear of."""
+    axis = places.y(0)
+    for one in there:
+        spans = _bar_spans(places, one.bars)
+        pairs = zip(spans, one.bars, strict=True)
+        part = [(a, b, axis - top) for (a, b, top), bar in pairs if bar.chosen]
+        pieces, centre = shown(graph, said, one.index), _middle(part, places.rect)
+        if pieces and centre is not None:
+            yield pieces, centre, spans
+    for area in areas:
+        pieces = shown(graph, said, area.index)
+        columns = [pair for part in area.parts for pair in pairwise(part)]
+        strips = [(places.x(a[0]), places.x(b[0]), axis - places.y(b[1])) for a, b in columns]
+        centre = _middle(strips, places.rect)
+        if pieces and centre is not None:
+            curve = _crowd(places, [line for line in lines if line.index == area.index])
+            cells = [(column * CELL, row * CELL) for column, row in curve]
+            yield pieces, centre, [(x, x + CELL, top) for x, top in cells]
 
 
 def _paint_axes(
@@ -681,7 +899,9 @@ def _paint_axes(
     label_right: float,
     label_left: float,
     covered: Sequence[QRectF],
-) -> None:
+) -> list[QRectF]:
+    """Gives where the numbers are."""
+    numbers: list[QRectF] = []
     rect, view = places.rect, places.view
     across = ticks(view.x_min, view.x_max, rect.width())
     up = ticks(view.y_min, view.y_max, rect.height())
@@ -692,7 +912,7 @@ def _paint_axes(
     if rect.left() <= y_axis <= rect.right():
         painter.drawLine(QPointF(y_axis, rect.top()), QPointF(y_axis, rect.bottom()))
     if not detail:
-        return
+        return numbers
     x_label = Label(graph.x_label, LABEL_SIZE, look.label)
     y_label = Label(graph.y_label, LABEL_SIZE, look.label)
     # An axis out of sight leaves its numbers at the side it is past.
@@ -727,6 +947,7 @@ def _paint_axes(
             return
         if any(box.intersects(other) for other in taken):
             return
+        numbers.append(box)
         painter.fillRect(box, ground)
         painter.setPen(QColor(look.number))
         painter.drawText(QPointF(x, baseline), text)
@@ -743,6 +964,7 @@ def _paint_axes(
         if label.text:
             painter.fillRect(label.box(at.x(), at.y()), ground)
             label.paint(painter, at.x(), at.y())
+    return numbers
 
 
 def _paint_points(

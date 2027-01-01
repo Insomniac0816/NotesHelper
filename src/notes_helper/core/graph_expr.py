@@ -11,6 +11,9 @@ What is understood:
 - multiplication left out: ``2x``, ``a sin(x)``, ``(x+1)(x-1)``, ``xy``
 - functions, with or without brackets: ``sin x``, ``sin 2x``, ``sin^2 x``, ``log_2(x)``
 - the normal curve: ``normal(m, s)``, with its mean and its standard deviation
+- the distributions of ``graph_stats``: ``binomial(n, p)``, ``poisson(m)``, ``tdist(v)`` and
+  ``chi2(v)``. Before a bracket only: ``poisson`` alone is still seven letters, and
+  ``letters_apart`` makes them letters there too
 - typed symbols such as ``×``, ``−``, ``²``, ``π``, ``√``, and the full-width brackets and
   signs a Chinese keyboard types
 
@@ -28,6 +31,8 @@ from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from fractions import Fraction
 from typing import Final
+
+from notes_helper.core import graph_stats
 
 MAX_LENGTH: Final = 500  # characters in one line
 MAX_DEPTH: Final = 60  # brackets inside brackets
@@ -154,6 +159,15 @@ _TYPED_PAIRS: Final = ("min", "max")
 # curve like any other: pgfplots has it written out, normal(x,m,s).
 NORMAL: Final = "normal"
 _ROOT_TWO_PI: Final = math.sqrt(2 * math.pi)
+# The other distributions (task 10.4) have x as their first argument too.
+NAMED: Final = (NORMAL, *graph_stats.DISTRIBUTIONS)
+_DISTRIBUTION: Final = re.compile(rf"({'|'.join(graph_stats.DISTRIBUTIONS)})(?=\s*\()")
+_EXAMPLES: Final = {
+    graph_stats.BINOMIAL: "two values, such as binomial(10, 0.5)",
+    graph_stats.POISSON: "one value, such as poisson(4)",
+    graph_stats.T: "one value, such as tdist(5)",
+    graph_stats.CHI2: "one value, such as chi2(4)",
+}
 _PGF_ONLY: Final = ("deg", "rad", "log10", "log2")
 _WORDS: Final = tuple(
     sorted((*FUNCTIONS, *_TYPED_PAIRS, NORMAL, *_SPELLINGS, *CONSTANTS), key=len, reverse=True)
@@ -219,6 +233,13 @@ def normalise(text: str) -> str:
     return "".join(chr(ord(c) - 0xFEE0) if "\uff10" <= c <= "\uff5a" else c for c in text)
 
 
+def letters_apart(text: str) -> tuple[str, frozenset[str]]:
+    """``text`` with the letters of each distribution's name apart, as they were read before
+    there were any, and which letters those are: none if it names no distribution."""
+    letters = frozenset(c for m in _DISTRIBUTION.finditer(text) for c in m[1] if c.isalpha())
+    return _DISTRIBUTION.sub(lambda m: " ".join(m[1]), text), letters
+
+
 @dataclass(frozen=True, slots=True)
 class _Token:
     kind: str  # "num", "name", "func", or the sign itself
@@ -263,8 +284,16 @@ def _tokens(text: str, pgf: bool) -> list[_Token]:
             tokens.append(_Token("num", match[0], spaced))
             at = match.end()
         elif match := letters.match(text, at):
-            words = [match[0]] if pgf else _split_word(match[0])
-            at = match.end()
+            named = None if pgf else _DISTRIBUTION.search(text, at, len(text))
+            end = match.end()
+            if named is not None and named.start() < end:
+                end = named.start()
+                if end == at:
+                    tokens.append(_Token("func", named[1], spaced))
+                    at, spaced = named.end(), False
+                    continue
+            words = [text[at:end]] if pgf else _split_word(text[at:end])
+            at = end
             for word in words:
                 name = _SPELLINGS.get(word, word)
                 known = name in FUNCTIONS or name in (*_TYPED_PAIRS, NORMAL)
@@ -461,9 +490,28 @@ class _Parser:
             raise ExprError(f"{NORMAL} needs two values, such as {NORMAL}(0, 1)")
         return Call(NORMAL, (Var("x"), *args))
 
+    def _distribution(self, name: str) -> Expr:
+        """``binomial(n, p)`` and the like. Its values are numbers or sliders."""
+        bars, self.bars = self.bars, 0
+        args: list[Expr] = []
+        while not args or self.kind() == ",":
+            self.take()
+            if not args and self.kind() == ")":
+                break
+            args.append(self.sum())
+        self.bars = bars
+        self._close(")")
+        if len(args) != (2 if name == graph_stats.BINOMIAL else 1):
+            raise ExprError(f"{name} needs {_EXAMPLES[name]}")
+        if any(names(arg) & {"x", "y"} for arg in args):
+            raise ExprError(f"{name} needs numbers or sliders in its brackets, not x or y")
+        return Call(name, (Var("x"), *args))
+
     def _function(self, name: str) -> Expr:
         if name == NORMAL:
             return self._normal_curve()
+        if name in graph_stats.DISTRIBUTIONS:
+            return self._distribution(name)
         base: Expr | None = None
         if name.startswith("log_"):
             digits = name[4:]
@@ -582,6 +630,14 @@ def normals(tree: Expr) -> tuple[tuple[Expr, Expr], ...]:
     return inside
 
 
+def distributions(tree: Expr) -> tuple[tuple[str, tuple[Expr, ...]], ...]:
+    """Every distribution in ``tree`` but the normal curve, with its values."""
+    inside = tuple(one for child in children(tree) for one in distributions(child))
+    if isinstance(tree, Call) and tree.name in graph_stats.DISTRIBUTIONS:
+        return ((tree.name, tree.args[1:]), *inside)
+    return inside
+
+
 type Function = Callable[[float, float], float]
 
 
@@ -633,6 +689,10 @@ def _build(tree: Expr, values: Mapping[str, float]) -> Function:
             if name == NORMAL:
                 at, mean, deviation = (_closure(a, values) for a in args)
                 return lambda x, y: _normal(at(x, y), mean(x, y), deviation(x, y))
+            if name in graph_stats.DISTRIBUTIONS:
+                height = graph_stats.height(name, [constant(a, values) for a in args[1:]])
+                place = _closure(args[0], values)
+                return lambda x, y: height(place(x, y))
             function = FUNCTIONS[name]
             argument = _closure(args[0], values)
             return lambda x, y: function(argument(x, y))
@@ -722,8 +782,8 @@ def to_text(tree: Expr) -> str:
             return f"{wrapped(left, 1)} {op} {wrapped(right, 2)}"
         case Call("logb", (base, arg)):
             return f"log_{to_text(base)}({to_text(arg)})"
-        case Call("normal", (_, mean, deviation)):
-            return f"{NORMAL}({to_text(mean)}, {to_text(deviation)})"
+        case Call(name, args) if name in NAMED:
+            return f"{name}({', '.join(to_text(a) for a in args[1:])})"
         case Call(name, args):
             return f"{name}({', '.join(to_text(a) for a in args)})"
 
@@ -761,9 +821,10 @@ def name_latex(name: str) -> str:
 
 
 def _function_latex(name: str) -> str:
-    return (
-        rf"\{name}" if name in (*_LATEX_FUNCTIONS, *_TYPED_PAIRS) else rf"\operatorname{{{name}}}"
-    )
+    if name in (*_LATEX_FUNCTIONS, *_TYPED_PAIRS):
+        return rf"\{name}"
+    # With a digit in it, as chi2 has, an operator's name is set as letters, in italics.
+    return rf"\operatorname{{{name}}}" if name.isalpha() else rf"\mathrm{{{name}}}"
 
 
 def to_latex(tree: Expr) -> str:
@@ -790,7 +851,7 @@ def to_latex(tree: Expr) -> str:
         case Bin("*", left, right):
             second = wrapped(right, 3)
             joint = r" \cdot " if _starts_with_digit(right) else r"\,"
-            named = isinstance(right, Call) and right.name == NORMAL  # 40 normal, not 40normal
+            named = isinstance(right, Call) and right.name in NAMED  # 40 normal, not 40normal
             if isinstance(left, Num) and joint == r"\," and not named:
                 joint = " "
             return f"{wrapped(left, 2)}{joint}{second}"
@@ -804,9 +865,9 @@ def to_latex(tree: Expr) -> str:
             return rf"\left|{to_latex(arg)}\right|"
         case Call("logb", (base, arg)):
             return rf"\log_{{{to_latex(base)}}}\left({to_latex(arg)}\right)"
-        case Call("normal", (_, mean, deviation)):
-            inside = f"{to_latex(mean)}, {to_latex(deviation)}"
-            return rf"{_function_latex(NORMAL)}\left({inside}\right)"
+        case Call(name, args) if name in NAMED:
+            inside = ", ".join(to_latex(a) for a in args[1:])
+            return rf"{_function_latex(name)}\left({inside}\right)"
         case Call(name, args):
             inside = ", ".join(to_latex(a) for a in args)
             return rf"{_function_latex(name)}\left({inside}\right)"

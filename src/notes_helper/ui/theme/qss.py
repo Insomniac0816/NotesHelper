@@ -960,6 +960,13 @@ QPushButton#graphAdd:focus {
 QPushButton#graphAdd:disabled {
     color: $text_muted;
 }
+QPushButton#graphAdd[list="true"] {
+    padding-right: 42px;
+}
+QPushButton#graphAdd[open="true"] {
+    background-color: $accent_soft;
+    border-color: $accent;
+}
 QLabel#graphExamplesTitle {
     color: $text_muted;
     font-weight: 600;

@@ -6,21 +6,25 @@ grid. ``to_json`` / ``from_json`` write it to the ``graph`` column of an image n
 the saved graphs.
 
 A curve may have the area under it shaded (``Shade``): ``core.graph_shade`` works that out.
-A line of points may have its line of best fit (``FitLabel``, ``fit_of``).
+A line of points may have its line or curve of best fit (``FitLabel``, ``FitCurve``,
+``fit_of``).
 
 A line is one of:
 
 - a curve: ``y = x^2``, ``x^2``, ``f(x) = x^2``, or ``x = y^2``
 - an equation: ``x^2 + y^2 = 4``
 - a region: ``y < 2x + 1``, ``0 < x <= 3`` (task 10.3): ``core.graph_region`` fills it
+- bars: ``y = binomial(n, p)``, ``y = poisson(m)`` (task 10.4)
 - a point or points: ``(1, 2)``, ``(1, 2), (3, 4)``
 - a slider: ``a = 2``; or a value worked out from others: ``b = 2a``
 
 and may end with a part to draw: ``y = x {0 < x < 3}``. ``y = normal(m, s)`` is the normal
-curve: ``with_normal_curve`` adds one with its sliders. ``read_graph`` says what each line
-is and what is wrong with it; ``draw`` gives the paths and points to paint, in graph
-coordinates, following a curve to its edge (ln x at 0) and never joining it across a gap
-(tan x, 1/x).
+curve. Bars, and ``y = tdist(v)`` and ``y = chi2(v)`` alone in their line, are drawn whole:
+their part is the one whose probability ``core.graph_chance`` works out.
+
+``read_graph`` says what each line is and what is wrong with it; ``draw`` gives the paths and
+points to paint, in graph coordinates, following a curve to its edge (ln x at 0) and never
+joining it across a gap (tan x, 1/x).
 """
 
 from __future__ import annotations
@@ -35,9 +39,11 @@ from functools import cached_property, lru_cache
 from itertools import pairwise
 from typing import Final
 
+from notes_helper.core import graph_stats
 from notes_helper.core.graph_expr import (
     CONSTANTS,
     Bin,
+    Call,
     Expr,
     ExprError,
     Function,
@@ -46,6 +52,8 @@ from notes_helper.core.graph_expr import (
     Var,
     compiled,
     constant,
+    distributions,
+    letters_apart,
     name_latex,
     names,
     normalise,
@@ -55,7 +63,7 @@ from notes_helper.core.graph_expr import (
     to_latex,
     to_text,
 )
-from notes_helper.core.graph_fit import BestFit, best_fit
+from notes_helper.core.graph_fit import BestFit, FitCurve, best_fit
 
 COLOURS: Final = ("blue", "green", "yellow", "red", "white")  # the note colours (Style)
 MAX_LINES: Final = 60
@@ -97,7 +105,7 @@ class Shade:
 
 
 class FitLabel(StrEnum):
-    """What stands beside a line of best fit."""
+    """What stands beside a line or curve of best fit."""
 
     NONE = "none"
     EQUATION = "equation"
@@ -114,6 +122,8 @@ class GraphLine:
     high: float = SLIDER_HIGH
     shade: Shade | None = None
     fit: FitLabel | None = None  # the points' line of best fit, in ``style``
+    fit_curve: FitCurve = FitCurve.LINE  # and what kind it is
+    number: bool = True  # the probability of a distribution's part is shown
 
 
 # The part of the plane shown
@@ -319,6 +329,10 @@ def _line_data(line: GraphLine) -> dict[str, object]:
         data["shade"] = shade
     if line.fit is not None:
         data["fit"] = line.fit.value
+        if line.fit_curve is not FitCurve.LINE:
+            data["curve"] = line.fit_curve.value
+    if not line.number:
+        data["number"] = False
     return data
 
 
@@ -337,7 +351,7 @@ def _line_from(data: object) -> GraphLine | None:
         return None
     colour = data.get("colour")
     style = data.get("style")
-    fit = data.get("fit")
+    fit, curve = data.get("fit"), data.get("curve")
     ends = data.get("range")
     low, high = SLIDER_LOW, SLIDER_HIGH
     if (
@@ -356,6 +370,8 @@ def _line_from(data: object) -> GraphLine | None:
         high,
         _shade_from(data.get("shade")),
         FitLabel(fit) if isinstance(fit, str) and fit in set(FitLabel) else None,
+        FitCurve(curve) if isinstance(curve, str) and curve in set(FitCurve) else FitCurve.LINE,
+        data.get("number") is not False,
     )
 
 
@@ -367,6 +383,7 @@ class LineKind(StrEnum):
     CURVE = "curve"  # y = f(x)
     SIDEWAYS = "sideways"  # x = f(y)
     EQUATION = "equation"
+    BARS = "bars"  # y = binomial(n, p)
     REGION = "region"  # y < f(x), or any other side of an edge
     POINTS = "points"
     SLIDER = "slider"  # a = 2
@@ -428,6 +445,17 @@ class Read:
             found |= names(tree)
         return found - {"x", "y"}
 
+    @property
+    def distribution(self) -> Call | None:
+        """The distribution the line is, alone: drawn whole, with the probability of its
+        part. The normal curve is a curve like any other, as it was before the others."""
+        tree = self.tree if self.kind in (LineKind.CURVE, LineKind.BARS) else None
+        return tree if isinstance(tree, Call) and tree.name in graph_stats.DISTRIBUTIONS else None
+
+    def whole(self) -> Read:
+        """What is drawn of it: a distribution without its part."""
+        return replace(self, limits=()) if self.limits and self.distribution is not None else self
+
     def drawn(self) -> bool:
         """Whether the line has something on the plane, and so a colour."""
         return self.kind in _DRAWN
@@ -436,8 +464,8 @@ class Read:
         """The line typeset, for the list."""
         text = ""
         match self.kind:
-            case LineKind.CURVE | LineKind.SIDEWAYS if self.tree is not None:
-                left = "y" if self.kind is LineKind.CURVE else "x"
+            case LineKind.CURVE | LineKind.BARS | LineKind.SIDEWAYS if self.tree is not None:
+                left = "x" if self.kind is LineKind.SIDEWAYS else "y"
                 left = rf"{self.name}\left(x\right)" if self.name else left
                 text = f"{left} = {to_latex(self.tree)}"
             case LineKind.EQUATION if self.sides is not None:
@@ -460,6 +488,7 @@ _DRAWN: Final = (
     LineKind.CURVE,
     LineKind.SIDEWAYS,
     LineKind.EQUATION,
+    LineKind.BARS,
     LineKind.REGION,
     LineKind.POINTS,
 )
@@ -476,9 +505,36 @@ def _error(message: str) -> Read:
 def read_line(text: str) -> Read:
     """What the line says by itself. Names without a value are ``read_graph``'s to find."""
     try:
-        return _read_line(normalise(text))
+        return _with_bars(_read_line(normalise(text)))
     except ExprError as error:
         return _error(str(error))
+
+
+@lru_cache(maxsize=512)
+def _as_letters(text: str) -> tuple[Read, frozenset[str]] | None:
+    """What a line with the name of a distribution said when that was letters multiplied,
+    and which letters; None for any other line."""
+    apart, letters = letters_apart(normalise(text))
+    if not letters:
+        return None
+    try:
+        return _read_line(apart), letters
+    except ExprError as error:
+        return _error(str(error)), letters
+
+
+def _with_bars(read: Read) -> Read:
+    """A line with bars is nothing but them: between whole numbers they have no height."""
+    trees = [read.tree, *(part for limit in read.limits for part in limit.parts)]
+    trees += read.region.parts if read.region is not None else ()
+    found = [name for tree in trees if tree is not None for name, _ in distributions(tree)]
+    bars = next((name for name in found if name in graph_stats.BARS), None)
+    if bars is None:
+        return read
+    alone = read.kind is LineKind.CURVE and len(found) == 1
+    if not (alone and isinstance(read.tree, Call) and read.tree.name == bars):
+        raise ExprError(f"{bars} has bars, so it stands alone in its line, as y = {bars}(\u2026)")
+    return replace(read, kind=LineKind.BARS)
 
 
 def _read_line(text: str) -> Read:
@@ -632,9 +688,23 @@ class GraphRead:
         return {i: r.error for i, r in enumerate(self.lines) if r.kind is LineKind.ERROR}
 
 
+def read_lines(graph: Graph) -> list[Read]:
+    """Each line by itself. In a graph with a value for every letter of ``poisson``, from
+    before there were distributions, ``poisson(3)`` is still those letters multiplied."""
+    reads = [read_line(line.text) for line in graph.lines]
+    letters = {i: old for i, line in enumerate(graph.lines) if (old := _as_letters(line.text))}
+    if letters:
+        both = [*reads, *(said for said, _ in letters.values())]
+        valued = {r.name for r in both if r.kind in (LineKind.SLIDER, LineKind.VALUE)}
+        for index, (said, used) in letters.items():
+            if used <= valued and said.kind is not LineKind.ERROR:
+                reads[index] = said
+    return reads
+
+
 def read_graph(graph: Graph) -> GraphRead:
     """What every line says, with an error for a name that has no value."""
-    reads = [read_line(line.text) for line in graph.lines]
+    reads = read_lines(graph)
     given: dict[str, int] = {}
     for index, read in enumerate(reads):
         if read.kind in (LineKind.SLIDER, LineKind.VALUE):
@@ -695,38 +765,62 @@ def fit_of(line: GraphLine, read: Read, values: Mapping[str, float]) -> BestFit 
     It goes with its points: hidden with them, and waiting while they are something else."""
     if line.fit is None or line.hidden or read.kind is not LineKind.POINTS:
         return None
-    return best_fit(places_of(read, values))
+    return best_fit(places_of(read, values), line.fit_curve)
 
 
-def _fit_path(fit: BestFit, view: View) -> Path:
-    """The line across the whole view, and a little past its sides."""
+def _fit_paths(fit: BestFit, view: View, width: float, height: float) -> tuple[Path, ...]:
+    """The line or the curve across the whole view, and a little past its sides."""
+    if fit.curve is not FitCurve.LINE:
+        sampler = _Sampler(fit.at, view.x_min, view.x_max, width, view.y_min, view.y_max, height)
+        return tuple(sampler.paths_of())
     ends = view.x_min - view.width * 0.01, view.x_max + view.width * 0.01
     whole = tuple((x, fit.at(x)) for x in ends)
     parts = _clipped(whole, view.y_min - view.height, view.y_max + view.height)
-    return next(iter(parts), ())
+    return tuple(parts)
 
 
-# The normal curve
+# The normal curve and the other distributions
 
 
-def spread_fault(read: Read, values: Mapping[str, float]) -> str:
-    """Why a normal curve is not drawn: a standard deviation of 0 or less. "" if it is."""
-    for _, deviation in normals(read.tree) if read.tree is not None else ():
+def value_fault(read: Read, values: Mapping[str, float]) -> str:
+    """Why a distribution is not drawn: a standard deviation of 0 or less, or a value that
+    another one cannot have. "" if it is drawn."""
+    if read.tree is None:
+        return ""
+    for _, deviation in normals(read.tree):
         if not names(deviation) & {"x", "y"} and not constant(deviation, values) > 0:
-            named = "the standard deviation"
-            if names(deviation):
-                named = f"standard deviation {to_text(deviation)}"
+            named = _named("standard deviation", deviation)
             return f"Not drawn: {named} must be above 0"
+    for name, trees in distributions(read.tree):
+        wrong = graph_stats.fault(name, [constant(tree, values) for tree in trees])
+        if wrong is None:
+            continue
+        index, why = wrong
+        tree = trees[index]
+        if name == graph_stats.BINOMIAL:
+            named = to_text(tree) if names(tree) else "np"[index]
+        else:
+            named = _named("mean" if name == graph_stats.POISSON else "degrees of freedom", tree)
+        return f"Not drawn: {named} {why}"
     return ""
 
 
+def _named(what: str, tree: Expr) -> str:
+    return f"{what} {to_text(tree)}" if names(tree) else f"the {what}"
+
+
 def peaks(read: Read, values: Mapping[str, float]) -> tuple[tuple[float, float], ...]:
-    """The mean and the standard deviation of the normal curves in a curve: a narrow one
-    could be missed between two places the curve is looked at."""
+    """The middle and the spread of the distributions in a curve: a narrow one could be
+    missed between two places the curve is looked at."""
     if read.kind is not LineKind.CURVE or read.tree is None:
         return ()
     pairs = [(constant(m, values), constant(s, values)) for m, s in normals(read.tree)]
-    return tuple((m, s) for m, s in pairs if math.isfinite(m) and math.isfinite(s) and s > 0)
+    found = [(m, s) for m, s in pairs if math.isfinite(m) and math.isfinite(s) and s > 0]
+    for name, trees in distributions(read.tree):
+        given = [constant(tree, values) for tree in trees]
+        if graph_stats.fault(name, given) is None:
+            found.append(graph_stats.spread(name, given))
+    return tuple(found)
 
 
 def around_peaks(found: Sequence[tuple[float, float]], low: float, high: float) -> list[float]:
@@ -734,28 +828,6 @@ def around_peaks(found: Sequence[tuple[float, float]], low: float, high: float) 
     steps = (0.0, 0.5, 1.0, 2.0, 3.0, 5.0, 8.0)
     places = {m + way * step * s for m, s in found for step in steps for way in (-1, 1)}
     return sorted(x for x in places if low < x < high)
-
-
-NORMAL_VIEW: Final = View(-4.5, 4.5, -0.08, 0.5)
-NORMAL_LINES: Final = 3  # the curve and its two sliders
-
-
-def with_normal_curve(graph: Graph) -> tuple[Graph, int]:
-    """``graph`` with a normal curve, a slider for its mean and one for its standard
-    deviation, and the view on it. Also where the curve's line is."""
-    while graph.lines and not graph.lines[-1].text.strip():
-        graph = graph.without_line(len(graph.lines) - 1)
-    reads = [read_line(line.text) for line in graph.lines]
-    taken = {name for read in reads for name in (read.name, *read.uses())}
-    mean, deviation = "m", "s"
-    number = 0
-    while {mean, deviation} & taken:
-        number += 1
-        mean, deviation = f"m_{number}", f"s_{number}"
-    at = len(graph.lines)
-    curve = GraphLine(f"y = normal({mean}, {deviation})", graph.next_colour())
-    sliders = (GraphLine(f"{mean} = 0"), GraphLine(f"{deviation} = 1", low=0.1))
-    return replace(graph, lines=(*graph.lines, curve, *sliders), view=NORMAL_VIEW), at
 
 
 # Sliders
@@ -1278,18 +1350,19 @@ def draw(
 ) -> tuple[Drawn, ...]:
     """What ``graph`` shows in ``view`` on a picture ``width`` by ``height`` pixels: every
     line that says something and is not hidden, in order. Coordinates are the graph's. The
-    edges of a region are ``graph_region.drawn``'s."""
+    edges of a region are ``graph_region.drawn``'s, and bars are ``graph_chance.bars``'."""
     drawn: list[Drawn] = []
     for index, (line, said) in enumerate(zip(graph.lines, read.lines, strict=True)):
-        if line.hidden or not said.drawn() or said.kind is LineKind.REGION:
+        if line.hidden or not said.drawn() or said.kind in (LineKind.REGION, LineKind.BARS):
             continue
         if said.kind is LineKind.POINTS:
             fit = fit_of(line, said, read.values)
-            path = _fit_path(fit, view) if fit is not None and fit.ok else ()
+            there = fit is not None and fit.ok
+            fitted = _fit_paths(fit, view, width, height) if fit is not None and there else ()
             points = places_of(said, read.values)
-            drawn.append(Drawn(index, line.colour, line.style, (path,) if path else (), points))
+            drawn.append(Drawn(index, line.colour, line.style, fitted, points))
             continue
-        found = paths(said, known(said, read.values), view, width, height)
+        found = paths(said.whole(), known(said, read.values), view, width, height)
         drawn.append(Drawn(index, line.colour, line.style, found))
     return tuple(drawn)
 
@@ -1298,6 +1371,7 @@ __all__ = [
     "COLOURS",
     "BestFit",
     "Drawn",
+    "FitCurve",
     "FitLabel",
     "Graph",
     "GraphLine",
@@ -1324,11 +1398,11 @@ __all__ = [
     "places_of",
     "read_graph",
     "read_line",
+    "read_lines",
     "slider_step",
     "slider_text",
     "slider_value",
-    "spread_fault",
     "squares",
     "ticks",
-    "with_normal_curve",
+    "value_fault",
 ]

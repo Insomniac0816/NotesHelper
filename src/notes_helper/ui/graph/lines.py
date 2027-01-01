@@ -12,9 +12,22 @@ and hands the new graph back with ``set_graph``.
 
 from __future__ import annotations
 
+from collections.abc import Sequence
+from html import escape
 from typing import Final
 
-from PySide6.QtCore import QByteArray, QEvent, QPointF, QRectF, QSize, QSizeF, Qt, Signal, Slot
+from PySide6.QtCore import (
+    QByteArray,
+    QEvent,
+    QPointF,
+    QRect,
+    QRectF,
+    QSize,
+    QSizeF,
+    Qt,
+    Signal,
+    Slot,
+)
 from PySide6.QtGui import (
     QAction,
     QColor,
@@ -25,6 +38,7 @@ from PySide6.QtGui import (
     QKeySequence,
     QMouseEvent,
     QPainter,
+    QPainterPath,
     QPaintEvent,
     QPen,
 )
@@ -49,8 +63,8 @@ from notes_helper.core.equation import render
 from notes_helper.core.graph import (
     LINE_LENGTH,
     MAX_LINES,
-    NORMAL_LINES,
     POINTS_SHOWN,
+    FitCurve,
     Graph,
     GraphLine,
     GraphRead,
@@ -61,8 +75,10 @@ from notes_helper.core.graph import (
     slider_step,
     slider_value,
 )
+from notes_helper.core.graph_chance import PRESET_LINES, chance
+from notes_helper.core.graph_chance import shown as probability
 from notes_helper.core.graph_expr import ExprError, constant, number_text, parse
-from notes_helper.core.graph_fit import BestFit, Pieces, equation, r_squared
+from notes_helper.core.graph_fit import Pieces, equation, r_squared
 from notes_helper.core.graph_paste import read_columns
 from notes_helper.core.graph_region import edge_style
 from notes_helper.core.graph_shade import notes, shaded
@@ -79,7 +95,7 @@ RIGHT: Final = Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter
 PLACEHOLDER: Final = "y = x^2"
 FIT_SIZE: Final = 16
 ADD_TEXT: Final = "Add line"
-NORMAL_TEXT: Final = "Add normal curve"
+DISTRIBUTION_TEXT: Final = "Add distribution"
 EXAMPLES: Final = (
     ("a curve", "x^2 + y^2 = 4"),
     ("a point", "(1, 2)"),
@@ -88,15 +104,19 @@ EXAMPLES: Final = (
 )
 
 
-def fit_html(fit: BestFit) -> str:
-    """The equation of a line of best fit and its r\u00b2, for a label."""
+def rows_html(rows: Sequence[Pieces]) -> str:
+    """The equation of a best fit and its r\u00b2, or a probability, for a label: on one row
+    where they fit."""
 
     def html(pieces: Pieces) -> str:
-        return "".join(
-            f'<span style="{_families(italic)}">{text}</span>' for text, italic in pieces
-        )
+        done = ""
+        for text, italic, raised in pieces:
+            said = escape(text).replace(" ", "&nbsp;")
+            said = f"<sup>{said}</sup>" if raised else said
+            done += f'<span style="{_families(italic)}">{said}</span>'
+        return done
 
-    return "&nbsp;&nbsp;&nbsp; ".join(filter(None, (html(equation(fit)), html(r_squared(fit)))))
+    return "&nbsp;&nbsp;&nbsp; ".join(html(row) for row in rows if row)
 
 
 def _families(italic: bool) -> str:
@@ -119,6 +139,7 @@ class KeyButton(QAbstractButton):
         self._point = False
         self._wrong = False
         self._shaded = False
+        self._bars = False
         self._style = LineStyle.SOLID
 
     def show_line(
@@ -129,13 +150,18 @@ class KeyButton(QAbstractButton):
         wrong: bool,
         shaded: bool = False,
         edge: LineStyle | None = None,
+        bars: bool = False,
     ) -> None:
         """``edge``: of a region, whose sign sets its dash and not the line's style."""
         self._line, self._point, self._wrong, self._shaded = line, point, wrong, shaded
+        self._bars = bars
         self._style = edge or line.style
         look = COLOUR_NAMES[line.colour]
         if point and line.fit is not None:
-            look += f", {STYLE_NAMES[line.style].lower()} line of best fit"
+            kind = "line" if line.fit_curve is FitCurve.LINE else line.fit_curve.value
+            look += f", {STYLE_NAMES[line.style].lower()} {kind} of best fit"
+        elif bars:
+            look += ", bars"
         elif edge is not None:
             look += f", region with a {STYLE_NAMES[edge].lower()} edge"
         elif not point:
@@ -169,7 +195,13 @@ class KeyButton(QAbstractButton):
         colour = str(getattr(tokens, f"note_{self._line.colour}"))
         if self._point and self._line.fit is not None:
             painter.setPen(curve_pen(colour, LineStyle.SOLID, 2.5))
-            painter.drawLine(middle + QPointF(-12, 7), middle + QPointF(12, -7))
+            if self._line.fit_curve is FitCurve.LINE:
+                painter.drawLine(middle + QPointF(-12, 7), middle + QPointF(12, -7))
+            else:
+                bent = QPainterPath(middle + QPointF(-12, 8))
+                bent.quadTo(middle + QPointF(4, 9), middle + QPointF(12, -9))
+                painter.setBrush(Qt.BrushStyle.NoBrush)
+                painter.drawPath(bent)
             painter.setPen(Qt.PenStyle.NoPen)
             painter.setBrush(QColor(colour))
             for x, y in ((-7, -3), (1, 6), (8, -10)):
@@ -179,6 +211,12 @@ class KeyButton(QAbstractButton):
             painter.setPen(Qt.PenStyle.NoPen)
             painter.setBrush(QColor(colour))
             painter.drawEllipse(middle, 6, 6)
+            return
+        if self._bars:
+            painter.setPen(Qt.PenStyle.NoPen)
+            painter.setBrush(QColor(colour))
+            for left, height in ((-10.5, 8.0), (-3.0, 17.0), (4.5, 12.0)):
+                painter.drawRect(QRectF(middle.x() + left, middle.y() + 9 - height, 6, height))
             return
         if self._shaded:
             middle -= QPointF(0, 3)
@@ -549,11 +587,12 @@ class LineRow(QFrame):
         read: Read,
         value: str,
         note: str = "",
-        fit: BestFit | None = None,
+        under: Sequence[Pieces] = (),
+        parted: bool = False,
     ) -> None:
         """``value``: what a line such as ``b = 2a`` comes to. ``note``: why its shade has
-        no number, or what a paste left out. ``fit``: the line of best fit to put in
-        numbers."""
+        no number, or what a paste left out. ``under``: its best fit, or the probability of
+        its part, in numbers. ``parted``: a distribution with its part shaded."""
         self.line, self.read = line, read
         if self.field.text() != line.text:
             at = self.field.cursorPosition()
@@ -566,8 +605,9 @@ class LineRow(QFrame):
             line,
             point=read.kind is LineKind.POINTS,
             wrong=wrong,
-            shaded=shaded(line, read) is not None or read.kind is LineKind.REGION,
+            shaded=shaded(line, read) is not None or read.kind is LineKind.REGION or parted,
             edge=edge_style(read),
+            bars=read.kind is LineKind.BARS,
         )
         # A slider has no colour; its place stays, so every line starts at the same one.
         given = read.kind in (LineKind.SLIDER, LineKind.VALUE)
@@ -580,8 +620,8 @@ class LineRow(QFrame):
             self.high_field.show_value(high)
         self.error_label.setText(read.error)
         self.error_label.setVisible(wrong)
-        self.fit_label.setText(fit_html(fit) if fit is not None else "")
-        self.fit_label.setVisible(fit is not None)
+        self.fit_label.setText(rows_html(under))
+        self.fit_label.setVisible(any(under))
         many = len(read.points) if len(read.points) > POINTS_SHOWN else 0
         self.count_label.setText(f"{many} points" if many else "")
         self.show_focus()
@@ -635,15 +675,36 @@ class LineRow(QFrame):
         painter.drawRoundedRect(rect, design_scale.MEDIUM, design_scale.MEDIUM)
 
 
-def _add_button(text: str, name: str) -> QPushButton:
-    button = QPushButton(f"  {text}")
-    button.setObjectName("graphAdd")
-    button.setAccessibleName(text)
-    button.setIconSize(QSize(20, 20))
-    button.setAutoDefault(False)
-    button.setCursor(Qt.CursorShape.PointingHandCursor)
-    set_icon(button, name, "accent")
-    return button
+class _AddButton(QPushButton):
+    def __init__(self, text: str, name: str) -> None:
+        super().__init__(f"  {text}")
+        self.setObjectName("graphAdd")
+        self.setAccessibleName(text)
+        self.setIconSize(QSize(20, 20))
+        self.setAutoDefault(False)
+        self.setCursor(Qt.CursorShape.PointingHandCursor)
+        set_icon(self, name, "accent")
+
+
+class _ListButton(_AddButton):
+    """A button that opens a list, with an arrow at its right."""
+
+    def __init__(self, text: str, name: str) -> None:
+        super().__init__(text, name)
+        self.setProperty("list", "true")  # for room for the arrow
+        self.setProperty("open", "false")
+
+    def show_open(self, shown: bool) -> None:
+        self.setProperty("open", "true" if shown else "false")
+        self.style().unpolish(self)
+        self.style().polish(self)
+
+    def paintEvent(self, event: QPaintEvent) -> None:
+        super().paintEvent(event)
+        tokens = current_tokens()
+        colour = tokens.accent if self.isEnabled() else tokens.text_muted
+        place = QRect(self.width() - 32, (self.height() - 16) // 2, 16, 16)
+        icon("chevron_down", colour, 16).paint(QPainter(self), place)
 
 
 class LinesPanel(QScrollArea):
@@ -651,7 +712,7 @@ class LinesPanel(QScrollArea):
 
     text_changed = Signal(int, str)
     added = Signal(int)  # a new line wanted at this index
-    normal_added = Signal()  # a normal curve with its sliders wanted
+    distribution_requested = Signal()  # the list of distributions to add wanted
     columns_pasted = Signal(int, object)  # Columns, into this line
     removed = Signal(int)
     look_requested = Signal(int)
@@ -675,13 +736,13 @@ class LinesPanel(QScrollArea):
         self._layout = QVBoxLayout(host)
         self._layout.setContentsMargins(0, 0, 0, 8)
         self._layout.setSpacing(8)
-        self.add_button = _add_button(ADD_TEXT, "plus")
+        self.add_button = _AddButton(ADD_TEXT, "plus")
         self.add_button.clicked.connect(lambda: self.added.emit(len(self.rows)))
-        self.normal_button = _add_button(NORMAL_TEXT, "normal_curve")
-        self.normal_button.clicked.connect(lambda: self.normal_added.emit())
+        self.distribution_button = _ListButton(DISTRIBUTION_TEXT, "normal_curve")
+        self.distribution_button.clicked.connect(lambda: self.distribution_requested.emit())
         self.examples = _Examples()
         self._layout.addWidget(self.add_button, 0, Qt.AlignmentFlag.AlignLeft)
-        self._layout.addWidget(self.normal_button, 0, Qt.AlignmentFlag.AlignLeft)
+        self._layout.addWidget(self.distribution_button, 0, Qt.AlignmentFlag.AlignLeft)
         self._layout.addWidget(self.examples)
         self.meeting = _Meeting()
         self._layout.addWidget(self.meeting)
@@ -714,14 +775,18 @@ class LinesPanel(QScrollArea):
             if said.kind is LineKind.VALUE and said.name in read.values:
                 value = f" = {number_text(round(read.values[said.name], 4))}"
             fit = fit_of(line, said, read.values)
-            shown = fit if fit is not None and fit.ok else None
-            row.show_line(line, said, value, why.get(index, ""), shown)
+            under = [probability(graph, read, index)]
+            if fit is not None and fit.ok:
+                under = [equation(fit), r_squared(fit)]
+            part = chance(line, said, read.values)
+            parted = part is not None and not part.reason
+            row.show_line(line, said, value, why.get(index, ""), under, parted)
         blank = graph.is_blank()
         if self.rows:
             self.rows[0].field.setPlaceholderText(PLACEHOLDER if blank else "")
         self.examples.setVisible(blank)
         self.add_button.setEnabled(len(graph.lines) < MAX_LINES)
-        self.normal_button.setEnabled(len(graph.lines) <= MAX_LINES - NORMAL_LINES)
+        self.distribution_button.setEnabled(len(graph.lines) <= MAX_LINES - PRESET_LINES)
 
     def show_meeting(self, text: str) -> None:
         """What to say about the overlap of the regions, "" for nothing."""

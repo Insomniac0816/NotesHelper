@@ -1,8 +1,9 @@
-"""The two small pop-ups of the graph sketcher (task 8.10): how a line looks (its colour,
+"""The small pop-ups of the graph sketcher (task 8.10): how a line looks (its colour,
 solid, dashed or dotted, hidden) with the area it shades (task 9.23) or, for points, their
-line of best fit (task 9.24), and the axes (their ends and labels, the grid).
+line or curve of best fit (tasks 9.24 and 10.4), the axes (their ends and labels, the grid),
+and the distributions to add (task 10.4), whose list closes once one is picked.
 
-Both change the graph at once and stay open until Escape or a click outside, so a colour
+The others change the graph at once and stay open until Escape or a click outside, so a colour
 and a style can be picked together. ``closed`` then fires, for the sketcher to give the
 focus back.
 """
@@ -25,7 +26,16 @@ from PySide6.QtCore import (
     Signal,
     Slot,
 )
-from PySide6.QtGui import QCloseEvent, QColor, QKeyEvent, QPainter, QPaintEvent, QPen
+from PySide6.QtGui import (
+    QCloseEvent,
+    QColor,
+    QEnterEvent,
+    QFont,
+    QKeyEvent,
+    QPainter,
+    QPaintEvent,
+    QPen,
+)
 from PySide6.QtSvg import QSvgRenderer
 from PySide6.QtWidgets import (
     QAbstractButton,
@@ -49,6 +59,7 @@ from notes_helper.core.equation import render
 from notes_helper.core.graph import (
     COLOURS,
     MAX_LABEL,
+    FitCurve,
     FitLabel,
     Graph,
     GraphLine,
@@ -58,7 +69,8 @@ from notes_helper.core.graph import (
     View,
     read_graph,
 )
-from notes_helper.core.graph_expr import ExprError, constant, number_text, parse
+from notes_helper.core.graph_chance import PRESETS, Preset
+from notes_helper.core.graph_expr import ExprError, constant, number_text, parse, to_latex
 from notes_helper.core.graph_region import has_region
 from notes_helper.ui.colour_menu import ColourDot
 from notes_helper.ui.graph.painter import curve_pen, maths_font
@@ -85,11 +97,21 @@ VALUE_NAMES: Final = {
 }
 NO_FIT: Final = "None"
 FIT_LINE: Final = "Line"
+FIT_QUADRATIC: Final = "Quadratic"
+FIT_EXPONENTIAL: Final = "Exponential"
+FIT_CURVES: Final = {
+    FitCurve.LINE: FIT_LINE,
+    FitCurve.QUADRATIC: FIT_QUADRATIC,
+    FitCurve.EXPONENTIAL: FIT_EXPONENTIAL,
+}
+NO_NUMBER: Final = "None"
+PROBABILITY: Final = "Probability"
 FIT_NAMES: Final = {
     FitLabel.NONE: "None",
     FitLabel.EQUATION: "Equation",
     FitLabel.R_SQUARED: "With r\u00b2",
 }
+FIT_WIDTH: Final = 136  # two beside each other are as wide as three other choices
 OTHERS_SHOWN: Final = 5  # the curves to choose from without scrolling
 
 
@@ -256,16 +278,115 @@ class _CurveButton(QAbstractButton):
         )
 
 
+PRESET_ICONS: Final = ("normal_curve", "bars", "bars", "t_curve", "chi_curve")
+
+
+class _PresetButton(QAbstractButton):
+    """A distribution in the list: its shape, its name, and how it is typed."""
+
+    def __init__(self, preset: Preset, name: str, parent: QWidget | None = None) -> None:
+        super().__init__(parent)
+        self._preset, self._icon = preset, name
+        self.setText(preset.title)
+        self.setAccessibleName(preset.title)
+        self.setAccessibleDescription(preset.sample())
+        self.setFixedHeight(44)
+        self.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
+        maths, colour = to_latex(parse(preset.sample())), current_tokens().text_muted
+        drawn = render(maths, 16, colour, math_font_file())
+        self._maths = QSvgRenderer(QByteArray(drawn.svg.encode("utf-8"))) if drawn.ok else None
+
+    def sizeHint(self) -> QSize:
+        return QSize(320, 44)
+
+    def enterEvent(self, event: QEnterEvent) -> None:
+        super().enterEvent(event)
+        self.setFocus(Qt.FocusReason.MouseFocusReason)  # one row is marked, not two
+
+    def paintEvent(self, event: QPaintEvent) -> None:
+        tokens = current_tokens()
+        painter = QPainter(self)
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+        here = self.hasFocus()
+        if here:
+            painter.setPen(Qt.PenStyle.NoPen)
+            painter.setBrush(QColor(tokens.accent_soft))
+            painter.drawRoundedRect(self.rect(), design_scale.SMALL, design_scale.SMALL)
+        place = QRect(14, (self.height() - 22) // 2, 22, 22)
+        icon(self._icon, tokens.accent if here else tokens.text, 22).paint(painter, place)
+        font = self.font()
+        font.setPixelSize(design_scale.BODY)
+        font.setWeight(QFont.Weight.DemiBold)
+        painter.setFont(font)
+        painter.setPen(QColor(tokens.text))
+        painter.drawText(
+            self.rect().adjusted(50, 0, 0, 0), Qt.AlignmentFlag.AlignVCenter, self.text()
+        )
+        if self._maths is not None and self._maths.isValid():
+            size = QSizeF(self._maths.defaultSize())
+            left, top = self.width() - 14 - size.width(), (self.height() - size.height()) / 2
+            self._maths.render(painter, QRectF(left, top, size.width(), size.height()))
+
+
+class DistributionMenu(_SmallPopup):
+    """The distributions to add (task 10.4). Up and Down go from one to the next, Enter or
+    Space adds it, Escape closes the list."""
+
+    picked = Signal(object)  # a Preset, once the list is closed
+
+    def __init__(self, parent: QWidget | None = None) -> None:
+        super().__init__(parent)
+        self.setAccessibleName("Distributions")
+        layout = QVBoxLayout(self)
+        layout.setContentsMargins(8, 8, 8, 8)
+        layout.setSpacing(0)
+        self.buttons: list[_PresetButton] = []
+        for preset, name in zip(PRESETS, PRESET_ICONS, strict=True):
+            button = _PresetButton(preset, name)
+            button.clicked.connect(lambda _=False, one=preset: self._pick(one))
+            layout.addWidget(button)
+            self.buttons.append(button)
+
+    def popup_at(self, point: QPoint) -> None:
+        super().popup_at(point)
+        self.buttons[0].setFocus(Qt.FocusReason.PopupFocusReason)
+
+    def _pick(self, preset: Preset) -> None:
+        self.close()
+        self.picked.emit(preset)
+
+    def keyPressEvent(self, event: QKeyEvent) -> None:
+        key = event.key()
+        at = next((i for i, b in enumerate(self.buttons) if b.hasFocus()), None)
+        if key == Qt.Key.Key_Escape:
+            self.close()
+        elif key in (Qt.Key.Key_Down, Qt.Key.Key_Up, Qt.Key.Key_Tab, Qt.Key.Key_Backtab):
+            step = 1 if key in (Qt.Key.Key_Down, Qt.Key.Key_Tab) else -1
+            to = 0 if at is None else (at + step) % len(self.buttons)
+            self.buttons[to].setFocus(Qt.FocusReason.TabFocusReason)
+        elif key in (Qt.Key.Key_Home, Qt.Key.Key_End):
+            self.buttons[0 if key == Qt.Key.Key_Home else -1].setFocus(
+                Qt.FocusReason.TabFocusReason
+            )
+        elif key in (Qt.Key.Key_Return, Qt.Key.Key_Enter, Qt.Key.Key_Space) and at is not None:
+            self.buttons[at].click()
+        else:
+            super().keyPressEvent(event)
+
+
 class LineLookMenu(_SmallPopup):
     """How one line looks. ``points``: it has no line to style but its line of best fit.
-    ``region``: nor has it, as its sign sets its edge. ``others``: the other curves of the
+    ``region``: nor has it, as its sign sets its edge, nor have ``bars``. ``part``: it is a
+    distribution with a part, whose probability can be shown. ``others``: the other curves of the
     graph by their index, each with its maths, to shade to; None: this line cannot be
     shaded."""
 
     colour_picked = Signal(str)
     style_picked = Signal(object)  # a LineStyle
     shade_picked = Signal(object)  # a Shade, or None
-    fit_picked = Signal(object)  # a FitLabel, or None
+    fit_picked = Signal(object, object)  # a FitLabel, or None; and a FitCurve
+    number_picked = Signal(bool)  # a distribution's probability is shown
     hide_toggled = Signal()
 
     def __init__(
@@ -274,12 +395,15 @@ class LineLookMenu(_SmallPopup):
         *,
         points: bool = False,
         region: bool = False,
+        bars: bool = False,
+        part: bool = False,
         others: dict[int, tuple[GraphLine, str]] | None = None,
         parent: QWidget | None = None,
     ) -> None:
         super().__init__(parent)
         self._shade = line.shade
         self._fit_label = line.fit
+        self._fit_curve = line.fit_curve
         tokens = current_tokens()
         self.setAccessibleName("Colour and line")
         layout = QVBoxLayout(self)
@@ -307,8 +431,11 @@ class LineLookMenu(_SmallPopup):
             self.edge_label = QLabel(EDGE_TEXT)
             self.edge_label.setTextFormat(Qt.TextFormat.PlainText)
             layout.addWidget(self.edge_label)
-        else:
+        elif not bars:
             self._build_style(layout, line)
+        self.number_buttons: dict[bool, _WordButton] = {}
+        if part:
+            self._build_number(layout, line)
         self.shade_buttons: dict[str, _WordButton] = {}
         self.curve_buttons: dict[int, _CurveButton] = {}
         self.value_buttons: dict[ShadeValue, _WordButton] = {}
@@ -341,15 +468,16 @@ class LineLookMenu(_SmallPopup):
         layout.addLayout(row)
 
     def _build_fit(self, layout: QVBoxLayout, line: GraphLine) -> None:
-        """Best fit: none or a line; and for a line, its style and what stands beside it."""
-        row = QHBoxLayout()
+        """Best fit: none, a line or a curve; and for these, their style and what stands
+        beside them."""
+        row = QGridLayout()
         row.setSpacing(8)
-        for text in (NO_FIT, FIT_LINE):
+        for at, text in enumerate((NO_FIT, *FIT_CURVES.values())):
             button = _WordButton(text, "Best fit")
+            button.setFixedWidth(FIT_WIDTH)
             button.clicked.connect(lambda _=False, t=text: self._pick_fit(t))
-            row.addWidget(button)
+            row.addWidget(button, at // 2, at % 2)
             self.fit_buttons[text] = button
-        row.addStretch()
         layout.addWidget(_small("Best fit"))
         layout.addLayout(row)
         self._fit_box = QWidget()
@@ -362,7 +490,7 @@ class LineLookMenu(_SmallPopup):
         labels.setSpacing(8)
         for label, name in FIT_NAMES.items():
             button = _WordButton(name, "Label")
-            button.clicked.connect(lambda _=False, one=label: self._set_fit(one))
+            button.clicked.connect(lambda _=False, one=label: self._set_fit(one, self._fit_curve))
             labels.addWidget(button)
             self.label_buttons[label] = button
         inside.addWidget(_small("Label"))
@@ -372,8 +500,9 @@ class LineLookMenu(_SmallPopup):
 
     def _show_fit(self) -> None:
         label = self._fit_label
+        chosen = NO_FIT if label is None else FIT_CURVES[self._fit_curve]
         for text, button in self.fit_buttons.items():
-            button.setChecked(text == (NO_FIT if label is None else FIT_LINE))
+            button.setChecked(text == chosen)
         for one, choice in self.label_buttons.items():
             choice.setChecked(one is label)
         self._fit_box.setHidden(label is None)
@@ -381,14 +510,36 @@ class LineLookMenu(_SmallPopup):
             self._fit()
 
     def _pick_fit(self, text: str) -> None:
-        self._set_fit(None if text == NO_FIT else self._fit_label or FitLabel.R_SQUARED)
+        if text == NO_FIT:
+            self._set_fit(None, FitCurve.LINE)
+            return
+        curve = next(one for one, name in FIT_CURVES.items() if name == text)
+        self._set_fit(self._fit_label or FitLabel.R_SQUARED, curve)
 
-    def _set_fit(self, label: FitLabel | None) -> None:
-        changed = label is not self._fit_label
-        self._fit_label = label
+    def _set_fit(self, label: FitLabel | None, curve: FitCurve) -> None:
+        changed = (label, curve) != (self._fit_label, self._fit_curve)
+        self._fit_label, self._fit_curve = label, curve
         self._show_fit()  # also when the button pressed was the chosen one: it stays checked
         if changed:
-            self.fit_picked.emit(label)
+            self.fit_picked.emit(label, curve)
+
+    def _build_number(self, layout: QVBoxLayout, line: GraphLine) -> None:
+        row = QHBoxLayout()
+        row.setSpacing(8)
+        for on, name in ((False, NO_NUMBER), (True, PROBABILITY)):
+            button = _WordButton(name, "Label")
+            button.setChecked(on is line.number)
+            button.clicked.connect(lambda _=False, one=on: self._pick_number(one))
+            row.addWidget(button)
+            self.number_buttons[on] = button
+        row.addStretch()
+        layout.addWidget(_small("Label"))
+        layout.addLayout(row)
+
+    def _pick_number(self, on: bool) -> None:
+        for one, button in self.number_buttons.items():
+            button.setChecked(one is on)
+        self.number_picked.emit(on)
 
     def _build_shade(self, layout: QVBoxLayout, others: dict[int, tuple[GraphLine, str]]) -> None:
         row = QHBoxLayout()
@@ -512,6 +663,8 @@ class LineLookMenu(_SmallPopup):
             rows.append(list(self.style_buttons.values()))
         if self._fit_label is not None and self.label_buttons:
             rows.append(list(self.label_buttons.values()))
+        if self.number_buttons:
+            rows.append(list(self.number_buttons.values()))
         if self.shade_buttons:
             rows.append([b for b in self.shade_buttons.values() if b.isEnabled()])
             if self._shade is not None:

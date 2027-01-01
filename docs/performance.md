@@ -535,3 +535,24 @@ so nothing is kept from the picture before. Medians of 10.
 - **Each side is worked out once on one grid** and kept, for the edge, the fill and the overlap.
 - **Regions are compared a row of the grid at a time**, as whole numbers, not place by place. Three
   circles took 83 ms before.
+
+## Distributions in a graph
+
+Same machine (2027-01-02), off screen, in Dark: a plane of 1172 x 652 px painted while it is moved or
+a slider is. Medians of 10.
+
+| | Time |
+|---|---:|
+| One curve, sin(x), to compare | 10 ms |
+| binomial(10, 0.5) with a part | 7 ms |
+| binomial(1000, 0.3) with a part, all of it in view | 17 ms |
+| A slider step of binomial(1000, p) or poisson(m) near 900 | 17-20 ms |
+| A slider step of tdist(v) with a part | 19 ms |
+| Four distributions with about 1000 bars each | 54 ms |
+| A quadratic through 200 points | 21 ms |
+
+- **The limit is 1000**, for n, a mean and degrees of freedom. All the bars of 1000 are worked out in
+  under 1 ms and none of them overflows: they come from logarithms (`lgamma`).
+- **Bars less than 8 px apart are one outline**, not a box each.
+- **Room for a label is looked for on a grid of 8 px squares** that the curves go through. With every
+  point of every curve, eight distributions took 1 s.

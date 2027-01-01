@@ -28,8 +28,8 @@ from notes_helper.core.graph import (
     fit_of,
     read_graph,
     read_line,
-    with_normal_curve,
 )
+from notes_helper.core.graph_chance import PRESETS, with_distribution
 from notes_helper.core.graph_fit import best_fit, equation, r_squared, text
 from notes_helper.core.graph_paste import Columns, read_columns, with_columns
 from notes_helper.core.graph_shade import description, notes, value_label
@@ -333,10 +333,10 @@ def test_wrongly_typed_it_says_what_is_needed(typed: str, said: str) -> None:
 
 
 def test_adding_one() -> None:
-    graph, at = with_normal_curve(Graph((GraphLine(""),)))
+    graph, at = with_distribution(Graph((GraphLine(""),)), PRESETS[0])
     assert [line.text for line in graph.lines] == ["y = normal(m, s)", "m = 0", "s = 1"]
     assert at == 0 and graph.lines[2].low > 0 and not read_graph(graph).errors()
-    graph, at = with_normal_curve(replace(graph, view=View()))
+    graph, at = with_distribution(replace(graph, view=View()), PRESETS[0])
     assert at == 3 and graph.lines[3].text == "y = normal(m_1, s_1)"
     assert not read_graph(graph).errors()
     assert graph.lines[3].colour != graph.lines[0].colour
@@ -383,7 +383,7 @@ def test_lines_latex_lines_loses_nothing(graph: Graph) -> None:
 
 
 def test_it_is_code_that_pgfplots_draws() -> None:
-    graph, _ = with_normal_curve(Graph((GraphLine("(0, 1), (1, 3), (2, 5)", fit=R2),)))
+    graph, _ = with_distribution(Graph((GraphLine("(0, 1), (1, 3), (2, 5)", fit=R2),)), PRESETS[0])
     source = to_tikz(graph)
     assert r"\addplot[blue] {2*x + 1};" in source
     assert "% best fit, label: equation and r^2" in source

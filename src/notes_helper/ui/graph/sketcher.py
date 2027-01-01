@@ -40,15 +40,15 @@ from notes_helper.core.graph import (
     View,
     read_graph,
     slider_text,
-    with_normal_curve,
 )
+from notes_helper.core.graph_chance import Preset, with_distribution
 from notes_helper.core.graph_edit import GraphSession, Sketch
 from notes_helper.core.graph_paste import Columns, with_columns
 from notes_helper.core.graph_tikz import Code, from_tikz, to_tikz, with_view
 from notes_helper.ui import motion
 from notes_helper.ui.graph.latex import LatexPanel, problem_text
 from notes_helper.ui.graph.lines import LinesPanel, is_redo
-from notes_helper.ui.graph.menus import AxesMenu, LineLookMenu
+from notes_helper.ui.graph.menus import AxesMenu, DistributionMenu, LineLookMenu
 from notes_helper.ui.graph.plane import PlaneView
 from notes_helper.ui.themed import set_icon
 
@@ -114,7 +114,7 @@ class GraphSketcher(QWidget):
         lines = self.lines
         lines.text_changed.connect(self._set_text)
         lines.added.connect(self.add_line)
-        lines.normal_added.connect(self.add_normal_curve)
+        lines.distribution_requested.connect(self.open_distribution_menu)
         lines.columns_pasted.connect(self.paste_columns)
         lines.removed.connect(self.remove_line)
         lines.look_requested.connect(self.open_look_menu)
@@ -287,9 +287,27 @@ class GraphSketcher(QWidget):
         self.lines.focus_line(index)
 
     @Slot()
-    def add_normal_curve(self) -> None:
-        """A normal curve with its two sliders, and the plane on it; the cursor in its line."""
-        graph, index = with_normal_curve(self.session.graph)
+    def open_distribution_menu(self) -> DistributionMenu:
+        """The list of distributions to add, under its button."""
+        button = self.lines.distribution_button
+        menu = DistributionMenu(self)
+        menu.picked.connect(self.add_distribution)
+
+        def closed() -> None:
+            button.show_open(False)
+            button.setFocus(Qt.FocusReason.PopupFocusReason)
+
+        menu.closed.connect(closed)
+        button.show_open(True)
+        menu.popup_at(button.mapToGlobal(QPoint(0, button.height() + 4)))
+        return menu
+
+    @Slot(object)
+    def add_distribution(self, preset: object) -> None:
+        """A distribution with its sliders, and the plane on it; the cursor in its line."""
+        if not isinstance(preset, Preset):
+            return
+        graph, index = with_distribution(self.session.graph, preset)
         if len(graph.lines) > MAX_LINES:
             return
         self._change(graph)
@@ -340,8 +358,9 @@ class GraphSketcher(QWidget):
         """The pop-up for a line's colour and style, under its key."""
         graph = self.session.graph
         button = self.lines.rows[index].key_button
-        lines = read_graph(graph).lines
-        kind = lines[index].kind
+        read = read_graph(graph)
+        lines = read.lines
+        kind, alone = lines[index].kind, lines[index].distribution is not None
         curves = {
             i: (graph.lines[i], said.latex())
             for i, said in enumerate(lines)
@@ -351,7 +370,9 @@ class GraphSketcher(QWidget):
             graph.lines[index],
             points=kind is LineKind.POINTS,
             region=kind is LineKind.REGION,
-            others=curves if kind is LineKind.CURVE else None,
+            bars=kind is LineKind.BARS,
+            part=alone and bool(lines[index].limits),
+            others=curves if kind is LineKind.CURVE and not alone else None,
             parent=self,
         )
 
@@ -366,7 +387,8 @@ class GraphSketcher(QWidget):
         menu.colour_picked.connect(lambda colour: look(colour=colour))
         menu.style_picked.connect(pick_style)
         menu.shade_picked.connect(lambda shade: look(shade=shade))
-        menu.fit_picked.connect(lambda fit: look(fit=fit))
+        menu.fit_picked.connect(lambda fit, curve: look(fit=fit, fit_curve=curve))
+        menu.number_picked.connect(lambda on: look(number=on))
         menu.hide_toggled.connect(lambda: look(hidden=not self.session.graph.lines[index].hidden))
         menu.closed.connect(lambda: button.setFocus(Qt.FocusReason.PopupFocusReason))
         menu.popup_at(button.mapToGlobal(QPoint(-6, button.height() + 10)))

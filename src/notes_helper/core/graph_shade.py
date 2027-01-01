@@ -3,7 +3,8 @@
 ``shades`` gives what to fill, as the heights of both edges along x. ``value_label`` is the
 number beside it: the integral, where what is below the x-axis counts as negative, or the
 area, where it counts as positive. ``notes`` says, for a line's row, why there is no shade or
-no number, and the same for a line of best fit and a normal curve (task 9.24).
+no number, and the same for a line of best fit and a distribution (tasks 9.24 and 10.4).
+The part of ``y = tdist(v)`` is shaded by itself: its number is ``graph_chance``'s.
 
 The number is worked out from the curve itself, not from what shows, so it is the same at any
 zoom. A curve that is not whole between its limits gets none: a gap (1/x over 0), an end
@@ -36,17 +37,19 @@ from notes_helper.core.graph import (
     paths,
     peaks,
     read_graph,
-    spread_fault,
+    value_fault,
 )
-from notes_helper.core.graph_expr import Var, compiled, constant, names, number_text
-from notes_helper.core.graph_fit import ABOUT, equation, r_squared, short, text
+from notes_helper.core.graph_chance import EXAMPLE, NoValueError, bounds, chance
+from notes_helper.core.graph_chance import in_words as distribution_in_words
+from notes_helper.core.graph_expr import NORMAL, Call, Var, compiled, number_text
+from notes_helper.core.graph_fit import ABOUT, NO_FIT, equation, r_squared, short, text
 from notes_helper.core.graph_region import in_words
+from notes_helper.core.graph_stats import normal_between
 
 type Height = Callable[[float], float]
 type Values = tuple[tuple[str, float], ...]
 
 WORDS: Final = {ShadeValue.INTEGRAL: "Integral", ShadeValue.AREA: "Area"}
-EXAMPLE: Final = "{0 < x < 3}"
 
 # The limits and the number
 
@@ -60,31 +63,6 @@ class Found:
     area: float = math.nan
     reason: str = ""
     bare: bool = False
-
-
-class _NoValueError(Exception):
-    """Its text is a ``reason``."""
-
-
-def _bounds(reads: Sequence[Read], values: Mapping[str, float]) -> tuple[float, float]:
-    """The least and the greatest x the limits of every curve allow."""
-    low, high = -math.inf, math.inf
-    x = Var("x")
-    for limit in (limit for read in reads for limit in read.limits):
-        for left, sign, right in zip(limit.parts, limit.signs, limit.parts[1:], strict=False):
-            if left == x and not names(right) & {"x", "y"}:
-                end, above = constant(right, values), sign[0] == "<"
-            elif right == x and not names(left) & {"x", "y"}:
-                end, above = constant(left, values), sign[0] == ">"
-            else:
-                end, above = math.nan, False
-            if not math.isfinite(end):
-                raise _NoValueError(f"the limits must be numbers for x, such as {EXAMPLE}")
-            if above:
-                high = min(high, end)
-            else:
-                low = max(low, end)
-    return low, high
 
 
 CELLS: Final = 256  # the pieces a curve is looked at in
@@ -106,8 +84,8 @@ class _Curve:
         self.name = name
         self.left = BUDGET
 
-    def fault(self, said: str) -> _NoValueError:
-        return _NoValueError(f"{self.name} {said}")
+    def fault(self, said: str) -> NoValueError:
+        return NoValueError(f"{self.name} {said}")
 
     def place(self, x: float) -> str:
         """``x`` as a message has it: to a ten-thousandth of the limits."""
@@ -149,12 +127,12 @@ class _Curve:
 
     def check(self) -> list[float]:
         """The heights at every ``CELLS``-th of the way, once the curve is known to be
-        whole. Raises ``_NoValueError`` if it is not."""
+        whole. Raises ``NoValueError`` if it is not."""
         places = [self.low + self.span * i / CELLS for i in range(CELLS)] + [self.high]
         heights = [self.at(x) for x in places]
         there = [i for i, v in enumerate(heights) if v == v]
         if not there:
-            raise _NoValueError(f"{self.name} is not between the limits")
+            raise NoValueError(f"{self.name} is not between the limits")
         first, last = there[0], there[-1]
         for i, way in ((0, 1), (CELLS, -1)):
             if heights[i] == heights[i]:
@@ -297,11 +275,12 @@ def found(read: Read, other: Read | None, values: Values) -> Found:
     given = dict(values)
     reads = [read] if other is None else [read, other]
     try:
-        low, high = _bounds(reads, given)
+        part = bounds(reads, given)
+        low, high = part.low, part.high
         if low >= high:
-            raise _NoValueError("nothing is between the limits")
+            raise NoValueError("nothing is between the limits")
         if not math.isfinite(high - low):
-            return Found(reason="no limits", bare=True)
+            return _one_sided(read, other, given, low, high)
         curves: list[_Curve] = []
         peaked = [peak for one in reads for peak in peaks(one, given)]
         extra = around_peaks(peaked, low, high)
@@ -310,8 +289,21 @@ def found(read: Read, other: Read | None, values: Values) -> Found:
             curve = compiled(one.tree, given)
             curves.append(_Curve(lambda x, f=curve: f(x, 0.0), low, high, name, extra))  # type: ignore[misc]
         return _measured(curves)
-    except _NoValueError as why:
+    except NoValueError as why:
         return Found(reason=str(why))
+
+
+def _one_sided(
+    read: Read, other: Read | None, values: Mapping[str, float], low: float, high: float
+) -> Found:
+    """The area of a normal curve alone past a limit, which is known without an end."""
+    tree = read.tree
+    if other is None and math.isfinite(max(low, -high)) and isinstance(tree, Call):
+        mean, deviation = peaks(read, values)[0] if peaks(read, values) else (math.nan, 0.0)
+        if tree.name == NORMAL and tree.args[0] == Var("x") and deviation > 0:
+            area = normal_between(mean, deviation, low, high)
+            return Found(area, area)
+    return Found(reason="no limits", bare=True)
 
 
 def _measured(curves: Sequence[_Curve]) -> Found:
@@ -365,8 +357,11 @@ def _number(value: float, size: float) -> str:
 
 
 def shaded(line: GraphLine, read: Read) -> Shade | None:
-    """The shade a line has now: one that is no curve ``y = ...`` waits with it."""
-    return line.shade if read.kind is LineKind.CURVE and not line.hidden else None
+    """The shade a line has now: one that is no curve ``y = ...`` waits with it, and so does
+    one of a distribution, which has its part."""
+    if line.hidden or read.kind is not LineKind.CURVE or read.distribution is not None:
+        return None
+    return line.shade
 
 
 def _other(shade: Shade, read: GraphRead) -> Read | None:
@@ -409,12 +404,15 @@ def notes(graph: Graph, read: GraphRead) -> dict[int, str]:
     """Why a line has no shade, no number, no best fit or no curve, for its row."""
     said: dict[int, str] = {}
     for index, line in enumerate(graph.lines):
-        if not line.hidden and (fault := spread_fault(read.lines[index], read.values)):
+        if not line.hidden and (fault := value_fault(read.lines[index], read.values)):
             said[index] = fault
             continue
+        part = chance(line, read.lines[index], read.values) if line.number else None
+        if part is not None and part.reason:
+            said[index] = f"No probability: {part.reason}"
         fit = fit_of(line, read.lines[index], read.values)
         if fit is not None and fit.reason:
-            said[index] = f"No line of best fit: {fit.reason}"
+            said[index] = f"{NO_FIT[line.fit_curve]}: {fit.reason}"
         elif fit is not None and fit.r2 is None:
             said[index] = "r\u00b2 is not defined: every y is the same"
         shade = shaded(line, read.lines[index])
@@ -527,6 +525,12 @@ def _areas(
     return tuple(parts), tuple(sides)
 
 
+def _has_part(line: GraphLine, read: Read, values: Mapping[str, float]) -> bool:
+    """Whether the line is the curve of a distribution with a part to shade."""
+    part = chance(line, read, values) if read.kind is LineKind.CURVE else None
+    return part is not None and not part.reason
+
+
 def shades(
     graph: Graph, read: GraphRead, view: View, width: float, height: float
 ) -> tuple[Shaded, ...]:
@@ -534,9 +538,13 @@ def shades(
     done: list[Shaded] = []
     for index, line in enumerate(graph.lines):
         here = _curves(graph, read, index)
-        if here is None:
+        if here is not None:
+            _, said, other, values = here
+        elif _has_part(line, read.lines[index], read.values):
+            said, other = read.lines[index], None
+            values = known(said, read.values)
+        else:
             continue
-        _, said, other, values = here
         parts, sides = _areas(said, other, values, view, width, height)
         signs = {a > b for part in parts for _, a, b in part if abs(a - b) > 1e-9 * view.height}
         if parts:
@@ -561,6 +569,9 @@ def description(
     shown: list[str] = []
     for index, (line, said) in enumerate(zip(graph.lines, read.lines, strict=True)):
         if not said.drawn() or line.hidden or said.kind is LineKind.REGION:
+            continue
+        if said.distribution is not None:
+            shown.append(distribution_in_words(line, said, read.values))
             continue
         name = line.text.strip()
         if len(said.points) > POINTS_SHOWN:

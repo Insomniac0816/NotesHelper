@@ -17,7 +17,11 @@ r"""A graph as pgfplots code, and back (task 8.10). No Qt, and no TeX: we read i
   from the points, so what the plot says is only for LaTeX
 - a region (task 10.3): a plot and the same plot closed along the bottom or the top of the
   axis, see ``graph_region_tikz``
+- a curve of best fit (task 10.4): the same, with ``% best fit: quadratic, label: ...``
 - a normal curve: ``normal(x,0,1)``, declared as a function on the axis
+- another distribution (task 10.4): what pgfplots draws is worked out, as ``ybar interval``
+  with a coordinate for each bar or as a formula with numbers, and the comment after it says
+  what it is: ``% distribution: y = binomial(n, p)``. Back in the app that is what counts
 
 Anything else is not dropped silently: ``Problem`` names the line and what is wrong with it.
 The lines pgfplots cannot draw, such as ``x^2 + y^2 = 4``, are written as comments
@@ -29,20 +33,25 @@ in radians in the app; pgfplots has them in degrees unless the axis says
 
 from __future__ import annotations
 
+import math
 import re
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, replace
 from typing import Final
 
+from notes_helper.core import graph_stats
 from notes_helper.core.graph import (
     COLOURS,
     MAX_LABEL,
     MAX_LINES,
     SLIDER_HIGH,
     SLIDER_LOW,
+    FitCurve,
     FitLabel,
     Graph,
     GraphLine,
     GraphRead,
+    Limit,
     LineKind,
     LineStyle,
     Read,
@@ -52,7 +61,10 @@ from notes_helper.core.graph import (
     fit_of,
     read_graph,
     read_line,
+    read_lines,
+    value_fault,
 )
+from notes_helper.core.graph_chance import Bar, all_bars, chance
 from notes_helper.core.graph_expr import (
     INVERSE_TRIG,
     NORMAL,
@@ -64,6 +76,7 @@ from notes_helper.core.graph_expr import (
     Num,
     Var,
     constant,
+    distributions,
     names,
     normals,
     number_text,
@@ -102,9 +115,13 @@ _MIXED: Final = re.compile(r"^([a-z]+)!\S+$")  # green!60!black
 
 
 SHADE_OPACITY: Final = 0.25
+BAR_OPACITY: Final = 0.3
+CHOSEN_OPACITY: Final = 0.5  # the bars in a part, and
+OUTSIDE_OPACITY: Final = 0.07  # the others then
 FILL_BETWEEN: Final = r"% needs \usepgfplotslibrary{fillbetween}"
 _AXIS_NAME: Final = "x-axis"
 _WORDS: Final = {ShadeValue.INTEGRAL: "Integral", ShadeValue.AREA: "Area"}
+_NO_LABEL: Final = " (no label)"
 _FIT_WORDS: Final = {
     FitLabel.NONE: "none",
     FitLabel.EQUATION: "equation",
@@ -113,6 +130,7 @@ _FIT_WORDS: Final = {
 # Brackets around the square: pgfplots has its own idea of a minus before a power.
 _NORMAL_DECLARED: Final = rf"{NORMAL}(\x,\m,\s)=1/(\s*sqrt(2*pi))*exp(-(((\x-\m)/\s)^2)/2);"
 
+_PLOTTED: Final = (LineKind.CURVE, LineKind.BARS)
 _GIVEN: Final = (LineKind.SLIDER, LineKind.VALUE)  # lines that give a letter its value
 
 
@@ -168,7 +186,11 @@ def to_tikz(graph: Graph) -> str:
                 filled.add(index)
             body.append(region or _comment(line, named.get(index, "")))
             continue
-        plot = _plot(line, said, view, named.get(index, ""))
+        name = named.get(index, "")
+        if said.kind in _PLOTTED and said.tree is not None and distributions(said.tree):
+            plot = _distribution(line, said, graph, read, name)
+        else:
+            plot = _plot(line, said, view, name)
         if plot is not None:
             plotted.add(index)
         body.append(plot or _comment(line, named.get(index, "")))
@@ -179,11 +201,15 @@ def to_tikz(graph: Graph) -> str:
     for index, line in enumerate(graph.lines):
         if line.shade is None or read.lines[index].kind is LineKind.EMPTY:
             continue
+        if read.lines[index].distribution is not None:
+            body.append(_shade_comment(graph, read.lines, named, index))  # it waits
+            continue
         to = line.shade.to
         if index not in plotted or read.lines[index].kind is not LineKind.CURVE:
             body.append(_shade_comment(graph, read.lines, named, index))
         elif to is None:
-            body.append(_shade_to_axis(line, read.lines[index], line.shade))
+            drawn_as = _worked_out(read.lines[index], read.values)
+            body.append(_shade_to_axis(line, drawn_as, line.shade))
         elif to in plotted and read.lines[to].kind is LineKind.CURVE:
             body.append(_shade_between(line, line.shade, named[index], named[to], read, index))
         else:
@@ -255,6 +281,8 @@ def _path_names(graph: Graph, reads: tuple[Read, ...]) -> dict[int, str]:
     for index, line in enumerate(graph.lines):
         if line.shade is None:
             continue
+        if reads[index].distribution is not None:
+            wanted.add(index)
         if line.shade.to is not None:
             wanted |= {index, line.shade.to}
         elif line.hidden or _plot(line, reads[index], graph.view) is None:
@@ -346,19 +374,123 @@ def _region(line: GraphLine, said: Read, graph: Graph, read: GraphRead | None) -
     """A region as code; None if pgfplots has no way to fill it."""
     if line.hidden or not all(map(_plain_name, said.uses())):
         return None
+    if said.region is not None and any(map(distributions, said.region.parts)):
+        return None
     domain = _ends(said) if said.limits else ""
     return written(line, said, _TO_TEX[line.colour], domain, graph, read)
 
 
 def _best_fit(line: GraphLine, said: Read, label: FitLabel) -> str:
-    """The line of best fit after its points; only the comment if there is none."""
-    note = f"  % best fit, label: {_FIT_WORDS[label]}"
+    """The line or curve of best fit after its points; only the comment if there is none."""
+    kind = "" if line.fit_curve is FitCurve.LINE else f": {line.fit_curve.value}"
+    note = f"  % best fit{kind}, label: {_FIT_WORDS[label]}"
     fit = fit_of(line, said, {})
     if fit is None or not fit.ok:
         return f"{note}, {line.style.value}" if line.style is not LineStyle.SOLID else note
     slope, start = _exact(fit.slope), _exact(fit.start)
     start = f"- {start[1:]}" if start.startswith("-") else f"+ {start}"
-    return rf"\addplot[{', '.join(_look(line))}] {{{slope}*x {start}}};" + f"\n{note}"
+    formula = f"{slope}*x {start}"
+    if line.fit_curve is FitCurve.EXPONENTIAL:
+        formula = f"exp({formula})"
+    elif line.fit_curve is FitCurve.QUADRATIC:
+        slope = f"- {slope[1:]}" if slope.startswith("-") else f"+ {slope}"
+        formula = f"{_exact(fit.square)}*x^2 {slope}*x {start}"
+    return rf"\addplot[{', '.join(_look(line))}] {{{formula}}};" + f"\n{note}"
+
+
+# Distributions: pgfplots knows none, and gets them worked out for the sliders as they are
+
+BAR_WIDTH: Final = 0.8  # of the space each bar has
+LEAST_BAR: Final = 1e-6  # of the highest: a bar lower than this is left out
+
+
+def _heights_formula(name: str, v: float) -> str:
+    """The curve of ``tdist(v)`` or ``chi2(v)``, with numbers that TeX can work with: what
+    gamma functions come to for a large v is far outside them, the top of the curve is not."""
+    if name == graph_stats.T:
+        top, power = number_text(graph_stats.t_top(v)), number_text((v + 1) / 2)
+        return f"{top}*exp(-{power}*ln(1 + x^2/{number_text(v)}))"
+    place, height = graph_stats.chi2_top(v)
+    top, power = number_text(height), number_text(abs(v / 2 - 1))
+    if v == 2:
+        return f"{top}*exp(-x/2)"
+    if v < 2:
+        return f"{top}*exp(-{power}*ln(x) - x/2)"
+    middle = number_text(place)
+    return f"{top}*exp({power}*(ln(x/{middle}) - x/{middle} + 1))"
+
+
+def _worked_out(said: Read, values: Mapping[str, float]) -> Read:
+    """A curve with the formula of each distribution in place of its name."""
+    if said.tree is None or not distributions(said.tree):
+        return said
+
+    def change(part: Expr) -> Expr:
+        if isinstance(part, Call) and part.name in graph_stats.CURVES:
+            return parse(_heights_formula(part.name, constant(part.args[1], values)), pgf=True)
+        return part
+
+    return replace(said, tree=rebuilt(said.tree, change))
+
+
+def _distribution(
+    line: GraphLine, said: Read, graph: Graph, read: GraphRead, name: str
+) -> str | None:
+    """The plot of a line with a distribution, and the comment that says what it is; None if
+    there is nothing to draw, or no way to."""
+    if line.hidden or value_fault(said, read.values):
+        return None
+    note = f"  % distribution{'' if line.number else _NO_LABEL}: {line.text.strip()}"
+    if said.kind is LineKind.BARS:
+        plots = _bar_plots(line, all_bars(line, said, read.values), graph.view, name)
+        return f"{plots}\n{note}" if plots else None  # none: all of them are far away
+    drawn = _worked_out(said.whole(), read.values)
+    starts = any(one == graph_stats.CHI2 for one, _ in distributions(said.tree or Num(0)))
+    if starts and not drawn.limits:  # it has no logarithm at 0, where it starts
+        low = max(graph.view.x_min, graph.view.width / 1000)
+        high = max(graph.view.x_max, low + graph.view.width)
+        drawn = replace(drawn, limits=(Limit((Num(low), Var("x"), Num(high)), ("<", "<")),))
+    plot = _plot(line, drawn, graph.view, name)
+    if plot is None:
+        return None
+    part = chance(line, said, read.values)
+    if part is not None and not part.reason:
+        low = max(part.low, graph.view.x_min, graph.view.width / 1000 if starts else -math.inf)
+        high = min(part.high, graph.view.x_max)
+        if low < high:
+            assert drawn.tree is not None
+            plot += (
+                f"\n\\addplot[{_fill(line)}, fill opacity={SHADE_OPACITY},"
+                f" domain={_domain(low, high)}]\n  {{{to_pgf(drawn.tree)}}} \\closedcycle;"
+            )
+    return f"{plot}\n{note}"
+
+
+def _bar_plots(line: GraphLine, bars: Sequence[Bar], view: View, name: str) -> str:
+    """All the bars, and over them those in the part. ``name``: of their path."""
+    path = f"name path={name}, " if name else ""
+    colour = _TO_TEX[line.colour]
+    top = max(bar.height for bar in bars)
+    low, high = view.x_min - FAR * view.width, view.x_max + FAR * view.width
+    seen = [b for b in bars if b.height >= LEAST_BAR * top and low < b.at < high]
+
+    def plot(some: Sequence[Bar], opacity: float, path: str = "") -> str:
+        places = [f"({number_text(b.at - 0.5)},{number_text(b.height)})" for b in some]
+        # The last place is only where the last bar ends.
+        places.append(f"({number_text(some[-1].at + 0.5)},0)")
+        rows = [" ".join(places[i : i + 4]) for i in range(0, len(places), 4)]
+        return (
+            f"\\addplot[{path}{colour}, ybar interval, bar interval width={BAR_WIDTH},\n"
+            f"  fill={colour}, fill opacity={opacity}] coordinates\n"
+            f"  {{{'\n   '.join(rows)}}};"
+        )
+
+    chosen = [bar for bar in seen if bar.chosen]
+    parted = any(bar.chosen is not None for bar in bars)
+    plots = [plot(seen, OUTSIDE_OPACITY if parted else BAR_OPACITY, path)] if seen else []
+    if chosen:
+        plots.append(plot(chosen, CHOSEN_OPACITY))
+    return "\n".join(plots)
 
 
 def _exact(value: float) -> str:
@@ -402,6 +534,10 @@ def _comment(line: GraphLine, name: str = "") -> str:
         look.append(f"{number_text(line.low)} to {number_text(line.high)}")
     if line.fit is not None:
         look.append(f"best fit: {_FIT_WORDS[line.fit]}")
+        if line.fit_curve is not FitCurve.LINE:
+            look.append(f"curve: {line.fit_curve.value}")
+    if not line.number:
+        look.append(_NO_LABEL.strip(" ()"))
     if name:
         look.append(f"path {name}")
     return f"% line: {line.text.strip()} ({', '.join(look)})"
@@ -409,10 +545,12 @@ def _comment(line: GraphLine, name: str = "") -> str:
 
 # Reading
 
+_DISTRIBUTION: Final = re.compile(r"^%\s*distribution\s*(\(no label\))?\s*:\s*(.*?)\s*$")
 _KEPT: Final = re.compile(r"^%\s*line:\s*(.*?)\s*(?:\(([^()]*)\))?\s*$")
 _KEPT_SHADE: Final = re.compile(r"^%\s*shade:\s*(.+?)\s+to\s+(.+?)\s*(?:\((\w+)\))?\s*$")
 _BEST_FIT: Final = re.compile(
-    r"^%\s*best fit(?:,\s*label:\s*([^,]*?))?\s*(?:,\s*(dashed|dotted|solid))?\s*$"
+    r"^%\s*best fit(?::\s*(line|quadratic|exponential))?(?:,\s*label:\s*([^,]*?))?\s*"
+    r"(?:,\s*(dashed|dotted|solid))?\s*$"
 )
 _DECLARED: Final = re.compile(NORMAL + r"\s*\(\s*(\\\w+)\s*,\s*(\\\w+)\s*,\s*(\\\w+)\s*\)\s*=(.*)")
 _BETWEEN: Final = re.compile(r"fill\s+between\b")
@@ -460,6 +598,8 @@ _IGNORED: Final = frozenset(
         "ylabel style",
         "every axis plot",
         "line cap",
+        "bar interval width",
+        "bar interval shift",
         "samples at",
     }
 )
@@ -516,6 +656,8 @@ class _Reader:
         self.paths: dict[str, int] = {}  # the names of lines, with where each starts
         self.shades: list[_ShadeRead] = []
         self.regions: list[RegionRead] = []
+        self.bars: list[int] = []  # where plots with bars start, until a comment names them
+        self.worked_out: dict[int, str] = {}  # what plots of distributions said themselves
         self.unwanted = self.corners = False
         self.options: dict[str, tuple[int, str]] = {}
         self.ranges: list[tuple[int, float, float]] = []
@@ -560,7 +702,11 @@ class _Reader:
             self.shades.append(_ShadeRead(self.at, shade[1], to, _value_of(shade[3])))
             return
         if best := _BEST_FIT.match(comment):
-            self._read_best_fit(_label_of(best[1]), best[2])
+            curve = FitCurve(best[1]) if best[1] else FitCurve.LINE
+            self._read_best_fit(_label_of(best[2]), curve, best[3])
+            return
+        if named := _DISTRIBUTION.match(comment):
+            self._read_distribution(named[2], named[1] is None)
             return
         match = _KEPT.match(comment)
         if match is None:
@@ -579,6 +725,10 @@ class _Reader:
                 line = replace(line, low=float(ends[1]), high=float(ends[2]))
             elif part.startswith("best fit"):
                 line = replace(line, fit=_label_of(part.partition(":")[2]))
+            elif part.startswith("curve: ") and part[7:] in set(FitCurve):
+                line = replace(line, fit_curve=FitCurve(part[7:]))
+            elif part == "no label":
+                line = replace(line, number=False)
             elif part.startswith("path "):
                 name = part.removeprefix("path ").strip()
         if look and not known:  # the brackets are the line's own: (1, 2)
@@ -591,7 +741,32 @@ class _Reader:
                 self.paths[name] = self.at
             self.lines.append((self.at, line))
 
-    def _read_best_fit(self, label: FitLabel, style: str | None) -> None:
+    def _read_distribution(self, text: str, number: bool) -> None:
+        """The plots before this comment are this distribution: what they say was worked out
+        from it, and only their look counts."""
+        tree = read_line(text).tree
+        if tree is None or not distributions(tree):
+            self.problem(self.at, "is not right: it names a distribution, as tdist(5)")
+            return
+        while self.shades and self.shades[-1].plot is not None:
+            if self.lines and self.shades[-1].at < self.lines[-1][0]:
+                break
+            self.shades.pop()  # its part
+        look: tuple[int, GraphLine] | None = None
+        while self.lines and self.lines[-1][0] in self.bars:
+            look = self.lines.pop()
+            self.bars.remove(look[0])
+        plain = self.lines and self.lines[-1][0] not in (*self.comments, *self.worked_out)
+        if look is None and plain and read_line(self.lines[-1][1].text).kind is LineKind.CURVE:
+            look = self.lines.pop()
+            self.worked_out[look[0]] = look[1].text
+        if look is None:
+            self.problem(self.at, "is not right: a distribution comes right after its plot")
+            return
+        at, line = look
+        self.lines.append((at, replace(line, text=text, number=number)))
+
+    def _read_best_fit(self, label: FitLabel, curve: FitCurve, style: str | None) -> None:
         """The plot before this comment is the line of best fit of the points before it."""
         kinds = [read_line(line.text).kind for _, line in self.lines[-2:]]
         if not kinds or LineKind.POINTS not in (kinds[-1], kinds[0]):
@@ -603,7 +778,8 @@ class _Reader:
             self.paths = {name: place for name, place in self.paths.items() if place != at}
             look = look or plot.style
         at, points = self.lines[-1]
-        self.lines[-1] = at, replace(points, fit=label, style=look or points.style)
+        look = look or points.style
+        self.lines[-1] = at, replace(points, fit=label, fit_curve=curve, style=look)
 
     def check(self, graph: Graph) -> None:
         """Names without a value: seen only once everything is read."""
@@ -840,7 +1016,7 @@ class _Reader:
             self.at += 1
         self._spaces()
         look = GraphLine(colour="", text="")
-        marks, domain = False, None
+        marks, bars, domain = False, False, None
         name, fill, drawn = "", None, True
         seen_opacity: int | None = None
         if self.source.startswith("[", self.at):
@@ -863,6 +1039,8 @@ class _Reader:
                     look = replace(look, style=LineStyle(key))
                 elif key == "only marks":
                     marks = True
+                elif key == "ybar interval":
+                    bars = True
                 elif key == "mark":
                     marks = marks or value != "none"
                 elif key == "domain":
@@ -881,7 +1059,10 @@ class _Reader:
         if self.source.startswith("coordinates", self.at):
             self.at += len("coordinates")
             self._spaces()
-            text = self._coordinates(marks)
+            text = "" if bars else self._coordinates(marks)
+            if bars:
+                self.group("{", "}")
+                self.bars.append(start)
         elif self.source.startswith("{", self.at):
             text = self._expression(self.group("{", "}"), domain)
         elif self.source.startswith("(", self.at):
@@ -905,7 +1086,7 @@ class _Reader:
             self._spaces()
             if fill is None:
                 raise _UnsupportedError("is not right: a shade needs a colour, such as fill=blue")
-        elif fill is not None:
+        elif fill is not None and not bars:
             raise _UnsupportedError(r"is not supported: fill without \closedcycle at the end")
         elif not drawn:
             raise _UnsupportedError("is not supported: draw=none without a fill")
@@ -962,6 +1143,7 @@ class _Reader:
         """``lines``, in their order, with the shades the code gives them."""
         done = [line for _, line in lines]
         reads = [read_line(line.text) for line in done]
+        drawn_as = [read_line(self.worked_out.get(at, line.text)) for at, line in lines]
         places = {at: index for index, (at, _) in enumerate(lines)}
 
         def named(name: str) -> int:
@@ -979,7 +1161,7 @@ class _Reader:
         def of_plot(shade: _ShadeRead) -> int:
             assert shade.plot is not None
             wanted = read_line(shade.plot)
-            same = [i for i, said in enumerate(reads) if said == wanted and not done[i].hidden]
+            same = [i for i, said in enumerate(drawn_as) if said == wanted and not done[i].hidden]
             free = [i for i in same if done[i].shade is None]
             alike = [i for i in free if done[i].colour in (shade.colour, "")]
             if not same:
@@ -1116,6 +1298,11 @@ class _Reader:
             at = self.options.get(key, self.options.get(f"{key[0]}max", (0, "")))[0]
             self.problem(at, f"is not right: {key} must be less than {key[0]}max")
             view = start
+        for at in self.bars:
+            self.problem(
+                at, "is not right: a comment such as % distribution: y = poisson(4) goes after bars"
+            )
+        self.lines = [item for item in self.lines if item[0] not in self.bars]
         self.lines.sort(key=lambda item: item[0])
         self.lines = merged(self.lines, self.regions, self.unwanted, self.problem)
         lines = self._shaded(self.lines)
@@ -1243,12 +1430,15 @@ def _as_typed(graph: Graph, before: Graph) -> Graph:
     """``graph`` with each line's text as it was in ``before``, where it says the same. The
     values, all at the start of the code, go back to their places between the lines."""
     waiting = list(range(len(before.lines)))
+    reads = read_lines(before)
     # Each with its index in ``before``, if it was there, and in ``graph``.
     lines: list[tuple[int | None, int]] = []
     values: list[tuple[int | None, int]] = []
     typed = list(graph.lines)
     for now, line in enumerate(graph.lines):
-        same = next((i for i in waiting if _same(line, before.lines[i], graph.view)), None)
+        same = next(
+            (i for i in waiting if _same(line, before.lines[i], reads[i], graph.view)), None
+        )
         if same is not None:
             waiting.remove(same)
             line = replace(line, text=before.lines[same].text)
@@ -1280,10 +1470,11 @@ def _gives(line: GraphLine, name: str) -> bool:
     return said.kind in _GIVEN and said.name == name
 
 
-def _same(new: GraphLine, old: GraphLine, view: View) -> bool:
+def _same(new: GraphLine, old: GraphLine, was: Read, view: View) -> bool:
+    """``was``: what ``old`` says in its graph."""
     if new.text == old.text:
         return True
-    said, was = read_line(new.text), read_line(old.text)
+    said = read_line(new.text)
     if said.kind is not was.kind or was.kind is LineKind.ERROR:
         return False
     if said.kind in _GIVEN:
@@ -1293,9 +1484,12 @@ def _same(new: GraphLine, old: GraphLine, view: View) -> bool:
         region = _region(replace(new, hidden=False), said, plain, None)
         alike = replace(old, colour=new.colour, hidden=False)
         return region is not None and region == _region(alike, was, plain, None)
+    if said.tree is not None and distributions(said.tree):
+        return said == was
     one, other = _plot(replace(new, hidden=False), said, view), None
     if one is not None:
         look = replace(old, colour=new.colour, style=new.style, hidden=False, fit=new.fit)
+        look = replace(look, fit_curve=new.fit_curve)
         other = _plot(look, was, view)
     return one is not None and one == other
 

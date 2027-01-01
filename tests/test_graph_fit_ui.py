@@ -42,7 +42,7 @@ from notes_helper.core.theme_styles import (
 from notes_helper.core.tree import Tree
 from notes_helper.db import Repository, connect
 from notes_helper.ui.graph.lines import LineRow
-from notes_helper.ui.graph.menus import FIT_LINE, NO_FIT, LineLookMenu
+from notes_helper.ui.graph.menus import FIT_LINE, NO_FIT, DistributionMenu, LineLookMenu
 from notes_helper.ui.graph.painter import GraphLook, fit_place, fit_rows, paint_graph
 from notes_helper.ui.graph.sketcher import GraphSketcher
 from notes_helper.ui.reader.pdf_export import PdfLook, paper_tokens, write_pdf
@@ -264,7 +264,10 @@ def test_paste_in_the_right_click_menu(qtbot: QtBot, sketcher: GraphSketcher) ->
 
 def test_add_normal_curve_by_mouse(sketcher: GraphSketcher) -> None:
     start(sketcher)
-    click(sketcher.lines.normal_button)
+    click(sketcher.lines.distribution_button)
+    menu = QApplication.activePopupWidget()
+    assert isinstance(menu, DistributionMenu)
+    click(menu.buttons[0])
     assert [one.text for one in sketcher.graph.lines] == ["y = normal(m, s)", "m = 0", "s = 1"]
     assert focused() is row(sketcher).field and sketcher.graph.view.y_max < 1
     press(Key.Key_Z, CTRL)
@@ -276,8 +279,11 @@ def test_add_normal_curve_by_keyboard_and_move_its_sliders(sketcher: GraphSketch
     start(sketcher, GraphLine("y = x"))
     sketcher.lines.add_button.setFocus(Qt.FocusReason.TabFocusReason)
     press(Key.Key_Tab)
-    assert focused() is sketcher.lines.normal_button
+    assert focused() is sketcher.lines.distribution_button
     press(Key.Key_Return)
+    menu = QApplication.activePopupWidget()
+    assert isinstance(menu, DistributionMenu)
+    QTest.keyClick(menu, Key.Key_Return)
     assert focused() is row(sketcher, 1).field
     slider = row(sketcher, 3).slider
     slider.setFocus(Qt.FocusReason.TabFocusReason)
@@ -293,7 +299,8 @@ def test_add_normal_curve_by_keyboard_and_move_its_sliders(sketcher: GraphSketch
 
 def test_a_full_graph_takes_no_more(sketcher: GraphSketcher) -> None:
     start(sketcher, *[GraphLine("y = x")] * (MAX_LINES - 2))
-    assert sketcher.lines.add_button.isEnabled() and not sketcher.lines.normal_button.isEnabled()
+    assert sketcher.lines.add_button.isEnabled()
+    assert not sketcher.lines.distribution_button.isEnabled()
 
 
 def test_lines_latex_lines(sketcher: GraphSketcher) -> None:

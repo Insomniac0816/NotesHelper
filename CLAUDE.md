@@ -49,6 +49,10 @@ Node: `id, note_id, parent_id, position, type, content, style, source_page, imag
 - An inequality in a graph is a line of kind `REGION` (`core/graph_region.py`): its sign alone sets
   the edge (dashed for < and >), its `style` and `shade` are kept but unused. `Graph.unwanted` and
   `Graph.corners` hold for the whole graph and are written only when on.
+- A distribution alone in its line (`core/graph_stats.py` the numbers, `core/graph_chance.py` the rest)
+  is drawn whole: its part (`{x > 2}`) is the one whose probability shows. `normal` is older: its part cuts
+  it. Binomial and Poisson are lines of kind `BARS`. A graph that gives a value to every letter of a name such as
+  `poisson` keeps those letters multiplied (`read_lines`).
 - A chart (bar, line, pie) is kept the same way, in `graph` too: its JSON has a `chart` key, a
   graph's never does. Read either with `core/drawing.py`. It has its own copy of its numbers.
 - A geometry diagram is kept there too, with a `geometry` key: named points, and shapes that hold
