@@ -127,6 +127,7 @@ class GraphSketcher(QWidget):
         self.latex.history_changed.connect(self._show_history)
         self.plane.moved.connect(self._move)
         self.plane.axes_requested.connect(self.open_axes_menu)
+        self.plane.resized.connect(self._show_meeting)
         app = QApplication.instance()
         if isinstance(app, QApplication):
             app.focusChanged.connect(self._on_focus)
@@ -249,7 +250,13 @@ class GraphSketcher(QWidget):
         self.lines.set_graph(graph, read, pasted[:2] if pasted is not None else None)
         self.plane.set_graph(graph, read)
         self.plane.set_line(self.lines.current_line())
+        self._show_meeting()
         self._show_history()
+
+    @Slot()
+    def _show_meeting(self) -> None:
+        """Say so where the regions have no overlap, or none in the part shown."""
+        self.lines.show_meeting(self.plane.meeting())
 
     @Slot()
     def _show_history(self) -> None:
@@ -343,6 +350,7 @@ class GraphSketcher(QWidget):
         menu = LineLookMenu(
             graph.lines[index],
             points=kind is LineKind.POINTS,
+            region=kind is LineKind.REGION,
             others=curves if kind is LineKind.CURVE else None,
             parent=self,
         )
@@ -374,6 +382,7 @@ class GraphSketcher(QWidget):
         if not self.session.move(view):
             return
         self.plane.set_graph(self.session.graph)
+        self._show_meeting()
         if self._latex:
             self.latex.put(with_view(self.latex.text, old, view), join=self._moved_code)
             self._moved_code = True
@@ -397,6 +406,7 @@ class GraphSketcher(QWidget):
         if not isinstance(graph, Graph):
             return
         now = self.session.graph
+        switched = (now.unwanted, now.corners) != (graph.unwanted, graph.corners)
         self._change(
             replace(
                 now,
@@ -404,8 +414,10 @@ class GraphSketcher(QWidget):
                 x_label=graph.x_label,
                 y_label=graph.y_label,
                 grid=graph.grid,
+                unwanted=graph.unwanted,
+                corners=graph.corners,
             ),
-            "axes",
+            None if switched else "axes",
         )
         self.plane.set_start(graph.view)
         if self._latex:

@@ -40,6 +40,7 @@ from notes_helper.core.graph import (
 )
 from notes_helper.core.graph_expr import Var, compiled, constant, names, number_text
 from notes_helper.core.graph_fit import ABOUT, equation, r_squared, short, text
+from notes_helper.core.graph_region import in_words
 
 type Height = Callable[[float], float]
 type Values = tuple[tuple[str, float], ...]
@@ -546,12 +547,20 @@ def shades(
 # In words
 
 
-def description(graph: Graph) -> str:
-    """The graph in words, for a screen reader: "Graph of y = x^2 and (1, 2)"."""
+WIDTH: Final = 480.0  # of the picture the words are about, in px, where there is no other
+
+
+def description(
+    graph: Graph, view: View | None = None, size: tuple[float, float] | None = None
+) -> str:
+    """The graph in words, for a screen reader: "Graph of y = x^2 and (1, 2)". Of regions it
+    says whether they overlap in ``view``, on a picture of ``size``; None: the graph's own."""
     read = read_graph(graph)
+    seen = view or graph.view
+    regions = in_words(graph, read, seen, *(size or (WIDTH, WIDTH * seen.shape)))
     shown: list[str] = []
     for index, (line, said) in enumerate(zip(graph.lines, read.lines, strict=True)):
-        if not said.drawn() or line.hidden:
+        if not said.drawn() or line.hidden or said.kind is LineKind.REGION:
             continue
         name = line.text.strip()
         if len(said.points) > POINTS_SHOWN:
@@ -570,6 +579,8 @@ def description(graph: Graph) -> str:
                 number = number.removeprefix("= ").replace("\u2248", "about")
                 name += f", {word.lower()} {number}"
         shown.append(name)
+    if regions:
+        shown.append(regions)
     if not shown:
         return "Empty graph"
     if len(shown) == 1:

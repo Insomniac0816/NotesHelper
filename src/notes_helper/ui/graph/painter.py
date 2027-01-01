@@ -39,13 +39,13 @@ from notes_helper.core.graph import (
     GraphRead,
     LineStyle,
     View,
-    draw,
     fit_of,
     read_graph,
     ticks,
 )
 from notes_helper.core.graph_expr import number_text
 from notes_helper.core.graph_fit import Pieces, equation, r_squared
+from notes_helper.core.graph_region import Corner, Region, corners, drawn, filled
 from notes_helper.core.graph_shade import Column, Shaded, shades, value_label
 from notes_helper.ui.text_formats import (
     MATH_FAMILIES,
@@ -70,6 +70,15 @@ HALO: Final = 0.85  # how opaque the ground behind a number is
 SHADE: Final = 0.24  # how opaque the area under a curve is, and
 STRONG_SHADE: Final = 0.38  # in High contrast
 SHADE_SIDE: Final = 0.7  # its straight sides
+# The same for regions: a lone one is a shade. Of several each is paler, so that their overlap,
+# in the note's ink, stands out; and so is the part not wanted, where up to all of them lie.
+PALE: Final = 0.13
+FULL_PALE: Final = 3  # with more regions each is paler still
+OVERLAP: Final = 0.40
+NOT_WANTED: Final = 0.19
+STRONG_PALE: Final = 0.16  # in High contrast
+STRONG_OVERLAP: Final = 0.44
+STRONG_NOT_WANTED: Final = 0.30
 PICTURE_SCALE: Final = 2.5  # a picture file has this many pixels for each px
 MINUS: Final = "\u2212"
 
@@ -89,10 +98,14 @@ class GraphLook:
     label: str
     lines: dict[str, str]
     shade: float = SHADE
+    pale: float = PALE
+    overlap: float = OVERLAP
+    not_wanted: float = NOT_WANTED
 
     @classmethod
     def of(cls, tokens: ThemeTokens, ground: str | None = None) -> GraphLook:
         """The look in ``tokens``, on ``ground`` (None: the window's)."""
+        strong = tokens.name.startswith("high_contrast")
         return cls(
             ground=ground or tokens.window_bg,
             border=tokens.border,
@@ -101,7 +114,10 @@ class GraphLook:
             number=tokens.text_muted,
             label=tokens.text,
             lines={colour: str(getattr(tokens, f"note_{colour}")) for colour in COLOURS},
-            shade=STRONG_SHADE if tokens.name.startswith("high_contrast") else SHADE,
+            shade=STRONG_SHADE if strong else SHADE,
+            pale=STRONG_PALE if strong else PALE,
+            overlap=STRONG_OVERLAP if strong else OVERLAP,
+            not_wanted=STRONG_NOT_WANTED if strong else NOT_WANTED,
         )
 
 
@@ -250,29 +266,47 @@ def paint_graph(
     painter.setClipPath(shape, Qt.ClipOperation.IntersectClip)
     if graph.grid:
         _paint_grid(painter, places, look, detail)
+    regions = filled(graph, said, view, rect.width(), rect.height())
+    shared = [one for one in regions if one.index is None]  # where all of them overlap
+    painter.save()
+    if shared:
+        # Without the regions' own colours, or the more regions the darker, and the harder to
+        # see is a line across it.
+        around = _region_path(places, shared[0])
+        around.addRect(rect.adjusted(-1, -1, 1, 1))  # odd-even: all but the overlap
+        painter.setClipPath(around, Qt.ClipOperation.IntersectClip)
+    for region in regions:
+        if region.index is not None:
+            _paint_region(painter, places, region, look, _opacity(graph, regions, region, look))
+    painter.restore()
+    for region in shared:
+        _paint_region(painter, places, region, look, look.overlap)
     areas = shades(graph, said, view, rect.width(), rect.height())
     for area in areas:
         _paint_shade(painter, places, area, look)
     _paint_axes(painter, places, graph, look, detail, label_right, label_left, covered)
-    drawn = draw(graph, said, view, rect.width(), rect.height())
-    for line in sorted(drawn, key=lambda d: d.index == focused):
+    lines = drawn(graph, said, view, rect.width(), rect.height())
+    for line in sorted(lines, key=lambda d: d.index == focused):
         width = line_width * (FOCUSED if line.index == focused else 1.0)
         painter.setPen(curve_pen(look.lines[line.colour], line.style, width))
         painter.setBrush(Qt.BrushStyle.NoBrush)
         for path in line.paths:
             painter.drawPolyline(QPolygonF([places.point(p) for p in path]))
-    for line in drawn:
+    for line in lines:
         _paint_points(painter, places, line, look, line_width, detail)
     taken: list[QRectF] = []
     for area in areas:
         if (label := value_label(graph, said, area.index)) is not None:
             _paint_value(painter, places, area, label, look, detail, taken)
-    for line in drawn:
+    marked = corners(graph, said)
+    if marked:
+        taken += _paint_corners(painter, places, marked, look, line_width, detail, covered)
+    for line in lines:
         if line.points and line.paths:
             rows = fit_rows(graph, said, line.index)
             if rows:
                 clear = [*taken, *covered]
-                box = _paint_fit(painter, places, line, drawn, rows, look, detail, clear)
+                box = _paint_fit(painter, places, line, lines, rows, look, detail, clear)
                 taken += [box] if box is not None else []
     painter.restore()
     if border:
@@ -309,6 +343,127 @@ def _paint_shade(painter: QPainter, places: Places, area: Shaded, look: GraphLoo
     painter.setPen(QPen(side, 1.5))
     for x, top, bottom in area.sides:
         painter.drawLine(places.point((x, top)), places.point((x, bottom)))
+
+
+def _opacity(graph: Graph, regions: Sequence[Region], region: Region, look: GraphLook) -> float:
+    if region.index is None:
+        return look.overlap
+    if graph.unwanted:
+        return look.not_wanted
+    count = sum(one.index is not None for one in regions)
+    if count <= FULL_PALE:
+        return look.pale if count > 1 else look.shade
+    # Where nearly all of many overlap, no darker than where three do: the overlap stands out.
+    return float(1 - (1 - look.pale) ** (FULL_PALE / count))
+
+
+def _region_path(places: Places, region: Region) -> QPainterPath:
+    """In one path, or a thin line would show where two of its outlines touch."""
+    path = QPainterPath()
+    path.setFillRule(Qt.FillRule.OddEvenFill)
+    for outline in region.outlines:
+        path.addPolygon(QPolygonF([places.point(p) for p in outline]))
+        path.closeSubpath()
+    return path
+
+
+def _paint_region(
+    painter: QPainter, places: Places, region: Region, look: GraphLook, opacity: float
+) -> None:
+    """A region in its line's colour, see-through, over the grid and under all the rest."""
+    fill, side = QColor(look.lines[region.colour]), QColor(look.lines[region.colour])
+    fill.setAlphaF(opacity)
+    side.setAlphaF(SHADE_SIDE)
+    painter.fillPath(_region_path(places, region), fill)
+    painter.setPen(QPen(side, 1.5))
+    painter.setBrush(Qt.BrushStyle.NoBrush)
+    for cut in region.cuts:
+        painter.drawPolyline(QPolygonF([places.point(p) for p in cut]))
+
+
+CORNER_RADIUS: Final = 5.0
+CORNER_GAP: Final = 10.0  # between a corner and its label
+
+
+def _paint_corners(
+    painter: QPainter,
+    places: Places,
+    marked: Sequence[Corner],
+    look: GraphLook,
+    line_width: float,
+    detail: bool,
+    covered: Sequence[QRectF],
+) -> list[QRectF]:
+    """The corners of the overlap: full ones, and rings for those not in it themselves. Each
+    with its numbers, away from the overlap. Where the labels are."""
+    shown = [c for c in marked if places.rect.contains(places.point(c.place))]
+    if not shown:
+        return []
+    ink = QColor(look.lines["white"])
+    scale = 1.0 if detail else 0.6
+    for corner in shown:
+        painter.setPen(QPen(ink, line_width * 0.8 * scale))
+        painter.setBrush(ink if corner.closed else QColor(look.ground))
+        painter.drawEllipse(
+            places.point(corner.place), CORNER_RADIUS * scale, CORNER_RADIUS * scale
+        )
+    if not detail:
+        return []
+    spots = [places.point(c.place) for c in marked]
+    middle = QPointF(sum(p.x() for p in spots) / len(spots), sum(p.y() for p in spots) / len(spots))
+    font = maths_font(POINT_LABEL_SIZE)
+    metrics = QFontMetricsF(font)
+    room = places.rect.adjusted(6, 6, -6, -6)
+    taken: list[QRectF] = []
+    for corner in shown:
+        at = places.point(corner.place)
+        size = QSizeF(metrics.horizontalAdvance(corner.label) + 12, 26)
+        box = corner_place(at, middle, size, room, [*taken, *covered], spots)
+        taken.append(box)
+        ground = QColor(look.ground)
+        ground.setAlphaF(HALO)
+        painter.setPen(Qt.PenStyle.NoPen)
+        painter.setBrush(ground)
+        painter.drawRoundedRect(box, 7, 7)
+        painter.setPen(QColor(look.label))
+        painter.setFont(font)
+        painter.drawText(QPointF(box.left() + 6, box.top() + 18.5), corner.label)
+    return taken
+
+
+def corner_place(
+    at: QPointF,
+    middle: QPointF,
+    size: QSizeF,
+    room: QRectF,
+    taken: Sequence[QRectF],
+    spots: Sequence[QPointF],
+) -> QRectF:
+    """Where the label of the corner ``at`` goes: on the side away from ``middle`` if there
+    is room, else the nearest way round from there that is free."""
+    out = math.atan2(at.y() - middle.y(), at.x() - middle.x()) if at != middle else -0.7
+    boxes: list[QRectF] = []
+    for turn in (0, 1, -1, 2, -2, 3, -3, 4, -4, 5, -5, 6, -6, 7, -7, 8):
+        way = out + turn * math.pi / 8
+        across, up = math.cos(way), math.sin(way)
+        # As far out as the box needs to clear the corner in this direction.
+        reach = min(
+            (size.width() / 2 + CORNER_GAP) / max(abs(across), 1e-9),
+            (size.height() / 2 + CORNER_GAP) / max(abs(up), 1e-9),
+        )
+        box = QRectF(QPointF(0, 0), size)
+        box.moveCenter(QPointF(at.x() + across * reach, at.y() + up * reach))
+        boxes.append(box)
+        if (
+            room.contains(box)
+            and not any(box.intersects(other) for other in taken)
+            and not any(box.contains(spot) for spot in spots)
+        ):
+            return box
+    first = boxes[0]
+    first.moveLeft(max(min(first.left(), room.right() - first.width()), room.left()))
+    first.moveTop(max(min(first.top(), room.bottom() - first.height()), room.top()))
+    return first
 
 
 def _paint_value(

@@ -27,6 +27,7 @@ from PySide6.QtWidgets import QLabel, QToolButton, QWidget
 
 from notes_helper.core import design_scale
 from notes_helper.core.graph import Graph, GraphRead, View, read_graph
+from notes_helper.core.graph_region import meeting
 from notes_helper.core.graph_shade import description
 from notes_helper.ui.graph.painter import PLANE_LINE, GraphLook, paint_graph
 from notes_helper.ui.theme import ThemeTokens, current_tokens
@@ -48,6 +49,7 @@ class PlaneView(QWidget):
     moved = Signal(object)  # the View to show now
     axes_requested = Signal()
     clicked = Signal()  # a press on the plane itself
+    resized = Signal()
 
     def __init__(self, parent: QWidget | None = None) -> None:
         super().__init__(parent)
@@ -146,7 +148,12 @@ class PlaneView(QWidget):
 
     def _describe(self) -> None:
         self.setAccessibleName("Graph plane")
-        self.setAccessibleDescription(f"{description(self._graph)}. {KEYS_HINT}")
+        said = description(self._graph, self.shown_view(), (self.width(), self.height()))
+        self.setAccessibleDescription(f"{said}. {KEYS_HINT}")
+
+    def meeting(self) -> str:
+        """What to say about the overlap of the regions in the part shown."""
+        return meeting(self._graph, self._read, self.shown_view(), self.width(), self.height())
 
     @Slot()
     def _restyle(self) -> None:
@@ -273,6 +280,8 @@ class PlaneView(QWidget):
         super().resizeEvent(event)
         self._place_buttons()
         self._place_hint()
+        self._describe()
+        self.resized.emit()
 
     def _place_buttons(self) -> None:
         for index, button in enumerate(self.buttons):

@@ -56,8 +56,10 @@ from notes_helper.core.graph import (
     Shade,
     ShadeValue,
     View,
+    read_graph,
 )
 from notes_helper.core.graph_expr import ExprError, constant, number_text, parse
+from notes_helper.core.graph_region import has_region
 from notes_helper.ui.colour_menu import ColourDot
 from notes_helper.ui.graph.painter import curve_pen, maths_font
 from notes_helper.ui.icons import icon
@@ -89,6 +91,11 @@ FIT_NAMES: Final = {
     FitLabel.R_SQUARED: "With r\u00b2",
 }
 OTHERS_SHOWN: Final = 5  # the curves to choose from without scrolling
+
+
+EDGE_TEXT: Final = "Dashed for < and >, solid for \u2264 and \u2265"
+UNWANTED_TEXT: Final = "Shade the part not wanted"
+CORNERS_TEXT: Final = "Mark the corners of the overlap"
 
 
 class _SmallPopup(QFrame):
@@ -251,8 +258,8 @@ class _CurveButton(QAbstractButton):
 
 class LineLookMenu(_SmallPopup):
     """How one line looks. ``points``: it has no line to style but its line of best fit.
-    ``others``: the other curves
-    of the graph by their index, each with its maths, to shade to; None: this line cannot be
+    ``region``: nor has it, as its sign sets its edge. ``others``: the other curves of the
+    graph by their index, each with its maths, to shade to; None: this line cannot be
     shaded."""
 
     colour_picked = Signal(str)
@@ -266,6 +273,7 @@ class LineLookMenu(_SmallPopup):
         line: GraphLine,
         *,
         points: bool = False,
+        region: bool = False,
         others: dict[int, tuple[GraphLine, str]] | None = None,
         parent: QWidget | None = None,
     ) -> None:
@@ -294,6 +302,11 @@ class LineLookMenu(_SmallPopup):
         self.label_buttons: dict[FitLabel, _WordButton] = {}
         if points:
             self._build_fit(layout, line)
+        elif region:
+            layout.addWidget(_small("Edge"))
+            self.edge_label = QLabel(EDGE_TEXT)
+            self.edge_label.setTextFormat(Qt.TextFormat.PlainText)
+            layout.addWidget(self.edge_label)
         else:
             self._build_style(layout, line)
         self.shade_buttons: dict[str, _WordButton] = {}
@@ -613,6 +626,20 @@ class AxesMenu(_SmallPopup):
         self.grid_check.setChecked(graph.grid)
         self.grid_check.toggled.connect(self._take_grid)
         layout.addWidget(self.grid_check, 5, 0, 1, 5)
+        self.unwanted_check: _GridCheck | None = None
+        self.corners_check: _GridCheck | None = None
+        if has_region(read_graph(graph)):
+            rule = QFrame()
+            rule.setProperty("role", "separator")
+            layout.addWidget(rule, 6, 0, 1, 5)
+            self.unwanted_check = _GridCheck(UNWANTED_TEXT)
+            self.unwanted_check.setChecked(graph.unwanted)
+            self.unwanted_check.toggled.connect(lambda on: self._take(unwanted=on))
+            layout.addWidget(self.unwanted_check, 7, 0, 1, 5)
+            self.corners_check = _GridCheck(CORNERS_TEXT)
+            self.corners_check.setChecked(graph.corners)
+            self.corners_check.toggled.connect(lambda on: self._take(corners=on))
+            layout.addWidget(self.corners_check, 8, 0, 1, 5)
 
     def _field(self, text: str, name: str, width: int) -> QLineEdit:
         field = QLineEdit(text)

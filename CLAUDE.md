@@ -46,6 +46,9 @@ Node: `id, note_id, parent_id, position, type, content, style, source_page, imag
 - Image nodes: `content` is the caption (searchable), `image_path` the file (never indexed)
 - A graph is an image node with its source in `graph` (JSON, never indexed) and no
   `image_path`: the app draws it. Saved graphs and the Workshop's plane have their own tables.
+- An inequality in a graph is a line of kind `REGION` (`core/graph_region.py`): its sign alone sets
+  the edge (dashed for < and >), its `style` and `shade` are kept but unused. `Graph.unwanted` and
+  `Graph.corners` hold for the whole graph and are written only when on.
 - A chart (bar, line, pie) is kept the same way, in `graph` too: its JSON has a `chart` key, a
   graph's never does. Read either with `core/drawing.py`. It has its own copy of its numbers.
 - A geometry diagram is kept there too, with a `geometry` key: named points, and shapes that hold

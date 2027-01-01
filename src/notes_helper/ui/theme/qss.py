@@ -1313,7 +1313,7 @@ QFrame#colourMenu QLabel, QAbstractButton#colourDot {
     background-color: transparent;
 }
 QFrame#cardMenuPopup QFrame[role="separator"], QFrame#colourMenu QFrame[role="separator"],
-QFrame#graphMenu QFrame[role="separator"] {
+QFrame#graphMenu QFrame[role="separator"], QFrame#graphPanel QFrame[role="separator"] {
     background-color: $border;
     max-height: 1px;
     min-height: 1px;

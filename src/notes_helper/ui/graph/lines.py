@@ -64,6 +64,7 @@ from notes_helper.core.graph import (
 from notes_helper.core.graph_expr import ExprError, constant, number_text, parse
 from notes_helper.core.graph_fit import BestFit, Pieces, equation, r_squared
 from notes_helper.core.graph_paste import read_columns
+from notes_helper.core.graph_region import edge_style
 from notes_helper.core.graph_shade import notes, shaded
 from notes_helper.ui.graph.menus import COLOUR_NAMES, STYLE_NAMES
 from notes_helper.ui.graph.painter import MINUS, code_families, curve_pen, maths_font
@@ -118,15 +119,28 @@ class KeyButton(QAbstractButton):
         self._point = False
         self._wrong = False
         self._shaded = False
+        self._style = LineStyle.SOLID
 
-    def show_line(self, line: GraphLine, *, point: bool, wrong: bool, shaded: bool = False) -> None:
+    def show_line(
+        self,
+        line: GraphLine,
+        *,
+        point: bool,
+        wrong: bool,
+        shaded: bool = False,
+        edge: LineStyle | None = None,
+    ) -> None:
+        """``edge``: of a region, whose sign sets its dash and not the line's style."""
         self._line, self._point, self._wrong, self._shaded = line, point, wrong, shaded
+        self._style = edge or line.style
         look = COLOUR_NAMES[line.colour]
         if point and line.fit is not None:
             look += f", {STYLE_NAMES[line.style].lower()} line of best fit"
+        elif edge is not None:
+            look += f", region with a {STYLE_NAMES[edge].lower()} edge"
         elif not point:
             look += f", {STYLE_NAMES[line.style].lower()}"
-        if shaded:
+        if shaded and edge is None:
             look += ", shaded"
         if line.hidden:
             look += ", hidden"
@@ -175,8 +189,8 @@ class KeyButton(QAbstractButton):
             corner = design_scale.TINY
             painter.drawRoundedRect(QRectF(middle.x() - 10, middle.y(), 20, 12), corner, corner)
         pen = curve_pen(colour, LineStyle.SOLID, 4)
-        if self._line.style is not LineStyle.SOLID:
-            dashed = self._line.style is LineStyle.DASHED
+        if self._style is not LineStyle.SOLID:
+            dashed = self._style is LineStyle.DASHED
             pen.setDashPattern([1.0, 1.75] if dashed else [0.12, 1.5])
         painter.setPen(pen)
         painter.drawLine(middle - QPointF(10, 0), middle + QPointF(10, 0))
@@ -552,7 +566,8 @@ class LineRow(QFrame):
             line,
             point=read.kind is LineKind.POINTS,
             wrong=wrong,
-            shaded=shaded(line, read) is not None,
+            shaded=shaded(line, read) is not None or read.kind is LineKind.REGION,
+            edge=edge_style(read),
         )
         # A slider has no colour; its place stays, so every line starts at the same one.
         given = read.kind in (LineKind.SLIDER, LineKind.VALUE)
@@ -668,6 +683,8 @@ class LinesPanel(QScrollArea):
         self._layout.addWidget(self.add_button, 0, Qt.AlignmentFlag.AlignLeft)
         self._layout.addWidget(self.normal_button, 0, Qt.AlignmentFlag.AlignLeft)
         self._layout.addWidget(self.examples)
+        self.meeting = _Meeting()
+        self._layout.addWidget(self.meeting)
         self._layout.addStretch()
         self.setWidget(host)
         theme_signal().changed.connect(self._restyle)
@@ -705,6 +722,10 @@ class LinesPanel(QScrollArea):
         self.examples.setVisible(blank)
         self.add_button.setEnabled(len(graph.lines) < MAX_LINES)
         self.normal_button.setEnabled(len(graph.lines) <= MAX_LINES - NORMAL_LINES)
+
+    def show_meeting(self, text: str) -> None:
+        """What to say about the overlap of the regions, "" for nothing."""
+        self.meeting.show_text(text)
 
     def _add_row(self) -> None:
         row = LineRow()
@@ -755,6 +776,41 @@ class LinesPanel(QScrollArea):
         if host is not None:
             host.adjustSize()
         self.ensureWidgetVisible(row, 0, 60)
+
+
+class _Meeting(QWidget):
+    """A line across, and under it that the regions have no overlap, or none that shows."""
+
+    def __init__(self, parent: QWidget | None = None) -> None:
+        super().__init__(parent)
+        self.setObjectName("graphClear")
+        rule = QFrame()
+        rule.setProperty("role", "separator")
+        self._icon = QLabel()
+        self._icon.setFixedSize(20, 20)
+        self.label = QLabel()
+        self.label.setObjectName("graphShadeNote")
+        self.label.setWordWrap(True)
+        layout = QGridLayout(self)
+        layout.setContentsMargins(8, 4, 8, 0)
+        layout.setHorizontalSpacing(10)
+        layout.setVerticalSpacing(12)
+        layout.addWidget(rule, 0, 0, 1, 2)
+        layout.addWidget(self._icon, 1, 0, Qt.AlignmentFlag.AlignTop)
+        layout.addWidget(self.label, 1, 1)
+        layout.setColumnStretch(1, 1)
+        theme_signal().changed.connect(self._restyle)
+        self._restyle()
+        self.hide()
+
+    @Slot()
+    def _restyle(self) -> None:
+        self._icon.setPixmap(icon("info", current_tokens().text_muted, 20).pixmap(20, 20))
+
+    def show_text(self, text: str) -> None:
+        if text != self.label.text():
+            self.label.setText(text)
+        self.setVisible(bool(text))
 
 
 class _Examples(QWidget):

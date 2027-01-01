@@ -15,6 +15,8 @@ r"""A graph as pgfplots code, and back (task 8.10). No Qt, and no TeX: we read i
 - a line of best fit (task 9.24): ``\addplot[blue] {1.97*x + 0.15};`` right after its points,
   with the comment ``% best fit, label: equation and r^2`` after it. It is worked out again
   from the points, so what the plot says is only for LaTeX
+- a region (task 10.3): a plot and the same plot closed along the bottom or the top of the
+  axis, see ``graph_region_tikz``
 - a normal curve: ``normal(x,0,1)``, declared as a function on the axis
 
 Anything else is not dropped silently: ``Problem`` names the line and what is wrong with it.
@@ -70,6 +72,21 @@ from notes_helper.core.graph_expr import (
     rebuilt,
     to_pgf,
     to_text,
+)
+from notes_helper.core.graph_region import shown
+from notes_helper.core.graph_region_tikz import (
+    BESIDE,
+    CLOSED,
+    EDGE,
+    FLAGS,
+    WORKED_OUT,
+    RegionRead,
+    edge_text,
+    flags,
+    merged,
+    together,
+    values_in,
+    written,
 )
 
 MAX_LENGTH: Final = 100_000
@@ -132,6 +149,9 @@ def to_tikz(graph: Graph) -> str:
     body: list[str] = []
     named = _path_names(graph, read.lines)
     plotted: set[int] = set()
+    filled: set[int] = set()
+    if (kept := flags(graph)) is not None:
+        body.append(kept)
     for index, (line, said) in enumerate(zip(graph.lines, read.lines, strict=True)):
         plain = all(map(_plain_name, (said.name, *said.uses())))
         if said.kind in _GIVEN and said.tree is not None and plain:
@@ -141,12 +161,21 @@ def to_tikz(graph: Graph) -> str:
             continue
         if said.kind is LineKind.EMPTY:
             continue
+        if said.kind is LineKind.REGION:
+            # One with a shade that waits for it to be a curve again needs a name: a comment.
+            region = None if index in named else _region(line, said, graph, read)
+            if region is not None:
+                filled.add(index)
+            body.append(region or _comment(line, named.get(index, "")))
+            continue
         plot = _plot(line, said, view, named.get(index, ""))
         if plot is not None:
             plotted.add(index)
         body.append(plot or _comment(line, named.get(index, "")))
         if plot is not None and line.fit is not None and said.kind is LineKind.POINTS:
             body.append(_best_fit(line, said, line.fit))
+    if filled and filled == set(shown(graph, read)):
+        body += together(graph, read, FAR)
     for index, line in enumerate(graph.lines):
         if line.shade is None or read.lines[index].kind is LineKind.EMPTY:
             continue
@@ -174,7 +203,9 @@ def to_tikz(graph: Graph) -> str:
     ]
     drawn = [read.lines[i] for i in plotted]
     declaring = [said for said in read.lines if said.kind in _GIVEN]
-    if any(said.tree is not None and normals(said.tree) for said in (*drawn, *declaring)):
+    trees = [said.tree for said in (*drawn, *declaring) if said.tree is not None]
+    trees += [tree for index in filled for tree in values_in(read.lines[index])]
+    if any(map(normals, trees)):
         options.append(f"  declare function={{{_NORMAL_DECLARED}}},")
     for function, ends in zip(declared, ranges, strict=True):
         options.append(f"  declare function={{{function}}},{ends}")
@@ -309,6 +340,14 @@ def _plot(line: GraphLine, said: Read, view: View, name: str = "") -> str | None
             return None
         look.append(f"domain={ends}")
     return rf"\addplot[{', '.join(look)}] {{{to_pgf(said.tree)}}};"
+
+
+def _region(line: GraphLine, said: Read, graph: Graph, read: GraphRead | None) -> str | None:
+    """A region as code; None if pgfplots has no way to fill it."""
+    if line.hidden or not all(map(_plain_name, said.uses())):
+        return None
+    domain = _ends(said) if said.limits else ""
+    return written(line, said, _TO_TEX[line.colour], domain, graph, read)
 
 
 def _best_fit(line: GraphLine, said: Read, label: FitLabel) -> str:
@@ -476,6 +515,8 @@ class _Reader:
         self.lines: list[tuple[int, GraphLine]] = []  # with where each starts
         self.paths: dict[str, int] = {}  # the names of lines, with where each starts
         self.shades: list[_ShadeRead] = []
+        self.regions: list[RegionRead] = []
+        self.unwanted = self.corners = False
         self.options: dict[str, tuple[int, str]] = {}
         self.ranges: list[tuple[int, float, float]] = []
         self.degrees = True
@@ -509,6 +550,10 @@ class _Reader:
 
     def _read_comment(self, comment: str) -> None:
         if "axis" not in self.begun:
+            return
+        if said := FLAGS.match(comment):
+            self.unwanted = self.unwanted or "not wanted" in said[1]
+            self.corners = self.corners or "corners" in said[1]
             return
         if shade := _KEPT_SHADE.match(comment):
             to = None if shade[2] == _AXIS_NAME else shade[2]
@@ -638,6 +683,10 @@ class _Reader:
             self._environment(name)
         elif name == "addplot":
             self._addplot(match.start())
+        elif name == "draw" and (edge := EDGE.match(self.source, self.at)):
+            self._upright(match.start(), edge)
+        elif name == "fill" and (beside := BESIDE.match(self.source, self.at)):
+            self._beside(match.start(), beside)
         elif name in ("usepackage", "documentclass", "centering", "usepgfplotslibrary"):
             raise _UnsupportedError(rf"is not supported: \{name}. Only the picture goes here.")
         else:
@@ -735,9 +784,58 @@ class _Reader:
         if plain(part) != plain(_NORMAL_DECLARED):
             self.problem(at, f"is not supported: another formula with the name {NORMAL}")
 
+    def _look(self, options: str, at: int) -> tuple[GraphLine, str]:
+        """The colour and the style in the options of a ``\\draw`` or a ``\\fill``, and the
+        colour it fills with."""
+        look, fill = GraphLine(colour=""), ""
+        for place, key, value in _options(options, at):
+            said = value if key in ("color", "draw") and value != "none" else key
+            if said in _FROM_TEX:
+                look = replace(look, colour=_FROM_TEX[said])
+            elif key in ("dashed", "dotted", "solid"):
+                look = replace(look, style=LineStyle(key))
+            elif key == "fill":
+                fill = self._fill_colour(place, value)
+            elif key not in _IGNORED and key not in ("draw", "fill opacity", "opacity"):
+                self.problem(place, f"is not supported: {key[:40]}")
+        return look, fill or look.colour
+
+    def _x(self, text: str) -> str:
+        """The line ``x = 3`` at a place of the axis."""
+        try:
+            tree = _app_names(self._radians(parse(text.strip("{} "), pgf=True)))
+        except ExprError as error:
+            raise _UnsupportedError(f"is not right: {error}") from None
+        if names(tree) & {"x", "y"}:
+            raise _UnsupportedError("is not supported: x or y in a place on the axis")
+        return edge_text(tree)
+
+    def _upright(self, start: int, edge: re.Match[str]) -> None:
+        """A line as high as the axis: the edge of ``x >= 2``."""
+        if "axis" not in self.begun:
+            raise _UnsupportedError(r"is not right: \draw goes inside \begin{axis}")
+        text = self._x(edge[2])
+        if self._x(edge[3]) != text:
+            raise _UnsupportedError("is not supported: a line between two places")
+        look, _ = self._look(edge[1], edge.start(1))
+        self.lines.append((start, replace(look, text=text)))
+        self.at = edge.end()
+
+    def _beside(self, start: int, fill: re.Match[str]) -> None:
+        """What is filled beside one such line, or between two."""
+        if "axis" not in self.begun:
+            raise _UnsupportedError(r"is not right: \fill goes inside \begin{axis}")
+        edges = [self._x(fill[2]), *([self._x(fill[4])] if fill[4] else [])]
+        _, colour = self._look(fill[1], fill.start(1))
+        self.regions.append(RegionRead(start, tuple(edges), int(fill[3] or 0), colour))
+        self.at = fill.end()
+
     def _addplot(self, start: int) -> None:
         if "axis" not in self.begun:
             raise _UnsupportedError(r"is not right: \addplot goes inside \begin{axis}")
+        if again := WORKED_OUT.match(self.source, start):  # from the regions, not from here
+            self.at = again.end()
+            return
         if self.source.startswith("+", self.at):
             self.at += 1
         self._spaces()
@@ -792,6 +890,15 @@ class _Reader:
             word = self.source[self.at : self._line_end(self.at)].split() or ["nothing"]
             raise _UnsupportedError(rf"is not supported: \addplot with {word[0][:40]}")
         self.skip()
+        if (region := CLOSED.match(self.source, self.at)) is not None:
+            self.at = region.end()
+            if fill is None:
+                raise _UnsupportedError("is not right: a region needs a colour, such as fill=blue")
+            if not self.source.startswith(";", self.at):
+                raise _UnsupportedError("is not right: it needs a ; at the end")
+            self.at += 1
+            self.regions.append(RegionRead(start, (text,), int(region[1]), fill))
+            return
         closed = self.source.startswith(r"\closedcycle", self.at)
         if closed:
             self.at += len(r"\closedcycle")
@@ -1010,6 +1117,7 @@ class _Reader:
             self.problem(at, f"is not right: {key} must be less than {key[0]}max")
             view = start
         self.lines.sort(key=lambda item: item[0])
+        self.lines = merged(self.lines, self.regions, self.unwanted, self.problem)
         lines = self._shaded(self.lines)
         if "domain" in self.options:
             at, value = self.options["domain"]
@@ -1030,6 +1138,8 @@ class _Reader:
                 _label_text(self.options.get("xlabel", (0, ""))[1]),
                 _label_text(self.options.get("ylabel", (0, ""))[1]),
                 grid != "none",
+                self.unwanted,
+                self.corners,
             ).arranged(range(min(len(lines), MAX_LINES)))
         )
 
@@ -1143,6 +1253,9 @@ def _as_typed(graph: Graph, before: Graph) -> Graph:
             waiting.remove(same)
             line = replace(line, text=before.lines[same].text)
         said = read_line(line.text)
+        if said.kind is LineKind.REGION and same is not None and not line.hidden:
+            # What a region does not use, and would again as a curve or as points.
+            line = replace(before.lines[same], colour=line.colour, shade=line.shade, hidden=False)
         given = said.kind in _GIVEN
         if given and same is None:
             same = next((i for i in waiting if _gives(before.lines[i], said.name)), None)
@@ -1175,6 +1288,11 @@ def _same(new: GraphLine, old: GraphLine, view: View) -> bool:
         return False
     if said.kind in _GIVEN:
         return said.name == was.name and said.tree == was.tree
+    if said.kind is LineKind.REGION:
+        plain = Graph(view=view)
+        region = _region(replace(new, hidden=False), said, plain, None)
+        alike = replace(old, colour=new.colour, hidden=False)
+        return region is not None and region == _region(alike, was, plain, None)
     one, other = _plot(replace(new, hidden=False), said, view), None
     if one is not None:
         look = replace(old, colour=new.colour, style=new.style, hidden=False, fit=new.fit)

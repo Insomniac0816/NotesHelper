@@ -12,6 +12,7 @@ A line is one of:
 
 - a curve: ``y = x^2``, ``x^2``, ``f(x) = x^2``, or ``x = y^2``
 - an equation: ``x^2 + y^2 = 4``
+- a region: ``y < 2x + 1``, ``0 < x <= 3`` (task 10.3): ``core.graph_region`` fills it
 - a point or points: ``(1, 2)``, ``(1, 2), (3, 4)``
 - a slider: ``a = 2``; or a value worked out from others: ``b = 2a``
 
@@ -206,6 +207,8 @@ class Graph:
     x_label: str = "x"
     y_label: str = "y"
     grid: bool = True
+    unwanted: bool = False  # the regions' other side is filled, so the answer stays clear
+    corners: bool = False  # where the edges of the regions' overlap meet is marked
 
     # Changing it
 
@@ -247,9 +250,8 @@ class Graph:
 
     def is_blank(self) -> bool:
         """Nothing typed and nothing set: as a new graph is."""
-        return replace(self, lines=(), view=View()) == Graph() and not any(
-            line.text.strip() for line in self.lines
-        )
+        bare = replace(self, lines=(), view=View(), unwanted=False, corners=False)
+        return bare == Graph() and not any(line.text.strip() for line in self.lines)
 
     # Storing it
 
@@ -261,6 +263,10 @@ class Graph:
             "labels": [self.x_label, self.y_label],
             "grid": self.grid,
         }
+        if self.unwanted:
+            data["unwanted"] = True
+        if self.corners:
+            data["corners"] = True
         return json.dumps(data, ensure_ascii=False, sort_keys=True)
 
     @classmethod
@@ -289,6 +295,8 @@ class Graph:
             str(labels[0])[:MAX_LABEL],
             str(labels[1])[:MAX_LABEL],
             data.get("grid") is not False,
+            data.get("unwanted") is True,
+            data.get("corners") is True,
         )
         kept = [i for i, line in enumerate(read_lines) if line is not None]
         return graph.arranged(kept[:MAX_LINES])
@@ -359,6 +367,7 @@ class LineKind(StrEnum):
     CURVE = "curve"  # y = f(x)
     SIDEWAYS = "sideways"  # x = f(y)
     EQUATION = "equation"
+    REGION = "region"  # y < f(x), or any other side of an edge
     POINTS = "points"
     SLIDER = "slider"  # a = 2
     VALUE = "value"  # b = 2a
@@ -370,17 +379,25 @@ _WITHOUT_COLOUR: Final = (LineKind.SLIDER, LineKind.VALUE, LineKind.EMPTY)
 
 @dataclass(frozen=True)
 class Limit:
-    """One ``{0 < x < 3}``: the values and the signs between them."""
+    """One ``{0 < x < 3}``, or the region ``0 < x < 3``: the values and the signs between
+    them."""
 
     parts: tuple[Expr, ...]
     signs: tuple[str, ...]  # < <= > >=
 
-    def latex(self) -> str:
+    def pairs(self) -> tuple[tuple[Expr, str, Expr], ...]:
+        """Each sign with what is on its left and on its right."""
+        return tuple(zip(self.parts, self.signs, self.parts[1:], strict=False))
+
+    def inside(self) -> str:
         spelt = {"<": "<", ">": ">", "<=": r"\le", ">=": r"\ge"}
-        inside = to_latex(self.parts[0])
+        text = to_latex(self.parts[0])
         for sign, part in zip(self.signs, self.parts[1:], strict=True):
-            inside += f" {spelt[sign]} {to_latex(part)}"
-        return rf"\left\{{{inside}\right\}}"
+            text += f" {spelt[sign]} {to_latex(part)}"
+        return text
+
+    def latex(self) -> str:
+        return rf"\left\{{{self.inside()}\right\}}"
 
 
 @dataclass(frozen=True)
@@ -394,6 +411,7 @@ class Read:
     points: tuple[tuple[Expr, Expr], ...] = ()
     limits: tuple[Limit, ...] = ()
     error: str = ""
+    region: Limit | None = None  # what a region's line says
 
     def uses(self) -> frozenset[str]:
         """The names the line needs a value for, other than x and y."""
@@ -404,6 +422,7 @@ class Read:
         trees: list[Expr] = [self.tree] if self.tree is not None else []
         trees += [value for point in self.points for value in point]
         trees += [part for limit in self.limits for part in limit.parts]
+        trees += self.region.parts if self.region is not None else ()
         found: frozenset[str] = frozenset()
         for tree in trees:
             found |= names(tree)
@@ -423,6 +442,8 @@ class Read:
                 text = f"{left} = {to_latex(self.tree)}"
             case LineKind.EQUATION if self.sides is not None:
                 text = f"{to_latex(self.sides[0])} = {to_latex(self.sides[1])}"
+            case LineKind.REGION if self.region is not None:
+                text = self.region.inside()
             case LineKind.SLIDER | LineKind.VALUE if self.tree is not None:
                 text = f"{name_latex(self.name)} = {to_latex(self.tree)}"
             case LineKind.POINTS:
@@ -435,7 +456,13 @@ class Read:
         return text + "".join(rf"\;{limit.latex()}" for limit in self.limits)
 
 
-_DRAWN: Final = (LineKind.CURVE, LineKind.SIDEWAYS, LineKind.EQUATION, LineKind.POINTS)
+_DRAWN: Final = (
+    LineKind.CURVE,
+    LineKind.SIDEWAYS,
+    LineKind.EQUATION,
+    LineKind.REGION,
+    LineKind.POINTS,
+)
 _LIMIT: Final = re.compile(r"\{([^{}]*)\}")
 _SIGN: Final = re.compile(r"<=|>=|<|>")
 _FUNCTION_OF_X: Final = re.compile(r"\s*([A-Za-z])\s*\(\s*x\s*\)\s*$")
@@ -471,7 +498,7 @@ def _read_line(text: str) -> Read:
         if not text:
             raise ExprError("Something is missing before the curly brackets")
     if "<" in text or ">" in text:
-        raise ExprError("Areas such as y < x are not drawn. Use = to draw the edge")
+        return _read_region(text, tuple(limits))
     if text.count("=") > 1:
         raise ExprError("Use only one = in a line")
     ends = tuple(limits)
@@ -505,6 +532,24 @@ def _read_line(text: str) -> Read:
     if not (names(left) | names(right)) & {"x", "y"}:
         raise ExprError("There is no x or y in this line, so there is nothing to draw")
     return Read(LineKind.EQUATION, Bin("-", left, right), (left, right), limits=ends)
+
+
+def _read_region(text: str, limits: tuple[Limit, ...]) -> Read:
+    text = text.replace("=<", "<=").replace("=>", ">=")
+    signs = tuple(_SIGN.findall(text))
+    sides = [side.strip() for side in _SIGN.split(text)]
+    if any("=" in side for side in sides):
+        raise ExprError("Use = or a sign such as < in a line, not both")
+    if len(signs) > 2:
+        raise ExprError("Use at most two signs in a line, such as 0 < x < 3")
+    for at, side in enumerate(sides):
+        if not side:
+            missing = f"after {signs[at - 1]}" if at else f"before {signs[0]}"
+            raise ExprError(f"Something is missing {missing}")
+    parts = tuple(map(parse, sides))
+    if not any(names(part) & {"x", "y"} for part in parts):
+        raise ExprError("There is no x or y in this line, so there is nothing to draw")
+    return Read(LineKind.REGION, limits=limits, region=Limit(parts, signs))
 
 
 def _read_value(name: str, tree: Expr, limits: tuple[Limit, ...]) -> Read:
@@ -1000,6 +1045,45 @@ def _curve(
     return tuple(tuple((v, t) for t, v in path) for path in sampler.paths_of())
 
 
+def squares(view: View, width: float, height: float) -> tuple[list[float], list[float]]:
+    """The sides of the squares an equation or a region is looked for in: a little more than
+    the view, and a little off the round places, where x y = 0 is exactly 0."""
+    across, up = max(int(width / CELL), 4), max(int(height / CELL), 4)
+    dx, dy = view.width / across, view.height / up
+    x0, y0 = view.x_min - dx * 0.5137, view.y_min - dy * 0.5171
+    return [x0 + i * dx for i in range(across + 2)], [y0 + j * dy for j in range(up + 2)]
+
+
+@lru_cache(maxsize=24)
+def heights(
+    tree: Expr, values: tuple[tuple[str, float], ...], view: View, width: float, height: float
+) -> list[list[float]]:
+    """``tree`` at each corner of the ``squares``, by rows: an edge and the region beside it
+    both need them."""
+    f = compiled(tree, dict(values))
+    xs, ys = squares(view, width, height)
+    return [[f(x, y) for x in xs] for y in ys]
+
+
+@lru_cache(maxsize=24)
+def below(
+    tree: Expr, values: tuple[tuple[str, float], ...], view: View, width: float, height: float
+) -> tuple[int, ...]:
+    """Where ``heights`` are below 0: one number for each row, with a bit for each corner,
+    the first corner in the last bit. Whole rows are compared at once so."""
+    rows = heights(tree, values, view, width, height)
+    return tuple(int("".join(["1" if v < 0 else "0" for v in reversed(row)]), 2) for row in rows)
+
+
+def crossed(low: int, high: int, count: int) -> Iterator[int]:
+    """The squares between two rows of ``below`` with corners of both kinds, of ``count``."""
+    squares = ((low ^ (low >> 1)) | (high ^ (high >> 1)) | (low ^ high)) & ((1 << count) - 1)
+    while squares:
+        first = squares & -squares
+        yield first.bit_length() - 1
+        squares ^= first
+
+
 def _equation(
     read: Read, values: Mapping[str, float], view: View, width: float, height: float
 ) -> tuple[Path, ...]:
@@ -1007,13 +1091,11 @@ def _equation(
     assert read.tree is not None
     f = compiled(read.tree, values)
     allowed = _allowed(read.limits, values)
-    across, up = max(int(width / CELL), 4), max(int(height / CELL), 4)
-    dx, dy = view.width / across, view.height / up
-    # A little off the round places, where an equation such as x y = 0 is exactly 0.
-    x0, y0 = view.x_min - dx * 0.5137, view.y_min - dy * 0.5171
-    xs = [x0 + i * dx for i in range(across + 2)]
-    ys = [y0 + j * dy for j in range(up + 2)]
-    grid = [[f(x, y) for x in xs] for y in ys]
+    xs, ys = squares(view, width, height)
+    dx, dy = xs[1] - xs[0], ys[1] - ys[0]
+    needed = _needed(read.tree, values)
+    grid = heights(read.tree, needed, view, width, height)
+    signs = below(read.tree, needed, view, width, height)
 
     def crossing(ax: float, ay: float, fa: float, bx: float, by: float, fb: float) -> Point | None:
         worst = max(abs(fa), abs(fb))
@@ -1047,7 +1129,7 @@ def _equation(
     links: dict[Side, list[Side]] = {}
     for j in range(len(ys) - 1):
         low_row, high_row = grid[j], grid[j + 1]
-        for i in range(len(xs) - 1):
+        for i in crossed(signs[j], signs[j + 1], len(xs) - 1):
             a, b, c, d = low_row[i], low_row[i + 1], high_row[i + 1], high_row[i]
             if a != a or b != b or c != c or d != d:
                 continue
@@ -1074,15 +1156,15 @@ def _equation(
                 if place(one) is not None and place(other) is not None:
                     links.setdefault(one, []).append(other)
                     links.setdefault(other, []).append(one)
-    paths = [[places[side] for side in chain] for chain in _chains(links)]
+    paths = [[places[side] for side in chain] for chain in chains(links)]
     unit = (width / view.width, height / view.height)
-    whole = [_followed(f, [p for p in path if p is not None], unit) for path in paths]
+    whole = [followed(f, [p for p in path if p is not None], unit) for path in paths]
     if allowed is None:
         return tuple(whole)
     return tuple(part for path in whole for part in _limited(path, allowed))
 
 
-def _followed(f: Function, path: Sequence[Point], unit: tuple[float, float]) -> Path:
+def followed(f: Function, path: Sequence[Point], unit: tuple[float, float]) -> Path:
     """``path`` with more points where f = 0 leaves the straight line between two of them:
     at a corner, or in a tight bend. ``unit``: pixels for 1 across and for 1 up."""
 
@@ -1128,7 +1210,7 @@ def _followed(f: Function, path: Sequence[Point], unit: tuple[float, float]) -> 
     return tuple(points)
 
 
-def _chains[T](links: dict[T, list[T]]) -> Iterator[list[T]]:
+def chains[T](links: dict[T, list[T]]) -> Iterator[list[T]]:
     """The links joined end to end into lines and loops."""
     ends = [side for side, others in links.items() if len(others) == 1]
     for start in (*ends, *links):
@@ -1173,6 +1255,10 @@ def _limited(path: Path, allowed: Function) -> Iterator[Path]:
         yield tuple(part)
 
 
+def _needed(tree: Expr, values: Mapping[str, float]) -> tuple[tuple[str, float], ...]:
+    return tuple(sorted((name, values[name]) for name in names(tree) - {"x", "y"}))
+
+
 def known(read: Read, values: Mapping[str, float]) -> tuple[tuple[str, float], ...]:
     """The values a line needs, to remember what was worked out with them."""
     return tuple(sorted((name, values[name]) for name in read.uses()))
@@ -1191,10 +1277,11 @@ def draw(
     graph: Graph, read: GraphRead, view: View, width: float, height: float
 ) -> tuple[Drawn, ...]:
     """What ``graph`` shows in ``view`` on a picture ``width`` by ``height`` pixels: every
-    line that says something and is not hidden, in order. Coordinates are the graph's."""
+    line that says something and is not hidden, in order. Coordinates are the graph's. The
+    edges of a region are ``graph_region.drawn``'s."""
     drawn: list[Drawn] = []
     for index, (line, said) in enumerate(zip(graph.lines, read.lines, strict=True)):
-        if line.hidden or not said.drawn():
+        if line.hidden or not said.drawn() or said.kind is LineKind.REGION:
             continue
         if said.kind is LineKind.POINTS:
             fit = fit_of(line, said, read.values)
@@ -1224,9 +1311,13 @@ __all__ = [
     "Ticks",
     "View",
     "around_peaks",
+    "below",
+    "chains",
+    "crossed",
     "curve_value",
     "draw",
     "fit_of",
+    "followed",
     "known",
     "paths",
     "peaks",
@@ -1237,6 +1328,7 @@ __all__ = [
     "slider_text",
     "slider_value",
     "spread_fault",
+    "squares",
     "ticks",
     "with_normal_curve",
 ]
