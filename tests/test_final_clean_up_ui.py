@@ -137,7 +137,7 @@ def test_no_part_of_settings_is_slow_to_restyle(app: App) -> None:
 def test_a_section_in_groups_still_looks_like_one_stack(app: App) -> None:
     page = app.settings()
     split = 0
-    for sections in page._sections.values():
+    for sections in page.kit.sections.values():
         for section in sections:
             groups = section.findChildren(_RowGroup)
             split += len(groups) > 1
@@ -400,7 +400,7 @@ def test_find_works_in_settings(app: App) -> None:
 def test_settings_is_searched_in_everyday_words(app: App, words: str, title: str) -> None:
     page = app.settings()
     page.search.setText(words)
-    assert title in [row.title for row in page.matches]
+    assert title in [row.title for row in page.finder.matches]
 
 
 # Reading (UI review 3, UX review 6)
@@ -450,7 +450,7 @@ def test_nothing_is_cut_off_at_the_side_of_a_popup(app: App, size: QSize) -> Non
     assert popup.scroll_area.horizontalScrollBar().maximum() <= 8  # its margin, at most
     popup.reject()
     app.wait_closed()
-    look = page.open_customise()
+    look = page.appearance.open_customise()
     assert look is not None
     QApplication.processEvents()
     body, view = look.scroll_area.widget(), look.scroll_area.viewport()

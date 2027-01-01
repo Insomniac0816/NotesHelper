@@ -331,7 +331,7 @@ def test_the_switch_in_settings_brings_the_review_back(qtbot: QtBot, app: App) -
     settings = app.window.settings_screen
     assert settings is not None
     settings.show_category("import")
-    switch = settings.controls[store.REVIEW_IMPORTS.key]
+    switch = settings.kit.controls[store.REVIEW_IMPORTS.key]
     settings.page_scroll.ensureWidgetVisible(switch)
     click(switch)
     ini = QSettings(str(app.folder / "settings.ini"), QSettings.Format.IniFormat)

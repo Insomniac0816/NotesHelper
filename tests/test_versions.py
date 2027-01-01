@@ -18,7 +18,8 @@ from notes_helper.db import NotFoundError, Repository, connect
 from notes_helper.db.cleanup import Leftovers
 from notes_helper.db.files import duplicate_notebook, note_dir
 from notes_helper.ui.reader.history_panel import item_text, restored_text
-from notes_helper.ui.settings.screen import SettingsScreen, history_text
+from notes_helper.ui.settings.page_storage import history_text
+from notes_helper.ui.settings.screen import SettingsScreen
 from notes_helper.ui.settings.store import AppSettings
 
 NOW = datetime(2026, 12, 15, 12, 0, tzinfo=UTC)  # a Tuesday
@@ -231,7 +232,7 @@ def test_settings_storage_shows_the_history_size(qtbot: QtBot, tmp_path: Path) -
     )
     qtbot.addWidget(screen)
     screen.refresh()
-    assert screen.history_row.description_label.text().startswith("1 version, ")
+    assert screen.storage.history_row.description_label.text().startswith("1 version, ")
 
 
 def test_a_restore_says_which_version_it_copied_back(repo: Repository) -> None:

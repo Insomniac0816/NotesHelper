@@ -17,7 +17,8 @@ from notes_helper.core.theme_styles import StyleName
 from notes_helper.ui import shortcuts
 from notes_helper.ui.reader.note_view import CARD_PAD_Y
 from notes_helper.ui.reader.row_look import GUTTER
-from notes_helper.ui.settings.screen import SHORTCUTS_EXPLAINED, SettingsScreen
+from notes_helper.ui.settings.page_shortcuts import SHORTCUTS_EXPLAINED
+from notes_helper.ui.settings.screen import SettingsScreen
 from notes_helper.ui.theme import build_qss, current_tokens
 from notes_helper.ui.themed import apply_theme, tokens_for
 from test_formatting_ui import Window, _theme  # noqa: F401 (fixture)
@@ -126,10 +127,10 @@ def test_a_setting_is_found_by_the_sentence_it_no_longer_shows(app: App) -> None
     assert len(quiet) > 60
     for row in quiet:
         assert row.description_label.isHidden(), row.title
-        assert screen.is_match(row, row.found_by.casefold()), row.title
+        assert screen.finder.is_match(row, row.found_by.casefold()), row.title
     screen.search.setText("room between the lines")
-    assert [row.title for row in screen.matches] == ["Line spacing"]
-    assert screen.matches[0].property("match") == "current"
+    assert [row.title for row in screen.finder.matches] == ["Line spacing"]
+    assert screen.finder.matches[0].property("match") == "current"
 
 
 def test_a_shortcut_that_needs_words_keeps_them() -> None:
@@ -139,11 +140,11 @@ def test_a_shortcut_that_needs_words_keeps_them() -> None:
 
 def test_a_quiet_row_shows_a_problem_and_is_quiet_again(app: App) -> None:  # noqa: F811
     screen = _open(app)
-    row = screen.style_row
+    row = screen.appearance.style_row
     height = row.sizeHint().height()
-    screen._set_description(row, "This file can't be read.", warning=True)
+    screen.kit.set_description(row, "This file can't be read.", warning=True)
     assert row.description_label.isVisible() and row.sizeHint().height() > height
-    screen._set_description(row, "")
+    screen.kit.set_description(row, "")
     QApplication.processEvents()
     assert row.description_label.isHidden() and row.sizeHint().height() == height
 
@@ -158,5 +159,5 @@ def test_the_names_are_grey_only_on_settings_that_are_off(app: App) -> None:  # 
     screen = _open(app)
     tokens = current_tokens()
     assert _title_colour(screen, "Line spacing") == QColor(tokens.text)
-    assert not screen.keep_row.isEnabled()  # automatic backups are off
+    assert not screen.storage.backup.keep_row.isEnabled()  # automatic backups are off
     assert _title_colour(screen, "Keep") == QColor(tokens.text_muted)

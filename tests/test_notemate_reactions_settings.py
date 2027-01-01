@@ -31,7 +31,8 @@ from notes_helper.ui import motion
 from notes_helper.ui.notemate.files import NotemateFiles
 from notes_helper.ui.overlay import ConfirmPopup, popup_open
 from notes_helper.ui.settings import store
-from notes_helper.ui.settings.screen import NOTEMATE_NO_PICTURES_TEXT, SettingsScreen
+from notes_helper.ui.settings.page_notemate import NOTEMATE_NO_PICTURES_TEXT
+from notes_helper.ui.settings.screen import SettingsScreen
 from notes_helper.ui.settings.store import AppSettings
 from test_notemate_ui import COLOURS, Setup, _gif
 from test_notemate_ui import _theme as _theme  # the autouse theme fixture
@@ -64,9 +65,9 @@ def _add(
     screen: SettingsScreen, monkeypatch: pytest.MonkeyPatch, picture: Path, state: State
 ) -> None:
     """Add... on ``state``'s row, by a click, choosing ``picture``."""
-    monkeypatch.setattr(screen, "_ask_notemate_file", lambda _start: str(picture))
-    button = screen.notemate_sets[state].add
-    screen.notemate_sets[state].row.ensurePolished()
+    monkeypatch.setattr(screen.notemate, "_ask_notemate_file", lambda _start: str(picture))
+    button = screen.notemate.notemate_sets[state].add
+    screen.notemate.notemate_sets[state].row.ensurePolished()
     QTest.mouseClick(button, LEFT)
 
 
@@ -82,13 +83,13 @@ def _idle(screen: SettingsScreen, tmp_path: Path, monkeypatch: pytest.MonkeyPatc
 def test_reaction_rows_follow_the_notemate_and_the_switch(
     screen: SettingsScreen, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    rows = {state: screen.notemate_sets[state].row for state in REACTIONS}
+    rows = {state: screen.notemate.notemate_sets[state].row for state in REACTIONS}
     assert all(not row.isEnabled() for row in rows.values())  # no notemate yet
     assert NOTEMATE_NO_PICTURES_TEXT in rows[State.TYPING].description_label.text()
     _idle(screen, tmp_path, monkeypatch)
     assert all(row.isEnabled() for row in rows.values())
-    assert screen.notemate_reactions_row.isEnabled()
-    switch = screen.controls[store.NOTEMATE_REACTIONS.key]
+    assert screen.notemate.notemate_reactions_row.isEnabled()
+    switch = screen.kit.controls[store.NOTEMATE_REACTIONS.key]
     _add(screen, monkeypatch, _gif(tmp_path, "tap.gif", 30, 20), State.TYPING)
     QTest.mouseClick(switch, LEFT, pos=switch.rect().center())
     assert not screen._prefs.get(store.NOTEMATE_REACTIONS)
@@ -102,7 +103,7 @@ def test_add_use_as_main_and_remove_on_a_reaction_row(
     screen: SettingsScreen, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     idle = _idle(screen, tmp_path, monkeypatch)
-    happy = screen.notemate_sets[State.HAPPY]
+    happy = screen.notemate.notemate_sets[State.HAPPY]
     _add(screen, monkeypatch, _gif(tmp_path, "jump.gif", 30, 20), State.HAPPY)
     _add(screen, monkeypatch, _gif(tmp_path, "cheer.gif", 20, 20), State.HAPPY)
     first, second = screen._prefs.notemate_pictures(State.HAPPY)
@@ -174,10 +175,10 @@ def _pack(path: Path, entries: dict[str, bytes]) -> Path:
 
 
 def _report(qtbot: QtBot, screen: SettingsScreen) -> str:
-    qtbot.waitUntil(lambda: screen.notemate_pack_report is not None)  # the question faded
-    popup = screen.notemate_pack_report
+    qtbot.waitUntil(lambda: screen.notemate.notemate_pack_report is not None)  # the question faded
+    popup = screen.notemate.notemate_pack_report
     assert popup is not None
-    screen.notemate_pack_report = None  # the next pack's comes anew
+    screen.notemate.notemate_pack_report = None  # the next pack's comes anew
     qtbot.waitUntil(popup.isVisible)
     text = popup.message_label.text()
     QTest.mouseClick(popup.confirm_button, LEFT)  # OK
@@ -230,8 +231,8 @@ def test_a_pack_fills_each_state_and_names_what_it_skipped(
         '"happy/clip.gif" can\'t be shown.',
     ):
         assert line in text, line
-    assert QApplication.focusWidget() is screen.notemate_strip
-    assert all(screen.notemate_sets[state].row.isEnabled() for state in REACTIONS)
+    assert QApplication.focusWidget() is screen.notemate.notemate_strip
+    assert all(screen.notemate.notemate_sets[state].row.isEnabled() for state in REACTIONS)
 
 
 def test_a_pack_asks_before_replacing_or_adding_to_a_set(
@@ -243,7 +244,7 @@ def test_a_pack_asks_before_replacing_or_adding_to_a_set(
 
     def ask(question: str) -> ConfirmPopup:
         _add(screen, monkeypatch, pack, State.IDLE)
-        popup = screen.notemate_pack_popup
+        popup = screen.notemate.notemate_pack_popup
         assert popup is not None
         qtbot.waitUntil(popup.isVisible)
         assert popup.message_label.text().startswith(question)
@@ -268,7 +269,7 @@ def test_a_pack_asks_before_replacing_or_adding_to_a_set(
     _report(qtbot, screen)
     assert prefs.notemate_pictures() == (added[1],)  # only the pack's
     assert not (tmp_path / NOTEMATE_DIR / idle).exists()  # the old copy is pruned
-    assert QApplication.focusWidget() is screen.notemate_strip
+    assert QApplication.focusWidget() is screen.notemate.notemate_strip
 
 
 def test_a_file_that_is_no_pack_says_so_under_the_row(
@@ -277,10 +278,12 @@ def test_a_file_that_is_no_pack_says_so_under_the_row(
     fake = tmp_path / "fake.zip"
     fake.write_bytes(b"not a zip")
     _add(screen, monkeypatch, fake, State.IDLE)
-    label = screen.notemate_picture_row.description_label
+    label = screen.notemate.notemate_picture_row.description_label
     assert label.text() == f'"fake.zip" can\'t be shown. {NOT_A_PACK_MESSAGE}'
     assert label.property("warning") is True
-    assert screen.notemate_pack_popup is None and screen.notemate_pack_report is None
+    assert (
+        screen.notemate.notemate_pack_popup is None and screen.notemate.notemate_pack_report is None
+    )
 
 
 def test_a_pack_keeps_every_copy_while_the_notemate_listens(
@@ -306,7 +309,7 @@ def test_a_pack_keeps_every_copy_while_the_notemate_listens(
         },
     )
     _add(screen, monkeypatch, pack, State.IDLE)
-    popup = screen.notemate_pack_popup
+    popup = screen.notemate.notemate_pack_popup
     assert popup is not None
     qtbot.waitUntil(popup.isVisible)
     assert popup.other_button is not None
@@ -322,13 +325,13 @@ def test_add_stops_at_four_for_a_reaction_and_six_for_idle(
     screen: SettingsScreen, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     _idle(screen, tmp_path, monkeypatch)
-    happy = screen.notemate_sets[State.HAPPY]
+    happy = screen.notemate.notemate_sets[State.HAPPY]
     for n in range(MAX_REACTION_PICTURES):
         _add(screen, monkeypatch, _gif(tmp_path, f"h{n}.gif", 20 + n, 20), State.HAPPY)
     assert len(screen._prefs.notemate_pictures(State.HAPPY)) == MAX_REACTION_PICTURES
     assert not happy.add.isEnabled()
     assert QApplication.focusWidget() is happy.strip  # not on the greyed button
-    assert screen.notemate_add.isEnabled()  # Idle: 1 of 6
+    assert screen.notemate.notemate_add.isEnabled()  # Idle: 1 of 6
     assert MAX_PICTURES == 6
 
 
@@ -342,13 +345,13 @@ def test_a_pack_fills_idle_up_to_forty_shown_as_five_and_more(
     assert len(names) == MAX_IDLE_PICTURES
     assert '"look40.gif" Idle already has 40 pictures.' in text
     assert '"look41.gif" Idle already has 40 pictures.' in text
-    assert not screen.notemate_add.isEnabled()  # Add... stays at 6: more come by a pack
-    strip = screen.notemate_strip
+    assert not screen.notemate.notemate_add.isEnabled()  # Add... stays at 6: more come by a pack
+    strip = screen.notemate.notemate_strip
     # The main picture, four variants, then "+35 more": six places, as the row holds.
     assert [t.label.text() for t in strip.tiles] == ["Main"] + [f"Variant {n}" for n in range(1, 5)]
     assert strip.more.isVisible() and strip.more.box.text() == "+35"
     assert strip.hidden_count == MAX_IDLE_PICTURES - 5
-    assert strip.width() <= screen.notemate_picture_row.width()  # it fits the row
+    assert strip.width() <= screen.notemate.notemate_picture_row.width()  # it fits the row
     QTest.keyClick(strip, Qt.Key.Key_End)  # the last picture shown, not "+35"
     assert strip.current == 4
     QTest.keyClick(strip, Qt.Key.Key_Right)
@@ -356,7 +359,7 @@ def test_a_pack_fills_idle_up_to_forty_shown_as_five_and_more(
     QTest.mouseClick(strip.more.box, LEFT)  # only to show: nothing picked
     assert strip.current == 4 and QApplication.focusWidget() is strip
     assert "5 of 40" in strip.accessibleDescription()
-    QTest.mouseClick(screen.notemate_remove, LEFT)  # one fewer: still "+34"
+    QTest.mouseClick(screen.notemate.notemate_remove, LEFT)  # one fewer: still "+34"
     assert len(screen._prefs.notemate_pictures()) == MAX_IDLE_PICTURES - 1
     assert strip.more.box.text() == "+34"
     assert QApplication.focusWidget() is strip

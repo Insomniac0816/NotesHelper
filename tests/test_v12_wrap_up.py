@@ -27,7 +27,8 @@ from notes_helper.core.model import NodeType
 from notes_helper.ui import shortcuts
 from notes_helper.ui.help.editing_guide import EditingGuidePanel
 from notes_helper.ui.help.guide_notebook import guide_id
-from notes_helper.ui.settings.screen import ISSUES_URL, SettingsScreen
+from notes_helper.ui.settings.page_about import ISSUES_URL
+from notes_helper.ui.settings.screen import SettingsScreen
 from test_settings_screen import App, _theme, _window  # noqa: F401 (fixtures)
 
 V12_SHORTCUTS = ("subscript", "superscript", "symbol", "equation")
@@ -61,7 +62,7 @@ def _guide_text() -> str:
 def test_every_v12_shortcut_is_on_the_card_and_none_clash(app: App) -> None:
     screen = _settings(app)
     for name in V12_SHORTCUTS:
-        assert name in screen.recorders, name
+        assert name in screen.shortcuts.recorders, name
     assert shortcuts.default_clashes() == []
 
 
@@ -177,17 +178,17 @@ def test_saving_rows_are_two_lines_at_full_width(qtbot: QtBot) -> None:
 def test_report_a_problem_opens_issues_only_on_a_click(app: App) -> None:
     screen = _settings(app)
     opened: list[QUrl] = []
-    screen.url_opener = opened.append
+    screen.about.url_opener = opened.append
     screen.show_category("about")
     assert opened == []
-    for button in (screen.report_button,):
+    for button in (screen.about.report_button,):
         screen.page_scroll.ensureWidgetVisible(button)
         assert button.focusPolicy() & Qt.FocusPolicy.TabFocus  # keyboard reachable
         QTest.mouseClick(button, Qt.MouseButton.LeftButton)
         assert opened[-1] == QUrl(ISSUES_URL)
         assert QApplication.focusWidget() is button
     assert ISSUES_URL == "https://github.com/Insomniac0816/NotesHelper/issues"
-    assert "version" in screen.report_row.description_label.text()
+    assert "version" in screen.about.report_row.description_label.text()
 
 
 def test_the_issue_templates_exist() -> None:
@@ -223,5 +224,5 @@ def test_the_banner_button_keeps_to_its_text(qtbot: QtBot) -> None:
 
 def test_one_button_covers_problems_and_features(app: App) -> None:
     screen = _settings(app)
-    assert screen.report_button.text() == "Report a problem or request a feature"
-    assert not screen.report_button.isFlat()
+    assert screen.about.report_button.text() == "Report a problem or request a feature"
+    assert not screen.about.report_button.isFlat()

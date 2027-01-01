@@ -124,13 +124,13 @@ def test_a_picture_deleted_from_the_gallery_leaves_the_set(app: App) -> None:
     shown = _home_file(app)
     assert shown is not None
     app.window._on_rail("settings")
-    popup = app.screen.choose_home_set()
+    popup = app.screen.wallpaper.choose_home_set()
     assert popup is not None
     popup.remove(shown)
     popup.reject()
     assert shown not in app.prefs.home_set() and len(app.prefs.home_set()) == 2
     assert _home_file(app) in app.prefs.home_set()
-    popup = app.screen.choose_home_set()
+    popup = app.screen.wallpaper.choose_home_set()
     assert popup is not None
     popup.remove(app.prefs.home_set()[0])
     popup.reject()
@@ -202,9 +202,9 @@ def test_the_set_and_speed_rows_show_only_when_they_count(app: App) -> None:
     app.window._on_rail("settings")
     screen = app.screen
     screen.show_category("wallpaper")
-    mode = screen.controls[store.HOME_ROTATION.key]
+    mode = screen.kit.controls[store.HOME_ROTATION.key]
     assert isinstance(mode, SegmentedControl)
-    set_row, speed_row = screen.home_set_row, screen.home_speed_row
+    set_row, speed_row = screen.wallpaper.home_set_row, screen.wallpaper.home_speed_row
     assert set_row is not None and speed_row is not None
     assert set_row.isHidden() and speed_row.isHidden()
     _click_segment(mode, "cycle")
@@ -213,15 +213,15 @@ def test_the_set_and_speed_rows_show_only_when_they_count(app: App) -> None:
     assert set_row.description_label.text() == FEW_PICTURES_TEXT  # said beside the control
     _click_segment(mode, "slideshow")
     assert not set_row.isHidden() and not speed_row.isHidden()
-    speed = screen.controls[store.HOME_SPEED.key]
+    speed = screen.kit.controls[store.HOME_SPEED.key]
     assert speed.isVisible()
     screen.search.setText("speed")
-    assert speed_row in screen.matches
+    assert speed_row in screen.finder.matches
     screen.search.clear()
     _click_segment(mode, "default")
     assert set_row.isHidden() and speed_row.isHidden()
     screen.search.setText("slideshow speed")
-    assert speed_row not in screen.matches  # a hidden row is not a match
+    assert speed_row not in screen.finder.matches  # a hidden row is not a match
 
 
 def test_ticking_pictures_in_the_gallery_picks_the_set(qtbot: QtBot, app: App) -> None:
@@ -230,7 +230,7 @@ def test_ticking_pictures_in_the_gallery_picks_the_set(qtbot: QtBot, app: App) -
     app.window._on_rail("settings")
     screen = app.screen
     screen.show_category("wallpaper")
-    button = screen.home_set_button
+    button = screen.wallpaper.home_set_button
     assert button is not None
     QTest.mouseClick(button, Qt.MouseButton.LeftButton)
     popup = app.window.findChild(ChooseWallpaperSetPopup)
@@ -262,14 +262,14 @@ def test_ticking_pictures_in_the_gallery_picks_the_set(qtbot: QtBot, app: App) -
     QTest.mouseClick(popup.save_button, Qt.MouseButton.LeftButton)
     assert app.prefs.home_set() == (tiles[1].file_name, tiles[2].file_name)
     assert set(app.prefs.home_set()) <= set(pictures)
-    row = screen.home_set_row
+    row = screen.wallpaper.home_set_row
     assert row is not None and row.description_label.text().startswith("2 pictures")
 
 
 def test_the_cover_gallery_has_no_ticks(qtbot: QtBot, app: App) -> None:
     pictures = _pictures(app, 1)
     app.window._on_rail("settings")
-    popup = app.screen.choose_wallpaper(Place.HOME)
+    popup = app.screen.wallpaper.choose_wallpaper(Place.HOME)
     assert popup is not None
     tile = popup.tile(pictures[0])
     assert tile is not None

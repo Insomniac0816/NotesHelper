@@ -261,7 +261,7 @@ def test_a_title_being_typed_hands_the_focus_to_the_note(app: App) -> None:
 def test_the_style_cards_go_to_one_column(app: App) -> None:
     app.wide(SMALLEST)
     screen = _settings(app)
-    picker = screen.style_picker
+    picker = screen.appearance.style_picker
     tiles = list(picker.tiles.values())
     assert picker.columns == 1 and tiles[0].x() == tiles[1].x() and tiles[0].y() < tiles[1].y()
     tiles[0].setFocus()
@@ -275,11 +275,11 @@ def test_the_style_cards_go_to_one_column(app: App) -> None:
 def _add_notemates(app: App, screen: SettingsScreen, folder: Path, count: int) -> None:
     for n in range(count):
         picture = _gif(folder, f"picture{n}.gif", 20 + n, 20)
-        screen._ask_notemate_file = lambda _start, chosen=str(picture): chosen  # type: ignore[method-assign, misc]
-        assert screen.add_notemate_picture(State.IDLE)
+        screen.notemate._ask_notemate_file = lambda _start, chosen=str(picture): chosen  # type: ignore[method-assign, misc]
+        assert screen.notemate.add_notemate_picture(State.IDLE)
         if n < MAX_REACTION_PICTURES:
-            assert screen.add_notemate_picture(State.HAPPY)
-    assert len(screen.notemate_strip.tiles) == count
+            assert screen.notemate.add_notemate_picture(State.HAPPY)
+    assert len(screen.notemate.notemate_strip.tiles) == count
 
 
 @pytest.mark.parametrize("pictures", [1, 3, 6])
@@ -302,12 +302,12 @@ def test_a_notemates_pictures_never_push_the_controls_out(
         app.wide(width)
         # Not always at once: what wraps is laid out again after the page has its new width.
         qtbot.waitUntil(all_fits)
-    panel = screen.notemate_sets[State.IDLE].panel
+    panel = screen.notemate.notemate_sets[State.IDLE].panel
     assert panel.stacked or pictures == 1  # one picture may fit beside its buttons
-    for tile in screen.notemate_strip.tiles:  # each picture whole, and inside the strip
-        assert screen.notemate_strip.rect().contains(tile.geometry())
+    for tile in screen.notemate.notemate_strip.tiles:  # each picture whole, and inside the strip
+        assert screen.notemate.notemate_strip.rect().contains(tile.geometry())
     # With the mouse, at the smallest size: the last picture, then Use as main.
-    built = screen.notemate_sets[State.IDLE]
+    built = screen.notemate.notemate_sets[State.IDLE]
     if pictures > 1:
         screen.page_scroll.ensureWidgetVisible(built.use_main)
         QTest.mouseClick(built.strip, LEFT, pos=built.strip.tiles[-1].geometry().center())
@@ -316,12 +316,12 @@ def test_a_notemates_pictures_never_push_the_controls_out(
         QTest.mouseClick(built.use_main, LEFT)
         assert screen._prefs.notemate_pictures()[0] == last
     app.wide(1900)
-    assert not panel.stacked and len({t.y() for t in screen.notemate_strip.tiles}) == 1
+    assert not panel.stacked and len({t.y() for t in screen.notemate.notemate_strip.tiles}) == 1
 
 
 def test_a_style_card_shows_its_whole_description(app: App) -> None:
     screen = _settings(app)
-    picker = screen.style_picker
+    picker = screen.appearance.style_picker
     for width in range(SMALLEST, 1601, 40):
         app.wide(width)
         QApplication.processEvents()
@@ -333,7 +333,7 @@ def test_a_style_card_shows_its_whole_description(app: App) -> None:
 
 
 def test_the_menu_button_of_a_style_card_is_the_notebook_cards(app: App) -> None:
-    picker = _settings(app).style_picker
+    picker = _settings(app).appearance.style_picker
     tile = next(iter(picker.tiles.values()))
     button = tile.menu_button
     assert button.property("role") == "cardMenu"
@@ -347,14 +347,14 @@ def test_the_menu_button_of_a_style_card_is_the_notebook_cards(app: App) -> None
 
 def test_a_long_data_folder_path_is_shortened_in_its_middle(app: App) -> None:
     screen = _settings(app)
-    label = screen.data_folder_row.title_label
+    label = screen.storage.data_folder_row.title_label
     path = label.text()
     app.wide(SMALLEST)
     label.setText(path + "/a folder with a very long name" * 5)
     whole = label.text()
     shown = QLabel.text(label)
     assert label.shortened and "…" in shown and shown[:3] == whole[:3] and shown[-4:] == whole[-4:]
-    assert label.toolTip() == whole and screen.data_folder_row.title == whole
+    assert label.toolTip() == whole and screen.storage.data_folder_row.title == whole
     assert cut_off(app.window) == []
     QTest.mouseClick(label, LEFT)
     QTest.keyClick(label, Qt.Key.Key_A, Qt.KeyboardModifier.ControlModifier)
@@ -367,11 +367,11 @@ def test_a_long_data_folder_path_is_shortened_in_its_middle(app: App) -> None:
 def test_a_search_finds_a_shortened_path_and_leaves_it_so(app: App) -> None:
     app.wide(SMALLEST)
     screen = _settings(app)
-    label = screen.data_folder_row.title_label
+    label = screen.storage.data_folder_row.title_label
     whole = label.text() + "/a folder with a very long name" * 5
     label.setText(whole)
     screen.search.setText("very long name")
-    assert screen.data_folder_row in screen.matches and "…" in QLabel.text(label)
+    assert screen.storage.data_folder_row in screen.finder.matches and "…" in QLabel.text(label)
     screen.search.clear()
     assert label.text() == whole and label.shortened
 

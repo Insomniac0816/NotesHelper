@@ -23,7 +23,8 @@ from notes_helper.ui.note_font import installed_families
 from notes_helper.ui.settings import store
 from notes_helper.ui.settings.changelog import CHANGELOG
 from notes_helper.ui.settings.controls import SegmentedControl, ToggleSwitch
-from notes_helper.ui.settings.screen import CATEGORIES, SettingsScreen
+from notes_helper.ui.settings.page_kit import CATEGORIES
+from notes_helper.ui.settings.screen import SettingsScreen
 from notes_helper.ui.settings.store import AppSettings
 from notes_helper.ui.theme import DARK, LIGHT, build_qss
 from notes_helper.ui.themed import apply_theme
@@ -206,16 +207,16 @@ def test_search_finds_a_setting_and_marks_it(qtbot: QtBot, app: App) -> None:
     screen = _open(app)
     QTest.mouseClick(screen.search, Qt.MouseButton.LeftButton)
     QTest.keyClicks(screen.search, "typo")
-    assert [r.title for r in screen.matches] == ["Accept one typo"]
-    row = screen.matches[0]
+    assert [r.title for r in screen.finder.matches] == ["Accept one typo"]
+    row = screen.finder.matches[0]
     assert row.property("match") == "current"
     assert "<span" in row.title_label.text()  # the word is highlighted
-    assert screen.match_count.text() == "1 of 1"
+    assert screen.search.match_count.text() == "1 of 1"
     assert screen.nav.count("reader") == 1 and screen.nav.count("editor") == 0
     assert screen.in_view is not None and screen.in_view[0] == "reader"
     assert _focused() is screen.search
     QTest.keyClick(screen.search, Qt.Key.Key_Escape)  # clears the search, stays here
-    assert screen.search.text() == "" and not screen.matches
+    assert screen.search.text() == "" and not screen.finder.matches
     assert row.title_label.text() == "Accept one typo" and row.property("match") == ""
     assert app.window.current_page() is screen
     QTest.keyClick(screen.search, Qt.Key.Key_Escape)  # then leaves Settings
@@ -226,34 +227,34 @@ def test_enter_and_shift_enter_step_through_the_matches(qtbot: QtBot, app: App) 
     screen = _open(app)
     screen.search.setFocus()
     QTest.keyClicks(screen.search, "page")
-    count = len(screen.matches)
-    assert count > 2 and screen.current_match == 0
+    count = len(screen.finder.matches)
+    assert count > 2 and screen.finder.current_match == 0
     QTest.keyClick(screen.search, Qt.Key.Key_Return)
-    assert screen.current_match == 1
-    assert screen.matches[1].property("match") == "current"
-    assert screen.matches[0].property("match") == "yes"
+    assert screen.finder.current_match == 1
+    assert screen.finder.matches[1].property("match") == "current"
+    assert screen.finder.matches[0].property("match") == "yes"
     QTest.keyClick(screen.search, Qt.Key.Key_Return, Qt.KeyboardModifier.ShiftModifier)
     QTest.keyClick(screen.search, Qt.Key.Key_Return, Qt.KeyboardModifier.ShiftModifier)
-    assert screen.current_match == count - 1  # wraps round
+    assert screen.finder.current_match == count - 1  # wraps round
     assert _focused() is screen.search
-    QTest.mouseClick(screen.next_button, Qt.MouseButton.LeftButton)
-    assert screen.current_match == 0 and _focused() is screen.search
+    QTest.mouseClick(screen.search.next_button, Qt.MouseButton.LeftButton)
+    assert screen.finder.current_match == 0 and _focused() is screen.search
 
 
 def test_a_section_or_category_name_matches_at_the_start_of_a_word(app: App) -> None:
     screen = _open(app)
     screen.search.setText("study")
-    titles = {r.title for r in screen.matches}
+    titles = {r.title for r in screen.finder.matches}
     assert {"Blank length", "Accept one typo"} <= titles  # all of Study mode
     screen.search.setText("page")
-    places = {screen._place[r][0] for r in screen.matches}
+    places = {screen.kit.place[r][0] for r in screen.finder.matches}
     assert "wallpaper" not in places  # "Homepage" does not count
 
 
 def test_a_shortcut_is_found_by_its_keys(app: App) -> None:
     screen = _open(app)
     screen.search.setText("ctrl+shift+o")
-    assert [r.title for r in screen.matches] == ["Outline"]
+    assert [r.title for r in screen.finder.matches] == ["Outline"]
     assert screen.nav.count("shortcuts") == 1
 
 
@@ -261,7 +262,7 @@ def test_the_current_match_opens_its_folded_category(qtbot: QtBot, app: App) -> 
     screen = _open(app)
     screen.nav.set_open("about", False)
     screen.search.setText("Platform")
-    assert screen.matches and screen.nav.is_open("about")
+    assert screen.finder.matches and screen.nav.is_open("about")
 
 
 def test_a_search_is_gone_when_settings_opens_again(qtbot: QtBot, app: App) -> None:
@@ -269,7 +270,7 @@ def test_a_search_is_gone_when_settings_opens_again(qtbot: QtBot, app: App) -> N
     screen.search.setText("typo")
     QTest.mouseClick(screen.close_button, Qt.MouseButton.LeftButton)
     _open(app)
-    assert screen.search.text() == "" and not screen.matches
+    assert screen.search.text() == "" and not screen.finder.matches
 
 
 # The v1.1 preferences
@@ -288,7 +289,7 @@ def test_each_v11_preference_is_set_by_its_control_and_kept(qtbot: QtBot, app: A
         store.PDF_DRAG_PAN,
         store.STUDY_TYPOS,
     ):
-        switch = screen.controls[setting.key]
+        switch = screen.kit.controls[setting.key]
         assert isinstance(switch, ToggleSwitch)
         screen.page_scroll.ensureWidgetVisible(switch)
         QTest.mouseClick(switch, Qt.MouseButton.LeftButton)
@@ -298,7 +299,7 @@ def test_each_v11_preference_is_set_by_its_control_and_kept(qtbot: QtBot, app: A
         (store.BLANK_LENGTH, store.BlankLength.ANSWER),
     )
     for setting, value in segmented:
-        control = screen.controls[setting.key]
+        control = screen.kit.controls[setting.key]
         assert isinstance(control, SegmentedControl)
         screen.page_scroll.ensureWidgetVisible(control)
         QTest.mouseClick(control.button(value.value), Qt.MouseButton.LeftButton)
@@ -311,7 +312,7 @@ def test_each_v11_preference_is_set_by_its_control_and_kept(qtbot: QtBot, app: A
         (store.NOTE_FONT, family),
     )
     for setting, value in combos:
-        combo = screen.controls[setting.key]
+        combo = screen.kit.controls[setting.key]
         assert isinstance(combo, QComboBox)
         index = combo.findData(value)
         assert index >= 0, setting.key
@@ -331,14 +332,14 @@ def test_each_v11_preference_is_set_by_its_control_and_kept(qtbot: QtBot, app: A
 
 def test_the_font_preview_follows_the_chosen_font(app: App) -> None:
     screen = _open(app)
-    assert screen.font_preview.styleSheet() == ""  # the default font
+    assert screen.appearance.font_preview.styleSheet() == ""  # the default font
     family = next(iter(installed_families()))
     app.prefs.set(store.NOTE_FONT, family)
-    assert family in screen.font_preview.styleSheet()
-    assert "講義" in screen.font_preview.text()  # Latin and CJK
+    assert family in screen.appearance.font_preview.styleSheet()
+    assert "講義" in screen.appearance.font_preview.text()  # Latin and CJK
     app.prefs.set(store.NOTE_FONT, "No Such Font 123")
-    assert screen.font_preview.styleSheet() == ""  # falls back, as notes do
-    combo = screen.controls[store.NOTE_FONT.key]
+    assert screen.appearance.font_preview.styleSheet() == ""  # falls back, as notes do
+    combo = screen.kit.controls[store.NOTE_FONT.key]
     assert isinstance(combo, QComboBox) and combo.currentData() == ""
 
 
@@ -435,10 +436,10 @@ def test_a_lower_history_limit_prunes_existing_versions_at_once(app: App) -> Non
     for _ in range(25):
         app.repo.add_version(note_id)
     screen = _open(app)
-    before = screen.history_row.description_label.text()
+    before = screen.storage.history_row.description_label.text()
     app.prefs.set(store.HISTORY_MOST, 20)
     assert len(app.repo.list_versions(note_id)) == 20
-    assert screen.history_row.description_label.text() != before
+    assert screen.storage.history_row.description_label.text() != before
 
 
 # Shortcuts
@@ -447,7 +448,7 @@ def test_a_lower_history_limit_prunes_existing_versions_at_once(app: App) -> Non
 def test_every_v11_shortcut_is_on_the_card_and_none_clash(app: App) -> None:
     screen = _open(app)
     for name in V11_SHORTCUTS:
-        assert name in screen.recorders, name  # recordable
+        assert name in screen.shortcuts.recorders, name  # recordable
     assert shortcuts.default_clashes() == []
     reader = app.reader
     bound = shortcuts.bound_names(reader)
@@ -458,7 +459,7 @@ def test_every_v11_shortcut_is_on_the_card_and_none_clash(app: App) -> None:
 def test_a_recorded_v11_key_rebinds_it(qtbot: QtBot, app: App) -> None:
     _open_lecture(app)
     screen = _open(app)
-    recorder = screen.record_shortcut("outline")
+    recorder = screen.shortcuts.record_shortcut("outline")
     _press(recorder, Qt.Key.Key_L, CTRL_ALT)
     assert app.prefs.custom_shortcuts() == {"outline": "Ctrl+Alt+L"}
     outline = next(
@@ -466,13 +467,15 @@ def test_a_recorded_v11_key_rebinds_it(qtbot: QtBot, app: App) -> None:
     )
     assert QKeySequence("Ctrl+Alt+L") in list(outline.keys())
     # Another action's keys are refused.
-    recorder = screen.record_shortcut("insert_heading")
+    recorder = screen.shortcuts.record_shortcut("insert_heading")
     _press(
         recorder,
         Qt.Key.Key_H,
         Qt.KeyboardModifier.ControlModifier | Qt.KeyboardModifier.ShiftModifier,
     )
-    assert "already used" in screen._shortcut_rows["insert_heading"].description_label.text()
+    assert (
+        "already used" in screen.shortcuts._shortcut_rows["insert_heading"].description_label.text()
+    )
     recorder.stop()
 
 
@@ -517,20 +520,20 @@ def test_the_guide_documents_every_v11_feature() -> None:
 def test_whats_new_opens_the_changelog_under_version(qtbot: QtBot, app: App) -> None:
     screen = _open(app)
     assert [r.version for r in CHANGELOG] == ["1.4"]  # older notes are on GitHub releases
-    row = screen.version_row
-    assert row.title == "Version" and not screen.changelog_open  # closed at first
-    button = screen.changelog_button
+    row = screen.about.version_row
+    assert row.title == "Version" and not screen.about.changelog_open  # closed at first
+    button = screen.about.changelog_button
     screen.page_scroll.ensureWidgetVisible(button)
     QTest.mouseClick(button, Qt.MouseButton.LeftButton)
-    assert screen.changelog_open and button.isChecked()
-    shown = "\n".join(label.text() for label in screen.changelog_texts)
+    assert screen.about.changelog_open and button.isChecked()
+    shown = "\n".join(label.text() for label in screen.about.changelog_texts)
     assert "Version 1.4" in shown and "Version 1.3" not in shown
     assert "Card box" in shown and "Geometry diagrams" in shown
     assert "Fixes" in shown and "backtick" in shown
-    assert all(label.isVisible() for label in screen.changelog_texts)
+    assert all(label.isVisible() for label in screen.about.changelog_texts)
     assert _focused() is button  # the keyboard stays on the button
     QTest.keyClick(button, Qt.Key.Key_Space)  # and it closes from the keyboard
-    assert not screen.changelog_open and not button.isChecked()
+    assert not screen.about.changelog_open and not button.isChecked()
 
 
 class _PaintSpy(QObject):
@@ -550,7 +553,7 @@ class _PaintSpy(QObject):
 
 def test_whats_new_opens_without_a_flash(qtbot: QtBot, app: App) -> None:
     screen = _open(app)
-    panel, page = screen.version_row.details, screen.page_scroll.widget()
+    panel, page = screen.about.version_row.details, screen.page_scroll.widget()
     assert panel is not None and page is not None
     heights = [-1]
 
@@ -562,7 +565,7 @@ def test_whats_new_opens_without_a_flash(qtbot: QtBot, app: App) -> None:
     qtbot.waitUntil(settled)
     screen.show_category("about")
     spy = _PaintSpy(panel, screen)
-    QTest.mouseClick(screen.changelog_button, Qt.MouseButton.LeftButton)
+    QTest.mouseClick(screen.about.changelog_button, Qt.MouseButton.LeftButton)
     qtbot.wait(50)
     final = panel.mapTo(screen, QPoint(0, 0))
     assert spy.places, "the panel was never painted"
@@ -572,13 +575,13 @@ def test_whats_new_opens_without_a_flash(qtbot: QtBot, app: App) -> None:
 def test_the_changelog_is_found_by_the_search_and_opens(app: App) -> None:
     screen = _open(app)
     screen.search.setText("backtick")  # only in the changelog
-    assert [r.title for r in screen.matches] == ["Version"]
-    assert screen.changelog_open
+    assert [r.title for r in screen.finder.matches] == ["Version"]
+    assert screen.about.changelog_open
     screen.search.clear()
-    screen.set_changelog_open(False)
+    screen.about.set_changelog_open(False)
     screen.search.setText("no tracking")  # in the row itself: the panel stays shut
-    assert [r.title for r in screen.matches] == ["Version"]
-    assert not screen.changelog_open
+    assert [r.title for r in screen.finder.matches] == ["Version"]
+    assert not screen.about.changelog_open
 
 
 def test_only_the_section_in_view_is_highlighted(qtbot: QtBot, app: App) -> None:

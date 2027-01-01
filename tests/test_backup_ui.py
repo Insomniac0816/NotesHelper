@@ -35,12 +35,8 @@ from notes_helper.ui.main_window import RESTORED_TITLE, MainWindow
 from notes_helper.ui.overlay import PopupOverlay
 from notes_helper.ui.settings import store
 from notes_helper.ui.settings.backup import BackupManager, Job
-from notes_helper.ui.settings.screen import (
-    BACKUP_FOLDER_MISSING,
-    NEVER_TEXT,
-    NO_FOLDER_TEXT,
-    SettingsScreen,
-)
+from notes_helper.ui.settings.page_backup import BACKUP_FOLDER_MISSING, NEVER_TEXT, NO_FOLDER_TEXT
+from notes_helper.ui.settings.screen import SettingsScreen
 from notes_helper.ui.settings.store import AppSettings
 from notes_helper.ui.theme.tokens import DARK
 from notes_helper.ui.themed import apply_theme
@@ -129,26 +125,26 @@ def test_the_storage_page_offers_backup_and_restore(app: App) -> None:
     titles = [row.title_label.text() for row in screen.rows("storage")]
     for title in ("Back up now", "Restore from a backup", "Back up", "Folder", "Keep"):
         assert title in titles
-    assert screen.schedule_control.value == Schedule.OFF  # off by default
-    assert screen.backup_folder_row.description_label.text() == NO_FOLDER_TEXT
-    assert screen.last_backup_row.description_label.text() == NEVER_TEXT
-    assert not screen.keep_row.isEnabled()  # nothing to keep while off
+    assert screen.storage.backup.schedule_control.value == Schedule.OFF  # off by default
+    assert screen.storage.backup.backup_folder_row.description_label.text() == NO_FOLDER_TEXT
+    assert screen.storage.backup.last_backup_row.description_label.text() == NEVER_TEXT
+    assert not screen.storage.backup.keep_row.isEnabled()  # nothing to keep while off
 
 
 def test_automatic_backups_stay_off_until_a_folder_is_picked(
     qtbot: QtBot, app: App, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     screen = app.settings
-    monkeypatch.setattr(screen, "_ask_backup_folder", lambda _start: "")
-    screen.schedule_control.button(Schedule.DAILY).click()  # picker cancelled
+    monkeypatch.setattr(screen.storage.backup, "_ask_backup_folder", lambda _start: "")
+    screen.storage.backup.schedule_control.button(Schedule.DAILY).click()  # picker cancelled
     assert app.prefs.get(store.BACKUP_SCHEDULE) is Schedule.OFF
-    assert screen.schedule_control.value == Schedule.OFF
+    assert screen.storage.backup.schedule_control.value == Schedule.OFF
     assert not app.backups.busy
 
     folder = tmp_path / "backups"
     folder.mkdir()
-    monkeypatch.setattr(screen, "_ask_backup_folder", lambda _start: str(folder))
-    screen.schedule_control.button(Schedule.WEEKLY).click()
+    monkeypatch.setattr(screen.storage.backup, "_ask_backup_folder", lambda _start: str(folder))
+    screen.storage.backup.schedule_control.button(Schedule.WEEKLY).click()
     assert app.prefs.get(store.BACKUP_SCHEDULE) is Schedule.WEEKLY
     assert app.backups.job is Job.AUTOMATIC  # due at once: never backed up
     job, ok, _message = _wait(qtbot, app.backups)
@@ -156,9 +152,9 @@ def test_automatic_backups_stay_off_until_a_folder_is_picked(
     [made] = backups_in(folder)
     assert zipfile.ZipFile(made).testzip() is None
     assert app.prefs.get(store.LAST_BACKUP) and not app.prefs.get(store.BACKUP_ERROR)
-    assert screen.last_backup_row.description_label.text() != NEVER_TEXT
-    assert screen.keep_row.isEnabled()
-    assert str(folder) in screen.backup_folder_row.description_label.text()
+    assert screen.storage.backup.last_backup_row.description_label.text() != NEVER_TEXT
+    assert screen.storage.backup.keep_row.isEnabled()
+    assert str(folder) in screen.storage.backup.backup_folder_row.description_label.text()
 
 
 def test_an_automatic_backup_runs_when_due_and_keeps_the_last_n(
@@ -229,8 +225,8 @@ def test_a_failed_automatic_backup_says_why(qtbot: QtBot, app: App, tmp_path: Pa
     assert app.prefs.get(store.BACKUP_ERROR) == message and not app.prefs.get(store.LAST_BACKUP)
     screen = app.settings
     screen.refresh()
-    assert BACKUP_FOLDER_MISSING in screen.backup_folder_row.description_label.text()
-    label = screen.last_backup_row.description_label
+    assert BACKUP_FOLDER_MISSING in screen.storage.backup.backup_folder_row.description_label.text()
+    label = screen.storage.backup.last_backup_row.description_label
     assert message in label.text() and label.property("warning") is True
 
 
@@ -245,15 +241,15 @@ def test_back_up_now_saves_a_zip(
         asked.append(start)
         return str(target)
 
-    monkeypatch.setattr(screen, "_ask_save_path", ask)
-    assert screen.back_up_now()
+    monkeypatch.setattr(screen.storage.backup, "_ask_save_path", ask)
+    assert screen.storage.backup.back_up_now()
     assert asked[0].endswith(".zip") and "Notes Helper backup" in asked[0]
-    assert not screen.backup_now_button.isEnabled()  # one job at a time
+    assert not screen.storage.backup.backup_now_button.isEnabled()  # one job at a time
     job, ok, message = _wait(qtbot, app.backups)
     assert (job, ok) == (Job.MANUAL, True) and message.endswith("my backup.zip")
     assert zipfile.is_zipfile(tmp_path / "my backup.zip")
-    assert "Saved to" in screen.backup_now_row.description_label.text()
-    assert screen.backup_now_button.isEnabled()
+    assert "Saved to" in screen.storage.backup.backup_now_row.description_label.text()
+    assert screen.storage.backup.backup_now_button.isEnabled()
     assert not app.prefs.get(store.LAST_BACKUP)  # a manual backup is not an automatic one
 
 
@@ -266,9 +262,9 @@ def test_a_file_that_is_not_a_backup_is_refused_at_once(
     junk = tmp_path / "notes.zip"
     junk.write_bytes(b"not a zip")
     screen = app.settings
-    monkeypatch.setattr(screen, "_ask_backup_file", lambda _start: str(junk))
-    assert screen.choose_restore() is None
-    label = screen.restore_row.description_label
+    monkeypatch.setattr(screen.storage.backup, "_ask_backup_file", lambda _start: str(junk))
+    assert screen.storage.backup.choose_restore() is None
+    label = screen.storage.backup.restore_row.description_label
     assert "not a Notes Helper backup" in label.text() and label.property("warning") is True
     assert not _popups(app) and not restore_pending(app.folder)
 
@@ -280,13 +276,13 @@ def test_a_damaged_backup_is_refused_after_the_check(
     with zipfile.ZipFile(made, "a") as archive:
         archive.writestr("run.exe", "x")
     screen = app.settings
-    monkeypatch.setattr(screen, "_ask_backup_file", lambda _start: str(made))
-    popup = screen.choose_restore()
+    monkeypatch.setattr(screen.storage.backup, "_ask_backup_file", lambda _start: str(made))
+    popup = screen.storage.backup.choose_restore()
     assert popup is not None
     popup.accept()
     job, ok, message = _wait(qtbot, app.backups)
     assert (job, ok) == (Job.RESTORE, False) and "unexpected file" in message
-    assert message in screen.restore_row.description_label.text()
+    assert message in screen.storage.backup.restore_row.description_label.text()
     assert app.window.isVisible() and not restore_pending(app.folder)
     assert not (app.folder / STAGING).exists()
 
@@ -308,8 +304,8 @@ def test_restore_restarts_and_swaps_the_backup_in(
     app.prefs.set(store.BACKUP_FOLDER, str(here))  # this computer's: kept
 
     screen = app.settings
-    monkeypatch.setattr(screen, "_ask_backup_file", lambda _start: str(made))
-    popup = screen.choose_restore()
+    monkeypatch.setattr(screen.storage.backup, "_ask_backup_file", lambda _start: str(made))
+    popup = screen.storage.backup.choose_restore()
     assert popup is not None
     assert "replaced" in popup.message_label.text() and "made on" in popup.message_label.text()
     with qtbot.waitSignal(app.window.restart_requested, timeout=WAIT_MS):

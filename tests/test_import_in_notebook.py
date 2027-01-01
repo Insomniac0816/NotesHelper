@@ -314,8 +314,8 @@ def test_an_older_settings_file_still_opens(qtbot: QtBot, tmp_path: Path, pdf: P
     app.rail(SETTINGS)
     settings = app.window.settings_screen
     assert settings is not None and app.page is settings
-    assert OLD_DEFAULT not in settings.controls
+    assert OLD_DEFAULT not in settings.kit.controls
     settings.search.setText("default notebook")
-    assert settings.matches == []
+    assert settings.finder.matches == []
     app.window.close()
     app.conn.close()

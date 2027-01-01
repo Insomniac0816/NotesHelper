@@ -248,8 +248,8 @@ def screen(qtbot: QtBot, tmp_path: Path) -> SettingsScreen:
 
 
 def _add(screen: SettingsScreen, monkeypatch: pytest.MonkeyPatch, picture: Path) -> None:
-    monkeypatch.setattr(screen, "_ask_notemate_file", lambda _start: str(picture))
-    QTest.mouseClick(screen.notemate_add, LEFT)
+    monkeypatch.setattr(screen.notemate, "_ask_notemate_file", lambda _start: str(picture))
+    QTest.mouseClick(screen.notemate.notemate_add, LEFT)
 
 
 def _three(screen: SettingsScreen, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> list[str]:
@@ -264,11 +264,11 @@ def test_add_puts_variants_after_the_main_one(
     screen: SettingsScreen, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     names = _three(screen, tmp_path, monkeypatch)
-    strip = screen.notemate_strip
+    strip = screen.notemate.notemate_strip
     assert [t.label.text() for t in strip.tiles] == ["Main", "Variant 1", "Variant 2"]
     assert strip.current == 2  # the one just added
     assert QApplication.focusWidget() is strip
-    assert screen.notemate_use_main.isEnabled()
+    assert screen.notemate.notemate_use_main.isEnabled()
     assert sorted(f.name for f in (tmp_path / NOTEMATE_DIR).iterdir()) == sorted(names)
     _add(screen, monkeypatch, _gif(tmp_path, "again.gif", 30, 20))  # the same as blink
     assert len(screen._prefs.notemate_pictures()) == 3
@@ -281,25 +281,25 @@ def test_add_is_greyed_out_at_six(
     for n in range(MAX_PICTURES):
         _add(screen, monkeypatch, _gif(tmp_path, f"p{n}.gif", 20 + n, 20))
     assert len(screen._prefs.notemate_pictures()) == MAX_PICTURES
-    assert not screen.notemate_add.isEnabled()
-    assert QApplication.focusWidget() is screen.notemate_strip  # not on the greyed button
+    assert not screen.notemate.notemate_add.isEnabled()
+    assert QApplication.focusWidget() is screen.notemate.notemate_strip  # not on the greyed button
 
 
 def test_arrow_keys_and_clicks_pick_a_picture(
     screen: SettingsScreen, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     _three(screen, tmp_path, monkeypatch)
-    strip = screen.notemate_strip
+    strip = screen.notemate.notemate_strip
     QTest.keyClick(strip, Qt.Key.Key_Home)
-    assert strip.current == 0 and not screen.notemate_use_main.isEnabled()
+    assert strip.current == 0 and not screen.notemate.notemate_use_main.isEnabled()
     QTest.keyClick(strip, Qt.Key.Key_Right)
-    assert strip.current == 1 and screen.notemate_use_main.isEnabled()
+    assert strip.current == 1 and screen.notemate.notemate_use_main.isEnabled()
     QTest.keyClick(strip, Qt.Key.Key_End)
     QTest.keyClick(strip, Qt.Key.Key_Right)  # stays on the last
     assert strip.current == 2
     QTest.keyClick(strip, Qt.Key.Key_Left)
     assert strip.current == 1
-    screen.notemate_add.setFocus()
+    screen.notemate.notemate_add.setFocus()
     tile = strip.tiles[0]
     QTest.mouseClick(tile.preview, LEFT, pos=tile.preview.rect().center())
     assert strip.current == 0
@@ -310,18 +310,18 @@ def test_use_as_main_by_click_keeps_the_focus_on_the_strip(
     screen: SettingsScreen, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     first, second, third = _three(screen, tmp_path, monkeypatch)
-    strip = screen.notemate_strip
+    strip = screen.notemate.notemate_strip
     QTest.keyClick(strip, Qt.Key.Key_Left)  # the second
-    QTest.mouseClick(screen.notemate_use_main, LEFT)
+    QTest.mouseClick(screen.notemate.notemate_use_main, LEFT)
     assert screen._prefs.notemate_pictures() == (second, first, third)
     assert screen._prefs.get(store.NOTEMATE_FILE) == second
     assert strip.current == 0
-    assert not screen.notemate_use_main.isEnabled()
+    assert not screen.notemate.notemate_use_main.isEnabled()
     assert QApplication.focusWidget() is strip
     # The keyboard way: Tab to the button, Space.
     QTest.keyClick(strip, Qt.Key.Key_End)
-    screen.notemate_use_main.setFocus(Qt.FocusReason.TabFocusReason)
-    QTest.keyClick(screen.notemate_use_main, Qt.Key.Key_Space)
+    screen.notemate.notemate_use_main.setFocus(Qt.FocusReason.TabFocusReason)
+    QTest.keyClick(screen.notemate.notemate_use_main, Qt.Key.Key_Space)
     assert screen._prefs.notemate_pictures() == (third, second, first)
     assert QApplication.focusWidget() is strip
 
@@ -330,10 +330,10 @@ def test_remove_by_click_and_by_delete_prunes_the_copies(
     screen: SettingsScreen, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     first, second, third = _three(screen, tmp_path, monkeypatch)
-    strip = screen.notemate_strip
+    strip = screen.notemate.notemate_strip
     folder = tmp_path / NOTEMATE_DIR
     QTest.keyClick(strip, Qt.Key.Key_Home)
-    QTest.mouseClick(screen.notemate_remove, LEFT)  # the main one: the next is main now
+    QTest.mouseClick(screen.notemate.notemate_remove, LEFT)  # the main one: the next is main now
     assert screen._prefs.notemate_pictures() == (second, third)
     assert not (folder / first).exists()
     assert strip.current == 0 and strip.tiles[0].label.text() == "Main"
@@ -347,8 +347,8 @@ def test_remove_by_click_and_by_delete_prunes_the_copies(
     QTest.keyClick(strip, Qt.Key.Key_Delete)  # the last: no notemate any more
     assert screen._prefs.notemate_pictures() == ()
     assert list(folder.iterdir()) == []
-    assert QApplication.focusWidget() is screen.notemate_add
-    assert not screen.corner_picker.isEnabled()
+    assert QApplication.focusWidget() is screen.notemate.notemate_add
+    assert not screen.notemate.corner_picker.isEnabled()
 
 
 def test_a_broken_variant_says_so(
@@ -356,12 +356,12 @@ def test_a_broken_variant_says_so(
 ) -> None:
     _first, second, _third = _three(screen, tmp_path, monkeypatch)
     files = NotemateFiles(tmp_path)
-    screen.notemate_strip.close_files()
+    screen.notemate.notemate_strip.close_files()
     files.path(second).write_bytes(b"not a picture any more")
-    screen._show_notemate()
-    label = screen.notemate_picture_row.description_label
+    screen.notemate._show_notemate()
+    label = screen.notemate.notemate_picture_row.description_label
     assert "variant" in label.text() and label.property("warning") is True
-    assert screen.corner_picker.isEnabled()  # the main one still shows
+    assert screen.notemate.corner_picker.isEnabled()  # the main one still shows
 
 
 # Backup and restore

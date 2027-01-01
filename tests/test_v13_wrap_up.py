@@ -78,7 +78,7 @@ def test_every_v13_shortcut_is_on_the_card_can_be_recorded_and_none_clash(app: A
     screen = _settings(app)
     popup = ShortcutsPopup()
     for name in V13_SHORTCUTS:
-        assert shortcuts.can_record(name) and name in screen.recorders, name
+        assert shortcuts.can_record(name) and name in screen.shortcuts.recorders, name
         assert name in popup.key_caps, name
     assert shortcuts.default_clashes() == []
     popup.deleteLater()
@@ -89,7 +89,7 @@ def test_v13_shortcuts_can_be_recorded_and_the_card_shows_it(app: App) -> None:
     for number, name in enumerate(V13_SHORTCUTS, 1):
         text = f"Ctrl+Alt+F{number}"
         assert shortcuts.check_keys(name, text) is None, name
-        screen.recorders[name].recorded.emit(text)
+        screen.shortcuts.recorders[name].recorded.emit(text)
         assert shortcuts.keys(name) == (text,), name
     popup = ShortcutsPopup()
     assert set(V13_SHORTCUTS) <= set(popup.key_caps)
@@ -234,8 +234,8 @@ def test_the_guide_opens_with_its_callouts(app: App) -> None:
 def test_about_credits_the_text_reader(app: App) -> None:
     screen = _settings(app)
     screen.show_category("about")
-    texts = " ".join(label.text() for label in screen.ocr_credits_row.findChildren(QLabel))
+    texts = " ".join(label.text() for label in screen.about.ocr_credits_row.findChildren(QLabel))
     for name in ("PP-OCRv6", "PaddleOCR", "ONNX Runtime", "Apache", "MIT"):
         assert name in texts
     QTest.keyClicks(screen.search, "onnx")
-    assert screen.ocr_credits_row in screen.matches
+    assert screen.about.ocr_credits_row in screen.finder.matches

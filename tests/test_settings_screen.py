@@ -37,13 +37,11 @@ from notes_helper.ui.reader.reader_screen import ReaderScreen
 from notes_helper.ui.reader.row_look import COMPACT_LEADING, Outline
 from notes_helper.ui.settings import store
 from notes_helper.ui.settings.controls import SegmentedControl, SettingRow, ToggleSwitch
-from notes_helper.ui.settings.screen import (
-    CATEGORIES,
-    FIXED_KEYS_TIP,
-    FOLDER_MISSING_TEXT,
-    NO_FOLDER_TEXT,
-    SettingsScreen,
-)
+from notes_helper.ui.settings.page_backup import NO_FOLDER_TEXT
+from notes_helper.ui.settings.page_kit import CATEGORIES
+from notes_helper.ui.settings.page_shortcuts import FIXED_KEYS_TIP
+from notes_helper.ui.settings.page_storage import FOLDER_MISSING_TEXT
+from notes_helper.ui.settings.screen import SettingsScreen
 from notes_helper.ui.settings.store import AppSettings, ExportFolder, Place, Theme
 from notes_helper.ui.settings.wallpaper import WallpaperGallery, paint_wallpaper, window_shape
 from notes_helper.ui.shortcuts import (
@@ -208,10 +206,10 @@ def test_controls_write_their_settings_and_persist(qtbot: QtBot, tmp_path: Path)
     app = _window(qtbot, tmp_path)
     app.window._on_rail("settings")
     screen = app.screen
-    switch = screen.controls[store.DRAG_HANDLES.key]
+    switch = screen.kit.controls[store.DRAG_HANDLES.key]
     assert isinstance(switch, ToggleSwitch) and switch.isChecked()
     switch.click()
-    width = screen.controls[store.READER_WIDTH.key]
+    width = screen.kit.controls[store.READER_WIDTH.key]
     assert isinstance(width, SegmentedControl)
     width.button("wide").click()
     app.prefs.sync()
@@ -240,7 +238,7 @@ def test_reset_to_defaults_asks_then_restores_every_setting(qtbot: QtBot, app: A
     assert popup is not None
     _confirm(qtbot, popup)
     assert all(app.prefs.is_default(s) for s in store.ALL_SETTINGS)
-    switch = app.screen.controls[store.CONFIRM_DELETE.key]
+    switch = app.screen.kit.controls[store.CONFIRM_DELETE.key]
     assert isinstance(switch, ToggleSwitch) and switch.isChecked()  # the controls follow
     assert current_tokens() is DARK
 
@@ -429,9 +427,9 @@ def test_every_bound_shortcut_is_in_the_table_and_listed(app: App) -> None:
     bound = bound_names(app.window)
     # Save is bound on the reader (and on the review screen, which exists only in a review).
     assert bound == {s.name for s in SHORTCUTS if not s.widget}
-    assert set(app.screen.key_caps) == names
+    assert set(app.screen.shortcuts.key_caps) == names
     for item in SHORTCUTS:
-        assert app.screen.key_caps[item.name].text() == " / ".join(
+        assert app.screen.shortcuts.key_caps[item.name].text() == " / ".join(
             tip_text(form) for form in shown_forms(item)
         )
 
@@ -537,10 +535,10 @@ def test_opacity_and_dim_change_at_once_and_each_place_keeps_its_own(app: App) -
     assert (home.wallpaper.opacity, home.wallpaper.dim) == (30, 20)
     assert (space.wallpaper.opacity, space.wallpaper.dim) == (60, 70)
     app.window._on_rail("settings")
-    assert app.screen.sliders[(Place.HOME, "opacity")].value() == 30
-    app.screen.sliders[(Place.NOTEBOOK, "opacity")].setValue(45)  # live from the slider
+    assert app.screen.wallpaper.sliders[(Place.HOME, "opacity")].value() == 30
+    app.screen.wallpaper.sliders[(Place.NOTEBOOK, "opacity")].setValue(45)  # live from the slider
     assert space.wallpaper.opacity == 45
-    preview = app.screen.previews[Place.NOTEBOOK]
+    preview = app.screen.wallpaper.previews[Place.NOTEBOOK]
     assert preview.wallpaper.opacity == 45 and preview.art is not None
 
 
@@ -628,7 +626,7 @@ def test_the_focus_point_stays_in_view_as_the_window_changes(area: QSizeF) -> No
 
 def test_choose_popup_previews_in_the_window_shape(qtbot: QtBot, app: App) -> None:
     app.window._on_rail("settings")
-    popup = app.screen.choose_wallpaper(Place.NOTEBOOK)
+    popup = app.screen.wallpaper.choose_wallpaper(Place.NOTEBOOK)
     assert popup is not None
     size = popup.position_view.size()
     window = app.window.size()
@@ -654,7 +652,7 @@ def test_there_is_no_default_notebook_for_imports(app: App) -> None:
     app.screen.show_category("import")
     titles = {row.title_label.text() for row in app.screen.findChildren(SettingRow)}
     assert "Review before saving" in titles and "Default notebook" not in titles
-    assert "import/default_notebook" not in app.screen.controls
+    assert "import/default_notebook" not in app.screen.kit.controls
 
 
 # Export folder
@@ -663,7 +661,7 @@ def test_there_is_no_default_notebook_for_imports(app: App) -> None:
 def _export_combo(app: App) -> QComboBox:
     app.window._on_rail("settings")
     app.screen.show_category("storage")
-    combo = app.screen.controls[store.EXPORT_FOLDER.key]
+    combo = app.screen.kit.controls[store.EXPORT_FOLDER.key]
     assert isinstance(combo, QComboBox)
     return combo
 
@@ -676,14 +674,14 @@ def _pick(combo: QComboBox, mode: ExportFolder) -> None:
 
 def test_export_folder_row_shows_the_path_or_none_chosen(app: App, tmp_path: Path) -> None:
     _export_combo(app)
-    row = app.screen.export_folder_row
+    row = app.screen.storage.export_folder_row
     assert row.title == "Folder"
     assert row.description_label.text() == NO_FOLDER_TEXT
     assert not row.isEnabled()  # only used with "Always this folder"
     app.prefs.set(store.EXPORT_FIXED_FOLDER, str(tmp_path))
     app.prefs.set(store.EXPORT_FOLDER, ExportFolder.FIXED)
     assert row.description_label.text() == str(tmp_path) and row.isEnabled()
-    assert not app.screen.export_folder_missing
+    assert not app.screen.storage.export_folder_missing
 
 
 def test_always_this_folder_asks_for_a_folder_when_none_is_set(
@@ -697,7 +695,7 @@ def test_always_this_folder_asks_for_a_folder_when_none_is_set(
         asked.append(start)
         return answer
 
-    monkeypatch.setattr(app.screen, "_ask_folder", ask)
+    monkeypatch.setattr(app.screen.storage, "_ask_folder", ask)
 
     _pick(combo, ExportFolder.FIXED)  # cancelled
     assert len(asked) == 1
@@ -708,7 +706,7 @@ def test_always_this_folder_asks_for_a_folder_when_none_is_set(
     _pick(combo, ExportFolder.FIXED)
     assert app.prefs.get(store.EXPORT_FOLDER) is ExportFolder.FIXED
     assert app.prefs.get(store.EXPORT_FIXED_FOLDER) == str(tmp_path)
-    assert app.screen.export_folder_row.description_label.text() == str(tmp_path)
+    assert app.screen.storage.export_folder_row.description_label.text() == str(tmp_path)
 
     _pick(combo, ExportFolder.LAST)
     _pick(combo, ExportFolder.FIXED)  # a folder is set: no need to ask again
@@ -721,16 +719,16 @@ def test_a_missing_export_folder_shows_a_warning(app: App, tmp_path: Path) -> No
     app.prefs.set(store.EXPORT_FIXED_FOLDER, str(gone))
     app.prefs.set(store.EXPORT_FOLDER, ExportFolder.FIXED)
     _export_combo(app)
-    assert not app.screen.export_folder_missing
+    assert not app.screen.storage.export_folder_missing
     gone.rmdir()
     app.window.show_notebooks()
     app.window._on_rail("settings")  # checked again each time Settings opens
-    label = app.screen.export_folder_row.description_label
-    assert app.screen.export_folder_missing
+    label = app.screen.storage.export_folder_row.description_label
+    assert app.screen.storage.export_folder_missing
     assert label.text() == f"{gone}\n{FOLDER_MISSING_TEXT}"
     assert app.prefs.export_folder(tmp_path) == tmp_path  # and exports use the last folder
     app.prefs.set(store.EXPORT_FOLDER, ExportFolder.LAST)
-    assert not app.screen.export_folder_missing  # not in use: no warning
+    assert not app.screen.storage.export_folder_missing  # not in use: no warning
 
 
 # Two-choice segments, percent fields, sliders
@@ -739,7 +737,7 @@ def test_a_missing_export_folder_shows_a_warning(app: App, tmp_path: Path) -> No
 def test_a_two_choice_segment_flips_on_any_click(app: App) -> None:
     app.window._on_rail("settings")
     app.screen.show_category("reader")
-    width = app.screen.controls[store.READER_WIDTH.key]
+    width = app.screen.kit.controls[store.READER_WIDTH.key]
     assert isinstance(width, SegmentedControl)
     app.prefs.set(store.READER_WIDTH, store.ReaderWidth.WIDE)
     QTest.mouseClick(width.button("wide"), Qt.MouseButton.LeftButton)  # the chosen half
@@ -751,7 +749,7 @@ def test_a_two_choice_segment_flips_on_any_click(app: App) -> None:
     QTest.mouseClick(row, Qt.MouseButton.LeftButton, pos=QPoint(30, 10))  # icon side
     assert app.prefs.get(store.READER_WIDTH) is store.ReaderWidth.NARROW
 
-    tags = app.screen.controls[store.PAGE_TAGS.key]
+    tags = app.screen.kit.controls[store.PAGE_TAGS.key]
     assert isinstance(tags, SegmentedControl)
     QTest.mouseClick(tags.button("hover"), Qt.MouseButton.LeftButton)  # three choices: stays
     assert app.prefs.get(store.PAGE_TAGS) is store.PageTags.HOVER
@@ -762,7 +760,7 @@ def test_opacity_and_dimness_have_a_field_for_the_number(app: App) -> None:
     app.screen.show_category("wallpaper")
     titles = [r.title for r in app.screen.rows("wallpaper")]
     assert "Dimness" in titles and "Dim" not in titles
-    opacity = app.screen.percent_fields[(Place.HOME, "opacity")]
+    opacity = app.screen.wallpaper.percent_fields[(Place.HOME, "opacity")]
     opacity.field.setFocus()
     opacity.field.selectAll()
     QTest.keyClicks(opacity.field, "35")
@@ -771,14 +769,14 @@ def test_opacity_and_dimness_have_a_field_for_the_number(app: App) -> None:
     assert opacity.slider.value() == 35
     opacity.slider.setValue(50)
     assert opacity.field.value() == 50 and app.prefs.wallpaper(Place.HOME).opacity == 50
-    dimness = app.screen.percent_fields[(Place.HOME, "dim")]
+    dimness = app.screen.wallpaper.percent_fields[(Place.HOME, "dim")]
     assert dimness.field.maximum() == store.MAX_DIM and dimness.field.suffix() == "%"
 
 
 def test_sliders_sit_on_the_row_without_a_box(app: App) -> None:
     app.window._on_rail("settings")
     app.screen.show_category("wallpaper")
-    slider = app.screen.sliders[(Place.HOME, "opacity")]
+    slider = app.screen.wallpaper.sliders[(Place.HOME, "opacity")]
     image = app.window.grab().toImage()
     ratio = image.devicePixelRatio()
     corner = slider.mapTo(app.window, QPoint(1, 1))
@@ -806,7 +804,7 @@ def test_recording_new_keys_rebinds_the_shortcut_everywhere(app: App) -> None:
     reader = app.reader
     app.window._on_rail("settings")
     app.screen.show_category("shortcuts")
-    recorder = app.screen.record_shortcut("collapse_all")
+    recorder = app.screen.shortcuts.record_shortcut("collapse_all")
     assert recorder.recording and not recorder.caps.isVisibleTo(recorder)
     _press(recorder, Qt.Key.Key_K, CTRL_ALT)
 
@@ -862,7 +860,7 @@ def test_keys_that_can_be_recorded(keys: str) -> None:
 def test_a_clash_is_named_and_recording_goes_on_until_escape(app: App) -> None:
     app.window._on_rail("settings")
     app.screen.show_category("shortcuts")
-    recorder = app.screen.record_shortcut("expand_all")
+    recorder = app.screen.shortcuts.record_shortcut("expand_all")
     row = next(r for r in app.screen.rows("shortcuts") if r.control is recorder)
     _press(recorder, Qt.Key.Key_S, Qt.KeyboardModifier.ControlModifier)
     assert recorder.recording and app.prefs.custom_shortcuts() == {}
@@ -877,7 +875,7 @@ def test_a_clash_is_named_and_recording_goes_on_until_escape(app: App) -> None:
 def test_recording_holds_back_the_apps_own_shortcuts(app: App) -> None:
     app.window._on_rail("settings")
     app.screen.show_category("shortcuts")
-    recorder = app.screen.record_shortcut("save")
+    recorder = app.screen.shortcuts.record_shortcut("save")
     override = QKeyEvent(
         QEvent.Type.ShortcutOverride, Qt.Key.Key_N, Qt.KeyboardModifier.ControlModifier
     )
@@ -895,15 +893,15 @@ def test_recording_holds_back_the_apps_own_shortcuts(app: App) -> None:
 def test_starting_one_recording_stops_another(app: App) -> None:
     app.window._on_rail("settings")
     app.screen.show_category("shortcuts")
-    first = app.screen.record_shortcut("undo")
-    second = app.screen.record_shortcut("redo")
+    first = app.screen.shortcuts.record_shortcut("undo")
+    second = app.screen.shortcuts.record_shortcut("redo")
     assert second.recording and not first.recording
 
 
 def test_own_keys_reset_and_reset_to_defaults(qtbot: QtBot, app: App) -> None:
     app.window._on_rail("settings")
     app.screen.show_category("shortcuts")
-    recorder = app.screen.record_shortcut("undo")
+    recorder = app.screen.shortcuts.record_shortcut("undo")
     _press(recorder, Qt.Key.Key_Z, Qt.KeyboardModifier.ControlModifier)  # its own keys
     assert app.prefs.custom_shortcuts() == {}  # nothing to remember
     assert not recorder.reset_button.isVisibleTo(recorder)
@@ -923,10 +921,10 @@ def test_own_keys_reset_and_reset_to_defaults(qtbot: QtBot, app: App) -> None:
 
 def test_fixed_keys_cannot_be_recorded(app: App) -> None:
     fixed = {s.name for s in SHORTCUTS if s.widget}
-    assert fixed and fixed.isdisjoint(app.screen.recorders)
-    assert set(app.screen.recorders) == {s.name for s in SHORTCUTS} - fixed
+    assert fixed and fixed.isdisjoint(app.screen.shortcuts.recorders)
+    assert set(app.screen.shortcuts.recorders) == {s.name for s in SHORTCUTS} - fixed
     for name in fixed:
-        assert app.screen.key_caps[name].toolTip() == FIXED_KEYS_TIP
+        assert app.screen.shortcuts.key_caps[name].toolTip() == FIXED_KEYS_TIP
     shortcuts.set_custom({"toggle_row": "Ctrl+Alt+T"})
     assert not shortcuts.is_custom("toggle_row")
 
@@ -941,4 +939,4 @@ def test_recorded_keys_survive_a_restart(qtbot: QtBot, tmp_path: Path) -> None:
     again.window.apply_app_settings()
     bound = again.window.findChild(QShortcut, "shortcut_new_notebook")
     assert isinstance(bound, QShortcut) and bound.keys() == [QKeySequence("Ctrl+Alt+N")]
-    assert again.screen.key_caps["new_notebook"].caps == [key_caps("Ctrl+Alt+N")]
+    assert again.screen.shortcuts.key_caps["new_notebook"].caps == [key_caps("Ctrl+Alt+N")]

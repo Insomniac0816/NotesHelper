@@ -61,7 +61,7 @@ def _open(app: App) -> SettingsScreen:
 
 
 def _pickers(screen: SettingsScreen) -> tuple[StylePicker, AccentPicker]:
-    return screen.style_picker, screen.accent_picker
+    return screen.appearance.style_picker, screen.appearance.accent_picker
 
 
 def _click(widget: QWidget) -> None:
@@ -144,7 +144,7 @@ def test_system_switches_day_and_night_within_the_style(
     monkeypatch.setattr(themed, "system_is_light", lambda: True)
     app.window._on_system_scheme()
     assert current_tokens() is STYLES[StyleName.GRIMOIRE].light
-    assert all(t.light for t in screen.style_picker.tiles.values())
+    assert all(t.light for t in screen.appearance.style_picker.tiles.values())
 
 
 def test_true_black_blackens_the_dark_page_only_and_survives_a_restart(
@@ -152,7 +152,7 @@ def test_true_black_blackens_the_dark_page_only_and_survives_a_restart(
 ) -> None:
     app = _seeded(qtbot, tmp_path, appearance__style="citrus")
     screen = _open(app)
-    switch = screen.controls[store.TRUE_BLACK.key]
+    switch = screen.kit.controls[store.TRUE_BLACK.key]
     assert isinstance(switch, ToggleSwitch) and not switch.isChecked()
     screen.page_scroll.ensureWidgetVisible(switch)
     _click(switch)
@@ -192,7 +192,7 @@ def test_reset_returns_to_default_style_and_accent(qtbot: QtBot, tmp_path: Path)
     assert app.prefs.get(store.ACCENT) is AccentName.OWN
     assert app.prefs.get(store.TRUE_BLACK) is False
     assert current_tokens() is DARK
-    assert app.screen.style_picker.value is StyleName.DEFAULT
+    assert app.screen.appearance.style_picker.value is StyleName.DEFAULT
 
 
 def test_a_style_this_version_does_not_know_falls_back_to_default(tmp_path: Path) -> None:
@@ -221,12 +221,12 @@ def test_about_credits_the_colour_schemes(app: App) -> None:
     screen = _open(app)
     screen.show_category("about")
     QApplication.processEvents()
-    button = screen.credits_button
+    button = screen.about.credits_button
     screen.page_scroll.ensureWidgetVisible(button)
-    assert not screen.credits_row.details_open
+    assert not screen.about.credits_row.details_open
     _click(button)
-    assert screen.credits_row.details_open and button.hasFocus()
-    panel = screen.credits_row.details
+    assert screen.about.credits_row.details_open and button.hasFocus()
+    panel = screen.about.credits_row.details
     assert panel is not None
     text = " ".join(label.text() for label in panel.findChildren(QLabel))
     for scheme in ("Rosé Pine", "Kanagawa", "Catppuccin", "Flexoki"):
@@ -238,26 +238,28 @@ def test_about_credits_the_ideas_behind_the_flashcards(app: App) -> None:
     """Task 8.9: WordVault for Reschedule, FSRS for the dates."""
     screen = _open(app)
     screen.show_category("about")
-    texts = " ".join(label.text() for label in screen.flashcard_credits_row.findChildren(QLabel))
+    texts = " ".join(
+        label.text() for label in screen.about.flashcard_credits_row.findChildren(QLabel)
+    )
     for name in ("WordVault", "César Del Solar", "aerolith.org", "FSRS"):
         assert name in texts
     QTest.keyClicks(screen.search, "wordvault")
-    assert screen.flashcard_credits_row in screen.matches
+    assert screen.about.flashcard_credits_row in screen.finder.matches
 
 
 def test_search_finds_a_style_by_name(app: App) -> None:
     screen = _open(app)
     QTest.keyClicks(screen.search, "papermint")
-    assert screen.style_row in screen.matches
+    assert screen.appearance.style_row in screen.finder.matches
     screen.search.clear()
     QTest.keyClicks(screen.search, "oled")
-    assert screen.true_black_row in screen.matches
+    assert screen.appearance.true_black_row in screen.finder.matches
 
 
 def test_previews_click_target_is_the_tile(app: App) -> None:
     """A click anywhere on a tile picks it, the preview included."""
     screen = _open(app)
-    tile = screen.style_picker.tiles[StyleName.SAKURA]
+    tile = screen.appearance.style_picker.tiles[StyleName.SAKURA]
     screen.page_scroll.ensureWidgetVisible(tile)
     QTest.mouseClick(tile, Qt.MouseButton.LeftButton, pos=QPoint(40, tile.height() // 2))
     assert app.prefs.get(store.STYLE) is StyleName.SAKURA

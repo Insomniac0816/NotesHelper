@@ -481,7 +481,7 @@ def test_an_old_autosave_setting_is_ignored(qtbot: QtBot, app: App) -> None:
     assert app.stored() == "Cells 1X"
     app.rail(SETTINGS)
     assert app.window.settings_screen is not None
-    assert "editor/autosave" not in app.window.settings_screen.controls
+    assert "editor/autosave" not in app.window.settings_screen.kit.controls
 
 
 def test_an_old_backup_with_the_setting_still_opens(qtbot: QtBot, app: App, tmp_path: Path) -> None:

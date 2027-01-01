@@ -448,6 +448,6 @@ def test_about_says_where_the_log_is(app: App) -> None:
     app.window.open_settings()
     page = app.window.current_page()
     assert isinstance(page, SettingsScreen)
-    text = page.report_row.description_label.text()
+    text = page.about.report_row.description_label.text()
     assert str(app.folder / ERROR_LOG_NAME) in text
     assert "never sends" in text and "file names" in text

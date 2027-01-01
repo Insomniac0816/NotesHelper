@@ -53,15 +53,10 @@ from notes_helper.ui.reader.reader_screen import ReaderScreen
 from notes_helper.ui.settings import store
 from notes_helper.ui.settings.backup import BackupManager
 from notes_helper.ui.settings.customise import theme_for
+from notes_helper.ui.settings.page_about import app_version
+from notes_helper.ui.settings.page_kit import APPEARANCE, CATEGORIES
 from notes_helper.ui.settings.rotation import HomeRotation
-from notes_helper.ui.settings.screen import (
-    APPEARANCE,
-    BACK_TO_NOTE,
-    BACK_TO_NOTEBOOKS,
-    CATEGORIES,
-    SettingsScreen,
-    app_version,
-)
+from notes_helper.ui.settings.screen import BACK_TO_NOTE, BACK_TO_NOTEBOOKS, SettingsScreen
 from notes_helper.ui.settings.store import AppSettings, Place, Theme
 from notes_helper.ui.settings.wallpaper import WallpaperGallery, WallpaperLayer
 from notes_helper.ui.side_rail import NOTEBOOKS, SETTINGS, WORKSHOP, SideRail
@@ -541,7 +536,7 @@ class MainWindow(QMainWindow):
     def _on_setting(self, key: str) -> None:
         if key in _THEME_KEYS:
             page = self._settings_page
-            source = page.look_source if page is not None else None
+            source = page.kit.look_source if page is not None else None
             if source is not None:
                 InkBlot.cover(self, source)  # the new look spreads from there (task 8.33)
             self._apply_theme_now()

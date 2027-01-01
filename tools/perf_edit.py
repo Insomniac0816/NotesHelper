@@ -313,7 +313,7 @@ def theme_change(repo: Repository, folder: Path, notebook_id: int, blocks: int) 
         motion.set_motion(level)
         shown, longest, over, done = [], [], [], []
         for run in range(RUNS):
-            tile = page.style_picker.tiles[styles[run % len(styles)]]
+            tile = page.appearance.style_picker.tiles[styles[run % len(styles)]]
             page.page_scroll.ensureWidgetVisible(tile)
             settle()
             start = time.perf_counter()

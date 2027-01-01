@@ -19,7 +19,8 @@ from notes_helper.ui.icons import NAMES
 from notes_helper.ui.library.import_screen import ImportScreen
 from notes_helper.ui.library.notebooks_screen import NotebooksScreen
 from notes_helper.ui.main_window import MainWindow
-from notes_helper.ui.settings.screen import APPEARANCE, SCROLL_MARGIN, SettingsScreen
+from notes_helper.ui.settings.page_kit import APPEARANCE
+from notes_helper.ui.settings.screen import SCROLL_MARGIN, SettingsScreen
 from notes_helper.ui.side_rail import SETTINGS
 from notes_helper.ui.themed import apply_theme
 

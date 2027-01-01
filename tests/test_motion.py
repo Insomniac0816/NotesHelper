@@ -142,9 +142,9 @@ def test_settings_rename_play_animations_and_add_interface_motion(
     assert INTERFACE_MOTION.default is Motion.SYSTEM
     app = _window(qtbot, tmp_path)
     screen = app.screen
-    toggle = screen.controls[ANIMATIONS.key]
+    toggle = screen.kit.controls[ANIMATIONS.key]
     assert toggle.accessibleName() == "Play animated pictures"
-    combo = screen.controls[INTERFACE_MOTION.key]
+    combo = screen.kit.controls[INTERFACE_MOTION.key]
     assert isinstance(combo, QComboBox)
     assert [combo.itemText(i) for i in range(combo.count())] == [
         "Follow system",

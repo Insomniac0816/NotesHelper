@@ -25,7 +25,8 @@ from notes_helper.ui.reader.pdf_export import build_document
 from notes_helper.ui.reader.table_row import TableRow
 from notes_helper.ui.settings import store
 from notes_helper.ui.settings.language_fonts import MISSING_TEXT, LanguageFontList
-from notes_helper.ui.settings.screen import LANGUAGE_FONTS_TITLE, SettingsScreen
+from notes_helper.ui.settings.page_appearance import LANGUAGE_FONTS_TITLE
+from notes_helper.ui.settings.screen import SettingsScreen
 from notes_helper.ui.settings.store import AppSettings
 from notes_helper.ui.text_formats import code_family
 from test_edit_mode import (
@@ -336,9 +337,9 @@ def app(qtbot: QtBot, tmp_path: Path) -> App:
 
 def _list(app: App) -> tuple[SettingsScreen, LanguageFontList]:
     screen = _open(app)
-    screen.page_scroll.ensureWidgetVisible(screen.language_fonts.add)
+    screen.page_scroll.ensureWidgetVisible(screen.appearance.language_fonts.add)
     QApplication.processEvents()
-    return screen, screen.language_fonts
+    return screen, screen.appearance.language_fonts
 
 
 def _settle(fonts: LanguageFontList) -> None:
@@ -435,9 +436,12 @@ def test_listing_every_language_never_makes_the_page_wider(app: App) -> None:
 
 def test_the_note_font_preview_shows_them_too(app: App, fonts: dict[Language, str]) -> None:
     screen, _ = _list(app)
-    assert "<span" not in screen.font_preview.text()
+    assert "<span" not in screen.appearance.font_preview.text()
     _choose(app.prefs, fonts)
-    assert fonts[J] in screen.font_preview.text() and fonts[K] in screen.font_preview.text()
+    assert (
+        fonts[J] in screen.appearance.font_preview.text()
+        and fonts[K] in screen.appearance.font_preview.text()
+    )
 
 
 def test_the_choice_is_found_kept_backed_up_and_reset(
@@ -445,7 +449,7 @@ def test_the_choice_is_found_kept_backed_up_and_reset(
 ) -> None:
     screen, shown = _list(app)
     screen.search.setText("japanese")
-    assert LANGUAGE_FONTS_TITLE in [r.title for r in screen.matches]
+    assert LANGUAGE_FONTS_TITLE in [r.title for r in screen.finder.matches]
     screen.search.clear()
     _choose(app.prefs, fonts)
     assert dict(read_fonts(_restart(app).get(store.LANGUAGE_FONTS))) == fonts

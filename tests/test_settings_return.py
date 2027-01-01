@@ -18,11 +18,7 @@ from notes_helper.ui.library.import_screen import ImportScreen
 from notes_helper.ui.library.notebooks_screen import NotebooksScreen
 from notes_helper.ui.main_window import MainWindow
 from notes_helper.ui.reader.pdf_place import PdfMode
-from notes_helper.ui.settings.screen import (
-    BACK_TO_NOTE,
-    BACK_TO_NOTEBOOKS,
-    SettingsScreen,
-)
+from notes_helper.ui.settings.screen import BACK_TO_NOTE, BACK_TO_NOTEBOOKS, SettingsScreen
 from notes_helper.ui.shortcuts import SHORTCUTS, Group, tip_keys
 from notes_helper.ui.side_rail import NOTEBOOKS, SETTINGS
 from pdf_builder import PageSpec, build_pdf
@@ -223,7 +219,7 @@ def test_esc_used_inside_settings_stays(qtbot: QtBot, window: MainWindow) -> Non
     window.open_settings()
     settings = _settings(window)
     settings.show_category("shortcuts")
-    recorder = settings.record_shortcut("edit")
+    recorder = settings.shortcuts.record_shortcut("edit")
     recorder.setFocus()
     QTest.keyClick(recorder, Qt.Key.Key_Escape)  # stops recording
     assert window.current_page() is settings
@@ -306,7 +302,7 @@ def test_the_settings_shortcut_is_on_the_shortcuts_card(window: MainWindow) -> N
     assert shortcuts.can_record("settings")
     window.open_settings()
     settings = _settings(window)
-    assert "settings" in settings.recorders
+    assert "settings" in settings.shortcuts.recorders
     assert "settings" in shortcuts.bound_names(window)
 
 

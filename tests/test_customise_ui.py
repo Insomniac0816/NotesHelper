@@ -59,9 +59,9 @@ def _settings(app: App) -> SettingsScreen:
 
 def _open_customise(qtbot: QtBot, app: App) -> CustomisePopup:
     screen = _settings(app)
-    screen.customise_row.ensurePolished()
-    screen.page_scroll.ensureWidgetVisible(screen.customise_button)
-    _click(screen.customise_button)
+    screen.appearance.customise_row.ensurePolished()
+    screen.page_scroll.ensureWidgetVisible(screen.appearance.customise_button)
+    _click(screen.appearance.customise_button)
     overlays = app.window.findChildren(PopupOverlay)
     assert overlays
     popup = overlays[-1].popup
@@ -87,7 +87,7 @@ def test_customise_sits_between_style_and_accent(app: App) -> None:
     titles = [row.title for row in screen.rows("appearance")]
     assert titles.index("Customise") == titles.index("Style") + 1
     assert titles.index("Accent") == titles.index("Customise") + 1
-    text = screen.customise_row.description_label.text()
+    text = screen.appearance.customise_row.description_label.text()
     assert text == "Your own panel and text colours on top of Default."
 
 
@@ -106,8 +106,8 @@ def test_a_panel_colour_is_kept_on_done_and_styles_the_app(qtbot: QtBot, app: Ap
     _wait_closed(qtbot, app)
     assert app.prefs.get(store.PANELS[Slot.SIDEBAR].colour) == BLUE
     qtbot.waitUntil(lambda: current_tokens().panel("sidebar") is not None, timeout=WAIT_MS)
-    assert app.screen.customise_button.hasFocus()
-    assert app.screen.customise_row.description_label.text().endswith("1 change.")
+    assert app.screen.appearance.customise_button.hasFocus()
+    assert app.screen.appearance.customise_row.description_label.text().endswith("1 change.")
 
 
 def test_cancel_keeps_everything_as_it_was(qtbot: QtBot, app: App) -> None:

@@ -348,7 +348,7 @@ def test_the_switch_is_in_settings_and_off_at_first(app: App) -> None:
     app.window.open_settings()
     page = app.window.settings_screen
     assert page is not None
-    switch = page.controls[store.DRILLS_COUNT.key]
+    switch = page.kit.controls[store.DRILLS_COUNT.key]
     assert not app.shop._prefs.get(store.DRILLS_COUNT)
     page.show_category("flashcards")
     QTest.mouseClick(switch, LEFT)
@@ -367,7 +367,7 @@ def test_new_cards_and_reviews_a_day_limit_what_is_due(app: App) -> None:
     page = app.window.settings_screen
     assert page is not None
     page.show_category("flashcards")
-    combo = page.controls[store.NEW_CARDS.key]
+    combo = page.kit.controls[store.NEW_CARDS.key]
     assert isinstance(combo, QComboBox) and combo.currentText() == "20 cards"
     combo.setFocus()
     for _ in range(3):

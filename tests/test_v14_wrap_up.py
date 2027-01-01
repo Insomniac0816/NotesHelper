@@ -66,7 +66,7 @@ def test_every_v14_shortcut_is_on_the_card_can_be_recorded_and_none_clash(app: A
     screen = _settings(app)
     popup = ShortcutsPopup()
     for name in V14_SHORTCUTS:
-        assert shortcuts.can_record(name) and name in screen.recorders, name
+        assert shortcuts.can_record(name) and name in screen.shortcuts.recorders, name
         assert name in popup.key_caps, name
     assert shortcuts.default_clashes() == []
     popup.deleteLater()
@@ -85,7 +85,7 @@ def test_card_size_changes_home_at_once_and_is_kept(app: App, tmp_path: Path) ->
     assert {card.height() for card in home.cards()} == {compact.size.height()}
 
     screen = _settings(app)
-    control = screen.controls[store.CARD_SIZE.key]
+    control = screen.kit.controls[store.CARD_SIZE.key]
     QTest.mouseClick(control.button("large"), LEFT)  # type: ignore[attr-defined]
     assert app.prefs.get(store.CARD_SIZE) is CardSize.LARGE
     assert {card.height() for card in home.cards()} == {large.size.height()}
@@ -116,7 +116,7 @@ def test_card_size_is_found_by_searching(app: App) -> None:
     screen = _settings(app)
     for words in ("card size", "compact", "cover"):
         screen.search.setText(words)
-        assert "Card size" in {row.title for row in screen.matches}, words
+        assert "Card size" in {row.title for row in screen.finder.matches}, words
 
 
 # The search bar in Settings
@@ -133,32 +133,34 @@ def test_the_settings_search_is_the_bar_of_a_note(
     assert type(bar) is SearchBar and type(app.reader.search) is SearchBar
     assert bar.placeholderText().startswith("Find a setting")
     before = bar.geometry()
-    assert not screen.match_count.isVisible() and not screen.next_button.isVisible()
+    assert not screen.search.match_count.isVisible() and not screen.search.next_button.isVisible()
     QTest.mouseClick(bar, LEFT)
     QTest.keyClicks(bar, "page")
     assert bar.geometry() == before  # a search moves nothing
-    count = len(screen.matches)
-    assert count > 2 and screen.match_count.toolTip() == f"1 of {count}"
-    assert screen.match_count.text() in (f"1 of {count}", f"1/{count}")
-    tail = screen.next_button.parentWidget()
+    count = len(screen.finder.matches)
+    assert count > 2 and screen.search.match_count.toolTip() == f"1 of {count}"
+    assert screen.search.match_count.text() in (f"1 of {count}", f"1/{count}")
+    tail = screen.search.next_button.parentWidget()
     assert tail is not None and tail.parentWidget() is bar
     assert tail.x() >= 100 and tail.x() + tail.width() <= bar.width()
-    QTest.mouseClick(screen.next_button, LEFT)
-    assert screen.current_match == 1 and bar.hasFocus()  # typing goes on
-    QTest.mouseClick(screen.previous_button, LEFT)
-    assert screen.current_match == 0 and bar.hasFocus()
+    QTest.mouseClick(screen.search.next_button, LEFT)
+    assert screen.finder.current_match == 1 and bar.hasFocus()  # typing goes on
+    QTest.mouseClick(screen.search.previous_button, LEFT)
+    assert screen.finder.current_match == 0 and bar.hasFocus()
     QTest.keyClick(bar, Qt.Key.Key_Return)
     QTest.keyClick(bar, Qt.Key.Key_Return, Qt.KeyboardModifier.ShiftModifier)
-    assert screen.current_match == 0
+    assert screen.finder.current_match == 0
     QTest.keyClick(bar, Qt.Key.Key_Escape)
-    assert bar.text() == "" and not screen.next_button.isVisible() and bar.hasFocus()
+    assert bar.text() == "" and not screen.search.next_button.isVisible() and bar.hasFocus()
 
 
 def test_no_match_in_settings_turns_the_buttons_off(app: App) -> None:
     screen = _settings(app)
     QTest.keyClicks(screen.search, "zzzz")
-    assert screen.match_count.text() == "No matches"
-    assert not screen.next_button.isEnabled() and not screen.previous_button.isEnabled()
+    assert screen.search.match_count.text() == "No matches"
+    assert (
+        not screen.search.next_button.isEnabled() and not screen.search.previous_button.isEnabled()
+    )
 
 
 # The guide and the changelog

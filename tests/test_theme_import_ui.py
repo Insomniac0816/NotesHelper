@@ -59,7 +59,7 @@ def _click(widget: QWidget) -> None:
 
 
 def _pick_file(monkeypatch: pytest.MonkeyPatch, screen: SettingsScreen, path: Path | str) -> None:
-    monkeypatch.setattr(screen, "_ask_theme_file", lambda _start: str(path))
+    monkeypatch.setattr(screen.appearance, "_ask_theme_file", lambda _start: str(path))
 
 
 def _popup[P: QWidget](screen: SettingsScreen, kind: type[P], name: str) -> P:
@@ -73,7 +73,7 @@ def _import(app: App, monkeypatch: pytest.MonkeyPatch, file: str) -> SettingsScr
     report with OK."""
     screen = _open(app)
     _pick_file(monkeypatch, screen, THEMES / file)
-    tile = screen.style_picker.import_tile
+    tile = screen.appearance.style_picker.import_tile
     screen.page_scroll.ensureWidgetVisible(tile)
     _click(tile)
     report = _popup(screen, MessagePopup, "themeImportedPopup")
@@ -84,7 +84,7 @@ def _import(app: App, monkeypatch: pytest.MonkeyPatch, file: str) -> SettingsScr
 
 def test_import_tile_comes_after_the_styles(app: App) -> None:
     screen = _open(app)
-    picker = screen.style_picker
+    picker = screen.appearance.style_picker
     assert list(picker.tiles) == list(StyleName)
     layout = picker.layout()
     assert layout is not None
@@ -97,7 +97,7 @@ def test_importing_a_theme_makes_it_the_style_and_reports_the_fixes(
 ) -> None:
     screen = _open(app)
     _pick_file(monkeypatch, screen, THEMES / "harbour-light.json")
-    picker = screen.style_picker
+    picker = screen.appearance.style_picker
     screen.page_scroll.ensureWidgetVisible(picker.import_tile)
     _click(picker.import_tile)
     report = _popup(screen, MessagePopup, "themeImportedPopup")
@@ -115,7 +115,7 @@ def test_importing_a_theme_makes_it_the_style_and_reports_the_fixes(
     assert list(picker.tiles)[-1] == name
     assert current_tokens() is resolve(name, AccentName.OWN, light=False)
     assert (app.folder / "themes" / f"{name}.json").is_file()
-    assert screen.accent_picker.name_label.text() == "Accent (Harbour Light's own)"
+    assert screen.appearance.accent_picker.name_label.text() == "Accent (Harbour Light's own)"
 
 
 def test_arrow_keys_reach_import_without_opening_it_and_enter_opens_it(
@@ -123,7 +123,7 @@ def test_arrow_keys_reach_import_without_opening_it_and_enter_opens_it(
 ) -> None:
     app.window.setMinimumWidth(1400)  # two styles to a row, also on a smaller screen
     screen = _open(app)
-    picker = screen.style_picker
+    picker = screen.appearance.style_picker
     assert picker.columns == 2
     asked: list[str] = []
 
@@ -131,7 +131,7 @@ def test_arrow_keys_reach_import_without_opening_it_and_enter_opens_it(
         asked.append(start)
         return ""  # cancelled
 
-    monkeypatch.setattr(screen, "_ask_theme_file", ask)
+    monkeypatch.setattr(screen.appearance, "_ask_theme_file", ask)
     last = picker.tiles[StyleName.HIGH_CONTRAST]
     last.setFocus()
     QTest.keyClick(last, Qt.Key.Key_Down)  # eight styles: Import is below Terminal's row
@@ -154,7 +154,7 @@ def test_a_file_that_cannot_be_read_says_so_and_adds_nothing(
     bad.write_text('{"hello": "world"}', encoding="utf-8")
     screen = _open(app)
     _pick_file(monkeypatch, screen, bad)
-    picker = screen.style_picker
+    picker = screen.appearance.style_picker
     screen.page_scroll.ensureWidgetVisible(picker.import_tile)
     _click(picker.import_tile)
     error = _popup(screen, MessagePopup, "themeErrorPopup")
@@ -191,7 +191,7 @@ def test_menu_has_export_on_built_in_and_rename_export_remove_on_imported(
     app: App, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     screen = _import(app, monkeypatch, "moss.json")
-    picker = screen.style_picker
+    picker = screen.appearance.style_picker
     default = picker.tiles[StyleName.DEFAULT]
     default.setFocus()
     QTest.keyClick(default, Qt.Key.Key_F10, Qt.KeyboardModifier.ShiftModifier)
@@ -211,7 +211,7 @@ def test_rename_from_the_menu_keeps_the_style_and_survives_a_restart(
     qtbot: QtBot, app: App, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     screen = _import(app, monkeypatch, "ember.yaml")
-    picker = screen.style_picker
+    picker = screen.appearance.style_picker
     tile = picker.tiles["imported-ember"]
     tile.setFocus()
     QTest.keyClick(tile, Qt.Key.Key_Menu)
@@ -228,7 +228,7 @@ def test_rename_from_the_menu_keeps_the_style_and_survives_a_restart(
     # menu closes, and hasFocus() is then False even with the focus on the tile.
     assert screen.window().focusWidget() is tile
     assert app.prefs.get(store.STYLE) == "imported-ember"  # the name stays
-    assert screen.accent_picker.name_label.text() == "Accent (Campfire's own)"
+    assert screen.appearance.accent_picker.name_label.text() == "Accent (Campfire's own)"
     app.prefs.sync()
     app.window.hide()  # the restart below opens a new window on the same folder
 
@@ -243,7 +243,7 @@ def test_removing_the_style_in_use_falls_back_to_default(
     app: App, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     screen = _import(app, monkeypatch, "lagoon-base24.yaml")
-    picker = screen.style_picker
+    picker = screen.appearance.style_picker
     name = "imported-lagoon"
     picker.tiles[name].setFocus()
     QTest.keyClick(picker.tiles[name], Qt.Key.Key_F10, Qt.KeyboardModifier.ShiftModifier)
@@ -264,10 +264,10 @@ def test_export_writes_a_style_that_imports_again(
     app: App, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
     screen = _open(app)
-    picker = screen.style_picker
+    picker = screen.appearance.style_picker
     target = tmp_path / "out" / "my kanagawa"
     target.parent.mkdir()
-    monkeypatch.setattr(screen, "_ask_export_path", lambda _start: str(target))
+    monkeypatch.setattr(screen.appearance, "_ask_export_path", lambda _start: str(target))
     tile = picker.tiles[StyleName.KANAGAWA]
     tile.setFocus()
     QTest.keyClick(tile, Qt.Key.Key_F10, Qt.KeyboardModifier.ShiftModifier)
@@ -277,7 +277,7 @@ def test_export_writes_a_style_that_imports_again(
     data = json.loads(written.read_text(encoding="utf-8"))
     assert data["label"] == "Kanagawa" and data["based_on"]["scheme"] == "Kanagawa"
     assert tile.hasFocus()
-    assert "Exported Kanagawa to" in screen.style_row.description_label.text()
+    assert "Exported Kanagawa to" in screen.appearance.style_row.description_label.text()
     _pick_file(monkeypatch, screen, written)
     _click(picker.import_tile)
     report = _popup(screen, MessagePopup, "themeImportedPopup")
@@ -293,8 +293,8 @@ def test_imported_styles_load_at_start_from_the_data_folder(qtbot: QtBot, tmp_pa
     load_styles(tmp_path, app.prefs)
     app.window.apply_app_settings()
     screen = _open(app)
-    assert style.name in screen.style_picker.tiles
-    assert screen.style_picker.value == style.name
+    assert style.name in screen.appearance.style_picker.tiles
+    assert screen.appearance.style_picker.value == style.name
     assert current_tokens() == style_of(style.name).dark
 
 
@@ -319,7 +319,7 @@ def test_picking_an_extensions_package_json_asks_which_theme(
     (ext / "package.json").write_text(json.dumps(package), encoding="utf-8")
     screen = _open(app)
     _pick_file(monkeypatch, screen, ext / "package.json")
-    picker = screen.style_picker
+    picker = screen.appearance.style_picker
     screen.page_scroll.ensureWidgetVisible(picker.import_tile)
     _click(picker.import_tile)
     choice = _popup(screen, ThemeChoicePopup, "themeChoicePopup")

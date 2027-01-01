@@ -51,7 +51,7 @@ def _click(widget: QWidget) -> None:
 
 
 def _tile(app: App, style: StyleName) -> QWidget:
-    return app.screen.style_picker.tiles[style]
+    return app.screen.appearance.style_picker.tiles[style]
 
 
 def _stale(app: App) -> list[QWidget]:
@@ -130,12 +130,12 @@ def _pick_style(app: App) -> QWidget:
 
 
 def _pick_theme(app: App) -> QWidget:
-    control = app.screen.controls[store.THEME.key]
+    control = app.screen.kit.controls[store.THEME.key]
     return control.button("light")  # type: ignore[attr-defined, no-any-return]
 
 
 def _pick_accent(app: App) -> QWidget:
-    return app.screen.accent_picker.swatches[list(AccentName)[3]]
+    return app.screen.appearance.accent_picker.swatches[list(AccentName)[3]]
 
 
 @pytest.mark.parametrize("pick", [_pick_style, _pick_theme, _pick_accent])
@@ -191,11 +191,11 @@ def test_a_key_ends_the_blot_and_acts_at_once(app: App) -> None:
     first = _playing(app)
     first.play()
     QTest.keyClick(tile, Qt.Key.Key_Right)
-    names = list(app.screen.style_picker.tiles)
+    names = list(app.screen.appearance.style_picker.tiles)
     following = names[names.index(StyleName.PAPERMINT) + 1]
     assert app.prefs.get(store.STYLE) == following
     assert _playing(app) is not first  # the next one, from the tile now chosen
-    assert app.screen.style_picker.tiles[following].hasFocus()
+    assert app.screen.appearance.style_picker.tiles[following].hasFocus()
 
 
 def test_a_quick_second_pick_still_holds_the_rest_back(qtbot: QtBot, app: App) -> None:

@@ -511,12 +511,12 @@ def _prefs(screen: SettingsScreen) -> AppSettings:
 
 
 def test_settings_without_a_notemate_greys_out_its_rows(screen: SettingsScreen) -> None:
-    assert screen.notemate_add.text() == "Add…"
-    assert screen.notemate_add.isEnabled()
-    assert not screen.notemate_strip.isVisible()
-    assert not screen.notemate_remove.isVisible()
-    assert not screen.corner_picker.isEnabled()
-    assert not screen.controls[store.NOTEMATE_SIZE.key].isEnabled()
+    assert screen.notemate.notemate_add.text() == "Add…"
+    assert screen.notemate.notemate_add.isEnabled()
+    assert not screen.notemate.notemate_strip.isVisible()
+    assert not screen.notemate.notemate_remove.isVisible()
+    assert not screen.notemate.corner_picker.isEnabled()
+    assert not screen.kit.controls[store.NOTEMATE_SIZE.key].isEnabled()
 
 
 def test_adding_in_settings_shows_a_playing_tile(
@@ -524,20 +524,22 @@ def test_adding_in_settings_shows_a_playing_tile(
 ) -> None:
     (tmp_path / "elsewhere").mkdir()
     picture = _gif(tmp_path / "elsewhere")
-    monkeypatch.setattr(screen, "_ask_notemate_file", lambda _start: str(picture))
-    QTest.mouseClick(screen.notemate_add, LEFT)
+    monkeypatch.setattr(screen.notemate, "_ask_notemate_file", lambda _start: str(picture))
+    QTest.mouseClick(screen.notemate.notemate_add, LEFT)
     prefs = _prefs(screen)
     file = prefs.get(store.NOTEMATE_FILE)
     assert file and (tmp_path / NOTEMATE_DIR / file).is_file()
     assert prefs.get(store.NOTEMATE_SHOWN)
-    strip = screen.notemate_strip
+    strip = screen.notemate.notemate_strip
     assert strip.isVisible() and len(strip.tiles) == 1
     assert strip.tiles[0].preview.player is not None
     assert strip.tiles[0].label.text() == "Main"
-    assert screen.notemate_remove.isVisible() and screen.notemate_remove.isEnabled()
-    assert not screen.notemate_use_main.isEnabled()  # it is the main one
-    assert screen.corner_picker.isEnabled()
-    assert screen.corner_picker.corner is Corner.BOTTOM_RIGHT
+    assert (
+        screen.notemate.notemate_remove.isVisible() and screen.notemate.notemate_remove.isEnabled()
+    )
+    assert not screen.notemate.notemate_use_main.isEnabled()  # it is the main one
+    assert screen.notemate.corner_picker.isEnabled()
+    assert screen.notemate.corner_picker.corner is Corner.BOTTOM_RIGHT
     assert QApplication.focusWidget() is strip
 
 
@@ -546,36 +548,36 @@ def test_a_bad_file_in_settings_says_why_in_the_danger_colour(
 ) -> None:
     bad = tmp_path / "clip.mp4"
     bad.write_bytes(b"\0\0\0\x18ftypisom" + b"\0" * 64)
-    monkeypatch.setattr(screen, "_ask_notemate_file", lambda _start: str(bad))
-    QTest.mouseClick(screen.notemate_add, LEFT)
-    label = screen.notemate_picture_row.description_label
+    monkeypatch.setattr(screen.notemate, "_ask_notemate_file", lambda _start: str(bad))
+    QTest.mouseClick(screen.notemate.notemate_add, LEFT)
+    label = screen.notemate.notemate_picture_row.description_label
     assert label.text() == f'"clip.mp4" can\'t be shown. {VIDEO_MESSAGE}'
     assert label.property("warning") is True
     assert _prefs(screen).get(store.NOTEMATE_FILE) == ""
-    assert screen.notemate_strip.tiles == []
-    assert QApplication.focusWidget() is screen.notemate_add
+    assert screen.notemate.notemate_strip.tiles == []
+    assert QApplication.focusWidget() is screen.notemate.notemate_add
 
 
 def test_remove_in_settings_deletes_the_copy(
     screen: SettingsScreen, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    monkeypatch.setattr(screen, "_ask_notemate_file", lambda _start: str(_gif(tmp_path)))
-    QTest.mouseClick(screen.notemate_add, LEFT)
+    monkeypatch.setattr(screen.notemate, "_ask_notemate_file", lambda _start: str(_gif(tmp_path)))
+    QTest.mouseClick(screen.notemate.notemate_add, LEFT)
     file = _prefs(screen).get(store.NOTEMATE_FILE)
-    QTest.mouseClick(screen.notemate_remove, LEFT)
+    QTest.mouseClick(screen.notemate.notemate_remove, LEFT)
     assert _prefs(screen).get(store.NOTEMATE_FILE) == ""
     assert not (tmp_path / NOTEMATE_DIR / file).exists()
-    assert QApplication.focusWidget() is screen.notemate_add  # not on the hidden button
-    assert not screen.corner_picker.isEnabled()
+    assert QApplication.focusWidget() is screen.notemate.notemate_add  # not on the hidden button
+    assert not screen.notemate.corner_picker.isEnabled()
 
 
 def test_placement_corners_by_click_and_arrow_keys_and_reset(
     screen: SettingsScreen, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    monkeypatch.setattr(screen, "_ask_notemate_file", lambda _start: str(_gif(tmp_path)))
-    QTest.mouseClick(screen.notemate_add, LEFT)
+    monkeypatch.setattr(screen.notemate, "_ask_notemate_file", lambda _start: str(_gif(tmp_path)))
+    QTest.mouseClick(screen.notemate.notemate_add, LEFT)
     prefs = _prefs(screen)
-    picker = screen.corner_picker
+    picker = screen.notemate.corner_picker
     assert set(picker.buttons) == set(Corner)  # four corners, no centre
     QTest.mouseClick(picker.buttons[Corner.TOP_LEFT], LEFT)
     assert prefs.notemate_place() == (0.0, 0.0)
@@ -588,7 +590,7 @@ def test_placement_corners_by_click_and_arrow_keys_and_reset(
     prefs.set_notemate_place((0.3, 0.6))  # dragged on the notebook screen
     assert picker.corner is None and picker.label.text() == "Custom"
     prefs.set(store.NOTEMATE_SIZE, 300)
-    QTest.mouseClick(screen.notemate_reset, LEFT)
+    QTest.mouseClick(screen.notemate.notemate_reset, LEFT)
     assert prefs.notemate_place() == mate.DEFAULT_FRACTION
     assert prefs.get(store.NOTEMATE_SIZE) == mate.DEFAULT_SIZE
 
@@ -596,23 +598,23 @@ def test_placement_corners_by_click_and_arrow_keys_and_reset(
 def test_size_and_opacity_fields_set_the_settings(
     screen: SettingsScreen, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    monkeypatch.setattr(screen, "_ask_notemate_file", lambda _start: str(_gif(tmp_path)))
-    QTest.mouseClick(screen.notemate_add, LEFT)
+    monkeypatch.setattr(screen.notemate, "_ask_notemate_file", lambda _start: str(_gif(tmp_path)))
+    QTest.mouseClick(screen.notemate.notemate_add, LEFT)
     prefs = _prefs(screen)
-    size = screen.controls[store.NOTEMATE_SIZE.key]
+    size = screen.kit.controls[store.NOTEMATE_SIZE.key]
     size.setFocus()
     QTest.keyClick(size.focusProxy() or size, Qt.Key.Key_End)
     assert prefs.get(store.NOTEMATE_SIZE) == mate.MAX_SIZE
-    opacity = screen.controls[store.NOTEMATE_OPACITY.key]
+    opacity = screen.kit.controls[store.NOTEMATE_OPACITY.key]
     QTest.keyClick(opacity.focusProxy() or opacity, Qt.Key.Key_Home)
     assert prefs.get(store.NOTEMATE_OPACITY) == mate.MIN_OPACITY
 
 
 def test_settings_search_finds_the_notemate(screen: SettingsScreen) -> None:
     screen.search.setText("notemate")
-    assert screen.matches
+    assert screen.finder.matches
     screen.search.setText("gif")
-    assert screen.notemate_picture_row in screen.matches
+    assert screen.notemate.notemate_picture_row in screen.finder.matches
 
 
 # The window: only inside a notebook, and the shortcut

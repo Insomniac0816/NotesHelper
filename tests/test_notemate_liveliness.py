@@ -40,7 +40,7 @@ def _full_motion() -> Iterator[None]:
 
 
 def _control(screen: SettingsScreen) -> SegmentedControl:
-    control = screen.controls[store.NOTEMATE_LIVELINESS.key]
+    control = screen.kit.controls[store.NOTEMATE_LIVELINESS.key]
     assert isinstance(control, SegmentedControl)
     return control
 
@@ -49,9 +49,9 @@ def test_the_row_by_mouse_and_by_arrow_keys(
     screen: SettingsScreen, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     control, prefs = _control(screen), screen._prefs
-    assert not screen.notemate_liveliness_row.isEnabled()  # no notemate yet
+    assert not screen.notemate.notemate_liveliness_row.isEnabled()  # no notemate yet
     _idle(screen, tmp_path, monkeypatch)
-    assert screen.notemate_liveliness_row.isEnabled()
+    assert screen.notemate.notemate_liveliness_row.isEnabled()
     assert control.value == Liveliness.NORMAL
     lively = control.button(Liveliness.LIVELY)
     QTest.mouseClick(lively, LEFT)
@@ -66,7 +66,7 @@ def test_the_row_by_mouse_and_by_arrow_keys(
 
 def test_search_finds_the_row(screen: SettingsScreen) -> None:
     screen.search.setText("liveliness")
-    assert screen.notemate_liveliness_row in screen.matches
+    assert screen.notemate.notemate_liveliness_row in screen.finder.matches
 
 
 def test_the_notemate_follows_it_at_once_and_keeps_playing(qtbot: QtBot, tmp_path: Path) -> None:

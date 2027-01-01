@@ -667,7 +667,7 @@ def test_the_review_tip_shows_once(qtbot: QtBot, app: App) -> None:
 
     settings = app.window.settings_screen
     assert settings is not None
-    settings.show_tips_button.click()  # Settings > About > Show tips again
+    settings.about.show_tips_button.click()  # Settings > About > Show tips again
     assert review_once() is REVIEW_TIP
 
 
@@ -676,7 +676,7 @@ def test_show_tips_again_says_where_the_tips_will_show(qtbot: QtBot, app: App) -
     settings = app.window.settings_screen
     assert settings is not None
     settings.show_category("about")
-    button, label = settings.show_tips_button, settings.tips_row.description_label
+    button, label = settings.about.show_tips_button, settings.about.tips_row.description_label
     assert not button.isEnabled() and label.text() == ALL_TIPS_ON_TEXT  # nothing seen yet
     app.prefs.set_tip_seen(EDIT_TIP.name)  # a tip shows somewhere: the button wakes up
     assert button.isEnabled()

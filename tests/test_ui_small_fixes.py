@@ -49,7 +49,8 @@ from notes_helper.ui.reader.export_popup import ExportPopup
 from notes_helper.ui.reader.history_panel import HistoryPanel
 from notes_helper.ui.reader.reader_screen import ReaderScreen
 from notes_helper.ui.settings import store
-from notes_helper.ui.settings.screen import SettingsScreen, _marked_html
+from notes_helper.ui.settings.finder import marked_html
+from notes_helper.ui.settings.screen import SettingsScreen
 from notes_helper.ui.shortcuts import SHORTCUTS, tip_keys, tip_text
 from notes_helper.ui.theme import DARK, LIGHT, ThemeTokens, build_qss
 from test_reader_screen import _lecture
@@ -351,17 +352,21 @@ def test_settings_finds_both_spellings(app: App) -> None:
     found = {}
     for typed in ("color", "colour", "Colors", "colours"):
         screen.search.setText(typed)
-        found[typed] = list(screen.matches)
-        assert screen.style_row in found[typed]  # "Colours for the whole app...", not shown
-        assert "<span" in screen.customise_row.description_label.text()  # marked where it shows
+        found[typed] = list(screen.finder.matches)
+        assert (
+            screen.appearance.style_row in found[typed]
+        )  # "Colours for the whole app...", not shown
+        assert (
+            "<span" in screen.appearance.customise_row.description_label.text()
+        )  # marked where it shows
     assert found["color"] == found["colour"] and found["Colors"] == found["colours"]
-    assert screen.customise_row in found["color"]
+    assert screen.appearance.customise_row in found["color"]
 
 
 def test_the_match_is_marked_as_the_app_spells_it() -> None:
-    marked = _marked_html("Your own colours.", "color", "#111111", "#eeeeee")
+    marked = marked_html("Your own colours.", "color", "#111111", "#eeeeee")
     assert marked is not None and ">colour</span>s." in marked
-    assert _marked_html("Your own colours.", "colt", "#111111", "#eeeeee") is None
+    assert marked_html("Your own colours.", "colt", "#111111", "#eeeeee") is None
 
 
 # One kind of dots
@@ -441,7 +446,7 @@ def test_one_date_style() -> None:
 def test_the_last_backup_has_the_same_style(app: App) -> None:
     made = datetime(2026, 12, 23, 16, 14).astimezone()
     app.prefs.set(store.LAST_BACKUP, made.isoformat(timespec="seconds"))
-    row = app.settings().last_backup_row
+    row = app.settings().storage.backup.last_backup_row
     assert row.description_label.text() == "23 Dec 2026, 16:14"
 
 
@@ -467,11 +472,11 @@ def test_the_search_hint_fits(app: App) -> None:
 def test_small_buttons_are_easy_to_hit(app: App) -> None:
     screen = app.settings()
     folds = [entry.fold_button for entry in screen.nav.entries.values()]
-    corners = list(screen.corner_picker.buttons.values())
+    corners = list(screen.notemate.corner_picker.buttons.values())
     assert folds and len(corners) == 4
     for button in (*folds, *corners):
         assert button.width() >= 24 and button.height() >= 24
-    box = screen.corner_picker.screen_box.rect()
+    box = screen.notemate.corner_picker.screen_box.rect()
     for one, other in itertools.combinations(corners, 2):
         assert not one.geometry().intersects(other.geometry())
     assert all(box.contains(corner.geometry()) for corner in corners)
