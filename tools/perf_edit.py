@@ -376,7 +376,7 @@ def one_round(reader: ReaderScreen, note_id: int) -> None:
     for row in rows[:10]:
         view.focus_row(row)
         close_popups_soon()
-        view.open_row_menu()
+        view.menus.open_row_menu()
         settle()
         popup = reader.open_page(row.node_id)
         settle()

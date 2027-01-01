@@ -21,7 +21,7 @@ from notes_helper.core.toolbar import drop_levels
 from notes_helper.core.tree import Tree
 from notes_helper.db import Repository, connect
 from notes_helper.ui.reader.node_row import NodeRow
-from notes_helper.ui.reader.note_view import Card
+from notes_helper.ui.reader.page_rows import Card
 from notes_helper.ui.reader.pdf_export import (
     PAGE_MARGIN,
     SOURCE_DPI,
@@ -254,7 +254,7 @@ def test_the_row_menu_boxes_the_row_and_keeps_the_focus(qtbot: QtBot, window: Wi
 def test_only_lines_and_blocks_offer_a_callout(window: Window) -> None:
     view = window.reader.note_view
     for name, offered in ((CACHE, True), ("Location", True), ("Memory hierarchy", False)):
-        menus = [_menu_name(a.menu()) for a in view.row_menu(window.row(name)).actions()]
+        menus = [_menu_name(a.menu()) for a in view.menus.row_menu(window.row(name)).actions()]
         assert ("calloutMenu" in menus) == offered
     window.type_in("1. Key Characteristics of Computer Memory")
     bar = window.reader.toolbar
@@ -317,7 +317,7 @@ def test_the_drop_line_beside_a_callout_starts_out_of_its_box(window: Window) ->
     view = window.reader.note_view
     main, registers = window.ids[MAIN], window.ids[REGISTERS]
     levels = drop_levels(window.editor.tree, registers, window.ids[CACHE])
-    lefts = {level.target_id: left for level, left in view._level_lefts(levels[:2])}
+    lefts = {level.target_id: left for level, left in view.drag._level_lefts(levels[:2])}
     row = window.row(MAIN)
     edge = row.mapTo(view.viewport(), QPoint(0, 0)).x() + row.callout_rect().left()
     assert set(lefts) == {main, registers}

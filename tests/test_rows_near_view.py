@@ -28,11 +28,12 @@ from notes_helper.core.settings_defs import Motion
 from notes_helper.db import Repository, connect
 from notes_helper.db.files import note_dir
 from notes_helper.ui import motion
-from notes_helper.ui.reader import note_view as note_view_module
+from notes_helper.ui.reader import page_rows
 from notes_helper.ui.reader.filler import Filler
 from notes_helper.ui.reader.node_row import NodeRow
-from notes_helper.ui.reader.note_view import DRAG_EDGE, NoteView
+from notes_helper.ui.reader.note_view import NoteView
 from notes_helper.ui.reader.pdf_place import PdfMode
+from notes_helper.ui.reader.row_drag import DRAG_EDGE
 from pdf_builder import PageSpec, build_pdf
 from test_original_pdf import _ready
 from test_outline_ui import _click_entry
@@ -401,7 +402,7 @@ def test_the_focus_stays_on_a_row_scrolled_away(note: Long) -> None:
 def test_tab_goes_to_a_blank_not_made_yet(note: Long) -> None:
     QTest.mouseClick(note.reader.study_button, LEFT)
     assert note.reader.studying
-    editor = note.view.blank_editor
+    editor = note.view.blanks.blank_editor
     assert editor.key == (note.ids["Loose 1"], 0)
     assert not note.made("Loose 7")
     QTest.keyClicks(editor, "Loos")
@@ -586,7 +587,7 @@ def test_dragging_scrolls_to_rows_not_made_and_drops_there(note: Long, qtbot: Qt
     handle = source.handle_rect().center().toPoint()
     QTest.mousePress(source, LEFT, NONE, handle)
     QTest.mouseMove(source, handle + QPoint(0, QApplication.startDragDistance() + 1))
-    assert view.dragging
+    assert view.drag.dragging
 
     def at(y: int) -> QPoint:
         point = QPoint(source.mapTo(view.viewport(), handle).x(), y)
@@ -603,7 +604,7 @@ def test_dragging_scrolls_to_rows_not_made_and_drops_there(note: Long, qtbot: Qt
     )
     y = target.mapTo(view.viewport(), QPoint(0, 2)).y()
     QTest.mouseMove(source, at(y))
-    drop = view.drop_target
+    drop = view.drag.drop_target
     assert drop is not None and drop.allowed
     QTest.mouseRelease(source, LEFT, NONE, at(y))
     big = note.children("Big")
@@ -671,7 +672,7 @@ def test_with_a_screen_reader_every_row_is_made(
     top = note.top_rows()[0]
     y = top.mapTo(note.view.viewport(), QPoint(0, 0)).y()
     assert len(note.view.made_ids()) < len(note.order)
-    monkeypatch.setattr(note_view_module, "listening", lambda: True)
+    monkeypatch.setattr(page_rows, "listening", lambda: True)
     note.key(Qt.Key.Key_Down)  # it was started while the note was open
     y = top.mapTo(note.view.viewport(), QPoint(0, 0)).y()
     qtbot.waitUntil(lambda: note.view.made_ids() == set(note.order), timeout=30_000)

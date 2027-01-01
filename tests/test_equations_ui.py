@@ -117,7 +117,7 @@ class Window:
         return focused
 
     def equation_editor(self) -> EquationEditor:
-        editor = self.reader.note_view.equation_editor
+        editor = self.reader.note_view.equations.equation_editor
         assert editor is not None and editor.isVisible()
         return editor
 
@@ -127,7 +127,7 @@ class Window:
         assert isinstance(focused, EquationRow), focused
         assert focused.node_id == node_id
         assert self.reader.selected_ids() == (node_id,)
-        assert self.reader.note_view.equation_editor is None
+        assert self.reader.note_view.equations.equation_editor is None
         return focused
 
     def equations(self) -> list[int]:
@@ -337,7 +337,7 @@ def test_clicking_another_row_closes_the_editor_with_no_change(window: Window) -
     QTest.mouseClick(
         cache, Qt.MouseButton.LeftButton, NONE, cache.outline_rect().center().toPoint()
     )
-    assert window.reader.note_view.equation_editor is None
+    assert window.reader.note_view.equations.equation_editor is None
     assert window.editor.tree[new].content == FRACTION
 
 
@@ -458,7 +458,7 @@ def test_only_imported_captioned_pictures_offer_type_this_equation(window: Windo
         note, NodeType.IMAGE, "", parent_id=window.ids["Location"], image_path="x.png"
     ).id
     window.open()
-    menu = window.reader.note_view.row_menu(window.row(own))
+    menu = window.reader.note_view.menus.row_menu(window.row(own))
     names = {a.objectName() for a in menu.actions()}
     assert "typeEquation" not in names and "insertEquation" in names
 
@@ -505,10 +505,10 @@ def test_a_highlight_covers_the_whole_equation_in_study_mode(window: Window) -> 
     assert window.editor.toggle_hidden([new])
     assert window.reader.save_edits()
     view = window.reader.note_view
-    view.set_study(StudySession())
+    view.blanks.set_study(StudySession())
     (row,) = [r for r in view.rows() if isinstance(r, EquationRow)]  # saved: a real id
     assert isinstance(row, EquationRow) and row.covered
-    assert view.study_keys() == []  # not typed into, not counted
+    assert view.blanks.study_keys() == []  # not typed into, not counted
     assert window.reader.reveal_all_blanks()
     assert not row.covered
 

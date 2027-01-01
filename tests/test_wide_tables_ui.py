@@ -430,13 +430,13 @@ def test_the_row_menu_sizes_the_column_of_the_cell(setup: Setup) -> None:
     assert view.edit_cell(table_id, 1, 2)
     shown = row.shown_width(2)
     for name, less in (("narrowerColumn", 1.5), ("narrowerColumn", 3.0), ("widerColumn", 1.5)):
-        _pick_width(name, view.open_row_menu)
+        _pick_width(name, view.menus.open_row_menu)
         width = _table(editor, table_id).widths[2]
         assert width == pytest.approx(shown - less, abs=0.02)
         assert _cell(setup) == (table_id, (1, 2))
-    _pick_width("fitColumn", view.open_row_menu)
+    _pick_width("fitColumn", view.menus.open_row_menu)
     assert _table(editor, table_id).widths[2] == row.fitted_width(2)
-    _pick_width("resetColumns", view.open_row_menu)
+    _pick_width("resetColumns", view.menus.open_row_menu)
     assert not _table(editor, table_id).sized
     assert _cell(setup) == (table_id, (1, 2))
 

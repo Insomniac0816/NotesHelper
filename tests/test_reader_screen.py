@@ -40,8 +40,8 @@ from notes_helper.core.reading import reading_stats
 from notes_helper.db import Repository, connect
 from notes_helper.db.files import note_dir
 from notes_helper.ui.overlay import ConfirmPopup, PopupOverlay
-from notes_helper.ui.reader.note_view import Card
 from notes_helper.ui.reader.page_preview import PagePreviewPopup
+from notes_helper.ui.reader.page_rows import Card
 from notes_helper.ui.reader.picture_row import ImageRow
 from notes_helper.ui.reader.reader_screen import (
     READING_TIP,

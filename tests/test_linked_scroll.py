@@ -396,7 +396,7 @@ def test_dragging_rows_pauses_it(qtbot: QtBot, linked: Lecture) -> None:
     assert row is not None
     view.grab_row(row)
     view.drag_row(row, QPointF(row.mapToGlobal(QPoint(10, 30))))
-    assert view.dragging
+    assert view.drag.dragging
     _scroll_note(reader, ids["Line 4.2"])
     qtbot.wait(SETTLE_MS)
     assert pane.page == 1
@@ -406,7 +406,7 @@ def test_dragging_rows_pauses_it(qtbot: QtBot, linked: Lecture) -> None:
     _scroll_note(reader, ids["Line 2.2"])
     view.cancel_drag()  # right after a scroll: still nothing to catch up
     qtbot.wait(SETTLE_MS)
-    assert not view.dragging and pane.page == 5
+    assert not view.drag.dragging and pane.page == 5
     _scroll_note(reader, ids["Line 4.4"])
     qtbot.wait(SETTLE_MS)
     assert pane.page == 4

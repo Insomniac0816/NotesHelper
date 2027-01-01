@@ -867,7 +867,7 @@ class App:
 
     def from_menu(self, node_id: int, name: str) -> None:
         row = self.row(node_id)
-        menu = self.reader.note_view.row_menu(row)
+        menu = self.reader.note_view.menus.row_menu(row)
         choose(name, lambda: menu.exec(row.mapToGlobal(QPoint(40, 10))))
 
     def hand(self) -> Hand:

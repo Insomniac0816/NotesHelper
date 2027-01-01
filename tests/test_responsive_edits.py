@@ -28,9 +28,10 @@ from notes_helper.ui.editor.note_editor import NoteEditor
 from notes_helper.ui.library.import_screen import ImportScreen
 from notes_helper.ui.library.notebooks_screen import NotebooksScreen
 from notes_helper.ui.main_window import MainWindow
-from notes_helper.ui.reader import note_view as note_view_module
+from notes_helper.ui.reader import study_blanks
 from notes_helper.ui.reader.node_row import NodeRow
-from notes_helper.ui.reader.note_view import Card, NoteView
+from notes_helper.ui.reader.note_view import NoteView
+from notes_helper.ui.reader.page_rows import Card
 from notes_helper.ui.reader.reader_screen import ReaderScreen
 from notes_helper.ui.settings import store
 from notes_helper.ui.settings.store import CONFIRM_DELETE
@@ -459,7 +460,7 @@ def test_study_blanks_are_found_once_per_tree(
         calls.append(1)
         return note_blanks(forest)  # type: ignore[arg-type]
 
-    monkeypatch.setattr(note_view_module, "note_blanks", counted)
+    monkeypatch.setattr(study_blanks, "note_blanks", counted)
     reader = window.reader
     reader.save_edits()
     calls.clear()
@@ -467,7 +468,7 @@ def test_study_blanks_are_found_once_per_tree(
     reader.reload_note()
     assert reader.notebook_id == notebook.id
     for _ in range(3):
-        reader.note_view.study_keys()
+        reader.note_view.blanks.study_keys()
     assert len(calls) == 1
 
 

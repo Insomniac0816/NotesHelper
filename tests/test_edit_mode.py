@@ -799,8 +799,8 @@ def test_equation_editor_after_an_indent_grows_its_row(setup: Setup, qtbot: QtBo
     assert editor is not None and editor.indent([ids["Capacity"]])
     qtbot.wait(100)
     view = setup.reader.note_view
-    assert view.new_equation(ids["Capacity"])
-    box = view.equation_editor
+    assert view.equations.new_equation(ids["Capacity"])
+    box = view.equations.equation_editor
     assert box is not None
     for _ in range(5):
         QTest.keyClicks(box.focusWidget(), "x^2 + y^2")

@@ -263,7 +263,7 @@ def test_the_reading_menu_has_no_pill_entry(setup: Setup) -> None:
     row = setup.reader.note_view.row(ids[LINE])
     assert row is not None
     assert "togglePill" not in {
-        a.objectName() for a in setup.reader.note_view.row_menu(row).actions()
+        a.objectName() for a in setup.reader.note_view.menus.row_menu(row).actions()
     }
 
 
@@ -295,5 +295,5 @@ def test_a_block_has_no_pill_entry(setup: Setup) -> None:
     assert setup.reader.enter_edit_mode()
     row = setup.reader.note_view.row(ids["Location"])
     assert row is not None
-    names = {a.objectName() for a in setup.reader.note_view.row_menu(row).actions()}
+    names = {a.objectName() for a in setup.reader.note_view.menus.row_menu(row).actions()}
     assert "togglePill" not in names

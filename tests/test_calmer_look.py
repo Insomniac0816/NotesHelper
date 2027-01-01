@@ -15,7 +15,7 @@ from notes_helper.core.callout import Callout
 from notes_helper.core.model import NodeType
 from notes_helper.core.theme_styles import StyleName
 from notes_helper.ui import shortcuts
-from notes_helper.ui.reader.note_view import CARD_PAD_Y
+from notes_helper.ui.reader.page_rows import CARD_PAD_Y
 from notes_helper.ui.reader.row_look import GUTTER
 from notes_helper.ui.settings.page_shortcuts import SHORTCUTS_EXPLAINED
 from notes_helper.ui.settings.screen import SettingsScreen

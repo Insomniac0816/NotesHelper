@@ -23,9 +23,9 @@ from pytestqt.qtbot import QtBot
 from notes_helper.core.model import NodeType
 from notes_helper.db import Repository, connect
 from notes_helper.ui import shortcuts
-from notes_helper.ui.reader.note_view import FOCUS_ON_TEXT
 from notes_helper.ui.reader.pdf_place import PdfMode
 from notes_helper.ui.reader.reader_screen import OUTLINE_KEYS
+from notes_helper.ui.reader.row_menus import FOCUS_ON_TEXT
 from notes_helper.ui.reader.sidebar_outline import FOCUS_TEXT, SidebarOutline
 from notes_helper.ui.theme import DARK
 from test_original_pdf import _kept_pdf, _ready

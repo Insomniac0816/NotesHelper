@@ -54,7 +54,7 @@ class TextSelect(QObject):
 
     def possible(self) -> bool:
         """Whether text can be selected now."""
-        return self.allowed and not self._view.editing and self._view.study is None
+        return self.allowed and not self._view.editing and self._view.blanks.study is None
 
     @property
     def active(self) -> bool:
@@ -169,7 +169,7 @@ class TextSelect(QObject):
 
     @Slot()
     def _scroll(self) -> None:
-        self._view.scroll_for_drag(self._pointer.toPoint())  # then ``page_moved``
+        self._view.drag.scroll_for_drag(self._pointer.toPoint())  # then ``page_moved``
 
     def page_moved(self) -> None:
         """The page scrolled or changed size."""

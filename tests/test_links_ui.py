@@ -703,8 +703,8 @@ def test_the_equation_editor_gives_the_chip_its_place_back(app: App) -> None:
     app.open(app.book, app.cache)
     assert app.reader.enter_edit_mode()
     heading = app.ids["Mapping"]
-    assert app.view.new_equation(heading)
-    assert app.row(heading).panel is app.view.equation_editor
+    assert app.view.equations.new_equation(heading)
+    assert app.row(heading).panel is app.view.equations.equation_editor
     app.key(Key.Key_Escape)
     assert app.panel(heading).chip.isVisible()
 

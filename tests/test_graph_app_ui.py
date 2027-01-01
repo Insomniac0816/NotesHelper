@@ -488,7 +488,7 @@ def test_a_click_selects_and_f2_edits_the_caption(app: App) -> None:
 
 def test_its_row_menu(app: App) -> None:
     row = app.insert()
-    menu = app.reader.note_view.row_menu(row)
+    menu = app.reader.note_view.menus.row_menu(row)
     names = [action.text().split("\t")[0] for action in menu.actions() if action.text()]
     for name in ("Edit graph…", "Edit caption", "Save to Saved graphs", "Graph…"):
         assert name in names
@@ -514,11 +514,11 @@ def test_no_graph_actions_on_other_rows_or_while_reading(app: App) -> None:
     note = app.reader.note_view
     line = note.row(app.lines[1])
     assert line is not None
-    names = [a.objectName() for a in note.row_menu(line).actions()]
+    names = [a.objectName() for a in note.menus.row_menu(line).actions()]
     assert "editGraph" not in names and "insertGraph" in names
     app.reader.save_edits()
     row = next(r for r in note.rows() if isinstance(r, GraphRow))
-    assert "editGraph" not in [a.objectName() for a in note.row_menu(row).actions()]
+    assert "editGraph" not in [a.objectName() for a in note.menus.row_menu(row).actions()]
     row.setFocus()
     press(Key.Key_Return)
     assert not app.window.findChildren(PopupOverlay)

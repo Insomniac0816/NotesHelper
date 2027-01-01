@@ -255,7 +255,7 @@ def test_the_row_menu_makes_drills_and_removes(app: App, qtbot: QtBot) -> None:
     view = app.reader.note_view
     row, heading = view.row(app.question), view.row(app.heading)
     assert row is not None and heading is not None
-    menu = view.row_menu(row)
+    menu = view.menus.row_menu(row)
     assert _menu_action(menu, "makeCard") == f"{CARD_LABEL}\t{CARD_KEYS}"
     assert _menu_action(menu, "drillBranch") is None
     next(a for a in menu.actions() if a.objectName() == "makeCard").trigger()
@@ -263,8 +263,8 @@ def test_the_row_menu_makes_drills_and_removes(app: App, qtbot: QtBot) -> None:
     assert app.focus_on(app.question)
     row = view.row(app.question)
     assert row is not None
-    assert _menu_action(view.row_menu(row), "makeCard") == f"{NO_CARD_LABEL}\t{CARD_KEYS}"
-    menu = view.row_menu(heading)
+    assert _menu_action(view.menus.row_menu(row), "makeCard") == f"{NO_CARD_LABEL}\t{CARD_KEYS}"
+    menu = view.menus.row_menu(heading)
     assert _menu_action(menu, "drillBranch") == "Drill this branch\t1 card"
     asked: list[tuple[object, ...]] = []
     app.reader.drill_requested.disconnect()
@@ -300,7 +300,7 @@ def test_an_old_version_offers_no_cards(app: App) -> None:
     assert reader.view_version(version.id)
     row = reader.note_view.row(app.question)
     assert row is not None
-    assert _menu_action(reader.note_view.row_menu(row), "makeCard") is None
+    assert _menu_action(reader.note_view.menus.row_menu(row), "makeCard") is None
     assert not reader.toggle_card([app.question])
 
 

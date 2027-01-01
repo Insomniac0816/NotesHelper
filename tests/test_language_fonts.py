@@ -222,7 +222,7 @@ def test_table_cells_and_their_editor_use_the_fonts(
     _choose(setup.reader.prefs, swapped)  # the same fonts, for other languages
     assert cell(1, 1) == {fonts[J]}
     assert setup.reader.enter_edit_mode()
-    assert setup.reader.note_view._open_editor(_row(setup, node.id), (1, 0)) is not None
+    assert setup.reader.note_view.typing._open_editor(_row(setup, node.id), (1, 0)) is not None
     editor = setup.reader.note_view.editor
     assert editor is not None
     assert set(_document(editor.document()).values()) == {fonts[R]}

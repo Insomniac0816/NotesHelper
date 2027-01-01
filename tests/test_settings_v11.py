@@ -414,10 +414,10 @@ def test_study_mode_follows_its_settings(app: App) -> None:
     app.prefs.set(store.STUDY_TYPOS, False)
     app.prefs.set(store.BLANK_LENGTH, store.BlankLength.ANSWER)
     assert reader.set_study_mode(True)
-    session = reader.note_view.study
+    session = reader.note_view.blanks.study
     assert session is not None and not session.typos and session.answer_length
     app.prefs.set(store.STUDY_TYPOS, True)  # while studying: the session follows
-    assert session.typos and reader.note_view.study is session
+    assert session.typos and reader.note_view.blanks.study is session
 
 
 def test_version_history_settings_reach_the_pruning(app: App) -> None:

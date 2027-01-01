@@ -354,12 +354,12 @@ def test_study_tools_from_the_menu(app: App) -> None:
     assert reader.studying and reader.study_count.text() == "0 / 1"
     assert not reader.reset_study_button.isVisible() and not reader.reveal_all_button.isVisible()
     app.choose(reader.reveal_all_action)
-    session = reader.note_view.study
+    session = reader.note_view.blanks.study
     assert session is not None
-    assert not any(session.state(key).covered for key in reader.note_view.study_keys())
+    assert not any(session.state(key).covered for key in reader.note_view.blanks.study_keys())
     app.assert_focus_on_note()
     app.choose(reader.reset_study_action)
-    assert all(session.state(key).covered for key in reader.note_view.study_keys())
+    assert all(session.state(key).covered for key in reader.note_view.blanks.study_keys())
     app.assert_focus_on_note()
     app.wide(1536)
     assert reader.reset_study_button.isVisible() and reader.reveal_all_button.isVisible()

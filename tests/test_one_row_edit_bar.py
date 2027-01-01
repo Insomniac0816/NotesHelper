@@ -414,9 +414,9 @@ def test_move_under_from_the_right_click_menu(app: App, typing: bool) -> None:
     _choose_in_popup("moveUnder")
     if typing:
         assert view.editor is not None
-        view.open_row_menu()
+        view.menus.open_row_menu()
     else:
-        view._exec_row_menu(row, row.mapToGlobal(QPoint(40, 10)))
+        view.menus.exec_row_menu(row, row.mapToGlobal(QPoint(40, 10)))
     app.qtbot.waitUntil(lambda: bool(app.window.findChildren(PopupOverlay)))
     popup = app.window.findChildren(PopupOverlay)[0].popup
     assert isinstance(popup, MovePickerPopup)

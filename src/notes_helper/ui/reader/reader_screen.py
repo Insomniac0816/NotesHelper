@@ -281,7 +281,7 @@ from notes_helper.ui.reader.highlight_popup import ONLY_COPY_TEXT, ReadingMarker
 from notes_helper.ui.reader.history_panel import HistoryPanel
 from notes_helper.ui.reader.linked_scroll import LinkedScroll
 from notes_helper.ui.reader.node_row import NodeRow
-from notes_helper.ui.reader.note_view import NoteView, card_count, cards_text
+from notes_helper.ui.reader.note_view import NoteView
 from notes_helper.ui.reader.page_preview import PDF_MISSING_MESSAGE, PagePreviewPopup
 from notes_helper.ui.reader.pdf_copy import make_copy
 from notes_helper.ui.reader.pdf_crop import (
@@ -299,6 +299,7 @@ from notes_helper.ui.reader.pdf_pane import (
 )
 from notes_helper.ui.reader.pdf_place import PdfMode, PdfPlace, clamp_share, next_mode
 from notes_helper.ui.reader.row_look import COMPACT_LEADING, LEADING, TagMode
+from notes_helper.ui.reader.row_menus import card_count, cards_text
 from notes_helper.ui.reader.selection_count import SelectionCount
 from notes_helper.ui.reader.sidebar import SIDEBAR_WIDTH, ChapterSidebar, SidebarNote
 from notes_helper.ui.reader.sidebar_outline import SidebarOutline
@@ -1157,7 +1158,7 @@ class ReaderScreen(QWidget):
                 ("copy_rows", self.copy_rows),
                 ("cut_rows", self.cut_rows),
                 ("paste_rows", self.paste_rows),
-                ("row_menu", self.note_view.open_row_menu),
+                ("row_menu", self.note_view.menus.open_row_menu),
                 ("move_under", self._move_under_key),
                 ("more_tools", self.open_more_tools),
                 ("insert_table", self.insert_table),
@@ -1198,7 +1199,7 @@ class ReaderScreen(QWidget):
             bind(
                 self.note_view,
                 "follow_link",
-                self.note_view.follow_from_row,
+                self.note_view.links.follow_from_row,
                 guard=self._key_guard("follow_link"),
             ),
         ]
@@ -1364,7 +1365,7 @@ class ReaderScreen(QWidget):
         view.set_line_spacing(COMPACT_LEADING if compact else LEADING)
         view.set_tag_mode(TagMode(prefs.get(store.PAGE_TAGS).value))
         view.escape_leaves_rows = prefs.get(store.ESCAPE_LEAVES_ROWS)
-        view.set_symbol_names(prefs.get(store.SYMBOL_NAMES))
+        view.typing.set_symbol_names(prefs.get(store.SYMBOL_NAMES))
         self._repo.retention = store.retention(prefs)  # version pruning (task 6.15)
 
     @Slot(str)
@@ -1677,7 +1678,7 @@ class ReaderScreen(QWidget):
         self._show_sidebar()
 
     def _open(self, note: Note) -> None:
-        self.note_view.set_study(None)  # study mode is not kept (task 6.17)
+        self.note_view.blanks.set_study(None)  # study mode is not kept (task 6.17)
         self._look_changed = False
         self._reopen = False
         # Reading the same note again (after Save) keeps the current match where it was.
@@ -1705,7 +1706,7 @@ class ReaderScreen(QWidget):
         self._apply_view_settings(opening=True)
         self.note_view.preset_hoist(self._state.hoist(note.id))
         self._read_links()
-        self.note_view.preset_links(note.id, note.notebook_id, *self._links_shown())
+        self.note_view.links.preset_links(note.id, note.notebook_id, *self._links_shown())
         self.note_view.set_note(
             self._forest,
             self._state.collapsed(note.id) if remember else set(),
@@ -1922,7 +1923,7 @@ class ReaderScreen(QWidget):
         """Another note changed: show the links of the open one as they are now."""
         if self._note is not None:
             self._read_links()
-            self.note_view.set_links(*self._links_shown())
+            self.note_view.links.set_links(*self._links_shown())
 
     def _here(self) -> LinkTarget:
         """The open note, as the place of its rows."""
@@ -2499,7 +2500,7 @@ class ReaderScreen(QWidget):
             self.view_current()
         focused = self.note_view.focused_node()  # keeps the focus if the student sees it
         kept_row = focused if self.note_view.node_in_view(focused) else None
-        self.note_view.set_study(None)  # study mode is for reading (task 6.17)
+        self.note_view.blanks.set_study(None)  # study mode is for reading (task 6.17)
         self.marker.stop_keeping()
         self._marks_made = self._marks_undone = 0  # from here undo is the edit's
         new = self.is_new_note()
@@ -2846,7 +2847,7 @@ class ReaderScreen(QWidget):
         if editor is None:
             return
         self._forest = editor.forest
-        self.note_view.set_links(*self._links_shown())
+        self.note_view.links.set_links(*self._links_shown())
         self.refresh_search()
         self._show_history()
         self._show_hoist()  # the breadcrumb follows renamed or moved ancestors
@@ -3275,7 +3276,7 @@ class ReaderScreen(QWidget):
             return False
         view = self.note_view
         box = view.editor
-        equation = view.equation_editor  # task 7.24: symbols go into its source
+        equation = view.equations.equation_editor  # task 7.24: symbols go into its source
         if equation is None and (box is None or view.editing_row is None or box.node_id is None):
             self.edit_status.setText(
                 "Symbols go into a row's text: click into it first, then pick a symbol."
@@ -3302,7 +3303,7 @@ class ReaderScreen(QWidget):
         return True
 
     def _insert_symbol(self, char: str) -> None:
-        equation = self.note_view.equation_editor
+        equation = self.note_view.equations.equation_editor
         box = self.note_view.editor
         if equation is not None:
             equation.insert_symbol(char)
@@ -3317,7 +3318,7 @@ class ReaderScreen(QWidget):
             picker.deleteLater()
         view = self.note_view
         box = view.editor
-        equation = view.equation_editor
+        equation = view.equations.equation_editor
         if equation is not None:
             equation.focus_source()
         elif box is not None and box.node_id is not None and view.editing_row is not None:
@@ -3654,7 +3655,7 @@ class ReaderScreen(QWidget):
     def toggle_pill(self) -> bool:
         """Turn the selected lines into pills, or back into plain text if the first of
         them is a pill now ("Toggle pill" in the block type menu)."""
-        ids, pill = self.note_view.pill_toggle(self.selected_ids())
+        ids, pill = self.note_view.menus.pill_toggle(self.selected_ids())
         return self.set_pill(ids, pill)
 
     def hoist(self, node_id: int | None) -> bool:
@@ -4021,14 +4022,16 @@ class ReaderScreen(QWidget):
 
     @property
     def studying(self) -> bool:
-        return self.note_view.study is not None
+        return self.note_view.blanks.study is not None
 
     def _can_study(self) -> bool:
         return (
             self._note is not None
             and self._editor is None
             and self.effective_pdf_mode() is not PdfMode.PDF
-            and bool(self.note_view.study_keys() or self.note_view.equation_study_keys())
+            and bool(
+                self.note_view.blanks.study_keys() or self.note_view.blanks.equation_study_keys()
+            )
         )
 
     def set_study_mode(self, on: bool) -> bool:
@@ -4041,7 +4044,7 @@ class ReaderScreen(QWidget):
         if on:
             self.marker.stop_keeping()
         if on != self.studying:
-            self.note_view.set_study(self._new_study_session() if on else None)
+            self.note_view.blanks.set_study(self._new_study_session() if on else None)
             self.refresh_search()
         self._show_study()
         if not on or not self._focus_first_blank():
@@ -4058,43 +4061,43 @@ class ReaderScreen(QWidget):
     def _apply_study_settings(self) -> None:
         """Blank length and Accept one typo changed in Settings: a study session on now
         follows them (its attempts kept)."""
-        session = self.note_view.study
+        session = self.note_view.blanks.study
         if session is None:
             return
         fresh = self._new_study_session()
         session.typos, session.answer_length = fresh.typos, fresh.answer_length
-        self.note_view.repaint_study()
+        self.note_view.blanks.repaint_study()
 
     def _focus_first_blank(self) -> bool:
-        key = self.note_view.first_covered_blank()
+        key = self.note_view.blanks.first_covered_blank()
         if key is None:
-            key = next((k for k in self.note_view.study_keys() if self._covered(k)), None)
-        return key is not None and self.note_view.focus_blank(key)
+            key = next((k for k in self.note_view.blanks.study_keys() if self._covered(k)), None)
+        return key is not None and self.note_view.blanks.focus_blank(key)
 
     def _covered(self, key: BlankKey) -> bool:
-        session = self.note_view.study
+        session = self.note_view.blanks.study
         return session is not None and session.state(key).covered
 
     def reset_study(self) -> bool:
         """Reset: every blank covered again, every attempt forgotten."""
-        session = self.note_view.study
+        session = self.note_view.blanks.study
         if session is None or popup_open(self):
             return False
         session.reset()
-        self.note_view.repaint_study()
+        self.note_view.blanks.repaint_study()
         if not self._focus_first_blank():
             self.focus_note()
         return True
 
     def reveal_all_blanks(self) -> bool:
         """Reveal all: every covered blank shows its answer (answered ones stay so)."""
-        session = self.note_view.study
+        session = self.note_view.blanks.study
         if session is None or popup_open(self):
             return False
         view = self.note_view
-        session.reveal_all([*view.study_keys(), *view.equation_study_keys()])
+        session.reveal_all([*view.blanks.study_keys(), *view.blanks.equation_study_keys()])
         self._round_open = False  # given up, not finished: no Happy (task 8.22)
-        view.repaint_study()
+        view.blanks.repaint_study()
         self.focus_note()
         return True
 
@@ -4108,10 +4111,10 @@ class ReaderScreen(QWidget):
         self.study_button.setToolTip(STUDY_TIP if on or self._can_study() else NO_BLANKS_TIP)
         for widget in (self.reset_study_button, self.reveal_all_button, self.study_count):
             self.header.want(widget, on and reading)
-        session = self.note_view.study
+        session = self.note_view.blanks.study
         self._follow_round(session)
         if session is not None:
-            keys = self.note_view.study_keys()
+            keys = self.note_view.blanks.study_keys()
             correct = session.correct(keys)
             self.study_count.set_texts(
                 study_count_text(correct, len(keys)), short_study_count_text(correct, len(keys))
@@ -4122,7 +4125,10 @@ class ReaderScreen(QWidget):
         revealed by itself (Reveal all gives up instead): ``study_round_finished``."""
         covered = session is not None and any(
             session.state(key).covered
-            for key in (*self.note_view.study_keys(), *self.note_view.equation_study_keys())
+            for key in (
+                *self.note_view.blanks.study_keys(),
+                *self.note_view.blanks.equation_study_keys(),
+            )
         )
         if session is not None and self._round_open and not covered:
             self.study_round_finished.emit()
@@ -4163,12 +4169,12 @@ class ReaderScreen(QWidget):
         if self._viewing is None:
             self.save_view_state()  # the note's own place, before the version replaces it
         self._viewing = version_id
-        self.note_view.set_study(None)
+        self.note_view.blanks.set_study(None)
         self.marker.stop_keeping()
         self.note_view.text_select.allowed = False
         self._forest = self._repo.version_tree(version_id).to_forest()
         self.note_view.preset_hoist(None)  # a version shows whole
-        self.note_view.preset_links(note.id, note.notebook_id, *self._links_shown())
+        self.note_view.links.preset_links(note.id, note.notebook_id, *self._links_shown())
         self.hoist_bar.set_path("", [])
         self.note_view.set_note(
             self._forest,
@@ -4451,7 +4457,7 @@ class ReaderScreen(QWidget):
         """The note must not jump under the cursor, nor under a drag; and until a note just
         opened is back at its place, its scroll says nothing."""
         view = self.note_view
-        return view.editing_row is not None or view.dragging or self._pending_scroll
+        return view.editing_row is not None or view.drag.dragging or self._pending_scroll
 
     @Slot(bool)
     def set_scroll_linked(self, on: bool) -> None:

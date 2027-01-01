@@ -172,14 +172,14 @@ def test_the_row_menu_hoists_and_steps_out(setup: Setup) -> None:
     view = setup.reader.note_view
     row = view.row(ids[LOCATION])
     assert row is not None
-    menu = view.row_menu(row)
+    menu = view.menus.row_menu(row)
     actions = {a.text().split("\t")[0]: a for a in menu.actions() if not a.isSeparator()}
     assert set(actions) == {"Focus on section", "Make a flashcard"}  # task 8.8
     actions["Focus on section"].trigger()
     assert view.hoist == ids[LOCATION]
     row = view.row(ids[INTERNAL])
     assert row is not None
-    menu = view.row_menu(row)
+    menu = view.menus.row_menu(row)
     actions = {a.text().split("\t")[0]: a for a in menu.actions() if not a.isSeparator()}
     assert set(actions) == {
         "Focus on section",

@@ -377,13 +377,13 @@ def test_the_drag_gap_slides_open_and_the_dropped_row_settles(
     view = setup.reader.note_view
     source = _grab(setup, ids[CACHE])
     _drag_to(setup, source, ids[REFERS], 0.1)
-    gap = view.drop_gap
+    gap = view.drag.drop_gap
     assert gap is not None
     qtbot.waitUntil(lambda: not motion.running(), timeout=WAIT_MS)
     assert gap.height() > 0  # open
     full_height = gap.height()
     _drag_to(setup, source, ids[REFERS], 0.9)  # the gap moves: rows slide
-    moved = view.drop_gap
+    moved = view.drag.drop_gap
     assert moved is not None and moved is not gap
     assert moved.height() < full_height  # opening
     _settled(qtbot)
@@ -404,7 +404,7 @@ def test_escape_during_the_gap_animation_cancels_at_once(setup: Setup, full: Non
     _drag_to(setup, source, ids[REFERS], 0.9)
     assert motion.running()
     QTest.keyClick(source, Qt.Key.Key_Escape)
-    assert not view.dragging and view.drop_gap is None and not motion.running()
+    assert not view.drag.dragging and view.drag.drop_gap is None and not motion.running()
 
 
 # Notices

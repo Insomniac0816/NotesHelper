@@ -24,7 +24,7 @@ from notes_helper.core.toolbar import DropPlace
 from notes_helper.db import Repository, connect
 from notes_helper.ui.editor.note_editor import NoteEditor
 from notes_helper.ui.reader.node_row import NodeRow
-from notes_helper.ui.reader.note_view import DRAG_EDGE, DRAG_SCROLL_MAX, drag_scroll_step
+from notes_helper.ui.reader.row_drag import DRAG_EDGE, DRAG_SCROLL_MAX, drag_scroll_step
 from notes_helper.ui.reader.row_look import INDENT_STEP, handle_tip
 from notes_helper.ui.shortcuts import keys, tip_keys
 from notes_helper.ui.theme import DARK
@@ -110,7 +110,7 @@ def _point(source: NodeRow, target: NodeRow, part: float, dx: int = 0) -> QPoint
 
 def _drag_to(setup: Setup, source: NodeRow, target_id: int, part: float, dx: int = 0) -> None:
     view = setup.reader.note_view
-    if not view.dragging:
+    if not view.drag.dragging:
         _start_drag(source)
     target = _row(setup, target_id)
     view.ensureWidgetVisible(target, 0, DRAG_EDGE + 10)  # in view, clear of the scroll edges
@@ -167,7 +167,7 @@ def test_dragging_an_unselected_row_moves_it_alone(setup: Setup) -> None:
     assert setup.reader.selected_ids() == (ids[CACHE],)  # the pressed row is the selection
     _drag_to(setup, source, ids[REGISTERS], 0.9, INDENT_STEP)  # one level in: under LINE
     view = setup.reader.note_view
-    assert view.drag_ids == (ids[CACHE],)
+    assert view.drag.drag_ids == (ids[CACHE],)
     target = _row(setup, ids[REGISTERS])
     QTest.mouseRelease(source, LEFT, NO_MODS, _point(source, target, 0.9, INDENT_STEP))
     assert _children(editor, ids[LINE]) == [ids[REGISTERS], ids[CACHE]]  # re-parented
@@ -177,15 +177,18 @@ def test_dragging_an_unselected_row_moves_it_alone(setup: Setup) -> None:
 def test_the_line_shows_before_and_after_a_row_and_a_gap_opens(setup: Setup) -> None:
     ids, _ = _start(setup)
     view = setup.reader.note_view
-    indicator = view.drop_indicator
+    indicator = view.drag.drop_indicator
     source = _grab(setup, ids[CACHE])
     viewport = view.viewport()
 
     _drag_to(setup, source, ids[REFERS], 0.1)
-    assert view.dragging
-    assert view.drop_target is not None
-    assert (view.drop_target.node_id, view.drop_target.place) == (ids[REFERS], DropPlace.BEFORE)
-    gap = view.drop_gap
+    assert view.drag.dragging
+    assert view.drag.drop_target is not None
+    assert (view.drag.drop_target.node_id, view.drag.drop_target.place) == (
+        ids[REFERS],
+        DropPlace.BEFORE,
+    )
+    gap = view.drag.drop_gap
     assert gap is not None and gap.isVisible() and gap.height() > 0
     target = _row(setup, ids[REFERS])
     gap_top = gap.mapTo(viewport, QPoint(0, 0)).y()
@@ -198,15 +201,21 @@ def test_the_line_shows_before_and_after_a_row_and_a_gap_opens(setup: Setup) -> 
 
     # Over the open gap, the place stays: opening it moved nothing under the pointer.
     QTest.mouseMove(source, source.mapFromGlobal(gap.mapToGlobal(QPoint(40, 2))))
-    assert view.drop_gap is gap
-    assert (view.drop_target.node_id, view.drop_target.place) == (ids[REFERS], DropPlace.BEFORE)
+    assert view.drag.drop_gap is gap
+    assert (view.drag.drop_target.node_id, view.drag.drop_target.place) == (
+        ids[REFERS],
+        DropPlace.BEFORE,
+    )
 
     _drag_to(setup, source, ids[REFERS], 0.9)  # bottom half: below it (before LINE)
-    assert (view.drop_target.node_id, view.drop_target.place) == (ids[REFERS], DropPlace.AFTER)
+    assert (view.drag.drop_target.node_id, view.drag.drop_target.place) == (
+        ids[REFERS],
+        DropPlace.AFTER,
+    )
     assert source.cursor().shape() == Qt.CursorShape.ClosedHandCursor
 
     QTest.keyClick(source, Qt.Key.Key_Escape)
-    assert not view.dragging and not indicator.isVisible() and view.drop_gap is None
+    assert not view.drag.dragging and not indicator.isVisible() and view.drag.drop_gap is None
 
 
 def test_there_is_no_dead_zone_between_rows(setup: Setup) -> None:
@@ -223,21 +232,21 @@ def test_there_is_no_dead_zone_between_rows(setup: Setup) -> None:
         QTest.mouseMove(
             source, QPoint(x, source.mapFromGlobal(viewport.mapToGlobal(QPoint(0, y))).y())
         )
-        assert view.drop_target is not None, f"no drop place at y={y}"
+        assert view.drag.drop_target is not None, f"no drop place at y={y}"
     QTest.keyClick(source, Qt.Key.Key_Escape)
 
 
 def test_the_line_follows_the_pointer_sideways_to_the_level_it_lands_at(setup: Setup) -> None:
     ids, editor = _start(setup)
     view = setup.reader.note_view
-    indicator = view.drop_indicator
+    indicator = view.drag.drop_indicator
     source = _grab(setup, ids[CACHE])
     # Below REGISTERS (in LINE, in LOCATION), above CAPACITY: four levels, from beside
     # LOCATION to inside REGISTERS.
     seen: list[tuple[int, int]] = []
     for dx in (-2 * INDENT_STEP, -INDENT_STEP, 0, INDENT_STEP, 2 * INDENT_STEP):
         _drag_to(setup, source, ids[REGISTERS], 0.9, dx)
-        drop = view.drop_target
+        drop = view.drag.drop_target
         assert drop is not None
         if drop.allowed:
             seen.append((drop.depth, indicator.line_left()))
@@ -248,7 +257,7 @@ def test_the_line_follows_the_pointer_sideways_to_the_level_it_lands_at(setup: S
 
     # Two levels in (inside REGISTERS): the row lands where the line started.
     _drag_to(setup, source, ids[REGISTERS], 0.9, 2 * INDENT_STEP)
-    assert view.drop_target is not None and view.drop_target.place is DropPlace.INSIDE
+    assert view.drag.drop_target is not None and view.drag.drop_target.place is DropPlace.INSIDE
     line_left = indicator.line_left()
     target = _row(setup, ids[REGISTERS])
     QTest.mouseRelease(source, LEFT, NO_MODS, _point(source, target, 0.9, 2 * INDENT_STEP))
@@ -263,10 +272,10 @@ def test_the_row_a_drop_goes_under_is_marked(setup: Setup) -> None:
     # A child drop and a drop beside a row look different: the new parent is tinted.
     ids, _ = _start(setup)
     view = setup.reader.note_view
-    mark = view.parent_mark
+    mark = view.drag.parent_mark
     source = _grab(setup, ids[CACHE])
     _drag_to(setup, source, ids[REGISTERS], 0.9, 2 * INDENT_STEP)  # under REGISTERS
-    assert view.drop_target is not None and view.drop_target.place is DropPlace.INSIDE
+    assert view.drag.drop_target is not None and view.drag.drop_target.place is DropPlace.INSIDE
     assert mark.isVisible() and mark.node_id == ids[REGISTERS]
     registers = _row(setup, ids[REGISTERS])
     viewport = view.viewport()
@@ -276,15 +285,15 @@ def test_the_row_a_drop_goes_under_is_marked(setup: Setup) -> None:
     _drag_to(setup, source, ids[REGISTERS], 0.9, -INDENT_STEP)  # beside LOCATION
     assert mark.node_id == ids[HEADING]
     _drag_to(setup, source, ids[REGISTERS], 0.9)  # where it already is: refused
-    assert view.drop_target is not None and not view.drop_target.allowed
+    assert view.drag.drop_target is not None and not view.drag.drop_target.allowed
     assert not mark.isVisible()
     QTest.keyClick(source, Qt.Key.Key_Escape)
     assert not mark.isVisible()
     # At the top level there is no row to go under.
     source = _grab(setup, ids[LOCATION])  # depth 2: two steps left is the top level
     _drag_to(setup, source, ids[DIAGRAM], 0.9, -2 * INDENT_STEP)
-    assert view.drop_target is not None and view.drop_target.allowed
-    assert view.drop_target.depth == 0
+    assert view.drag.drop_target is not None and view.drag.drop_target.allowed
+    assert view.drag.drop_target.depth == 0
     assert not mark.isVisible() and mark.node_id is None
     QTest.keyClick(source, Qt.Key.Key_Escape)
 
@@ -292,7 +301,7 @@ def test_the_row_a_drop_goes_under_is_marked(setup: Setup) -> None:
 def test_a_ghost_of_the_row_follows_the_pointer(setup: Setup) -> None:
     ids, _ = _start(setup)
     view = setup.reader.note_view
-    ghost = view.drag_ghost
+    ghost = view.drag.drag_ghost
     _click(setup, ids[REFERS])
     _click(setup, ids[CACHE], CTRL)
     source = _grab(setup, ids[CACHE])
@@ -312,8 +321,11 @@ def test_after_an_open_parent_means_its_first_child(setup: Setup) -> None:
     view = setup.reader.note_view
     source = _grab(setup, ids[BYTES])
     _drag_to(setup, source, ids[LOCATION], 0.9)
-    assert view.drop_target is not None
-    assert (view.drop_target.node_id, view.drop_target.place) == (ids[REFERS], DropPlace.BEFORE)
+    assert view.drag.drop_target is not None
+    assert (view.drag.drop_target.node_id, view.drag.drop_target.place) == (
+        ids[REFERS],
+        DropPlace.BEFORE,
+    )
     QTest.mouseRelease(source, LEFT, NO_MODS, _point(source, _row(setup, ids[LOCATION]), 0.9))
     assert _children(editor, ids[LOCATION])[0] == ids[BYTES]
 
@@ -335,11 +347,11 @@ def test_invalid_drops_are_refused_with_no_change(setup: Setup) -> None:
     # changes nothing.
     source = _grab(setup, ids[LOCATION])
     _drag_to(setup, source, ids[REFERS], 0.5)
-    assert view.drop_target is not None and not view.drop_target.allowed
-    assert not view.drop_indicator.isVisible()
+    assert view.drag.drop_target is not None and not view.drag.drop_target.allowed
+    assert not view.drag.drop_indicator.isVisible()
     assert source.cursor().shape() == Qt.CursorShape.ForbiddenCursor
     QTest.mouseRelease(source, LEFT, NO_MODS, _point(source, _row(setup, ids[REFERS]), 0.5))
-    assert not view.dragging
+    assert not view.drag.dragging
     # Onto itself, and to where it already is (before the next sibling).
     _drag(setup, ids[CACHE], ids[CACHE], 0.5)
     _drag(setup, ids[REFERS], ids[LINE], 0.1)
@@ -354,9 +366,9 @@ def test_escape_cancels_the_drag(setup: Setup) -> None:
     view = setup.reader.note_view
     source = _grab(setup, ids[CACHE])
     _drag_to(setup, source, ids[CAPACITY], 0.9)
-    assert view.drop_target is not None and view.drop_target.allowed
+    assert view.drag.drop_target is not None and view.drag.drop_target.allowed
     QTest.keyClick(source, Qt.Key.Key_Escape)
-    assert not view.dragging
+    assert not view.drag.dragging
     QTest.mouseRelease(source, LEFT, NO_MODS, _point(source, _row(setup, ids[CAPACITY]), 0.9))
     assert editor.tree == before
 
@@ -368,7 +380,7 @@ def test_a_short_press_on_the_handle_moves_nothing(setup: Setup) -> None:
     assert setup.reader.selected_ids() == (ids[CACHE],)
     assert setup.reader.note_view.editor is None or not source.editor_active
     QTest.mouseMove(source, source.handle_rect().center().toPoint() + QPoint(2, 0))
-    assert not setup.reader.note_view.dragging
+    assert not setup.reader.note_view.drag.dragging
     QTest.mouseRelease(source, LEFT, NO_MODS, source.handle_rect().center().toPoint())
     assert editor.tree == before
 
@@ -380,7 +392,7 @@ def test_no_drag_when_reading(setup: Setup) -> None:
     row = _row(setup, ids[CACHE])
     assert not row.handles
     _drag(setup, ids[CACHE], ids[REFERS], 0.1)
-    assert not setup.reader.note_view.dragging
+    assert not setup.reader.note_view.drag.dragging
 
 
 def test_handle_names_the_keys() -> None:
@@ -443,7 +455,7 @@ def test_dragging_near_the_bottom_edge_scrolls_the_page(qtbot: QtBot, setup: Set
     bottom = viewport.mapToGlobal(QPoint(viewport.width() // 2, viewport.height() - 2))
     QTest.mouseMove(source, source.mapFromGlobal(bottom))
     qtbot.waitUntil(lambda: bar.value() == bar.maximum(), timeout=WAIT_MS)
-    assert view.drop_target is not None  # the target follows the page under the pointer
+    assert view.drag.drop_target is not None  # the target follows the page under the pointer
     QTest.keyClick(source, Qt.Key.Key_Escape)
 
 

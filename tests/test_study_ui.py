@@ -220,7 +220,7 @@ class Study:
         assert self.reader.studying
 
     def blank(self) -> BlankEditor:
-        editor = self.reader.note_view.blank_editor
+        editor = self.reader.note_view.blanks.blank_editor
         assert self.focused() is editor and editor.isVisible()
         return editor
 
@@ -266,7 +266,7 @@ def test_enter_checks_and_moves_on_right_green_wrong_red(study: Study) -> None:
     study.start()
     study.answer("Cache.")  # case and punctuation do not count
     study.answering(FIRST, 24)  # on to the next blank
-    session = study.reader.note_view.study
+    session = study.reader.note_view.blanks.study
     assert session is not None
     assert session.state((study.ids[FIRST], 4)).result is Result.RIGHT
     study.answer("GPU")
@@ -313,7 +313,7 @@ def test_tab_and_shift_tab_move_between_blanks(study: Study) -> None:
 def test_escape_or_enter_with_nothing_typed_reveals_without_answering(study: Study) -> None:
     study.start()
     QTest.keyClick(study.blank(), Qt.Key.Key_Escape)
-    session = study.reader.note_view.study
+    session = study.reader.note_view.blanks.study
     assert session is not None
     assert session.state((study.ids[FIRST], 4)).result is Result.REVEALED
     focused = study.focused()
@@ -340,14 +340,14 @@ def test_reset_reveal_all_and_count_and_nothing_is_saved(study: Study) -> None:
     study.start()
     study.answer("cache")
     QTest.mouseClick(reader.reveal_all_button, LEFT)
-    session = reader.note_view.study
+    session = reader.note_view.blanks.study
     assert session is not None
-    states = [session.state(k).result for k in reader.note_view.study_keys()]
+    states = [session.state(k).result for k in reader.note_view.blanks.study_keys()]
     assert states == [Result.RIGHT, Result.REVEALED, Result.REVEALED]
     assert reader.study_count.text() == "1 / 3 correct"
     assert isinstance(study.focused(), NodeRow)  # the focus on the note
     QTest.mouseClick(reader.reset_study_button, LEFT)
-    assert all(session.state(k).covered for k in reader.note_view.study_keys())
+    assert all(session.state(k).covered for k in reader.note_view.blanks.study_keys())
     assert reader.study_count.text() == "0 / 3 correct"
     study.answering(FIRST, 4)
     # Nothing of it is stored: the note is as it was, with no draft or version.
@@ -436,7 +436,7 @@ def test_holding_the_eye_shows_the_answer_until_let_go(qtbot: QtBot, study: Stud
     )
     QApplication.sendEvent(row, move)
     assert row.toolTip() == "Hold to see the answer"
-    session = study.reader.note_view.study
+    session = study.reader.note_view.blanks.study
     assert session is not None
     QTest.mousePress(row, LEFT, NONE, _centre(eye))
     qtbot.waitUntil(lambda: QToolTip.isVisible() and QToolTip.text() == "CPU")

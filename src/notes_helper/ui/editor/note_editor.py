@@ -440,7 +440,7 @@ class NoteEditor(QObject):
         """Equation... (toolbar or key): the editor under the last selected row, or on the
         selected equation's source."""
         after = toolbar.last_selected(self.tree, ids)
-        return after is not None and self._view.new_equation(after)
+        return after is not None and self._view.equations.new_equation(after)
 
     # Tables (task 6.9)
 

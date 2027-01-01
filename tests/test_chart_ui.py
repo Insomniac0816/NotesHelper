@@ -124,7 +124,7 @@ class App:
 
     def from_menu(self, node_id: int, name: str) -> None:
         row = self.row(node_id)
-        menu = self.reader.note_view.row_menu(row)
+        menu = self.reader.note_view.menus.row_menu(row)
         choose(name, lambda: menu.exec(row.mapToGlobal(QPoint(40, 10))))
 
     def popup(self) -> ChartPopup:
@@ -395,7 +395,7 @@ def test_its_caption_and_what_is_said(app: App) -> None:
     press(Key.Key_Escape)
     row = app.on_chart()
     assert "Better after" in row.accessibleName() and "9A, 58 and 71" in row.accessibleName()
-    names = [a.objectName() for a in app.reader.note_view.row_menu(row).actions()]
+    names = [a.objectName() for a in app.reader.note_view.menus.row_menu(row).actions()]
     assert "editChart" in names and "editGraph" not in names and "saveGraph" not in names
 
 
@@ -416,5 +416,5 @@ def test_copy_paste_delete_and_save(app: App) -> None:
     row.setFocus()
     press(Key.Key_Return)  # reading: it does not open
     assert not app.window.findChildren(PopupOverlay)
-    menu = app.reader.note_view.row_menu(row)
+    menu = app.reader.note_view.menus.row_menu(row)
     assert "editChart" not in [a.objectName() for a in menu.actions()]

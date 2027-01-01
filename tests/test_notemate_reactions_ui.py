@@ -188,7 +188,7 @@ def test_a_finished_study_round_is_happy(qtbot: QtBot, tmp_path: Path, clock: Cl
     QTest.mouseClick(reader.study_button, LEFT)
     assert reader.studying
     blank = QApplication.focusWidget()
-    assert blank is reader.note_view.blank_editor
+    assert blank is reader.note_view.blanks.blank_editor
     QTest.keyClicks(blank, "cach")
     assert _now(source) is State.IDLE  # not finished yet
     QTest.keyClick(blank, Qt.Key.Key_Return)  # the last blank answered
