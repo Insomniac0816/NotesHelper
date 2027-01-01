@@ -25,7 +25,8 @@ from notes_helper.db import Repository, connect
 from notes_helper.ui.editor.note_editor import NoteEditor
 from notes_helper.ui.editor.toolbar import EditToolbar
 from notes_helper.ui.overlay import ConfirmPopup, PopupOverlay
-from notes_helper.ui.reader.node_row import NodeRow, note_colour
+from notes_helper.ui.reader.node_row import NodeRow
+from notes_helper.ui.reader.row_look import note_colour
 from notes_helper.ui.settings.store import CONFIRM_DELETE
 from notes_helper.ui.theme import DARK, LIGHT
 from test_reader_screen import WAIT_MS, Setup, _lecture, _long_note, _open, _reader

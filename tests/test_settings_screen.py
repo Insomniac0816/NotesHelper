@@ -29,10 +29,12 @@ from notes_helper.ui.library.import_screen import ImportScreen
 from notes_helper.ui.library.notebooks_screen import NotebooksScreen
 from notes_helper.ui.main_window import MainWindow
 from notes_helper.ui.overlay import ConfirmPopup, PopupOverlay
-from notes_helper.ui.reader.node_row import COMPACT_LEADING, ImageRow, NodeRow, Outline
+from notes_helper.ui.reader.node_row import NodeRow
 from notes_helper.ui.reader.note_view import NARROW_WIDTH
 from notes_helper.ui.reader.page_preview import PDF_MISSING_MESSAGE
+from notes_helper.ui.reader.picture_row import ImageRow
 from notes_helper.ui.reader.reader_screen import ReaderScreen
+from notes_helper.ui.reader.row_look import COMPACT_LEADING, Outline
 from notes_helper.ui.settings import store
 from notes_helper.ui.settings.controls import SegmentedControl, SettingRow, ToggleSwitch
 from notes_helper.ui.settings.screen import (

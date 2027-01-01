@@ -23,8 +23,9 @@ from notes_helper.app import apply_theme
 from notes_helper.core.toolbar import DropPlace
 from notes_helper.db import Repository, connect
 from notes_helper.ui.editor.note_editor import NoteEditor
-from notes_helper.ui.reader.node_row import INDENT_STEP, NodeRow, handle_tip
+from notes_helper.ui.reader.node_row import NodeRow
 from notes_helper.ui.reader.note_view import DRAG_EDGE, DRAG_SCROLL_MAX, drag_scroll_step
+from notes_helper.ui.reader.row_look import INDENT_STEP, handle_tip
 from notes_helper.ui.shortcuts import keys, tip_keys
 from notes_helper.ui.theme import DARK
 from test_reader_screen import WAIT_MS, Setup, _lecture, _open, _reader

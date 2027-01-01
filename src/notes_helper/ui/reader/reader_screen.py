@@ -280,7 +280,7 @@ from notes_helper.ui.reader.header import (
 from notes_helper.ui.reader.highlight_popup import ONLY_COPY_TEXT, ReadingMarker
 from notes_helper.ui.reader.history_panel import HistoryPanel
 from notes_helper.ui.reader.linked_scroll import LinkedScroll
-from notes_helper.ui.reader.node_row import COMPACT_LEADING, LEADING, NodeRow, TagMode
+from notes_helper.ui.reader.node_row import NodeRow
 from notes_helper.ui.reader.note_view import NoteView, card_count, cards_text
 from notes_helper.ui.reader.page_preview import PDF_MISSING_MESSAGE, PagePreviewPopup
 from notes_helper.ui.reader.pdf_copy import make_copy
@@ -298,6 +298,7 @@ from notes_helper.ui.reader.pdf_pane import (
     PdfPane,
 )
 from notes_helper.ui.reader.pdf_place import PdfMode, PdfPlace, clamp_share, next_mode
+from notes_helper.ui.reader.row_look import COMPACT_LEADING, LEADING, TagMode
 from notes_helper.ui.reader.selection_count import SelectionCount
 from notes_helper.ui.reader.sidebar import SIDEBAR_WIDTH, ChapterSidebar, SidebarNote
 from notes_helper.ui.reader.sidebar_outline import SidebarOutline

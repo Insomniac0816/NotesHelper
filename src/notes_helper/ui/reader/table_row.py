@@ -51,19 +51,10 @@ from notes_helper.core.marks import Marks
 from notes_helper.core.model import Node, TreeNode
 from notes_helper.core.table import MIN_WIDTH, Table, Widths, clean_width
 from notes_helper.ui.note_font import NoteFonts, language_ranges
-from notes_helper.ui.reader.node_row import (
-    LEADING,
-    NodeRow,
-    RowHost,
-    RowKind,
-    TagMode,
-    _caret_in,
-    _cursor_x,
-    _index_in,
-    _on_line,
-    layout_text,
-    selected_range,
-)
+from notes_helper.ui.reader.node_row import NodeRow
+from notes_helper.ui.reader.row_host import RowHost
+from notes_helper.ui.reader.row_look import LEADING, RowKind, TagMode, layout_text
+from notes_helper.ui.reader.row_text import caret_in, cursor_x, index_in, on_line, selected_range
 from notes_helper.ui.theme import current_tokens
 
 CELL_PAD_X: Final = 8
@@ -362,7 +353,7 @@ class TableRow(NodeRow):
         if not line.isValid() or end <= at:
             return QRectF()
         end = min(end, line.textStart() + line.textLength())
-        x1, x2 = _cursor_x(line, at), _cursor_x(line, end)
+        x1, x2 = cursor_x(line, at), cursor_x(line, end)
         box = self.cell_text_rect(row, column)
         return QRectF(box.x() + x1, box.y() + line.y(), x2 - x1, line.height())
 
@@ -372,14 +363,14 @@ class TableRow(NodeRow):
         row, column = self.cell_at(point)
         layout = self._current_grid().cells[row][column].layout
         at = point - self.cell_text_rect(row, column).topLeft()
-        return self._table.offset_of(row, column) + _index_in(
+        return self._table.offset_of(row, column) + index_in(
             layout, at, self._table.cell(row, column)
         )
 
     def caret_rect(self, index: int) -> QRectF:
         row, column, at = self._table.cell_at(index)
         layout = self._current_grid().cells[row][column].layout
-        caret = _caret_in(layout, self._table.cell(row, column), at)
+        caret = caret_in(layout, self._table.cell(row, column), at)
         return caret.translated(self.cell_text_rect(row, column).topLeft())
 
     def on_text(self, point: QPointF) -> bool:
@@ -387,7 +378,7 @@ class TableRow(NodeRow):
             return False
         row, column = self.cell_at(point)
         layout = self._current_grid().cells[row][column].layout
-        return _on_line(layout, point - self.cell_text_rect(row, column).topLeft())
+        return on_line(layout, point - self.cell_text_rect(row, column).topLeft())
 
     def badge_rect(self) -> QRectF:
         return QRectF()
@@ -599,7 +590,7 @@ class TableRow(NodeRow):
             event.accept()
             return
         super().mouseMoveEvent(event)
-        if self._press_at is not None:
+        if self._input.press_at is not None:
             return  # the row is dragged by its handle
         on_bar = self._on_bar(point)
         if on_bar != self._bar_hover:

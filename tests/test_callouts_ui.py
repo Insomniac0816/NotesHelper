@@ -20,7 +20,7 @@ from notes_helper.core.model import NodeType, Style
 from notes_helper.core.toolbar import drop_levels
 from notes_helper.core.tree import Tree
 from notes_helper.db import Repository, connect
-from notes_helper.ui.reader.node_row import NodeRow, RowKind
+from notes_helper.ui.reader.node_row import NodeRow
 from notes_helper.ui.reader.note_view import Card
 from notes_helper.ui.reader.pdf_export import (
     PAGE_MARGIN,
@@ -30,6 +30,7 @@ from notes_helper.ui.reader.pdf_export import (
     page_boxes,
     print_pages,
 )
+from notes_helper.ui.reader.row_look import RowKind
 from notes_helper.ui.theme import DARK
 from test_formatting_ui import (  # noqa: F401 (fixtures)
     CACHE,

@@ -224,9 +224,13 @@ from notes_helper.ui.editor.link_picker import Group
 from notes_helper.ui.note_font import NoteFonts
 from notes_helper.ui.reader.backlinks import ROOM, BacklinksPanel
 from notes_helper.ui.reader.blank_editor import BlankEditor
+from notes_helper.ui.reader.equation_row import EquationRow
 from notes_helper.ui.reader.filler import Filler, RowLook, expected_height
 from notes_helper.ui.reader.graph_row import GraphRow
-from notes_helper.ui.reader.node_row import (
+from notes_helper.ui.reader.node_row import NodeRow
+from notes_helper.ui.reader.note_nav import NoteNav
+from notes_helper.ui.reader.picture_row import ImageRow
+from notes_helper.ui.reader.row_look import (
     CALLOUT_INSET,
     CALLOUT_SPACE,
     EDIT_PAD_X,
@@ -235,14 +239,10 @@ from notes_helper.ui.reader.node_row import (
     LEADING,
     PANEL_GAP,
     CalloutBox,
-    EquationRow,
-    ImageRow,
-    NodeRow,
     RowKind,
     SelectMode,
     TagMode,
 )
-from notes_helper.ui.reader.note_nav import NoteNav
 from notes_helper.ui.reader.table_row import TableRow
 from notes_helper.ui.reader.text_select import TextSelect
 from notes_helper.ui.screen_reader import listening

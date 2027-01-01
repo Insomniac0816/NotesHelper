@@ -40,12 +40,8 @@ focus frame waits while there is a selection.
 from __future__ import annotations
 
 from collections.abc import Sequence
-from dataclasses import dataclass
-from enum import StrEnum
-from pathlib import Path
-from typing import Final, Protocol
 
-from PySide6.QtCore import QByteArray, QEvent, QPointF, QRect, QRectF, QSize, QSizeF, Qt
+from PySide6.QtCore import QEvent, QPointF, QRect, QRectF, QSize, Qt
 from PySide6.QtGui import (
     QColor,
     QCursor,
@@ -53,274 +49,85 @@ from PySide6.QtGui import (
     QFont,
     QFontMetricsF,
     QHelpEvent,
-    QImageReader,
     QKeyEvent,
     QMouseEvent,
     QPainter,
-    QPainterPath,
     QPaintEvent,
     QPen,
-    QPixmap,
     QResizeEvent,
     QTextCharFormat,
     QTextLayout,
-    QTextLine,
-    QTextOption,
 )
-from PySide6.QtSvg import QSvgRenderer
-from PySide6.QtWidgets import QApplication, QSizePolicy, QToolTip, QWidget
+from PySide6.QtWidgets import QSizePolicy, QToolTip, QWidget
 
-from notes_helper.core import design_scale
-from notes_helper.core.callout import Callout, callout_label, tone
-from notes_helper.core.equation import Drawn, render
-from notes_helper.core.marks import Format, Marks, highlight_of, link_marks
+from notes_helper.core.callout import callout_label
+from notes_helper.core.marks import Marks, link_marks
 from notes_helper.core.model import Node, TreeNode
 from notes_helper.core.study import Display, Piece, blanks
-from notes_helper.core.table import Widths
 from notes_helper.core.toolbar import size_scale
 from notes_helper.ui import motion
-from notes_helper.ui.callouts import CALLOUT_ICONS, ICON_SIZE, paint_box
-from notes_helper.ui.icons import icon
+from notes_helper.ui.callouts import ICON_SIZE
 from notes_helper.ui.note_font import NoteFonts, language_ranges
-from notes_helper.ui.shortcuts import tip_keys
+from notes_helper.ui.reader.row_host import RowHost
+from notes_helper.ui.reader.row_input import RowInput
+from notes_helper.ui.reader.row_look import (
+    BAND_OVERRUN,
+    CALLOUT_GAP,
+    CALLOUT_ICON_LEFT,
+    CALLOUT_PAD,
+    CALLOUT_RADIUS,
+    CARD_MARK,
+    CARD_MARK_GAP,
+    CHANGED_BAR_WIDTH,
+    CHIP_PAD_X,
+    CHIP_PAD_Y,
+    EDIT_PAD_X,
+    EDIT_PAD_Y,
+    GUTTER,
+    HANDLE_SPACE,
+    LEADING,
+    PANEL_GAP,
+    ROW_LOOK,
+    ROW_RADIUS,
+    TAG_FONT_PX,
+    TAG_SPACE,
+    CalloutBox,
+    Outline,
+    RowKind,
+    TagMode,
+    badge_text,
+    layout_text,
+    note_colour,
+    page_tag_text,
+)
+from notes_helper.ui.reader.row_paint import (
+    paint_band,
+    paint_callout,
+    paint_card_mark,
+    paint_changed,
+    paint_chevron,
+    paint_handle,
+    paint_match_tint,
+    paint_outline,
+    paint_peeks,
+    paint_selected,
+    paint_tag,
+)
+from notes_helper.ui.reader.row_text import (
+    caret_in,
+    cursor_x,
+    highlight_ranges,
+    index_in,
+    lay_out,
+    link_in,
+    on_line,
+)
 from notes_helper.ui.text_formats import (
-    code_family,
     format_ranges,
-    from_qt,
     study_ranges,
     to_qt,
 )
-from notes_helper.ui.theme import ThemeTokens, current_tokens
-
-GUTTER: Final = 18  # room left of the text for the chevron
-INDENT_STEP: Final = 22  # per level of nesting inside a card
-TAG_SPACE: Final = 56  # room kept right of the text for the page tag
-TAG_FONT_PX: Final = design_scale.HINT
-IMAGE_MAX_HEIGHT: Final = 360
-IMAGE_GAP: Final = 8  # between a picture and its caption
-LEADING: Final = 0.3  # extra space between lines of text, times the font size: Comfortable
-COMPACT_LEADING: Final = 0.12  # the Compact line spacing
-MATCH_BAR_WIDTH: Final = 3.0  # the accent bar left of the row holding the current match
-HANDLE_SPACE: Final = 16  # edit mode: room left of the chevron for the drag handle
-EDIT_PAD_X: Final = 10  # edit mode: between the dashed outline and the text
-PICTURE_MISSING_TEXT: Final = "Picture missing"
-EDIT_PAD_Y: Final = 5  # edit mode: extra room above and below the text
-CHANGED_BAR_WIDTH: Final = 3.0  # edit mode: the bar marking a node changed since Save
-BAND_OVERRUN: Final = 12.0  # edit mode: how far a block band runs past a row edge it joins at
-PANEL_GAP: Final = 6  # between a row's content and a panel under it (the equation editor)
-EQUATION_PAD: Final = 6.0  # how far a highlight or study cover reaches around an equation
-CALLOUT_SPACE: Final = 30  # room at the left of a callout's rows for its bar and icon (8.13)
-CALLOUT_ICON_LEFT: Final = 10  # from the box's left edge to the icon
-CALLOUT_INSET: Final = 14  # inside a card: from the row's level to the box, near its text
-CALLOUT_GAP: Final = 4  # inside a card: above and below a callout's box
-CALLOUT_PAD: Final = 8  # inside a card: between the box's edge and its first and last rows
-ROW_RADIUS: Final = float(design_scale.SMALL)  # the ring, tint and marks of a row
-CALLOUT_RADIUS: Final = float(design_scale.MEDIUM)
-CODE_PAD: Final = 4.0  # around LaTeX the app cannot draw, shown as code
-CARD_MARK: Final = 18  # the mark after a flashcard's text (task 8.8)
-CARD_MARK_GAP: Final = 9  # between the text and the mark
-
-
-class RowKind(StrEnum):
-    CHAPTER = "chapter"  # the note's big title
-    HEADING = "heading"  # a section title on the page
-    BLOCK_TITLE = "block_title"  # the coloured title at the top of a card
-    LINE = "line"  # body text
-    CHIP = "chip"  # a short line right under the chapter, such as a course code
-    IMAGE = "image"  # a picture with its caption
-    EQUATION = "equation"  # a typed equation, drawn from its LaTeX (task 7.24)
-
-
-# Font size (times the reader's text size), weight, padding above and below the text.
-ROW_LOOK: Final[dict[RowKind, tuple[float, QFont.Weight, int, int]]] = {
-    RowKind.CHAPTER: (2.0, QFont.Weight.DemiBold, 4, 12),
-    RowKind.HEADING: (1.35, QFont.Weight.DemiBold, 18, 8),
-    RowKind.BLOCK_TITLE: (1.05, QFont.Weight.DemiBold, 4, 2),
-    RowKind.LINE: (1.0, QFont.Weight.Normal, 2, 2),
-    RowKind.CHIP: (0.95, QFont.Weight.DemiBold, 2, 10),
-    RowKind.IMAGE: (0.9, QFont.Weight.Normal, 6, 6),
-    RowKind.EQUATION: (1.0, QFont.Weight.Normal, 8, 8),
-}
-CHIP_PAD_X: Final = 12
-CHIP_PAD_Y: Final = 6
-
-
-def note_colour(tokens: ThemeTokens, colour: str | None) -> str | None:
-    """The theme's value for a node colour chosen in the toolbar (None: the default)."""
-    value = getattr(tokens, f"note_{colour}", None) if colour else None
-    return value if isinstance(value, str) else None
-
-
-def badge_text(count: int) -> str:
-    return f"[+{count:,}]"
-
-
-def page_tag_text(page: int) -> str:
-    return f"p. {page}"
-
-
-class TagMode(StrEnum):
-    """When a row shows its page tag (the Page tags setting)."""
-
-    HOVER = "hover"  # on hover or focus
-    ALWAYS = "always"
-    NEVER = "never"  # Enter still opens the page
-
-
-class Outline(StrEnum):
-    """How an edit-mode row is outlined. Selection is shown by a fill, not an outline."""
-
-    IDLE = "idle"  # dashed, in the border colour
-    FOCUS = "focus"  # keyboard focus, not typing: dashed, muted and a little heavier
-    TYPING = "typing"  # an inline editor covers the text: solid accent
-
-
-@dataclass(frozen=True)
-class CalloutBox:
-    """The callout a row is in (task 8.13). The box is a card of its own on the page; inside
-    a card the rows paint it, each its part, from ``left`` (row coordinates)."""
-
-    root_id: int  # the callout's own node: its row shows the icon
-    preset: Callout
-    left: int | None  # None: the card paints the box
-
-
-class SelectMode(StrEnum):
-    TOGGLE = "toggle"  # Ctrl/Cmd+click
-    RANGE = "range"  # Shift+click
-
-
-def select_mode(modifiers: Qt.KeyboardModifier) -> SelectMode | None:
-    """What a click with ``modifiers`` does to the selection; None for a plain click.
-    Qt reports Cmd on macOS as the Control modifier."""
-    if modifiers & Qt.KeyboardModifier.ShiftModifier:
-        return SelectMode.RANGE
-    if modifiers & Qt.KeyboardModifier.ControlModifier:
-        return SelectMode.TOGGLE
-    return None
-
-
-class RowHost(Protocol):
-    """What a row asks of the view holding it."""
-
-    def toggle(self, node_id: int) -> None: ...
-
-    def open_page(self, node_id: int) -> None: ...
-
-    def pages_open(self) -> bool:
-        """The note's original has pages to show. Not for slides (task 8.5): their page tags
-        only say the slide's number."""
-
-    def move_focus(self, row: NodeRow, step: int) -> None: ...
-
-    def focus_parent(self, row: NodeRow) -> None: ...
-
-    def focus_first_child(self, row: NodeRow) -> None: ...
-
-    def edit_row(self, row: NodeRow, point: QPointF | None) -> None:
-        """Edit the row's text in place, with the cursor at ``point`` (row coordinates),
-        or at the end of the text for None. Only asked in edit mode."""
-
-    def select_row(self, row: NodeRow, mode: SelectMode) -> None:
-        """Edit mode: Ctrl/Cmd+click (``toggle``) or Shift+click (``range``) on a row."""
-
-    def escape_row(self, row: NodeRow) -> bool:
-        """Edit mode: Escape on a row (not typing in it). It clears the selection; with
-        nothing selected it may take the focus off the rows (see ``NoteView``). False if it
-        had nothing to do: the window may have (task 9.26)."""
-
-    def extend_focus(self, row: NodeRow, step: int) -> None:
-        """Edit mode: Shift+Up/Down, the keyboard's Shift+click on the next row."""
-
-    def focus_changed(self, row: NodeRow) -> None:
-        """The row gained or lost the keyboard focus."""
-
-    def grab_row(self, row: NodeRow) -> None:
-        """Edit mode: the drag handle was pressed. Nothing moves yet."""
-
-    def drag_row(self, row: NodeRow, pos: QPointF) -> None:
-        """The handle was dragged to ``pos`` (global): show where the drop would go."""
-
-    def drop_row(self, row: NodeRow, pos: QPointF) -> None:
-        """The handle was let go at ``pos`` (global): drop there, if the drop is allowed."""
-
-    def cancel_drag(self) -> bool:
-        """Escape: stop the drag with no change. False if there was no drag."""
-
-    def blank_clicked(self, row: NodeRow, blank: int) -> None:
-        """Study mode: a click on covered blank ``blank`` (an index into the row's)."""
-
-    def blank_peeked(self, row: NodeRow, focus_before: QWidget | None) -> None:
-        """Study mode: an eye of ``row`` was pressed to peek at its answer. Give the focus
-        back to ``focus_before``, where it was as the pointer got there."""
-
-    def open_equation(self, row: NodeRow) -> None:
-        """Edit mode: double-click, Enter or F2 on an equation row (task 7.24): open the
-        equation editor on its source."""
-
-    def table_moved(self, row: NodeRow) -> None:
-        """A table scrolled sideways, or its columns changed width under the pointer: what
-        sits on it (the cell editor) goes along."""
-        ...
-
-    def table_released(self, row: NodeRow, widths: Widths | None) -> None:
-        """The mouse let go of a table's scroll bar or column border. ``widths``: what its
-        columns are now to be, or None for no change. The focus goes back to the text
-        being typed in."""
-        ...
-
-    def open_graph(self, row: NodeRow) -> None:
-        """Edit mode: double-click or Enter on a graph (task 8.10) or a chart (task 9.21):
-        open the graph sketcher or the chart pop-up on it."""
-
-    def link_broken(self, target: int) -> bool:
-        """Whether the row a link leads to is gone (task 9.9)."""
-        ...
-
-    def link_tip(self, target: int) -> str:
-        """What the pointer over a link says; "" if links do not work here."""
-        ...
-
-    def follow_link(self, row: NodeRow, target: int) -> bool:
-        """A link was clicked. False if it leads nowhere."""
-        ...
-
-    def edit_wanted(self) -> None:
-        """A row was double-clicked while reading, where nothing answers that."""
-
-    def press_text(self, pos: QPointF) -> None:
-        """The left button went down at ``pos`` (global), on nothing with a use of its own:
-        while reading, a drag from here selects text (task 9.28)."""
-
-    def move_text(self, pos: QPointF, buttons: Qt.MouseButton) -> bool:
-        """The pointer moved. True while a press on text is held: it is the selection's."""
-        ...
-
-    def release_text(self) -> bool:
-        """The left button was let go. True if a press on text was held."""
-        ...
-
-    def text_cursor(self, on_text: bool) -> QCursor | None:
-        """The pointer over a row where text can be selected: a text cursor on the text, the
-        pen everywhere while highlighting goes on. None: the usual one."""
-
-    def text_selected(self) -> bool:
-        """Text is selected, or being selected."""
-        ...
-
-
-PEEK_TIP = "Hold to see the answer"
-
-
-def handle_tip() -> str:
-    """The drag handle's tooltip, naming the keys that move a node without the mouse."""
-    return f"Drag to move. {tip_keys('move_up')} / {tip_keys('move_down')} moves up or down."
-
-
-def layout_text(text: str) -> str:
-    """The text as a ``QTextLayout`` draws it: a newline (Shift+Enter) breaks the line.
-    Every character keeps its place, so search spans still line up."""
-    return text.replace("\n", "\u2028")
+from notes_helper.ui.theme import current_tokens
 
 
 def _drawn_same(node: Node, old: Node) -> bool:
@@ -376,12 +183,7 @@ class NodeRow(QWidget):
         self._turn: float | None = None  # the chevron's angle while it turns (task 7.8)
         self._turn_from: float | None = None
         self._hover = False
-        self._press_at: QPointF | None = None  # where the drag handle was pressed
-        self._dragging = False  # moved past the drag distance since
-        self._link_pressed: int | None = None  # the link the button went down on (9.9)
-        self._peeking: int | None = None  # study mode: the blank whose eye is held down
-        self._wants_edit = False  # double-clicked while reading: the button is still down
-        self._focus_before: QWidget | None = None  # the focus as the pointer got to an eye
+        self._input = RowInput()
         self._highlights: list[tuple[int, int]] = []  # (start, length) in the text
         self._current_highlight: int | None = None  # index into _highlights
         self._text_part: tuple[int, int] | None = None  # selected while reading (task 9.28)
@@ -409,6 +211,10 @@ class NodeRow(QWidget):
     @property
     def item(self) -> TreeNode:
         return self._item
+
+    @property
+    def host(self) -> RowHost:
+        return self._host
 
     @property
     def node_id(self) -> int:
@@ -745,6 +551,12 @@ class NodeRow(QWidget):
     def chevron_visible(self) -> bool:
         return self.has_children and (self._collapsed or self._hover or self.hasFocus())
 
+    @property
+    def chevron_angle(self) -> float:
+        """Pointing right when collapsed, turned a quarter to point down when open; part way
+        while it turns (task 7.8)."""
+        return self._turn if self._turn is not None else (0.0 if self._collapsed else 90.0)
+
     def turn_chevron_from(self, collapsed: bool) -> None:
         """Before folding or unfolding: the chevron turns from where it points now
         (``collapsed``: right), once ``turn_chevron`` is called (task 7.8)."""
@@ -820,39 +632,24 @@ class NodeRow(QWidget):
     def index_at(self, point: QPointF) -> int:
         """The place in the text nearest to ``point`` (row coordinates)."""
         layout, _ = self._text_layout(self._text_width(self.width()))
-        return _index_in(layout, point - self._text_origin(), self.text)
+        return index_in(layout, point - self._text_origin(), self.text)
 
     def caret_rect(self, index: int) -> QRectF:
         """Just after the character before ``index``: no width, as tall as its line."""
         layout, _ = self._text_layout(self._text_width(self.width()))
-        return _caret_in(layout, self.text, index).translated(self._text_origin())
+        return caret_in(layout, self.text, index).translated(self._text_origin())
 
     def on_text(self, point: QPointF) -> bool:
         """Whether ``point`` is on a line of text, not beside or past it."""
         layout, _ = self._text_layout(self._text_width(self.width()))
-        return bool(self.text) and _on_line(layout, point - self._text_origin())
+        return bool(self.text) and on_line(layout, point - self._text_origin())
 
     def link_at(self, point: QPointF) -> int | None:
         """The link under ``point``: the id of the row it leads to. None in a covered blank."""
-        links = link_marks(self.marks)
-        if not links:
+        if not link_marks(self.marks):
             return None
         layout, _ = self._text_layout(self._text_width(self.width()))
-        text, inner = self.shown_text, point - self._text_origin()
-        covered = blanks(self.text, self.marks) if self._study is not None else []
-        for start, end, target in links:
-            if any(blank.start < end and start < blank.end for blank in covered):
-                continue
-            first, last = to_qt(text, self.text_place(start)), to_qt(text, self.text_place(end))
-            for index in range(layout.lineCount()):
-                line = layout.lineAt(index)
-                a = max(first, line.textStart())
-                b = min(last, line.textStart() + line.textLength())
-                if a < b and line.y() <= inner.y() < line.y() + line.height():
-                    x1, x2 = sorted((_cursor_x(line, a), _cursor_x(line, b)))
-                    if x1 <= inner.x() < x2:
-                        return target
-        return None
+        return link_in(self, layout, point - self._text_origin())
 
     def set_text_size(self, size: int) -> None:
         self._base_size = size
@@ -894,7 +691,7 @@ class NodeRow(QWidget):
             parts.append("expanded")
         if self.is_card:
             parts.append("flashcard")
-        if self._shows_callout_icon and self._callout is not None:
+        if self.shows_callout_icon and self._callout is not None:
             parts.append(f"{callout_label(self._callout.preset)} callout")
         if self.page is not None:
             parts.append(f"page {self.page}")
@@ -925,7 +722,7 @@ class NodeRow(QWidget):
         return max(float(width - self._text_left() - right), 40.0)
 
     @property
-    def _shows_callout_icon(self) -> bool:
+    def shows_callout_icon(self) -> bool:
         return self._callout is not None and self._callout.root_id == self.node_id
 
     def _callout_room(self) -> tuple[int, int]:
@@ -950,7 +747,7 @@ class NodeRow(QWidget):
     def callout_icon_rect(self) -> QRectF:
         """The preset's icon, on the callout's first row; empty on the others."""
         box = self._callout
-        if box is None or not self._shows_callout_icon:
+        if box is None or not self.shows_callout_icon:
             return QRectF()
         left = float((box.left or 0) + CALLOUT_ICON_LEFT)
         middle = self._first_line_box().center().y()
@@ -982,11 +779,11 @@ class NodeRow(QWidget):
 
     @property
     def dragging(self) -> bool:
-        return self._dragging
+        return self._input.dragging
 
     def end_drag(self) -> None:
         """Forget the press on the handle: the drag is over or was cancelled."""
-        self._press_at, self._dragging = None, False
+        self._input.end_drag()
         self.unsetCursor()
 
     def editor_rect(self) -> QRectF:
@@ -1020,10 +817,6 @@ class NodeRow(QWidget):
         text = layout_text(self.shown_text)
         badge = self.badge()
         full = f"{text}  {badge}" if badge and text else (badge or text)
-        layout = QTextLayout(full, self._font)
-        option = QTextOption()
-        option.setWrapMode(QTextOption.WrapMode.WrapAtWordBoundaryOrAnywhere)
-        layout.setTextOption(option)
         # layout_text keeps every place
         shown = self._study
         formats = (
@@ -1047,29 +840,11 @@ class NodeRow(QWidget):
             span = QTextLayout.FormatRange()
             span.start, span.length, span.format = len(full) - len(badge), len(badge), muted
             formats.append(span)
-        if formats:
-            layout.setFormats(formats)
-        if self._kind is RowKind.CHIP:
-            width -= 2 * CHIP_PAD_X
-        leading = round(self._font.pixelSize() * self._leading)
-        y = 0.0
-        layout.beginLayout()
-        while True:
-            line = layout.createLine()
-            if not line.isValid():
-                break
-            # As QTextDocument (the inline editor) does: the font's own line gap counts,
-            # else lines mixing scripts (CJK with Latin punctuation) grow taller on editing.
-            line.setLeadingIncluded(True)
-            line.setLineWidth(max(width, 10.0))
-            # Half the leading above the line, in whole pixels: the inline editor can only
-            # match whole pixels (QTextDocument rounds its margins).
-            line.setPosition(QPointF(0, y + leading // 2))
-            y += line.height() + leading
-        layout.endLayout()
-        if y == 0:  # empty text: still one line high
-            y = QFontMetricsF(self._font).height() + leading
-        if self._kind is RowKind.CHIP:
+        chip = self._kind is RowKind.CHIP
+        layout, y = lay_out(
+            full, self._font, formats, width - 2 * CHIP_PAD_X if chip else width, self.leading
+        )
+        if chip:
             y += 2 * CHIP_PAD_Y
         self._layout_cache = (key, layout, y)
         if len(self._heights) > 8:
@@ -1134,7 +909,7 @@ class NodeRow(QWidget):
         if not line.isValid() or end <= start:
             return QRectF()
         end = min(end, line.textStart() + line.textLength())
-        x1, x2 = _cursor_x(line, start), _cursor_x(line, end)
+        x1, x2 = cursor_x(line, start), cursor_x(line, end)
         origin = self._text_origin()
         return QRectF(origin.x() + x1, origin.y() + line.y(), x2 - x1, line.height())
 
@@ -1168,9 +943,9 @@ class NodeRow(QWidget):
         top = origin.y() + middle - CARD_MARK / 2
         return QRectF(x + CARD_MARK_GAP, top, CARD_MARK, CARD_MARK)
 
-    def _paint_card_mark(self, painter: QPainter) -> None:
-        look = icon("cards", current_tokens().accent, CARD_MARK)
-        painter.drawPixmap(self.card_rect().topLeft(), look.pixmap(CARD_MARK, CARD_MARK))
+    @property
+    def tag_font(self) -> QFont:
+        return self._tag_font
 
     def tag_rect(self) -> QRectF:
         if self.page is None:
@@ -1189,17 +964,17 @@ class NodeRow(QWidget):
         try:
             painter.setRenderHint(QPainter.RenderHint.Antialiasing)
             if self._callout is not None:
-                self._paint_callout(painter, self._callout)
+                paint_callout(self, painter, self._callout)
             if self.holds_current_match:
-                self._paint_match_tint(painter)
+                paint_match_tint(self, painter)
             if self._editing:
                 if self.band is not None:
-                    self._paint_band(painter)
+                    paint_band(self, painter)
                 elif self.selected:
-                    self._paint_selected(painter)
-                self._paint_outline(painter)
+                    paint_selected(self, painter)
+                paint_outline(self, painter)
                 if self.changed:
-                    self._paint_changed(painter)
+                    paint_changed(self, painter)
             elif (self.band is not None or self.hasFocus()) and not self._host.text_selected():
                 ring = QPen(QColor(tokens.accent), 1.5)
                 painter.setPen(ring)
@@ -1207,25 +982,15 @@ class NodeRow(QWidget):
                 painter.drawRoundedRect(self.band_rect(), ROW_RADIUS, ROW_RADIUS)
             self._paint_content(painter)
             if self.is_card:
-                self._paint_card_mark(painter)
+                paint_card_mark(self, painter)
             if self.chevron_visible():
-                self._paint_chevron(painter)
+                paint_chevron(self, painter)
             if self.handles:
-                self._paint_handle(painter)
+                paint_handle(self, painter)
             if self.tag_visible():
-                self._paint_tag(painter)
+                paint_tag(self, painter)
         finally:
             painter.end()
-
-    def _paint_callout(self, painter: QPainter, box: CalloutBox) -> None:
-        tokens = current_tokens()
-        if box.left is not None:
-            paint_box(painter, self.callout_rect(), box.preset, tokens, CALLOUT_RADIUS)
-        if self._shows_callout_icon:
-            look = icon(CALLOUT_ICONS[box.preset], tone(tokens, box.preset), ICON_SIZE)
-            painter.drawPixmap(
-                self.callout_icon_rect().topLeft(), look.pixmap(ICON_SIZE, ICON_SIZE)
-            )
 
     def event(self, event: QEvent) -> bool:
         if (
@@ -1255,31 +1020,6 @@ class NodeRow(QWidget):
             return Outline.FOCUS
         return Outline.IDLE
 
-    def _paint_outline(self, painter: QPainter) -> None:
-        tokens = current_tokens()
-        outline = self.outline
-        if outline is Outline.TYPING:
-            pen = QPen(QColor(tokens.accent), 1.5)
-        elif outline is Outline.FOCUS:
-            pen = QPen(QColor(tokens.text_muted), 1.25, Qt.PenStyle.DashLine)
-            pen.setDashPattern([3.0, 3.0])
-        else:
-            pen = QPen(QColor(tokens.border), 1.0, Qt.PenStyle.DashLine)
-            pen.setDashPattern([3.0, 3.0])
-            # One device pixel: at a scaled display (125%) a dashed 1 px pen loses Qt's
-            # fast path and costs about 1.6 ms a row, a whole page 20 ms (task 7.18).
-            pen.setCosmetic(True)
-        painter.setPen(pen)
-        painter.setBrush(Qt.BrushStyle.NoBrush)
-        painter.drawRoundedRect(
-            self.outline_rect().adjusted(0.5, 0.5, -0.5, -0.5), ROW_RADIUS, ROW_RADIUS
-        )
-
-    def _paint_selected(self, painter: QPainter) -> None:
-        painter.setPen(Qt.PenStyle.NoPen)
-        painter.setBrush(QColor(current_tokens().accent_soft))
-        painter.drawRoundedRect(self.outline_rect(), ROW_RADIUS, ROW_RADIUS)
-
     def _band_base(self) -> QRectF:
         """The shape a band follows in this row: the edit outline, or the focus ring."""
         if self._editing:
@@ -1304,41 +1044,10 @@ class NodeRow(QWidget):
         bottom = outline.bottom() if bottom_end else self.height() + BAND_OVERRUN
         return QRectF(left, top, outline.right() - left, bottom - top)
 
-    def _paint_band(self, painter: QPainter) -> None:
-        painter.setPen(Qt.PenStyle.NoPen)
-        painter.setBrush(QColor(current_tokens().accent_soft))
-        painter.drawRoundedRect(self.band_rect(), ROW_RADIUS, ROW_RADIUS)
-
-    def _paint_changed(self, painter: QPainter) -> None:
-        painter.setPen(Qt.PenStyle.NoPen)
-        painter.setBrush(QColor(current_tokens().changed_mark))
-        radius = CHANGED_BAR_WIDTH / 2
-        painter.drawRoundedRect(self.changed_rect(), radius, radius)
-
-    def _paint_handle(self, painter: QPainter) -> None:
-        """Six dots: a grip to drag the node by."""
-        rect = self.handle_rect()
-        painter.setPen(Qt.PenStyle.NoPen)
-        painter.setBrush(QColor(current_tokens().text_muted))
-        c = rect.center()
-        for dx in (-2.5, 2.5):
-            for dy in (-5.0, 0.0, 5.0):
-                painter.drawEllipse(QPointF(c.x() + dx, c.y() + dy), 1.2, 1.2)
-
     def match_tint_rect(self) -> QRectF:
         """The tinted area of the row holding the current match: from its indent on."""
         above, below = self._callout_room()
         return QRectF(self.rect()).adjusted(self._indent, above, 0, -below)
-
-    def _paint_match_tint(self, painter: QPainter) -> None:
-        tokens = current_tokens()
-        area = self.match_tint_rect()
-        painter.setPen(Qt.PenStyle.NoPen)
-        painter.setBrush(QColor(tokens.accent_soft))
-        painter.drawRoundedRect(area, ROW_RADIUS, ROW_RADIUS)
-        bar = QRectF(area.left(), area.top() + 4, MATCH_BAR_WIDTH, max(area.height() - 8, 4))
-        painter.setBrush(QColor(tokens.accent))
-        painter.drawRoundedRect(bar, MATCH_BAR_WIDTH / 2, MATCH_BAR_WIDTH / 2)
 
     def _text_colour(self) -> QColor:
         tokens = current_tokens()
@@ -1371,223 +1080,38 @@ class NodeRow(QWidget):
         if self._editor_active:
             return  # the inline editor shows the text
         painter.setPen(self._text_colour())
-        layout.draw(painter, QPointF(left, top), self._highlight_ranges())
+        layout.draw(painter, QPointF(left, top), highlight_ranges(self))
         if self._study is not None:
-            self._paint_peeks(painter)
-
-    def _paint_peeks(self, painter: QPainter) -> None:
-        """Study mode: an eye at the end of each covered block."""
-        shown = self._study
-        if shown is None:
-            return
-        colour = current_tokens().text
-        for span in shown.spans:
-            if span.piece is not Piece.PEEK:
-                continue
-            rect = self.peek_rect(span.blank)
-            size = max(min(round(rect.height()) - 4, 18), 10)
-            pixmap = icon("eye", colour, size).pixmap(size, size)
-            x = rect.center().x() - size / 2
-            y = rect.center().y() - size / 2
-            painter.drawPixmap(QPointF(x, y), pixmap)
-
-    def _highlight_ranges(self) -> list[QTextLayout.FormatRange]:
-        """The search matches as selections drawn over the laid-out text."""
-        tokens = current_tokens()
-        size = len(self.text)
-        ranges = []
-        for index, (start, length) in enumerate(self._highlights):
-            length = min(length, size - start)
-            start = self.text_place(start)  # study mode moves text after a blank
-            if start < 0 or length <= 0:
-                continue
-            look = QTextCharFormat()
-            if index == self._current_highlight:
-                look.setBackground(QColor(tokens.match_current_bg))
-                look.setForeground(QColor(tokens.on_match_current))
-            else:
-                look.setBackground(QColor(tokens.match_bg))
-            span = QTextLayout.FormatRange()
-            span.start, span.length, span.format = start, length, look
-            ranges.append(span)
-        if self._text_part is not None and self._study is None:
-            ranges.append(selected_range(self.text, *self._text_part))
-        return ranges
-
-    def _paint_chevron(self, painter: QPainter) -> None:
-        rect = self.chevron_rect()
-        colour = QColor(current_tokens().text_muted)
-        pen = QPen(colour, 1.8)
-        pen.setCapStyle(Qt.PenCapStyle.RoundCap)
-        pen.setJoinStyle(Qt.PenJoinStyle.RoundJoin)
-        painter.setPen(pen)
-        painter.setBrush(Qt.BrushStyle.NoBrush)
-        c = rect.center()
-        # Pointing right when collapsed, turned a quarter to point down when open; part
-        # way while it turns (task 7.8).
-        angle = self._turn if self._turn is not None else (0.0 if self._collapsed else 90.0)
-        path = QPainterPath()
-        path.moveTo(-2.5, -5)
-        path.lineTo(2.5, 0)
-        path.lineTo(-2.5, 5)
-        painter.save()
-        painter.translate(c)
-        painter.rotate(angle)
-        painter.drawPath(path)
-        painter.restore()
-
-    def _paint_tag(self, painter: QPainter) -> None:
-        tokens = current_tokens()
-        rect = self.tag_rect()
-        painter.setPen(Qt.PenStyle.NoPen)
-        painter.setBrush(QColor(tokens.surface_raised))
-        painter.drawRoundedRect(rect, rect.height() / 2, rect.height() / 2)
-        painter.setPen(QColor(tokens.text_muted))
-        painter.setFont(self._tag_font)
-        painter.drawText(rect, Qt.AlignmentFlag.AlignCenter, self.page_tag())
+            paint_peeks(self, painter)
 
     # Input
 
-    def _hit(self, point: QPointF) -> str:
-        if self.has_children and self.chevron_rect().adjusted(-4, -4, 4, 4).contains(point):
-            return "toggle"
-        if self._collapsed and self.badge_rect().adjusted(-2, -2, 2, 2).contains(point):
-            return "toggle"
-        tagged = self.page is not None and self.tag_visible() and self._host.pages_open()
-        if tagged and self.tag_rect().contains(point):
-            return "page"
-        return ""
-
     def mousePressEvent(self, event: QMouseEvent) -> None:
-        if event.button() != Qt.MouseButton.LeftButton:
+        if not self._input.press(self, event):
             super().mousePressEvent(event)
-            return
-        if self.on_handle(event.position()) and not select_mode(event.modifiers()):
-            self._press_at = event.position()
-            self.setFocus(Qt.FocusReason.MouseFocusReason)
-            self._host.grab_row(self)
-            event.accept()
-            return
-        hit = self._hit(event.position())
-        mode = select_mode(event.modifiers()) if self._editing else None
-        peek = self.peek_at(event.position()) if not hit else None
-        if peek is not None:
-            # Study mode: the answer shows only while the eye is held down. Revealing
-            # for good is Escape in the blank, or Reveal all.
-            self._peeking = peek
-            self._host.blank_peeked(self, self._focus_before)
-            self._show_answer(peek)
-            event.accept()
-            return
-        blank = self.blank_at(event.position()) if not hit else None
-        if blank is not None:
-            self._host.blank_clicked(self, blank)
-            event.accept()
-            return
-        link = self.link_at(event.position()) if not hit else None
-        if self._editing:  # a click there is for typing: Ctrl/Cmd+click follows a link
-            link = link if mode is SelectMode.TOGGLE else None
-        self._link_pressed = link
-        if self._editing and link is not None:
-            event.accept()
-            return
-        if mode is not None and hit != "toggle":
-            self._host.select_row(self, mode)
-            event.accept()
-            return
-        self.setFocus(Qt.FocusReason.MouseFocusReason)
-        if hit == "toggle":
-            self._host.toggle(self.node_id)
-        elif hit == "page":
-            self._host.open_page(self.node_id)
-        elif self._editing:
-            self._host.edit_row(self, event.position())
-        else:
-            self._host.press_text(event.globalPosition())
-        event.accept()
 
     def mouseDoubleClickEvent(self, event: QMouseEvent) -> None:
-        at = event.position()
-        plain = event.button() == Qt.MouseButton.LeftButton and not self._hit(at)
-        free = plain and not self._editing and self.blank_at(at) is None
+        free = self._input.may_edit(self, event)
         super().mouseDoubleClickEvent(event)  # as a press
-        self._wants_edit = free and self.link_at(at) is None
+        self._input.wants_edit = free and self.link_at(event.position()) is None
 
     def mouseMoveEvent(self, event: QMouseEvent) -> None:
-        if self._host.move_text(event.globalPosition(), event.buttons()):
-            event.accept()
-            return
-        press = self._press_at
-        if press is not None:
-            far = (event.position() - press).manhattanLength()
-            if self._dragging or far >= QApplication.startDragDistance():
-                self._dragging = True
-                self._host.drag_row(self, event.globalPosition())
-            event.accept()
-            return
-        if self._peeking is not None:
-            event.accept()  # the eye is held: the answer stays up until it is let go
-            return
-        peek = self.peek_at(event.position())
-        if peek is not None:
-            # Qt moves the focus before a press arrives: note where it is now, so
-            # pressing the eye can give it back (to the blank being typed, say).
-            self._focus_before = QApplication.focusWidget()
-            self.setCursor(Qt.CursorShape.PointingHandCursor)
-            self.setToolTip(PEEK_TIP)
-        elif self.on_handle(event.position()):
-            self.setCursor(Qt.CursorShape.OpenHandCursor)
-            self.setToolTip(handle_tip())
-        else:
-            over = self.link_at(event.position())
-            if self._editing and select_mode(event.modifiers()) is not SelectMode.TOGGLE:
-                over = None
-            hand = bool(self._hit(event.position())) or (
-                over is not None and bool(self._host.link_tip(over))
-            )
-            shape = Qt.CursorShape.PointingHandCursor if hand else Qt.CursorShape.ArrowCursor
-            if not hand and self.blank_at(event.position()) is not None:
-                shape = Qt.CursorShape.IBeamCursor  # study mode: type in the blank
-            text = None if hand else self._host.text_cursor(self.on_text(event.position()))
-            self.setCursor(text if text is not None else QCursor(shape))
-            self.setToolTip("")
-        super().mouseMoveEvent(event)
+        if not self._input.move(self, event):
+            super().mouseMoveEvent(event)
 
-    def _show_answer(self, blank: int) -> None:
+    def mouseReleaseEvent(self, event: QMouseEvent) -> None:
+        if not self._input.release(self, event):
+            super().mouseReleaseEvent(event)
+
+    def keyPressEvent(self, event: QKeyEvent) -> None:
+        if not self._input.key(self, event):
+            super().keyPressEvent(event)
+
+    def show_answer(self, blank: int) -> None:
         """Show covered blank ``blank``'s answer just below its eye."""
         rect = self.peek_rect(blank)
         below = self.mapToGlobal(rect.bottomLeft().toPoint())
         QToolTip.showText(below, self.answer(blank), self)
-
-    def mouseReleaseEvent(self, event: QMouseEvent) -> None:
-        if self._peeking is not None and event.button() == Qt.MouseButton.LeftButton:
-            self._peeking = None
-            QToolTip.hideText()
-            event.accept()
-            return
-        if self._wants_edit:  # now, as letting go would hide the hint
-            self._wants_edit = False
-            self._host.edit_wanted()
-        if event.button() == Qt.MouseButton.LeftButton:
-            pressed, self._link_pressed = self._link_pressed, None
-            held = self._host.release_text()
-            # A click on a link follows it; a drag that started on one selected its text.
-            if pressed is not None and not self._host.text_selected():
-                if self.link_at(event.position()) == pressed:
-                    self._host.follow_link(self, pressed)
-                event.accept()
-                return
-            if held:
-                event.accept()
-                return
-        if self._press_at is None or event.button() != Qt.MouseButton.LeftButton:
-            super().mouseReleaseEvent(event)
-            return
-        dragging = self._dragging
-        self.end_drag()
-        if dragging:
-            self._host.drop_row(self, event.globalPosition())
-        event.accept()
 
     def set_drag_cursor(self, allowed: bool) -> None:
         """While dragging: a closed hand over a place the drop may go, else "no"."""
@@ -1612,507 +1136,3 @@ class NodeRow(QWidget):
         super().focusOutEvent(event)
         self.update()
         self._host.focus_changed(self)
-
-    def keyPressEvent(self, event: QKeyEvent) -> None:
-        key = event.key()
-        if key == Qt.Key.Key_Escape and self._press_at is not None:
-            self.end_drag()
-            self._host.cancel_drag()
-            event.accept()
-            return
-        mods = event.modifiers() & ~Qt.KeyboardModifier.KeypadModifier
-        plain = not mods
-        if (
-            self._editing
-            and mods == Qt.KeyboardModifier.ShiftModifier
-            and key in (Qt.Key.Key_Up, Qt.Key.Key_Down)
-        ):
-            self._host.extend_focus(self, -1 if key == Qt.Key.Key_Up else 1)
-            event.accept()
-            return
-        if not plain:
-            super().keyPressEvent(event)
-            return
-        if self._editing and key in (Qt.Key.Key_Return, Qt.Key.Key_Enter, Qt.Key.Key_F2):
-            self._host.edit_row(self, None)
-        elif self._editing and key == Qt.Key.Key_Escape:
-            if not self._host.escape_row(self):
-                event.ignore()
-                return
-        elif key == Qt.Key.Key_Space and self.has_children:
-            self._host.toggle(self.node_id)
-        elif key == Qt.Key.Key_Left:
-            if self.has_children and not self._collapsed:
-                self._host.toggle(self.node_id)
-            else:
-                self._host.focus_parent(self)
-        elif key == Qt.Key.Key_Right:
-            if self._collapsed:
-                self._host.toggle(self.node_id)
-            elif self.has_children:
-                self._host.focus_first_child(self)
-        elif (
-            key in (Qt.Key.Key_Return, Qt.Key.Key_Enter)
-            and self.page is not None
-            and self._host.pages_open()
-        ):
-            self._host.open_page(self.node_id)
-        elif key == Qt.Key.Key_Up:
-            self._host.move_focus(self, -1)
-        elif key == Qt.Key.Key_Down:
-            self._host.move_focus(self, 1)
-        else:
-            super().keyPressEvent(event)
-            return
-        event.accept()
-
-
-def _cursor_x(line: object, position: int) -> float:
-    """``QTextLine.cursorToX``: PySide6 returns the x alone or with the position."""
-    result = line.cursorToX(position)  # type: ignore[attr-defined]
-    return float(result[0] if isinstance(result, tuple) else result)
-
-
-def _index_in(layout: QTextLayout, point: QPointF, text: str) -> int:
-    """The place in ``text``, laid out in ``layout`` (perhaps with a badge after it), nearest
-    to ``point``: in the first or last line if it is above or below them all."""
-    count = layout.lineCount()
-    if not count:
-        return 0
-    at = next((i for i in range(count - 1) if point.y() < layout.lineAt(i + 1).y()), count - 1)
-    line = layout.lineAt(at)
-    found = line.xToCursor(point.x(), QTextLine.CursorPosition.CursorBetweenCharacters)
-    return min(from_qt(text, int(found)), len(text))
-
-
-def _caret_in(layout: QTextLayout, text: str, index: int) -> QRectF:
-    at = to_qt(text, index)
-    line = layout.lineForTextPosition(max(at - 1, 0))  # not the start of the next line
-    if not line.isValid():
-        return QRectF()
-    return QRectF(min(_cursor_x(line, at), line.width()), line.y(), 0.0, line.height())
-
-
-def _on_line(layout: QTextLayout, point: QPointF) -> bool:
-    lines = (layout.lineAt(i) for i in range(layout.lineCount()))
-    return any(line.naturalTextRect().contains(point) for line in lines)
-
-
-def selected_range(text: str, start: int, end: int) -> QTextLayout.FormatRange:
-    """``[start, end)`` of ``text`` in the look of selected text."""
-    tokens = current_tokens()
-    span = QTextLayout.FormatRange()
-    span.start = to_qt(text, start)
-    span.length = to_qt(text, end) - span.start
-    look = QTextCharFormat()
-    look.setBackground(QColor(tokens.accent))
-    look.setForeground(QColor(tokens.on_accent))
-    span.format = look
-    return span
-
-
-class ImageRow(NodeRow):
-    """A picture fitted to the width (never past its own size or ``IMAGE_MAX_HEIGHT``),
-    with its caption below. The file is read only when the row is first painted, so
-    opening a note with many pictures stays fast."""
-
-    def __init__(
-        self,
-        item: TreeNode,
-        host: RowHost,
-        image_file: Path | None,
-        *,
-        indent: int = 0,
-        text_size: int = 16,
-        fonts: NoteFonts | None = None,
-        show_page: bool = True,
-        editing: bool = False,
-        handles: bool = True,
-        tags: TagMode = TagMode.HOVER,
-        leading: float = LEADING,
-        parent: QWidget | None = None,
-    ) -> None:
-        self._file = image_file
-        size = QImageReader(str(image_file)).size() if image_file is not None else QSize()
-        self._natural = size if size.isValid() and not size.isEmpty() else QSize()
-        self._pixmap: QPixmap | None = None
-        self._pixmap_size = QSize()
-        super().__init__(
-            item,
-            RowKind.IMAGE,
-            host,
-            indent=indent,
-            text_size=text_size,
-            fonts=fonts,
-            show_page=show_page,
-            editing=editing,
-            handles=handles,
-            tags=tags,
-            leading=leading,
-            parent=parent,
-        )
-
-    def index_at(self, point: QPointF) -> int:
-        return 0  # a picture and its caption are passed over by a selection
-
-    def on_text(self, point: QPointF) -> bool:
-        return False
-
-    @property
-    def image_found(self) -> bool:
-        return self._natural.isValid()
-
-    @property
-    def loaded(self) -> bool:
-        return self._pixmap is not None
-
-    def picture_size(self, width: int) -> QSize:
-        """The picture's size in a row ``width`` wide."""
-        room = self._text_width(width)
-        if not self._natural.isValid():
-            return QSize(round(min(room, 240)), 80)  # a placeholder box
-        w, h = self._natural.width(), self._natural.height()
-        scale = min(1.0, room / w, IMAGE_MAX_HEIGHT / h)
-        return QSize(max(round(w * scale), 1), max(round(h * scale), 1))
-
-    def _shows_caption(self) -> bool:
-        """In edit mode the caption always has a line, so one can be typed."""
-        return bool(self.text or self.badge() or self._editing)
-
-    def _content_height(self, width: int) -> float:
-        caption = self._text_height(self._text_width(width)) if self._shows_caption() else 0.0
-        gap = IMAGE_GAP if caption else 0.0
-        return self.picture_size(width).height() + gap + caption
-
-    def _first_line_box(self) -> QRectF:
-        top, _ = self._padding()
-        return QRectF(0, top, self.width(), 24.0)
-
-    def _text_origin(self) -> QPointF:
-        """The caption sits under the picture."""
-        below = self.picture_size(self.width()).height() + IMAGE_GAP
-        return super()._text_origin() + QPointF(0, below)
-
-    def _paint_content(self, painter: QPainter) -> None:
-        tokens = current_tokens()
-        top, _ = self._padding()
-        size = self.picture_size(self.width())
-        target = QRectF(float(self._text_left()), float(top), size.width(), size.height())
-        pixmap = self._scaled(size)
-        if pixmap is not None:
-            painter.drawPixmap(target.toRect(), pixmap)
-        else:
-            painter.setPen(QPen(QColor(tokens.border), 1, Qt.PenStyle.DashLine))
-            painter.setBrush(Qt.BrushStyle.NoBrush)
-            painter.drawRoundedRect(target, ROW_RADIUS, ROW_RADIUS)
-            painter.setPen(QColor(tokens.text_muted))
-            painter.drawText(target, Qt.AlignmentFlag.AlignCenter, PICTURE_MISSING_TEXT)
-        if self._shows_caption():
-            self._paint_text(painter, top + size.height() + IMAGE_GAP)
-
-    def _scaled(self, size: QSize) -> QPixmap | None:
-        if self._file is None or not self._natural.isValid():
-            return None
-        ratio = self.devicePixelRatioF()
-        if self._pixmap is not None and self._pixmap_size == size:
-            return self._pixmap
-        reader = QImageReader(str(self._file))
-        reader.setAutoTransform(True)
-        reader.setScaledSize(size * ratio)
-        image = reader.read()
-        if image.isNull():
-            self._natural = QSize()
-            self.updateGeometry()
-            return None
-        pixmap = QPixmap.fromImage(image)
-        pixmap.setDevicePixelRatio(ratio)
-        self._pixmap, self._pixmap_size = pixmap, size
-        return pixmap
-
-
-class EquationRow(NodeRow):
-    """A typed equation (task 7.24), drawn from its LaTeX source like a LaTeX display
-    equation: centred, at the row's text size, in the row's text colour, scaled down only
-    to fit the width. The drawing is made when the row is painted and kept in memory
-    (``core.equation.render``); a highlight is painted behind it.
-
-    LaTeX the app cannot draw shows as its source, in the code look, with a warning mark
-    where a chevron would be (an equation has no children); the tooltip says what is
-    wrong. Search matches tint the equation, as they would its text.
-
-    In study mode (task 6.17) a hidden highlight covers the whole equation in its colour,
-    with the eye at its right end: holding the eye shows the equation, and Reveal all
-    shows it for good. It is never typed into, so Tab and the count skip it.
-
-    In edit mode a click selects it; a double-click, Enter or F2 opens the equation editor
-    (``RowHost.open_equation``)."""
-
-    def __init__(
-        self,
-        item: TreeNode,
-        host: RowHost,
-        *,
-        font_file: str | None = None,
-        indent: int = 0,
-        text_size: int = 16,
-        fonts: NoteFonts | None = None,
-        show_page: bool = True,
-        editing: bool = False,
-        handles: bool = True,
-        tags: TagMode = TagMode.HOVER,
-        leading: float = LEADING,
-        parent: QWidget | None = None,
-    ) -> None:
-        self._font_file = font_file
-        self._drawn_key: tuple[str, int, str] | None = None
-        self._drawn = Drawn()
-        self._renderer: QSvgRenderer | None = None
-        self._covered = False  # study mode: hidden under its highlight colour
-        super().__init__(
-            item,
-            RowKind.EQUATION,
-            host,
-            indent=indent,
-            text_size=text_size,
-            fonts=NoteFonts(code_family()),  # the source, shown when it cannot be drawn
-            show_page=show_page,
-            editing=editing,
-            handles=handles,
-            tags=tags,
-            leading=leading,
-            parent=parent,
-        )
-        del fonts  # the note fonts are for text: an equation has its own
-
-    # Drawing
-
-    def set_fonts(self, fonts: NoteFonts) -> None:
-        """The note fonts do not apply: the source stays in the code font."""
-
-    def drawn(self) -> Drawn:
-        """The equation drawn at the row's size and colour (drawn again only when one of
-        them or the source changes)."""
-        key = (self.text, self._font.pixelSize(), self._text_colour().name())
-        if key != self._drawn_key:
-            self._drawn_key = key
-            self._drawn = render(key[0], float(key[1]), key[2], self._font_file)
-            self._renderer = None
-            if self._drawn.ok:
-                renderer = QSvgRenderer(QByteArray(self._drawn.svg.encode("utf-8")))
-                self._renderer = renderer if renderer.isValid() else None
-        return self._drawn
-
-    @property
-    def readable(self) -> bool:
-        """True if the source draws (else it shows as code with a warning mark)."""
-        self.drawn()
-        return self._renderer is not None
-
-    @property
-    def problem(self) -> str:
-        """What is wrong with the source, or ""."""
-        drawn = self.drawn()
-        if drawn.problem:
-            return drawn.problem
-        return "" if self._renderer is not None else "This LaTeX cannot be drawn."
-
-    def equation_size(self, width: int) -> QSizeF:
-        """The drawn equation's size in a row ``width`` wide: its own size, scaled down to
-        fit the text width if it is wider."""
-        self.drawn()
-        renderer = self._renderer
-        if renderer is None:
-            return QSizeF()
-        natural = renderer.viewBoxF().size()
-        if natural.width() <= 0 or natural.height() <= 0:
-            return QSizeF()
-        room = self._text_width(width) - 2 * EQUATION_PAD
-        scale = min(1.0, max(room, 10.0) / natural.width())
-        return QSizeF(natural.width() * scale, natural.height() * scale)
-
-    def equation_rect(self) -> QRectF:
-        """Where the equation is drawn, centred in the text area (row coordinates); for
-        source shown as code, the code box."""
-        top, _ = self._padding()
-        left = float(self._text_left())
-        width = self._text_width(self.width())
-        if not self.readable:
-            _, height = self._text_layout(width - 2 * CODE_PAD)
-            return QRectF(left, top, width, height + 2 * CODE_PAD)
-        size = self.equation_size(self.width())
-        x = left + (width - size.width()) / 2
-        return QRectF(x, top + EQUATION_PAD, size.width(), size.height())
-
-    def _content_height(self, width: int) -> float:
-        if not self.readable:
-            return self._text_height(self._text_width(width) - 2 * CODE_PAD) + 2 * CODE_PAD
-        return self.equation_size(width).height() + 2 * EQUATION_PAD
-
-    def _first_line_box(self) -> QRectF:
-        top, _ = self._padding()
-        rect = self.equation_rect()
-        height = min(rect.height(), 24.0) if rect.height() > 0 else 20.0
-        return QRectF(0, rect.center().y() - height / 2 if rect.height() > 0 else top, 0, height)
-
-    def _text_origin(self) -> QPointF:
-        top, _ = self._padding()
-        return QPointF(self._text_left() + CODE_PAD, top + CODE_PAD)
-
-    def editor_rect(self) -> QRectF:
-        return self.equation_rect()
-
-    def span_rect(self, start: int, length: int) -> QRectF:
-        """A search match: the whole equation (its parts are not text on screen)."""
-        return self.equation_rect() if self.readable else super().span_rect(start, length)
-
-    def index_at(self, point: QPointF) -> int:
-        """An equation is selected whole: its start or its end, whichever is nearer."""
-        return 0 if point.x() < self.equation_rect().center().x() else len(self.text)
-
-    def caret_rect(self, index: int) -> QRectF:
-        rect = self.equation_rect()
-        return QRectF(rect.right() + EQUATION_PAD, rect.top(), 0.0, rect.height())
-
-    def on_text(self, point: QPointF) -> bool:
-        return self.equation_rect().contains(point)
-
-    def _cover_rect(self) -> QRectF:
-        return self.equation_rect().adjusted(-EQUATION_PAD, -EQUATION_PAD / 2, 0, EQUATION_PAD / 2)
-
-    def _eye_rect(self) -> QRectF:
-        cover = self._cover_rect()
-        size = min(max(cover.height() - 8, 14.0), 22.0)
-        return QRectF(cover.right() + 4, cover.center().y() - size / 2, size + 4, size)
-
-    def _highlight_colour(self) -> Format | None:
-        marks = self.marks
-        return highlight_of(frozenset(m.format for m in marks)) if marks else None
-
-    # Study mode
-
-    @property
-    def covered(self) -> bool:
-        return self._covered
-
-    def set_covered(self, covered: bool) -> None:
-        """Study mode: hide the equation under its highlight colour (or show it)."""
-        if covered != self._covered:
-            self._covered = covered
-            self._update_accessible()
-            self.update()
-
-    def peek_at(self, point: QPointF) -> int | None:
-        on_eye = self._eye_rect().adjusted(-2, -2, 2, 2).contains(point)
-        return 0 if self._covered and on_eye else None
-
-    def blank_at(self, point: QPointF) -> int | None:
-        return None  # never typed into
-
-    def _show_answer(self, blank: int) -> None:
-        self.update()  # drawn uncovered while the eye is held
-
-    def mouseReleaseEvent(self, event: QMouseEvent) -> None:
-        peeking = self._peeking is not None
-        super().mouseReleaseEvent(event)
-        if peeking:
-            self.update()
-
-    # Painting
-
-    def _paint_content(self, painter: QPainter) -> None:
-        tokens = current_tokens()
-        colour = self._highlight_colour()
-        if self._covered and self._peeking is None:
-            fill = getattr(tokens, colour.value) if colour is not None else tokens.surface_raised
-            painter.setPen(Qt.PenStyle.NoPen)
-            painter.setBrush(QColor(fill))
-            cover = self._cover_rect()
-            painter.drawRoundedRect(
-                cover.united(self._eye_rect()).adjusted(0, 0, 4, 0), ROW_RADIUS, ROW_RADIUS
-            )
-            eye = self._eye_rect()
-            size = round(eye.height())
-            pixmap = icon("eye", tokens.text, size).pixmap(size, size)
-            painter.drawPixmap(QPointF(eye.left() + 2, eye.top()), pixmap)
-            return
-        rect = self.equation_rect()
-        back = None
-        if self._text_part is not None:  # as a selected row: its colours stay readable on it
-            back = tokens.accent_soft
-        elif self._highlights:
-            current = self._current_highlight is not None
-            back = tokens.match_current_bg if current else tokens.match_bg
-        elif colour is not None:
-            back = getattr(tokens, colour.value)
-        renderer = self._renderer if self.readable else None
-        if renderer is None:
-            painter.setPen(Qt.PenStyle.NoPen)
-            painter.setBrush(QColor(back or tokens.surface_raised))
-            painter.drawRoundedRect(rect, ROW_RADIUS, ROW_RADIUS)
-            self._paint_selected_ring(painter, rect)
-            self._paint_warning(painter)
-            self._paint_text(painter, rect.top() + CODE_PAD)
-            return
-        if back is not None:
-            painter.setPen(Qt.PenStyle.NoPen)
-            painter.setBrush(QColor(back))
-            pad = EQUATION_PAD
-            box = rect.adjusted(-pad, -pad / 2, pad, pad / 2)
-            painter.drawRoundedRect(box, ROW_RADIUS, ROW_RADIUS)
-            self._paint_selected_ring(painter, box)
-        renderer.render(painter, rect)
-
-    def _paint_selected_ring(self, painter: QPainter, box: QRectF) -> None:
-        if self._text_part is not None:
-            painter.setPen(QPen(QColor(current_tokens().accent), 1.5))
-            painter.setBrush(Qt.BrushStyle.NoBrush)
-            painter.drawRoundedRect(box, ROW_RADIUS, ROW_RADIUS)
-
-    def _paint_text(self, painter: QPainter, top: float) -> None:
-        """The source as code: drawn inside the code box, with no search tint of its own
-        (the box takes it)."""
-        width = self._text_width(self.width()) - 2 * CODE_PAD
-        layout, _ = self._text_layout(width)
-        painter.setPen(self._text_colour())
-        layout.draw(painter, QPointF(self._text_left() + CODE_PAD, top))
-
-    def _paint_warning(self, painter: QPainter) -> None:
-        rect = self.chevron_rect()
-        size = round(rect.width())
-        pixmap = icon("warning", current_tokens().danger, size).pixmap(size, size)
-        painter.drawPixmap(rect.topLeft(), pixmap)
-
-    def _update_accessible(self) -> None:
-        super()._update_accessible()
-        if getattr(self, "_covered", False):
-            self.setAccessibleName("Equation, hidden")
-        else:
-            self.setAccessibleName(f"Equation: {self.text}" if self.text else "Equation")
-
-    def event(self, event: QEvent) -> bool:
-        if event.type() == QEvent.Type.ToolTip and isinstance(event, QHelpEvent):
-            problem = self.problem
-            if problem and self.equation_rect().contains(QPointF(event.pos())):
-                QToolTip.showText(event.globalPos(), problem, self)
-                return True
-        return super().event(event)
-
-    def mouseDoubleClickEvent(self, event: QMouseEvent) -> None:
-        if self._editing and event.button() == Qt.MouseButton.LeftButton:
-            self._host.open_equation(self)
-            event.accept()
-            return
-        super().mouseDoubleClickEvent(event)
-
-    def keyPressEvent(self, event: QKeyEvent) -> None:
-        mods = event.modifiers() & ~Qt.KeyboardModifier.KeypadModifier
-        key = event.key()
-        if (
-            self._editing
-            and not mods
-            and key in (Qt.Key.Key_Return, Qt.Key.Key_Enter, Qt.Key.Key_F2)
-        ):
-            self._host.open_equation(self)
-            event.accept()
-            return
-        super().keyPressEvent(event)

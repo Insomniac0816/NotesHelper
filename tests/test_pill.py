@@ -20,7 +20,7 @@ from notes_helper.core.model import Node, NodeType, Style
 from notes_helper.core.pill import PILL_MAX_CHARS, auto_pill, shows_as_pill
 from notes_helper.core.tree import Tree
 from notes_helper.db import Repository, connect
-from notes_helper.ui.reader.node_row import RowKind
+from notes_helper.ui.reader.row_look import RowKind
 from notes_helper.ui.theme import DARK
 from test_reader_screen import Setup, _lecture, _open, _reader
 

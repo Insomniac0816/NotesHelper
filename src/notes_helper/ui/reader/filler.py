@@ -24,7 +24,7 @@ from PySide6.QtWidgets import QWidget
 
 from notes_helper.core.model import Node, NodeType
 from notes_helper.core.toolbar import size_scale
-from notes_helper.ui.reader.node_row import (
+from notes_helper.ui.reader.row_look import (
     EDIT_PAD_X,
     EDIT_PAD_Y,
     GUTTER,

@@ -87,7 +87,7 @@ from notes_helper.ui.chart.drawing import drawing_size, paint_drawing
 from notes_helper.ui.graph.painter import GraphLook
 from notes_helper.ui.icons import svg
 from notes_helper.ui.note_font import NoteFonts
-from notes_helper.ui.reader.node_row import (
+from notes_helper.ui.reader.row_look import (
     CALLOUT_SPACE,
     IMAGE_MAX_HEIGHT,
     INDENT_STEP,

@@ -28,7 +28,6 @@ from notes_helper.core.model import NodeType, Style
 from notes_helper.core.table import Table
 from notes_helper.core.theme_styles import AccentName, StyleName
 from notes_helper.db import Repository, connect
-from notes_helper.ui.reader.node_row import PICTURE_MISSING_TEXT
 from notes_helper.ui.reader.pdf_export import (
     CARD_PADDING,
     EQUATION_OBJECT,
@@ -45,6 +44,7 @@ from notes_helper.ui.reader.pdf_export import (
     print_pages,
     write_pdf,
 )
+from notes_helper.ui.reader.row_look import PICTURE_MISSING_TEXT
 from notes_helper.ui.text_formats import load_maths_fonts, math_font_file
 from pdf_builder import open_pdf
 

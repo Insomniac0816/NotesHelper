@@ -27,7 +27,8 @@ from notes_helper.db import Repository, connect
 from notes_helper.ui.editor.equation_editor import EquationEditor, SourceBox
 from notes_helper.ui.editor.inline_editor import InlineEditor
 from notes_helper.ui.editor.note_editor import NoteEditor
-from notes_helper.ui.reader.node_row import EquationRow, NodeRow
+from notes_helper.ui.reader.equation_row import EquationRow
+from notes_helper.ui.reader.node_row import NodeRow
 from notes_helper.ui.reader.reader_screen import ReaderScreen
 from notes_helper.ui.settings import store
 from notes_helper.ui.settings.store import CONFIRM_DELETE
