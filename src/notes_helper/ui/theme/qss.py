@@ -1751,6 +1751,66 @@ QLabel#customiseNotice {
     border-radius: $corner_medium;
     padding: 8px 12px;
 }
+QScrollArea#binScroll, QWidget#binList, QWidget#binNothing {
+    background-color: transparent;
+}
+QFrame#binRow { /* the bin, task 10.2: a fill and a ring only where the keyboard is */
+    background-color: transparent;
+    border: 2px solid transparent;
+    border-radius: $corner_medium;
+}
+QFrame#binRow[here="true"] {
+    background-color: $accent_soft;
+    border-color: $accent;
+}
+QFrame#binRow QPushButton {
+    border: 2px solid transparent;
+    border-radius: $round_30;
+    padding: 5px 14px;
+}
+QFrame#binRow[here="true"] QPushButton {
+    background-color: $surface;
+}
+QFrame#binRow QPushButton:focus {
+    border-color: $accent;
+}
+QFrame#binRow QToolButton[role="iconRound"] {
+    border-radius: $round_36;
+}
+QToolButton#binIcon {
+    background-color: transparent;
+    border: none;
+}
+QLabel#binName {
+    font-weight: 600;
+}
+QLabel#binCount {
+    color: $text_muted;
+}
+QFrame#binRow QLabel[soon="true"] {
+    color: $danger;
+}
+QPushButton#binChange {
+    background-color: transparent;
+    color: $accent;
+    border: 1px solid transparent;
+    border-radius: $corner_small;
+    padding: 2px 4px;
+    font-size: $size_hint;
+}
+QPushButton#binChange:hover {
+    color: $text;
+}
+QPushButton#binChange:focus {
+    border-color: $accent;
+}
+QLabel#binNothingTitle {
+    font-size: $size_heading;
+    font-weight: 600;
+}
+QLabel#binNotice {
+    padding: 8px 14px 0px 14px;
+}
 QFrame[role="popup"] > QPushButton, QWidget#importScreen QPushButton {
     border: 2px solid transparent;
     border-radius: $round_34;

@@ -26,6 +26,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from notes_helper.core.bin import to_bin_text
 from notes_helper.core.board import DEFAULT_TITLE, Board, BoardHistory, export_forest
 from notes_helper.core.hoist import find
 from notes_helper.db.export import ExportResult, write_markdown
@@ -47,7 +48,6 @@ from notes_helper.ui.reader.state import ReaderState
 from notes_helper.ui.settings import store
 from notes_helper.ui.settings.store import AppSettings
 from notes_helper.ui.themed import set_icon
-from notes_helper.ui.workshop.boards_page import cards_text
 from notes_helper.ui.workshop.canvas import BoardCanvas, bind_undo
 from notes_helper.ui.workshop.preview import PreviewPopup
 from notes_helper.ui.workshop.rows_panel import RowsPanel
@@ -97,12 +97,9 @@ PREVIEW, OPEN_NOTE, WRITE, KEEP_OWN, CONNECT, REMOVE = (
 )
 
 
-def delete_message(title: str, cards: int) -> str:
-    what = "It is empty" if not cards else f"Its {cards_text(cards)} and version history go too"
-    return (
-        f"“{title}” will be deleted. {what}. Rows placed on it stay in their notes. "
-        "This cannot be undone."
-    )
+def delete_message(title: str, days: int) -> str:
+    """``days``: how long the bin keeps it, 0 for ever."""
+    return f"{to_bin_text(title, days)} Rows placed on it stay in their notes."
 
 
 class BoardPage(QWidget):
@@ -754,18 +751,30 @@ class BoardPage(QWidget):
             self._repo.update_note(note_id, title=clean)
 
     def delete_board(self, note_id: int) -> ConfirmPopup | None:
-        """Ask, then delete the board with its versions."""
+        """Ask, then put the board in the bin (task 10.2). What changed on it is saved first; if
+        it cannot be, the board stays."""
         info = self._repo.get_board(note_id)
         if info is None or popup_open(self):
             return None
-        cards = info.cards if note_id != self._note_id else len(self.canvas.board.cards)
         title = info.title if note_id != self._note_id else self.title
-        popup = ConfirmPopup("Delete board?", delete_message(title, cards), "Delete board")
+        untouched = note_id == self._note_id and self._new and not self.canvas.history.changed
+        if untouched:  # as on leaving it: there is nothing to keep
+            message = f"“{title}” will be deleted. It is empty."
+        else:
+            message = delete_message(title, self._prefs.get(store.BIN_KEEP))
+        popup = ConfirmPopup("Delete board?", message, "Delete board")
 
         def delete() -> None:
             try:
-                delete_note(self._repo, note_id, self._library_dir)
-            except SAVE_ERRORS as error:  # a picture another board shows could not be copied
+                if untouched:
+                    delete_note(self._repo, note_id, self._library_dir)
+                else:
+                    if note_id == self._note_id:
+                        self.close_history()  # a version on show is not what is saved
+                        if not self.save():
+                            return  # its banner says so
+                    self._repo.bin_note(note_id)
+            except SAVE_ERRORS as error:
                 show_not_saved(self, error)
                 return
             self._kept.pop(note_id, None)

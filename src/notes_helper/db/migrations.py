@@ -637,6 +637,14 @@ BEGIN
 END;
 """
 
+# The bin (task 10.2). A deleted note, board or notebook gets the time it was deleted and stays
+# where it is, so that nothing that leads to its rows needs mending when it comes back; NULL: in
+# use. The notes of a notebook in the bin have none of their own, unless deleted before it.
+_M0023_BIN: Final = """
+ALTER TABLE notebooks ADD COLUMN deleted_at TEXT;
+ALTER TABLE notes ADD COLUMN deleted_at TEXT;
+"""
+
 MIGRATIONS: Final[tuple[str, ...]] = (
     _M0001_INITIAL,
     _M0002_IMAGE_PATH,
@@ -660,6 +668,7 @@ MIGRATIONS: Final[tuple[str, ...]] = (
     _M0020_INITIALS,
     _M0021_NOTEBOOK_FONT,
     _M0022_LINKS,
+    _M0023_BIN,
 )
 
 

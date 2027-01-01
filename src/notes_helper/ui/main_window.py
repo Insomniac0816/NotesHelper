@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from collections.abc import Callable
+from collections.abc import Callable, Iterable
 from dataclasses import dataclass
 from functools import partial
 from pathlib import Path
@@ -55,6 +55,7 @@ from notes_helper.ui.settings.backup import BackupManager
 from notes_helper.ui.settings.customise import theme_for
 from notes_helper.ui.settings.page_about import app_version
 from notes_helper.ui.settings.page_kit import APPEARANCE, CATEGORIES
+from notes_helper.ui.settings.page_storage import BIN_PLACE
 from notes_helper.ui.settings.rotation import HomeRotation
 from notes_helper.ui.settings.screen import BACK_TO_NOTE, BACK_TO_NOTEBOOKS, SettingsScreen
 from notes_helper.ui.settings.store import AppSettings, Place, Theme
@@ -313,6 +314,8 @@ class MainWindow(QMainWindow):
         notebooks.back_requested.connect(self.leave_search)
         notebooks.library_changed.connect(self._on_library_changed)
         notebooks.appearance_requested.connect(self.open_appearance)
+        notebooks.bin_settings_requested.connect(self.open_bin_settings)
+        notebooks.notes_gone.connect(self.forget_notes)
         workshop = WorkshopScreen(
             notebooks.listed,
             self._prefs,
@@ -1039,6 +1042,25 @@ class MainWindow(QMainWindow):
             return
         settings.show_section(APPEARANCE, 0)  # Theme, its first section
         settings.category_buttons[APPEARANCE].setFocus(Qt.FocusReason.OtherFocusReason)
+
+    @Slot()
+    def open_bin_settings(self) -> None:
+        """Change in the bin (task 10.2): Settings at the bin, with the focus on how long it
+        keeps things. Leaving Settings comes back to the bin's button."""
+        self.open_settings()
+        settings = self._settings_page
+        if settings is None or not self.settings_shown():
+            return
+        settings.show_section(*BIN_PLACE)
+        settings.kit.controls[store.BIN_KEEP.key].setFocus(Qt.FocusReason.OtherFocusReason)
+
+    @Slot(object)
+    def forget_notes(self, note_ids: Iterable[int]) -> None:
+        """Notes were deleted for good (task 10.2): their reading places go too. A new note
+        can get the id of one."""
+        for note_id in note_ids:
+            if self._reader is not None and self._reader.note_id != note_id:
+                self._reader.state.forget_note(note_id)
 
     def _show_settings(self, back: ReturnPlace | None) -> None:
         """Show Settings, leaving it going to ``back``."""

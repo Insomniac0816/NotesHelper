@@ -90,6 +90,7 @@ from notes_helper.ui import full_screen, motion, shortcuts
 from notes_helper.ui.editor.note_editor import NoteEditor
 from notes_helper.ui.editor.toolbar import FORMAT_SHORTCUTS, EditToolbar
 from notes_helper.ui.help.editing_guide import EditingGuidePanel
+from notes_helper.ui.help.guide_notebook import guide_id
 from notes_helper.ui.help.practice_banner import PracticeBanner
 from notes_helper.ui.help.tips import LeftOutBanner, NoticeBar
 from notes_helper.ui.icon_motion import animate_icons
@@ -1170,6 +1171,8 @@ class ReaderScreen(QWidget):
             return False
         if self._repo.get_note(note.id) is None or self._repo.load_draft(note.id) is not None:
             return False
+        if [n.id for n in self._repo.list_notes(notebook_id)] != [n.id for n in self.notes]:
+            return False  # one came back from the bin (task 10.2)
         if self._look_changed:
             # The rows took the new look in place while Settings was open (cleanup v2
             # item 2): only the saved place is found again, once the page is shown.
@@ -1308,36 +1311,60 @@ class ReaderScreen(QWidget):
     # Letting go of a note, and of the PDF
 
     def remove_note(self, note: Note) -> None:
-        """Delete ``note`` with its files and its draft. The next note opens, or the
-        previous one if it was the last; with none left, the empty notebook shows."""
+        """Put the open ``note`` in the bin, or delete it (``deletes_for_good``). An edit is saved
+        first, as on any way out of it; if it cannot be, the note stays. The next note opens, or
+        the previous one if it was the last; with none left, the empty notebook shows."""
         if self._notebook_id is None:
             return
         ids = [n.id for n in self.notes]
         index = ids.index(note.id) if note.id in ids else 0
         rest = [i for i in ids if i != note.id]
         following = rest[min(index, len(rest) - 1)] if rest else None
-        self.editing.end_edit_mode()  # the draft goes with the note
+        for_good = self.deletes_for_good(note)
+        if for_good:
+            self.editing.end_edit_mode()  # the draft goes with the note
+        else:
+            try:
+                left = self.leave_edit_mode()
+            except SAVE_ERRORS as error:  # nothing was typed, but the draft could not go
+                show_not_saved(self, error).closed.connect(self.focus_note)
+                return
+            if not left:  # its banner says so
+                self.focus_note()
+                return
+        self.save_view_state()  # a note that is restored opens where it was left
         self.pdf.close_pages()
         try:
-            self.forget(note)
-        except SAVE_ERRORS as error:  # a picture a board still shows could not be copied
+            self.forget(note, for_good=for_good)
+        except SAVE_ERRORS as error:
             self.show_notebook(self._notebook_id, note.id)
             show_not_saved(self, error).closed.connect(self.focus_note)
             return
         self.show_notebook(self._notebook_id, following)
         self.note_deleted.emit(note.id)
 
-    def forget(self, note: Note) -> None:
-        """Delete ``note`` from the library and from what the reader holds."""
+    def deletes_for_good(self, note: Note) -> bool:
+        """Deleting ``note`` does not put it in the bin (task 10.2): a new one that is untouched,
+        and those of Getting started, which is made again at each start."""
+        if self._note is not None and self._note.id == note.id and self.leaving_deletes():
+            return True
+        return note.notebook_id == guide_id(self._repo, self._prefs)
+
+    def forget(self, note: Note, *, for_good: bool) -> None:
+        """Take ``note`` out of the library, to the bin or ``for_good``, and out of what the
+        reader holds. Its reading place is kept as long as it is in the bin."""
         if self._note is not None and self._note.id == note.id:
             self.pdf.pdf_pages.close()  # the worker lets go of the file, so it can be deleted
             self._note = None
             self._shown_id = None
         if self.new_note_id == note.id:
             self.new_note_id = None
-        delete_note(self._repo, note.id, self.library_dir)
+        if for_good:
+            delete_note(self._repo, note.id, self.library_dir)
+            self._state.forget_note(note.id)
+        else:
+            self._repo.bin_note(note.id)
         self.editing.kept.drop(note.id)
-        self._state.forget_note(note.id)
         self.notes = [n for n in self.notes if n.id != note.id]
 
     def shutdown(self) -> None:

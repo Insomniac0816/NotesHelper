@@ -15,6 +15,7 @@ from PySide6.QtWidgets import (
     QVBoxLayout,
 )
 
+from notes_helper.core.bin import BIN_DAY_CHOICES
 from notes_helper.core.versions import MOST_CHOICES, RECENT_DAY_CHOICES
 from notes_helper.db.repository import Repository
 from notes_helper.ui.settings import store
@@ -25,6 +26,7 @@ from notes_helper.ui.themed import (
     set_icon,
 )
 
+BIN_PLACE: Final = ("storage", 2)  # its category, and which section of it
 DATA_FOLDER_WORDS: Final = "where are my notes location move library files disk"
 DATA_FOLDER_TEXT: Final = (
     "The files here are the app's own copies of your lectures and pictures. Changing or "
@@ -103,6 +105,18 @@ class StoragePage(Page):
         )
         self.history_row = self.kit.row(history, "Space used", HISTORY_KEPT_TEXT)
         self.kit.refreshers.append(self._show_history_size)
+        yield
+        bin_ = self.kit.section(layout, "Bin")
+        self.kit.row(
+            bin_,
+            "Delete for good after",
+            control=self.kit.combo(
+                store.BIN_KEEP,
+                [(days, f"{days} days" if days else "Never") for days in BIN_DAY_CHOICES],
+                "Delete for good after",
+            ),
+            found_by="Deleted notes, notebooks and concept maps stay in the bin until then.",
+        )
         yield
         export = self.kit.section(layout, "Export", titled=False)
         self.kit.row(

@@ -30,6 +30,7 @@ from PySide6.QtWidgets import (
     QFileDialog,
 )
 
+from notes_helper.core.bin import to_bin_text
 from notes_helper.core.blank_note import (
     DEFAULT_TITLE,
 )
@@ -47,13 +48,14 @@ from notes_helper.ui.reader.pdf_place import PdfMode
 from notes_helper.ui.reader.pdf_side import first_source_page
 from notes_helper.ui.reader.reader_part import ReaderPart
 from notes_helper.ui.reader.sidebar import SidebarNote
+from notes_helper.ui.settings import store
 
 if TYPE_CHECKING:
     pass
 
 
 def delete_note_message(title: str, source_file: str | None) -> str:
-    """``source_file``: the note's kept original, or None."""
+    """A note that does not go to the bin. ``source_file``: its kept original, or None."""
     what = f"“{title}”"
     if source_file is not None:
         what += f" and its copy of the {'PDF' if is_pdf(source_file) else 'original file'}"
@@ -132,7 +134,7 @@ class NoteList(ReaderPart):
 
     @Slot(int)
     def delete_note(self, note_id: int | None = None) -> ConfirmPopup | None:
-        """Ask, then delete a note (the open one by default) with its files. Deleting the
+        """Ask, then put a note (the open one by default) in the bin (task 10.2). Deleting the
         open note opens the next one, or the previous one if it was the last; with none
         left, the empty notebook shows. Deleting another note leaves the open one, and
         its edit, as they are."""
@@ -142,7 +144,10 @@ class NoteList(ReaderPart):
             note = next((n for n in self.reader.notes if n.id == note_id), None)
         if note is None or self.reader.notebook_id is None or popup_open(self.reader):
             return None
-        message = delete_note_message(note.title, note.source_file)
+        if self.reader.deletes_for_good(note):
+            message = delete_note_message(note.title, note.source_file)
+        else:
+            message = to_bin_text(note.title, self.reader.prefs.get(store.BIN_KEEP))
         popup = ConfirmPopup("Delete note?", message, "Delete note")
         popup.accepted.connect(lambda: self._delete_chosen(note))
         show_popup(self.reader, popup)
@@ -155,7 +160,7 @@ class NoteList(ReaderPart):
             self.reader.remove_note(note)
             return
         try:
-            self.reader.forget(note)
+            self.reader.forget(note, for_good=self.reader.deletes_for_good(note))
         except SAVE_ERRORS as error:
             show_not_saved(self.reader, error)
             return

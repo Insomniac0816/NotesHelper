@@ -32,7 +32,7 @@ from pytestqt.qtbot import QtBot
 from notes_helper.app import apply_theme
 from notes_helper.core.model import NodeType
 from notes_helper.core.settings_defs import Motion
-from notes_helper.db.files import note_dir
+from notes_helper.db.files import empty_bin, note_dir
 from notes_helper.importer import render
 from notes_helper.importer.render import PageRenderer
 from notes_helper.ui import motion, shortcuts
@@ -738,6 +738,7 @@ def test_the_pdf_is_let_go_of_so_the_open_note_can_be_deleted(
     popup = reader.note_list.delete_note()
     assert popup is not None
     popup.confirm_button.click()
+    empty_bin(setup.repo, setup.repo.list_bin(), setup.folder)
     assert not folder.exists()  # Windows deletes no file still open
 
 

@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import json
 import sqlite3
-from collections import defaultdict
+from collections import Counter, defaultdict
 from collections.abc import Callable, Collection, Iterable, Iterator, Mapping, Sequence
 from contextlib import contextmanager
 from dataclasses import replace
@@ -18,6 +18,7 @@ from enum import Enum, auto
 from itertools import count
 from typing import Any, Final
 
+from notes_helper.core.bin import BinItem, BinKind
 from notes_helper.core.board import (
     Board,
     BoardDraft,
@@ -108,6 +109,12 @@ _NODE_COLUMNS: Final = (
 
 # For a query on ``notes``: leaves out the ones that hold a board (task 8.11).
 _NOT_A_BOARD: Final = "notes.id NOT IN (SELECT note_id FROM boards)"
+# For a query on ``notes``: leaves out what is in the bin, by itself or with its notebook (task
+# 10.2). Every query that shows something to the student needs it.
+_IN_USE: Final = (
+    "(notes.deleted_at IS NULL AND notes.notebook_id NOT IN"
+    " (SELECT id FROM notebooks WHERE deleted_at IS NOT NULL))"
+)
 # For a query on something with a ``note_id``: only what belongs to a board.
 _STEPS_BETWEEN_CHECKS: Final = 20_000  # of SQLite: about a millisecond
 _ON_A_BOARD: Final = "note_id IN (SELECT note_id FROM boards)"
@@ -331,14 +338,17 @@ class Repository:
         return self._require_notebook(_lastrowid(cur))
 
     def get_notebook(self, notebook_id: int) -> Notebook | None:
+        """The notebook; None if it is gone, or in the bin."""
         row = self._conn.execute(
-            f"SELECT {_NOTEBOOK_COLUMNS} FROM notebooks WHERE id = ?",
+            f"SELECT {_NOTEBOOK_COLUMNS} FROM notebooks WHERE id = ? AND deleted_at IS NULL",
             (notebook_id,),
         ).fetchone()
         return None if row is None else Notebook(*row)
 
     def list_notebooks(self) -> list[Notebook]:
-        rows = self._conn.execute(f"SELECT {_NOTEBOOK_COLUMNS} FROM notebooks ORDER BY id")
+        rows = self._conn.execute(
+            f"SELECT {_NOTEBOOK_COLUMNS} FROM notebooks WHERE deleted_at IS NULL ORDER BY id"
+        )
         return [Notebook(*row) for row in rows]
 
     def update_notebook(
@@ -385,7 +395,7 @@ class Repository:
         return self._require_notebook(notebook_id)
 
     def delete_notebook(self, notebook_id: int) -> None:
-        """Delete the notebook with all its notes and their nodes. Their files are not
+        """Delete the notebook for good, with all its notes and their nodes. Their files are not
         touched: see ``notes_helper.db.files.delete_notebook()``."""
         self._delete("notebooks", notebook_id)
 
@@ -396,12 +406,15 @@ class Repository:
         rows = self._conn.execute(
             "SELECT b.id, b.name, b.cover, b.created_at, b.updated_at, b.cover_x, b.cover_y,"
             " b.card_colour, b.pinned_at, b.initials, b.font,"
-            f" (SELECT COUNT(*) FROM notes WHERE notebook_id = b.id AND {_NOT_A_BOARD}),"
+            f" (SELECT COUNT(*) FROM notes WHERE notebook_id = b.id AND deleted_at IS NULL"
+            f"  AND {_NOT_A_BOARD}),"
             " (SELECT COUNT(*) FROM nodes JOIN notes ON notes.id = nodes.note_id"
-            f"  WHERE notes.notebook_id = b.id AND nodes.type = 'image' AND {_NOT_A_BOARD}),"
+            "  WHERE notes.notebook_id = b.id AND notes.deleted_at IS NULL"
+            f"  AND nodes.type = 'image' AND {_NOT_A_BOARD}),"
             " MAX(b.updated_at,"
-            "     COALESCE((SELECT MAX(updated_at) FROM notes WHERE notebook_id = b.id), ''))"
-            " FROM notebooks AS b ORDER BY b.id"
+            "     COALESCE((SELECT MAX(updated_at) FROM notes WHERE notebook_id = b.id"
+            "               AND deleted_at IS NULL), ''))"
+            " FROM notebooks AS b WHERE b.deleted_at IS NULL ORDER BY b.id"
         )
         tags = self._tags_by_notebook()
         return [
@@ -450,7 +463,9 @@ class Repository:
 
     def tag_notebook_count(self, tag_id: int) -> int:
         row = self._conn.execute(
-            "SELECT COUNT(*) FROM notebook_tags WHERE tag_id = ?", (tag_id,)
+            "SELECT COUNT(*) FROM notebook_tags JOIN notebooks ON notebooks.id = notebook_id"
+            " WHERE tag_id = ? AND deleted_at IS NULL",
+            (tag_id,),
         ).fetchone()
         return int(row[0])
 
@@ -559,9 +574,10 @@ class Repository:
         return self._require_note(_lastrowid(cur))
 
     def get_note(self, note_id: int) -> Note | None:
+        """The note; None if it is gone, or in the bin."""
         row = self._conn.execute(
             "SELECT id, notebook_id, title, source_file, created_at, updated_at"
-            " FROM notes WHERE id = ?",
+            f" FROM notes WHERE id = ? AND {_IN_USE}",
             (note_id,),
         ).fetchone()
         return None if row is None else Note(*row)
@@ -570,14 +586,19 @@ class Repository:
         """The notebook's notes in their order, without its boards (``list_boards``)."""
         rows = self._conn.execute(
             "SELECT id, notebook_id, title, source_file, created_at, updated_at"
-            f" FROM notes WHERE notebook_id = ? AND {_NOT_A_BOARD} ORDER BY position, id",
+            f" FROM notes WHERE notebook_id = ? AND {_IN_USE} AND {_NOT_A_BOARD}"
+            " ORDER BY position, id",
             (notebook_id,),
         )
         return [Note(*row) for row in rows]
 
-    def note_ids(self) -> set[int]:
-        """The id of every note in the library, the boards' too."""
-        return {row[0] for row in self._conn.execute("SELECT id FROM notes")}
+    def note_ids(self, notebook_id: int | None = None) -> set[int]:
+        """The id of every note in the library, or in a notebook: the boards' too, and of those
+        in the bin."""
+        rows = self._conn.execute(
+            "SELECT id FROM notes WHERE ? IS NULL OR notebook_id = ?", (notebook_id, notebook_id)
+        )
+        return {row[0] for row in rows}
 
     def move_note(self, note_id: int, index: int) -> list[Note]:
         """Put a note at ``index`` (from 0, clamped) among its notebook's notes, and return
@@ -622,8 +643,114 @@ class Repository:
         return self._require_note(note_id)
 
     def delete_note(self, note_id: int) -> None:
-        """Delete the note and all its nodes."""
+        """Delete the note and all its nodes for good."""
         self._delete("notes", note_id)
+
+    # The bin (task 10.2). Nothing but the time of deletion is written, so what comes back is as
+    # it was, and ``updated_at`` stays too.
+
+    def bin_note(self, note_id: int, now: datetime | None = None) -> None:
+        """Put a note or a board in the bin."""
+        self._require_note(note_id)
+        self._set_deleted("notes", note_id, now or datetime.now(UTC))
+
+    def bin_notebook(self, notebook_id: int, now: datetime | None = None) -> None:
+        """Put a notebook in the bin, with what it holds."""
+        self._require_notebook(notebook_id)
+        self._set_deleted("notebooks", notebook_id, now or datetime.now(UTC))
+
+    def restore_notebook(self, notebook_id: int) -> Notebook:
+        """Take a notebook out of the bin, with the notes it had. One deleted before it stays."""
+        self._set_deleted("notebooks", notebook_id, None)
+        return self._require_notebook(notebook_id)
+
+    def restore_note(self, note_id: int) -> Note:
+        """Take a note or a board out of the bin, and its notebook too if that is there. A note
+        goes back between the notes it was between, as far as they are still there."""
+        row = self._conn.execute(
+            "SELECT notebook_id, position FROM notes WHERE id = ?", (note_id,)
+        ).fetchone()
+        if row is None:
+            raise NotFoundError(f"no note {note_id}")
+        notebook_id, place = row
+        with self.transaction():
+            self._set_deleted("notebooks", notebook_id, None)
+            if not self.is_board(note_id):
+                # The notes may have been numbered anew without it: then another has its number.
+                others = self._conn.execute(
+                    "SELECT id, position FROM notes WHERE notebook_id = ? AND deleted_at IS NULL"
+                    f" AND {_NOT_A_BOARD} ORDER BY position, id",
+                    (notebook_id,),
+                ).fetchall()
+                order = [other for other, _ in others]
+                order.insert(sum(position < place for _, position in others), note_id)
+                self._conn.executemany(
+                    "UPDATE notes SET position = ? WHERE id = ?",
+                    [(position, nid) for position, nid in enumerate(order)],
+                )
+            self._set_deleted("notes", note_id, None)
+        return self._require_note(note_id)
+
+    def list_bin(self) -> list[BinItem]:
+        """What is in the bin, the last deleted first. The notes that went with their notebook
+        are not listed: they are counted in it."""
+        inside: defaultdict[int, Counter[str]] = defaultdict(Counter)
+        for notebook_id, kind, count_ in self._conn.execute(
+            "SELECT notebook_id, CASE WHEN deleted_at IS NOT NULL THEN 'earlier'"
+            f" WHEN {_NOT_A_BOARD} THEN 'notes' ELSE 'boards' END AS kind, COUNT(*)"
+            " FROM notes WHERE notebook_id IN"
+            " (SELECT id FROM notebooks WHERE deleted_at IS NOT NULL) GROUP BY notebook_id, kind"
+        ):
+            inside[notebook_id][kind] = count_
+        found = [
+            BinItem(
+                BinKind.NOTEBOOK,
+                notebook_id,
+                name,
+                parse_time(deleted_at),
+                notes=inside[notebook_id]["notes"],
+                boards=inside[notebook_id]["boards"],
+                earlier=inside[notebook_id]["earlier"],
+            )
+            for notebook_id, name, deleted_at in self._conn.execute(
+                "SELECT id, name, deleted_at FROM notebooks WHERE deleted_at IS NOT NULL"
+            )
+        ]
+        found += [
+            BinItem(
+                BinKind.NOTE if is_note else BinKind.BOARD,
+                note_id,
+                title,
+                parse_time(deleted_at),
+                notebook=notebook,
+                notebook_gone=bool(gone),
+                source_file=source_file,
+                notes=inside[notebook_id]["notes"],
+                boards=inside[notebook_id]["boards"],
+            )
+            for note_id, title, deleted_at, source_file, is_note, notebook_id, notebook, gone in (
+                self._conn.execute(
+                    f"SELECT notes.id, title, notes.deleted_at, source_file, {_NOT_A_BOARD},"
+                    " notebook_id, name, notebooks.deleted_at IS NOT NULL"
+                    " FROM notes JOIN notebooks ON notebooks.id = notebook_id"
+                    " WHERE notes.deleted_at IS NOT NULL"
+                ).fetchall()
+            )
+        ]
+        # A notebook went after the notes that were in the bin before it, also in one second.
+        return sorted(
+            found,
+            key=lambda item: (item.deleted_at, item.kind is BinKind.NOTEBOOK, item.id),
+            reverse=True,
+        )
+
+    def _set_deleted(self, table: str, row_id: int, when: datetime | None) -> None:
+        cur = self._conn.execute(
+            f"UPDATE {table} SET deleted_at = ? WHERE id = ?",
+            (None if when is None else format_time(when), row_id),
+        )
+        if cur.rowcount == 0:
+            raise NotFoundError(f"no row {row_id} in {table}")
 
     # Nodes
 
@@ -1084,17 +1211,20 @@ class Repository:
 
     def list_boards(self, notebook_id: int | None = None) -> list[BoardInfo]:
         """The boards of a notebook, or of them all, the last changed first."""
-        where = ""
+        where = f" WHERE {_IN_USE}"
         params: tuple[object, ...] = ()
         if notebook_id is not None:
-            where, params = " WHERE notes.notebook_id = ?", (notebook_id,)
+            where, params = f"{where} AND notes.notebook_id = ?", (notebook_id,)
         rows = self._conn.execute(
             f"{_BOARD_QUERY}{where} ORDER BY notes.updated_at DESC, notes.id DESC", params
         )
         return [BoardInfo(*row) for row in rows]
 
     def get_board(self, note_id: int) -> BoardInfo | None:
-        row = self._conn.execute(f"{_BOARD_QUERY} WHERE notes.id = ?", (note_id,)).fetchone()
+        """The board; None if it is gone, or in the bin."""
+        row = self._conn.execute(
+            f"{_BOARD_QUERY} WHERE notes.id = ? AND {_IN_USE}", (note_id,)
+        ).fetchone()
         return None if row is None else BoardInfo(*row)
 
     def load_board(self, note_id: int) -> Board:
@@ -1166,7 +1296,8 @@ class Repository:
 
     def placed_rows(self, sources: Collection[int]) -> dict[int, PlacedRow]:
         """What placed cards show, by the id each remembers: the row as it is now, also when
-        it came back under another id, or as it last was, marked deleted."""
+        it came back under another id, or as it last was, marked deleted. A row in the bin
+        is marked so too, until it is restored."""
         found: dict[int, PlacedRow] = {}
         for source in sources:
             row = self._placed_row(source)
@@ -1179,12 +1310,12 @@ class Repository:
         while True:
             seen.add(node_id)
             live = self._conn.execute(
-                "SELECT note_id, title, type, content, image_path, graph, source_page"
-                " FROM nodes JOIN notes ON notes.id = nodes.note_id WHERE nodes.id = ?",
+                "SELECT note_id, title, type, content, image_path, graph, source_page,"
+                f" {_IN_USE} FROM nodes JOIN notes ON notes.id = nodes.note_id WHERE nodes.id = ?",
                 (node_id,),
             ).fetchone()
             if live is not None:
-                return _placed(node_id, live, deleted=False)
+                return _placed(node_id, live[:7], deleted=not live[7])
             kept = self._conn.execute(
                 "SELECT note_id, note_title, type, content, image_path, graph, source_page,"
                 " came_back_as FROM placed_rows WHERE id = ?",
@@ -1394,7 +1525,7 @@ class Repository:
             " LEFT JOIN card_rows ON card_rows.node_id = nodes.id"
             " LEFT JOIN cards ON cards.id = card_rows.card_id"
             " LEFT JOIN paused_cards ON paused_cards.node_id = nodes.id"
-            f" WHERE {_IS_CARD} AND {_NOT_A_BOARD}{where}"
+            f" WHERE {_IS_CARD} AND {_IN_USE} AND {_NOT_A_BOARD}{where}"
             " AND EXISTS (SELECT 1 FROM nodes AS under WHERE under.parent_id = nodes.id)"
             " ORDER BY notes.notebook_id, notes.position, notes.id",
             () if notebook_id is None else (notebook_id,),
@@ -1418,7 +1549,7 @@ class Repository:
         rows = self._conn.execute(
             "SELECT nodes.id, nodes.type, nodes.content, notes.title"
             " FROM nodes JOIN notes ON notes.id = nodes.note_id"
-            f" WHERE {_IS_CARD} AND {_NOT_A_BOARD}"
+            f" WHERE {_IS_CARD} AND {_IN_USE} AND {_NOT_A_BOARD}"
         )
         return {
             node_id: (card_name(NodeType(kind), content, CARD_TEXT_LENGTH), title)
@@ -1582,7 +1713,7 @@ class Repository:
 
     def link_targets(self, ids: Iterable[int]) -> dict[int, LinkTarget]:
         """The rows ``ids`` that are there, by the id asked for; one that came back under
-        another id is found by its old one too. None for a row that is gone."""
+        another id is found by its old one too. None for a row that is gone, or in the bin."""
         found: dict[int, LinkTarget] = {}
         for asked in ids:
             node_id, seen = asked, {asked}
@@ -1602,19 +1733,26 @@ class Repository:
         node = self.get_node(node_id)
         if node is None:
             return None
-        note, notebook_id, notebook = self._conn.execute(
+        row = self._conn.execute(
             "SELECT notes.title, notebooks.id, notebooks.name FROM notes"
-            " JOIN notebooks ON notebooks.id = notes.notebook_id WHERE notes.id = ?",
+            f" JOIN notebooks ON notebooks.id = notes.notebook_id WHERE notes.id = ? AND {_IN_USE}",
             (node.note_id,),
         ).fetchone()
+        if row is None:
+            return None  # in the bin
+        note, notebook_id, notebook = row
         return LinkTarget(node_id, title_of(node), node.note_id, note, notebook_id, notebook)
 
     def lost_in(self, ids: Iterable[int]) -> dict[int, int]:
-        """The notes the deleted rows ``ids`` were in, as far as it is known."""
+        """The notes the deleted rows ``ids`` were in, as far as it is known. For a row in the
+        bin, the note it is in."""
         found = {}
         for node_id in ids:
             row = self._conn.execute(
-                "SELECT note_id FROM lost_rows WHERE id = ?", (node_id,)
+                "SELECT note_id FROM lost_rows WHERE id = ?"
+                f" UNION ALL SELECT notes.id FROM nodes JOIN notes ON notes.id = nodes.note_id"
+                f" WHERE nodes.id = ? AND NOT {_IN_USE}",
+                (node_id, node_id),
             ).fetchone()
             if row is not None:
                 found[node_id] = row[0]
@@ -1637,7 +1775,8 @@ class Repository:
             " JOIN notes ON notes.id = n.note_id"
             " JOIN notebooks ON notebooks.id = notes.notebook_id"
             " JOIN notes AS here ON here.id = target.note_id"
-            " WHERE target.note_id = ? AND n.note_id NOT IN (SELECT note_id FROM boards)"
+            f" WHERE target.note_id = ? AND {_IN_USE}"
+            " AND n.note_id NOT IN (SELECT note_id FROM boards)"
             " ORDER BY notes.id != here.id, notebooks.id != here.notebook_id,"
             " notebooks.name COLLATE NOCASE, notebooks.id, notes.position, notes.id",
             (note_id,),
@@ -1690,7 +1829,7 @@ class Repository:
             "SELECT n.id, n.content, notes.id, notes.title, notebooks.id, notebooks.name,"
             " count(*) OVER () FROM nodes AS n JOIN notes ON notes.id = n.note_id"
             " JOIN notebooks ON notebooks.id = notes.notebook_id"
-            f" WHERE n.type IN ({kinds}) AND trim(n.content) <> '' AND n.note_id != ?"
+            f" WHERE n.type IN ({kinds}) AND trim(n.content) <> '' AND n.note_id != ? AND {_IN_USE}"
             f" AND notebooks.id {'=' if here else '!='}"
             " (SELECT notebook_id FROM notes WHERE id = ?)"
             f" AND n.note_id NOT IN (SELECT note_id FROM boards){where}"
@@ -1877,14 +2016,14 @@ class Repository:
         sql = (
             f"SELECT {_columns_of('n')}"
             " FROM nodes_fts JOIN nodes AS n ON n.id = nodes_fts.rowid"
-            " WHERE nodes_fts MATCH ?"
+            f" JOIN notes ON notes.id = n.note_id WHERE nodes_fts MATCH ? AND {_IN_USE}"
         )
         params: tuple[object, ...] = (match,)
         if note_id is not None:
             sql += " AND n.note_id = ?"
             params += (note_id,)
         if skip_notebook is not None:
-            sql += " AND n.note_id NOT IN (SELECT id FROM notes WHERE notebook_id = ?)"
+            sql += " AND notes.notebook_id != ?"
             params += (skip_notebook,)
         sql += " ORDER BY nodes_fts.rank, n.id"
         return [_node(row) for row in self._conn.execute(sql, params)]
@@ -1905,7 +2044,7 @@ class Repository:
         match = _match_text(query)
         if not match:
             return FoundNotes()
-        where = "nodes_fts MATCH ?"
+        where = f"nodes_fts MATCH ? AND {_IN_USE}"
         params: list[object] = [match]
         if skip_notebook is not None:
             where += " AND notes.notebook_id != ?"

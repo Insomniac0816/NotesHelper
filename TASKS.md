@@ -18,7 +18,7 @@ are done and released; their task lists are in Git history.
 
 ## 10. Version 1.4.1 (from LATER.md)
 - [x] 10.1 Split the four largest classes.
-- [ ] 10.2 A bin for deleted notes and notebooks.
+- [x] 10.2 A bin for deleted notes and notebooks.
 - [ ] 10.3 Inequalities in the graph sketcher.
 - [ ] 10.4 More statistics in the graph sketcher.
 - [ ] 10.5 More geometry: constructions and measures.

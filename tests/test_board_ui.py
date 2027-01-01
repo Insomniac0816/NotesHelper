@@ -19,7 +19,7 @@ from notes_helper.core.model import NodeType
 from notes_helper.core.settings_defs import WorkshopTool
 from notes_helper.db import Repository, connect
 from notes_helper.db.cleanup import Leftovers
-from notes_helper.db.files import delete_note
+from notes_helper.db.files import delete_note, empty_bin
 from notes_helper.ui.library.import_screen import ImportScreen
 from notes_helper.ui.library.notebooks_screen import NotebooksScreen
 from notes_helper.ui.main_window import MainWindow
@@ -833,7 +833,7 @@ def test_a_picture_that_cannot_be_copied_is_not_kept_and_says_so(
     assert app.page.notice.isVisible() and "disk full" in app.page.notice.label.text()
 
 
-def test_deleting_a_board_deletes_its_folder(app: App) -> None:
+def test_a_deleted_board_keeps_its_folder_until_the_bin_is_emptied(app: App) -> None:
     board, _ = _lost_picture(app)
     app.canvas.keep_own(app.board.ids()[0])
     app.key(Key.Key_S, CTRL)
@@ -850,4 +850,6 @@ def test_deleting_a_board_deletes_its_folder(app: App) -> None:
     ask = app.page.delete_board(board)
     assert ask is not None
     click(ask.confirm_button)
-    assert not folder.exists() and app.repo.get_board(board) is None
+    assert folder.is_dir() and app.repo.get_board(board) is None  # in the bin (task 10.2)
+    empty_bin(app.repo, app.repo.list_bin(), app.folder)
+    assert not folder.exists()

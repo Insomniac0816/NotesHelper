@@ -331,7 +331,7 @@ class EditMode(ReaderPart):
         if self.reader.leaving_deletes():
             self.end_edit_mode()
             self.reader.pdf.close_pages()
-            self.reader.forget(note)
+            self.reader.forget(note, for_good=True)
             if self.reader.notebook_id is not None:
                 self.reader.note_list.show_sidebar()
             self.reader.note_deleted.emit(note.id)

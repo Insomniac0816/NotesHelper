@@ -390,8 +390,8 @@ def test_deleting_a_blank_note_does_not_mention_a_pdf(qtbot: QtBot, setup: Setup
     setup.reader.save_edits()
     popup = setup.reader.note_list.delete_note()
     assert popup is not None
-    assert popup.message_label.text() == delete_note_message("Cells", None)
-    assert "PDF" not in popup.message_label.text()
+    assert "“Cells” goes to the bin" in popup.message_label.text()  # task 10.2
+    assert "PDF" not in popup.message_label.text() + delete_note_message("Cells", None)
     assert "PDF" in delete_note_message("Lecture", "notes/1/source.pdf")
     assert "original file" in delete_note_message("Slides", "notes/2/source.pptx")
     popup.reject()

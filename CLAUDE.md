@@ -64,6 +64,9 @@ Node: `id, note_id, parent_id, position, type, content, style, source_page, imag
   (`core/links.py`); the text under it is that row's title, changed with it: in the same undo step in
   its own note, by `save_tree` in others. `node_links` lists the links, `lost_rows` a deleted row's
   new id once it is back.
+- The bin: a deleted note, board or notebook keeps its rows and files, with `deleted_at` set (only on
+  the notebook, not on its notes). Each query for something the student sees needs `_IN_USE`;
+  `note_ids`, for the clean-up, does not. `files.empty_bin` and `delete_expired` delete for good.
 - **The node tree in SQLite is the source of truth. Markdown is an export format.**
   Markdown cannot hold colour, size or stable node ids, so never round-trip through it.
 

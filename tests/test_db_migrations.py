@@ -191,8 +191,10 @@ def test_upgrade_renames_the_source_file_and_changes_nothing_else(tmp_path: Path
         columns = [row[1] for row in conn.execute("PRAGMA table_info(notes)")]
         assert "source_file" in columns and "source_pdf" not in columns
         after = _dump(conn)
-        # Tasks 9.6 and 9.8 added columns since: no initials or font of their own.
-        before["notebooks"] = [(*row, None, None) for row in before["notebooks"]]
+        # Columns added since: no initials (task 9.6) or font (9.8) of their own, and neither a
+        # notebook nor a note is in the bin (10.2).
+        before["notebooks"] = [(*row, None, None, None) for row in before["notebooks"]]
+        before["notes"] = [(*row, None) for row in before["notes"]]
         assert {name: after[name] for name in before} == before
         files = conn.execute("SELECT source_file FROM notes ORDER BY id").fetchall()
         assert [tuple(row) for row in files] == [("notes/1/source.pdf",), (None,), (None,)]

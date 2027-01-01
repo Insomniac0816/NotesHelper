@@ -157,6 +157,7 @@ def test_reset_restores_every_setting(tmp_path: Path) -> None:
         store.REVIEW_IMPORTS: True,
         store.HISTORY_DAYS: 30,
         store.HISTORY_MOST: 50,
+        store.BIN_KEEP: 90,  # task 10.2
         store.EXPORT_FOLDER: ExportFolder.FIXED,
         store.EXPORT_FIXED_FOLDER: str(tmp_path),
         store.BACKUP_SCHEDULE: Schedule.WEEKLY,

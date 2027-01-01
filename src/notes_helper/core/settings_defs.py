@@ -14,6 +14,7 @@ from enum import StrEnum
 from typing import Any, Final
 
 from notes_helper.core import notemate
+from notes_helper.core.bin import BIN_DAY_CHOICES, BIN_DAYS
 from notes_helper.core.customise import DEFAULT_OPACITY as DEFAULT_TINT
 from notes_helper.core.customise import MAX_OPACITY, MIN_OPACITY, Slot, is_colour
 from notes_helper.core.flashcards import DEFAULT_RULES
@@ -380,6 +381,7 @@ CARD_ORDER: Final = Setting("flashcards/order", CardOrder.OVERDUE, EnumOf(CardOr
 # Version history (6.1): days every version is kept, and a cap per note (0: no limit).
 HISTORY_DAYS: Final = Setting("history/recent_days", RECENT_DAYS, IntOf(RECENT_DAY_CHOICES))
 HISTORY_MOST: Final = Setting("history/most", 0, IntOf((0, *MOST_CHOICES)))
+BIN_KEEP: Final = Setting("bin/keep_days", BIN_DAYS, IntOf(BIN_DAY_CHOICES))  # 10.2; 0: never
 EXPORT_FOLDER: Final = Setting("export/folder_mode", ExportFolder.LAST, EnumOf(ExportFolder))
 EXPORT_FIXED_FOLDER: Final = Setting("export/fixed_folder", "", _text)
 # Automatic backups (task 5.4): off until the student picks a folder.
@@ -563,6 +565,7 @@ ALL_SETTINGS: Final[tuple[Setting[Any], ...]] = (
     REVIEW_IMPORTS,
     HISTORY_DAYS,
     HISTORY_MOST,
+    BIN_KEEP,
     EXPORT_FOLDER,
     EXPORT_FIXED_FOLDER,
     BACKUP_SCHEDULE,

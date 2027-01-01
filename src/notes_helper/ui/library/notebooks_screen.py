@@ -44,6 +44,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from notes_helper.core.bin import notebook_to_bin_text
 from notes_helper.core.customise import MIN_OPACITY as MIN_TINT
 from notes_helper.core.customise import PANEL_SWATCHES, card_opacity, readable_tint_colour
 from notes_helper.core.library import (
@@ -57,11 +58,12 @@ from notes_helper.core.library import (
 from notes_helper.core.model import NotebookSummary, Tag
 from notes_helper.core.note_search import FoundNotes, searchable
 from notes_helper.core.settings_defs import CardSize
-from notes_helper.db.files import COVERS_DIR, delete_notebook, duplicate_notebook
+from notes_helper.db.files import COVERS_DIR, duplicate_notebook
 from notes_helper.db.repository import SAVE_ERRORS, Repository
 from notes_helper.ui.colour_menu import AskColour, ColourMenu, ask_colour
 from notes_helper.ui.flow_layout import FlowLayout
 from notes_helper.ui.icon_motion import animate_icons
+from notes_helper.ui.library.bin_popup import BinPopup
 from notes_helper.ui.library.cover_dialog import ChangeCoverPopup
 from notes_helper.ui.library.cover_gallery import CoverGallery
 from notes_helper.ui.library.font_popup import NotebookFontPopup
@@ -92,7 +94,7 @@ from notes_helper.ui.overlay import (
     show_popup,
 )
 from notes_helper.ui.search_field import SearchField
-from notes_helper.ui.settings.store import AppSettings
+from notes_helper.ui.settings.store import BIN_KEEP, AppSettings
 from notes_helper.ui.shortcuts import bind, set_tip, tip_keys
 from notes_helper.ui.theme import current_tokens
 from notes_helper.ui.themed import search_field_icons, set_icon
@@ -156,14 +158,6 @@ def no_match_text(query: str, filtering: bool = False, in_notes: bool = False) -
     return f"No notebooks match “{query.strip()}”."
 
 
-def delete_message(summary: NotebookSummary) -> str:
-    name = summary.notebook.name
-    if summary.notes == 0:
-        return f"“{name}” will be deleted. This cannot be undone."
-    notes = count_label(summary.notes, "note")
-    return f"“{name}” and its {notes} will be deleted. This cannot be undone."
-
-
 def _card_widths(size: CardSize) -> tuple[int, int]:
     """The least and the most the grid makes a card's width."""
     shape = CARD_SHAPES[size]
@@ -175,7 +169,9 @@ class NotebooksScreen(QWidget):
     after a notebook is made, renamed, duplicated, deleted or gets a new cover;
     ``appearance_requested`` asks for Settings at Appearance (the brush, task 7.7);
     ``row_requested(notebook, note, node, text)`` asks for a note at the row found, with
-    ``text`` in its find box (task 8.23); ``back_requested``: Escape in the search bar with
+    ``text`` in its find box (task 8.23); ``bin_settings_requested`` asks for Settings at the bin,
+    and ``notes_gone(ids)`` says which notes and boards were deleted for good (task 10.2);
+    ``back_requested``: Escape in the search bar with
     nothing left to clear."""
 
     open_requested = Signal(int)
@@ -183,6 +179,8 @@ class NotebooksScreen(QWidget):
     back_requested = Signal()
     library_changed = Signal()
     appearance_requested = Signal()
+    bin_settings_requested = Signal()
+    notes_gone = Signal(object)  # set[int]
 
     def __init__(
         self,
@@ -270,6 +268,14 @@ class NotebooksScreen(QWidget):
         self.appearance_button.setToolTip("Appearance")
         self.appearance_button.setAccessibleName("Appearance")
         self.appearance_button.clicked.connect(self.appearance_requested)
+        self.bin_button = PressButton()  # task 10.2
+        self.bin_button.setProperty("role", "iconRound")
+        set_icon(self.bin_button, "delete", "text")
+        self.bin_button.setIconSize(QSize(22, 22))
+        self.bin_button.setFixedSize(48, 48)
+        self.bin_button.setToolTip("Bin")
+        self.bin_button.setAccessibleName("Bin")
+        self.bin_button.clicked.connect(self.open_bin)
         animate_icons(self.sort_button, self.appearance_button)  # task 7.8
         self.new_button = QPushButton("+ New notebook")
         self.new_button.setProperty("role", "primaryLarge")
@@ -283,6 +289,7 @@ class NotebooksScreen(QWidget):
         header.addWidget(self.search, 1)  # narrower in a narrow window (task 8.28)
         header.addWidget(self.sort_button)
         header.addWidget(self.appearance_button)
+        header.addWidget(self.bin_button)
         header.addWidget(self.new_button)
 
         self.error_label = QLabel()
@@ -1060,16 +1067,38 @@ class NotebooksScreen(QWidget):
         summary = self._summary(notebook_id)
         if summary is None:
             return None
-        popup = ConfirmPopup("Delete notebook?", delete_message(summary), "Delete notebook")
+        boards = len(self._repo.list_boards(notebook_id))
+        message = notebook_to_bin_text(
+            summary.notebook.name, summary.notes, boards, self._bin_days()
+        )
+        popup = ConfirmPopup("Delete notebook?", message, "Delete notebook")
 
         def apply() -> None:
             try:
-                delete_notebook(self._repo, notebook_id, self._library_dir)
-            except SAVE_ERRORS as error:  # a picture a board still shows could not be copied
+                self._repo.bin_notebook(notebook_id)
+            except SAVE_ERRORS as error:
                 show_not_saved(self, error)
                 return
             self._changed(notebook_id)
 
         popup.accepted.connect(apply)
+        show_popup(self, popup)
+        return popup
+
+    # The bin (task 10.2)
+
+    def _bin_days(self) -> int:
+        return AppSettings(self._settings).get(BIN_KEEP)
+
+    @Slot()
+    def open_bin(self) -> BinPopup | None:
+        """The deleted notes, notebooks and concept maps, over this screen, which follows what
+        is restored."""
+        if popup_open(self):
+            return None
+        popup = BinPopup(self._repo, self._library_dir, self._bin_days())
+        popup.restored.connect(self._changed)
+        popup.gone.connect(self.notes_gone)
+        popup.settings_requested.connect(self.bin_settings_requested)
         show_popup(self, popup)
         return popup

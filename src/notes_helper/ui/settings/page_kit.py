@@ -35,6 +35,7 @@ OTHER_WORDS: Final = {
     ("reader", "Open notes at"): "startup start where I stopped",
     ("editor", "Confirm before deleting blocks"): "ask warn",
     ("storage", "Keep every version for"): "auto save undo older",
+    ("storage", "Delete for good after"): "trash recycle deleted undelete recover empty",
     ("storage", "Restore from a backup"): "trash bin deleted undelete recover import settings",
     ("storage", "Back up now"): "export settings move to another computer",
     ("about", "Version"): "update privacy offline internet account password",

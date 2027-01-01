@@ -626,8 +626,8 @@ def test_delete_asks_then_opens_the_next_note(qtbot: QtBot, setup: Setup) -> Non
     assert popup is not None
     popup.confirm_button.click()
     assert [n.id for n in setup.repo.list_notes(book.id)] == [second["note"]]
-    assert not folder.exists()
-    assert ReaderState(setup.settings).collapsed(first["note"]) == set()
+    assert folder.exists()  # in the bin (task 10.2), with its reading place
+    assert ReaderState(setup.settings).collapsed(first["note"]) == {first["Location"]}
     assert reader.note_id == second["note"]
     assert reader.sidebar.entry_texts() == ["Chapter 5"]
     qtbot.waitUntil(lambda: not reader.window().findChildren(PopupOverlay), timeout=WAIT_MS)

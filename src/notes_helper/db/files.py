@@ -15,7 +15,9 @@ start, while the app is already in use. ``FILES_LOCK`` keeps it away from a file
 
 A concept map board (task 8.11) has a folder like a note's, for the pictures it keeps: a row's
 picture is copied there when its card is made the board's own, and before the note it belongs
-to is deleted (task 9.1).
+to is deleted for good (task 9.1).
+
+What is in the bin (task 10.2) keeps its folder until it is deleted for good.
 
 Paths stored in the database are relative to the library folder, with forward slashes.
 """
@@ -29,13 +31,16 @@ import shutil
 import threading
 from collections.abc import Callable, Collection, Iterable, Mapping
 from dataclasses import replace
+from datetime import datetime
+from functools import partial
 from pathlib import Path, PurePosixPath
 from typing import Final
 
+from notes_helper.core.bin import BinItem, BinKind
 from notes_helper.core.board import Board
 from notes_helper.core.links import NOWHERE, outside_targets, repointed
 from notes_helper.core.model import Notebook, TreeNode
-from notes_helper.db.repository import NotFoundError, Repository
+from notes_helper.db.repository import SAVE_ERRORS, NotFoundError, Repository
 
 NOTES_DIR: Final = "notes"
 IMAGES_DIR: Final = "images"  # in a note's folder: its pictures
@@ -168,7 +173,7 @@ def _copy_links(
     """The links in the copied ``notes``: those inside the notebook lead to the copied rows.
     Called once every note is copied, for a link may lead to a later one. A link to a deleted
     row of the notebook leads nowhere in the copy, also if that row comes back."""
-    here = {note.id for note in repo.list_notes(source_id)}
+    here = repo.note_ids(source_id)  # with those in the bin
     for note_id in notes:
         nodes = [item.node for top in repo.load_tree(note_id) for item in top.walk()]
         targets = outside_targets(nodes)
@@ -256,12 +261,12 @@ def copy_picture(library_dir: Path, stored: str, note_id: int) -> str:
     return str(folder / target.name)
 
 
-def _delete_with_files(
+def _delete_rows(
     repo: Repository, delete: Callable[[], None], note_ids: Collection[int], library_dir: Path
 ) -> None:
-    """``delete`` the notes and boards ``note_ids``, then their folders. First the pictures
-    that boards still there show are copied into those boards' folders (task 9.1). If that
-    fails, nothing is deleted."""
+    """``delete`` the notes and boards ``note_ids`` for good, but not their folders. First the
+    pictures that boards still there show are copied into those boards' folders (task 9.1). If
+    that fails, nothing is deleted."""
     folders = [PurePosixPath(NOTES_DIR, str(note_id)) for note_id in note_ids]
     with repo.transaction():
         delete()  # first: a placed row leaves its last picture as it goes
@@ -271,18 +276,87 @@ def _delete_with_files(
             if any(PurePosixPath(normal_path(stored)).is_relative_to(folder) for folder in folders)
         }
         repo.move_board_pictures({old: new for old, new in moved.items() if old != new})
+
+
+def _delete_with_files(
+    repo: Repository, delete: Callable[[], None], note_ids: Collection[int], library_dir: Path
+) -> None:
+    _delete_rows(repo, delete, note_ids, library_dir)
     for note_id in note_ids:
         shutil.rmtree(note_dir(library_dir, note_id), ignore_errors=True)
 
 
 def delete_notebook(repo: Repository, notebook_id: int, library_dir: Path) -> None:
-    """Delete a notebook, its notes and boards, and their files. Its cover photo stays in the
-    gallery."""
-    ids = [note.id for note in repo.list_notes(notebook_id)]
-    ids += [board.note_id for board in repo.list_boards(notebook_id)]
+    """Delete a notebook for good, in the bin or not, with all its notes and boards (also those
+    that were in the bin by themselves) and their files. Its cover photo stays in the gallery."""
+    ids = repo.note_ids(notebook_id)
     _delete_with_files(repo, lambda: repo.delete_notebook(notebook_id), ids, library_dir)
 
 
 def delete_note(repo: Repository, note_id: int, library_dir: Path) -> None:
-    """Delete a note or a board, its nodes and its files (the kept original, its pictures)."""
+    """Delete a note or a board for good, in the bin or not, with its nodes and its files (the
+    kept original, its pictures)."""
     _delete_with_files(repo, lambda: repo.delete_note(note_id), [note_id], library_dir)
+
+
+# The bin (task 10.2)
+
+
+def empty_bin(repo: Repository, items: Iterable[BinItem], library_dir: Path) -> set[int]:
+    """Delete these items of the bin for good, all or none of them, then their files. Returns
+    the ids of the notes and boards that are gone."""
+    found = list(items)
+    gone: set[int] = set()
+    for item in found:
+        gone |= _notes_of(repo, item)
+
+    def delete() -> None:
+        for item in found:
+            _delete_item(repo, item)
+
+    _delete_with_files(repo, delete, gone, library_dir)
+    return gone
+
+
+def delete_expired(
+    repo: Repository,
+    library_dir: Path,
+    cutoff: datetime,
+    *,
+    stopped: Callable[[], bool] = lambda: False,
+    failed: Callable[[Exception], None] = lambda error: None,
+) -> set[int]:
+    """Delete for good what was put in the bin at ``cutoff`` or before. Returns the ids of the
+    notes and boards that are gone. Made for a connection of its own while the app is in use:
+    an item restored meanwhile stays, and a new note that gets a deleted one's id keeps its
+    files. One that fails is told to ``failed`` and tried again at the next start."""
+    gone: set[int] = set()
+    for item in reversed(repo.list_bin()):  # the oldest first: a note before its notebook
+        if item.deleted_at > cutoff or stopped():
+            break
+        try:
+            with repo.write_lock():
+                now = {(i.kind, i.id, i.deleted_at) for i in repo.list_bin()}
+                if (item.kind, item.id, item.deleted_at) not in now:
+                    continue  # restored, or gone with its notebook
+                ids = _notes_of(repo, item)
+                _delete_rows(repo, partial(_delete_item, repo, item), ids, library_dir)
+        except SAVE_ERRORS as error:
+            failed(error)
+            continue
+        gone |= ids
+        with repo.write_lock():  # as the clean-up does: nothing can take an id meanwhile
+            for note_id in ids - repo.note_ids():
+                shutil.rmtree(note_dir(library_dir, note_id), ignore_errors=True)
+    return gone
+
+
+def _notes_of(repo: Repository, item: BinItem) -> set[int]:
+    return repo.note_ids(item.id) if item.kind is BinKind.NOTEBOOK else {item.id}
+
+
+def _delete_item(repo: Repository, item: BinItem) -> None:
+    if item.kind is BinKind.NOTEBOOK:
+        repo.delete_notebook(item.id)
+    else:
+        repo.delete_note(item.id)

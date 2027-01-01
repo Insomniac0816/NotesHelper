@@ -182,8 +182,9 @@ def run(argv: Sequence[str] | None = None) -> int:
             window.apply_app_settings()
             set_fallback_icon(window)  # before it shows: the taskbar reads it then
             # What a failed delete, import or edit left behind: listed now, removed once the
-            # window is up (task 9.2).
-            cleanup = StartCleanup(db_path, folder, errors.log)
+            # window is up (task 9.2), with what was in the bin for its time (task 10.2).
+            cleanup = StartCleanup(db_path, folder, errors.log, bin_days=prefs.get(store.BIN_KEEP))
+            cleanup.notes_gone.connect(window.forget_notes)
             window.show()
             errors.window = window
             window.prepare_settings()  # ready before it is opened
