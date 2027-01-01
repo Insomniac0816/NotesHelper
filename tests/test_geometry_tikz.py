@@ -287,7 +287,7 @@ def test_what_only_latex_uses_is_said() -> None:
         (r"\draw (A) --;", "-- needs a place after it"),
         (r"\draw[orange] (A) -- (C);", "orange. Use blue, green"),
         (r"\draw[snake] (A) -- (C);", "is not supported: snake"),
-        (r"\draw ($(A)!0.5!(B)$) -- (C);", "a place that is worked out"),
+        (r"\draw ($(A)!0.3!(B)$) -- (C);", "a place that is worked out"),
         (r"\draw (A) -- (sqrt(2),1);", "sqrt(2"),
         (r"\draw (A) -- +(1,1);", "a single +"),
         (r"\draw (A) -- (A);", "from a point to itself"),

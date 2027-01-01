@@ -339,6 +339,13 @@ def test_every_tool_has_its_letter(alone: Show) -> None:
     assert hand.area.tool is Tool.MOVE
     for tool, name, letter, _ in TOOLS:
         press(getattr(Key, f"Key_{letter}"))
+        if tool is Tool.CONSTRUCT:  # its menu: see test_geometry_construct_ui.py
+            assert hand.area.constructions.isVisible()
+            hand.area.constructions.close()
+            hand.area.construct(hand.area.pen.kind)
+            QApplication.processEvents()
+            hand.popup.activateWindow()
+            QApplication.processEvents()
         assert hand.area.tool is tool and hand.area.hasFocus()
         button = hand.area.tool_buttons[tool]
         assert button.isChecked() and button.toolTip() == f"{name} ({letter})"

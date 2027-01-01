@@ -36,6 +36,7 @@ from notes_helper.core.geometry import (
     Sign,
     angle,
 )
+from notes_helper.core.geometry_rules import Made, Rule
 from notes_helper.core.graph import Graph, GraphLine, LineStyle
 from notes_helper.core.history import SetGraph
 from notes_helper.core.model import Node, NodeType
@@ -67,6 +68,21 @@ CIRCLE = Diagram(
     (Circle("O", 2), Line("P", "Q", Edge("chord"))),
 )
 SHAPES, ROUND = TRIANGLE.to_json(), CIRCLE.to_json()
+# Made points, one of them with no place now, and a measure of each kind (task 10.5).
+MADE = Diagram(
+    (
+        *TRIANGLE.points,
+        Point("M", 0, 0, "M", made=Rule(Made.MIDPOINT, ("A", "C"))),
+        Point("F", 0, 0, "F", made=Rule(Made.FOOT, ("B", "A", "C"))),
+        Point("X", 1, 1, "X", made=Rule(Made.MEET, ("A", "M", "M", "C"))),
+    ),
+    (
+        Polygon(("A", "B", "C"), (Edge(measured=True), Edge("4 cm"), Edge())),
+        Line("B", "F", Edge(measured=True)),
+        Line("B", "X"),
+        replace(angle("A", "C", "B"), measured=True),
+    ),
+)
 WAVE = Graph((GraphLine("y = sin(x)", "green"),)).to_json()
 
 
@@ -137,6 +153,59 @@ def test_a_backup_and_a_copy_of_the_notebook_have_it(
     assert result is not None and result.restored is not None
     restored = Repository(connect(fresh / DATABASE))
     assert [n.graph for n in drawn(restored, note)] == [SHAPES]
+
+
+def test_what_is_made_and_measured_comes_through_all_of_it(
+    repo: Repository, note: int, tmp_path: Path
+) -> None:
+    assert MADE.points[-1].lost and MADE.shapes[1].edge.label == "2.4"  # type: ignore[union-attr]
+    source = MADE.to_json()
+    tree = Tree.from_forest(repo.load_tree(note))
+    (node,) = drawn(repo, note)
+    made = SetGraph(node.id, source).apply(tree)
+    repo.save_tree(note, made, title="Triangles")
+    repo.save_tree(note, SetGraph(node.id, ROUND).apply(made), title="Triangles")
+    assert drawn(repo, note)[0].graph == ROUND
+    versions = [v.id for v in repo.list_versions(note)]
+    assert any(_in_version(repo, note, version) == source for version in versions)
+    copied = clipboard.copy_rows(made, [node.id], lambda _path: None)
+    assert copied is not None
+    back = clipboard.from_json(clipboard.to_json(copied))
+    assert back is not None
+    (pasted,) = clipboard.paste_nodes(
+        back, note_id=note, new_id=lambda: -5, picture=lambda _node: None
+    )
+    backup = create_backup(tmp_path, tmp_path / "b.zip")
+    fresh = tmp_path / "fresh"
+    fresh.mkdir()
+    stage_restore(backup, fresh)
+    assert apply_pending_restore(fresh) is not None
+    restored = drawn(Repository(connect(fresh / DATABASE)), note)[0].graph
+    for found in (pasted.graph, restored, drawn(repo, note)[0].graph):
+        assert found == source and read_drawing(found) == MADE
+
+
+def _in_version(repo: Repository, note: int, version: int) -> str | None:
+    repo.restore_version(version)
+    return drawn(repo, note)[0].graph
+
+
+def test_a_note_shows_round_dots_and_nothing_that_has_no_place(qapp: QApplication) -> None:
+    def painted(diagram: Diagram) -> QImage:
+        image = QImage(400, 400, QImage.Format.Format_ARGB32_Premultiplied)
+        image.fill(0)
+        painter = QPainter(image)
+        look = GraphLook.of(DARK)
+        Scene(diagram, 60, QPointF(60, 320), look.label).paint(painter, look)
+        painter.end()
+        return image
+
+    sides = geo.auto_sides(MADE)
+    named = tuple(replace(p, side=sides.get(p.name, p.side)) for p in MADE.points)
+    free = tuple(replace(p, made=None) for p in named if not p.lost)
+    drawn_now = tuple(shape for _, shape in MADE.seen())
+    assert len(drawn_now) == len(MADE.shapes) - 1
+    assert painted(replace(MADE, points=named)) == painted(Diagram(free, drawn_now))
 
 
 def test_undo_says_diagram(repo: Repository, note: int) -> None:

@@ -1111,6 +1111,32 @@ QToolButton#diagramTool:checked {
 QToolButton#diagramTool:focus {
     border-color: $accent;
 }
+QToolButton#diagramTool[menu="true"] {
+    padding-right: 14px; /* its small arrow is drawn there */
+}
+QFrame#diagramChoices:disabled QPushButton#graphModeButton {
+    color: $text_muted;
+}
+QPushButton#diagramFree {
+    border: 2px solid transparent;
+    border-radius: $round_36;
+    padding: 0 14px;
+    font-size: $size_body;
+    font-weight: 600;
+}
+QPushButton#diagramFree:hover {
+    background-color: $accent_soft;
+}
+QPushButton#diagramFree:focus {
+    border-color: $accent;
+}
+QMenu#diagramMenu::item {
+    min-width: 246px;
+    padding: 8px 18px 28px 12px; /* what to click is under the name */
+}
+QMenu#diagramMenu::icon {
+    padding-left: 10px;
+}
 QFrame#diagramRule {
     background-color: $border;
     border: none;
@@ -1161,6 +1187,10 @@ QLabel#diagramRow {
 QLabel#diagramTitle {
     font-size: $size_heading;
     font-weight: 600;
+}
+QLabel#diagramLost {
+    color: $text;
+    font-size: $size_hint;
 }
 QLabel#diagramWrong {
     color: $danger;

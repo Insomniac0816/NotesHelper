@@ -40,6 +40,8 @@ ICON: Final = Qt.ItemDataRole.UserRole + 2
 CHOSEN: Final = Qt.ItemDataRole.UserRole + 3
 NAME: Final = Qt.ItemDataRole.UserRole + 4
 SEVERAL: Final = Qt.ItemDataRole.UserRole + 5
+HIDDEN: Final = Qt.ItemDataRole.UserRole + 6
+FAINT: Final = 0.5  # how a shape that is not drawn now is listed
 ICONS: Final[dict[type, str]] = {
     geo.Line: "tool_line",
     geo.Polygon: "tool_polygon",
@@ -53,6 +55,8 @@ def thing_icon(diagram: Diagram, ref: Ref) -> str:
     """The icon of ``ref``, "" for a side."""
     found = geo.item(diagram, ref)
     if isinstance(found, geo.Point):
+        if found.made is not None:
+            return "point_made"
         return "tool_text" if found.is_text else "tool_point"
     return ICONS.get(type(found), "")
 
@@ -75,6 +79,7 @@ class _Row(QStyledItemDelegate):
         chosen = bool(index.data(CHOSEN))
         note, sign = index.data(NOTE), index.data(ICON)
         painter.save()
+        painter.setOpacity(FAINT if index.data(HIDDEN) else 1.0)
         if sign:
             place = QRect(rect.left() + 8, rect.center().y() - 7, 16, 16)
             icon(sign, tokens.accent if chosen else tokens.text_muted, 16).paint(painter, place)
@@ -88,7 +93,9 @@ class _Row(QStyledItemDelegate):
         middle = Qt.AlignmentFlag.AlignVCenter
         area = QRect(left, rect.top(), room, rect.height())
         painter.setPen(QColor(tokens.text_muted))
+        painter.setOpacity(1.0)
         painter.drawText(area, middle | Qt.AlignmentFlag.AlignRight, right)
+        painter.setOpacity(FAINT if index.data(HIDDEN) else 1.0)
         font.setBold(chosen)
         painter.setFont(font)
         room -= metrics.horizontalAdvance(right) + 12
@@ -97,6 +104,7 @@ class _Row(QStyledItemDelegate):
         )
         painter.setPen(QColor(tokens.accent if chosen else tokens.text))
         painter.drawText(area, middle | Qt.AlignmentFlag.AlignLeft, words)
+        painter.setOpacity(1.0)
         here = option.state & QStyle.StateFlag.State_HasFocus
         if here and (index.data(SEVERAL) or not chosen):  # one selected shows it itself
             painter.setRenderHint(QPainter.RenderHint.Antialiasing)
@@ -145,6 +153,7 @@ class ThingsList(QListWidget):
             item.setData(NOTE, note)
             item.setData(ICON, thing_icon(diagram, one))
             item.setData(CHOSEN, one in chosen)
+            item.setData(HIDDEN, not one.point and geo.is_hidden(diagram, one))
             item.setData(SEVERAL, len(chosen) > 1)
         self._refs = refs
         rows = [i for i, one in enumerate(refs) if one in chosen]

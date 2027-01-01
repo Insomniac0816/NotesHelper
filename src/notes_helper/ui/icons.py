@@ -372,6 +372,37 @@ _SHAPES: Final[dict[str, str]] = {
     ),
     "tool_angle": '<path d="M19.5 18.5h-15L15.5 5"/><path d="M12.5 18.5a8 8 0 0 0-2.9-6.2"/>',
     "tool_text": '<path d="M5.5 6.5V5h13v1.5M12 5v14M9.5 19h5"/>',
+    # What a diagram makes from its points (task 10.5), and a point that was made.
+    "tool_construct": (
+        '<circle cx="12" cy="5.5" r="2"/><path d="M11 7.3 6 19.5M13 7.3l5 12.2"/>'
+        '<path d="M7.2 15.5q4.8 2.6 9.6 0"/>'
+    ),
+    "made_midpoint": (
+        '<path d="M4 17 20 7"/><circle cx="4" cy="17" r="1.5" fill="C"/>'
+        '<circle cx="20" cy="7" r="1.5" fill="C"/>'
+        '<path d="m12 8.6 3.4 3.4-3.4 3.4L8.6 12z" fill="C"/>'
+    ),
+    "made_foot": (
+        '<path d="M3.5 18.5h17M12 6v12.5"/><circle cx="12" cy="5" r="1.6" fill="C"/>'
+        '<path d="M12 14.5h4v4"/>'
+    ),
+    "made_parallel": (
+        '<path d="M3.5 18.5 16 11.5M8 11.5l12.5-7"/><circle cx="14.2" cy="8" r="1.7" fill="C"/>'
+    ),
+    "made_bisector": (
+        '<path d="M4 14h16"/><circle cx="4" cy="14" r="1.5" fill="C"/>'
+        '<circle cx="20" cy="14" r="1.5" fill="C"/><path d="M12 4v16"/>'
+        '<path d="M12 10.5h3.5V14"/>'
+    ),
+    "made_angle": ('<path d="M20 19H4L13 4.5"/><path d="M4 19 19.5 10" stroke-dasharray="3 3"/>'),
+    "made_tangent": (
+        '<circle cx="9" cy="14.5" r="5.5"/><path d="M3.5 7.6 20 4.5M20 4.5l-7.6 14.8"/>'
+        '<circle cx="20" cy="4.5" r="1.5" fill="C"/>'
+    ),
+    "made_meet": (
+        '<path d="M4.5 6 19.5 18M4.5 18 19.5 6"/><circle cx="12" cy="12" r="2.4" fill="C"/>'
+    ),
+    "point_made": '<path d="M12 7.2 16.8 12 12 16.8 7.2 12z" fill="C"/>',
     "snap": '<path d="M4 9h16M4 15h16M9 4v16M15 4v16"/>',
     "arrow_none": '<path d="M5 12h14"/>',
     "arrow_end": '<path d="M4.5 12h15M14 6.5l5.5 5.5-5.5 5.5"/>',

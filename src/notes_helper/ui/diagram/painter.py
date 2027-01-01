@@ -54,6 +54,7 @@ LINE: Final = 2.5
 NAME_SIZE: Final = 18
 LABEL_SIZE: Final = 17
 DOT: Final = 4.5
+DIAMOND: Final = 6.2  # from its middle to a corner
 GAP: Final = 9.0  # from a point or a line to its words
 ARC: Final = 38.0  # how large an angle is drawn, at most
 ARC_STEP: Final = 6.0
@@ -79,6 +80,11 @@ def _label(text: str, size: int, colour: str) -> Label:
         text = f"${text}$"
     # A formula holds a Qt object, which must not outlive the app: it is not kept.
     return Label(text, size, colour) if "$" in text else _plain_label(text, size, colour)
+
+
+def diamond(at: QPointF, size: float) -> QPolygonF:
+    ways = ((0, -1), (1, 0), (0, 1), (-1, 0))
+    return QPolygonF([at + QPointF(x, y) * size for x, y in ways])
 
 
 @dataclass(frozen=True)
@@ -134,7 +140,7 @@ class Scene:
 
     def _place_words(self) -> list[Words]:
         words: list[Words] = []
-        for index, shape in enumerate(self.diagram.shapes):
+        for index, shape in self.diagram.seen():
             match shape:
                 case Line():
                     words += self._edge_words(shape.edge, shape.a, shape.b, None, Ref(index))
@@ -155,7 +161,7 @@ class Scene:
                     words.append(self._put(shape.label, LABEL_SIZE, at, way, Ref(index)))
         sides = geo.auto_sides(self.diagram)
         for index, point in enumerate(self.diagram.points):
-            if not point.label:
+            if not point.label or point.lost:
                 continue
             stands = sides[point.name] if point.side is Side8.AUTO else point.side
             x, y = DIRECTIONS[stands]
@@ -214,19 +220,23 @@ class Scene:
         look: GraphLook,
         selected: Iterable[Ref] = (),
         accent: str = "",
+        *,
+        sketch: bool = False,
     ) -> None:
-        """``selected``: the things with a band of ``accent`` behind them, in the pop-up."""
+        """In the pop-up, a ``sketch``: ``selected`` has a band of ``accent`` behind it, and a
+        made point is a diamond."""
         opacity = FILL if look.shade <= SHADE else STRONG_FILL
+        shapes = [shape for _, shape in self.diagram.seen()]
         painter.setBrush(Qt.BrushStyle.NoBrush)
-        for shape in self.diagram.shapes:
+        for shape in shapes:
             self._paint_fill(painter, shape, look, opacity)
-        for shape in self.diagram.shapes:
+        for shape in shapes:
             if isinstance(shape, Angle):
                 self._paint_angle(painter, shape, look, opacity)
         for ref in selected:
-            if geo.has(self.diagram, ref):
+            if geo.has(self.diagram, ref) and not geo.is_hidden(self.diagram, ref):
                 self._paint_selected(painter, ref, QColor(accent))
-        for shape in self.diagram.shapes:
+        for shape in shapes:
             self._paint_lines(painter, shape, look)
         pen = QPen(QColor(look.lines["white"]), 2.2)
         pen.setCapStyle(Qt.PenCapStyle.RoundCap)
@@ -235,8 +245,12 @@ class Scene:
         painter.drawPath(self._mark_paths())
         painter.setPen(Qt.PenStyle.NoPen)
         for point in self.diagram.points:
-            if point.dot:
-                painter.setBrush(QColor(look.lines[point.colour]))
+            if not point.dot or point.lost:
+                continue
+            painter.setBrush(QColor(look.lines[point.colour]))
+            if sketch and point.made is not None:
+                painter.drawPolygon(diamond(self.points[point.name], DIAMOND))
+            else:
                 painter.drawEllipse(self.points[point.name], DOT, DOT)
         painter.setBrush(Qt.BrushStyle.NoBrush)
         for words in self.words:
@@ -357,7 +371,7 @@ class Scene:
     def _mark_paths(self) -> QPainterPath:
         """The marks on the sides of every line and polygon, as one path."""
         path = QPainterPath()
-        for shape in self.diagram.shapes:
+        for _, shape in self.diagram.seen():
             if isinstance(shape, Line):
                 self._add_mark(path, shape.edge.mark, self.points[shape.a], self.points[shape.b])
             elif isinstance(shape, Polygon):

@@ -32,7 +32,9 @@ from PySide6.QtWidgets import (
 
 from notes_helper.core import design_scale
 from notes_helper.core import geometry as geo
-from notes_helper.core.geometry import Arrow, Diagram, Fill, Mark, Pen, Ref, Side8, Sign, Tool
+from notes_helper.core.geometry import Arrow, Diagram, Fill, Mark, Ref, Side8, Sign, Tool
+from notes_helper.core.geometry_construct import Builder
+from notes_helper.core.geometry_rules import Made, listing
 from notes_helper.core.graph import LineStyle
 from notes_helper.ui import motion
 from notes_helper.ui.colour_menu import ColourDot
@@ -88,6 +90,42 @@ HINTS: Final = {
     Tool.ANGLE: "Click inside a corner, or its three points with the corner second.",
     Tool.TEXT: "Click where the words go, then type them.",
 }
+ONE_LINE: Final = "Click a line or a side, or two points."
+MADE_HINTS: Final = {  # the name of it, what to click first, and what then
+    Made.MIDPOINT: ("New midpoint", ONE_LINE, ""),
+    Made.FOOT: (
+        "New perpendicular",
+        "Click the point it starts from, then the line.",
+        "It starts {0}. Now click the line, or its two points.",
+    ),
+    Made.PARALLEL: (
+        "New parallel",
+        "Click the point it goes through, then the line.",
+        "It goes through {1}. Now click the line, or its two points.",
+    ),
+    Made.BISECTOR: ("New perpendicular bisector", ONE_LINE, ""),
+    Made.ANGLE: (
+        "New angle bisector",
+        "Click inside a corner, or its three points with the corner second.",
+        "",
+    ),
+    Made.TANGENT: (
+        "New tangents",
+        "Click the point they start from, then the circle.",
+        "They start {0}. Now click the circle.",
+    ),
+    Made.MEET: (
+        "New meeting point",
+        "Click one line, then the other. Two points do for a line.",
+        "Now the other line, or its two points.",
+    ),
+}
+WITH_LINE: Final = frozenset(Made) - {Made.MIDPOINT, Made.MEET}
+MAKE_FREE: Final = "Make free"
+FOLLOWS: Final = "{0}. It follows {1}."
+COMES_BACK: Final = "{0}. It comes back when that changes."
+OWN_LABEL: Final = "Type a label to use your own instead."
+CLEAR_FIRST: Final = "Clear the label to measure it."
 SELECT_HINT: Final = (
     "Draw a box around what you want. {0}+click adds one thing or takes it away, and {0}+A"
     " selects everything."
@@ -312,19 +350,31 @@ class SettingsPanel(QWidget):
     def show_thing(self, diagram: Diagram, ref: Ref) -> None:
         found = geo.item(diagram, ref)
         name = geo.ref_name(diagram, ref)
-        self._start(("thing", ref, type(found)), name)
+        made = found.made if isinstance(found, geo.Point) else None
+        self._start(("thing", ref, made is not None, type(found)), name)
+        if isinstance(found, geo.Point) and made is not None:
+            said = geo.made_words(diagram, made)
+            of = listing([geo.called(diagram, n) for n in made.of], "and")
+            self.about.setText(FOLLOWS.format(said[0].upper() + said[1:], of))
+            reason = geo.reason(diagram, found.name)
+            self.lost.setText(COMES_BACK.format(reason) if reason else "")
+            self.lost.setVisible(bool(reason))
         if ref.side is not None:
             whole = geo.ref_name(diagram, Ref(ref.index))
             tip = f"Delete {whole[0].lower()}{whole[1:]}"
             kind = whole.split(" ")[0].lower()
             self.hint.setText(f"Colour, dashes and fill are the {kind}\u2019s.")
         else:
+            self.hint.setText(self._usual_hint)
             tip = f"Delete {name[0].lower()}{name[1:]}"
         self.delete_button.setToolTip(f"{tip} (Delete)")
         self.delete_button.setAccessibleName(tip)
         self.delete_button.show()
         if isinstance(found, geo.Point):
             self._row_labels["label"].setText("Text" if found.is_text else "Name")
+        holder = found.edge if isinstance(found, geo.Line) else found
+        if isinstance(holder, geo.Edge | geo.Angle) and holder.label:
+            self.hint.setText(OWN_LABEL if holder.measured else CLEAR_FIRST)
         place = self.choices.get("flip")
         if isinstance(found, geo.Line) and isinstance(place, Choices):
             sides = []
@@ -350,7 +400,7 @@ class SettingsPanel(QWidget):
             fill(SimpleNamespace(**shared))
         self._fit()
 
-    def show_tool(self, pen: Pen) -> None:
+    def show_tool(self, pen: Builder) -> None:
         """No thing selected: what the tool does next, and how its shape will look."""
         tool = pen.tool
         if not tool.draws:
@@ -364,8 +414,13 @@ class SettingsPanel(QWidget):
                 Tool.CIRCLE: pen.looks.circle,
                 Tool.ARC: pen.looks.arc,
                 Tool.ANGLE: pen.looks.angle,
+                Tool.CONSTRUCT: pen.looks.line,
             }.get(tool)
-            self._start(("tool", tool), f"New {tool.value}")
+            if tool is Tool.CONSTRUCT:
+                kind = "with line" if pen.kind in WITH_LINE else "point"
+                self._start(("tool", kind), MADE_HINTS[pen.kind][0])
+            else:
+                self._start(("tool", tool), f"New {tool.value}")
             self.hint.setText(self._next_step(pen))
             for fill in self._fills:
                 fill(look)
@@ -373,8 +428,20 @@ class SettingsPanel(QWidget):
         self._fit()
 
     @staticmethod
-    def _next_step(pen: Pen) -> str:
+    def _next_step(pen: Builder) -> str:
         count = len(pen.spots)
+        if pen.tool is Tool.CONSTRUCT:
+            _, first, then = MADE_HINTS[pen.kind]
+            if not count:
+                return first
+            start = pen.spots[0].name
+            if pen.kind is Made.ANGLE:
+                return "Now the corner." if count == 1 else "Now its other side."
+            if pen.kind in (Made.MIDPOINT, Made.BISECTOR) or (
+                pen.kind is Made.MEET and count == 1 and start
+            ):
+                return f"It starts at {start}. Now the other point of that line."
+            return then.format(f"at {start}" if start else "there", start or "that place")
         if not count:
             return HINTS[pen.tool]
         if pen.tool is Tool.LINE:
@@ -409,10 +476,8 @@ class SettingsPanel(QWidget):
         self.wrong.setObjectName("diagramWrong")
         self.wrong.setWordWrap(True)
         self.wrong.hide()
-        self.hint = QLabel()
-        self.hint.setObjectName("chartHint")
-        self.hint.setWordWrap(True)
-        self.hint.setTextFormat(Qt.TextFormat.PlainText)
+        self.hint = self._words("chartHint")
+        self._usual_hint = ""
         kind = key[-1]
         new = key[0] == "tool"
         if new:
@@ -427,21 +492,30 @@ class SettingsPanel(QWidget):
             if "mark" in kind:
                 self._marks()
         elif kind is geo.Point:
+            if key[2]:
+                self.about, self.lost = self._words("chartHint"), self._words("diagramLost")
+                self._rows.addWidget(self.about)
+                self._rows.addWidget(self.lost)
             self._text("Name")
             self._where()
-            self._pick("dot", "Dot", ((True, "Shown", ""), (False, "Hidden", "")))
+            self._pick(
+                "dot", "Dot", ((True, "Shown", ""), (False, "Hidden", "")), free=bool(key[2])
+            )
             self._colour()
         elif kind is geo.Edge:
             self._text("Label")
+            self._measure()
             self._pick("flip", "Place", ((False, "Outside", ""), (True, "Inside", "")))
             self._marks()
-        elif kind in (geo.Line, Tool.LINE):
+        elif kind in (geo.Line, Tool.LINE, "with line"):
             if not new:
                 self._text("Label")
+                self._measure()
                 self._pick("flip", "Place", ((False, UP_DOWN[0], ""), (True, UP_DOWN[1], "")))
             self._colour()
             self._pick("style", "Line", LINES, 52)
-            self._pick("arrow", "Arrow", ARROWS, 48)
+            if kind != "with line":
+                self._pick("arrow", "Arrow", ARROWS, 48)
             if not new:
                 self._marks()
         elif kind in (geo.Polygon, Tool.POLYGON):
@@ -449,11 +523,11 @@ class SettingsPanel(QWidget):
             self._pick("fill", "Fill", FILLS)
             self._pick("style", "Line", LINES, 52)
             if not new:
-                self.hint.setText("Click a side for its own label and mark.")
+                self._usual_hint = "Click a side for its own label and mark."
         elif kind in (geo.Circle, Tool.CIRCLE):
             if not new:
                 self._numbers("Radius", ("radius",))
-                self.hint.setText("In squares of the grid. Or drag its edge.")
+                self._usual_hint = "In squares of the grid. Or drag its edge."
             self._colour()
             self._pick("fill", "Fill", FILLS)
             self._pick("style", "Line", LINES, 52)
@@ -466,6 +540,7 @@ class SettingsPanel(QWidget):
         elif kind in (geo.Angle, Tool.ANGLE):
             if not new:
                 self._text("Label")
+                self._measure()
             self._pick("sign", "Sign", SIGNS, 50)
             self._colour()
             if not new:
@@ -476,6 +551,25 @@ class SettingsPanel(QWidget):
         self._rows.addStretch()
         self.scroller.setWidget(inside)
         inside.show()
+
+    @staticmethod
+    def _words(name: str) -> QLabel:
+        label = QLabel()
+        label.setObjectName(name)
+        label.setWordWrap(True)
+        label.setTextFormat(Qt.TextFormat.PlainText)
+        return label
+
+    def _measure(self) -> None:
+        """Off until it is turned on, and not for a label that the student typed."""
+        self._pick("measured", "Measure", ((False, "Off", ""), (True, "On", "")))
+        choices = self.choices["measured"]
+
+        def fill(found: Any) -> None:
+            holder = found.edge if isinstance(found, geo.Line) else found
+            choices.setEnabled(holder.measured or not holder.label)
+
+        self._fills.append(fill)
 
     def _row(self, name: str, said: str, *widgets: QWidget, stretch: bool = False) -> None:
         row = QHBoxLayout()
@@ -500,7 +594,13 @@ class SettingsPanel(QWidget):
         self._row("label", said, field, stretch=True)
 
         def fill(found: Any) -> None:
-            label = found.edge.label if isinstance(found, geo.Line) else found.label
+            holder = found.edge if isinstance(found, geo.Line) else found
+            label = holder.label
+            if getattr(holder, "measured", False):  # typing starts a label of its own
+                field.setPlaceholderText(label)
+                label = ""
+            else:
+                field.setPlaceholderText("")
             if geo.clean(field.text()) != label:
                 field.setText(label)
 
@@ -582,16 +682,27 @@ class SettingsPanel(QWidget):
         self._row("side", "Place", box)
         self._fills.append(lambda p: box.setCurrentIndex(box.findData(p.side.value)))
 
-    def _pick(self, name: str, said: str, items: tuple[Item, ...], wide: int = 0) -> None:
+    def _pick(
+        self, name: str, said: str, items: tuple[Item, ...], wide: int = 0, *, free: bool = False
+    ) -> None:
+        """``free``: with the button that makes a point free at the end of the row."""
         choices = Choices(said, items, wide)
         choices.picked.connect(lambda value: self.changed.emit(name, value, False))
         self.choices[name] = choices
-        self._row(name, said, choices)
+        widgets: list[QWidget] = [choices]
+        if free:
+            self.free_button = QPushButton(MAKE_FREE)
+            self.free_button.setObjectName("diagramFree")
+            self.free_button.setAutoDefault(False)
+            self.free_button.setFixedHeight(36)
+            self.free_button.setToolTip("It stays here, and follows nothing")
+            self.free_button.clicked.connect(lambda: self.changed.emit("made", None, False))
+            widgets.append(self.free_button)
+        self._row(name, said, *widgets)
 
         def fill(found: Any) -> None:
-            holder = (
-                found.edge if name in ("mark", "flip") and isinstance(found, geo.Line) else found
-            )
+            on_edge = name in ("mark", "flip", "measured") and isinstance(found, geo.Line)
+            holder = found.edge if on_edge else found
             choices.set_value(getattr(holder, name))
 
         self._fills.append(fill)

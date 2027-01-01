@@ -56,7 +56,10 @@ Node: `id, note_id, parent_id, position, type, content, style, source_page, imag
 - A chart (bar, line, pie) is kept the same way, in `graph` too: its JSON has a `chart` key, a
   graph's never does. Read either with `core/drawing.py`. It has its own copy of its numbers.
 - A geometry diagram is kept there too, with a `geometry` key: named points, and shapes that hold
-  the names of their points, so that moving a point moves all joined to it. The app never measures.
+  the names of their points, so that moving a point moves all joined to it. A made point
+  (`core/geometry_rules.py`) keeps its rule (`made`) and the points it comes from, and its place is worked
+  out each time: with no place it and its shapes are hidden, and come back. A length or an angle is measured
+  only when asked for (`measured`), one label at a time, and never in place of a typed one.
 - A table's `content` is JSON: its cells (plain text, with line breaks) and, once a column was
   sized by hand, `widths` as multiples of the text size.
 - A concept map board is backed by a note of its own (a row in `boards`), kept out of the sidebar

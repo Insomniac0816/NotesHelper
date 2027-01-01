@@ -15,6 +15,13 @@ A filled circle measured in points (``circle[radius=2pt]``) is the dot of a poin
 third arc on the same angle are ``\pic``s of their own. Marks are nodes along the side:
 ``node[sloped] {$|$}``, ``{$||$}``, ``{$|||$}``, ``{$>$}`` and ``{$\gg$}``.
 
+A point that is made from others (``core.geometry_rules``) is a place that LaTeX works out too:
+``($(A)!0.5!(B)$)``, ``($(A)!(P)!(B)$)`` and the others of ``_calc``, or ``(intersection of A--B
+and C--D)``. What LaTeX has no short way to say is a plain place with a comment, which is read
+back: ``% bisects A--B--C`` and ``% tangent from P to the circle at O, left``. So is ``% measured``
+after a label that is a length or an angle, and ``% hidden:`` before a line that is not drawn now,
+as a point in it has no place.
+
 Anything else is not dropped silently: a ``Problem`` names the line and what is wrong. What only
 changes how LaTeX draws it (``thick``, ``scale``) is read past, and said in ``Code.remarks``.
 """
@@ -27,6 +34,7 @@ from dataclasses import dataclass, field, replace
 from typing import Final
 
 from notes_helper.core import geometry as geo
+from notes_helper.core import geometry_rules as rules
 from notes_helper.core.geometry import (
     DIRECTIONS,
     Angle,
@@ -45,6 +53,7 @@ from notes_helper.core.geometry import (
     Side8,
     Sign,
 )
+from notes_helper.core.geometry_rules import Made, Rule
 from notes_helper.core.graph import LineStyle
 from notes_helper.core.graph_tikz import Problem
 from notes_helper.core.symbols import BY_CHAR, BY_LATEX
@@ -133,6 +142,24 @@ _NOT_READ: Final = {
     "pgfmathsetmacro": r"is not supported: \pgfmathsetmacro. Write the numbers themselves",
 }
 
+_HIDDEN: Final = "% hidden: "
+_MEASURED: Final = " % measured"
+_HALF: Final = r"0?\.5"
+_AT: Final = r"\(([^()]+)\)"  # a name, with the spaces taken out
+_CALC: Final = (  # with calc, and what each is
+    (re.compile(rf"{_AT}!{_HALF}!{_AT}"), Made.MIDPOINT),
+    (re.compile(rf"{_AT}!{_AT}!{_AT}"), Made.FOOT),
+    (re.compile(rf"{_AT}!{_HALF}!{_AT}!0?\.8!(-?)90:{_AT}"), Made.BISECTOR),
+    (re.compile(rf"{_AT}([+-]){_HALF}\*{_AT}([+-]){_HALF}\*{_AT}"), Made.PARALLEL),
+)
+_CROSSING: Final = re.compile(r"intersection of (\S+?) ?-- ?(\S+) and (\S+?) ?-- ?(\S+)")
+_BISECTS: Final = re.compile(r"bisects (\S+?)--(\S+?)--(\S+)")
+_TOUCHES: Final = re.compile(
+    rf"tangent from (\S+) to the circle at (\S+?)(?: of radius ({_NUMBER}))?, (left|right)"
+)
+_WAS: Final = re.compile(rf"was \(({_NUMBER}),({_NUMBER})\)")
+_MEASURE: Final = re.compile(r"[\d.]+\u00b0?")
+
 
 @dataclass(frozen=True)
 class Code:
@@ -149,19 +176,65 @@ class Code:
 
 def to_tikz(diagram: Diagram) -> str:
     """``diagram`` as TikZ code."""
-    needs = [r"% needs \usepackage{tikz}"]
+    needs, libraries = [r"% needs \usepackage{tikz}"], list[str]()
     if any(isinstance(s, Angle) for s in diagram.shapes):
-        needs.append(r"% needs \usetikzlibrary{angles, quotes}")
-    lines = [*needs, r"\begin{tikzpicture}"]
-    places = diagram.places()
-    lines += [rf"\coordinate ({p.name}) at {_place(p.at)};" for p in diagram.points]
-    for shape in diagram.shapes:
-        lines += _shape_code(shape, places)
+        libraries += ["angles", "quotes"]
+    points = [_coordinate_code(diagram, p) for p in diagram.points]
+    if any("$" in line and not line.startswith(_HIDDEN) for line in points):
+        libraries.append("calc")
+    if libraries:
+        needs.append(rf"% needs \usetikzlibrary{{{', '.join(sorted(libraries))}}}")
+    lines = [*needs, r"\begin{tikzpicture}", *points]
+    places, seen = diagram.places(), {index for index, _ in diagram.seen()}
+    for index, shape in enumerate(diagram.shapes):
+        code = "\n".join(_shape_code(shape, places)).split("\n")
+        lines += code if index in seen else [_HIDDEN + line for line in code]
     sides = geo.auto_sides(diagram)
     for point in diagram.points:
         side = sides[point.name] if point.side is Side8.AUTO else point.side
-        lines += _point_code(point, side)
+        code = _point_code(point, side)
+        lines += [_HIDDEN + line for line in code] if point.lost else code
     return "\n".join([*lines, r"\end{tikzpicture}"])
+
+
+def _coordinate_code(diagram: Diagram, point: Point) -> str:
+    said = _rule_code(diagram, point.made) if point.made is not None else ("", "")
+    line = rf"\coordinate ({point.name}) at {said[0] or _place(point.at)};"
+    line += f" % {said[1]}" if said[1] else ""
+    if not point.lost:
+        return line
+    return f"{_HIDDEN}{line}" + (
+        f" % was {_place(point.at)}" if said[0] or "bisects" in said[1] else ""
+    )
+
+
+def _rule_code(diagram: Diagram, rule: Rule) -> tuple[str, str]:
+    """The place of a made point as LaTeX works it out, or "" and a comment that says it."""
+    of = rule.of
+    turn = "" if rule.end == 1 else "-"
+    there, back = ("+", "-") if rule.end == 1 else ("-", "+")
+    match rule.kind:
+        case Made.MIDPOINT:
+            return f"($({of[0]})!0.5!({of[1]})$)", ""
+        case Made.FOOT:
+            return f"($({of[1]})!({of[0]})!({of[2]})$)", ""
+        case Made.BISECTOR:
+            return f"($({of[0]})!0.5!({of[1]})!{rules.ARM}!{turn}90:({of[1]})$)", ""
+        case Made.PARALLEL:
+            return f"($({of[0]}){there}0.5*({of[2]}){back}0.5*({of[1]})$)", ""
+        case Made.MEET:
+            return f"(intersection of {of[0]}--{of[1]} and {of[2]}--{of[3]})", ""
+        case Made.ANGLE:
+            return "", f"bisects {'--'.join(of)}"
+        case Made.TANGENT:
+            sizes = [
+                s.radius for s in diagram.shapes if isinstance(s, Circle) and s.centre == of[1]
+            ]
+            circle = diagram.shapes[rule.circle]
+            size = circle.radius if isinstance(circle, Circle) else 0.0
+            which = f" of radius {_figure(size)}" if len(sizes) > 1 else ""
+            side = "left" if rule.end == 1 else "right"  # as it is seen from that point
+            return "", f"tangent from {of[0]} to the circle at {of[1]}{which}, {side}"
 
 
 def _figure(value: float) -> str:
@@ -190,17 +263,20 @@ def _shape_code(shape: Shape, places: dict[str, Place]) -> list[str]:
             return [
                 rf"\draw{_look(shape, _ARROW_TEX.get(shape.arrow, ''))} ({shape.a}) --"
                 f"{_edge_code(shape.edge, places[shape.a], places[shape.b], None, shape.colour)}"
-                f" ({shape.b});"
+                f" ({shape.b});{_MEASURED if shape.edge.measured else ''}"
             ]
         case Polygon():
             left = geo.turns_left(places[n] for n in shape.points)
             command, fill = _fill_code(shape.fill)
             path = f"({shape.points[0]})"
             ends = [f"({n})" for n in shape.points[1:]] + ["cycle"]
+            comment = ""
             for (a, b), edge, end in zip(shape.sides(), shape.edges, ends, strict=True):
                 said = _edge_code(edge, places[a], places[b], left, shape.colour)
-                path += f"\n  --{said} {end}" if said else f" -- {end}"
-            return [rf"\{command}{_look(shape, *fill)} {path};"]
+                path += f"\n  --{said} {end}" if said or comment else f" -- {end}"
+                comment = _MEASURED if edge.measured else ""  # it is the last on its line
+                path += comment if end != "cycle" else ""
+            return [rf"\{command}{_look(shape, *fill)} {path};{comment}"]
         case Circle():
             command, fill = _fill_code(shape.fill)
             radius = _figure(shape.radius)
@@ -243,16 +319,17 @@ def _edge_code(edge: Edge, a: Place, b: Place, outside: bool | None, colour: str
 
 def _angle_code(shape: Angle, places: dict[str, Place]) -> list[str]:
     draw = f"draw={_TO_TEX[shape.colour]}"
+    measured = _MEASURED if shape.measured else ""
     first, last = geo.ordered(shape, places)
     if shape.sign is Sign.RIGHT:
         path = f"{{right angle={first}--{shape.vertex}--{last}}}"
-        return [rf"\pic{_options(draw, 'angle radius=3mm', *_pic_words(shape))} {path};"]
+        return [rf"\pic{_options(draw, 'angle radius=3mm', *_pic_words(shape))} {path};{measured}"]
     path = f"{{angle={first}--{shape.vertex}--{last}}}"
     sizes = _ARC_SIZES[: shape.sign.arcs]
     fill = (f"fill={_TO_TEX[shape.colour]}", f"fill opacity={OPACITY}") if shape.fill else ()
     outer = _options(draw, *fill, f"angle radius={sizes[-1]}", *_pic_words(shape))
     inner = [rf"\pic{_options(draw, f'angle radius={size}')} {path};" for size in sizes[:-1]]
-    return [rf"\pic{outer} {path};", *inner]
+    return [rf"\pic{outer} {path};{measured}", *inner]
 
 
 def _pic_words(shape: Angle) -> tuple[str, ...]:
@@ -387,6 +464,7 @@ class _Look:
     sloped: bool = False
     midway: bool = False
     words: str | None = None  # "..." on a pic
+    words_at: int = 0
     given: dict[str, str] = field(default_factory=dict)
 
 
@@ -409,8 +487,12 @@ class _Part:
 
 
 class _Reader:
-    def __init__(self, source: str) -> None:
-        self.source = source
+    def __init__(self, source: str, places: dict[str, Place] | None = None) -> None:
+        self.source = re.sub(  # what is hidden is read too, in the same places
+            rf"(?m)^([ \t]*){_HIDDEN}", lambda m: m[1] + " " * len(_HIDDEN), source
+        )
+        self.known = places or {}  # where tangents touch, if that was worked out before
+        self.tangents: dict[str, tuple[str, str, float | None, int]] = {}
         self.at = 0
         self.problems: list[Problem] = []
         self.remarks: list[str] = []
@@ -615,9 +697,9 @@ class _Reader:
             text, closed, rest = whole[1:].rpartition('"')
             if not closed or rest.strip():
                 self.problem(at, "is not supported: words after the quotation marks of a label")
-            look.words = _unwrapped(text)
+            look.words, look.words_at = _unwrapped(text), at
         elif key == "pic text":
-            look.words = _unwrapped(value)
+            look.words, look.words_at = _unwrapped(value), at
         elif _LATEX_ONLY.fullmatch(key):
             self._remark(f"{key}={value}" if value else key)
         else:
@@ -665,7 +747,71 @@ class _Reader:
         return value
 
     def _place(self) -> str | Place:
-        """The place in round brackets here: a point's name, or where it is."""
+        """The place in round brackets here: a point's name, or where it is. One that is made
+        from others is a point too, a hidden one."""
+        place = self._where()
+        if not isinstance(place, Rule):
+            return place
+        same = next((n for n, p in self.points.items() if place.is_same(p.made)), None)
+        if same is not None:
+            return same
+        name = geo.free_text_name(Diagram(tuple(self.points.values())), stem="P")
+        self._add(self._made(name, place))
+        return name
+
+    def _made(self, name: str, rule: Rule) -> Point:
+        """The point that ``rule`` makes. One that has no place says where it was."""
+        was = _WAS.search(self._rest_of_line())
+        at = [self.points[n].at for n in rule.of]
+        found = rules.place(rule, at) if was is None else (float(was[1]), float(was[2]))
+        place = found if isinstance(found, tuple) else at[0]
+        return Point(name, *place, dot=False, made=rule)
+
+    def _rest_of_line(self) -> str:
+        return self.source[self.at : self._line_end(self.at)]
+
+    def _comment(self) -> str:
+        """What stands after a % on the rest of this line."""
+        rest = self._rest_of_line().strip()
+        return rest[1:].strip() if rest.startswith("%") else ""
+
+    def _rule(self, text: str) -> Rule | None:
+        """The rule of a place such as ``$(A)!0.5!(B)$``; None for a plain place."""
+        crossing = _CROSSING.fullmatch(" ".join(text.split()))
+        if crossing is not None:
+            return self._sound(Rule(Made.MEET, crossing.groups()))
+        if not text.startswith("$"):
+            return None
+        inside = "".join(text.strip("$").split())
+        for pattern, kind in _CALC:
+            match = pattern.fullmatch(inside)
+            if match is None:
+                continue
+            said = match.groups()
+            if kind is Made.MIDPOINT:
+                return self._sound(Rule(kind, said))
+            if kind is Made.FOOT:
+                return self._sound(Rule(kind, (said[1], said[0], said[2])))
+            if kind is Made.BISECTOR and said[1] == said[3]:
+                return self._sound(Rule(kind, said[:2], -1 if said[2] else 1))
+            if kind is Made.PARALLEL and said[1] != said[3]:
+                return self._sound(
+                    Rule(kind, (said[0], said[4], said[2]), 1 if said[1] == "+" else -1)
+                )
+        raise _UnsupportedError(
+            "is not supported: a place that is worked out, ($…$). Only ($(A)!0.5!(B)$), "
+            "($(A)!(P)!(B)$) and what the app writes"
+        )
+
+    def _sound(self, rule: Rule) -> Rule:
+        for name in rule.of:
+            if name not in self.points:
+                raise _UnsupportedError(f"uses the point ({name[:40]}), which is not there yet")
+        if not rule.is_sound():
+            raise _UnsupportedError("is not right: a place made from others needs different points")
+        return rule
+
+    def _where(self) -> str | Place | Rule:
         steps = 0
         while self.source.startswith("+", self.at):
             steps += 1
@@ -673,8 +819,11 @@ class _Reader:
         if steps not in (0, 2):
             raise _UnsupportedError("is not supported: a single +. Use ++ or a name")
         text = self.group("(", ")").strip()
-        if text.startswith("$"):
-            raise _UnsupportedError("is not supported: a place that is worked out, ($…$)")
+        rule = self._rule(text)
+        if rule is not None:
+            if steps:
+                raise _UnsupportedError("is not supported: ++ before a place that is worked out")
+            return rule
         if ":" in text:
             turn, _, far = text.partition(":")
             try:
@@ -735,9 +884,30 @@ class _Reader:
             raise _UnsupportedError(rf"is not right: write \coordinate ({name}) at (1,2);")
         self.skip()
         self.current = None
-        at = self._at(self._place())
+        place = self._where()
         self._end()
-        self._add(Point(name, *at, dot=False))
+        if isinstance(place, Rule):
+            self._add(self._made(name, place))
+            return
+        at = self._at(place)
+        rule = self._said_rule(name)
+        if rule is not None:
+            self._add(self._made(name, rule))
+        else:
+            self._add(Point(name, *self.known.get(name, at), dot=False))
+
+    def _said_rule(self, name: str) -> Rule | None:
+        """The rule in the comment after a plain place. A tangent has one once its circle was
+        read (``diagram``). Any other comment is only that."""
+        comment = self._comment()
+        bisects, touches = _BISECTS.match(comment), _TOUCHES.match(comment)
+        if bisects is not None and self.points.keys() >= set(bisects.groups()):
+            rule = Rule(Made.ANGLE, bisects.groups())
+            return rule if rule.is_sound() else None
+        if touches is not None and self.points.keys() >= set(touches.groups()[:2]):
+            size = float(touches[3]) if touches[3] else None
+            self.tangents[name] = touches[1], touches[2], size, 1 if touches[4] == "left" else -1
+        return None
 
     def _node(self) -> None:
         look = self._look()
@@ -747,15 +917,19 @@ class _Reader:
             raise _UnsupportedError(r"is not right: write \node at (1,2) {words};")
         self.skip()
         self.current = None
-        place = self._place()
+        place = self._where() if name else self._place()
         words = _from_words(self.group("{", "}"))
         self._end()
         look.side = look.side or look_after.side
         if name:
             self._new_name(name)
-            self._add(Point(name, *self._at(place), dot=False))
+            if isinstance(place, Rule):
+                self._add(self._made(name, place))
+            else:
+                self._add(Point(name, *self._at(place), dot=False))
             place = name
         elif not isinstance(place, str):
+            assert not isinstance(place, Rule)  # _place made it a point
             name = geo.free_text_name(Diagram(tuple(self.points.values())))
             self._add(Point(name, *place, dot=False))
             place = name
@@ -1006,8 +1180,18 @@ class _Reader:
                 turned = -1.0 if note.look.swap else 1.0
                 way = turned * (a[1] - b[1]), turned * (b[0] - a[0])
             flip = way[0] * usual[0] + way[1] * usual[1] < -1e-9
-            edge = replace(edge, label=_from_words(note.words), flip=flip)
+            label = _from_words(note.words)
+            edge = replace(edge, label=label, flip=flip, measured=self._measured(note.at, label))
         return edge
+
+    def _measured(self, at: int, label: str) -> bool:
+        """Whether ``% measured`` is said of the ``label`` at ``at``, the last one before it on
+        its line. A label that is no number is the student's own."""
+        line = self.source[at : self._line_end(at)]
+        said = re.search(r"(?<!\\)%\s*measured\b", line)
+        if said is None or _MEASURE.fullmatch(label) is None:
+            return False
+        return re.search(r"\bnode\b|\\pic\b", line[: said.start()]) is None
 
     def _merge(self, shape: Shape) -> None:
         """A shape that is filled first and drawn after, or the other way round, is one."""
@@ -1040,7 +1224,10 @@ class _Reader:
             if name not in self.points:
                 raise _UnsupportedError(f"uses the point ({name[:40]}), which is not there yet")
         places = {n: p.at for n, p in self.points.items()}
-        if len({a, vertex, b}) < 3 or places[vertex] in (places[a], places[b]):
+        flat = places[vertex] in (places[a], places[b])
+        if flat and any(self.points[n].made for n in (a, vertex, b)):
+            flat = False  # made so, and hidden until there is a corner again
+        if len({a, vertex, b}) < 3 or flat:
             raise _UnsupportedError("is not right: an angle needs three points")
         large = geo.is_large(a, vertex, b, places)
         words = _from_words(look.words) if look.words else ""
@@ -1053,6 +1240,7 @@ class _Reader:
             large=large,
             fill=look.fill is not None or bool(match[1]),  # a square is never filled
             colour=look.colour or look.fill or "white",
+            measured=self._measured(look.words_at, words),
         )
         key = made.a, made.vertex, made.b, large
         index = self.arcs.get(key)
@@ -1070,6 +1258,7 @@ class _Reader:
                 sign=Sign(str(other.sign.arcs + 1)),
                 label=other.label or made.label,
                 fill=other.fill or made.fill,
+                measured=other.measured or made.measured,
             )
             return
         self.arcs[key] = len(self.shapes)
@@ -1078,13 +1267,27 @@ class _Reader:
     # What it all is
 
     def diagram(self) -> Diagram:
-        made = Diagram(tuple(self.points.values()), tuple(self.shapes))
+        points = dict(self.points)
+        for name, (start, centre, radius, end) in self.tangents.items():
+            if name in points and (circle := self._circle_at(centre, radius)) is not None:
+                rule = Rule(Made.TANGENT, (start, centre), end, circle)
+                points[name] = replace(points[name], made=rule if rule.is_sound() else None)
+        made = Diagram(tuple(points.values()), tuple(self.shapes))
         sides = geo.auto_sides(made)
-        points = [
+        placed = tuple(
             replace(p, side=Side8.AUTO) if not p.label or p.side is sides[p.name] else p
             for p in made.points
+        )
+        return replace(made, points=placed)
+
+    def _circle_at(self, centre: str, radius: float | None) -> int | None:
+        """Which shape is the circle at ``centre``, the one nearest to ``radius`` of several."""
+        found = [
+            (abs(shape.radius - radius) if radius is not None else 0.0, index)
+            for index, shape in enumerate(self.shapes)
+            if isinstance(shape, Circle) and shape.centre == centre
         ]
-        return replace(made, points=tuple(points))
+        return min(found)[1] if found else None
 
 
 def _ring(shape: Polygon | Circle) -> object:
@@ -1140,7 +1343,16 @@ def from_tikz(source: str) -> Code:
         limit = f"{MAX_LENGTH:,}"
         long = f"is not supported: the code is longer than {limit} characters"
         return Code(Diagram(), (Problem(1, long),))
-    reader = _Reader(source.replace("\r\n", "\n"))
+    source = source.replace("\r\n", "\n")
+    reader = _Reader(source)
     reader.read()
+    if reader.tangents:  # the numbers of a tangent are old once its point was changed in the code
+        places = {
+            p.name: p.at
+            for p in reader.diagram().points
+            if p.made is not None and p.name in reader.tangents and not p.lost
+        }
+        reader = _Reader(source, places)
+        reader.read()
     problems = sorted(reader.problems, key=lambda p: p.line)
     return Code(reader.diagram(), tuple(problems), tuple(reader.remarks))

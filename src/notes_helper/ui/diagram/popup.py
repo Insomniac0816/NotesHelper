@@ -53,6 +53,7 @@ LOOKS: Final[dict[Tool, tuple[str, type]]] = {
     Tool.CIRCLE: ("circle", geo.Circle),
     Tool.ARC: ("arc", geo.Arc),
     Tool.ANGLE: ("angle", geo.Angle),
+    Tool.CONSTRUCT: ("line", geo.Line),
 }
 LOOK_FIELDS: Final = ("colour", "style", "fill", "arrow", "sign")
 
@@ -265,6 +266,7 @@ class DiagramPopup(Popup):
     def _pick(self, refs: object) -> None:
         """Picked in the list: what was half-way in the drawing stops."""
         self.area.stop()
+        self.area.say("")
         self.choose(refs)
         if self._refs:
             self.area.go_to(self._refs[0])
@@ -317,6 +319,8 @@ class DiagramPopup(Popup):
             self._refresh()
         elif not typed:
             self.settings.show_thing(self.diagram, ref)
+        if name == "made":  # its button is gone
+            self._to_area()
 
     def _set_look(self, name: str, value: Any) -> None:
         """The next shape of the tool in use looks the same."""

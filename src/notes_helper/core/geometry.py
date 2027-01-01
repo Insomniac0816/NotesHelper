@@ -6,7 +6,14 @@ A ``Diagram`` is what is stored, in the ``graph`` of an image node, as a graph o
 holds the names of its points, never places, so moving a point moves all that is joined to
 it. One unit is one square of the grid, and one centimetre in LaTeX (``core.geometry_tikz``).
 
-A label says only what the student typed: nothing here measures a length or an angle.
+A point can be made from others (``Point.made``, ``core.geometry_rules``): a midpoint stays in
+the middle. Each ``Diagram`` works out where its made points are as it comes to be, so whatever
+changes it, they are right. They come after the points they are made from, so none can lead
+back to itself. One that has no place now is ``lost``: it keeps its last place, and it and all
+that is joined to it are not drawn (``seen``) until it has one again.
+
+A label says what the student typed, or, only if they turned that on for it (``measured``), the
+length or the angle there is, rounded. That too is worked out with each ``Diagram``.
 """
 
 from __future__ import annotations
@@ -20,19 +27,20 @@ from enum import StrEnum
 from itertools import pairwise
 from typing import Final
 
+from notes_helper.core import geometry_rules as rules
+from notes_helper.core.geometry_rules import Made, Rule, Why
+from notes_helper.core.geometry_rules import Place as Place
 from notes_helper.core.graph import LineStyle
 
 KEY: Final = "geometry"  # in the JSON: what tells a diagram from a graph and a chart
 MAX_POINTS: Final = 60
 MAX_SHAPES: Final = 100
 MAX_TEXT: Final = 80  # characters of a name or a label
-MAX_PLACE: Final = 1000.0  # how far from 0 a point can be
+MAX_PLACE: Final = rules.FURTHEST  # how far from 0 a point can be
 MIN_RADIUS: Final = 0.05
 GRID: Final = 0.5  # points snap to half squares
 DIGITS: Final = 3
 COLOURS: Final = ("white", "blue", "green", "yellow", "red")
-
-Place = tuple[float, float]
 
 _PLAIN_NAME: Final = re.compile(r"[A-Za-z][A-Za-z0-9']*")
 _BAD_NAME: Final = re.compile(r"[(),:;.{}$\\%\[\]\s]")
@@ -107,7 +115,8 @@ class Sign(StrEnum):
 
 @dataclass(frozen=True)
 class Point:
-    """``name`` is what shapes and LaTeX call it, ``label`` what stands beside it."""
+    """``name`` is what shapes and LaTeX call it, ``label`` what stands beside it. ``made``: how
+    it follows other points; None for one that the student placed."""
 
     name: str
     x: float
@@ -116,6 +125,8 @@ class Point:
     dot: bool = True
     side: Side8 = Side8.AUTO
     colour: str = "white"
+    made: Rule | None = None
+    lost: bool = False  # it is made, and has no place now
 
     @property
     def at(self) -> Place:
@@ -130,11 +141,13 @@ class Point:
 @dataclass(frozen=True)
 class Edge:
     """The label and the mark of a line, or of one side of a polygon. ``flip``: the label on
-    the other side than usual: inside a polygon, or below a line."""
+    the other side than usual: inside a polygon, or below a line. ``measured``: the label is the
+    length there is."""
 
     label: str = ""
     flip: bool = False
     mark: Mark = Mark.NONE
+    measured: bool = False
 
 
 @dataclass(frozen=True)
@@ -218,6 +231,7 @@ class Angle:
     large: bool = False  # the outer way round
     fill: bool = True
     colour: str = "yellow"
+    measured: bool = False  # the label is the angle there is
 
     @property
     def joined(self) -> tuple[str, ...]:
@@ -240,6 +254,26 @@ class Ref:
 class Diagram:
     points: tuple[Point, ...] = ()
     shapes: tuple[Shape, ...] = ()
+
+    def __post_init__(self) -> None:
+        if any(p.made is not None or p.lost for p in self.points):
+            object.__setattr__(self, "points", _worked_out(self.points, self.shapes))
+        if any(map(_is_measured, self.shapes)):
+            object.__setattr__(self, "shapes", _with_measures(self.points, self.shapes))
+
+    def seen(self) -> Iterator[tuple[int, Shape]]:
+        """The shapes that are drawn, with their index: none that is joined to a lost point."""
+        lost = {p.name for p in self.points if p.lost}
+        made = {p.name for p in self.points if p.made is not None}
+        places = self.places() if made else {}
+        for index, shape in enumerate(self.shapes):
+            if lost and not lost.isdisjoint(shape.joined):
+                continue
+            if made and isinstance(shape, Angle) and not made.isdisjoint(shape.joined):
+                corner = places[shape.vertex]
+                if min(math.dist(corner, places[n]) for n in (shape.a, shape.b)) < 1e-6:
+                    continue  # the foot is on an end of its line: there is no corner
+            yield index, shape
 
     def is_blank(self) -> bool:
         """Nothing that shows: points with no dot, no label and nothing joined do not."""
@@ -294,9 +328,10 @@ class Diagram:
             point = _point_from(item)
             if point is not None and point.name not in points:
                 points[point.name] = point
-        shapes = [_shape_from(item) for item in _dicts(data.get("shapes"))[:MAX_SHAPES]]
-        good = tuple(s for s in shapes if s is not None and is_sound(s, points))
-        return cls(tuple(points.values()), good)
+        found = [_shape_from(item) for item in _dicts(data.get("shapes"))[:MAX_SHAPES]]
+        good = [i for i, s in enumerate(found) if s is not None and is_sound(s, points)]
+        shapes = tuple(s for i, s in enumerate(found) if s is not None and i in good)
+        return cls(_on_circles(points.values(), {old: new for new, old in enumerate(good)}), shapes)
 
 
 # JSON: what is as usual is left out
@@ -312,7 +347,8 @@ def _short(value: float) -> float:
 
 
 def _point_data(point: Point) -> dict[str, object]:
-    data: dict[str, object] = {"name": point.name, "x": _short(point.x), "y": _short(point.y)}
+    x, y = _short(tidy(point.x)), _short(tidy(point.y))
+    data: dict[str, object] = {"name": point.name, "x": x, "y": y}
     if point.label:
         data["label"] = point.label
     if not point.dot:
@@ -320,6 +356,13 @@ def _point_data(point: Point) -> dict[str, object]:
     if point.side is not Side8.AUTO:
         data["side"] = point.side.value
     data["colour"] = point.colour
+    if point.made is not None:
+        made: dict[str, object] = {"kind": point.made.kind.value, "of": list(point.made.of)}
+        if point.made.end != 1:
+            made["end"] = point.made.end
+        if point.made.kind is Made.TANGENT:
+            made["circle"] = point.made.circle
+        data["made"] = made
     return data
 
 
@@ -331,6 +374,8 @@ def _edge_data(edge: Edge) -> dict[str, object]:
         data["flip"] = True
     if edge.mark:
         data["mark"] = edge.mark.value
+    if edge.measured:
+        data["measured"] = True
     return data
 
 
@@ -354,6 +399,8 @@ def _shape_data(shape: Shape) -> dict[str, object]:
         case Angle():
             data |= {"kind": "angle", "points": list(shape.joined), "sign": shape.sign.value}
             data |= {"label": shape.label, "large": shape.large, "fill": shape.fill}
+            if shape.measured:
+                data["measured"] = True
     if not isinstance(shape, Angle):
         data["style"] = shape.style.value
     return data
@@ -394,12 +441,27 @@ def _point_from(data: dict[str, object]) -> Point | None:
         data.get("dot") is not False,
         _one_of(Side8, data.get("side"), Side8.AUTO),
         _colour(data.get("colour"), "white"),
+        _rule_from(data.get("made")),
     )
+
+
+def _rule_from(data: object) -> Rule | None:
+    """A rule that cannot be used leaves its point free, where it was."""
+    if not isinstance(data, dict) or data.get("kind") not in {k.value for k in Made}:
+        return None
+    of, end, circle = data.get("of"), data.get("end", 1), data.get("circle", -1)
+    if not isinstance(of, list) or not all(isinstance(n, str) for n in of):
+        return None
+    if type(end) is not int or type(circle) is not int:
+        return None
+    rule = Rule(Made(data["kind"]), tuple(of), end, circle)
+    return rule if rule.is_sound() else None
 
 
 def _edge_from(data: dict[str, object]) -> Edge:
     mark = _one_of(Mark, data.get("mark"), Mark.NONE)
-    return Edge(_text(data.get("label")), data.get("flip") is True, mark)
+    measured = data.get("measured") is True
+    return Edge(_text(data.get("label")), data.get("flip") is True, mark, measured)
 
 
 def _shape_from(data: dict[str, object]) -> Shape | None:
@@ -433,6 +495,7 @@ def _shape_from(data: dict[str, object]) -> Shape | None:
                 large=data.get("large") is True,
                 fill=data.get("fill") is not False,
                 colour=_colour(data.get("colour"), "yellow"),
+                measured=data.get("measured") is True,
             )
     return None
 
@@ -445,6 +508,141 @@ def is_sound(shape: Shape, points: Iterable[str]) -> bool:
     if isinstance(shape, Polygon):
         return len(set(names)) >= 3 and all(a != b for a, b in shape.sides())
     return len(set(names)) == len(names)
+
+
+# What is worked out
+
+
+def _worked_out(points: tuple[Point, ...], shapes: tuple[Shape, ...]) -> tuple[Point, ...]:
+    """Each made point where its rule puts it. One whose rule names something that is not there
+    (it was deleted) stays where it is, as a free point."""
+    places: dict[str, Place | None] = {}
+    done: list[Point] = []
+    for point in points:
+        rule = point.made
+        circle = None
+        if rule is not None and rule.kind is Made.TANGENT:
+            circle = shapes[rule.circle] if 0 <= rule.circle < len(shapes) else None
+            if not isinstance(circle, Circle) or circle.centre != rule.of[1]:
+                rule = None
+        if rule is None or not places.keys() >= set(rule.of):
+            point = freed(point)
+            places[point.name] = point.at
+        else:
+            at = [p for name in rule.of if (p := places[name]) is not None]
+            radius = circle.radius if isinstance(circle, Circle) else 0.0
+            found = rules.place(rule, at, radius) if len(at) == len(rule.of) else None
+            if isinstance(found, tuple):
+                point = replace(point, x=found[0], y=found[1], lost=False)
+                places[point.name] = found
+            else:
+                point = replace(point, x=tidy(point.x), y=tidy(point.y), lost=True)
+                places[point.name] = None
+        done.append(point)
+    return tuple(done)
+
+
+def freed(point: Point) -> Point:
+    """``point`` following nothing any more, where it is."""
+    if point.made is None and not point.lost:
+        return point
+    return replace(point, x=tidy(point.x), y=tidy(point.y), made=None, lost=False)
+
+
+def followers(diagram: Diagram, names: Iterable[str]) -> frozenset[str]:
+    """The points that move with ``names``, without those."""
+    found = set(names)
+    start = frozenset(found)
+    for point in diagram.points:  # each is after those it comes from
+        if point.made is not None and not found.isdisjoint(point.made.of):
+            found.add(point.name)
+    return frozenset(found) - start
+
+
+def free(diagram: Diagram, names: Iterable[str]) -> tuple[str, ...]:
+    """Those of ``names`` that the student can move."""
+    return tuple(n for n in names if diagram.point(n).made is None)
+
+
+def _in_order(points: Iterable[Point]) -> tuple[Point, ...] | None:
+    """Each made point after those it comes from, and else as they are. None if one of them
+    would come from itself."""
+    waiting, done = list(points), dict[str, Point]()
+    while waiting:
+        ready = next((p for p in waiting if p.made is None or done.keys() >= set(p.made.of)), None)
+        if ready is None:
+            return None
+        waiting.remove(ready)
+        done[ready.name] = ready
+    return tuple(done.values())
+
+
+def _on_circles(points: Iterable[Point], new: dict[int, int]) -> tuple[Point, ...]:
+    """``points`` when the shapes have other places in their list, ``new`` by old: a tangent
+    keeps its circle."""
+
+    def there(point: Point) -> Point:
+        rule = point.made
+        if rule is None or rule.kind is not Made.TANGENT:
+            return point
+        return replace(point, made=replace(rule, circle=new.get(rule.circle, -1)))
+
+    return tuple(map(there, points))
+
+
+def figure(value: float) -> str:
+    """A measure as it is shown: one digit after the point, and none for ``3``."""
+    return f"{value:.1f}".removesuffix(".0")
+
+
+def _is_measured(shape: Shape) -> bool:
+    match shape:
+        case Line():
+            return shape.edge.measured
+        case Polygon():
+            return any(e.measured for e in shape.edges)
+        case Angle():
+            return shape.measured
+    return False
+
+
+def _with_measures(points: tuple[Point, ...], shapes: tuple[Shape, ...]) -> tuple[Shape, ...]:
+    places = {p.name: p.at for p in points}
+
+    def length(edge: Edge, a: str, b: str) -> Edge:
+        said = figure(math.dist(places[a], places[b])) if edge.measured else edge.label
+        return edge if said == edge.label else replace(edge, label=said)
+
+    def there(shape: Shape) -> Shape:
+        if not _is_measured(shape) or not places.keys() >= set(shape.joined):
+            return shape
+        match shape:
+            case Line():
+                return replace(shape, edge=length(shape.edge, shape.a, shape.b))
+            case Polygon():
+                sides = zip(shape.edges, shape.sides(), strict=True)
+                return replace(shape, edges=tuple(length(e, a, b) for e, (a, b) in sides))
+            case Angle():
+                return replace(shape, label=f"{figure(turn(shape, places)[1])}\u00b0")
+        return shape
+
+    return tuple(map(there, shapes))
+
+
+def reason(diagram: Diagram, name: str) -> str:
+    """Why the point ``name`` has no place now, "" if it has one."""
+    point = diagram.point(name)
+    rule = point.made
+    if rule is None or not point.lost:
+        return ""
+    gone = next((n for n in rule.of if diagram.point(n).lost), None)
+    if gone is not None:
+        return f"{called(diagram, gone)} has no place now"
+    circle = diagram.shapes[rule.circle] if rule.kind is Made.TANGENT else None
+    radius = circle.radius if isinstance(circle, Circle) else 0.0
+    why = rules.place(rule, [diagram.at(n) for n in rule.of], radius)
+    said = [called(diagram, n) for n in rule.of]
+    return rules.reason(rule, why, said) if isinstance(why, Why) else ""
 
 
 # Names
@@ -479,13 +677,23 @@ def renamed(diagram: Diagram, index: int, label: str) -> Diagram:
     """Point ``index`` with ``label`` beside it. That is its name too if it can be one and is
     free, so the LaTeX and the list say what the student sees."""
     point, label = diagram.points[index], clean(label)
-    free = all(p.name != label for i, p in enumerate(diagram.points) if i != index)
-    name = label if point.dot and _PLAIN_NAME.fullmatch(label) and free else point.name
-    done = diagram.with_point(index, replace(point, label=label, name=name))
+    unused = all(p.name != label for i, p in enumerate(diagram.points) if i != index)
+    name = label if point.dot and _PLAIN_NAME.fullmatch(label) and unused else point.name
+    changed = replace(point, label=label, name=name)
     if name == point.name:
-        return done
-    shapes = tuple(_mapped(s, lambda n: name if n == point.name else n) for s in done.shapes)
-    return replace(done, shapes=shapes)
+        return diagram.with_point(index, changed)
+
+    def new(one: str) -> str:
+        return name if one == point.name else one
+
+    points = [changed if i == index else p for i, p in enumerate(diagram.points)]
+    shapes = tuple(_mapped(s, new) for s in diagram.shapes)
+    return Diagram(tuple(_made_from(p, new) for p in points), shapes)
+
+
+def _made_from(point: Point, new: Callable[[str], str]) -> Point:
+    """``point``, made from the points ``new`` gives for those it came from."""
+    return point if point.made is None else replace(point, made=point.made.renamed(new))
 
 
 def _mapped(shape: Shape, new: Callable[[str], str]) -> Shape:
@@ -507,6 +715,7 @@ def _mapped(shape: Shape, new: Callable[[str], str]) -> Shape:
                 large=shape.large,
                 fill=shape.fill,
                 colour=shape.colour,
+                measured=shape.measured,
             )
 
 
@@ -520,10 +729,11 @@ def angle(
     large: bool = False,
     fill: bool = True,
     colour: str = "yellow",
+    measured: bool = False,
 ) -> Angle:
     """The angle at ``vertex``. Its two ways have no order, so they are kept in one."""
     a, b = sorted((a, b))
-    return Angle(a, vertex, b, label, sign, large, fill, colour)
+    return Angle(a, vertex, b, label, sign, large, fill, colour, measured)
 
 
 # Where things are
@@ -568,7 +778,7 @@ def nearest_side(dx: float, dy: float) -> Side8:
     return _ROUND[round(math.degrees(math.atan2(dy, dx)) / 45) % 8]
 
 
-def _segments(shape: Shape) -> tuple[tuple[str, str], ...]:
+def segments(shape: Shape) -> tuple[tuple[str, str], ...]:
     match shape:
         case Line():
             return ((shape.a, shape.b),)
@@ -588,8 +798,8 @@ def auto_sides(diagram: Diagram) -> dict[str, Side8]:
     drag asks for it on every move."""
     places = diagram.places()
     pulls: dict[str, list[Place]] = {name: [] for name in places}
-    for shape in diagram.shapes:
-        for a, b in _segments(shape):
+    for _, shape in diagram.seen():
+        for a, b in segments(shape):
             pulls[a].append(_unit(places[a], places[b]))
             pulls[b].append(_unit(places[b], places[a]))
         if isinstance(shape, Circle):
@@ -597,6 +807,7 @@ def auto_sides(diagram: Diagram) -> dict[str, Side8]:
             for name, at in places.items():
                 if abs(math.dist(centre, at) - shape.radius) < 0.02:
                     pulls[name].append(_unit(at, centre))
+    _pull_from_lines(diagram, places, pulls)
     found: dict[str, Side8] = {}
     for name, pull in pulls.items():
         x, y = -sum(p[0] for p in pull), -sum(p[1] for p in pull)
@@ -604,6 +815,60 @@ def auto_sides(diagram: Diagram) -> dict[str, Side8]:
             x, y = _clear_way(pull)
         found[name] = nearest_side(x, y)
     return found
+
+
+def _pull_from_lines(
+    diagram: Diagram, places: dict[str, Place], pulls: dict[str, list[Place]]
+) -> None:
+    """A made point is often in the middle of a line that is not joined to it: its name keeps
+    away from that line too, and from the label there."""
+    made = [(p.name, p.made) for p in diagram.points if p.made is not None and not p.lost]
+    lines: dict[frozenset[str], Place | None] = {}
+    for _, shape in diagram.seen() if made else ():
+        edges = (shape.edge,) if isinstance(shape, Line) else getattr(shape, "edges", ())
+        left = isinstance(shape, Polygon) and turns_left(places[n] for n in shape.points)
+        outside = left if isinstance(shape, Polygon) else None
+        for (a, b), edge in zip(segments(shape), edges, strict=True):
+            way = label_way(places[a], places[b], outside=outside, flip=edge.flip)
+            lines[frozenset((a, b))] = way if edge.label else None
+    for name, rule in made:
+        pairs = {
+            Made.MIDPOINT: (rule.of,),
+            Made.FOOT: (rule.of[1:],),
+            Made.MEET: (rule.of[:2], rule.of[2:]),
+        }.get(rule.kind, ())
+        for a, b in pairs:
+            if frozenset((a, b)) not in lines:
+                continue
+            at, start, end = places[name], places[a], places[b]
+            pulls[name] += [_unit(at, start), _unit(at, end)]
+            label = lines[frozenset((a, b))]
+            middle = (start[0] + end[0]) / 2, (start[1] + end[1]) / 2
+            if label is not None and math.dist(at, middle) < 0.2 * math.dist(start, end):
+                pulls[name].append(label)
+    _pull_from_made_lines(dict(made), lines, places, pulls)
+
+
+def _pull_from_made_lines(
+    made: dict[str, Rule],
+    lines: Iterable[frozenset[str]],
+    places: dict[str, Place],
+    pulls: dict[str, list[Place]],
+) -> None:
+    """A parallel goes through its point, and a perpendicular bisector through the midpoint,
+    without being joined to them."""
+    for line in lines:
+        rules_here = [made[n] for n in line if n in made]
+        if len(rules_here) != 2 or rules_here[0].of != rules_here[1].of:
+            continue
+        kind, of = rules_here[0].kind, rules_here[0].of
+        through: list[str] = []
+        if kind is Made.PARALLEL:
+            through = [of[0]]
+        elif kind is Made.BISECTOR:
+            through = [n for n, r in made.items() if r.is_same(Rule(Made.MIDPOINT, of))]
+        for name in through:
+            pulls[name] += [_unit(places[name], places[end]) for end in line]
 
 
 def _clear_way(pull: list[Place]) -> Place:
@@ -638,12 +903,13 @@ def label_way(start: Place, end: Place, *, outside: bool | None, flip: bool) -> 
 
 
 def move(diagram: Diagram, names: Iterable[str], by: Place) -> Diagram:
-    """Those points moved, and so all that is joined to them."""
+    """Those points moved, and so all that is joined to them or made from them. A made point
+    does not move by itself."""
     moved = set(names)
     limit = MAX_PLACE
 
     def there(point: Point) -> Point:
-        if point.name not in moved:
+        if point.name not in moved or point.made is not None:
             return point
         x = min(max(point.x + by[0], -limit), limit)
         y = min(max(point.y + by[1], -limit), limit)
@@ -654,29 +920,38 @@ def move(diagram: Diagram, names: Iterable[str], by: Place) -> Diagram:
 
 def merged(diagram: Diagram, name: str) -> Diagram:
     """Point ``name`` and the one it was put on are one point now, the one that was there,
-    unless that would fold a shape onto itself: then both stay."""
+    unless that would fold a shape onto itself, or make a point come from itself: then both
+    stay."""
     at = diagram.at(name)
+    skip = followers(diagram, [name]) | {name}
     other = next(
-        (p.name for p in diagram.points if p.name != name and math.dist(p.at, at) < 1e-6), None
+        (
+            p.name
+            for p in diagram.points
+            if p.name not in skip and not p.lost and math.dist(p.at, at) < 1e-6
+        ),
+        None,
     )
     if other is None:
         return diagram
-    shapes = [_mapped(s, lambda n: other if n == name else n) for s in diagram.shapes]
-    left = tuple(p for p in diagram.points if p.name != name)
+
+    def new(one: str) -> str:
+        return other if one == name else one
+
+    shapes = [_mapped(s, new) for s in diagram.shapes]
+    left = _in_order(_made_from(p, new) for p in diagram.points if p.name != name)
+    if left is None or not all(p.made is None or p.made.is_sound() for p in left):
+        return diagram
     if not all(is_sound(s, [p.name for p in left]) for s in shapes):
         return diagram
-    return Diagram(left, tuple(dict.fromkeys(shapes)))  # two that are the same now are one
+    one = list(dict.fromkeys(shapes))  # two that are the same now are one
+    return Diagram(_on_circles(left, {i: one.index(s) for i, s in enumerate(shapes)}), tuple(one))
 
 
 def without(diagram: Diagram, ref: Ref) -> Diagram:
     """Take ``ref`` out: a point with all that is joined to it, a shape without its points. A
-    side is the polygon's: the whole of it goes."""
-    if not ref.point:
-        shapes = diagram.shapes
-        return replace(diagram, shapes=(*shapes[: ref.index], *shapes[ref.index + 1 :]))
-    name = diagram.points[ref.index].name
-    points = (*diagram.points[: ref.index], *diagram.points[ref.index + 1 :])
-    return Diagram(points, tuple(s for s in diagram.shapes if name not in s.joined))
+    side is the polygon's: the whole of it goes. What was made from it stays, and is free."""
+    return without_all(diagram, [ref])
 
 
 def without_all(diagram: Diagram, refs: Iterable[Ref]) -> Diagram:
@@ -684,13 +959,13 @@ def without_all(diagram: Diagram, refs: Iterable[Ref]) -> Diagram:
     gone = list(refs)
     names = {diagram.points[r.index].name for r in gone if r.point}
     shapes = {r.index for r in gone if not r.point}
+    kept = [
+        i for i, s in enumerate(diagram.shapes) if i not in shapes and names.isdisjoint(s.joined)
+    ]
+    points = [p for p in diagram.points if p.name not in names]
     return Diagram(
-        tuple(p for p in diagram.points if p.name not in names),
-        tuple(
-            s
-            for i, s in enumerate(diagram.shapes)
-            if i not in shapes and names.isdisjoint(s.joined)
-        ),
+        _on_circles(points, {old: new for new, old in enumerate(kept)}),
+        tuple(diagram.shapes[i] for i in kept),
     )
 
 
@@ -716,7 +991,7 @@ def item(diagram: Diagram, ref: Ref) -> Point | Shape | Edge:
 
 
 def points_of(diagram: Diagram, ref: Ref) -> tuple[str, ...]:
-    """The points that move when ``ref`` is dragged."""
+    """The points ``ref`` is on. Those of them that are ``free`` move when it is dragged."""
     if ref.point:
         return (diagram.points[ref.index].name,)
     shape = diagram.shapes[ref.index]
@@ -771,35 +1046,51 @@ def with_shared(diagram: Diagram, refs: Iterable[Ref], name: str, value: object)
 
 
 def with_value(diagram: Diagram, ref: Ref, name: str, value: object) -> Diagram:
-    """``ref`` with its ``name`` (a field of it, or of the ``edge`` of a line) set."""
+    """``ref`` with its ``name`` (a field of it, or of the ``edge`` of a line) set. A typed label
+    ends the measure, and a measure never takes the place of a typed label."""
     found = item(diagram, ref)
     if isinstance(value, str) and name == "label":
         value = clean(value)
+    if isinstance(found, Point) and name == "made" and value is None:
+        return diagram.with_point(ref.index, freed(found))
+    holder = found.edge if isinstance(found, Line) else found
+    if isinstance(holder, Edge | Angle) and name in ("label", "measured"):
+        if name == "measured" and holder.label and not holder.measured:
+            return diagram
+        label = value if name == "label" else ""
+        put = replace(holder, label=str(label), measured=name == "measured" and bool(value))
+        return _with_item(diagram, ref, put)
     if isinstance(found, Point):
         if name == "label":
             return renamed(diagram, ref.index, str(value))
         return diagram.with_point(ref.index, replace(found, **{name: value}))  # type: ignore[arg-type]
+    if isinstance(found, Line) and name in ("flip", "mark"):
+        return _with_item(diagram, ref, replace(found.edge, **{name: value}))  # type: ignore[arg-type]
+    return _with_item(diagram, ref, replace(found, **{name: value}))  # type: ignore[arg-type]
+
+
+def _with_item(diagram: Diagram, ref: Ref, put: Shape | Edge) -> Diagram:
+    """``put`` where ``ref`` is: a shape, or the edge of a line or of a side."""
     shape = diagram.shapes[ref.index]
-    if isinstance(found, Edge) and isinstance(shape, Polygon) and ref.side is not None:
-        edge = replace(found, **{name: value})  # type: ignore[arg-type]
-        edges = (*shape.edges[: ref.side], edge, *shape.edges[ref.side + 1 :])
-        return diagram.with_shape(ref.index, replace(shape, edges=edges))
-    if isinstance(shape, Line) and name in ("label", "flip", "mark"):
-        edge = replace(shape.edge, **{name: value})  # type: ignore[arg-type]
-        return diagram.with_shape(ref.index, replace(shape, edge=edge))
-    return diagram.with_shape(ref.index, replace(shape, **{name: value}))  # type: ignore[arg-type]
+    if isinstance(put, Edge) and isinstance(shape, Line):
+        put = replace(shape, edge=put)
+    elif isinstance(put, Edge):
+        assert isinstance(shape, Polygon) and ref.side is not None
+        edges = (*shape.edges[: ref.side], put, *shape.edges[ref.side + 1 :])
+        put = replace(shape, edges=edges)
+    return diagram.with_shape(ref.index, put)
 
 
 # Finding things
 
 
-def _to_segment(at: Place, a: Place, b: Place) -> float:
-    """How far ``at`` is from the line between ``a`` and ``b``."""
+def nearest(at: Place, a: Place, b: Place) -> Place:
+    """The place nearest to ``at`` on the line between ``a`` and ``b``."""
     x, y = b[0] - a[0], b[1] - a[1]
     size = x * x + y * y
     share = 0.0 if size < 1e-12 else ((at[0] - a[0]) * x + (at[1] - a[1]) * y) / size
     share = min(max(share, 0.0), 1.0)
-    return math.dist(at, (a[0] + share * x, a[1] + share * y))
+    return a[0] + share * x, a[1] + share * y
 
 
 def _in_polygon(at: Place, corners: list[Place]) -> bool:
@@ -812,7 +1103,7 @@ def _in_polygon(at: Place, corners: list[Place]) -> bool:
 
 def near_point(diagram: Diagram, at: Place, reach: float) -> str | None:
     """The point nearest to ``at``, the one made last if two are in one place."""
-    near = [(math.dist(p.at, at), -i, p.name) for i, p in enumerate(diagram.points)]
+    near = [(math.dist(p.at, at), -i, p.name) for i, p in enumerate(diagram.points) if not p.lost]
     near = [n for n in near if n[0] <= reach]
     return min(near)[2] if near else None
 
@@ -828,13 +1119,14 @@ def hit(
         index = diagram.index_of(name)
         return Ref(index, point=True) if index is not None else None
     places = diagram.places()
-    shapes = list(enumerate(diagram.shapes))[::-1]
+    shapes = list(diagram.seen())[::-1]
     best: tuple[float, Ref] | None = None
     for index, shape in shapes:
         found: list[tuple[float, Ref]] = []
-        for side, (a, b) in enumerate(_segments(shape)):
+        for side, (a, b) in enumerate(segments(shape)):
             part = side if isinstance(shape, Polygon) else None
-            found.append((_to_segment(at, places[a], places[b]), Ref(index, side=part)))
+            off = math.dist(at, nearest(at, places[a], places[b]))
+            found.append((off, Ref(index, side=part)))
         if isinstance(shape, Circle | Arc):
             centre = places[shape.centre]
             on = isinstance(shape, Circle) or (way(centre, at) - shape.start) % 360 <= shape.sweep
@@ -870,6 +1162,8 @@ def inside(diagram: Diagram, start: Place, end: Place, arc: float = 0.5) -> tupl
     (``arc``: how large they are drawn at most); a side comes with its polygon."""
     (left, right), (low, high) = (sorted((start[i], end[i])) for i in (0, 1))
     places = diagram.places()
+    seen = {Ref(i) for i, _ in diagram.seen()}
+    seen |= {Ref(i, point=True) for i, p in enumerate(diagram.points) if not p.lost}
 
     def within(at: Place) -> bool:
         return left - 1e-6 <= at[0] <= right + 1e-6 and low - 1e-6 <= at[1] <= high + 1e-6
@@ -892,7 +1186,7 @@ def inside(diagram: Diagram, start: Place, end: Place, arc: float = 0.5) -> tupl
             case shape:
                 return [places[n] for n in shape.joined]
 
-    return tuple(r for r in every(diagram) if all(map(within, spread(r))))
+    return tuple(r for r in every(diagram) if r in seen and all(map(within, spread(r))))
 
 
 def corner(diagram: Diagram, at: Place) -> tuple[str, str, str] | None:
@@ -900,8 +1194,8 @@ def corner(diagram: Diagram, at: Place) -> tuple[str, str, str] | None:
     ``at``, the nearest such point. For an angle made with one click."""
     places = diagram.places()
     joined: dict[str, set[str]] = {}
-    for shape in diagram.shapes:
-        for a, b in _segments(shape):
+    for _, shape in diagram.seen():
+        for a, b in segments(shape):
             joined.setdefault(a, set()).add(b)
             joined.setdefault(b, set()).add(a)
     best: tuple[float, tuple[str, str, str]] | None = None
@@ -926,12 +1220,13 @@ def corner(diagram: Diagram, at: Place) -> tuple[str, str, str] | None:
 @dataclass(frozen=True)
 class Spot:
     """A place for a point. ``name``: the point that is there. ``on_circle``: put on the edge
-    of a circle."""
+    of a circle. ``on``: the line, the side or the circle that a construction takes there."""
 
     x: float
     y: float
     name: str | None = None
     on_circle: bool = False
+    on: Ref | None = None
 
     @property
     def at(self) -> Place:
@@ -940,7 +1235,7 @@ class Spot:
 
 def _rings(diagram: Diagram, skip: frozenset[str]) -> Iterator[tuple[Place, float]]:
     places = diagram.places()
-    for shape in diagram.shapes:
+    for _, shape in diagram.seen():
         if isinstance(shape, Circle | Arc) and shape.centre not in skip:
             yield places[shape.centre], shape.radius
 
@@ -1027,7 +1322,7 @@ def key_spot(
 _SHAPE_NAMES: Final = {3: "Triangle", 4: "Quadrilateral"}
 
 
-def _said(diagram: Diagram, name: str) -> str:
+def called(diagram: Diagram, name: str) -> str:
     """What a point is called in a list: what stands beside it, if that is short."""
     label = diagram.point(name).label
     return label if 0 < len(label) <= 4 and "$" not in label else name
@@ -1037,8 +1332,7 @@ def ref_name(diagram: Diagram, ref: Ref) -> str:
     """``Point A``, ``Side AB``, ``Triangle ABC``: for the list and its heading."""
 
     def said(*names: str) -> str:
-        words = [_said(diagram, n) for n in names]
-        return ("" if all(len(w) == 1 for w in words) else " ").join(words)
+        return rules.together([called(diagram, n) for n in names])
 
     if ref.point:
         point = diagram.points[ref.index]
@@ -1062,9 +1356,14 @@ def ref_name(diagram: Diagram, ref: Ref) -> str:
 
 
 def ref_note(diagram: Diagram, ref: Ref) -> str:
-    """What stands beside its name in the list: its label, or that an angle is right."""
+    """What stands beside its name in the list: its label, how it is made, that an angle is
+    right, or that it is not drawn now."""
     found = item(diagram, ref)
+    if is_hidden(diagram, ref):
+        return "no place" if ref.point else "hidden"
     match found:
+        case Point() if found.made is not None:
+            return rules.note(found.made, [called(diagram, n) for n in found.made.of])
         case Point():
             return found.label if not found.is_text and found.label != found.name else ""
         case Line():
@@ -1074,6 +1373,32 @@ def ref_note(diagram: Diagram, ref: Ref) -> str:
         case Edge():
             return found.label
     return ""
+
+
+def is_hidden(diagram: Diagram, ref: Ref) -> bool:
+    """Whether ``ref`` is not drawn, as it or a point it is on has no place."""
+    if ref.point:
+        return diagram.points[ref.index].lost
+    return all(index != ref.index for index, _ in diagram.seen())
+
+
+def made_words(diagram: Diagram, rule: Rule) -> str:
+    """What a point made so is: ``the midpoint of CA``."""
+    return rules.words(rule, [called(diagram, n) for n in rule.of])
+
+
+def held_words(diagram: Diagram, ref: Ref) -> str:
+    """Why ``ref`` cannot be dragged: it follows other points."""
+    if ref.point:
+        point = diagram.points[ref.index]
+        if point.made is None:
+            return ""
+        name = called(diagram, point.name)
+        of = rules.listing([called(diagram, n) for n in point.made.of])
+        return f"{name} is {made_words(diagram, point.made)}. Move {of}, or make {name} free."
+    names = [n for p in points_of(diagram, ref) if (r := diagram.point(p).made) for n in r.of]
+    of = rules.listing([called(diagram, n) for n in names]) if names else ""
+    return f"{ref_name(diagram, ref)} follows other points. Move {of}." if of else ""
 
 
 def listed(diagram: Diagram) -> tuple[Ref, ...]:
@@ -1109,12 +1434,15 @@ _ARROW_WORDS: Final = {
 
 
 def description(diagram: Diagram) -> str:
-    """The diagram in words, for a screen reader. Never a length it worked out itself."""
+    """The diagram in words, for a screen reader: what is drawn. A length only if it is shown."""
     if diagram.is_blank():
         return "Empty diagram"
     parts: list[str] = []
-    joined = {name for shape in diagram.shapes for name in shape.joined}
+    joined = {name for _, shape in diagram.seen() for name in shape.joined}
+    drawn = {index for index, _ in diagram.seen()}
     for ref in listed(diagram):
+        if diagram.points[ref.index].lost if ref.point else ref.index not in drawn:
+            continue
         found = item(diagram, ref)
         words = ref_name(diagram, ref)
         words = words[0].lower() + words[1:]
@@ -1166,8 +1494,8 @@ class Bounds:
 def bounds(diagram: Diagram) -> Bounds:
     """The part of the plane it takes, without its labels."""
     places = diagram.places()
-    found = list(places.values())
-    for shape in diagram.shapes:
+    found = [p.at for p in diagram.points if not p.lost]
+    for _, shape in diagram.seen():
         if isinstance(shape, Circle):
             (x, y), r = places[shape.centre], shape.radius
             found += [(x - r, y - r), (x + r, y + r)]
@@ -1198,6 +1526,7 @@ class Tool(StrEnum):
     CIRCLE = "circle"
     ARC = "arc"
     ANGLE = "angle"
+    CONSTRUCT = "construct"  # core.geometry_construct
     TEXT = "text"
 
     @property
@@ -1249,6 +1578,10 @@ class Pen:
         had = bool(self.spots)
         self.spots.clear()
         return had
+
+    def step_back(self) -> bool:
+        """Forget the last place chosen. False if there was none."""
+        return bool(self.spots) and self.spots.pop() is not None
 
     def closes(self, spot: Spot) -> bool:
         """Whether ``spot`` closes the polygon being drawn."""
