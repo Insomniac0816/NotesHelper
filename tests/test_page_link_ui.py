@@ -114,7 +114,7 @@ class App:
 
     def edit(self) -> App:
         """Edit mode, the PDF open."""
-        self.qtbot.waitUntil(lambda: self.reader.pdf_pages.load is Load.READY, timeout=WAIT_MS)
+        self.qtbot.waitUntil(lambda: self.reader.pdf.pdf_pages.load is Load.READY, timeout=WAIT_MS)
         assert self.reader.enter_edit_mode()
         return self
 
@@ -245,7 +245,7 @@ def test_a_typed_row_is_linked_with_the_mouse_and_its_tag_opens_the_page(app: Ap
     app.closed()
     assert app.page(TYPED) == 6
     app.assert_on_row(TYPED)
-    assert app.reader.selected_ids() == (app.ids[TYPED],)
+    assert app.reader.tools.selected_ids() == (app.ids[TYPED],)
 
     row = app.row(TYPED)
     assert row.page_tag() == "p. 6" and row.tag_visible()  # it has the focus
@@ -255,7 +255,7 @@ def test_a_typed_row_is_linked_with_the_mouse_and_its_tag_opens_the_page(app: Ap
     press(Key.Key_Escape)
     app.closed()
 
-    assert app.reader.set_pdf_mode(PdfMode.SPLIT)
+    assert app.reader.pdf.set_pdf_mode(PdfMode.SPLIT)
     row = app.row(TYPED)
     QTest.mouseClick(row, LEFT, NONE, row.tag_rect().center().toPoint())
     assert app.reader.pdf_pane.page == 6
@@ -398,7 +398,7 @@ def test_several_rows_are_one_undo_step_and_children_stay(app: App) -> None:
     app.click(TYPED, CTRL)
     app.click(OWN, CTRL)
     picked = tuple(app.ids[name] for name in (BLOCK, TYPED, OWN))
-    assert app.reader.selected_ids() == picked
+    assert app.reader.tools.selected_ids() == picked
     seen = app.menu(app.on_row(TYPED), "linkPage")  # a mix: link all, or unlink
     assert seen["linkPage"] == "Link to PDF page…" and "unlinkPage" in seen
     popup = app.popup()
@@ -407,7 +407,7 @@ def test_several_rows_are_one_undo_step_and_children_stay(app: App) -> None:
     press(Key.Key_Return)
     app.closed()
     assert [app.page(name) for name in (BLOCK, TYPED, OWN, FOUR)] == [7, 7, 7, 4]
-    assert app.reader.selected_ids() == picked  # still selected, on the row acted on
+    assert app.reader.tools.selected_ids() == picked  # still selected, on the row acted on
     app.assert_on_row(TYPED)
     press(Key.Key_Z, CTRL)
     assert [app.page(name) for name in (BLOCK, TYPED, OWN, FOUR)] == [3, None, None, 4]
@@ -435,7 +435,7 @@ def test_tables_and_graphs_can_be_linked_too(app: App) -> None:
 
 def test_not_offered_while_reading(qtbot: QtBot, tmp_path: Path) -> None:
     app = App(qtbot, tmp_path)
-    qtbot.waitUntil(lambda: app.reader.pdf_pages.load is Load.READY, timeout=WAIT_MS)
+    qtbot.waitUntil(lambda: app.reader.pdf.pdf_pages.load is Load.READY, timeout=WAIT_MS)
     seen = app.menu(app.on_row(FOUR))
     assert "linkPage" not in seen and "unlinkPage" not in seen
 
@@ -480,7 +480,7 @@ def test_undo_takes_the_link_back(app: App) -> None:
 
 
 def test_go_to_selected_works_as_soon_as_the_row_is_linked(app: App) -> None:
-    assert app.reader.set_pdf_mode(PdfMode.SPLIT)
+    assert app.reader.pdf.set_pdf_mode(PdfMode.SPLIT)
     pane = app.reader.pdf_pane
     app.click(TYPED)
     press(Key.Key_Escape)

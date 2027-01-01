@@ -184,7 +184,7 @@ def test_each_key_changes_the_row_and_keeps_the_focus(
     node = editor.tree[node_id]
     assert node.type is kind and node.content == text
     assert [n.id for n in editor.tree.children(node_id)] == children
-    assert setup.reader.selected_ids() == (node_id,)
+    assert setup.reader.tools.selected_ids() == (node_id,)
     focused = QApplication.focusWidget()
     if typing:
         assert isinstance(focused, InlineEditor) and focused is view.editor
@@ -204,7 +204,7 @@ def test_a_selection_is_one_undo_step_and_skips_what_has_no_text_type(setup: Set
     _click(setup, ids[REFERS])
     for text in (LINE, CACHE, TABLE, EQUATION, PICTURE):
         _click(setup, ids[text], CTRL)
-    chosen = setup.reader.selected_ids()
+    chosen = setup.reader.tools.selected_ids()
     assert set(chosen) == {ids[t] for t in (REFERS, LINE, CACHE, TABLE, EQUATION, PICTURE)}
     focused = QApplication.focusWidget()
     assert focused is _row(setup, ids[PICTURE])
@@ -216,7 +216,7 @@ def test_a_selection_is_one_undo_step_and_skips_what_has_no_text_type(setup: Set
         assert editor.tree[ids[text]].type is NodeType.HEADING
     for text in (TABLE, EQUATION, PICTURE, CHILD):
         assert editor.tree[ids[text]] == before[ids[text]]
-    assert setup.reader.selected_ids() == chosen
+    assert setup.reader.tools.selected_ids() == chosen
     assert QApplication.focusWidget() is _row(setup, ids[PICTURE])
 
     _press(Qt.Key.Key_Z, CTRL)
@@ -230,7 +230,7 @@ def test_a_picture_table_or_equation_keeps_its_type_and_the_focus(
 ) -> None:
     ids, editor = _edit(setup)
     _click(setup, ids[text], CTRL)  # selected, not typed in
-    assert setup.reader.selected_ids() == (ids[text],)
+    assert setup.reader.tools.selected_ids() == (ids[text],)
     focused, before = QApplication.focusWidget(), editor.tree
     assert focused is not None
     _switch(kind)

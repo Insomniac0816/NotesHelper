@@ -317,7 +317,7 @@ def test_a_pdf_draws_each_language_in_its_font(
     table = Table((("щит", "の"),))
     setup.repo.add_node(note.id, NodeType.TABLE, table.to_json())
     _choose(setup.reader.prefs, fonts)
-    look = setup.reader.pdf_look()
+    look = setup.reader.export.pdf_look()
     assert look.languages == tuple(fonts.items())
     document, _ = build_document(setup.repo.load_tree(note.id), tmp_path, look)
     document.documentLayout().documentSize()  # lays it out

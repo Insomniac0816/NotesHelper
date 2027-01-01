@@ -102,8 +102,8 @@ class App:
         self.window.setMinimumWidth(width)
         self.window.resize(width, 800)
         self.reader.sidebar.setVisible(sidebar)
-        self.reader.set_pdf_mode(mode)
-        self.reader.set_split_share(0.5)
+        self.reader.pdf.set_pdf_mode(mode)
+        self.reader.pdf.set_split_share(0.5)
         QApplication.processEvents()
         QApplication.processEvents()
         if self.window.width() != width:
@@ -246,7 +246,7 @@ def _prepare(app: App, path: tuple[str, ...]) -> int:
     if path in (("Undo",), ("Redo",)):
         app.bar.size_chosen.emit("huge")
         if path == ("Redo",):
-            app.reader.undo()
+            app.reader.editing.undo()
     return node_id
 
 
@@ -360,7 +360,7 @@ def test_the_key_lists_every_tool_and_the_button_only_the_hidden_ones(app: App) 
         "Delete",
     ]
     app.layout(1536, PdfMode.NOTES)  # all in the bar: the key works all the same
-    app.reader.open_more_tools()
+    app.reader.tools.open_more_tools()
     assert listed() == every
     assert app.bar.more_menu.activeAction().text() == "Block type"  # nothing to undo yet
     QTest.keyClick(app.bar.more_menu, Qt.Key.Key_Escape)

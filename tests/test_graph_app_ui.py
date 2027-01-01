@@ -151,7 +151,7 @@ class App:
     def insert(self, graph: Graph = PARABOLA) -> GraphRow:
         """``graph`` in the note, after "A reflection", in edit mode."""
         self.open_note()
-        assert self.reader.insert_graph(graph)
+        assert self.reader.drawings.insert_graph(graph)
         return self.on_graph()
 
     def on_graph(self) -> GraphRow:
@@ -537,7 +537,7 @@ def test_save_undo_and_version_history(app: App) -> None:
     click(popup.done_button)
     app.closed()
     assert app.on_graph().graph != PARABOLA
-    app.reader.undo()  # back to the last save
+    app.reader.editing.undo()  # back to the last save
     app.reader.save_edits()
     assert app.stored() == [PARABOLA]
     app.repo.save_tree(app.note, _changed(app, WAVE), title="Inverse functions")

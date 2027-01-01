@@ -355,7 +355,7 @@ def test_words_in_any_order_put_what_the_row_says_in_the_find_box(app: App) -> N
 def test_a_focus_mode_that_hides_the_row_is_left(app: App) -> None:
     other = app.repo.add_node(app.lecture, NodeType.CHAPTER, "Elsewhere").id
     app.window.open_notebook(app.physics, app.lecture)
-    assert app.reader.hoist(other)
+    assert app.reader.focus_mode.hoist(other)
     app.window.show_notebooks()
     app.type_search("entropy")
     QTest.mouseClick(app.result(app.row), LEFT)
@@ -365,11 +365,11 @@ def test_a_focus_mode_that_hides_the_row_is_left(app: App) -> None:
 
 def test_from_pdf_only_the_note_shows_beside_its_pdf(app: App) -> None:
     app.window.open_notebook(app.physics, app.lecture)
-    assert app.reader.set_pdf_mode(PdfMode.PDF)
+    assert app.reader.pdf.set_pdf_mode(PdfMode.PDF)
     app.window.show_notebooks()
     app.type_search("entropy")
     QTest.mouseClick(app.result(app.row), LEFT)
-    assert app.reader.effective_pdf_mode() is PdfMode.SPLIT
+    assert app.reader.pdf.effective_pdf_mode() is PdfMode.SPLIT
     app.at_row(app.lecture, app.row, "entropy")
 
 
@@ -460,10 +460,10 @@ def test_ctrl_f_while_typing_keeps_the_edit(app: App) -> None:
 
 def test_ctrl_f_in_pdf_only_shows_the_note(app: App) -> None:
     app.window.open_notebook(app.physics, app.lecture)
-    app.reader.set_pdf_mode(PdfMode.PDF)
+    app.reader.pdf.set_pdf_mode(PdfMode.PDF)
     app.reader.pdf_pane.focus_page()
     QTest.keyClick(focused(), Key.Key_F, CTRL)
-    assert app.reader.effective_pdf_mode() is PdfMode.SPLIT
+    assert app.reader.pdf.effective_pdf_mode() is PdfMode.SPLIT
     assert focused() is app.reader.search
 
 

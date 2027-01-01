@@ -87,7 +87,7 @@ Node: `id, note_id, parent_id, position, type, content, style, source_page, imag
   the file says it. Footers, slide numbers, hidden text and speaker notes are flagged; so are charts
   and pictures the app cannot draw (EMF, WMF), which restore as a line with their name.
 - Everything about pages (PDF pane, view buttons, crop tool, page links) is only for a note whose
-  original is a PDF: ask `ReaderScreen.pdf_path()`, not `source_file`. Other notes have Open original.
+  original is a PDF: ask `ReaderScreen.pdf.pdf_path()`, not `source_file`. Other notes have Open original.
 - A table is imported from a PDF only where the page draws its lines (`importer/grids.py`); its text is
   never guessed into columns.
 - A page with no text layer is read by OCR (English, Simplified and Traditional Chinese, left to
@@ -108,7 +108,7 @@ Node: `id, note_id, parent_id, position, type, content, style, source_page, imag
 - A draft is written as the student works, for a crash only. A save that fails keeps the note
   in edit mode, with a draft, and says so.
 - A flashcard or a highlight made while reading is stored at once, with no version of its own
-  (`ReaderScreen._store_reading`). Undo while reading takes back only highlights made there.
+  (`ReadingMarks.store_reading`). Undo while reading takes back only highlights made there.
 - The first version is named ("Imported note", "Before first edit"), so pruning never takes it.
 
 ## Errors

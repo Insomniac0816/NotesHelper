@@ -360,8 +360,8 @@ def test_a_smooth_jump_ends_on_its_row(note: Long, qtbot: QtBot) -> None:
 
 
 def test_an_outline_entry_goes_to_its_section(note: Long) -> None:
-    if not note.reader.is_outline_open():
-        note.reader.toggle_outline_for(note.ids["note"])
+    if not note.reader.outliner.is_outline_open():
+        note.reader.outliner.toggle_outline_for(note.ids["note"])
     QTest.qWait(30)
     _click_entry(note.setup, note.ids["Section 7"])
     row = note.assert_in_view("Section 7")
@@ -401,7 +401,7 @@ def test_the_focus_stays_on_a_row_scrolled_away(note: Long) -> None:
 
 def test_tab_goes_to_a_blank_not_made_yet(note: Long) -> None:
     QTest.mouseClick(note.reader.study_button, LEFT)
-    assert note.reader.studying
+    assert note.reader.study.studying
     editor = note.view.blanks.blank_editor
     assert editor.key == (note.ids["Loose 1"], 0)
     assert not note.made("Loose 7")
@@ -432,12 +432,12 @@ def test_folding_and_unfolding_keep_rows_in_view(note: Long) -> None:
 
 def test_hoisting_a_block_not_made_yet(note: Long) -> None:
     assert not note.made("Big")
-    assert note.reader.hoist(note.ids["Big"])
+    assert note.reader.focus_mode.hoist(note.ids["Big"])
     note.assert_in_view("Big")
     assert len(note.view.made_ids()) < BIG
     QTest.keyClick(note.view.verticalScrollBar(), Qt.Key.Key_End)
     note.assert_in_view(f"Item {BIG}")
-    assert note.reader.step_out()
+    assert note.reader.focus_mode.step_out()
     note.assert_in_view("Big")
 
 
@@ -543,7 +543,7 @@ def test_shift_click_selects_over_rows_not_made(note: Long) -> None:
     last = f"Line 8.{BLOCKS}.{LINES}"
     assert not note.made("Line 4.5.6")
     note.click(last, SHIFT)
-    ids = note.reader.selected_ids()
+    ids = note.reader.tools.selected_ids()
     first = note.order.index(note.ids["Line 1.1.2"])
     assert list(ids) == note.order[first:]
     note.assert_on(last)
@@ -561,7 +561,7 @@ def test_shift_down_extends_the_selection_over_rows_not_made(note: Long) -> None
         note.key(Qt.Key.Key_Down, SHIFT)
     assert start is not None
     at = note.order.index(start)
-    assert list(note.reader.selected_ids()) == note.order[at : at + 151]
+    assert list(note.reader.tools.selected_ids()) == note.order[at : at + 151]
     assert note.focused() == note.order[at + 150]
     note.assert_full()
 

@@ -403,7 +403,7 @@ def _icon_only_buttons(root: QWidget) -> list[QAbstractButton]:
 
 def test_every_icon_only_button_has_a_tooltip(qtbot: QtBot, app: App) -> None:
     _open_guide_in_edit_mode(app)
-    app.reader.set_editing_guide_open(True)
+    app.reader.guide.set_editing_guide_open(True)
     reader = app.reader
     reader.note_view.edit(_first_text_node(reader))
     reader.search.setText("PDF")  # the search's clear button shows now
@@ -480,24 +480,24 @@ def test_f1_opens_the_help_menu_outside_edit_mode(qtbot: QtBot, app: App) -> Non
 def test_the_editing_guide_opens_from_the_help_menu_and_f1(qtbot: QtBot, app: App) -> None:
     _open_guide_in_edit_mode(app)
     reader = app.reader
-    assert not reader.is_editing_guide_open()
+    assert not reader.guide.is_editing_guide_open()
     reader.note_view.edit(_first_text_node(reader))
     box = reader.note_view.editor
     assert box is not None and box.hasFocus()
 
     next(a for a in app.window.help_menu.actions() if a.text() == "Editing guide").trigger()
-    assert reader.is_editing_guide_open()
+    assert reader.guide.is_editing_guide_open()
     assert box.hasFocus()  # the panel never takes the focus
     QTest.keyClick(box, Qt.Key.Key_F1)
-    assert not reader.is_editing_guide_open() and not app.window.help_menu.isVisible()
+    assert not reader.guide.is_editing_guide_open() and not app.window.help_menu.isVisible()
     QTest.keyClick(box, Qt.Key.Key_F1)
-    assert reader.is_editing_guide_open() and box.hasFocus()
+    assert reader.guide.is_editing_guide_open() and box.hasFocus()
 
 
 def test_typing_goes_on_with_the_guide_open(qtbot: QtBot, app: App) -> None:
     _open_guide_in_edit_mode(app)
     reader = app.reader
-    reader.set_editing_guide_open(True)
+    reader.guide.set_editing_guide_open(True)
     node = _first_text_node(reader)
     reader.note_view.edit(node)
     box = reader.note_view.editor
@@ -507,7 +507,7 @@ def test_typing_goes_on_with_the_guide_open(qtbot: QtBot, app: App) -> None:
     editor = reader.editor
     assert editor is not None and editor.tree[node].content.endswith(" typed")
     QTest.keyClick(box, Qt.Key.Key_Z, Qt.KeyboardModifier.ControlModifier)  # undo still works
-    assert reader.is_editing_guide_open()
+    assert reader.guide.is_editing_guide_open()
     guide = reader.editing_guide
     assert guide.focusPolicy() == Qt.FocusPolicy.NoFocus
     assert guide.scroll_area.focusPolicy() == Qt.FocusPolicy.NoFocus
@@ -518,13 +518,13 @@ def test_typing_goes_on_with_the_guide_open(qtbot: QtBot, app: App) -> None:
 def test_the_guide_stays_as_last_left(qtbot: QtBot, app: App) -> None:
     _open_guide_in_edit_mode(app)
     reader = app.reader
-    reader.set_editing_guide_open(True)
+    reader.guide.set_editing_guide_open(True)
     reader.save_edits()
-    assert not reader.is_editing_guide_open()  # not editing: hidden (task 5.9)
-    assert reader.enter_edit_mode() and reader.is_editing_guide_open()  # left open: back
+    assert not reader.guide.is_editing_guide_open()  # not editing: hidden (task 5.9)
+    assert reader.enter_edit_mode() and reader.guide.is_editing_guide_open()  # left open: back
     reader.editing_guide.close_button.click()
-    assert not reader.is_editing_guide_open() and not app.prefs.get(store.EDITING_GUIDE_OPEN)
-    reader.set_editing_guide_open(True)
+    assert not reader.guide.is_editing_guide_open() and not app.prefs.get(store.EDITING_GUIDE_OPEN)
+    reader.guide.set_editing_guide_open(True)
     again = ReaderScreen(app.repo, app.folder, prefs=app.prefs)  # a restart, same settings
     qtbot.addWidget(again)
     assert not again.editing_guide.isVisibleTo(again)  # reading: hidden
@@ -535,7 +535,7 @@ def test_the_guide_links_to_the_editing_chapter(qtbot: QtBot, app: App) -> None:
     book = app.repo.create_notebook("Physics")
     note = app.repo.create_note(book.id, "Waves", "notes/1/source.pdf")
     app.window.open_notebook(book.id, note.id)
-    app.reader.set_editing_guide_open(True)
+    app.reader.guide.set_editing_guide_open(True)
     app.reader.editing_guide.chapter_link.click()
     guide = guide_id(app.repo, app.prefs)
     assert guide is not None  # made, as there was none
@@ -546,7 +546,7 @@ def test_the_guide_links_to_the_editing_chapter(qtbot: QtBot, app: App) -> None:
 def test_help_editing_guide_from_the_notebooks_screen(app: App) -> None:
     app.window.help_menu.editing_guide_action.trigger()
     reader = app.reader
-    assert app.window.current_page() is reader and reader.is_editing_guide_open()
+    assert app.window.current_page() is reader and reader.guide.is_editing_guide_open()
     assert reader.note is not None and reader.note.title == EDITING_TITLE
 
 
@@ -579,7 +579,7 @@ def test_recorded_keys_show_in_the_overlay_and_the_guide(qtbot: QtBot, app: App)
     _open_guide_in_edit_mode(app)
     reader = app.reader
     app.prefs.set_custom_shortcut("move_under", "F6")  # before the guide was ever opened
-    reader.set_editing_guide_open(True)
+    reader.guide.set_editing_guide_open(True)
     assert reader.editing_guide.key_caps["move_under"].text() == _caps_text(["F6"])
     app.prefs.set_custom_shortcut("move_under", "F7")  # and while it is open
     assert reader.editing_guide.key_caps["move_under"].text() == _caps_text(["F7"])

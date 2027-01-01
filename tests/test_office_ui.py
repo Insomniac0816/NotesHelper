@@ -29,12 +29,10 @@ from notes_helper.ui.library.notebooks_screen import NotebooksScreen
 from notes_helper.ui.library.review_screen import ReviewScreen
 from notes_helper.ui.main_window import MainWindow
 from notes_helper.ui.reader.graph_row import GraphRow
+from notes_helper.ui.reader.more_menu import OPEN_ORIGINAL_TEXT
 from notes_helper.ui.reader.pdf_place import PdfMode
-from notes_helper.ui.reader.reader_screen import (
-    OPEN_ORIGINAL_TEXT,
-    ORIGINAL_MISSING_MESSAGE,
-    ReaderScreen,
-)
+from notes_helper.ui.reader.pdf_side import ORIGINAL_MISSING_MESSAGE
+from notes_helper.ui.reader.reader_screen import ReaderScreen
 from notes_helper.ui.settings import store
 from notes_helper.ui.settings.store import AppSettings
 from office_builder import Slide, make_docx, make_pptx, para, run, shape, wpara
@@ -131,7 +129,7 @@ def test_the_note_keeps_its_original_and_has_no_pdf_tools(
     assert library_path(app.folder, note.source_file).read_bytes() == source.read_bytes()
     reader = app.reader
     assert app.window.current_page() is reader and reader.note_id == note.id
-    assert reader.pdf_path() is None and reader.original_path() is not None
+    assert reader.pdf.pdf_path() is None and reader.pdf.original_path() is not None
     assert not reader.pdf_pane.isVisible()
     assert not any(button.isVisible() for button in reader.mode_buttons.values())
     assert not reader.view_modes.isVisible()
@@ -171,12 +169,12 @@ def test_open_original_says_why_it_cannot(qtbot: QtBot, app: App) -> None:
     import_files(qtbot, app, HANDOUT)
     reader = app.reader
     reader.url_opener = lambda _url: False  # no program for this kind of file
-    reader.open_original()
+    reader.pdf.open_original()
     assert ".docx" in QToolTip.text()
-    path = reader.original_path()
+    path = reader.pdf.original_path()
     assert path is not None
     path.unlink()
-    assert reader.open_original() is None
+    assert reader.pdf.open_original() is None
     assert QToolTip.text() == ORIGINAL_MISSING_MESSAGE
 
 

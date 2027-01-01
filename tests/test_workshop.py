@@ -449,7 +449,7 @@ def test_an_untouched_new_note_is_still_there_after_the_workshop(window: MainWin
     book = _repo(window).create_notebook("Biology")
     window.open_notebook(book.id)
     reader = _reader(window)
-    reader.new_note()
+    reader.note_list.new_note()
     note_id = reader.note_id
     assert reader.is_new_note()
     _press_workshop(window)

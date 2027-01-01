@@ -86,7 +86,7 @@ def _select(setup: Setup, node_id: int) -> None:
         QPoint(round(rect.center().x()), round(rect.center().y())),
     )
     _press(Qt.Key.Key_Escape, Qt.KeyboardModifier.NoModifier)
-    assert setup.reader.selected_ids() == (node_id,)
+    assert setup.reader.tools.selected_ids() == (node_id,)
     assert _focused_row_id(setup) == node_id
     assert view.editor is None or not view.editor.hasFocus()
 
@@ -151,7 +151,7 @@ def test_copy_and_paste_in_the_note_keeps_the_subtree_with_new_ids(setup: Setup)
     assert pasted.style == Style(size="large", colour="red")
     assert {n.source_page for n in tree.subtree(pasted.id)} == {3, 4}  # same note: kept
     # The pasted rows are selected, the first with the focus, to paste again or move.
-    assert setup.reader.selected_ids() == (pasted.id,)
+    assert setup.reader.tools.selected_ids() == (pasted.id,)
     assert _focused_row_id(setup) == pasted.id
 
     _press(Qt.Key.Key_Z)  # one undo step takes the whole paste back
@@ -278,7 +278,7 @@ def test_text_from_another_app_becomes_blocks(setup: Setup) -> None:
         (NodeType.BLOCK, "First point", before[ids[LOCATION]].parent_id),
         (NodeType.BLOCK, "Second point", before[ids[LOCATION]].parent_id),
     ]
-    assert setup.reader.selected_ids() == tuple(n.id for n in pasted)
+    assert setup.reader.tools.selected_ids() == tuple(n.id for n in pasted)
     _press(Qt.Key.Key_Z)
     assert editor.tree == before
 
@@ -304,7 +304,7 @@ def test_row_keys_do_nothing_when_reading(setup: Setup) -> None:
     setup.reader.note_view.focus_row(row)
     _press(Qt.Key.Key_C)
     assert QApplication.clipboard().text() == "unchanged"
-    assert not setup.reader.copy_rows() and not setup.reader.paste_rows()
+    assert not setup.reader.tools.copy_rows() and not setup.reader.tools.paste_rows()
 
 
 # The row menu while typing

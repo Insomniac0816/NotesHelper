@@ -94,15 +94,15 @@ def _import(app: App) -> None:
 
 
 def _notes(app: App) -> None:
-    assert app.reader.set_pdf_mode(PdfMode.NOTES)
+    assert app.reader.pdf.set_pdf_mode(PdfMode.NOTES)
 
 
 def _split(app: App) -> None:
-    assert app.reader.set_pdf_mode(PdfMode.SPLIT)
+    assert app.reader.pdf.set_pdf_mode(PdfMode.SPLIT)
 
 
 def _pdf(app: App) -> None:
-    assert app.reader.set_pdf_mode(PdfMode.PDF)
+    assert app.reader.pdf.set_pdf_mode(PdfMode.PDF)
 
 
 def _edit(app: App) -> None:
@@ -115,7 +115,7 @@ def _edit_split(app: App) -> None:
 
 
 def _history(app: App) -> None:
-    app.reader.set_history_open(True)
+    app.reader.versions.set_history_open(True)
 
 
 def _settings_open(app: App) -> None:
@@ -204,10 +204,10 @@ def test_the_sidebar_closes_for_version_history(app: App) -> None:
     reader = app.reader
     app.press_row(LINE)
     app.choose(reader.history_action)
-    assert reader.is_history_open() and not reader.sidebar.is_open
+    assert reader.versions.is_history_open() and not reader.sidebar.is_open
     app.assert_focus_on_note()
     QTest.mouseClick(reader.history_panel.close_button, LEFT)
-    assert not reader.is_history_open() and reader.sidebar.is_open
+    assert not reader.versions.is_history_open() and reader.sidebar.is_open
 
 
 def test_the_app_never_moves_it_against_the_student(app: App) -> None:
@@ -242,14 +242,14 @@ def test_opening_a_notebook_again_starts_afresh(app: App) -> None:
     app.window.show_notebooks()
     app.window.open_notebook(app.book)
     QApplication.processEvents()
-    assert reader.pdf_pane_shown() and not reader.sidebar.is_open
+    assert reader.pdf.pdf_pane_shown() and not reader.sidebar.is_open
 
 
 def test_a_title_being_typed_hands_the_focus_to_the_note(app: App) -> None:
     app.wide(1500)
     reader = app.reader
     QTest.mouseClick(app.reader.mode_buttons[PdfMode.SPLIT], LEFT)
-    assert reader.rename_from_sidebar(app.ids["note"]) and reader.sidebar.is_open
+    assert reader.note_list.rename_from_sidebar(app.ids["note"]) and reader.sidebar.is_open
     app.wide(SMALLEST)
     assert not reader.sidebar.is_open
     app.assert_focus_on_note()

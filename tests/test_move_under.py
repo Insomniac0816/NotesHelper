@@ -27,7 +27,8 @@ from notes_helper.ui.editor.move_picker import (
 )
 from notes_helper.ui.editor.note_editor import NoteEditor
 from notes_helper.ui.overlay import PopupOverlay
-from notes_helper.ui.reader.reader_screen import MOVE_UNDER_KEYS, native_keys
+from notes_helper.ui.reader.edit_tools import MOVE_UNDER_KEYS
+from notes_helper.ui.reader.reader_screen import native_keys
 from notes_helper.ui.theme import DARK
 from test_reader_screen import WAIT_MS, Setup, _lecture, _open, _reader
 
@@ -98,7 +99,7 @@ def test_button_sits_after_outdent_and_needs_a_selection(setup: Setup) -> None:
     assert native_keys(MOVE_UNDER_KEYS[0]) in bar.move_under_button.toolTip()
     assert bar.move_under_button.accessibleName() == "Move under…"
     assert not bar.move_under_button.isEnabled()
-    assert setup.reader.move_under() is None  # nothing selected: no picker
+    assert setup.reader.tools.move_under() is None  # nothing selected: no picker
 
     _click(setup, ids[CACHE])
     assert bar.move_under_button.isEnabled()
@@ -131,7 +132,7 @@ def test_keyboard_moves_the_selection_in_order_as_one_undo_step(qtbot: QtBot, se
     # Focus is on the first moved row, so the keyboard carries on with no click.
     focused = view.row(ids[LINE])
     assert focused is not None and QApplication.focusWidget() is focused
-    assert setup.reader.selected_ids() == (ids[LINE], ids[CACHE])
+    assert setup.reader.tools.selected_ids() == (ids[LINE], ids[CACHE])
     QTest.keyClick(focused, Qt.Key.Key_Z, CTRL)  # one undo puts everything back
     assert editor.tree == before
     assert not editor.can_undo
@@ -140,7 +141,7 @@ def test_keyboard_moves_the_selection_in_order_as_one_undo_step(qtbot: QtBot, se
 def test_parents_that_would_make_a_cycle_are_hidden(setup: Setup) -> None:
     ids, _ = _start(setup)
     _click(setup, ids[LOCATION])
-    popup = setup.reader.move_under()
+    popup = setup.reader.tools.move_under()
     assert popup is not None
     shown = popup.shown_ids()
     for inside in (LOCATION, REFERS, LINE, REGISTERS, CACHE):
@@ -157,7 +158,7 @@ def test_arrows_pick_and_escape_changes_nothing(qtbot: QtBot, setup: Setup) -> N
     ids, editor = _start(setup)
     before = editor.tree
     _click(setup, ids[BYTES])
-    popup = setup.reader.move_under()
+    popup = setup.reader.tools.move_under()
     assert popup is not None
     assert popup.current_id() == popup.shown_ids()[0]
     QTest.keyClick(popup.search, Qt.Key.Key_Down)
@@ -175,7 +176,7 @@ def test_no_match_disables_move(setup: Setup) -> None:
     ids, editor = _start(setup)
     before = editor.tree
     _click(setup, ids[CACHE])
-    popup = setup.reader.move_under()
+    popup = setup.reader.tools.move_under()
     assert popup is not None
     QTest.keyClicks(popup.search, "zzz nothing")
     assert popup.shown_ids() == []
@@ -203,7 +204,7 @@ def test_button_and_double_click_open_a_collapsed_parent(qtbot: QtBot, setup: Se
     _closed(qtbot, setup)
     assert editor.tree[ids[REFERS]].parent_id == ids[CAPACITY]
     assert not view.is_hidden(ids[REFERS])  # the parent opened to show it
-    assert setup.reader.selected_ids() == (ids[REFERS],)
+    assert setup.reader.tools.selected_ids() == (ids[REFERS],)
 
 
 def test_the_message_fits_one_row_and_several() -> None:

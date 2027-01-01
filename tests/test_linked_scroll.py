@@ -80,7 +80,7 @@ def linked(qtbot: QtBot, lecture: Lecture) -> Lecture:
     reader = setup.reader
     _click_mode(qtbot, reader, PdfMode.SPLIT)
     _click_link(reader)
-    assert reader.scroll_linked()
+    assert reader.pdf.scroll_linked()
     qtbot.wait(SETTLE_MS)
     assert reader.pdf_pane.page == 1
     return lecture
@@ -104,7 +104,7 @@ def test_the_button_shows_in_split_only_and_is_off_at_first(qtbot: QtBot, lectur
         _click_mode(qtbot, reader, mode)
         assert button.isVisibleTo(reader) is (mode is PdfMode.SPLIT)
     assert button.isEnabled() and not button.isChecked()
-    assert not reader.scroll_linked()
+    assert not reader.pdf.scroll_linked()
     assert tip_text("Ctrl+Shift+L") in button.toolTip()
 
 
@@ -142,9 +142,9 @@ def test_the_settings_switch_and_the_button_are_one_value(qtbot: QtBot, lecture:
     reader = setup.reader
     _click_mode(qtbot, reader, PdfMode.SPLIT)
     reader.prefs.set(store.LINK_SCROLL, True)  # what the switch does
-    assert reader.pdf_pane.link_button.isChecked() and reader.scroll_linked()
+    assert reader.pdf_pane.link_button.isChecked() and reader.pdf.scroll_linked()
     reader.prefs.set(store.LINK_SCROLL, False)
-    assert not reader.pdf_pane.link_button.isChecked() and not reader.scroll_linked()
+    assert not reader.pdf_pane.link_button.isChecked() and not reader.pdf.scroll_linked()
 
 
 def test_turning_it_on_brings_the_pdf_to_the_note(qtbot: QtBot, lecture: Lecture) -> None:
@@ -300,7 +300,7 @@ def test_a_collapsed_parent_stands_for_its_rows_and_stays_collapsed(
 def test_focus_mode_keeps_the_note_inside_the_branch(qtbot: QtBot, linked: Lecture) -> None:
     setup, ids = linked
     reader = setup.reader
-    assert reader.hoist(ids["Page 6"])
+    assert reader.focus_mode.hoist(ids["Page 6"])
     qtbot.wait(SETTLE_MS)
     _scroll_note(reader, ids["Line 6.3"])
     qtbot.wait(SETTLE_MS)
@@ -320,7 +320,7 @@ def test_a_page_shown_from_the_note_leaves_the_note_in_place(qtbot: QtBot, linke
     _scroll_note(reader, ids["Line 2.9"])
     qtbot.wait(SETTLE_MS)
     top = _top(reader)
-    reader.open_page(ids["Page 4"])
+    reader.pdf.open_page(ids["Page 4"])
     qtbot.wait(SETTLE_MS)
     assert pane.page == 4 and _top(reader) == top
     row = reader.note_view.row(ids["Line 2.10"])
@@ -338,7 +338,7 @@ def test_resizing_moves_neither_side(qtbot: QtBot, linked: Lecture) -> None:
     qtbot.wait(SETTLE_MS)
     moves = Moves(reader)
     for share in (0.35, 0.65, 0.5):
-        reader.set_split_share(share)
+        reader.pdf.set_split_share(share)
         qtbot.wait(SETTLE_MS)
     assert pane.page == 8 and moves.pages == []
 
@@ -347,7 +347,7 @@ def test_an_old_version_is_not_followed(qtbot: QtBot, linked: Lecture) -> None:
     setup, ids = linked
     reader = setup.reader
     version = setup.repo.add_version(ids["note"])
-    assert reader.view_version(version.id)
+    assert reader.versions.view_version(version.id)
     qtbot.wait(SETTLE_MS)
     value = reader.note_view.verticalScrollBar().value()
     _turn_to(reader, 5)

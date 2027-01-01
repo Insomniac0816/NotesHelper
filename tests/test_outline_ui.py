@@ -23,8 +23,8 @@ from pytestqt.qtbot import QtBot
 from notes_helper.core.model import NodeType
 from notes_helper.db import Repository, connect
 from notes_helper.ui import shortcuts
+from notes_helper.ui.reader.outline_control import OUTLINE_KEYS
 from notes_helper.ui.reader.pdf_place import PdfMode
-from notes_helper.ui.reader.reader_screen import OUTLINE_KEYS
 from notes_helper.ui.reader.row_menus import FOCUS_ON_TEXT
 from notes_helper.ui.reader.sidebar_outline import FOCUS_TEXT, SidebarOutline
 from notes_helper.ui.theme import DARK
@@ -84,7 +84,7 @@ def _start(setup: Setup, *, outline: bool = True) -> dict[str, int]:
     ids = _note(setup)
     _open(setup, ids)
     if outline:
-        setup.reader.set_outline_open(True)
+        setup.reader.outliner.set_outline_open(True)
     return ids
 
 
@@ -169,7 +169,7 @@ def test_outline_in_a_notes_menu_folds_the_tree_out_under_it(setup: Setup) -> No
     outline = menu.buttons["outline"]
     assert outline.isCheckable() and not outline.isChecked()
     QTest.mouseClick(outline, Qt.MouseButton.LeftButton)
-    assert _outline(setup).isVisible() and reader.is_outline_open()
+    assert _outline(setup).isVisible() and reader.outliner.is_outline_open()
     assert reader.note_view.isAncestorOf(_focused())  # the keyboard stays on the note
 
     # Opened again, the menu (here by a right-click) shows Outline ticked; it hides it.
@@ -181,7 +181,7 @@ def test_outline_in_a_notes_menu_folds_the_tree_out_under_it(setup: Setup) -> No
     menu = entry.menu
     assert menu is not None and menu.buttons["outline"].isChecked()
     QTest.mouseClick(menu.buttons["outline"], Qt.MouseButton.LeftButton)
-    assert not _outline(setup).isVisible() and not reader.is_outline_open()
+    assert not _outline(setup).isVisible() and not reader.outliner.is_outline_open()
 
 
 def test_outline_in_another_notes_menu_opens_that_note_with_its_outline(setup: Setup) -> None:
@@ -209,7 +209,7 @@ def test_the_outline_stays_open_for_the_next_note_and_the_next_run(
 
 
 def test_an_empty_notebook_shows_no_outline(setup: Setup) -> None:
-    setup.reader.set_outline_open(True)
+    setup.reader.outliner.set_outline_open(True)
     book = setup.repo.create_notebook("Empty")
     assert setup.reader.show_notebook(book.id)
     assert not _outline(setup).isVisible()
@@ -233,7 +233,7 @@ def test_a_note_with_no_sections_says_so(setup: Setup) -> None:
     note = setup.repo.create_note(book.id, "Loose notes")
     setup.repo.add_node(note.id, NodeType.BLOCK, "Just a block", source_page=None)
     assert setup.reader.show_notebook(book.id, note.id)
-    setup.reader.set_outline_open(True)
+    setup.reader.outliner.set_outline_open(True)
     panel = _outline(setup)
     assert panel.empty_label.isVisible() and not panel.tree.isVisible()
 
@@ -311,11 +311,11 @@ def test_clicking_an_entry_scrolls_to_it_and_focuses_its_row(setup: Setup) -> No
 def test_clicking_an_entry_outside_the_hoisted_branch_shows_the_whole_note(setup: Setup) -> None:
     ids = _start(setup)
     reader = setup.reader
-    assert reader.hoist(ids[MAPPING])
+    assert reader.focus_mode.hoist(ids[MAPPING])
     _click_entry(setup, ids[HEADING])
     assert reader.note_view.hoist is None
     assert _focused_row_id(setup) == ids[HEADING]
-    assert reader.hoist(ids[MAPPING])
+    assert reader.focus_mode.hoist(ids[MAPPING])
     _click_entry(setup, ids[MINE])  # inside the branch: the hoist stays
     assert reader.note_view.hoist == ids[MAPPING]
     assert _focused_row_id(setup) == ids[MINE]
@@ -398,17 +398,17 @@ def test_an_entrys_menu_is_deleted_once_closed(setup: Setup) -> None:
 def test_focus_on_section_waits_while_a_version_is_on_show(setup: Setup) -> None:
     ids = _start(setup)
     reader = setup.reader
-    assert reader.enter_edit_mode() and reader.rename_note("Chapter 4: Memory")
+    assert reader.enter_edit_mode() and reader.note_list.rename_note("Chapter 4: Memory")
     assert reader.save_edits()  # one version
     (version, *_) = setup.repo.list_versions(ids["note"])
-    assert reader.view_version(version.id)
+    assert reader.versions.view_version(version.id)
     panel = _outline(setup)
     menu = panel.open_menu(ids[HEADING], QPoint(0, 0))
     (focus,) = menu.actions()
     assert not focus.isEnabled()
     menu.close()
-    assert not reader.focus_on_section(ids[HEADING])
-    reader.view_current()
+    assert not reader.outliner.focus_on_section(ids[HEADING])
+    reader.versions.view_current()
     assert panel.focus_allowed
 
 
@@ -437,12 +437,12 @@ def test_new_moved_and_undone_headings_show_in_the_outline(setup: Setup) -> None
     assert _shape(_outline(setup))[0] == (TITLE, [(HEADING, [LOCATION])])
     assert editor.outdent([ids[LOCATION]])  # moved up a level: beside the old heading
     assert _shape(_outline(setup))[0] == (TITLE, [HEADING, LOCATION])
-    reader.undo()
-    reader.undo()
+    reader.editing.undo()
+    reader.editing.undo()
     assert _shape(_outline(setup))[0] == (TITLE, [HEADING])
     assert editor.drop_blocks([ids[MINE]])
     assert MINE not in _outline(setup).texts()
-    reader.undo()
+    reader.editing.undo()
     assert MINE in _outline(setup).texts()
 
 
@@ -555,9 +555,9 @@ def test_in_pdf_only_an_entry_with_a_page_turns_the_pdf(qtbot: QtBot, setup: Set
     _kept_pdf(setup, ids["note"])
     reader.reload_note()
     _ready(qtbot, reader)
-    assert reader.set_pdf_mode(PdfMode.PDF)
+    assert reader.pdf.set_pdf_mode(PdfMode.PDF)
     _click_entry(setup, ids[MAPPING])  # from page 7
-    assert reader.effective_pdf_mode() is PdfMode.PDF  # the note stays hidden
+    assert reader.pdf.effective_pdf_mode() is PdfMode.PDF  # the note stays hidden
     qtbot.waitUntil(lambda: reader.pdf_pane.page == 7)
     assert _outline(setup).in_view == ids[MAPPING]
 
@@ -568,10 +568,10 @@ def test_in_pdf_only_an_entry_with_no_page_shows_the_note(qtbot: QtBot, setup: S
     _kept_pdf(setup, ids["note"])
     reader.reload_note()
     _ready(qtbot, reader)
-    assert reader.set_pdf_mode(PdfMode.PDF)
+    assert reader.pdf.set_pdf_mode(PdfMode.PDF)
     _click_entry(setup, ids[MINE])  # written by the student
-    assert reader.effective_pdf_mode() is PdfMode.SPLIT
-    assert reader.note_shown() and _focused_row_id(setup) == ids[MINE]
+    assert reader.pdf.effective_pdf_mode() is PdfMode.SPLIT
+    assert reader.pdf.note_shown() and _focused_row_id(setup) == ids[MINE]
 
 
 def test_the_outline_shows_in_split(qtbot: QtBot, setup: Setup) -> None:
@@ -581,7 +581,7 @@ def test_the_outline_shows_in_split(qtbot: QtBot, setup: Setup) -> None:
     _kept_pdf(setup, ids["note"])
     reader.reload_note()
     _ready(qtbot, reader)
-    assert reader.set_pdf_mode(PdfMode.SPLIT)
+    assert reader.pdf.set_pdf_mode(PdfMode.SPLIT)
     assert _outline(setup).isVisible()
     _click_entry(setup, ids[MINE])
     assert _focused_row_id(setup) == ids[MINE]

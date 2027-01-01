@@ -117,7 +117,7 @@ class Window:
         editor = self.view.editor
         assert editor is not None and editor.hasFocus()
         QTest.keyClick(editor, Qt.Key.Key_Escape)
-        assert self.reader.selected_ids() == (self.ids[text],)
+        assert self.reader.tools.selected_ids() == (self.ids[text],)
         self.assert_on(self.ids[text])
 
     @property
@@ -232,7 +232,7 @@ def test_indent_and_outdent_keep_the_rows_and_the_focus(window: Window) -> None:
     assert _widgets(view) == before  # every row kept, the indented one placed again
     assert window.row(CACHE).indent > before[window.ids[REGISTERS]].indent - 1
     window.assert_on(node_id)
-    assert window.reader.selected_ids() == (node_id,)
+    assert window.reader.tools.selected_ids() == (node_id,)
     assert_matches_rebuild(view)
 
     window.select(CACHE)
@@ -261,10 +261,10 @@ def test_a_multi_node_move_is_one_step_and_keeps_the_selection(window: Window) -
     window.select(REFERS)
     window.click(CACHE, CTRL)
     ids = (window.ids[REFERS], window.ids[CACHE])
-    assert set(window.reader.selected_ids()) == set(ids)
+    assert set(window.reader.tools.selected_ids()) == set(ids)
     before = _widgets(view)
     window.key(Qt.Key.Key_Down, CTRL | SHIFT)
-    assert set(window.reader.selected_ids()) == set(ids)
+    assert set(window.reader.tools.selected_ids()) == set(ids)
     assert _widgets(view) == before
     assert_matches_rebuild(view)
     window.key(Qt.Key.Key_Z, CTRL)  # one undo step takes both back
@@ -278,7 +278,7 @@ def test_insert_makes_only_the_new_row(window: Window) -> None:
     window.select(CACHE)
     before = _widgets(view)
     window.key(Qt.Key.Key_3, CTRL | ALT)  # Insert a block
-    (new_id,) = window.reader.selected_ids()
+    (new_id,) = window.reader.tools.selected_ids()
     assert window.editor.tree[new_id].type is NodeType.BLOCK
     after = _widgets(view)
     assert set(after) - set(before) == {new_id}

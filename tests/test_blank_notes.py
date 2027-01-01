@@ -27,12 +27,8 @@ from notes_helper.core.tree import Tree
 from notes_helper.db import Repository, connect
 from notes_helper.ui.editor.inline_editor import InlineEditor
 from notes_helper.ui.overlay import Popup, PopupOverlay
-from notes_helper.ui.reader.reader_screen import (
-    IMPORT_TEXT,
-    NEW_NOTE_TEXT,
-    ReaderScreen,
-    delete_note_message,
-)
+from notes_helper.ui.reader.note_list import delete_note_message
+from notes_helper.ui.reader.reader_screen import IMPORT_TEXT, NEW_NOTE_TEXT, ReaderScreen
 from notes_helper.ui.theme import DARK
 from test_reader_screen import Setup, _lecture, _reader
 
@@ -80,7 +76,7 @@ def _create(qtbot: QtBot, setup: Setup, title: str | None = None) -> Note:
     """New note > (type a title in the sidebar) > Enter, which goes on to the empty block.
     Returns the new note as stored: the typed title is an edit, kept by Save."""
     reader = setup.reader
-    note = reader.new_note()
+    note = reader.note_list.new_note()
     assert note is not None and reader.note_id == note.id
     field = reader.sidebar.rename_field()
     assert field is not None and field.hasFocus()
@@ -185,7 +181,7 @@ def test_with_the_sidebar_collapsed_the_cursor_goes_to_the_block(setup: Setup) -
     _book(setup)
     reader = setup.reader
     reader.sidebar.set_open(False)
-    assert reader.new_note() is not None
+    assert reader.note_list.new_note() is not None
     assert not reader.sidebar.is_open  # nothing opens it by itself
     box = _editor(setup)
     assert box.node_id == BLOCK_ID and box.hasFocus()
@@ -199,7 +195,7 @@ def test_the_empty_notebook_has_new_note_and_import_buttons(
     assert reader.is_empty()
     assert reader.empty_new_button.isVisible() and reader.empty_import_button.isVisible()
     pdf = setup.folder / "lecture.pdf"
-    monkeypatch.setattr(reader, "_ask_pdfs", lambda: [pdf])  # "choose a file" picks it
+    monkeypatch.setattr(reader.note_list, "_ask_pdfs", lambda: [pdf])  # "choose a file" picks it
     with qtbot.waitSignal(reader.pdf_import_requested) as asked:
         QTest.mouseClick(reader.empty_import_button, Qt.MouseButton.LeftButton)
     assert asked.args == [book_id, [pdf]]
@@ -220,9 +216,9 @@ def test_typing_enter_and_the_toolbar_work_at_once(qtbot: QtBot, setup: Setup) -
     QTest.keyClick(_editor(setup), Qt.Key.Key_Return)
     QTest.keyClicks(_editor(setup), "Mitochondria make energy")
     reader = setup.reader
-    assert reader.selected_ids()
+    assert reader.tools.selected_ids()
     reader.note_view.edit(BLOCK_ID)  # back to the first block, which the toolbar acts on
-    assert reader.selected_ids() == (BLOCK_ID,)
+    assert reader.tools.selected_ids() == (BLOCK_ID,)
     reader.toolbar.type_chosen.emit(NodeType.HEADING)  # Block type > Heading
     assert setup.reader.save_edits()
     assert _stored(setup.repo, note.id) == [
@@ -284,7 +280,7 @@ def test_leaving_the_only_note_untouched_shows_the_empty_notebook(
 def test_renaming_counts_as_typing(qtbot: QtBot, setup: Setup) -> None:
     book_id = _book(setup)
     note = _create(qtbot, setup)
-    assert setup.reader.rename_note("Genetics")
+    assert setup.reader.note_list.rename_note("Genetics")
     assert setup.reader.leave_edit_mode()
     assert [n.title for n in setup.repo.list_notes(book_id)] == ["Genetics"]
     assert setup.repo.load_draft(note.id) is None
@@ -383,7 +379,7 @@ def test_a_blank_note_shows_no_page_tags_and_no_page_preview(qtbot: QtBot, setup
     assert setup.reader.save_edits()
     for row in setup.reader.note_view.rows():  # reading
         assert row.page is None and row.page_tag() == ""
-        assert setup.reader.open_page(row.node_id) is None
+        assert setup.reader.pdf.open_page(row.node_id) is None
     assert not popup_shown(setup.reader)
 
 
@@ -392,7 +388,7 @@ def test_deleting_a_blank_note_does_not_mention_a_pdf(qtbot: QtBot, setup: Setup
     _create(qtbot, setup, "Cells")
     QTest.keyClicks(_editor(setup), "Membranes")
     setup.reader.save_edits()
-    popup = setup.reader.delete_note()
+    popup = setup.reader.note_list.delete_note()
     assert popup is not None
     assert popup.message_label.text() == delete_note_message("Cells", None)
     assert "PDF" not in popup.message_label.text()
@@ -419,7 +415,7 @@ def test_editing_a_chapter_never_renames_the_note(qtbot: QtBot, setup: Setup) ->
     field = reader.sidebar.rename_field()
     assert field is not None and field.text() == "Cells"
     assert reader.sidebar.entry_texts() == ["Cells"]  # note titles only, never chapters
-    assert reader.rename_note("Biology 1")  # and renaming leaves the chapter alone
+    assert reader.note_list.rename_note("Biology 1")  # and renaming leaves the chapter alone
     assert [r.text for r in reader.note_view.rows()] == ["Cells and tissues"]
     assert reader.save_edits()
     assert [n.title for n in setup.repo.list_notes(book_id)] == ["Biology 1"]

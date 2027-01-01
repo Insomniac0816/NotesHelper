@@ -153,14 +153,14 @@ def test_only_the_notebooks_own_notes_use_it(setup: Setup, tmp_path: Path) -> No
     QTest.keyClicks(editor, " more")
     assert set(_document(editor.document()).values()) == {own}
     assert reader.leave_edit_mode()
-    document, _ = build_document(setup.repo.load_tree(note), tmp_path, reader.pdf_look())
+    document, _ = build_document(setup.repo.load_tree(note), tmp_path, reader.export.pdf_look())
     document.documentLayout().documentSize()  # lays it out
     assert set(_document(document).values()) == {own}
 
     for each, row in ((other, other_line), (gone, gone_line)):
         assert reader.show_notebook(each)
         assert set(_drawn(_row(setup, row)).values()) == {NOTE_FONT}
-        assert reader.pdf_look().family == NOTE_FONT
+        assert reader.export.pdf_look().family == NOTE_FONT
     assert reader.show_notebook(book)
     assert reader.note_view.font_family == own
 

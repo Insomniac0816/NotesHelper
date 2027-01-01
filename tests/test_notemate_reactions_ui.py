@@ -186,7 +186,7 @@ def test_a_finished_study_round_is_happy(qtbot: QtBot, tmp_path: Path, clock: Cl
     _study_note(setup)
     reader = setup.reader
     QTest.mouseClick(reader.study_button, LEFT)
-    assert reader.studying
+    assert reader.study.studying
     blank = QApplication.focusWidget()
     assert blank is reader.note_view.blanks.blank_editor
     QTest.keyClicks(blank, "cach")

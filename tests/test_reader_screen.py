@@ -40,15 +40,15 @@ from notes_helper.core.reading import reading_stats
 from notes_helper.db import Repository, connect
 from notes_helper.db.files import note_dir
 from notes_helper.ui.overlay import ConfirmPopup, PopupOverlay
-from notes_helper.ui.reader.page_preview import PagePreviewPopup
-from notes_helper.ui.reader.page_rows import Card
-from notes_helper.ui.reader.picture_row import ImageRow
-from notes_helper.ui.reader.reader_screen import (
+from notes_helper.ui.reader.notebook_title import (
     READING_TIP,
     RENAME_BLOCKED_TIP,
     RENAME_NOTEBOOK_TIP,
-    ReaderScreen,
 )
+from notes_helper.ui.reader.page_preview import PagePreviewPopup
+from notes_helper.ui.reader.page_rows import Card
+from notes_helper.ui.reader.picture_row import ImageRow
+from notes_helper.ui.reader.reader_screen import ReaderScreen
 from notes_helper.ui.reader.row_look import RowKind
 from notes_helper.ui.reader.sidebar import NOTE_MIME
 from notes_helper.ui.reader.state import TEXT_SIZE_SETTING, ReaderState
@@ -491,10 +491,10 @@ def test_a_missing_pdf_shows_a_message(
     qtbot: QtBot, pdf_setup: tuple[Setup, dict[str, int]]
 ) -> None:
     setup, ids = pdf_setup
-    setup.reader.pdf_pages.close()  # the PDF pane's worker holds it open (task 5.8)
+    setup.reader.pdf.pdf_pages.close()  # the PDF pane's worker holds it open (task 5.8)
     (note_dir(setup.folder, ids["note"]) / "source.pdf").unlink()
     setup.reader.reload_note()
-    popup = setup.reader.open_page(ids["Capacity"])
+    popup = setup.reader.pdf.open_page(ids["Capacity"])
     assert popup is not None
     assert popup.page_view.image is None and popup.page_view.message
     popup.reject()
@@ -506,7 +506,7 @@ def test_a_note_without_a_pdf_has_no_page_tags(setup: Setup) -> None:
     _open(setup)
     row = setup.reader.note_view.row(ids["Capacity"])
     assert row is not None and row.page is None and row.page_tag() == ""
-    assert setup.reader.open_page(ids["Capacity"]) is None
+    assert setup.reader.pdf.open_page(ids["Capacity"]) is None
 
 
 # Scroll position
@@ -615,14 +615,14 @@ def test_delete_asks_then_opens_the_next_note(qtbot: QtBot, setup: Setup) -> Non
     reader.show_notebook(book.id)
     reader.note_view.collapse(first["Location"])
 
-    popup = reader.delete_note()
+    popup = reader.note_list.delete_note()
     assert isinstance(popup, ConfirmPopup)
     assert "Chapter 4" in popup.message_label.text()
     popup.reject()  # Cancel deletes nothing
     assert [n.id for n in setup.repo.list_notes(book.id)] == [first["note"], second["note"]]
     qtbot.waitUntil(lambda: not reader.window().findChildren(PopupOverlay), timeout=WAIT_MS)
 
-    popup = reader.delete_note()
+    popup = reader.note_list.delete_note()
     assert popup is not None
     popup.confirm_button.click()
     assert [n.id for n in setup.repo.list_notes(book.id)] == [second["note"]]
@@ -632,7 +632,7 @@ def test_delete_asks_then_opens_the_next_note(qtbot: QtBot, setup: Setup) -> Non
     assert reader.sidebar.entry_texts() == ["Chapter 5"]
     qtbot.waitUntil(lambda: not reader.window().findChildren(PopupOverlay), timeout=WAIT_MS)
 
-    popup = reader.delete_note()
+    popup = reader.note_list.delete_note()
     assert popup is not None
     popup.confirm_button.click()
     assert setup.repo.list_notes(book.id) == []
@@ -977,7 +977,7 @@ def test_search_follows_changed_text_when_the_note_is_read_again(setup: Setup) -
     row = view.row(ids["Capacity"])
     assert row is not None
     row.item.node = replace(row.item.node, content="Capacity of a cache")
-    reader.refresh_search()
+    reader.finder.refresh_search()
     assert set(_lit(setup)) == {ids["Location"], cache_line, ids["Capacity"]}
     assert view.matches[view.current_match or 0].node_id == cache_line
     assert reader.match_count.text() == "2 of 3"  # Capacity comes after it
@@ -1143,7 +1143,7 @@ def test_the_notebook_cannot_be_renamed_while_a_note_is_edited(setup: Setup) -> 
     assert not title.renamable and RENAME_BLOCKED_TIP in title.toolTip()
     QTest.mouseDClick(title, Qt.MouseButton.LeftButton)
     assert not reader.name_edit.isVisible()
-    assert not reader.start_notebook_rename()
+    assert not reader.note_list.start_notebook_rename()
     assert reader.save_edits()
     assert title.renamable and RENAME_NOTEBOOK_TIP in title.toolTip()
 
@@ -1205,7 +1205,7 @@ def test_deleting_another_note_from_its_menu_keeps_the_edit(qtbot: QtBot, setup:
     _open(setup)
     reader = setup.reader
     assert reader.enter_edit_mode()
-    assert reader.rename_note("Chapter 4 Memory")  # an edit in progress
+    assert reader.note_list.rename_note("Chapter 4 Memory")  # an edit in progress
     menu = reader.sidebar.note_entries()[second["note"]].open_menu()
     assert menu is not None
     menu.buttons["delete"].click()
@@ -1246,7 +1246,7 @@ def test_rename_from_the_menu_edits_that_note_with_its_title_ready(setup: Setup)
     QTest.keyClicks(field, "Chapter 5 Pipelines")
     QTest.keyClick(field, Qt.Key.Key_Return)
     assert reader.editor is not None and reader.editor.title == "Chapter 5 Pipelines"
-    reader.undo()
+    reader.editing.undo()
     assert reader.save_edits()
     assert reader.sidebar.entry_texts() == ["Chapter 4", "Chapter 5"]
 

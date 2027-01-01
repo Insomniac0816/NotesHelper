@@ -29,7 +29,8 @@ from notes_helper.ui import shortcuts
 from notes_helper.ui.library.import_screen import ImportScreen
 from notes_helper.ui.library.notebooks_screen import NotebooksScreen
 from notes_helper.ui.main_window import MainWindow
-from notes_helper.ui.reader.reader_screen import PICK_A_CARD_TEXT, ReaderScreen
+from notes_helper.ui.reader.reader_cards import PICK_A_CARD_TEXT
+from notes_helper.ui.reader.reader_screen import ReaderScreen
 
 LEFT = Qt.MouseButton.LeftButton
 CTRL = Qt.KeyboardModifier.ControlModifier
@@ -209,9 +210,9 @@ def test_edit_mode_makes_every_selected_row_a_card_in_one_step(app: App, qtbot: 
     app.press()
     assert app.marked(app.heading) and app.marked(app.question) and not app.marked(app.alone)
     assert not app.stored(app.question)  # not before Done
-    reader.undo()
+    reader.editing.undo()
     assert not app.marked(app.heading) and not app.marked(app.question)
-    reader.redo()
+    reader.editing.redo()
     assert reader.save_edits()
     assert app.stored(app.heading) and app.stored(app.question)
 
@@ -244,10 +245,10 @@ def test_a_card_made_while_reading_can_be_undone_when_editing(app: App) -> None:
     app.press()
     assert app.stored(app.question)
     assert reader.enter_edit_mode() and reader.editor is not None
-    reader.undo()  # the card
+    reader.editing.undo()  # the card
     assert not app.marked(app.question)
     assert reader.editor.tree[app.answer].content == "X2 pyruvate"
-    reader.undo()  # and the edit before it is still there to undo
+    reader.editing.undo()  # and the edit before it is still there to undo
     assert reader.editor.tree[app.answer].content == "2 pyruvate"
 
 
@@ -278,7 +279,7 @@ def test_the_header_menu_offers_drills_only_with_cards(app: App, qtbot: QtBot) -
     reader = app.reader
 
     def drills() -> list[str]:
-        reader.open_header_menu()
+        reader.more.open_header_menu()
         texts = [a.text() for a in reader.more_menu.actions() if a.text().startswith("Drill")]
         reader.more_menu.close()
         return texts
@@ -297,11 +298,11 @@ def test_the_header_menu_offers_drills_only_with_cards(app: App, qtbot: QtBot) -
 def test_an_old_version_offers_no_cards(app: App) -> None:
     reader = app.reader
     version = app.repo.add_version(app.note)
-    assert reader.view_version(version.id)
+    assert reader.versions.view_version(version.id)
     row = reader.note_view.row(app.question)
     assert row is not None
     assert _menu_action(reader.note_view.menus.row_menu(row), "makeCard") is None
-    assert not reader.toggle_card([app.question])
+    assert not reader.cards.toggle_card([app.question])
 
 
 def test_the_mark_follows_the_text_and_leaves_room(app: App) -> None:

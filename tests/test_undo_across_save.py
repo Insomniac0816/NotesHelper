@@ -182,7 +182,7 @@ def test_a_version_restore_drops_the_kept_history(setup: Setup) -> None:
     QTest.keyClicks(_box(setup, ids[CACHE]), " too")
     _key(Qt.Key.Key_S, CTRL)
     first = setup.repo.list_versions(note_id)[-1]
-    assert reader.restore_version(first.id)
+    assert reader.versions.restore_version(first.id)
     _enter(setup)
     assert not reader.undo_button.isEnabled() and not reader.redo_button.isEnabled()
 
@@ -190,7 +190,7 @@ def test_a_version_restore_drops_the_kept_history(setup: Setup) -> None:
     QTest.keyClicks(_box(setup, ids[LINE]), "!")
     _key(Qt.Key.Key_S, CTRL)
     latest = setup.repo.list_versions(note_id)[0]
-    assert reader.restore_version(latest.id)
+    assert reader.versions.restore_version(latest.id)
     _enter(setup)
     assert not reader.undo_button.isEnabled()
 
@@ -233,7 +233,7 @@ def test_a_resumed_draft_drops_the_kept_history(setup: Setup) -> None:
     editor = _enter(setup)
     QTest.keyClicks(_box(setup, ids[LINE]), "!")
     editor.autosave_now()
-    reader._end_edit_mode()  # as a crash would leave it
+    reader.editing.end_edit_mode()  # as a crash would leave it
     assert setup.repo.load_draft(note_id) is not None
     reader.show_notebook(setup.repo.list_notebooks()[0].id, note_id)  # resumes the draft
     resumed = reader.editor
@@ -248,7 +248,7 @@ def test_a_pasted_picture_undone_before_save_comes_back_by_redo(setup: Setup) ->
     assert reader.note_view.edit(ids[CACHE])
     image = QImage(40, 20, QImage.Format.Format_RGB32)
     image.fill(QColor("#336699"))
-    assert reader.insert_picture(image)
+    assert reader.tools.insert_picture(image)
     editor = reader.editor
     assert editor is not None
     (picture,) = [n for n in editor.tree.walk() if n.id < 0 and n.image_path]

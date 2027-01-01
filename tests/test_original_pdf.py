@@ -66,12 +66,8 @@ from notes_helper.ui.reader.pdf_place import (
     zoom_in,
     zoom_out,
 )
-from notes_helper.ui.reader.reader_screen import (
-    PANE_GAP,
-    PDF_UNREADABLE_MESSAGE,
-    ReaderScreen,
-    first_source_page,
-)
+from notes_helper.ui.reader.pdf_side import PDF_UNREADABLE_MESSAGE, first_source_page
+from notes_helper.ui.reader.reader_screen import PANE_GAP, ReaderScreen
 from notes_helper.ui.reader.state import ReaderState
 from notes_helper.ui.shortcuts import SHORTCUTS, Group
 from notes_helper.ui.theme import DARK, LIGHT, ThemeTokens
@@ -99,7 +95,7 @@ def _kept_pdf(setup: Setup, note_id: int, pages: int = PAGES) -> Path:
 
 
 def _ready(qtbot: QtBot, reader: ReaderScreen) -> None:
-    qtbot.waitUntil(lambda: reader.pdf_pages.load is Load.READY, timeout=WAIT_MS)
+    qtbot.waitUntil(lambda: reader.pdf.pdf_pages.load is Load.READY, timeout=WAIT_MS)
 
 
 def _sharp(qtbot: QtBot, reader: ReaderScreen) -> None:
@@ -273,18 +269,18 @@ def test_three_mode_buttons_and_the_key_step_through_the_modes(
     setup, _ids = pdf
     reader = setup.reader
     assert reader.view_modes.isVisible()
-    assert reader.effective_pdf_mode() is PdfMode.NOTES and not reader.pdf_pane.isVisible()
+    assert reader.pdf.effective_pdf_mode() is PdfMode.NOTES and not reader.pdf_pane.isVisible()
     QTest.mouseClick(reader.mode_buttons[PdfMode.SPLIT], Qt.MouseButton.LeftButton)
     assert reader.pdf_pane.isVisible() and reader.note_panel.isVisible()
     assert reader.mode_buttons[PdfMode.SPLIT].isChecked()
     reader.note_view.setFocus()
     _key(reader.note_view, Qt.Key.Key_Backslash, CTRL)
-    assert reader.pdf_mode is PdfMode.PDF
+    assert reader.pdf.pdf_mode is PdfMode.PDF
     assert reader.pdf_pane.isVisible() and not reader.note_panel.isVisible()
     assert reader.sidebar.isVisible()
     assert not reader.search.isEnabled() and not reader.edit_button.isEnabled()
     _key(reader.pdf_pane.area, Qt.Key.Key_Backslash, CTRL)
-    assert reader.effective_pdf_mode() is PdfMode.NOTES and not reader.pdf_pane.isVisible()
+    assert reader.pdf.effective_pdf_mode() is PdfMode.NOTES and not reader.pdf_pane.isVisible()
     assert reader.search.isEnabled()
 
 
@@ -298,7 +294,7 @@ def test_every_page_can_be_reached_in_split_and_pdf_only_reading_and_editing(
         if editing:
             assert reader.enter_edit_mode()
         for mode in (PdfMode.SPLIT, PdfMode.PDF):
-            assert reader.set_pdf_mode(mode)
+            assert reader.pdf.set_pdf_mode(mode)
             pane.focus_page()
             _key(pane.area, Qt.Key.Key_Home)
             seen = [pane.page]
@@ -323,7 +319,7 @@ def test_pdf_only_and_back_keeps_the_note_as_it_was(
 ) -> None:
     setup, ids = pdf
     reader = setup.reader
-    reader.set_pdf_mode(PdfMode.SPLIT)
+    reader.pdf.set_pdf_mode(PdfMode.SPLIT)
     assert reader.enter_edit_mode()
     editor = reader.editor
     assert editor is not None
@@ -332,12 +328,12 @@ def test_pdf_only_and_back_keeps_the_note_as_it_was(
     row = reader.note_view.row(ids["Capacity"])
     assert row is not None
     reader.note_view.focus_row(row)
-    selected = reader.selected_ids()
-    reader.set_pdf_mode(PdfMode.PDF)
+    selected = reader.tools.selected_ids()
+    reader.pdf.set_pdf_mode(PdfMode.PDF)
     assert not reader.note_panel.isVisible()
-    reader.set_pdf_mode(PdfMode.SPLIT)
+    reader.pdf.set_pdf_mode(PdfMode.SPLIT)
     assert reader.editor is editor and reader.edit_bar.isVisible()
-    assert reader.selected_ids() == selected
+    assert reader.tools.selected_ids() == selected
     assert set(reader.note_view.collapsed) == collapsed
 
 
@@ -352,7 +348,7 @@ def test_a_chapter_clicked_in_pdf_only_shows_its_first_source_page(
     _kept_pdf(setup, other.id)
     _open(setup, ids)
     _ready(qtbot, reader)
-    reader.set_pdf_mode(PdfMode.PDF)
+    reader.pdf.set_pdf_mode(PdfMode.PDF)
     reader.sidebar.note_requested.emit(other.id)
     assert reader.note_id == other.id
     _ready(qtbot, reader)
@@ -367,7 +363,7 @@ def test_editing_in_split_works_and_keys_in_the_pane_never_change_the_note(
 ) -> None:
     setup, ids = pdf
     reader = setup.reader
-    reader.set_pdf_mode(PdfMode.SPLIT)
+    reader.pdf.set_pdf_mode(PdfMode.SPLIT)
     assert reader.enter_edit_mode()
     editor = reader.editor
     assert editor is not None
@@ -411,7 +407,7 @@ def test_tab_moves_between_the_note_and_the_pane(
 ) -> None:
     setup, ids = pdf
     reader = setup.reader
-    reader.set_pdf_mode(PdfMode.SPLIT)
+    reader.pdf.set_pdf_mode(PdfMode.SPLIT)
     row = reader.note_view.row(ids["Capacity"])
     assert row is not None
     reader.note_view.focus_row(row)
@@ -430,7 +426,7 @@ def test_a_page_tag_shows_its_page_in_the_pane_and_the_pop_up_otherwise(
 ) -> None:
     setup, ids = pdf
     reader = setup.reader
-    reader.set_pdf_mode(PdfMode.SPLIT)
+    reader.pdf.set_pdf_mode(PdfMode.SPLIT)
     qtbot.wait(50)  # the note laid out again, narrower
     row = reader.note_view.row(ids["Registers are local memory"])
     assert row is not None and row.page == 4
@@ -438,8 +434,8 @@ def test_a_page_tag_shows_its_page_in_the_pane_and_the_pop_up_otherwise(
     QTest.mouseClick(row, Qt.MouseButton.LeftButton, pos=row.tag_rect().center().toPoint())
     assert reader.pdf_pane.page == 4
     assert not reader.window().findChildren(PagePreviewPopup)
-    reader.set_pdf_mode(PdfMode.NOTES)
-    popup = reader.open_page(ids["Capacity"])
+    reader.pdf.set_pdf_mode(PdfMode.NOTES)
+    popup = reader.pdf.open_page(ids["Capacity"])
     assert isinstance(popup, PagePreviewPopup) and popup.page == 5
     popup.reject()
 
@@ -464,8 +460,8 @@ def test_leaving_the_reader_closes_the_pop_ups_pdf(
 
     monkeypatch.setattr(PageRenderer, "__init__", init)
     monkeypatch.setattr(PageRenderer, "close", close)
-    reader.set_pdf_mode(PdfMode.NOTES)
-    popup = reader.open_page(ids["Capacity"])
+    reader.pdf.set_pdf_mode(PdfMode.NOTES)
+    popup = reader.pdf.open_page(ids["Capacity"])
     assert popup is not None
     popup.reject()
     assert opened and opened[0] not in closed  # kept, for the next page looked at
@@ -478,7 +474,7 @@ def test_go_to_selected_shows_the_selected_rows_page(
 ) -> None:
     setup, ids = pdf
     reader = setup.reader
-    reader.set_pdf_mode(PdfMode.SPLIT)
+    reader.pdf.set_pdf_mode(PdfMode.SPLIT)
     pane = reader.pdf_pane
     row = reader.note_view.row(ids["Capacity"])
     assert row is not None
@@ -496,7 +492,7 @@ def test_go_to_selected_shows_the_selected_rows_page(
     new_row = reader.note_view.row(new)
     assert new_row is not None
     reader.note_view.focus_row(new_row)
-    assert reader.selected_source_page() is None
+    assert reader.pdf.selected_source_page() is None
     assert not pane.go_button.isEnabled()
 
 
@@ -506,7 +502,7 @@ def test_go_to_selected_shows_the_selected_rows_page(
 def test_zoom_fits_and_keys(qtbot: QtBot, pdf: tuple[Setup, dict[str, int]]) -> None:
     setup, _ids = pdf
     reader = setup.reader
-    reader.set_pdf_mode(PdfMode.SPLIT)
+    reader.pdf.set_pdf_mode(PdfMode.SPLIT)
     pane = reader.pdf_pane
     assert _fit(pane) is Fit.WIDTH and pane.fit_width_button.isChecked()  # the default
     width_zoom = pane.zoom
@@ -547,7 +543,7 @@ def test_pages_are_drawn_at_zoom_times_the_pixel_ratio(
 ) -> None:
     setup, _ids = pdf
     reader = setup.reader
-    reader.set_pdf_mode(PdfMode.SPLIT)
+    reader.pdf.set_pdf_mode(PdfMode.SPLIT)
     pane = reader.pdf_pane
     for action in (pane.fit_width, pane.fit_page, pane.zoom_in):
         action()
@@ -555,9 +551,9 @@ def test_pages_are_drawn_at_zoom_times_the_pixel_ratio(
         ratio = pane.area.devicePixelRatioF()
         assert pane.scale() == pytest.approx(pane.zoom / 100 * POINT_PX * ratio)
         assert pane.canvas.drawing_scale(pane.page) == pytest.approx(pane.scale(), abs=0.001)
-        drawing = reader.pdf_pages.drawing(pane.page)
+        drawing = reader.pdf.pdf_pages.drawing(pane.page)
         assert drawing is not None
-        page_width = reader.pdf_pages.page_size(pane.page)[0]  # type: ignore[index]
+        page_width = reader.pdf.pdf_pages.page_size(pane.page)[0]  # type: ignore[index]
         # Pixels, not scaled up; pdfium rounds the size up.
         assert drawing[1].width() == math.ceil(page_width * drawing[0])
 
@@ -571,9 +567,9 @@ def test_mode_divider_page_and_zoom_survive_a_restart(
     setup, ids = pdf
     reader = setup.reader
     needs_window(reader, 1500, 800)
-    reader.set_pdf_mode(PdfMode.SPLIT)
+    reader.pdf.set_pdf_mode(PdfMode.SPLIT)
     reader.pdf_pane.preset_requested.emit(NOTE_WIDER)
-    assert reader.split_share() == pytest.approx(NOTE_WIDER, abs=0.05)
+    assert reader.pdf.split_share() == pytest.approx(NOTE_WIDER, abs=0.05)
     reader.pdf_pane.show_page(6)
     reader.pdf_pane.set_zoom(150)
     reader.shutdown()
@@ -587,11 +583,11 @@ def test_mode_divider_page_and_zoom_survive_a_restart(
     again = _reader(qtbot, setup.repo, setup.folder, settings)
     _open(Setup(setup.repo, setup.folder, settings, again), ids)
     _ready(qtbot, again)
-    assert again.effective_pdf_mode() is PdfMode.SPLIT
+    assert again.pdf.effective_pdf_mode() is PdfMode.SPLIT
     assert again.pdf_pane.page == 6 and again.pdf_pane.zoom == 150
-    assert again.split_share() == pytest.approx(NOTE_WIDER, abs=0.05)
+    assert again.pdf.split_share() == pytest.approx(NOTE_WIDER, abs=0.05)
     again.pdf_pane.preset_requested.emit(PDF_WIDER)
-    assert again.split_share() == pytest.approx(PDF_WIDER, abs=0.05)
+    assert again.pdf.split_share() == pytest.approx(PDF_WIDER, abs=0.05)
 
 
 def test_dragging_the_divider_is_remembered_and_neither_side_closes(
@@ -599,7 +595,7 @@ def test_dragging_the_divider_is_remembered_and_neither_side_closes(
 ) -> None:
     setup, _ids = pdf
     reader = setup.reader
-    reader.set_pdf_mode(PdfMode.SPLIT)
+    reader.pdf.set_pdf_mode(PdfMode.SPLIT)
     needs_window(reader, 1500, 800)
     splitter = reader.splitter
     assert not splitter.childrenCollapsible()
@@ -619,12 +615,12 @@ def test_a_blank_note_shows_no_pdf_controls_and_the_mode_comes_back(
 ) -> None:
     setup, ids = pdf
     reader = setup.reader
-    reader.set_pdf_mode(PdfMode.SPLIT)
-    note = reader.new_note()
+    reader.pdf.set_pdf_mode(PdfMode.SPLIT)
+    note = reader.note_list.new_note()
     assert note is not None and reader.note_id == note.id
     assert not reader.view_modes.isVisible() and not reader.pdf_pane.isVisible()
-    assert reader.effective_pdf_mode() is PdfMode.NOTES and reader.pdf_mode is PdfMode.SPLIT
-    assert not reader.cycle_pdf_mode()
+    assert reader.pdf.effective_pdf_mode() is PdfMode.NOTES and reader.pdf.pdf_mode is PdfMode.SPLIT
+    assert not reader.pdf.cycle_pdf_mode()
     row = next(iter(reader.note_view.rows()))
     assert row.page_tag() == ""
     reader.open_note(ids["note"])  # leaves the untouched blank note, which goes
@@ -637,17 +633,17 @@ def test_a_missing_pdf_disables_the_controls_and_the_note_still_opens(
 ) -> None:
     setup, ids = pdf
     reader = setup.reader
-    reader.set_pdf_mode(PdfMode.SPLIT)
+    reader.pdf.set_pdf_mode(PdfMode.SPLIT)
     reader.shutdown()  # let go of the file, so Windows lets it be deleted
     (note_dir(setup.folder, ids["note"]) / "source.pdf").unlink()
     reader.reload_note()
     assert reader.note_id == ids["note"] and reader.note_view.row(ids["Capacity"]) is not None
     assert reader.view_modes.isVisible()
     assert not any(b.isEnabled() for b in reader.mode_buttons.values())
-    assert reader.pdf_problem() == PDF_MISSING_MESSAGE
+    assert reader.pdf.pdf_problem() == PDF_MISSING_MESSAGE
     assert PDF_MISSING_MESSAGE in reader.mode_buttons[PdfMode.SPLIT].toolTip()
-    assert not reader.pdf_pane.isVisible() and reader.effective_pdf_mode() is PdfMode.NOTES
-    assert not reader.set_pdf_mode(PdfMode.PDF)
+    assert not reader.pdf_pane.isVisible() and reader.pdf.effective_pdf_mode() is PdfMode.NOTES
+    assert not reader.pdf.set_pdf_mode(PdfMode.PDF)
 
 
 def test_an_unreadable_pdf_disables_the_controls(qtbot: QtBot, setup: Setup) -> None:
@@ -659,8 +655,8 @@ def test_an_unreadable_pdf_disables_the_controls(qtbot: QtBot, setup: Setup) -> 
     setup.repo.update_note(ids["note"], source_file=f"notes/{ids['note']}/source.pdf")
     setup.reader.state.set_pdf_mode(PdfMode.SPLIT)
     _open(setup, ids)
-    qtbot.waitUntil(lambda: setup.reader.pdf_pages.load is Load.FAILED, timeout=WAIT_MS)
-    assert setup.reader.pdf_problem() == PDF_UNREADABLE_MESSAGE
+    qtbot.waitUntil(lambda: setup.reader.pdf.pdf_pages.load is Load.FAILED, timeout=WAIT_MS)
+    assert setup.reader.pdf.pdf_problem() == PDF_UNREADABLE_MESSAGE
     assert not setup.reader.pdf_pane.isVisible()
 
 
@@ -679,7 +675,7 @@ def test_open_in_pdf_viewer_opens_a_read_only_copy(
     (tmp_path / "temp").mkdir()
     opened: list[QUrl] = []
     reader.url_opener = opened.append
-    reader.set_pdf_mode(PdfMode.SPLIT)
+    reader.pdf.set_pdf_mode(PdfMode.SPLIT)
     kept = note_dir(setup.folder, ids["note"]) / "source.pdf"
     digest = hashlib.sha256(kept.read_bytes()).hexdigest()
     reader.pdf_pane.open_viewer_action.trigger()
@@ -736,10 +732,10 @@ def test_the_pdf_is_let_go_of_so_the_open_note_can_be_deleted(
 ) -> None:
     setup, ids = pdf
     reader = setup.reader
-    reader.set_pdf_mode(PdfMode.SPLIT)
+    reader.pdf.set_pdf_mode(PdfMode.SPLIT)
     _sharp(qtbot, reader)  # the worker has the file open
     folder = note_dir(setup.folder, ids["note"])
-    popup = reader.delete_note()
+    popup = reader.note_list.delete_note()
     assert popup is not None
     popup.confirm_button.click()
     assert not folder.exists()  # Windows deletes no file still open
@@ -750,9 +746,9 @@ def test_leaving_the_reader_lets_go_of_the_pdf_and_coming_back_opens_it(
 ) -> None:
     setup, _ids = pdf
     reader = setup.reader
-    reader.set_pdf_mode(PdfMode.SPLIT)
+    reader.pdf.set_pdf_mode(PdfMode.SPLIT)
     reader.hide()
-    assert reader.pdf_pages.load is Load.CLOSED
+    assert reader.pdf.pdf_pages.load is Load.CLOSED
     reader.show()
     _ready(qtbot, reader)
     assert reader.pdf_pane.isVisible()
@@ -800,7 +796,7 @@ def strip(setup: Setup, qtbot: QtBot) -> tuple[Setup, dict[str, int]]:
     _kept_pdf(setup, ids["note"], STRIP_PAGES)
     _open(setup, ids)
     _ready(qtbot, setup.reader)
-    setup.reader.set_pdf_mode(PdfMode.PDF)
+    setup.reader.pdf.set_pdf_mode(PdfMode.PDF)
     QTest.mouseClick(setup.reader.pdf_pane.scroll_button, Qt.MouseButton.LeftButton)
     assert setup.reader.pdf_pane.scroll_mode is ScrollMode.CONTINUOUS
     qtbot.wait(50)
@@ -858,7 +854,7 @@ def test_the_strip_lays_out_every_page_but_draws_only_those_in_view(
 ) -> None:
     setup, _ids = strip
     reader = setup.reader
-    pane, pages = reader.pdf_pane, reader.pdf_pages
+    pane, pages = reader.pdf_pane, reader.pdf.pdf_pages
     asked: list[int] = []
     original = pages.request
 
@@ -959,7 +955,7 @@ def test_page_tags_chapters_and_go_to_selected_scroll_the_strip(
     reader = setup.reader
     pane = reader.pdf_pane
     bar = pane.area.verticalScrollBar()
-    reader.set_pdf_mode(PdfMode.SPLIT)
+    reader.pdf.set_pdf_mode(PdfMode.SPLIT)
     qtbot.wait(50)
     row = reader.note_view.row(ids["Registers are local memory"])
     assert row is not None and row.page == 4
@@ -980,7 +976,7 @@ def test_page_tags_chapters_and_go_to_selected_scroll_the_strip(
     _kept_pdf(setup, other.id, STRIP_PAGES)
     _open(setup, ids)  # the sidebar lists the new note
     _ready(qtbot, reader)
-    reader.set_pdf_mode(PdfMode.PDF)
+    reader.pdf.set_pdf_mode(PdfMode.PDF)
     reader.sidebar.note_requested.emit(other.id)
     assert reader.note_id == other.id
     _ready(qtbot, reader)
@@ -1004,7 +1000,7 @@ def test_zooming_the_strip_keeps_the_place_being_read(
     _key(pane.area, Qt.Key.Key_Equal, CTRL)
     _near(pane, 7, 0.3)
     # Resizing the pane (the divider) keeps it too.
-    setup.reader.set_pdf_mode(PdfMode.SPLIT)
+    setup.reader.pdf.set_pdf_mode(PdfMode.SPLIT)
     qtbot.wait(50)
     _near(pane, 7, 0.3)
     _sharp(qtbot, setup.reader)
@@ -1027,7 +1023,7 @@ def test_a_page_late_in_the_strip_stays_when_the_strip_gets_shorter(
         assert pane.page == page and pane.page_box.text() == str(page), change
         _near(pane, page, 0.3)
     pane.fit_width()
-    setup.reader.set_pdf_mode(PdfMode.SPLIT)  # the pane is narrower: the strip shorter
+    setup.reader.pdf.set_pdf_mode(PdfMode.SPLIT)  # the pane is narrower: the strip shorter
     qtbot.wait(50)
     assert pane.page == page and pane.page_box.text() == str(page)
     _near(pane, page, 0.3)
@@ -1041,7 +1037,7 @@ def test_split_puts_the_same_gap_before_the_pdf_as_after_the_sidebar(
     setup, _ids = pdf
     reader = setup.reader
     apply_theme(qapp, tokens)
-    reader.set_pdf_mode(PdfMode.SPLIT)
+    reader.pdf.set_pdf_mode(PdfMode.SPLIT)
 
     def left(widget: QWidget) -> int:
         return widget.mapTo(reader, QPoint(0, 0)).x()

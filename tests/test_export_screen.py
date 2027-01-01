@@ -228,8 +228,8 @@ def test_a_failed_export_shows_why_and_stays_open(setup: Setup) -> None:
 def test_in_edit_mode_the_saved_note_is_exported(qtbot: QtBot, setup: Setup) -> None:
     reader = setup.reader
     assert reader.enter_edit_mode()
-    assert reader.rename_note("Renamed but not saved")
-    popup = reader.export_note()
+    assert reader.note_list.rename_note("Renamed but not saved")
+    popup = reader.export.export_note()
     assert popup is not None
     assert popup.editing_label.isVisibleTo(popup)
     assert popup.name_edit.text() == "Chapter 4 Memory"  # the saved title
@@ -241,8 +241,8 @@ def test_in_edit_mode_the_saved_note_is_exported(qtbot: QtBot, setup: Setup) -> 
 
 
 def test_only_one_popup_at_a_time(setup: Setup) -> None:
-    assert setup.reader.export_note() is not None
-    assert setup.reader.export_note() is None
+    assert setup.reader.export.export_note() is not None
+    assert setup.reader.export.export_note() is None
 
 
 def test_the_default_folder_is_documents(tmp_path: Path) -> None:
@@ -372,7 +372,7 @@ def test_folded_rows_and_a_hoisted_branch_export_the_whole_note(qtbot: QtBot, se
     reader = setup.reader
     reader.note_view.collapse(block)
     assert block in reader.note_view.collapsed
-    assert reader.hoist(block)
+    assert reader.focus_mode.hoist(block)
     popup = _from_menu(setup)
     _pick_pdf(popup)
     QTest.mouseClick(popup.export_button, Qt.MouseButton.LeftButton)

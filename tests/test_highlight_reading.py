@@ -403,11 +403,11 @@ def test_what_ends_keep_highlighting(notes: Notes, what: str) -> None:
         assert notes.reader.is_editing()
     elif what == "version":
         version = notes.repo.add_version(notes.note_id)
-        assert notes.reader.view_version(version.id)
+        assert notes.reader.versions.view_version(version.id)
     else:
         notes.reader.enter_edit_mode()
-        assert notes.reader.toggle_hidden([notes.ids[BYTES]])
-        assert notes.reader.save_edits() and notes.reader.set_study_mode(True)
+        assert notes.reader.text_tools.toggle_hidden([notes.ids[BYTES]])
+        assert notes.reader.save_edits() and notes.reader.study.set_study_mode(True)
     assert notes.marker.pill.isHidden() and not notes.marker.keeping
 
 
@@ -454,7 +454,7 @@ def test_undo_takes_back_one_drag_and_never_an_edit(notes: Notes) -> None:
     editor = notes.reader.editor
     assert editor is not None
     for _ in range(3):
-        notes.reader.undo()
+        notes.reader.editing.undo()
     assert editor.tree[notes.ids[BYTES]].marks == ()
     assert editor.tree[notes.ids[OUTER]].content == OUTER
 
@@ -462,7 +462,7 @@ def test_undo_takes_back_one_drag_and_never_an_edit(notes: Notes) -> None:
 def test_undo_stops_at_a_flashcard(notes: Notes) -> None:
     notes.drag(BYTES, 0, BYTES, 8)
     notes.pick(YELLOW)
-    assert notes.reader.toggle_card([notes.ids["Capacity"]])
+    assert notes.reader.cards.toggle_card([notes.ids["Capacity"]])
     notes.drag(WORDS, 0, WORDS, 6)
     notes.pick(YELLOW)
     for _ in range(3):
@@ -566,30 +566,30 @@ def test_not_in_study_mode(notes: Notes) -> None:
     notes.drag(OUTER, 0, OUTER, 8)
     notes.pick(YELLOW)
     assert notes.reader.enter_edit_mode()
-    assert notes.reader.toggle_hidden([notes.ids[OUTER]])
+    assert notes.reader.text_tools.toggle_hidden([notes.ids[OUTER]])
     assert notes.reader.save_edits()
     notes.drag(BYTES, 0, WORDS, 6)
     assert notes.marker.icon.isVisible()
-    assert notes.reader.set_study_mode(True)
+    assert notes.reader.study.set_study_mode(True)
     assert notes.marker.icon.isHidden() and not notes.view.text_select.active
     _try_a_drag(notes)
     before = notes.marks(BYTES)
     notes.view.focus_row(notes.row(BYTES))
     notes.key(Qt.Key.Key_H, CTRL | SHIFT)
     assert notes.marks(BYTES) == before
-    assert notes.reader.set_study_mode(False)
+    assert notes.reader.study.set_study_mode(False)
     notes.drag(BYTES, 0, WORDS, 6)
     assert notes.marker.icon.isVisible()
 
 
 def test_not_in_an_old_version(notes: Notes) -> None:
     version = notes.repo.add_version(notes.note_id)
-    assert notes.reader.view_version(version.id)
+    assert notes.reader.versions.view_version(version.id)
     _try_a_drag(notes)
     notes.view.focus_row(notes.row(BYTES))
     notes.key(Qt.Key.Key_H, CTRL | SHIFT)
     assert notes.marks(BYTES) == ()
-    notes.reader.view_current()
+    notes.reader.versions.view_current()
     QTest.qWait(30)
     notes.drag(BYTES, 0, WORDS, 6)
     assert notes.marker.icon.isVisible()
@@ -731,11 +731,11 @@ def test_undo_reaches_a_row_outside_focus_mode(note: Long) -> None:
     pointer.to(row, row.caret_rect(8).center().toPoint())
     pointer.up()
     note.key(Qt.Key.Key_H, CTRL | SHIFT)
-    assert note.reader.focus_on_section(note.ids["Section 5"])
+    assert note.reader.outliner.focus_on_section(note.ids["Section 5"])
     note.key(Qt.Key.Key_Z, CTRL)
     node = note.setup.repo.get_node(note.ids["Line 1.1.3"])
     assert node is not None and node.marks == ()
-    assert note.reader.step_out()
+    assert note.reader.focus_mode.step_out()
     QTest.qWait(30)
     row = note.view.row(note.ids["Line 1.1.3"])  # type: ignore[assignment]
     assert row.marks == ()

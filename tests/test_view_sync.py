@@ -128,7 +128,7 @@ def lecture(setup: Setup, qtbot: QtBot) -> tuple[Setup, dict[str, int]]:
 def _click_mode(qtbot: QtBot, reader: ReaderScreen, mode: PdfMode) -> None:
     QTest.mouseClick(reader.mode_buttons[mode], Qt.MouseButton.LeftButton)
     qtbot.wait(20)  # the note settles after a timer
-    assert reader.effective_pdf_mode() is mode
+    assert reader.pdf.effective_pdf_mode() is mode
 
 
 def _cycle(qtbot: QtBot, reader: ReaderScreen) -> None:
@@ -179,7 +179,7 @@ def test_turning_the_pdf_in_pdf_only_moves_the_note_to_that_page(
     _turn_to(reader, 5)
     _cycle(qtbot, reader)  # PDF only -> Notes only
     _cycle(qtbot, reader)  # Notes only -> Split
-    assert reader.effective_pdf_mode() is PdfMode.SPLIT
+    assert reader.pdf.effective_pdf_mode() is PdfMode.SPLIT
     assert _top(reader) == ids["Page 5"]
     assert _focused(reader) == ids["Page 5"]
     assert reader.pdf_pane.page == 5  # the note did not move: the pane stays
@@ -207,7 +207,7 @@ def test_scrolling_the_note_in_notes_only_turns_the_pane(
     reader.note_view.setFocus()
     _click_mode(qtbot, reader, PdfMode.NOTES)
     _cycle(qtbot, reader)  # Notes only -> Split, the note not scrolled
-    assert reader.effective_pdf_mode() is PdfMode.SPLIT
+    assert reader.pdf.effective_pdf_mode() is PdfMode.SPLIT
     assert pane.page == 2
     _click_mode(qtbot, reader, PdfMode.NOTES)
     _scroll_note(reader, ids["Line 5.3"])
@@ -263,7 +263,7 @@ def test_focus_mode_stays_inside_the_hoisted_branch(
 ) -> None:
     setup, ids = lecture
     reader = setup.reader
-    assert reader.hoist(ids["Page 6"])
+    assert reader.focus_mode.hoist(ids["Page 6"])
     qtbot.wait(20)
     _scroll_note(reader, ids["Line 6.3"])
     _click_mode(qtbot, reader, PdfMode.PDF)
@@ -322,7 +322,7 @@ def test_no_sync_while_viewing_an_old_version(
     setup, ids = lecture
     reader = setup.reader
     version = setup.repo.add_version(ids["note"])
-    assert reader.view_version(version.id)
+    assert reader.versions.view_version(version.id)
     qtbot.wait(20)
     top = _top(reader)
     _click_mode(qtbot, reader, PdfMode.PDF)

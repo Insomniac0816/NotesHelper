@@ -360,7 +360,7 @@ def test_confirm_before_deleting_blocks(qtbot: QtBot, app: App) -> None:
     editor = reader.editor
     assert editor is not None
     _click(_row(app, ids[CACHE]))
-    asked = reader.drop_blocks()
+    asked = reader.tools.drop_blocks()
     assert isinstance(asked, ConfirmPopup)
     assert ids[CACHE] in editor.tree  # nothing yet
     _confirm(qtbot, asked)
@@ -369,14 +369,14 @@ def test_confirm_before_deleting_blocks(qtbot: QtBot, app: App) -> None:
 
     app.prefs.set(store.CONFIRM_DELETE, False)
     _click(_row(app, ids[REFERS]))
-    assert reader.remove_lines() is True  # at once
+    assert reader.tools.remove_lines() is True  # at once
     assert ids[REFERS] not in editor.tree
 
 
 def test_deleting_a_note_or_notebook_always_asks(qtbot: QtBot, app: App) -> None:
     app.prefs.set(store.CONFIRM_DELETE, False)
     ids = _open_lecture(app)
-    asked = app.reader.delete_note(ids["note"])
+    asked = app.reader.note_list.delete_note(ids["note"])
     assert isinstance(asked, ConfirmPopup)
     asked.reject()
     qtbot.waitUntil(lambda: not app.window.findChildren(PopupOverlay), timeout=WAIT_MS)
@@ -414,7 +414,7 @@ def test_third_escape_leaves_the_rows_when_on(app: App) -> None:
     assert not row.hasFocus() and view.hasFocus()
     assert all(r.outline is not Outline.FOCUS for r in view.rows())
     QTest.keyClick(view, Qt.Key.Key_Down)  # the arrow keys still work
-    assert row.hasFocus() and app.reader.selected_ids() == (ids[CACHE],)
+    assert row.hasFocus() and app.reader.tools.selected_ids() == (ids[CACHE],)
 
 
 # Shortcuts
@@ -467,7 +467,7 @@ def test_a_note_whose_pdf_and_pictures_were_deleted_still_opens(qtbot: QtBot, ap
     pictures = [r for r in reader.note_view.rows() if isinstance(r, ImageRow)]
     assert pictures and not pictures[0].image_found
     assert not pictures[0].grab().isNull()  # draws the placeholder with its caption
-    popup = reader.open_page(ids[CACHE])
+    popup = reader.pdf.open_page(ids[CACHE])
     assert popup is not None and popup.page_view.message == PDF_MISSING_MESSAGE
 
 
@@ -815,7 +815,7 @@ def test_recording_new_keys_rebinds_the_shortcut_everywhere(app: App) -> None:
     bound = reader.findChild(QShortcut, "shortcut_collapse_all")
     assert isinstance(bound, QShortcut)
     assert bound.keys() == [QKeySequence("Ctrl+Alt+K")]  # the old keys no longer fold
-    reader.open_header_menu()  # ⋮ names the keys
+    reader.more.open_header_menu()  # ⋮ names the keys
     assert shortcuts.tip_text("Ctrl+Alt+K") in reader.collapse_all_action.text()
     reader.more_menu.close()
 

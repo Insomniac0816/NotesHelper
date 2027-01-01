@@ -378,7 +378,7 @@ def one_round(reader: ReaderScreen, note_id: int) -> None:
         close_popups_soon()
         view.menus.open_row_menu()
         settle()
-        popup = reader.open_page(row.node_id)
+        popup = reader.pdf.open_page(row.node_id)
         settle()
         if popup is not None:
             popup.close()

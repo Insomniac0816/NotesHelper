@@ -81,7 +81,7 @@ def test_pasting_while_typing_in_a_block_puts_the_picture_inside_it(setup: Setup
     picture = _new_picture(before, tree)
     assert picture.parent_id == ids[LOCATION]
     assert tree.children(ids[LOCATION])[-1].id == picture.id  # the last child
-    assert setup.reader.selected_ids() == (picture.id,)
+    assert setup.reader.tools.selected_ids() == (picture.id,)
     assert _focused_row_id(setup) == picture.id
 
     _press(Qt.Key.Key_Z)  # one undo step

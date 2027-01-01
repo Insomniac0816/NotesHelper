@@ -224,7 +224,7 @@ def test_ctrl_equals_in_the_pdf_zooms_and_leaves_the_note(qtbot: QtBot, setup: S
     _ready(qtbot, setup.reader)
     reader = setup.reader
     assert reader.enter_edit_mode()
-    reader.set_pdf_mode(PdfMode.SPLIT)
+    reader.pdf.set_pdf_mode(PdfMode.SPLIT)
     assert reader.note_view.edit(ids[LINE])
     pane = reader.pdf_pane
     pane.focus_page()

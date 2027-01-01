@@ -126,9 +126,9 @@ def test_the_bar_is_hidden_in_focus_mode_edit_mode_and_a_version(
 ) -> None:
     reader = setup.reader
     nav = reader.note_view.note_nav
-    assert reader.hoist(notes[0]["Location"])
+    assert reader.focus_mode.hoist(notes[0]["Location"])
     assert not nav.isVisible()
-    assert reader.hoist(None)
+    assert reader.focus_mode.hoist(None)
     assert nav.isVisible()
 
     assert reader.enter_edit_mode()
@@ -137,10 +137,10 @@ def test_the_bar_is_hidden_in_focus_mode_edit_mode_and_a_version(
     assert nav.isVisible()
 
     version = setup.repo.add_version(notes[0]["note"])
-    assert reader.view_version(version.id)
+    assert reader.versions.view_version(version.id)
     assert not nav.isVisible()
-    assert not reader.next_note()  # nor the key
-    reader.view_current()
+    assert not reader.note_list.next_note()  # nor the key
+    reader.versions.view_current()
     assert nav.isVisible()
 
 
@@ -162,7 +162,7 @@ def test_the_keys_do_nothing_in_edit_mode(setup: Setup, notes: list[dict[str, in
 def test_moving_a_note_in_the_sidebar_changes_the_bar(
     setup: Setup, notes: list[dict[str, int]]
 ) -> None:
-    setup.reader.move_note(notes[2]["note"], 1)  # Memory, Virtual memory, Caches
+    setup.reader.note_list.move_note(notes[2]["note"], 1)  # Memory, Virtual memory, Caches
     assert setup.reader.note_view.note_nav.titles == (None, "Virtual memory")
 
 
@@ -188,9 +188,9 @@ def test_pdf_only_has_the_buttons_and_opens_the_first_page(
     _ready(qtbot, reader)
     pane = reader.pdf_pane
     assert not pane.note_next_button.isVisible()  # Notes only: not on a hidden toolbar
-    reader.set_pdf_mode(PdfMode.SPLIT)
+    reader.pdf.set_pdf_mode(PdfMode.SPLIT)
     assert not pane.note_next_button.isVisible()  # Split: the bar in the note does it
-    reader.set_pdf_mode(PdfMode.PDF)
+    reader.pdf.set_pdf_mode(PdfMode.PDF)
     assert pane.note_next_button.isVisible() and pane.note_next_button.isEnabled()
     assert not pane.note_previous_button.isEnabled()  # the first note
     assert pane.note_next_button.toolTip() == f"Next note: Caches ({tip_text('Ctrl+PgDown')})"
@@ -198,7 +198,7 @@ def test_pdf_only_has_the_buttons_and_opens_the_first_page(
 
     QTest.mouseClick(pane.note_next_button, LEFT)
     assert reader.note_id == notes[1]["note"]
-    assert reader.effective_pdf_mode() is PdfMode.PDF
+    assert reader.pdf.effective_pdf_mode() is PdfMode.PDF
     _ready(qtbot, reader)
     qtbot.waitUntil(lambda: pane.place.page == 1)  # the note's first source page
     assert pane.note_previous_button.isEnabled()
@@ -219,10 +219,10 @@ def test_pdf_only_hides_the_buttons_while_editing(
     reader.show_notebook(book.id, notes[1]["note"])
     reader.open_note(notes[0]["note"])
     _ready(qtbot, reader)
-    reader.set_pdf_mode(PdfMode.SPLIT)
+    reader.pdf.set_pdf_mode(PdfMode.SPLIT)
     assert reader.enter_edit_mode()
-    reader.set_pdf_mode(PdfMode.PDF)  # edit mode carries on, hidden
+    reader.pdf.set_pdf_mode(PdfMode.PDF)  # edit mode carries on, hidden
     assert not reader.pdf_pane.note_next_button.isVisible()
-    assert not reader.next_note()
+    assert not reader.note_list.next_note()
     assert reader.save_edits()
     assert reader.pdf_pane.note_next_button.isVisible()

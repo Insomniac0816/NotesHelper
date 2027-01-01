@@ -62,7 +62,7 @@ def _show(
         _kept_pdf(setup, ids["note"])
     _open(setup, ids)
     if split:
-        assert setup.reader.set_pdf_mode(PdfMode.SPLIT)
+        assert setup.reader.pdf.set_pdf_mode(PdfMode.SPLIT)
     if edit:
         assert setup.reader.enter_edit_mode()
     view = setup.reader.note_view

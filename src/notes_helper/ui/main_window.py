@@ -632,7 +632,7 @@ class MainWindow(QMainWindow):
         self.open_notebook(notebook_id, note_id)
         page = self._reader
         if page is not None and self.current_page() is page and page.note_id == note_id:
-            page.open_at_row(node_id, text)
+            page.finder.open_at_row(node_id, text)
 
     @Slot(int)
     def open_notebook(self, notebook_id: int, note_id: int | None = None) -> None:
@@ -640,7 +640,7 @@ class MainWindow(QMainWindow):
         page = self._reader
         if page is None or not self._leave_reader():
             return
-        page.show_from_box(False)
+        page.cards.show_from_box(False)
         if self.full_screen is not None and page.notebook_id != notebook_id:
             self.full_screen.leave(focus=False)  # another notebook, with its own sidebar
         if not page.show_notebook(notebook_id, note_id):
@@ -946,8 +946,8 @@ class MainWindow(QMainWindow):
             notes = None
         self._workshop_notes = notes
         if self._reader is not None:
-            self._reader.show_review_waits(None)
-            self._reader.show_from_box(False)
+            self._reader.cards.show_review_waits(None)
+            self._reader.cards.show_from_box(False)
         workshop.open(notebook_id, back=notes is not None, board=board, card=card, box=box)
         self._stack.setCurrentWidget(workshop)
         if self._rail is not None:
@@ -976,13 +976,15 @@ class MainWindow(QMainWindow):
         self.open_notebook(note.notebook_id, note_id)
         if self.current_page() is not page or page.note_id != note_id:
             return
-        if page.note_view.hoist == node_id or page.hoist(node_id):  # it may be so already
+        if page.note_view.hoist == node_id or page.focus_mode.hoist(
+            node_id
+        ):  # it may be so already
             row = page.note_view.row(node_id)
             if row is not None:
                 page.note_view.focus_row(row)
             if self._workshop is not None:
-                page.show_review_waits(self._workshop.review_left)
-                page.show_from_box(self._workshop.box_open)
+                page.cards.show_review_waits(self._workshop.review_left)
+                page.cards.show_from_box(self._workshop.box_open)
 
     @Slot()
     def back_to_box(self) -> None:
@@ -1000,7 +1002,7 @@ class MainWindow(QMainWindow):
             return
         self.leave_workshop()
         if self.current_page() is page and page.note_id == notes.note_id:
-            page.insert_graph(graph)
+            page.drawings.insert_graph(graph)
 
     # Settings and back (task 5.11)
 
@@ -1102,7 +1104,7 @@ class MainWindow(QMainWindow):
         if self._notebooks is not None:
             self._notebooks.reload()
         if self._reader is not None:
-            self._reader.notes_added()
+            self._reader.note_list.notes_added()
         self._open_import()
 
     # Help (task 5.3)
@@ -1143,7 +1145,7 @@ class MainWindow(QMainWindow):
     def _on_help_key(self) -> None:
         page = self._reader
         if page is not None and self._stack.currentWidget() is page and page.is_editing():
-            page.toggle_editing_guide()
+            page.guide.toggle_editing_guide()
         else:
             self.show_help_menu()
 
@@ -1188,13 +1190,13 @@ class MainWindow(QMainWindow):
         if page is None:
             return
         guide = self._guide_id()
-        page.set_practice_banner(page.notebook_id is not None and page.notebook_id == guide)
+        page.guide.set_practice_banner(page.notebook_id is not None and page.notebook_id == guide)
         current = self.current_page()
         in_guide = self._in_guide()
         if current is self._notebooks or (current is page and not in_guide):
             self._guide_return = None
         back = self._guide_return
-        page.set_guide_close(self._back_text(back) if in_guide and back is not None else None)
+        page.guide.set_guide_close(self._back_text(back) if in_guide and back is not None else None)
 
     @property
     def guide_return(self) -> ReturnPlace | None:
@@ -1235,7 +1237,7 @@ class MainWindow(QMainWindow):
             return
         if self._stack.currentWidget() is not page or page.notebook_id is None:
             self.open_guide_chapter()
-        page.set_editing_guide_open(True)
+        page.guide.set_editing_guide_open(True)
 
     @Slot()
     def show_shortcuts(self) -> ShortcutsPopup | None:
@@ -1373,7 +1375,7 @@ class MainWindow(QMainWindow):
         page, workshop = self._reader, self._workshop
         if page is None or popup_open(self):
             return
-        problem, stay = page.save_problem, page.focus_note
+        problem, stay = page.editing.save_problem, page.focus_note
         if workshop is not None and workshop.save_problem:
             problem, stay = workshop.save_problem, workshop.focus_start
         popup = ConfirmPopup(

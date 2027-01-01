@@ -56,7 +56,7 @@ def _start(setup: Setup) -> dict[str, int]:
 def _save_renamed(setup: Setup, title: str) -> None:
     reader = setup.reader
     assert reader.enter_edit_mode()
-    assert reader.rename_note(title)
+    assert reader.note_list.rename_note(title)
     assert reader.save_edits()
 
 
@@ -72,7 +72,7 @@ def test_save_adds_a_version_and_autosave_does_not(qtbot: QtBot, setup: Setup) -
     ids = _start(setup)
     reader = setup.reader
     assert reader.enter_edit_mode()
-    assert reader.rename_note("Memory systems")
+    assert reader.note_list.rename_note("Memory systems")
     editor = reader.editor
     assert editor is not None
     editor.autosave_now()
@@ -91,7 +91,7 @@ def test_the_panel_lists_versions_newest_first(setup: Setup) -> None:
     reader = setup.reader
     assert reader.history_action.isEnabled()
     reader.history_action.trigger()
-    assert reader.is_history_open() and reader.history_action.isChecked()
+    assert reader.versions.is_history_open() and reader.history_action.isChecked()
     panel = reader.history_panel
     texts = [panel.list.item(row).text() for row in range(panel.list.count())]
     newest, older, original = _versions(setup, ids["note"])
@@ -107,19 +107,19 @@ def test_a_version_opens_read_only(setup: Setup) -> None:
     setup.repo.delete_node(ids[CACHE])  # changed since, as a Save would
     setup.repo.add_version(ids["note"])
     reader.reload_note()
-    reader.set_history_open(True)
+    reader.versions.set_history_open(True)
     assert CACHE not in _shown(setup)
 
     panel = reader.history_panel
     panel.list.setFocus()
     panel.list.setCurrentRow(2)  # the oldest version, as imported
-    assert reader.viewing_version() == _versions(setup, ids["note"])[1].id
+    assert reader.versions.viewing_version() == _versions(setup, ids["note"])[1].id
     assert CACHE in _shown(setup)
     assert not reader.edit_button.isEnabled()  # read-only
     assert panel.restore_button.isVisible() and panel.restore_button.isEnabled()
 
     QTest.keyClick(panel.list, Qt.Key.Key_Home)  # back to "Current note" from the keyboard
-    assert reader.viewing_version() is None
+    assert reader.versions.viewing_version() is None
     assert CACHE not in _shown(setup)
     assert reader.edit_button.isEnabled()
 
@@ -129,7 +129,7 @@ def test_restoring_adds_a_version_and_loses_none(setup: Setup) -> None:
     _save_renamed(setup, "Before")
     _save_renamed(setup, "After")
     reader = setup.reader
-    reader.set_history_open(True)
+    reader.versions.set_history_open(True)
     panel = reader.history_panel
     panel.list.setCurrentRow(2)  # "Before"
     panel.restore_button.click()
@@ -137,7 +137,7 @@ def test_restoring_adds_a_version_and_loses_none(setup: Setup) -> None:
     assert note is not None and note.title == "Before"
     titles = [v.title for v in _versions(setup, ids["note"])]
     assert titles[:3] == ["Before", "After", "Before"] and len(titles) == 4
-    assert reader.viewing_version() is None and reader.is_history_open()
+    assert reader.versions.viewing_version() is None and reader.versions.is_history_open()
     assert panel.list.count() == 5  # the list follows: the restore is the newest version
     before = _versions(setup, ids["note"])[2]
     assert panel.list.item(1).text().endswith(f"Restored from {when_text(before)}")
@@ -147,16 +147,16 @@ def test_restore_is_unavailable_in_edit_mode(setup: Setup) -> None:
     ids = _start(setup)
     _save_renamed(setup, "Saved once")
     reader = setup.reader
-    reader.set_history_open(True)
+    reader.versions.set_history_open(True)
     panel = reader.history_panel
     panel.list.setCurrentRow(1)
-    assert reader.viewing_version() is not None
+    assert reader.versions.viewing_version() is not None
     assert reader.enter_edit_mode()  # editing goes back to the note as it is
-    assert reader.viewing_version() is None
+    assert reader.versions.viewing_version() is None
     assert not panel.list.isEnabled() and panel.status.text() == EDITING_TEXT
     version = _versions(setup, ids["note"])[0]
-    assert not reader.restore_version(version.id)
-    assert not reader.view_version(version.id)
+    assert not reader.versions.restore_version(version.id)
+    assert not reader.versions.view_version(version.id)
     reader.save_edits()
     assert panel.list.isEnabled()
 
@@ -165,7 +165,7 @@ def test_a_version_can_be_named_in_the_panel(setup: Setup) -> None:
     ids = _start(setup)
     _save_renamed(setup, "Saved once")
     reader = setup.reader
-    reader.set_history_open(True)
+    reader.versions.set_history_open(True)
     panel = reader.history_panel
     panel.list.setCurrentRow(1)
     panel.name_field.setText("Before the exam")
@@ -181,9 +181,9 @@ def test_closing_the_panel_goes_back_to_the_note(setup: Setup) -> None:
     setup.repo.delete_node(ids[CACHE])
     reader = setup.reader
     reader.reload_note()
-    reader.set_history_open(True)
+    reader.versions.set_history_open(True)
     reader.history_panel.list.setCurrentRow(1)
     assert CACHE in _shown(setup)
     reader.history_panel.close_button.click()
-    assert not reader.is_history_open() and reader.viewing_version() is None
+    assert not reader.versions.is_history_open() and reader.versions.viewing_version() is None
     assert CACHE not in _shown(setup)

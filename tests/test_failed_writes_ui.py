@@ -26,7 +26,7 @@ from notes_helper.ui.overlay import (
     NamePopup,
     PopupOverlay,
 )
-from notes_helper.ui.reader.reader_screen import DRAFT_KEPT_TEXT, NO_DRAFT_TEXT
+from notes_helper.ui.reader.edit_mode import DRAFT_KEPT_TEXT, NO_DRAFT_TEXT
 from notes_helper.ui.settings.screen import SettingsScreen
 from notes_helper.ui.side_rail import NOTEBOOKS, WORKSHOP
 from notes_helper.ui.theme import DARK
@@ -113,7 +113,7 @@ def test_creating_renaming_and_bookmarking_a_notebook(app: App) -> None:
 
 def test_renaming_the_notebook_in_the_reader(app: App) -> None:
     app.open_note()
-    assert app.reader.start_notebook_rename()
+    assert app.reader.note_list.start_notebook_rename()
     type_in("Algebra")
     with no_writes(app):
         press(Key.Key_Return)
@@ -126,7 +126,7 @@ def test_renaming_the_notebook_in_the_reader(app: App) -> None:
 def test_a_notebook_and_a_note_that_cannot_be_deleted_stay(app: App) -> None:
     app.open_note()
     with no_writes(app):
-        ask = app.reader.delete_note(app.note)
+        ask = app.reader.note_list.delete_note(app.note)
         assert isinstance(ask, ConfirmPopup)
         click(ask.confirm_button)
         told(app, app.reader)
@@ -253,13 +253,13 @@ def test_the_list_of_saved_graphs(app: App) -> None:
 def test_saving_a_graph_from_a_note(app: App) -> None:
     app.insert()
     row = app.on_graph()
-    popup = app.reader.save_graph_copy(row.node_id)
+    popup = app.reader.drawings.save_graph_copy(row.node_id)
     assert popup is not None
     with no_writes(app):
         press(Key.Key_Return)
         told(app, app.reader)
         app.closed()
-    opened = app.reader.edit_graph(row.node_id)
+    opened = app.reader.drawings.edit_graph(row.node_id)
     assert opened is not None
     with no_writes(app):
         click(opened.save_button)
@@ -280,11 +280,11 @@ def test_a_restore_that_fails_says_so_and_changes_nothing(app: App) -> None:
     type_in("New ")
     press(Key.Key_S, CTRL)
     old = app.repo.list_versions(app.note)[-1]
-    reader.set_history_open(True)
+    reader.versions.set_history_open(True)
     versions = reader.history_panel.list
     versions.setFocus()
     versions.setCurrentRow(versions.count() - 1)
-    assert reader.viewing_version() == old.id
+    assert reader.versions.viewing_version() == old.id
     before = app.repo.load_tree(app.note)
     with no_writes(app):
         click(reader.history_panel.restore_button)
@@ -304,7 +304,7 @@ def test_undo_is_still_there_after_a_restore_that_failed(app: App) -> None:
     type_in("New ")
     press(Key.Key_S, CTRL)
     with no_writes(app):
-        assert not reader.restore_version(app.repo.list_versions(app.note)[-1].id)
+        assert not reader.versions.restore_version(app.repo.list_versions(app.note)[-1].id)
     assert reader.save_banner.isVisible()
     click(reader.edit_button)
     assert not reader.save_banner.isVisible()  # it was about reading
@@ -354,14 +354,17 @@ def test_a_note_that_could_not_be_saved_says_whether_its_draft_is_kept(app: App)
     )
     press(Key.Key_S, CTRL)
     editor = reader.editor
-    assert editor is not None and DRAFT_KEPT_TEXT in reader.save_problem
+    assert editor is not None and DRAFT_KEPT_TEXT in reader.editing.save_problem
     with no_writes(app):
         editor.keep_draft()
-        assert NO_DRAFT_TEXT in reader.save_problem and DRAFT_KEPT_TEXT not in reader.save_problem
+        assert (
+            NO_DRAFT_TEXT in reader.editing.save_problem
+            and DRAFT_KEPT_TEXT not in reader.editing.save_problem
+        )
         assert NO_DRAFT_TEXT in reader.save_banner.label.text()
     editor.keep_draft()
     assert DRAFT_KEPT_TEXT in reader.save_banner.label.text()
-    assert NO_DRAFT_TEXT not in reader.save_problem
+    assert NO_DRAFT_TEXT not in reader.editing.save_problem
 
 
 def test_going_to_the_workshop_works_without_a_draft(app: App) -> None:

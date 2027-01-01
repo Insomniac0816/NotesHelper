@@ -104,7 +104,7 @@ def _choose(qtbot: QtBot, window: Window, name: str) -> list[str]:
 
 
 def _set(window: Window, name: str, preset: Callout | None) -> None:
-    assert window.reader.set_callout((window.ids[name],), preset)
+    assert window.reader.tools.set_callout((window.ids[name],), preset)
 
 
 def _box(row: NodeRow) -> tuple[int, Callout] | None:

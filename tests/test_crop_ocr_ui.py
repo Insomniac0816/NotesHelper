@@ -64,8 +64,8 @@ def scan(setup: Setup, qtbot: QtBot) -> Iterator[Scan]:
     setup.repo.update_note(ids["note"], source_file=f"notes/{ids['note']}/source.pdf")
     _open(setup, ids)
     reader = setup.reader
-    qtbot.waitUntil(lambda: reader.pdf_pages.load is Load.READY, timeout=WAIT_MS)
-    assert reader.set_pdf_mode(PdfMode.SPLIT)
+    qtbot.waitUntil(lambda: reader.pdf.pdf_pages.load is Load.READY, timeout=WAIT_MS)
+    assert reader.pdf.set_pdf_mode(PdfMode.SPLIT)
     qtbot.waitUntil(lambda: reader.pdf_pane.canvas.slot(1) is not None, timeout=WAIT_MS)
     yield setup, ids
     reader.pdf_pane.shutdown()

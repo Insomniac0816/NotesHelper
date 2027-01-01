@@ -262,7 +262,7 @@ def test_the_views_and_editing_stay_in_full_screen(app: App) -> None:
     _full_key(app)
     for mode in (PdfMode.SPLIT, PdfMode.PDF, PdfMode.NOTES):
         QTest.mouseClick(app.reader.mode_buttons[mode], LEFT)
-        assert _full(app) and app.reader.effective_pdf_mode() is mode
+        assert _full(app) and app.reader.pdf.effective_pdf_mode() is mode
         assert not app.reader.sidebar.isVisible()
     QTest.mouseClick(app.reader.edit_button, LEFT)
     assert _full(app) and app.reader.edit_bar.isVisible()

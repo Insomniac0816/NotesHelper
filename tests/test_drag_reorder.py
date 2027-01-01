@@ -155,7 +155,7 @@ def test_dragging_a_selection_moves_all_of_it_in_order(setup: Setup) -> None:
     assert _children(editor, ids[CAPACITY])[:2] == [ids[LINE], ids[CACHE]]
     assert _children(editor, ids[LINE]) == [ids[REGISTERS]]  # its subtree came along
     assert _children(editor, ids[LOCATION]) == [ids[REFERS]]
-    assert setup.reader.selected_ids() == (ids[LINE], ids[CACHE])
+    assert setup.reader.tools.selected_ids() == (ids[LINE], ids[CACHE])
     editor.undo()  # one step for the whole selection
     assert editor.tree == before
 
@@ -164,7 +164,7 @@ def test_dragging_an_unselected_row_moves_it_alone(setup: Setup) -> None:
     ids, editor = _start(setup)
     _click(setup, ids[REFERS])
     source = _grab(setup, ids[CACHE])
-    assert setup.reader.selected_ids() == (ids[CACHE],)  # the pressed row is the selection
+    assert setup.reader.tools.selected_ids() == (ids[CACHE],)  # the pressed row is the selection
     _drag_to(setup, source, ids[REGISTERS], 0.9, INDENT_STEP)  # one level in: under LINE
     view = setup.reader.note_view
     assert view.drag.drag_ids == (ids[CACHE],)
@@ -377,7 +377,7 @@ def test_a_short_press_on_the_handle_moves_nothing(setup: Setup) -> None:
     ids, editor = _start(setup)
     before = editor.tree
     source = _grab(setup, ids[CACHE])
-    assert setup.reader.selected_ids() == (ids[CACHE],)
+    assert setup.reader.tools.selected_ids() == (ids[CACHE],)
     assert setup.reader.note_view.editor is None or not source.editor_active
     QTest.mouseMove(source, source.handle_rect().center().toPoint() + QPoint(2, 0))
     assert not setup.reader.note_view.drag.dragging
@@ -499,7 +499,7 @@ def test_keys_move_a_selection_of_blocks_as_one_step(setup: Setup) -> None:
     QTest.keyClick(_row(setup, ids[LINE]), Qt.Key.Key_Down, CTRL | SHIFT)
     assert _children(editor, ids[LOCATION]) == [ids[CACHE], ids[REFERS], ids[LINE]]
     assert _children(editor, ids[LINE]) == [ids[REGISTERS]]
-    assert setup.reader.selected_ids() == (ids[REFERS], ids[LINE])
+    assert setup.reader.tools.selected_ids() == (ids[REFERS], ids[LINE])
     editor.undo()
     assert editor.tree == before
 

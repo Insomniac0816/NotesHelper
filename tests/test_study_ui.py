@@ -217,7 +217,7 @@ class Study:
 
     def start(self) -> None:
         QTest.mouseClick(self.reader.study_button, LEFT)
-        assert self.reader.studying
+        assert self.reader.study.studying
 
     def blank(self) -> BlankEditor:
         editor = self.reader.note_view.blanks.blank_editor
@@ -255,7 +255,7 @@ def test_study_covers_hidden_highlights_with_fixed_width_blocks(study: Study) ->
     study.answering(FIRST, 4)  # the keyboard is in the first blank
 
     QTest.mouseClick(reader.study_button, LEFT)  # off again
-    assert not reader.studying
+    assert not reader.study.studying
     assert study.row(FIRST).shown_text == FIRST
     assert not reader.reset_study_button.isVisible()
     focused = study.focused()
@@ -370,7 +370,7 @@ def test_edit_mode_turns_study_mode_off(study: Study) -> None:
     study.start()
     QTest.keyClicks(study.blank(), "ca")
     assert study.reader.enter_edit_mode()
-    assert not study.reader.studying
+    assert not study.reader.study.studying
     assert not study.reader.study_button.isVisible()
     assert study.row(FIRST).shown_text == FIRST
     assert study.reader.save_edits()
@@ -390,7 +390,7 @@ def test_study_is_unavailable_without_hidden_highlights(qtbot: QtBot, tmp_path: 
     assert reader.show_notebook(book.id, note.id)
     assert not reader.study_button.isEnabled()
     assert "eye" in reader.study_button.toolTip()
-    assert not reader.set_study_mode(True)
+    assert not reader.study.set_study_mode(True)
 
 
 def _centre(rect: object) -> QPoint:

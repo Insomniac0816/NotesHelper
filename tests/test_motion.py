@@ -167,7 +167,7 @@ def test_off_and_tests_have_no_motion(setup: Setup) -> None:
     ids = _start(setup)
     view = setup.reader.note_view
     bar = view.verticalScrollBar()
-    assert setup.reader.go_to_section(ids[DIRECT])
+    assert setup.reader.outliner.go_to_section(ids[DIRECT])
     assert not motion.running()
     row = view.row(ids[DIRECT])
     assert row is not None and row.hasFocus()
@@ -187,7 +187,7 @@ def _end_of_jump(setup: Setup, node_id: int) -> int:
     """Where a jump to ``node_id`` lands, done at once (Off), from the top."""
     view = setup.reader.note_view
     view.scroll_to_top()
-    assert setup.reader.go_to_section(node_id)
+    assert setup.reader.outliner.go_to_section(node_id)
     end = view.verticalScrollBar().value()
     view.scroll_to_top()
     return end
@@ -203,7 +203,7 @@ def test_an_outline_jump_scrolls_smoothly_then_glows(
     view = setup.reader.note_view
     bar = view.verticalScrollBar()
     assert end > 0 and bar.value() == 0
-    assert setup.reader.go_to_section(ids[DIRECT])
+    assert setup.reader.outliner.go_to_section(ids[DIRECT])
     row = view.row(ids[DIRECT])
     assert row is not None
     assert row.hasFocus()  # at the start, not the end
@@ -217,7 +217,7 @@ def test_an_outline_jump_scrolls_smoothly_then_glows(
 def test_a_key_during_a_jump_acts_at_once(setup: Setup, full: None) -> None:
     ids = _start(setup)
     view = setup.reader.note_view
-    assert setup.reader.go_to_section(ids[DIRECT])
+    assert setup.reader.outliner.go_to_section(ids[DIRECT])
     row = view.row(ids[DIRECT])
     assert row is not None and motion.running()
     QTest.keyClick(row, Qt.Key.Key_Down)  # the scroll ends first, then Down moves on
@@ -236,7 +236,7 @@ def test_search_enter_jumps_smoothly_and_glows(qtbot: QtBot, setup: Setup, full:
     reader.search.setText("about direct mapping")
     view.scroll_to_top()
     motion.set_override(Motion.FULL)
-    reader.next_match()
+    reader.finder.next_match()
     index = view.current_match
     assert index is not None
     row = view.row(view.matches[index].node_id)
@@ -251,7 +251,7 @@ def test_reduced_keeps_the_glow_but_not_the_scroll(setup: Setup) -> None:
     end = _end_of_jump(setup, ids[DIRECT])
     motion.set_override(Motion.REDUCED)
     view = setup.reader.note_view
-    assert setup.reader.go_to_section(ids[DIRECT])
+    assert setup.reader.outliner.go_to_section(ids[DIRECT])
     assert view.verticalScrollBar().value() == end  # at once
     row = view.row(ids[DIRECT])
     assert row is not None and row.findChildren(QWidget, "motionGlow")
@@ -357,7 +357,7 @@ def test_inserted_rows_grow_in_deleted_ones_shrink_and_undo_grows_back(
     slide = _overlay(host)
     assert slide is not None and slide._delta < 0  # type: ignore[attr-defined]
     _settled(qtbot)
-    setup.reader.undo()  # the row comes back: it grows in again
+    setup.reader.editing.undo()  # the row comes back: it grows in again
     assert view.row(new) is not None
     slide = _overlay(host)
     assert slide is not None and slide._delta > 0  # type: ignore[attr-defined]

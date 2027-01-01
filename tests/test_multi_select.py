@@ -80,11 +80,11 @@ def test_click_ctrl_click_and_escape(setup: Setup) -> None:
     ids, _ = _start(setup)
     view, bar = setup.reader.note_view, setup.reader.toolbar
     _click(setup, ids[CACHE])
-    assert setup.reader.selected_ids() == (ids[CACHE],)
+    assert setup.reader.tools.selected_ids() == (ids[CACHE],)
     assert view.editing_row is view.row(ids[CACHE])
 
     _click(setup, ids[REFERS], CTRL)
-    assert setup.reader.selected_ids() == (ids[REFERS], ids[CACHE])  # reading order
+    assert setup.reader.tools.selected_ids() == (ids[REFERS], ids[CACHE])  # reading order
     assert setup.reader.selection_count.isVisible()
     assert setup.reader.selection_count.text() == "2 selected"
     assert view.editing_row is None  # Ctrl+click does not edit text
@@ -92,15 +92,15 @@ def test_click_ctrl_click_and_escape(setup: Setup) -> None:
     assert row is not None and row.selected and row.hasFocus()
 
     _click(setup, ids[CACHE], CTRL)  # again: removed
-    assert setup.reader.selected_ids() == (ids[REFERS],)
+    assert setup.reader.tools.selected_ids() == (ids[REFERS],)
 
     QTest.keyClick(row, Qt.Key.Key_Escape)
-    assert setup.reader.selected_ids() == ()
+    assert setup.reader.tools.selected_ids() == ()
     assert not setup.reader.selection_count.isVisible()
     assert not any(c.isEnabled() for c in bar.selection_controls)
 
     _click(setup, ids[CAPACITY])
-    assert setup.reader.selected_ids() == (ids[CAPACITY],)
+    assert setup.reader.tools.selected_ids() == (ids[CAPACITY],)
 
 
 def test_three_states_look_different_after_two_escapes(setup: Setup) -> None:
@@ -119,7 +119,7 @@ def test_three_states_look_different_after_two_escapes(setup: Setup) -> None:
     assert (row.hasFocus(), row.outline, row.selected) == (True, Outline.FOCUS, False)
     assert _row(setup, ids[REFERS]).outline is Outline.IDLE
     QTest.keyClick(row, Qt.Key.Key_Down)  # the keyboard carries on from here
-    assert setup.reader.selected_ids() == (ids[CAPACITY],)
+    assert setup.reader.tools.selected_ids() == (ids[CAPACITY],)
 
 
 @pytest.mark.parametrize("tokens", [DARK, LIGHT], ids=["dark", "light"])
@@ -133,9 +133,9 @@ def test_shift_click_range_follows_visual_order(setup: Setup) -> None:
     view.collapse(ids[LINE])  # Registers is hidden: not part of a range
     _click(setup, ids[CACHE])
     _click(setup, ids[REFERS], SHIFT)  # upwards
-    assert setup.reader.selected_ids() == (ids[REFERS], ids[LINE], ids[CACHE])
+    assert setup.reader.tools.selected_ids() == (ids[REFERS], ids[LINE], ids[CACHE])
     _click(setup, ids[CAPACITY], SHIFT)  # the anchor stays on Cache
-    assert setup.reader.selected_ids() == (ids[CACHE], ids[CAPACITY])
+    assert setup.reader.tools.selected_ids() == (ids[CACHE], ids[CAPACITY])
     assert view.row(ids[CAPACITY]) is not None and view.editing_row is None
 
 
@@ -148,9 +148,9 @@ def test_shift_arrows_extend_the_selection(setup: Setup) -> None:
     view.focus_row(row)
     QTest.keyClick(row, Qt.Key.Key_Down, SHIFT)
     QTest.keyClick(_row(setup, ids[LINE]), Qt.Key.Key_Down, SHIFT)
-    assert setup.reader.selected_ids() == (ids[REFERS], ids[LINE], ids[CACHE])
+    assert setup.reader.tools.selected_ids() == (ids[REFERS], ids[LINE], ids[CACHE])
     QTest.keyClick(_row(setup, ids[CACHE]), Qt.Key.Key_Up)  # a plain arrow: one row again
-    assert setup.reader.selected_ids() == (ids[LINE],)
+    assert setup.reader.tools.selected_ids() == (ids[LINE],)
 
 
 def test_selecting_a_parent_moves_its_children_but_restyles_it_alone(setup: Setup) -> None:
@@ -168,14 +168,14 @@ def test_selecting_a_parent_moves_its_children_but_restyles_it_alone(setup: Setu
     assert editor.tree[ids[LINE]].parent_id == ids[REFERS]
     assert editor.tree[ids[REGISTERS]].parent_id == ids[LINE]
     assert editor.tree[ids[CACHE]].parent_id == ids[REFERS]
-    assert setup.reader.selected_ids() == (ids[LINE], ids[CACHE])  # kept after the redraw
+    assert setup.reader.tools.selected_ids() == (ids[LINE], ids[CACHE])  # kept after the redraw
     editor.undo()
     assert editor.tree[ids[LINE]].parent_id == ids[LOCATION]
     assert editor.tree[ids[CACHE]].parent_id == ids[LOCATION]
 
     bar.drop_block_clicked.emit()
     assert ids[REGISTERS] not in editor.tree
-    assert setup.reader.selected_ids() == ()
+    assert setup.reader.tools.selected_ids() == ()
 
 
 def test_type_change_skips_unselected_children(setup: Setup) -> None:
@@ -194,7 +194,7 @@ def test_selection_is_not_shown_outside_edit_mode(setup: Setup) -> None:
     assert setup.reader.save_edits()
     row = setup.reader.note_view.row(ids[CACHE])
     assert row is not None and not row.selected
-    assert setup.reader.selected_ids() == ()
+    assert setup.reader.tools.selected_ids() == ()
 
 
 def test_parent_highlights_its_row_alone_with_the_setting_off(setup: Setup) -> None:
@@ -229,7 +229,7 @@ def test_selecting_a_parent_tints_the_whole_block_by_default(setup: Setup) -> No
     view.set_select_blocks(True)
 
     # Only the look changes: the selection, and what text edits act on, are the parent.
-    assert setup.reader.selected_ids() == (ids[LOCATION],)
+    assert setup.reader.tools.selected_ids() == (ids[LOCATION],)
     setup.reader.toolbar.colour_chosen.emit("red")  # redraws the rows
     assert editor.tree[ids[LOCATION]].style.colour == "red"
     assert editor.tree[ids[REFERS]].style.colour is None

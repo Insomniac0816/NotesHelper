@@ -62,7 +62,7 @@ def _start(setup: Setup) -> tuple[dict[str, int], NoteEditor]:
 
 def _select(setup: Setup, node_id: int) -> None:
     assert setup.reader.note_view.edit(node_id)
-    assert setup.reader.selected_ids() == (node_id,)
+    assert setup.reader.tools.selected_ids() == (node_id,)
 
 
 def _screenshot() -> QImage:
@@ -94,7 +94,7 @@ def test_type_size_and_colour_act_on_the_selection(setup: Setup) -> None:
     bar.type_chosen.emit(NodeType.HEADING)
     assert editor.tree[ids[CACHE]].type is NodeType.HEADING
     assert bar.type_button.text() == "Heading"
-    assert setup.reader.selected_ids() == (ids[CACHE],)  # still selected after the redraw
+    assert setup.reader.tools.selected_ids() == (ids[CACHE],)  # still selected after the redraw
 
     plain = setup.reader.note_view.row(ids[CACHE])
     assert plain is not None
@@ -129,12 +129,12 @@ def test_indent_outdent_insert_and_delete_act_on_the_selection(setup: Setup) -> 
     _select(setup, ids[CACHE])
     bar.indent_clicked.emit()
     assert editor.tree[ids[CACHE]].parent_id == ids[LINE]
-    assert setup.reader.selected_ids() == (ids[CACHE],)
+    assert setup.reader.tools.selected_ids() == (ids[CACHE],)
     bar.outdent_clicked.emit()
     assert editor.tree.parent(ids[CACHE]) == editor.tree.parent(ids[LINE])
 
     bar.insert_chosen.emit(NodeType.HEADING)
-    (new_id,) = setup.reader.selected_ids()
+    (new_id,) = setup.reader.tools.selected_ids()
     new = editor.tree[new_id]
     assert new.type is NodeType.HEADING and new.content == ""
     assert new.parent_id == editor.tree[ids[CACHE]].parent_id
@@ -143,7 +143,7 @@ def test_indent_outdent_insert_and_delete_act_on_the_selection(setup: Setup) -> 
     _select(setup, ids[LINE])
     bar.remove_line_clicked.emit()
     assert ids[LINE] not in editor.tree and ids[REGISTERS] in editor.tree  # promoted
-    setup.reader.undo()
+    setup.reader.editing.undo()
     _select(setup, ids[LINE])
     bar.drop_block_clicked.emit()
     assert ids[LINE] not in editor.tree and ids[REGISTERS] not in editor.tree
@@ -177,7 +177,7 @@ def test_drop_block_keeps_the_place_when_its_row_is_scrolled_past(
     view_editor = view.editor
     assert view_editor is not None
     QTest.keyClick(view_editor, Qt.Key.Key_Escape)
-    assert reader.selected_ids() == (block.id,)
+    assert reader.tools.selected_ids() == (block.id,)
     bar = view.verticalScrollBar()
     bar.setValue(view.row_y(row) + 150)  # down into the block's lines
     assert view.row_at_top() is not row and view.row_y(row) < bar.value()
@@ -240,12 +240,12 @@ def test_pasted_screenshot_lives_and_dies_with_its_node(setup: Setup) -> None:
     file = setup.folder / picture.image_path
     assert QImage(str(file)).size() == _screenshot().size()
 
-    setup.reader.undo()  # one step
+    setup.reader.editing.undo()  # one step
     assert picture.id not in editor.tree and not file.exists()
-    setup.reader.redo()
+    setup.reader.editing.redo()
     assert file.exists()
 
-    setup.reader.undo()
+    setup.reader.editing.undo()
     assert setup.reader.leave_edit_mode()
     assert not file.exists() and _images(setup, note_id) == set()
 
@@ -254,7 +254,7 @@ def test_saved_pictures_stay_and_an_unchanged_edit_keeps_them(setup: Setup) -> N
     ids, _ = _start(setup)
     note_id = ids["note"]
     _select(setup, ids[CACHE])
-    assert setup.reader.insert_picture(_screenshot())
+    assert setup.reader.tools.insert_picture(_screenshot())
     (name,) = _images(setup, note_id)
     assert setup.reader.save_edits()
     stored = Tree.from_forest(setup.repo.load_tree(note_id))
@@ -271,8 +271,8 @@ def test_imported_pictures_are_never_deleted(setup: Setup) -> None:
     imported.parent.mkdir(parents=True, exist_ok=True)
     imported.write_bytes(b"x")
     _select(setup, ids[CACHE])
-    assert setup.reader.insert_picture(_screenshot())
-    setup.reader.undo()
+    assert setup.reader.tools.insert_picture(_screenshot())
+    setup.reader.editing.undo()
     assert setup.reader.save_edits()
     assert imported.exists() and _images(setup, ids["note"]) == set()
 
@@ -280,7 +280,7 @@ def test_imported_pictures_are_never_deleted(setup: Setup) -> None:
 def test_nothing_selected_pastes_nothing(setup: Setup) -> None:
     ids, editor = _start(setup)
     before = editor.tree
-    assert not setup.reader.insert_picture(_screenshot())
+    assert not setup.reader.tools.insert_picture(_screenshot())
     assert editor.tree == before and _images(setup, ids["note"]) == set()
 
 

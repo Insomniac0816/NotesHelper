@@ -195,7 +195,7 @@ def test_leaving_an_untouched_new_note_by_the_rail_deletes_it(
     reader = window.reader
     rail = window.side_rail
     assert reader is not None and rail is not None
-    assert reader.new_note() is not None  # no pop-up: an "Untitled note" at once
+    assert reader.note_list.new_note() is not None  # no pop-up: an "Untitled note" at once
     assert reader.is_editing() and reader.is_new_note()
     QTest.mouseClick(rail.button(NOTEBOOKS), Qt.MouseButton.LeftButton)
     assert window.current_page() is window.notebooks_screen

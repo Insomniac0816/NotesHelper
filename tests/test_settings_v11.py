@@ -346,7 +346,7 @@ def test_the_font_preview_follows_the_chosen_font(app: App) -> None:
 def test_the_path_bar_can_be_hidden(app: App) -> None:
     ids = _open_lecture(app)
     reader = app.reader
-    assert reader.hoist(ids["Capacity"])
+    assert reader.focus_mode.hoist(ids["Capacity"])
     assert reader.hoist_bar.isVisibleTo(reader)
     app.prefs.set(store.SHOW_BREADCRUMB, False)
     assert not reader.hoist_bar.isVisibleTo(reader)
@@ -358,7 +358,7 @@ def test_the_path_bar_can_be_hidden(app: App) -> None:
 def test_search_in_focus_mode_looks_in_the_part_or_the_whole_note(app: App) -> None:
     ids = _open_lecture(app)
     reader = app.reader
-    assert reader.hoist(ids["Capacity"])
+    assert reader.focus_mode.hoist(ids["Capacity"])
     reader.search.setText("Registers")  # under Location, outside the focused part
     assert reader.note_view.hoist == ids["Capacity"] and not reader.note_view.matches
     assert "outside" in reader.hoist_bar.outside_label.text()
@@ -374,13 +374,13 @@ def test_search_in_focus_mode_looks_in_the_part_or_the_whole_note(app: App) -> N
 def test_outline_depth_cuts_the_outline(app: App) -> None:
     ids = _open_lecture(app)
     reader = app.reader
-    reader.set_outline_open(True)
+    reader.outliner.set_outline_open(True)
     heading = "1. Key Characteristics of Computer Memory"
     assert reader.outline.texts() == ["Chapter 4 Memory", heading]
     app.prefs.set(store.OUTLINE_DEPTH, store.OutlineDepth.CHAPTERS)
     assert reader.outline.texts() == ["Chapter 4 Memory"]
     # The entry still goes to its whole section.
-    assert reader.go_to_section(ids["Chapter 4 Memory"])
+    assert reader.outliner.go_to_section(ids["Chapter 4 Memory"])
     app.prefs.set(store.OUTLINE_DEPTH, store.OutlineDepth.ONE)
     assert reader.outline.texts() == ["Chapter 4 Memory", heading]
 
@@ -399,7 +399,7 @@ def test_middle_drag_and_same_page_follow_their_settings(app: App) -> None:
     app.prefs.set(store.PDF_DRAG_PAN, False)
     assert not reader.pdf_pane.area.drag_pan
     app.prefs.set(store.SYNC_VIEWS, False)
-    assert not reader._can_sync_views()
+    assert not reader.pdf._can_sync_views()
 
 
 def test_study_mode_follows_its_settings(app: App) -> None:
@@ -413,7 +413,7 @@ def test_study_mode_follows_its_settings(app: App) -> None:
     reader = app.reader
     app.prefs.set(store.STUDY_TYPOS, False)
     app.prefs.set(store.BLANK_LENGTH, store.BlankLength.ANSWER)
-    assert reader.set_study_mode(True)
+    assert reader.study.set_study_mode(True)
     session = reader.note_view.blanks.study
     assert session is not None and not session.typos and session.answer_length
     app.prefs.set(store.STUDY_TYPOS, True)  # while studying: the session follows

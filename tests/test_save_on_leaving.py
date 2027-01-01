@@ -27,7 +27,8 @@ from notes_helper.ui.library.import_screen import ImportScreen
 from notes_helper.ui.library.notebooks_screen import NotebooksScreen
 from notes_helper.ui.main_window import CLOSE_UNSAVED_TITLE, MainWindow
 from notes_helper.ui.overlay import ConfirmPopup, PopupOverlay
-from notes_helper.ui.reader.reader_screen import STOP_EDIT_TEXT, ReaderScreen
+from notes_helper.ui.reader.edit_mode import STOP_EDIT_TEXT
+from notes_helper.ui.reader.reader_screen import ReaderScreen
 from notes_helper.ui.settings import store
 from notes_helper.ui.side_rail import NOTEBOOKS, SETTINGS, WORKSHOP
 from notes_helper.ui.theme import DARK
@@ -253,7 +254,7 @@ def test_leaving_an_unchanged_note_saves_nothing(app: App, how: str) -> None:
     click(app.reader.edit_button)
     app.leave(how)
     assert app.version_names() == [] and app.repo.load_draft(app.note) is None
-    assert not app.reader.says_saved()
+    assert not app.reader.editing.says_saved()
 
 
 def test_an_edit_undone_before_leaving_saves_nothing(app: App) -> None:
@@ -280,7 +281,7 @@ def test_undo_gives_the_note_back_after_reading_and_opening_another_note(app: Ap
 
 def test_a_rename_is_saved_on_leaving_and_shows_in_the_sidebar(app: App) -> None:
     click(app.reader.edit_button)
-    assert app.reader.rename_note("Cell theory")
+    assert app.reader.note_list.rename_note("Cell theory")
     app.leave("another note")
     assert app.reader.sidebar.entry_texts() == ["Cell theory", "Genes"]
     click(app.reader.sidebar.note_entries()[app.note])
@@ -313,7 +314,7 @@ def test_the_original_can_be_restored(app: App) -> None:
     app.leave("done")
     original = app.repo.list_versions(app.note)[-1]
     assert original.name == BEFORE_EDIT_NAME and app.version_names().count(BEFORE_EDIT_NAME) == 1
-    assert app.reader.restore_version(original.id)
+    assert app.reader.versions.restore_version(original.id)
     assert app.tree() == before
 
 
@@ -336,18 +337,18 @@ def test_saved_shows_for_a_moment_and_leaves_the_focus_alone(qtbot: QtBot, app: 
     width = button.width()
     app.edit()
     app.leave("done")
-    assert app.reader.says_saved() and button.text() == "Saved"
+    assert app.reader.editing.says_saved() and button.text() == "Saved"
     assert button.isEnabled() and button.accessibleName() == "Edit this note"
     assert in_note(app)
     focus = focused()
-    qtbot.waitUntil(lambda: not app.reader.says_saved(), timeout=5_000)
+    qtbot.waitUntil(lambda: not app.reader.editing.says_saved(), timeout=5_000)
     assert focused() is focus and button.text() == "Edit" and button.width() == width
 
 
 def test_saved_still_starts_an_edit(app: App) -> None:
     app.edit()
     app.leave("done")
-    assert app.reader.says_saved()
+    assert app.reader.editing.says_saved()
     click(app.reader.edit_button)
     assert app.reader.is_editing() and app.reader.edit_button.text() == "Done"
     assert in_note(app)
@@ -363,7 +364,7 @@ def test_saved_never_covers_done_on_a_new_note(app: App) -> None:
 def test_saved_shows_in_the_next_notes_header(app: App) -> None:
     app.edit()
     app.leave("another note")
-    assert app.reader.note_id == app.other and app.reader.says_saved()
+    assert app.reader.note_id == app.other and app.reader.editing.says_saved()
 
 
 def test_the_check_is_called_done(app: App) -> None:
@@ -390,7 +391,7 @@ def test_a_failed_save_stays_in_the_note_and_says_so(app: App, how: str) -> None
     assert reader.is_editing() and in_note(app)
     message = reader.save_banner.label.text()
     assert reader.save_banner.isVisible() and ERROR in message and "try again" in message
-    assert not reader.says_saved()
+    assert not reader.editing.says_saved()
     assert app.stored() == "Cells 1" and app.version_names() == []  # nothing half stored
     assert app.repo.load_draft(app.note) is not None
 
@@ -406,11 +407,11 @@ def test_a_failed_save_stays_in_the_note_and_says_so(app: App, how: str) -> None
 def test_a_failed_save_right_after_a_good_one_takes_saved_away(app: App) -> None:
     app.edit()
     app.leave("done")
-    assert app.reader.says_saved()
+    assert app.reader.editing.says_saved()
     app.edit("Y")
     app.fail_saves()
     app.leave("done")
-    assert app.reader.save_banner.isVisible() and not app.reader.says_saved()
+    assert app.reader.save_banner.isVisible() and not app.reader.editing.says_saved()
 
 
 def test_the_message_stays_until_it_is_closed(qtbot: QtBot, app: App) -> None:

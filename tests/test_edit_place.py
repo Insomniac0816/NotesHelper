@@ -91,12 +91,12 @@ def test_done_after_a_change_stays_where_the_student_reads(note: Long) -> None:
     note.wheel_to("Line 6.4.5")
     was = _top(note)
     _press(note, "button")
-    assert note.reader.says_saved()
+    assert note.reader.editing.says_saved()
     _assert_kept(note, was)
 
 
 def test_edit_and_done_stay_in_split(note: Long, qtbot: QtBot) -> None:
-    assert note.reader.set_pdf_mode(PdfMode.SPLIT)
+    assert note.reader.pdf.set_pdf_mode(PdfMode.SPLIT)
     _ready(qtbot, note.reader)
     note.wheel_to("Line 6.4.5")
     was = _top(note)
@@ -108,7 +108,7 @@ def test_edit_and_done_stay_in_split(note: Long, qtbot: QtBot) -> None:
 
 
 def test_edit_and_done_stay_in_focus_mode(note: Long) -> None:
-    assert note.reader.focus_on_section(note.ids["Section 5"])
+    assert note.reader.outliner.focus_on_section(note.ids["Section 5"])
     note.wheel_to("Item 100")
     was = _top(note)
     _press(note, "key")

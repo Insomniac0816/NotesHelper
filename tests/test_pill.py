@@ -272,7 +272,7 @@ def test_the_toolbar_toggle_turns_a_pill_into_plain_text(qtbot: QtBot, setup: Se
     reader = setup.reader
     assert reader.enter_edit_mode()
     _click(setup, ids[CHIP])
-    assert reader.selected_ids() == (ids[CHIP],)
+    assert reader.tools.selected_ids() == (ids[CHIP],)
     for kind in (RowKind.LINE, RowKind.CHIP):
         seen: list[str] = []
         _choose_in_popup("togglePill", seen)

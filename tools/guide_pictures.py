@@ -425,11 +425,11 @@ def take_import(studio: Studio) -> None:
     # Split and the crop tool, on the same note
     reader.left_out_banner.hide()
     window.resize(1400, 800)
-    reader.set_pdf_mode(PdfMode.SPLIT)
+    reader.pdf.set_pdf_mode(PdfMode.SPLIT)
     studio.settle(1.5)
     pane = reader.pdf_pane
     studio.shoot("split", QRect(studio.box(reader.sidebar).right(), 72, 1080, 520))
-    reader.toggle_crop()
+    reader.page_tools.toggle_crop()
     studio.settle()
     slot = pane.canvas.slot(1)
     assert slot is not None
@@ -445,8 +445,8 @@ def take_import(studio: Studio) -> None:
     assert choices is not None
     studio.shoot("crop", QRect(where.x(), where.y(), where.width(), 420), over=(choices,))
     choices.hide()
-    reader.toggle_crop()
-    reader.set_pdf_mode(PdfMode.NOTES)
+    reader.page_tools.toggle_crop()
+    reader.pdf.set_pdf_mode(PdfMode.NOTES)
     reader.leave_edit_mode()
 
     # The review of the same file
@@ -528,7 +528,7 @@ def take_reading(studio: Studio) -> None:
     box = studio.box(row)
     studio.shoot("highlight", QRect(box.x() - 40, 78, 760, 260))
     studio.key(Qt.Key.Key_Escape)
-    reader.focus_search()
+    reader.finder.focus_search()
     studio.type("active site")
     studio.settle(0.6)
     bar = studio.box(reader.search)
@@ -538,12 +538,12 @@ def take_reading(studio: Studio) -> None:
 @takes("focus", "outline")
 def take_focus(studio: Studio) -> None:
     reader = studio.open(studio.enzymes)
-    reader.set_outline_open(True)
+    reader.outliner.set_outline_open(True)
     studio.settle()
     side = studio.box(reader.sidebar)
     studio.shoot("outline", QRect(60, 72, 860, 380))
-    reader.set_outline_open(False)
-    reader.hoist(studio.rows["Inhibitors"])
+    reader.outliner.set_outline_open(False)
+    reader.focus_mode.hoist(studio.rows["Inhibitors"])
     studio.settle()
     studio.shoot("focus", QRect(side.right(), 72, 800, 230))
 
@@ -574,7 +574,7 @@ def take_edit(studio: Studio) -> None:
         Qt.KeyboardModifier.ControlModifier,
         QPoint(200, 12),
     )
-    popup = reader.move_under()
+    popup = reader.tools.move_under()
     assert popup is not None
     studio.settle()
     studio.type("what ch")
@@ -685,18 +685,18 @@ def take_drawings(studio: Studio) -> None:
     ]
     studio.window.resize(960, 640)
     reader = studio.open(studio.enzymes, edit=True)
-    chart = reader.edit_chart(ids[0])
+    chart = reader.drawings.edit_chart(ids[0])
     assert chart is not None
     studio.shoot("chart", studio.box(chart, pad=8))
     chart.reject()
     studio.settle()
-    diagram = reader.edit_diagram(ids[1])
+    diagram = reader.drawings.edit_diagram(ids[1])
     assert diagram is not None
     studio.shoot("diagram", studio.box(diagram, pad=8))
     diagram.reject()
     studio.settle()
     for name, node_id in (("graph-shade", ids[2]), ("graph-fit", ids[3])):
-        graph = reader.edit_graph(node_id)
+        graph = reader.drawings.edit_graph(node_id)
         assert graph is not None
         studio.shoot(name, studio.box(graph, pad=8))
         graph.reject()
@@ -712,8 +712,8 @@ def take_maths(studio: Studio) -> None:
     reader.note_view.edit(studio.rows[line_text])
     studio.settle()
     studio.key(Qt.Key.Key_End)
-    assert reader.open_symbol_picker()
-    picker = reader.symbol_picker
+    assert reader.text_tools.open_symbol_picker()
+    picker = reader.text_tools.symbol_picker
     assert picker is not None
     studio.settle()
     where = studio.box(picker)
@@ -721,7 +721,7 @@ def take_maths(studio: Studio) -> None:
     picker.hide()
     studio.settle()
     reader.note_view.edit(studio.rows[line_text])
-    assert reader.insert_equation()
+    assert reader.tools.insert_equation()
     studio.settle()
     studio.type("v = \\frac{V_{max} [S]}{K_m + [S]}")
     studio.settle(0.8)
@@ -862,12 +862,12 @@ def take_versions(studio: Studio) -> None:
     for days, name in ((6, "Imported note"), (4, None), (3, "Before the test"), (1, None)):
         studio.repo.add_version(studio.enzymes, now=now - timedelta(days=days, hours=2), name=name)
     reader = studio.open(studio.enzymes)
-    reader.set_history_open(True)
+    reader.versions.set_history_open(True)
     studio.settle()
     panel = studio.box(reader.history_panel)
     studio.shoot("versions", QRect(panel.right() - 800, 72, 806, 420))
-    reader.set_history_open(False)
-    popup = reader.export_note(studio.enzymes)
+    reader.versions.set_history_open(False)
+    popup = reader.export.export_note(studio.enzymes)
     assert popup is not None
     studio.settle()
     popup.folder_label.set_path("C:/Notes")

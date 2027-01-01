@@ -86,8 +86,8 @@ def test_a_note_comes_back_at_the_same_place_in_split_with_the_sidebar_as_it_was
     reader = window.reader
     rail = window.side_rail
     assert reader is not None and rail is not None
-    qtbot.waitUntil(lambda: reader.pdf_pages.page_count == 6, timeout=WAIT_MS)
-    assert reader.set_pdf_mode(PdfMode.SPLIT)
+    qtbot.waitUntil(lambda: reader.pdf.pdf_pages.page_count == 6, timeout=WAIT_MS)
+    assert reader.pdf.set_pdf_mode(PdfMode.SPLIT)
     reader.pdf_pane.show_page(4)
     reader.sidebar.set_open(False)  # unlike the Chapter sidebar setting (open)
     bar = reader.note_view.verticalScrollBar()
@@ -106,8 +106,8 @@ def test_a_note_comes_back_at_the_same_place_in_split_with_the_sidebar_as_it_was
     assert window.current_page() is reader and not reader.is_editing()
     assert reader.notebook_id == book.id and reader.note_id == second
     assert rail.button(NOTEBOOKS).isChecked()
-    qtbot.waitUntil(lambda: reader.pdf_pages.page_count == 6, timeout=WAIT_MS)
-    assert reader.effective_pdf_mode() is PdfMode.SPLIT and reader.pdf_pane.page == 4
+    qtbot.waitUntil(lambda: reader.pdf.pdf_pages.page_count == 6, timeout=WAIT_MS)
+    assert reader.pdf.effective_pdf_mode() is PdfMode.SPLIT and reader.pdf_pane.page == 4
     assert not reader.sidebar.is_open
     qtbot.waitUntil(lambda: bar.value() == 200, timeout=WAIT_MS)
 
@@ -118,12 +118,12 @@ def test_pdf_only_comes_back_too(qtbot: QtBot, window: MainWindow) -> None:
     window.open_notebook(book.id, note)
     reader = window.reader
     assert reader is not None
-    qtbot.waitUntil(lambda: reader.pdf_pages.page_count == 6, timeout=WAIT_MS)
-    assert reader.set_pdf_mode(PdfMode.PDF)
+    qtbot.waitUntil(lambda: reader.pdf.pdf_pages.page_count == 6, timeout=WAIT_MS)
+    assert reader.pdf.set_pdf_mode(PdfMode.PDF)
     window.open_settings()
     window.leave_settings()
     assert window.current_page() is reader
-    assert reader.effective_pdf_mode() is PdfMode.PDF
+    assert reader.pdf.effective_pdf_mode() is PdfMode.PDF
 
 
 def test_entering_settings_from_edit_mode_comes_back_in_reading_mode(

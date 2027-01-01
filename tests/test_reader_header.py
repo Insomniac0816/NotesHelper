@@ -26,9 +26,10 @@ from notes_helper.db import Repository, connect
 from notes_helper.ui.library.import_screen import ImportScreen
 from notes_helper.ui.library.notebooks_screen import NotebooksScreen
 from notes_helper.ui.main_window import MainWindow
+from notes_helper.ui.reader.focus_mode import HOIST_PICK_TEXT
 from notes_helper.ui.reader.header import NAME_MIN, SEARCH_MIN, EditButton, EditState
 from notes_helper.ui.reader.pdf_place import PdfMode
-from notes_helper.ui.reader.reader_screen import HOIST_PICK_TEXT, ReaderScreen
+from notes_helper.ui.reader.reader_screen import ReaderScreen
 from notes_helper.ui.settings.store import AppSettings
 from notes_helper.ui.shortcuts import keys
 from notes_helper.ui.theme import DARK
@@ -95,7 +96,10 @@ class App:
         editor = reader.note_view.editor
         assert editor is not None
         editor.selectAll()
-        assert reader.highlight(Format.HIGHLIGHT_YELLOW) and reader.toggle_hidden()
+        assert (
+            reader.text_tools.highlight(Format.HIGHLIGHT_YELLOW)
+            and reader.text_tools.toggle_hidden()
+        )
         assert reader.save_edits()
 
     def press_row(self, text: str) -> None:
@@ -154,7 +158,7 @@ def _nothing_found(app: App) -> None:
 
 def _studying(app: App) -> None:
     app.make_blank()
-    assert app.reader.set_study_mode(True)
+    assert app.reader.study.set_study_mode(True)
 
 
 def _editing(app: App) -> None:
@@ -162,16 +166,16 @@ def _editing(app: App) -> None:
 
 
 def _pdf_only(app: App) -> None:
-    assert app.reader.set_pdf_mode(PdfMode.PDF)
+    assert app.reader.pdf.set_pdf_mode(PdfMode.PDF)
 
 
 def _long_name_in_the_guide(app: App) -> None:
-    app.reader.rename_notebook(LONG_NAME)
-    app.reader.set_guide_close("Back to your note")
+    app.reader.note_list.rename_notebook(LONG_NAME)
+    app.reader.guide.set_guide_close("Back to your note")
 
 
 def _renaming(app: App) -> None:
-    assert app.reader.start_notebook_rename()
+    assert app.reader.note_list.start_notebook_rename()
 
 
 # What to show, and how many px to go wider each time.
@@ -339,10 +343,10 @@ def test_version_history_from_the_menu(app: App) -> None:
     reader = app.reader
     app.press_row(LINE)
     app.choose(reader.history_action)
-    assert reader.is_history_open() and reader.history_action.isChecked()
+    assert reader.versions.is_history_open() and reader.history_action.isChecked()
     app.assert_focus_on_note()
     app.choose(reader.history_action)
-    assert not reader.is_history_open() and not reader.history_action.isChecked()
+    assert not reader.versions.is_history_open() and not reader.history_action.isChecked()
     app.assert_focus_on_note()
 
 
@@ -351,7 +355,7 @@ def test_study_tools_from_the_menu(app: App) -> None:
     app.make_blank()
     reader = app.reader
     QTest.mouseClick(reader.study_button, LEFT)
-    assert reader.studying and reader.study_count.text() == "0 / 1"
+    assert reader.study.studying and reader.study_count.text() == "0 / 1"
     assert not reader.reset_study_button.isVisible() and not reader.reveal_all_button.isVisible()
     app.choose(reader.reveal_all_action)
     session = reader.note_view.blanks.study
@@ -399,7 +403,7 @@ def test_the_menu_button_closes_its_open_menu(app: App) -> None:
 def test_the_menu_is_grey_where_the_note_is_not_on_show(app: App) -> None:
     reader = app.reader
     app.wide(960)
-    assert reader.set_pdf_mode(PdfMode.PDF)
+    assert reader.pdf.set_pdf_mode(PdfMode.PDF)
     listed = [a for a in app.menu().actions() if a.text()]
     count = 4 + reader.header.crowded_out(reader.full_button)
     enabled = [a for a in listed if a.isEnabled()]

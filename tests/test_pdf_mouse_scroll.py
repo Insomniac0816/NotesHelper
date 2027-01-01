@@ -37,7 +37,7 @@ def pane(setup: Setup, qtbot: QtBot) -> PdfPane:
     _kept_pdf(setup, ids["note"])
     _open(setup, ids)
     _ready(qtbot, setup.reader)
-    setup.reader.set_pdf_mode(PdfMode.PDF)
+    setup.reader.pdf.set_pdf_mode(PdfMode.PDF)
     pane = setup.reader.pdf_pane
     pane.set_zoom(MAX_ZOOM)
     _sharp(qtbot, setup.reader)
@@ -222,7 +222,7 @@ def test_autoscroll_stops_when_the_focus_leaves_or_the_pane_hides(
     pane.focus_page()
     QTest.mouseClick(viewport, MIDDLE, NONE, _centre(pane))
     assert area.autoscrolling
-    setup.reader.set_pdf_mode(PdfMode.NOTES)
+    setup.reader.pdf.set_pdf_mode(PdfMode.NOTES)
     assert not area.autoscrolling and not area.anchor.isVisible()
 
 

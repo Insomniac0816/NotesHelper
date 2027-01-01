@@ -152,7 +152,7 @@ from PySide6.QtCore import Qt
 from PySide6.QtGui import QFontMetricsF
 from PySide6.QtWidgets import QApplication
 from notes_helper.app import apply_theme
-from notes_helper.ui.reader.reader_screen import NotebookTitle
+from notes_helper.ui.reader.notebook_title import NotebookTitle
 from notes_helper.ui.theme import DARK
 app = QApplication([])
 apply_theme(app, DARK)
@@ -218,11 +218,11 @@ def test_a_long_name_is_shortened_only_when_the_header_is_full(app: App, width: 
 def test_a_long_name_shows_whole_and_renaming_moves_nothing(app: App) -> None:
     reader = _open_lecture(app)
     app.wide(1536)
-    reader.rename_notebook("Introduction to Computer Science")
+    reader.note_list.rename_notebook("Introduction to Computer Science")
     QApplication.processEvents()
     assert reader.title_label.text() == "Introduction to Computer Science"
     name, search = reader.title_label.geometry(), reader.search.geometry()
-    assert reader.start_notebook_rename()
+    assert reader.note_list.start_notebook_rename()
     QApplication.processEvents()
     field = reader.name_edit.geometry()
     assert (field.x(), field.width()) == (name.x(), name.width())
@@ -232,7 +232,7 @@ def test_a_long_name_shows_whole_and_renaming_moves_nothing(app: App) -> None:
 @THEMES
 def test_selected_text_in_a_field_can_be_read(app: App) -> None:
     reader = _open_lecture(app)
-    assert reader.start_notebook_rename() and reader.name_edit.hasSelectedText()
+    assert reader.note_list.start_notebook_rename() and reader.name_edit.hasSelectedText()
     field = reader.name_edit
     colours = Painted(app.window).colours(field, field.rect().adjusted(0, 0, 0, -4))
     # All of the name is selected, so its letters are the only text there.

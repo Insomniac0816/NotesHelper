@@ -230,7 +230,7 @@ def test_formatting_selected_rows_formats_their_whole_text(window: Window) -> No
     window.reader.note_view.close_editor()
     QTest.mouseClick(window.row(LINE), LEFT, CTRL, _middle(window, LINE))
     window.reader.note_view.close_editor()
-    assert set(window.reader.selected_ids()) == {window.ids[CACHE], window.ids[LINE]}
+    assert set(window.reader.tools.selected_ids()) == {window.ids[CACHE], window.ids[LINE]}
     focused = window.focused()
     assert isinstance(focused, NodeRow)
     QTest.keyClick(focused, Qt.Key.Key_I, CTRL)

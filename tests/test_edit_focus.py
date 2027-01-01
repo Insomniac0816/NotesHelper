@@ -143,7 +143,7 @@ def test_a_focused_row_keeps_the_focus(window: Window) -> None:
     window.assert_on_row(node_id)
     window.reader.toolbar.swatches["green"].click()
     window.assert_on_row(node_id)
-    assert window.reader.selected_ids() == (node_id,)
+    assert window.reader.tools.selected_ids() == (node_id,)
 
 
 @pytest.mark.parametrize("action", ["remove_line_clicked", "drop_block_clicked"])
@@ -153,7 +153,9 @@ def test_deleting_the_focused_row_focuses_a_neighbour(window: Window, action: st
     assert node_id not in window.editor.tree
     focused = window.focused()
     assert isinstance(focused, NodeRow) and focused.node_id in window.editor.tree
-    assert window.reader.selected_ids() == ()  # the neighbour has the focus, not the selection
+    assert (
+        window.reader.tools.selected_ids() == ()
+    )  # the neighbour has the focus, not the selection
 
 
 def test_closing_a_popover_gives_the_note_the_focus(window: Window, qtbot: QtBot) -> None:
@@ -204,19 +206,19 @@ def test_edit_bar_has_its_own_surface(tokens: ThemeTokens) -> None:
 @pytest.mark.parametrize("leave", ["save_edits", "leave_edit_mode"])
 def test_editing_guide_closes_with_edit_mode(window: Window, leave: str) -> None:
     reader = window.reader
-    reader.set_editing_guide_open(True)
-    assert reader.is_editing_guide_open()
+    reader.guide.set_editing_guide_open(True)
+    assert reader.guide.is_editing_guide_open()
     assert getattr(reader, leave)()
-    assert not reader.is_editing_guide_open()  # not editing: no guide
+    assert not reader.guide.is_editing_guide_open()  # not editing: no guide
     assert reader.enter_edit_mode()
-    assert reader.is_editing_guide_open()  # back as the student left it
+    assert reader.guide.is_editing_guide_open()  # back as the student left it
 
 
 def test_help_menu_guide_shows_while_reading_until_editing_ends(window: Window) -> None:
     reader = window.reader
     assert reader.save_edits()
-    reader.set_editing_guide_open(True)  # Help > Editing guide while reading
-    assert reader.is_editing_guide_open()
-    assert reader.enter_edit_mode() and reader.is_editing_guide_open()
+    reader.guide.set_editing_guide_open(True)  # Help > Editing guide while reading
+    assert reader.guide.is_editing_guide_open()
+    assert reader.enter_edit_mode() and reader.guide.is_editing_guide_open()
     assert reader.save_edits()
-    assert not reader.is_editing_guide_open()
+    assert not reader.guide.is_editing_guide_open()

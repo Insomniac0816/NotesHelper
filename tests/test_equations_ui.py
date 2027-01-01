@@ -126,7 +126,7 @@ class Window:
         focused = self.focused()
         assert isinstance(focused, EquationRow), focused
         assert focused.node_id == node_id
-        assert self.reader.selected_ids() == (node_id,)
+        assert self.reader.tools.selected_ids() == (node_id,)
         assert self.reader.note_view.equations.equation_editor is None
         return focused
 
@@ -252,7 +252,7 @@ def test_a_focused_row_that_is_not_selected_takes_the_key_too(window: Window) ->
     focused = window.focused()
     assert isinstance(focused, NodeRow) and focused.node_id == line
     window.reader.note_view.clear_selection()
-    assert window.reader.selected_ids() == ()
+    assert window.reader.tools.selected_ids() == ()
     window.press(Qt.Key.Key_Q, CTRL | SHIFT)
     window.source_box()
 
@@ -472,7 +472,7 @@ def test_symbol_picker_types_into_the_source(window: Window) -> None:
     window.press(Qt.Key.Key_Q, CTRL | SHIFT)
     window.type("x+")
     window.press(Qt.Key.Key_G, CTRL | SHIFT)
-    picker = window.reader.symbol_picker
+    picker = window.reader.text_tools.symbol_picker
     assert picker is not None
     picker.chosen.emit("\u03c3")  # a pick, as a click on the grid sends it
     picker.close()
@@ -509,7 +509,7 @@ def test_a_highlight_covers_the_whole_equation_in_study_mode(window: Window) -> 
     (row,) = [r for r in view.rows() if isinstance(r, EquationRow)]  # saved: a real id
     assert isinstance(row, EquationRow) and row.covered
     assert view.blanks.study_keys() == []  # not typed into, not counted
-    assert window.reader.reveal_all_blanks()
+    assert window.reader.study.reveal_all_blanks()
     assert not row.covered
 
 

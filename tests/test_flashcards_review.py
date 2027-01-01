@@ -457,7 +457,7 @@ def test_a_branch_or_a_note_is_drilled_from_the_note_and_leads_back(app: App) ->
     app.reader.note_view.edit(ids[1], 3)
     assert app.reader.note_view.editor is not None
     QTest.keyClicks(app.reader.note_view.editor, "X")
-    app.reader.drill_branch(ids[1])  # the open edit is saved first
+    app.reader.cards.drill_branch(ids[1])  # the open edit is saved first
     assert app.window.current_page() is app.shop and app.question() == "TwoX"
     assert app.review.left == 1 and focused() is app.review.show_button
     app.key(Key.Key_Escape)
@@ -465,9 +465,9 @@ def test_a_branch_or_a_note_is_drilled_from_the_note_and_leads_back(app: App) ->
     assert app.window.current_page() is app.reader and app.reader.note_id == note
     row = app.reader.note_view.row(ids[1])
     assert row is not None and row.text == "TwoX" and not app.reader.is_editing()
-    app.reader.drill_note()
+    app.reader.cards.drill_note()
     assert app.review.left == 2
-    app.reader.drill_notebook()
+    app.reader.cards.drill_notebook()
     assert app.review.left == 3
 
 
@@ -477,8 +477,8 @@ def test_a_drill_with_no_card_left_stays_in_the_note(app: App) -> None:
     reader = app.reader
     assert reader.enter_edit_mode()
     reader.note_view.select_nodes([ids[0]])
-    assert reader.toggle_card()
-    reader.drill_branch(ids[0])
+    assert reader.cards.toggle_card()
+    reader.cards.drill_branch(ids[0])
     assert app.window.current_page() is reader and not reader.is_editing()
     row = reader.note_view.row(ids[0])
     assert row is not None and not row.is_card
@@ -490,7 +490,7 @@ def test_a_drill_from_a_note_leaves_the_workshop_on_flashcards(app: App) -> None
     app.open_workshop()
     app.shop.set_tool(WorkshopTool.CONCEPT_MAPS)
     app.window.open_notebook(app.books["Biology"], note)
-    app.reader.drill_note()
+    app.reader.cards.drill_note()
     app.key(Key.Key_Escape)
     assert app.shop.tool is WorkshopTool.FLASHCARDS
     assert app.shop.tool_buttons[WorkshopTool.FLASHCARDS].isChecked()
@@ -552,11 +552,11 @@ def test_cards_that_went_while_the_review_waited_are_left_out(app: App) -> None:
     app.key(Key.Key_Space)
     app.key(Key.Key_O)
     reader = app.reader
-    reader.hoist(None)
-    assert reader.toggle_card([ids[0]]) and reader.enter_edit_mode()
+    reader.focus_mode.hoist(None)
+    assert reader.cards.toggle_card([ids[0]]) and reader.enter_edit_mode()
     assert reader.editor is not None
     reader.note_view.select_nodes([ids[1]])
-    assert reader.drop_blocks() is not False
+    assert reader.tools.drop_blocks() is not False
     assert reader.save_edits()
     app.open_workshop()
     assert app.question() == "Three" and app.review.left == 1 and app.answer() == []
@@ -588,8 +588,8 @@ def test_getting_started_can_be_tried_and_is_never_due(app: App) -> None:
     assert guide is not None and reader.note_id is not None
     tree = Tree.from_forest(app.repo.load_tree(reader.note_id))
     question = next(n.id for n in tree.walk() if tree.children(n.id))
-    assert reader.toggle_card([question])
-    reader.drill_branch(question)
+    assert reader.cards.toggle_card([question])
+    reader.cards.drill_branch(question)
     assert app.review.practice_label.isVisible()
     app.key(Key.Key_Space)
     app.key(Key.Key_3)
@@ -671,7 +671,7 @@ def test_the_end_does_not_count_cards_of_getting_started(app: App) -> None:
     reader = app.reader
     assert reader.note_id is not None
     tree = Tree.from_forest(app.repo.load_tree(reader.note_id))
-    assert reader.toggle_card([next(n.id for n in tree.walk() if tree.children(n.id))])
+    assert reader.cards.toggle_card([next(n.id for n in tree.walk() if tree.children(n.id))])
     app.cards("Biology", "Cells", "One")
     click(app.window.side_rail.button(NOTEBOOKS))  # type: ignore[union-attr]
     app.open_workshop()

@@ -76,8 +76,8 @@ def crop(setup: Setup, qtbot: QtBot) -> tuple[Setup, dict[str, int]]:
     setup.repo.update_note(ids["note"], source_file=f"notes/{ids['note']}/source.pdf")
     _open(setup, ids)
     reader = setup.reader
-    qtbot.waitUntil(lambda: reader.pdf_pages.load is Load.READY, timeout=WAIT_MS)
-    assert reader.set_pdf_mode(PdfMode.SPLIT)
+    qtbot.waitUntil(lambda: reader.pdf.pdf_pages.load is Load.READY, timeout=WAIT_MS)
+    assert reader.pdf.set_pdf_mode(PdfMode.SPLIT)
     qtbot.waitUntil(lambda: reader.pdf_pane.canvas.slot(1) is not None, timeout=WAIT_MS)
     return setup, ids
 
@@ -268,7 +268,7 @@ def test_in_edit_mode_the_crop_goes_after_the_selected_row(
     QTest.mouseClick(reader.edit_button, LEFT)
     assert reader.is_editing()
     _click_row(qtbot, setup, ids[CURRENT])
-    assert reader.selected_ids() == (ids[CURRENT],)
+    assert reader.tools.selected_ids() == (ids[CURRENT],)
     QTest.mouseClick(pane.crop_button, LEFT)
     _drag_box(pane, TEXT_BOX, page=1)
     menu = _menu(qtbot, pane)
@@ -352,7 +352,7 @@ def test_from_pdf_only_the_note_comes_back_with_the_focus_on_the_new_row(
 ) -> None:
     setup, ids = crop
     reader, pane = setup.reader, _pane(setup)
-    assert reader.set_pdf_mode(PdfMode.PDF)
+    assert reader.pdf.set_pdf_mode(PdfMode.PDF)
     qtbot.waitUntil(lambda: not reader.note_panel.isVisible())
     before = _saved_ids(setup, ids["note"])
     QTest.mouseClick(pane.crop_button, LEFT)
@@ -370,7 +370,7 @@ def test_from_pdf_only_the_note_comes_back_with_the_focus_on_the_new_row(
     assert colour == DARK.danger.lower()  # red, not the grey of a disabled item
     QTest.keyClick(menu, Qt.Key.Key_Down)
     QTest.keyClick(menu, Qt.Key.Key_Return)
-    assert reader.effective_pdf_mode() is PdfMode.SPLIT
+    assert reader.pdf.effective_pdf_mode() is PdfMode.SPLIT
     assert reader.is_editing()
     editor = _editor(setup)
     new = _new_nodes(editor, before)
@@ -394,14 +394,14 @@ def test_no_crop_for_a_blank_note_or_a_missing_pdf(
     blank = setup.repo.create_note(book.id, "Blank")
     setup.repo.add_node(blank.id, NodeType.BLOCK, "typed", source_page=None)
     assert reader.show_notebook(book.id, blank.id)
-    assert not reader.toggle_crop()
+    assert not reader.page_tools.toggle_crop()
     assert not reader.pdf_pane.isVisible() and not reader.pdf_pane.crop_mode
     _key(Qt.Key.Key_R, CTRL | SHIFT)
     assert not reader.pdf_pane.crop_mode
     Path(note_dir(setup.folder, ids["note"]) / "source.pdf").unlink()
     assert reader.show_notebook(book.id, ids["note"])
-    qtbot.waitUntil(lambda: reader.pdf_pages.load is Load.FAILED, timeout=WAIT_MS)
-    assert not reader.toggle_crop()
+    qtbot.waitUntil(lambda: reader.pdf.pdf_pages.load is Load.FAILED, timeout=WAIT_MS)
+    assert not reader.page_tools.toggle_crop()
     assert not reader.pdf_pane.crop_mode
 
 
@@ -412,11 +412,11 @@ def test_from_pdf_only_a_graph_from_the_workshop_brings_the_note_back(
     setup, ids = crop
     reader = setup.reader
     _click_row(qtbot, setup, ids[CURRENT])
-    assert reader.set_pdf_mode(PdfMode.PDF)
+    assert reader.pdf.set_pdf_mode(PdfMode.PDF)
     qtbot.waitUntil(lambda: not reader.note_panel.isVisible())
     graph = Graph((GraphLine("y = x^2"),))
-    assert reader.insert_graph(graph)
-    assert reader.effective_pdf_mode() is PdfMode.SPLIT and reader.is_editing()
+    assert reader.drawings.insert_graph(graph)
+    assert reader.pdf.effective_pdf_mode() is PdfMode.SPLIT and reader.is_editing()
     tree = _editor(setup).tree
     siblings = [n.id for n in tree.children(tree[ids[CURRENT]].parent_id)]
     new = siblings[siblings.index(ids[CURRENT]) + 1]
@@ -435,7 +435,7 @@ def test_no_end_of_note_warning_when_a_row_is_picked_or_the_note_shows(
     QTest.keyClick(_menu(qtbot, pane), Qt.Key.Key_Escape)
     _key(Qt.Key.Key_Escape)
     _click_row(qtbot, setup, ids[CURRENT])  # a row picked, then PDF only
-    assert reader.set_pdf_mode(PdfMode.PDF)
+    assert reader.pdf.set_pdf_mode(PdfMode.PDF)
     qtbot.waitUntil(lambda: not reader.note_panel.isVisible())
     QTest.mouseClick(pane.crop_button, LEFT)
     _drag_box(pane, TEXT_BOX)

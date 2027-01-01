@@ -30,9 +30,7 @@ from notes_helper.db import Repository, connect
 from notes_helper.ui import motion
 from notes_helper.ui.editor.inline_editor import InlineEditor
 from notes_helper.ui.editor.note_editor import NoteEditor
-from notes_helper.ui.reader.reader_screen import (
-    ReaderScreen,
-)
+from notes_helper.ui.reader.reader_screen import ReaderScreen
 from notes_helper.ui.reader.state import DRAG_HANDLES_SETTING
 from notes_helper.ui.theme import DARK
 from test_reader_screen import Setup, _lecture, _lit, _long_note, _open, _reader, _search
@@ -178,13 +176,13 @@ def test_undoing_many_edits_restores_the_original_exactly(setup: Setup) -> None:
     paste = QMimeData()
     paste.setText("one\ntwo\nthree")
     _editor(setup).insertFromMimeData(paste)
-    assert reader.rename_note("Renamed")
+    assert reader.note_list.rename_note("Renamed")
     editor.autosave_now()
     assert setup.repo.load_draft(note_id) is not None
     assert _stored(setup.repo, note_id) == before  # edits are not stored until Save
 
     while reader.undo_button.isEnabled():
-        reader.undo()
+        reader.editing.undo()
     reader.edit_button.click()
     assert not reader.is_editing()
     assert setup.repo.list_versions(note_id) == []  # nothing changed, nothing saved
@@ -225,7 +223,7 @@ def test_crash_while_editing_recovers_the_draft(qtbot: QtBot, setup: Setup) -> N
     QTest.keyClicks(box, " (L1, L2)")
     _key(box, Qt.Key.Key_Return)
     QTest.keyClicks(_editor(setup), "Written after a split")
-    setup.reader.rename_note("Memory systems")
+    setup.reader.note_list.rename_note("Memory systems")
     # Autosave writes the draft shortly after the last change, with no Save.
     qtbot.waitUntil(lambda: setup.repo.load_draft(ids["note"]) is not None, timeout=3000)
     qtbot.waitUntil(
@@ -522,7 +520,7 @@ def test_deleting_every_node_leaves_one_empty_block_and_one_undo_restores(setup:
     assert editor.push(DropBlock(ids["Chapter 4 Memory"]))
     (row,) = setup.reader.note_view.rows()
     assert row.text == "" and row.item.node.type is NodeType.BLOCK
-    setup.reader.undo()
+    setup.reader.editing.undo()
     assert editor.tree == original
     assert len(setup.reader.note_view.rows()) == len(original)
 
@@ -577,20 +575,20 @@ def test_renaming_in_the_sidebar_renames_the_note_only(qtbot: QtBot, setup: Setu
     assert not editor.session.summary().edited and reader.note_view.marked_ids() == set()
     assert reader.sidebar.entry_texts() == ["Memory Systems"]  # note titles only
 
-    reader.undo()  # one undo step
+    reader.editing.undo()  # one undo step
     assert editor.title == "Chapter 4 Memory" and field.text() == "Chapter 4 Memory"
     assert reader.sidebar.note_entries()[ids["note"]].text() == "Chapter 4 Memory"
-    reader.redo()
+    reader.editing.redo()
     assert editor.title == "Memory Systems"
 
-    reader.undo()
+    reader.editing.undo()
     reader.save_edits()
     assert reader.sidebar.entry_texts() == ["Chapter 4 Memory"]
     note = setup.repo.get_note(ids["note"])
     assert note is not None and note.title == "Chapter 4 Memory"
 
     reader.enter_edit_mode()
-    assert reader.rename_note("Memory Systems")
+    assert reader.note_list.rename_note("Memory Systems")
     reader.save_edits()
     reopened = _reader(qtbot, setup.repo, setup.folder, setup.settings)  # a restart
     reopened.show_notebook(setup.repo.list_notebooks()[0].id, ids["note"])
@@ -649,8 +647,8 @@ def test_search_finds_typed_text_and_the_current_match_stays_put(setup: Setup) -
     ids, _ = _start(setup)
     reader, view = setup.reader, setup.reader.note_view
     _search(setup, "memory")
-    reader.next_match()
-    reader.next_match()
+    reader.finder.next_match()
+    reader.finder.next_match()
     current = view.matches[view.current_match or 0]
     count = len(view.matches)
 
@@ -683,7 +681,7 @@ def test_deleting_the_note_while_editing_drops_its_draft(setup: Setup) -> None:
     ids, editor = _start(setup)
     QTest.keyClicks(_edit(setup, ids[CACHE]), "!")
     editor.autosave_now()
-    popup = setup.reader.delete_note()
+    popup = setup.reader.note_list.delete_note()
     assert popup is not None
     popup.accepted.emit()
     assert not setup.reader.is_editing()

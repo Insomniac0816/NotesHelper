@@ -377,7 +377,7 @@ def test_the_list_opens_above_a_row_at_the_bottom(app: App) -> None:
 
 def test_no_list_in_code_or_a_caption(app: App) -> None:
     app.type_in(app.ids[SMALL])
-    app.reader.toggle_format(Format.CODE)
+    app.reader.text_tools.toggle_format(Format.CODE)
     app.keys("a[[")
     assert app.box.links is None
 
@@ -445,7 +445,7 @@ def test_a_link_is_accent_and_a_broken_one_struck_through(app: App) -> None:
     assert app.reader.editor is not None
     app.reader.editor.drop_blocks([app.ids["Mapping"]])
     assert look_of(app, node_id) == (tokens.text_muted, False, True)
-    app.reader.undo()
+    app.reader.editing.undo()
     assert look_of(app, node_id) == (tokens.accent, True, False)
 
 
@@ -482,7 +482,7 @@ def test_the_tip_says_where_a_link_goes(app: App) -> None:
     assert tip_at(app.row(far), app.link_spot(far)) == "Computers \u203a Memory"
     assert tip_at(app.row(near), app.link_spot(near)) == "In this note"
     app.repo.delete_note(app.memory)
-    app.reader.refresh_links()
+    app.reader.links.refresh_links()
     assert tip_at(app.row(far), app.link_spot(far)) == BROKEN_TEXT
 
 
@@ -746,9 +746,9 @@ def test_a_version_has_no_chip(app: App) -> None:
     app.open(app.book, app.memory)
     heading = app.ids[CAPACITY]
     assert app.panel(heading)
-    assert app.reader.view_version(version.id)
+    assert app.reader.versions.view_version(version.id)
     assert app.row(heading).panel is None
-    app.reader.view_current()
+    app.reader.versions.view_current()
     assert app.panel(heading)
 
 
@@ -756,7 +756,7 @@ def test_a_link_in_an_old_version_goes_to_the_note(app: App) -> None:
     node_id = app.linked(app.cache, "See ", CAPACITY)
     version = app.repo.add_version(app.cache)
     app.open(app.book, app.cache)
-    assert app.reader.view_version(version.id)
+    assert app.reader.versions.view_version(version.id)
     app.click_link(node_id)
     assert app.reader.note_id == app.memory
 

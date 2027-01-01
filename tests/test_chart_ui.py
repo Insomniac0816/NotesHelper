@@ -404,7 +404,7 @@ def test_copy_paste_delete_and_save(app: App) -> None:
     press(Key.Key_C, CTRL)
     press(Key.Key_V, CTRL)
     assert app.kinds().count("chart") == 2 and app.on_chart().chart == BARS
-    question = app.reader.drop_blocks()
+    question = app.reader.tools.drop_blocks()
     assert isinstance(question, ConfirmPopup)
     click(question.confirm_button)
     app.closed()

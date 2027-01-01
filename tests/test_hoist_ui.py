@@ -24,7 +24,7 @@ from notes_helper.app import apply_theme
 from notes_helper.core.tree import Tree
 from notes_helper.db import Repository, connect
 from notes_helper.ui import shortcuts
-from notes_helper.ui.reader.reader_screen import HOIST_KEYS, STEP_OUT_KEYS
+from notes_helper.ui.reader.focus_mode import HOIST_KEYS, STEP_OUT_KEYS
 from notes_helper.ui.theme import DARK
 from test_reader_screen import Setup, _lecture, _open, _reader
 
@@ -85,7 +85,7 @@ def test_hoisting_shows_only_the_branch_and_the_breadcrumb_leads_out(setup: Setu
     ids = _start(setup)
     reader = setup.reader
     assert not reader.hoist_bar.isVisible()
-    assert reader.hoist(ids[LOCATION])
+    assert reader.focus_mode.hoist(ids[LOCATION])
     assert _shown(setup)[0] == LOCATION
     assert HEADING not in _shown(setup) and CAPACITY not in _shown(setup)
     assert REGISTERS in _shown(setup)
@@ -157,7 +157,7 @@ def test_the_keys_hoist_and_step_out(setup: Setup) -> None:
 def test_escape_steps_out_one_level(setup: Setup) -> None:
     ids = _start(setup)
     view = setup.reader.note_view
-    setup.reader.hoist(ids[INTERNAL])
+    setup.reader.focus_mode.hoist(ids[INTERNAL])
     view.setFocus()
     QTest.keyClick(view, Qt.Key.Key_Escape)
     assert view.hoist == ids[LOCATION]
@@ -242,7 +242,7 @@ def test_the_hoist_keys_clash_with_no_other_key() -> None:
 
 def test_the_hoist_is_kept_with_the_view_state(qtbot: QtBot, setup: Setup) -> None:
     ids = _start(setup)
-    setup.reader.hoist(ids[LOCATION])
+    setup.reader.focus_mode.hoist(ids[LOCATION])
     other = _reader(qtbot, setup.repo, setup.folder, setup.settings)  # the app opened again
     notebook = setup.repo.list_notebooks()[0]
     assert other.show_notebook(notebook.id, ids["note"])
@@ -254,14 +254,14 @@ def test_the_hoist_is_kept_with_the_view_state(qtbot: QtBot, setup: Setup) -> No
 def test_search_stays_in_the_branch_and_says_what_is_outside(setup: Setup) -> None:
     ids = _start(setup)
     reader = setup.reader
-    reader.hoist(ids[LOCATION])
+    reader.focus_mode.hoist(ids[LOCATION])
     reader.search.setText("memory")
     assert all(m.node_id != ids[HEADING] for m in reader.note_view.matches)
     outside = reader.hoist_bar.outside_label
     assert outside.isVisible() and "outside" in outside.text()
     assert "more outside this section" in outside.toolTip()
     assert "outside" not in reader.match_count.text()
-    reader.hoist(None)
+    reader.focus_mode.hoist(None)
     assert not outside.isVisible()
 
 
@@ -271,7 +271,7 @@ def test_search_stays_in_the_branch_and_says_what_is_outside(setup: Setup) -> No
 def test_editing_while_hoisted_shows_only_the_branch(setup: Setup) -> None:
     ids = _start(setup)
     reader = setup.reader
-    reader.hoist(ids[LOCATION])
+    reader.focus_mode.hoist(ids[LOCATION])
     assert reader.enter_edit_mode()
     assert _shown(setup)[0] == LOCATION and HEADING not in _shown(setup)
     assert reader.hoist_bar.isVisible()
@@ -280,7 +280,7 @@ def test_editing_while_hoisted_shows_only_the_branch(setup: Setup) -> None:
 def test_outdenting_past_the_hoisted_node_is_not_possible(setup: Setup) -> None:
     ids = _start(setup)
     reader = setup.reader
-    reader.hoist(ids[LOCATION])
+    reader.focus_mode.hoist(ids[LOCATION])
     assert reader.enter_edit_mode()
     editor = reader.editor
     assert editor is not None
@@ -295,12 +295,12 @@ def test_outdenting_past_the_hoisted_node_is_not_possible(setup: Setup) -> None:
 def test_move_under_lists_only_the_branch(setup: Setup) -> None:
     ids = _start(setup)
     reader = setup.reader
-    reader.hoist(ids[LOCATION])
+    reader.focus_mode.hoist(ids[LOCATION])
     assert reader.enter_edit_mode()
     row = reader.note_view.row(ids[REGISTERS])
     assert row is not None
     reader.note_view.focus_row(row)
-    popup = reader.move_under()
+    popup = reader.tools.move_under()
     assert popup is not None
     ids_listed = {t.node_id for t in popup._targets}
     assert ids_listed and ids[CAPACITY] not in ids_listed and ids[HEADING] not in ids_listed
@@ -310,7 +310,7 @@ def test_move_under_lists_only_the_branch(setup: Setup) -> None:
 def test_enter_in_the_hoisted_node_makes_a_first_child(setup: Setup) -> None:
     ids = _start(setup)
     reader = setup.reader
-    reader.hoist(ids[LOCATION])
+    reader.focus_mode.hoist(ids[LOCATION])
     assert reader.enter_edit_mode()
     editor = reader.editor
     assert editor is not None
@@ -325,16 +325,16 @@ def test_enter_in_the_hoisted_node_makes_a_first_child(setup: Setup) -> None:
 def test_undo_and_save_behave_the_same_while_hoisted(setup: Setup) -> None:
     ids = _start(setup)
     reader = setup.reader
-    reader.hoist(ids[LOCATION])
+    reader.focus_mode.hoist(ids[LOCATION])
     before = _stored(setup, ids["note"])
     assert reader.enter_edit_mode()
     editor = reader.editor
     assert editor is not None
     assert editor.drop_blocks([ids[REGISTERS]])
-    reader.undo()
+    reader.editing.undo()
     assert ids[REGISTERS] in editor.tree
     assert editor.drop_blocks([ids[REGISTERS]])
-    reader.undo()
+    reader.editing.undo()
     assert reader.save_edits()  # nothing changed: the note as it was, still hoisted
     assert _stored(setup, ids["note"]) == before
     assert reader.note_view.hoist == ids[LOCATION] and REGISTERS in _shown(setup)
@@ -344,7 +344,7 @@ def test_undo_and_save_behave_the_same_while_hoisted(setup: Setup) -> None:
     assert editor is not None
     editor.split_node(ids[LOCATION], len(LOCATION))  # a new node, then hoist into it
     new_id = editor.tree.children(ids[LOCATION])[0].id
-    assert reader.hoist(new_id)
+    assert reader.focus_mode.hoist(new_id)
     assert reader.save_edits()  # Save: stored, and the hoist follows the real id
     hoisted = reader.note_view.hoist
     assert hoisted is not None and hoisted > 0
@@ -354,13 +354,13 @@ def test_undo_and_save_behave_the_same_while_hoisted(setup: Setup) -> None:
 def test_undo_takes_a_hoisted_new_node_away_and_leaves_its_parent(setup: Setup) -> None:
     ids = _start(setup)
     reader = setup.reader
-    reader.hoist(ids[LOCATION])
+    reader.focus_mode.hoist(ids[LOCATION])
     assert reader.enter_edit_mode()
     editor = reader.editor
     assert editor is not None
     editor.split_node(ids[LOCATION], len(LOCATION))
-    assert reader.hoist(editor.tree.children(ids[LOCATION])[0].id)
-    reader.undo()
+    assert reader.focus_mode.hoist(editor.tree.children(ids[LOCATION])[0].id)
+    reader.editing.undo()
     assert reader.note_view.hoist == ids[LOCATION]
     assert reader.save_edits()
     assert reader.note_view.hoist == ids[LOCATION]
@@ -369,7 +369,7 @@ def test_undo_takes_a_hoisted_new_node_away_and_leaves_its_parent(setup: Setup) 
 def test_deleting_the_hoisted_node_leaves_the_reader_on_its_parent(setup: Setup) -> None:
     ids = _start(setup)
     reader = setup.reader
-    reader.hoist(ids[LOCATION])
+    reader.focus_mode.hoist(ids[LOCATION])
     assert reader.enter_edit_mode()
     editor = reader.editor
     assert editor is not None
@@ -382,7 +382,7 @@ def test_deleting_the_hoisted_node_leaves_the_reader_on_its_parent(setup: Setup)
     assert _focused_row_id(setup) == ids[CAPACITY]
     assert _crumbs(setup)[-1] == HEADING[:31] + "…"
     assert CAPACITY in _shown(setup) and LOCATION not in _shown(setup)
-    reader.undo()  # it comes back; the reader stays on the parent
+    reader.editing.undo()  # it comes back; the reader stays on the parent
     assert LOCATION in _shown(setup) and reader.note_view.hoist == ids[HEADING]
     assert reader.save_edits()
     assert reader.note_view.hoist == ids[HEADING]

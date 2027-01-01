@@ -47,8 +47,8 @@ def _at_end(window: Window, name: str) -> int:
 
 def _open(qtbot: QtBot, window: Window) -> SymbolPickerPopup:
     QTest.keyClick(window.focused(), Qt.Key.Key_G, CTRL | SHIFT)
-    qtbot.waitUntil(lambda: window.reader.symbol_picker is not None)
-    picker = window.reader.symbol_picker
+    qtbot.waitUntil(lambda: window.reader.text_tools.symbol_picker is not None)
+    picker = window.reader.text_tools.symbol_picker
     assert picker is not None
     qtbot.waitUntil(lambda: QApplication.focusWidget() is picker.search)
     return picker
@@ -162,7 +162,7 @@ def test_the_picker_inserts_with_the_keyboard_and_gives_the_focus_back(
     assert picker.recent()[:2] == [second, "σ"]
 
     QTest.keyClick(picker.search, Qt.Key.Key_Escape)
-    qtbot.waitUntil(lambda: window.reader.symbol_picker is None)
+    qtbot.waitUntil(lambda: window.reader.text_tools.symbol_picker is None)
     window.assert_editing(node_id)
     assert window.text_box.textCursor().position() == len(LINE) + 3  # after both
     # Each insert is one undo step.
@@ -182,7 +182,7 @@ def test_clicking_a_symbol_replaces_the_selection(qtbot: QtBot, window: Window) 
     _click_symbol(picker.grid, "⇌")
     assert window.editor.tree[node_id].content == CACHE[:-6] + "⇌"
     QTest.mouseClick(picker.close_button, LEFT)
-    qtbot.waitUntil(lambda: window.reader.symbol_picker is None)
+    qtbot.waitUntil(lambda: window.reader.text_tools.symbol_picker is None)
     window.assert_editing(node_id)
     assert window.text_box.textCursor().position() == len(CACHE) - 5
     QTest.keyClick(window.focused(), Qt.Key.Key_Z, CTRL)  # one step: the word is back
@@ -196,7 +196,7 @@ def test_the_recent_row_is_kept_in_the_settings(qtbot: QtBot, window: Window) ->
     QTest.keyClicks(picker.search, "infinity")
     QTest.keyClick(picker.search, Qt.Key.Key_Return)
     QTest.keyClick(picker.search, Qt.Key.Key_Escape)
-    qtbot.waitUntil(lambda: window.reader.symbol_picker is None)
+    qtbot.waitUntil(lambda: window.reader.text_tools.symbol_picker is None)
     assert window.reader.prefs.get(store.RECENT_SYMBOLS) == "∞"
 
     picker = _open(qtbot, window)  # again: Recent holds it, and a click picks it
@@ -204,7 +204,7 @@ def test_the_recent_row_is_kept_in_the_settings(qtbot: QtBot, window: Window) ->
     _click_symbol(picker.recent_grid, "∞")
     assert window.editor.tree[node_id].content == LINE + "∞∞"
     QTest.keyClick(picker.search, Qt.Key.Key_Escape)
-    qtbot.waitUntil(lambda: window.reader.symbol_picker is None)
+    qtbot.waitUntil(lambda: window.reader.text_tools.symbol_picker is None)
     window.assert_editing(node_id)
 
 
@@ -213,15 +213,15 @@ def test_symbol_in_the_format_menu_opens_the_picker(qtbot: QtBot, window: Window
     seen: list[str] = []
     _choose_in_popup("format_symbol", seen)
     QTest.mouseClick(window.reader.toolbar.format_button, LEFT)
-    qtbot.waitUntil(lambda: window.reader.symbol_picker is not None)
+    qtbot.waitUntil(lambda: window.reader.text_tools.symbol_picker is not None)
     assert f"Symbol…\t{tip_text('Ctrl+Shift+G')}" in seen
-    picker = window.reader.symbol_picker
+    picker = window.reader.text_tools.symbol_picker
     assert picker is not None
     qtbot.waitUntil(lambda: QApplication.focusWidget() is picker.search)
     QTest.keyClicks(picker.search, "pm")
     QTest.keyClick(picker.search, Qt.Key.Key_Return)
     QTest.keyClick(picker.search, Qt.Key.Key_Escape)
-    qtbot.waitUntil(lambda: window.reader.symbol_picker is None)
+    qtbot.waitUntil(lambda: window.reader.text_tools.symbol_picker is None)
     assert window.editor.tree[node_id].content == LINE + "±"
     window.assert_editing(node_id)
 
@@ -229,7 +229,7 @@ def test_symbol_in_the_format_menu_opens_the_picker(qtbot: QtBot, window: Window
 def test_without_a_row_being_typed_in_the_key_says_how(window: Window) -> None:
     window.reader.note_view.setFocus()
     QTest.keyClick(window.reader.note_view, Qt.Key.Key_G, CTRL | SHIFT)
-    assert window.reader.symbol_picker is None
+    assert window.reader.text_tools.symbol_picker is None
     assert "click into it" in window.reader.edit_status.text()
 
 
