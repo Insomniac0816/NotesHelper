@@ -1,5 +1,5 @@
 # Later
-Features not yet in a version, grouped by priority (v1.4's are tasks 9.1-9.26 in `TASKS.md`).
+Features not yet in a version, grouped by priority (v1.4.1's are tasks 10.1-10.7 in `TASKS.md`).
 Within a group, items are in suggested build order.
 
 Every High and Medium item was moved to v1.4 on 2026-12-24, except the ones below. An item with a
@@ -57,20 +57,9 @@ in this order:
   students ask for it; ask before adding it, as it grows the installer.
 - **APNG:** Qt has no APNG plugin; supporting it means a decoder dependency (ask first).
 
-**Inequalities in the graph sketcher.** Shade a region such as `y < x`, and where several overlap (linear
-programming). Left out of task 9.23, which shades areas for integrals; build on its drawing.
-
-**More statistics in the graph sketcher.** Other distributions (binomial, Poisson, t, chi-squared), and curved
-fits (quadratic, exponential). Left out of task 9.24, which has the normal curve and the straight line of best
-fit; build on both. The discrete ones (binomial, Poisson) need bars, not a curve: see the charts of 9.21.
-
-**More geometry.** Constructions that follow their points (midpoint, perpendicular, bisector, tangent), measured
-lengths and angles, 3D solids, and more of TikZ. Left out of task 9.25, which draws points, lines, circles and
-angle marks; build on its named points.
-
-**Split the four largest classes** (clean-up v4, item 11): `reader_screen.py` (5,000 lines), `note_view.py`,
-`settings/screen.py` and `node_row.py`. It helps no student by itself and is risky just before a release, so
-it is best done first in a version.
+**More geometry.** 3D solids, and more of TikZ. Left out of task 9.25, which draws points, lines, circles and
+angle marks, and of 10.5, which adds constructions and measures. 3D needs a renderer of its own, so it is for a
+later, larger version (agreed on 2027-01-01).
 
 **Slow moments left in very long notes** (clean-up v4, item 12). No small, safe fix is known yet.
 - Done takes 1.3 s at 8,400 rows and 0.4 s at 1,500: most of it draws the page again.
@@ -84,9 +73,6 @@ tooltip. The header has no room for their names, so it needs a plan of its own; 
 
 **A shorter Settings** (UX review v1, item 11). It has 112 rows, and 51 more for shortcuts, on one page.
 Which ones to hide, join or drop needs a plan, and a student's choices must stay as they are.
-
-**A bin for deleted notes and notebooks** (UX review v1, item 12). Now only a backup brings one back. It
-needs a migration, a place to see what is in it, and a rule for when it is emptied, also for its files.
 
 **A second note to read beside the open one.** A read-only pane where the PDF goes in Split: it shows the PDF
 or another note, so a student can look at one note while writing another. Only if students ask for it. Task 9.11
