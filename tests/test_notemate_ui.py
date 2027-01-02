@@ -15,6 +15,7 @@ import time
 import zipfile
 from collections.abc import Callable, Iterator, Sequence
 from pathlib import Path
+from typing import Any
 
 import pytest
 from PySide6.QtCore import QPoint, QPointF, QSettings, Qt, QTimer
@@ -37,13 +38,15 @@ from notes_helper.ui.animation import set_animations_enabled
 from notes_helper.ui.library.import_screen import ImportScreen
 from notes_helper.ui.library.notebooks_screen import NotebooksScreen
 from notes_helper.ui.main_window import MainWindow
+from notes_helper.ui.notemate import player as player_module
+from notes_helper.ui.notemate.controls import NotematePreview
 from notes_helper.ui.notemate.files import (
     UNREADABLE_MESSAGE,
     VIDEO_MESSAGE,
     NotemateFileError,
     NotemateFiles,
 )
-from notes_helper.ui.notemate.player import Decoded, FramePlayer, _Stream
+from notes_helper.ui.notemate.player import Decoded, FramePlayer, Opened, _Stream
 from notes_helper.ui.notemate.view import BROKEN_TEXT, Notemate
 from notes_helper.ui.reader.reader_screen import ReaderScreen
 from notes_helper.ui.settings import store
@@ -520,7 +523,7 @@ def test_settings_without_a_notemate_greys_out_its_rows(screen: SettingsScreen) 
 
 
 def test_adding_in_settings_shows_a_playing_tile(
-    screen: SettingsScreen, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    qtbot: QtBot, screen: SettingsScreen, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     (tmp_path / "elsewhere").mkdir()
     picture = _gif(tmp_path / "elsewhere")
@@ -532,7 +535,8 @@ def test_adding_in_settings_shows_a_playing_tile(
     assert prefs.get(store.NOTEMATE_SHOWN)
     strip = screen.notemate.notemate_strip
     assert strip.isVisible() and len(strip.tiles) == 1
-    assert strip.tiles[0].preview.player is not None
+    preview = strip.tiles[0].preview
+    qtbot.waitUntil(lambda: preview.player is not None)  # opened on a thread
     assert strip.tiles[0].label.text() == "Main"
     assert (
         screen.notemate.notemate_remove.isVisible() and screen.notemate.notemate_remove.isEnabled()
@@ -541,6 +545,84 @@ def test_adding_in_settings_shows_a_playing_tile(
     assert screen.notemate.corner_picker.isEnabled()
     assert screen.notemate.corner_picker.corner is Corner.BOTTOM_RIGHT
     assert QApplication.focusWidget() is strip
+
+
+def test_settings_opens_its_previews_off_the_ui_thread(
+    qtbot: QtBot, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Settings is prepared just after the start, and opening a big pack's pictures then froze
+    the app for over half a second. Here each takes 0.1 s, and the app's timer still runs."""
+    real, here = player_module._look, threading.get_ident()
+    on_ui: list[bool] = []
+
+    def slow(*args: Any) -> Opened:
+        on_ui.append(threading.get_ident() == here)
+        time.sleep(0.1)
+        return real(*args)
+
+    files = NotemateFiles(tmp_path)
+    names = [files.choose(_gif(tmp_path, f"{n}.gif", 40 + n)) for n in range(5)]
+    prefs = AppSettings(QSettings(str(tmp_path / "settings.ini"), QSettings.Format.IniFormat))
+    prefs.set_notemate_pictures(names)
+    monkeypatch.setattr(player_module, "_look", slow)
+    page = SettingsScreen(prefs, tmp_path, build_now=False)  # never shown
+    qtbot.addWidget(page)
+    while page.build_next():
+        pass
+    tiles = page.notemate.notemate_strip.tiles
+    assert len(tiles) == 5
+    ticks: list[float] = []
+    timer = QTimer()
+    timer.timeout.connect(lambda: ticks.append(time.monotonic()))
+    timer.start(10)
+    qtbot.waitUntil(lambda: all(t.preview.player is not None for t in tiles), timeout=10000)
+    timer.stop()
+    assert on_ui == [False] * 5  # each opened once, none here
+    assert max(b - a for a, b in itertools.pairwise(ticks)) < 0.3  # all five took 0.5 s
+    for tile in tiles:
+        player = tile.preview.player
+        assert player is not None and player.animated and player.cached_frames == 1
+        shown = player.pixmap().deviceIndependentSize().toSize()
+        assert max(shown.width(), shown.height()) == 68  # as large as its box
+        assert not player.is_playing()
+
+
+def test_a_preview_removed_while_it_opens_lets_go_of_its_file(
+    qtbot: QtBot, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    real, started = player_module._look, threading.Event()
+
+    def slow(*args: Any) -> Opened:
+        started.set()
+        time.sleep(0.1)
+        return real(*args)
+
+    monkeypatch.setattr(player_module, "_look", slow)
+    path, other = _gif(tmp_path), _gif(tmp_path, "other.gif", 30)
+    preview = NotematePreview()
+    qtbot.addWidget(preview)
+    preview.set_path(path)
+    assert started.wait(5)
+    preview.set_path(other)  # waits for the first
+    path.unlink()
+    qtbot.waitUntil(lambda: preview.player is not None)
+    assert preview.player is not None and preview.player.picture_size.width() == 30
+
+
+def test_a_broken_main_picture_greys_out_the_rows_once_it_was_opened(
+    qtbot: QtBot, tmp_path: Path
+) -> None:
+    files = NotemateFiles(tmp_path)
+    name = files.choose(_gif(tmp_path))
+    files.path(name).write_bytes(b"not a picture any more")
+    prefs = AppSettings(QSettings(str(tmp_path / "settings.ini"), QSettings.Format.IniFormat))
+    prefs.set_notemate_pictures([name])
+    page = SettingsScreen(prefs, tmp_path)
+    qtbot.addWidget(page)
+    qtbot.waitUntil(lambda: not page.notemate.corner_picker.isEnabled())
+    label = page.notemate.notemate_picture_row.description_label
+    assert label.property("warning") is True
+    assert page.notemate.notemate_strip.tiles[0].preview.accessibleName() == "No notemate"
 
 
 def test_a_bad_file_in_settings_says_why_in_the_danger_colour(

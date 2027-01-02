@@ -4,7 +4,9 @@ and the findings of the UI and UX reviews. Real clicks and keys, and where the f
 from __future__ import annotations
 
 import itertools
-from collections.abc import Iterator
+import time
+from collections import Counter
+from collections.abc import Callable, Iterator
 from pathlib import Path
 
 import pytest
@@ -29,7 +31,13 @@ from notes_helper.ui.main_window import MainWindow
 from notes_helper.ui.overlay import Popup, PopupOverlay
 from notes_helper.ui.reader.reader_screen import ReaderScreen
 from notes_helper.ui.settings import store
-from notes_helper.ui.settings.controls import GROUP_WIDGETS, KeyCaps, SettingRow, _RowGroup
+from notes_helper.ui.settings.controls import (
+    GROUP_WIDGETS,
+    KeyCaps,
+    PercentField,
+    SettingRow,
+    _RowGroup,
+)
 from notes_helper.ui.settings.screen import SettingsScreen
 from notes_helper.ui.side_rail import WORKSHOP
 from notes_helper.ui.theme import DARK
@@ -224,6 +232,65 @@ def test_settings_is_built_in_small_steps(app: App) -> None:
         before, most, steps = now, max(most, now - before), steps + 1
     assert page.built and steps > 100
     assert most < 90  # of over a thousand widgets
+
+
+def test_settings_fills_in_each_control_once_while_it_is_built(app: App) -> None:
+    """All of them again in one step froze the app for almost half a second after the start."""
+    page = app.window._make_settings(build_now=False)
+    assert page is not None
+    filled: Counter[int] = Counter()
+
+    def counted(number: int, refresh: Callable[[], None]) -> Callable[[], None]:
+        def run() -> None:
+            filled[number] += 1
+            refresh()
+
+        return run
+
+    while not hasattr(page, "reset_button"):  # the last thing made before they are filled in
+        assert page.build_next()
+    page.kit.refreshers[:] = [counted(n, r) for n, r in enumerate(page.kit.refreshers)]
+    while page.build_next():
+        pass
+    assert len(filled) == len(page.kit.refreshers) > 50
+    assert set(filled.values()) == {1}
+
+
+def test_a_setting_changed_while_settings_is_filled_in_shows(app: App) -> None:
+    page = app.window._make_settings(build_now=False)
+    assert page is not None
+    while not hasattr(page, "reset_button"):
+        assert page.build_next()
+    for _ in range(40):  # some are filled in, and some are not yet
+        assert page.build_next()
+    size, shown = store.NOTEMATE_SIZE, page.kit.controls[store.NOTEMATE_SIZE.key]
+    share, kept = store.CARD_RETENTION, page.kit.controls[store.CARD_RETENTION.key]
+    assert isinstance(shown, PercentField) and isinstance(kept, PercentField)
+    page._prefs.set(size, 222)
+    page._prefs.set(share, 85)
+    assert shown.value() == 222 and kept.value() == 85
+    page.finish_building()
+    assert shown.value() == 222 and kept.value() == 85
+
+
+def test_the_background_build_rests_after_each_step(
+    app: App, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Steps one right after another were felt as one freeze."""
+    window = app.window
+    window.prepare_settings(delay_ms=60_000)
+    window._make_settings(build_now=False)
+    page, timer = window._settings_page, window._prepare_timer
+    assert page is not None and timer is not None
+    real = page.build_next
+
+    def slow() -> bool:
+        time.sleep(0.05)
+        return real()
+
+    monkeypatch.setattr(page, "build_next", slow)
+    window._prepare_settings_step()
+    assert timer.isActive() and timer.interval() >= 50 * main_window.PREPARE_REST
 
 
 def test_the_background_build_waits_while_the_student_works(

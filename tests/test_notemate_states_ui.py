@@ -352,7 +352,7 @@ def test_remove_by_click_and_by_delete_prunes_the_copies(
 
 
 def test_a_broken_variant_says_so(
-    screen: SettingsScreen, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    qtbot: QtBot, screen: SettingsScreen, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     _first, second, _third = _three(screen, tmp_path, monkeypatch)
     files = NotemateFiles(tmp_path)
@@ -360,7 +360,8 @@ def test_a_broken_variant_says_so(
     files.path(second).write_bytes(b"not a picture any more")
     screen.notemate._show_notemate()
     label = screen.notemate.notemate_picture_row.description_label
-    assert "variant" in label.text() and label.property("warning") is True
+    qtbot.waitUntil(lambda: label.property("warning") is True)  # once its picture was opened
+    assert "variant" in label.text()
     assert screen.notemate.corner_picker.isEnabled()  # the main one still shows
 
 

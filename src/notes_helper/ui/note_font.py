@@ -12,7 +12,14 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from typing import Final
 
-from PySide6.QtGui import QFont, QFontDatabase, QTextCharFormat, QTextLayout
+from PySide6.QtGui import (
+    QFont,
+    QFontDatabase,
+    QFontMetrics,
+    QGuiApplication,
+    QTextCharFormat,
+    QTextLayout,
+)
 
 from notes_helper.core.languages import (
     ABOUT,
@@ -79,6 +86,14 @@ class NoteFonts:
         (``whole``: see ``core.languages.stretches``)."""
         fonts = dict(self.languages)
         return [(a, b, fonts[x]) for a, b, x in stretches(text, fonts, whole)]
+
+
+def load_fallback_fonts() -> None:
+    """Have the system find its fonts for Chinese, Japanese and Korean. The first text in one of
+    them waits for that, for 0.3 s or more on Windows. So call this before the window shows:
+    later it froze the app, just after its start, when Settings was prepared with its font
+    preview. (On a thread it would still hold up every text in a font not used before.)"""
+    QFontMetrics(QGuiApplication.font()).horizontalAdvance(PREVIEW_TEXT)
 
 
 def installed_families() -> list[str]:

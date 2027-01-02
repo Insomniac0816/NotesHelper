@@ -25,6 +25,7 @@ from notes_helper.ui.help.guide_notebook import reset_guide
 from notes_helper.ui.library.import_screen import ImportScreen
 from notes_helper.ui.library.notebooks_screen import NotebooksScreen
 from notes_helper.ui.main_window import APP_TITLE, MainWindow
+from notes_helper.ui.note_font import load_fallback_fonts
 from notes_helper.ui.reader.pdf_copy import remove_old_copies
 from notes_helper.ui.settings import store
 from notes_helper.ui.settings.page_about import app_version
@@ -159,6 +160,7 @@ def run(argv: Sequence[str] | None = None) -> int:
     try:
         apply_theme(app)
         load_maths_fonts()  # the formula fonts (task 7.23)
+        load_fallback_fonts()  # slow once: not while the student works
         restored = restore_at_start(folder)  # a backup chosen before the last restart
         db_path = folder / DATABASE_NAME
         used_before = db_path.exists()

@@ -270,6 +270,7 @@ class NotematePage(Page):
         strip = NotemateStrip(name=label)
         strip.picked.connect(lambda _index: self._show_notemate_buttons(state))
         strip.remove_asked.connect(lambda: self.remove_notemate_picture(state))
+        strip.unreadable.connect(self._show_notemate_problems)
         idle = state is State.IDLE
         use_main = QPushButton("Use as main")
         use_main.setObjectName("useNotemateAsMain")
@@ -288,17 +289,32 @@ class NotematePage(Page):
         return built
 
     def _show_notemate(self) -> None:
-        """Each state's row and its strip, and the other rows greyed out with no
-        notemate (the reactions too while they are off)."""
+        """Each state's row and its strip, and the rows that need a notemate."""
         prefs = self.prefs
-        ok = False
         for state, built in self.notemate_sets.items():
             names = prefs.notemate_pictures(state)
-            oks = built.strip.set_paths([self.notemate_files.path(n) for n in names])
+            built.strip.set_paths([self.notemate_files.path(n) for n in names])
             built.panel.fit()
             built.row.set_details_open(bool(names))
             built.add.setEnabled(len(names) < add_limit(state))
             self._show_notemate_buttons(state)
+        self._show_notemate_problems()
+        self.corner_picker.set_corner(notemate.corner_of(prefs.notemate_place()))
+        self.kit.set_description(
+            self.notemate_show_row,
+            NOTEMATE_SHOW_TEXT.format(keys=shortcuts.tip_keys("notemate")),
+        )
+
+    @Slot()
+    def _show_notemate_problems(self) -> None:
+        """What is wrong with a state's pictures, under its row, and the other rows greyed out
+        with no notemate (the reactions too while they are off). Again when a picture turns
+        out to be unreadable: they are opened on a thread."""
+        prefs = self.prefs
+        ok = False
+        for state, built in self.notemate_sets.items():
+            names = prefs.notemate_pictures(state)
+            oks = built.strip.readable
             if state is State.IDLE:
                 ok = bool(oks) and oks[0]
                 broken = NOTEMATE_BROKEN_TEXT if names and not ok else ""
@@ -316,11 +332,6 @@ class NotematePage(Page):
         reacting = ok and prefs.get(store.NOTEMATE_REACTIONS)
         for state in REACTIONS:
             self.notemate_sets[state].row.setEnabled(reacting)
-        self.corner_picker.set_corner(notemate.corner_of(prefs.notemate_place()))
-        self.kit.set_description(
-            self.notemate_show_row,
-            NOTEMATE_SHOW_TEXT.format(keys=shortcuts.tip_keys("notemate")),
-        )
 
     def _show_notemate_buttons(self, state: State = State.IDLE) -> None:
         built = self.notemate_sets[state]

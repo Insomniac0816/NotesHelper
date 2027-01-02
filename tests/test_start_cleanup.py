@@ -303,10 +303,15 @@ folder, events = Path(sys.argv[1]), []
 unused = folder / "notes" / "1" / "images" / "a.png"
 app.library_dir = lambda: folder
 show, remove = MainWindow.showEvent, Leftovers.remove
+fonts = app.load_fallback_fonts
 
 def shown(self, event):
     show(self, event)
     events.append(["shown", unused.exists()])
+
+def loaded():
+    fonts()
+    events.append(["fonts", unused.exists()])
 
 def removed(self, stopped):
     ui = QThread.currentThread() is QApplication.instance().thread()
@@ -318,6 +323,7 @@ def backups(self):
     QApplication.quit()
 
 MainWindow.showEvent, Leftovers.remove, BackupManager.start = shown, removed, backups
+app.load_fallback_fonts = loaded
 code = app.run(["test"])
 print(json.dumps(events))
 sys.exit(code)
@@ -336,7 +342,10 @@ def test_the_window_shows_first_then_the_clean_up_then_backups(library: Library)
     )
     assert done.returncode == 0, done.stderr
     events = json.loads(done.stdout.splitlines()[-1])
-    assert events == [["shown", True], ["cleaning", "in a worker"], ["backups", False]]
+    # The fonts first: found later, they froze the app just after its start.
+    fonts, *rest = events
+    assert fonts == ["fonts", True]
+    assert rest == [["shown", True], ["cleaning", "in a worker"], ["backups", False]]
 
 
 def test_pictures_go_in_small_groups(library: Library, monkeypatch: pytest.MonkeyPatch) -> None:

@@ -342,12 +342,13 @@ class SettingsScreen(QWidget):
         self.nav.add_footer(self.reset_button)
         _polish(self.nav)
         yield
+        # Followed from here on, so what changes while the controls are filled in is not missed.
+        # Not all of them again at the end: that froze the app, and each show does it anyway.
+        self._prefs.changed.connect(self._on_setting)
         for refresh in self.kit.refreshers:
             refresh()
             yield
-        self._prefs.changed.connect(self._on_setting)
         theme_signal().changed.connect(self._restyle)
-        self.refresh()
         self._show_in_view(CATEGORIES[0][0], None)
 
     # Categories and sections

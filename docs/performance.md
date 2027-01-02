@@ -517,6 +517,33 @@ sample PDF is read once in a file. The whole suite, 12 files at a time, took 334
 Still slow, in `LATER.md`: Done and resizing in very long notes, and a change of theme after a long note was
 read to its end.
 
+**The freeze just after the start** (2027-01-02). A library with 31 notemate pictures of 367 MB, off screen, its
+pictures read from the disk, old and new code in turn, two runs each:
+
+| | Before | After |
+|---|---:|---:|
+| Longest freeze while Settings is prepared | 668 and 1,057 ms | **56 and 52 ms** |
+
+- Settings opened its 13 previews in one go on the UI thread: up to 0.1 s for each file, then its first frame decoded
+  twice. Now one thread of their own opens them one by one, each first frame once, at the size of the preview.
+- The sample library above had one small notemate, so its numbers did not show this.
+
+With that fixed, the same library with the real Windows fonts, in a window kept off the screen, two runs each:
+
+| | Before | After |
+|---|---:|---:|
+| Longest freeze while Settings is prepared | 258 and 339 ms | **73 and 74 ms** |
+| The window shows after | 1.7 s | 2.05 s |
+| Settings is ready, after the window shows | 5.6-5.9 s | 4.9-5.1 s (2.8 s with no rests) |
+
+- On the real screen it was the same: 279 and 342 ms before, 72 and 72 ms after; the window shows after 1.6 and 2.0 s.
+- The font preview in Settings mixes Chinese, Japanese and Korean, and the first such text makes Windows look for its
+  fonts, which takes about 0.3 s, once. Off screen Qt has fonts of its own, so runs there do not show it. Now it is done
+  before the window shows. On a thread it took as long, and text in a font not used before waited for it.
+- The steps that prepare Settings came one right after another, and were felt as one freeze. Each is now followed by a
+  rest twice as long as it took.
+- Its controls were all filled in twice, the second time in one step of about 50 ms. Now once.
+
 ## Inequalities in a graph
 
 Same machine (2027-01-02), off screen, in Dark: a plane of 1172 x 652 px painted while it is moved,

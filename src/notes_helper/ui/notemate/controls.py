@@ -39,7 +39,7 @@ from PySide6.QtWidgets import (
 from notes_helper.core import design_scale
 from notes_helper.core.notemate import CORNER_NAMES, Corner
 from notes_helper.ui.animation import PlaybackGate
-from notes_helper.ui.notemate.player import FramePlayer
+from notes_helper.ui.notemate.player import FramePlayer, Opened, Opening, open_picture
 from notes_helper.ui.notemate.view import may_play
 from notes_helper.ui.theme import current_tokens
 
@@ -62,13 +62,18 @@ _MOVES: Final = {
 
 
 class NotematePreview(QWidget):
-    """The chosen picture, fitted into a small box, playing as on the notebook screen."""
+    """The chosen picture, fitted into a small box, playing as on the notebook screen. It is
+    opened on a thread, so the box is empty at first; ``unreadable`` fires if it cannot be."""
+
+    unreadable = Signal()
 
     def __init__(self, parent: QWidget | None = None) -> None:
         super().__init__(parent)
         self.setObjectName("notematePreview")
         self.setFixedSize(PREVIEW_SIZE)
         self._path: Path | None = None
+        self._opening: Opening | None = None
+        self.ok = True  # False once its picture turned out to be unreadable
         self._player: FramePlayer | None = None
         self._gate: PlaybackGate | None = None
         self._selected = False
@@ -85,11 +90,16 @@ class NotematePreview(QWidget):
     def player(self) -> FramePlayer | None:
         return self._player
 
-    def set_path(self, path: Path | None) -> bool:
-        """Show ``path`` (None: an empty box). False if it cannot be read."""
-        if path == self._path and (self._player is not None or path is None):
-            return True
+    def set_path(self, path: Path | None) -> None:
+        """Show ``path``, once it has been opened (None: an empty box)."""
+        showing = self._player is not None or self._opening is not None
+        if path == self._path and (showing or path is None):
+            return
         self._path = path
+        self.ok = True
+        if self._opening is not None:
+            self._opening.close()
+            self._opening = None
         if self._gate is not None:
             self._gate.deleteLater()
             self._gate = None
@@ -97,26 +107,30 @@ class NotematePreview(QWidget):
             self._player.close()
             self._player.deleteLater()
             self._player = None
-        ok = True
         if path is not None:
-            player = FramePlayer(path, self)
-            ok = player.ok
-            if ok:
-                size = player.picture_size.scaled(
-                    self.size() - QSize(8, 8), Qt.AspectRatioMode.KeepAspectRatio
-                )
-                player.set_target(size, self.devicePixelRatioF())
-                player.changed.connect(self.update)
-                self._player = player
-                self._gate = PlaybackGate(self, player, may_play)
-                if not may_play():
-                    player.show_first_frame()
-                self._gate.refresh()
-            else:
-                player.deleteLater()
-        self.setAccessibleName("Notemate preview" if self._player else "No notemate")
+            box = self.size() - QSize(8, 8)
+            self._opening = open_picture(path, box, self.devicePixelRatioF(), self._show_opened)
+        self.setAccessibleName("No notemate" if path is None else "Notemate preview")
         self.update()
-        return ok
+
+    def _show_opened(self, opened: Opened) -> None:
+        """The picture has been opened: show it, and play it if it may."""
+        self._opening = None
+        if self._path is None:
+            return
+        if opened.first is None:
+            self.ok = False
+            self.setAccessibleName("No notemate")
+            self.unreadable.emit()
+            return
+        player = FramePlayer(self._path, self, opened=opened)
+        player.changed.connect(self.update)
+        self._player = player
+        self._gate = PlaybackGate(self, player, may_play)
+        if not may_play():
+            player.show_first_frame()
+        self._gate.refresh()
+        self.update()
 
     def paintEvent(self, event: QPaintEvent) -> None:
         tokens = current_tokens()
@@ -235,7 +249,7 @@ class _Tile(QWidget):
         super().__init__(parent)
         self.path = path
         self.preview = NotematePreview()
-        self.ok = self.preview.set_path(path)
+        self.preview.set_path(path)
         self.label = QLabel()
         self.label.setObjectName("notemateTileName")
         self.label.setAlignment(Qt.AlignmentFlag.AlignHCenter)
@@ -277,11 +291,14 @@ class NotemateStrip(QWidget):
     """A set's pictures as a row of playing tiles, main first (task 8.21). One Tab stop:
     Left and Right (Home and End) pick a picture, Delete asks to remove it, and a click
     picks the one under it. ``picked(index)`` fires when the picked picture changes;
-    ``remove_asked`` on Delete. A set bigger than ``SHOWN_TILES`` (Idle, from a pack:
-    task 8.22) shows its first five and "+N more" for the rest, which cannot be picked."""
+    ``remove_asked`` on Delete. The pictures come in one by one (``NotematePreview``);
+    ``unreadable`` fires for each that cannot be read. A set bigger than ``SHOWN_TILES``
+    (Idle, from a pack: task 8.22) shows its first five and "+N more" for the rest, which
+    cannot be picked."""
 
     picked = Signal(int)
     remove_asked = Signal()
+    unreadable = Signal()
 
     def __init__(self, parent: QWidget | None = None, *, name: str = "Idle pictures") -> None:
         super().__init__(parent)
@@ -310,15 +327,19 @@ class NotemateStrip(QWidget):
         """How many of the set "+N more" stands for (0: all are shown)."""
         return self._total - len(self.tiles)
 
-    def set_paths(self, paths: Sequence[Path]) -> list[bool]:
+    @property
+    def readable(self) -> list[bool]:
+        """Whether each shown picture can be read, as far as is known yet."""
+        return [tile.preview.ok for tile in self.tiles]
+
+    def set_paths(self, paths: Sequence[Path]) -> None:
         """Show these pictures, in order (a tile already there keeps playing); past
-        ``SHOWN_TILES``, the first five and "+N more". Whether each shown one can be
-        read."""
+        ``SHOWN_TILES``, the first five and "+N more"."""
         self._total = len(paths)
         if len(paths) > SHOWN_TILES:
             paths = paths[: SHOWN_TILES - 1]
         old = {tile.path: tile for tile in self.tiles}
-        tiles = [old.pop(path) if path in old else _Tile(path, self) for path in paths]
+        tiles = [old.pop(path) if path in old else self._new_tile(path) for path in paths]
         for tile in old.values():
             tile.close_file()
             tile.hide()
@@ -339,7 +360,11 @@ class NotemateStrip(QWidget):
         self.tiles = tiles
         self._place()
         self.set_current(min(max(self._current, 0), len(tiles) - 1), emit=False)
-        return [tile.ok for tile in tiles]
+
+    def _new_tile(self, path: Path) -> _Tile:
+        tile = _Tile(path, self)
+        tile.preview.unreadable.connect(self.unreadable)
+        return tile
 
     def _shown(self) -> list[QWidget]:
         more = [self.more] if self.hidden_count else []

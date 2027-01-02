@@ -11,6 +11,11 @@ one at a time, by a few threads all players share (``_Stream``): a big picture t
 frame that is not ready when it is due shows as soon as it is, so a picture may play slower
 in its first loop but never holds up the app.
 
+Opening a big picture is slow too (up to 0.1 s, before any frame), so Settings has its
+previews opened by ``open_picture``: on a thread of their own, one file at a time, each
+with its first frame at the preview's size. Opening thirteen on the UI thread froze the app
+for over half a second just after its start, while Settings was being prepared.
+
 ``FramePlayer`` is a ``Playable`` (``ui.animation``): a ``PlaybackGate`` runs it only
 while it is on screen and the app is in front (on the notebook screen, through the
 notemate's ``NotemateSource``). ``loop_ended`` fires each time a loop has played to its
@@ -20,7 +25,9 @@ end, and ``loop_ms`` is a loop's length, the sum of the frame delays (task 8.21)
 from __future__ import annotations
 
 import weakref
+from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
+from dataclasses import dataclass
 from pathlib import Path
 from threading import Lock
 from typing import Final
@@ -49,6 +56,80 @@ def _reader(path: Path, size: QSize | None = None) -> QImageReader:
 
 def _delay(ms: int) -> int:
     return DEFAULT_DELAY_MS if ms <= 10 else max(ms, MIN_DELAY_MS)
+
+
+def _device(size: QSize, ratio: float) -> QSize:
+    """``size`` logical pixels in device pixels, at least one each way."""
+    return QSize(max(1, round(size.width() * ratio)), max(1, round(size.height() * ratio)))
+
+
+@dataclass(frozen=True)
+class Opened:
+    """What a picture's file holds: its own size, whether it plays, the length of a loop, and
+    its first frame, in device pixels (None: it cannot be read)."""
+
+    picture: QSize
+    animated: bool
+    loop_ms: int | None
+    first: Decoded | None
+    ratio: float = 1.0
+
+
+def _look(path: Path, box: QSize | None = None, ratio: float = 1.0) -> Opened:
+    """Open the picture at ``path``, its first frame at its own size, or fitted into ``box``
+    logical pixels."""
+    probe = _reader(path)
+    picture = probe.size()
+    animated = probe.supportsAnimation() and probe.imageCount() != 1
+    if box is not None and not picture.isEmpty():
+        fitted = picture.scaled(box, Qt.AspectRatioMode.KeepAspectRatio)
+        probe.setScaledSize(_device(fitted, ratio))
+    image = probe.read() if path.is_file() else QImage()
+    if image.isNull():
+        return Opened(picture, False, None, None, ratio)
+    first = image, _delay(probe.nextImageDelay())
+    if picture.isEmpty():
+        picture = image.size()
+    loop: int | None = None
+    if animated:  # a one-frame GIF or WebP plays as a still
+        animated = probe.canRead()
+    if animated:
+        try:
+            loop = loop_ms(path.read_bytes())
+        except OSError:
+            loop = None
+    return Opened(picture, animated, loop, first, ratio)
+
+
+class Opening:
+    """A picture being opened on a thread (``open_picture``). ``close`` it when it is no longer
+    wanted: nothing comes back then, and its file is let go."""
+
+    def __init__(
+        self, path: Path, box: QSize, ratio: float, done: Callable[[Opened], None]
+    ) -> None:
+        self._path = path
+        self._box = QSize(box)
+        self._ratio = ratio
+        self._done = weakref.WeakMethod(done)
+        self._lock = Lock()
+        self._closed = False
+
+    def look(self) -> Opened | None:  # on a thread
+        with self._lock:
+            if self._closed or self._done() is None:
+                return None
+            return _look(self._path, self._box, self._ratio)
+
+    def deliver(self, opened: Opened) -> None:
+        done = self._done()
+        if done is not None and not self._closed and isValid(getattr(done, "__self__", None)):
+            done(opened)
+
+    def close(self) -> None:
+        """Waits for the file, if it is being read right now."""
+        with self._lock:
+            self._closed = True
 
 
 class _Stream:
@@ -92,11 +173,15 @@ class _Decoder(QObject):
     player that asked for it, unless it has moved on to another stream since."""
 
     _decoded = Signal(object, object)  # a _Stream, its frame or None
+    _opened = Signal(object, object)  # an Opening, what it found or None
 
     def __init__(self) -> None:
         super().__init__()
         self._pool = ThreadPoolExecutor(DECODERS, thread_name_prefix="notemate")
         self._decoded.connect(self._deliver, Qt.ConnectionType.QueuedConnection)
+        # Its own thread: a notemate on screen goes on playing meanwhile.
+        self._opener = ThreadPoolExecutor(1, thread_name_prefix="notemate-open")
+        self._opened.connect(self._deliver_opened, Qt.ConnectionType.QueuedConnection)
 
     def ask(self, stream: _Stream) -> None:
         self._pool.submit(self._read, stream)
@@ -114,6 +199,21 @@ class _Decoder(QObject):
         if player is not None and isValid(player):
             player.frame_arrived(stream, frame)
 
+    def open(self, opening: Opening) -> None:
+        self._opener.submit(self._open, opening)
+
+    def _open(self, opening: Opening) -> None:  # on the opening thread
+        opened: Opened | None = Opened(QSize(), False, None, None)
+        try:
+            opened = opening.look()
+        finally:
+            self._opened.emit(opening, opened)
+
+    @Slot(object, object)
+    def _deliver_opened(self, opening: Opening, opened: Opened | None) -> None:
+        if opened is not None:
+            opening.deliver(opened)
+
 
 _shared: _Decoder | None = None
 
@@ -125,32 +225,33 @@ def _decoder() -> _Decoder:
     return _shared
 
 
+def open_picture(path: Path, box: QSize, ratio: float, done: Callable[[Opened], None]) -> Opening:
+    """Open the picture at ``path`` on a thread, its first frame fitted into ``box`` logical
+    pixels. ``done``, a method of a ``QObject``, gets it on the UI thread, for
+    ``FramePlayer(path, opened=...)``, unless the object has gone by then."""
+    opening = Opening(path, box, ratio, done)
+    _decoder().open(opening)
+    return opening
+
+
 class FramePlayer(QObject):
     """``changed`` fires when the frame to show changes, ``loop_ended`` after the last
-    frame of a loop has played (frame 0 shows again)."""
+    frame of a loop has played (frame 0 shows again). With ``opened`` (``open_picture``) it
+    reads nothing here, and has the size the first frame was decoded at."""
 
     changed = Signal()
     loop_ended = Signal()
 
-    def __init__(self, path: Path, parent: QObject | None = None) -> None:
+    def __init__(
+        self, path: Path, parent: QObject | None = None, *, opened: Opened | None = None
+    ) -> None:
         super().__init__(parent)
         self._path = path
-        probe = _reader(path)
-        self._picture = probe.size()
-        animated = probe.supportsAnimation() and probe.imageCount() != 1
-        first = probe.read() if path.is_file() else QImage()
-        self._ok = not first.isNull()
-        if self._ok and self._picture.isEmpty():
-            self._picture = first.size()
-        if animated and self._ok:  # a one-frame GIF or WebP plays as a still
-            animated = probe.canRead()
-        self._animated = animated and self._ok
-        self._loop_ms: int | None = None
-        if self._animated:
-            try:
-                self._loop_ms = loop_ms(path.read_bytes())
-            except OSError:
-                self._loop_ms = None
+        found = _look(path) if opened is None else opened
+        self._picture = QSize(found.picture)
+        self._ok = found.first is not None
+        self._animated = found.animated
+        self._loop_ms = found.loop_ms
         self._target = QSize()
         self._ratio = 1.0
         self._frames: list[tuple[QPixmap, int]] = []  # pixmap, delay before the next
@@ -168,6 +269,11 @@ class FramePlayer(QObject):
         self._timer = QTimer(self)
         self._timer.setSingleShot(True)
         self._timer.timeout.connect(self._advance)
+        if opened is not None and opened.first is not None:
+            self._target = opened.first[0].size()
+            self._ratio = opened.ratio
+            self._keep(self._frame(opened.first))
+            self._restart_stream()  # its file is opened again only once it plays
 
     @property
     def ok(self) -> bool:
@@ -209,7 +315,7 @@ class FramePlayer(QObject):
     def set_target(self, size: QSize, ratio: float = 1.0) -> None:
         """Decode at ``size`` logical pixels on a screen of ``ratio`` device pixels each.
         The same size again changes nothing."""
-        device = QSize(max(1, round(size.width() * ratio)), max(1, round(size.height() * ratio)))
+        device = _device(size, ratio)
         if not self._ok or (device == self._target and ratio == self._ratio):
             return
         self._target = device

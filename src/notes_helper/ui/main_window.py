@@ -2,10 +2,12 @@
 
 from __future__ import annotations
 
+import time
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass
 from functools import partial
 from pathlib import Path
+from typing import Final
 
 from PySide6.QtCore import QEvent, QObject, QPoint, Qt, QTimer, Signal, Slot
 from PySide6.QtGui import (
@@ -108,6 +110,9 @@ class ReturnPlace:
 SETTINGS_PREPARE_DELAY_MS = 1500
 """After start, wait this long before building Settings in the background: the first
 screen gets drawn and the first clicks answered first."""
+PREPARE_REST: Final = 2
+"""After each step, wait this many times as long as it took: steps one right after another
+are felt as one long freeze, however short each is."""
 
 
 class MainWindow(QMainWindow):
@@ -409,7 +414,8 @@ class MainWindow(QMainWindow):
     def prepare_settings(self, delay_ms: int = SETTINGS_PREPARE_DELAY_MS) -> None:
         """Build Settings in the background once the app has started, a few rows per
         idle moment, so opening it does not wait (it holds over a thousand widgets).
-        Each step is short, and none runs while the student clicks, scrolls or types."""
+        Each step is short, with a rest after it, and none runs while the student clicks,
+        scrolls or types."""
         if self._prepare_timer is not None:
             return
         timer = QTimer(self)
@@ -429,6 +435,7 @@ class MainWindow(QMainWindow):
 
     @Slot()
     def _prepare_settings_step(self) -> None:
+        began = time.perf_counter()
         page = self._settings_page
         if page is None:
             page = self._make_settings(build_now=False)
@@ -442,7 +449,8 @@ class MainWindow(QMainWindow):
             with page.only(self._to_lay_out.pop(0)):
                 self._show_hidden(page)
         if self._prepare_timer is not None:
-            self._prepare_timer.start(0)  # when the event queue is empty
+            took = time.perf_counter() - began
+            self._prepare_timer.start(round(took * 1000 * PREPARE_REST))
 
     def _show_hidden(self, page: QWidget) -> None:
         """Show ``page`` once where nobody sees it: the first show of a page lays out and
