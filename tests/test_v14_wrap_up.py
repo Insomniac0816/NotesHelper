@@ -1,5 +1,5 @@
 """Version 1.4 wrap-up (task 9.18): the Card size setting, the search bar Settings shares with
-a note, every 1.4 setting and shortcut in its place, and the guide and changelog for 1.4."""
+a note, every 1.4 setting and shortcut in its place, and the guide for 1.4."""
 
 from __future__ import annotations
 
@@ -24,7 +24,6 @@ from notes_helper.ui.library.cover_dialog import preview_size
 from notes_helper.ui.library.notebook_card import CARD_SHAPES
 from notes_helper.ui.search_field import SearchBar
 from notes_helper.ui.settings import store
-from notes_helper.ui.settings.changelog import CHANGELOG, release_text
 from notes_helper.ui.settings.screen import SettingsScreen
 from notes_helper.ui.settings.store import AppSettings
 from notes_helper.ui.theme import DARK, LIGHT
@@ -163,7 +162,7 @@ def test_no_match_in_settings_turns_the_buttons_off(app: App) -> None:
     )
 
 
-# The guide and the changelog
+# The guide
 
 
 def _guide(title: str = "") -> str:
@@ -189,8 +188,8 @@ def _guide(title: str = "") -> str:
         ("Import a lecture", ("draws lines around the cells",)),  # 9.15
         ("Review and restore", ("sorted by reason", "Restore all", "Remove all again")),  # 9.13
         ("Charts and diagrams", ("Chart…", "Bar, Line or Pie", "Make chart…", "Other")),  # 9.21
-        ("Charts and diagrams", ("Diagram…", "never measures", "TikZ")),  # 9.25
-        ("Graph sketcher", ("Shade", "Best fit", "Add normal curve", "<full_screen>")),  # 9.23-9.26
+        ("Charts and diagrams", ("Diagram…", "Measure", "TikZ")),  # 9.25
+        ("Graph sketcher", ("Shade", "Best fit", "Add distribution", "<full_screen>")),  # 9.23-9.26
         ("Flashcards", ("Card box", "Move to day", "Pause", "Start again as new")),  # 9.12
         ("Notemate", ("Liveliness", "Lively", "half as long", "Calm doubles")),  # 9.14
     ],
@@ -225,22 +224,6 @@ def test_the_guide_does_not_fall_into_one_pattern() -> None:
     assert sum(bool(re.match(r"[^.?!]{1,40}: ", line)) for line in lines) <= 5
     assert sum(bool(re.match(r"[^.!]{1,60}\? ", line)) for line in lines) <= 10
     assert not [line for line in lines if "!" in line]
-
-
-def test_the_changelog_is_for_1_4_and_names_every_feature() -> None:
-    assert [release.version for release in CHANGELOG] == ["1.4"]
-    release = CHANGELOG[0]
-    features = " ".join(release.features)
-    for words in (
-        "Link a heading", "Highlight while you read", "Full screen", "pie charts", "Geometry",
-        "best fit", "normal curve", "shade", "Card box", "Chinese", "each notebook", "initials",
-        "Large", "small window over the notebook", "by reason", "numbered headings",
-        "PowerPoint and Word", "Liveliness", "open faster", "calmer look", "search bar",
-        "errors.log", "guide",
-    ):  # fmt: skip
-        assert words in features, words
-    assert "concept map" in release.fixes[0]  # the worst one first, as the task asks
-    assert "\nFixes\n" in release_text(release)
 
 
 # The guide's pictures

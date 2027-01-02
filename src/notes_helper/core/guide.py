@@ -667,7 +667,10 @@ def guide_notes(keys: Callable[[str], str], caps: Callable[[str], str]) -> list[
                 ),
                 _heading(
                     "Rename or delete it",
-                    _line("Right-click its name in the list, or use the ⋮ beside it."),
+                    _line(
+                        "Right-click its name in the list, or use the ⋮ beside it. A note you "
+                        "delete goes to the bin on the Notebooks screen, so you can get it back."
+                    ),
                 ),
             ),
         ),
@@ -716,6 +719,27 @@ def guide_notes(keys: Callable[[str], str], caps: Callable[[str], str]) -> list[
                     _line(
                         "To rename a tag, give it another colour or delete it, use the ⋯ beside "
                         "it. Deleting a tag never deletes a notebook."
+                    ),
+                ),
+                _heading(
+                    "Get back what you deleted",
+                    _line(
+                        "Notebooks, notes and concept maps you delete go to the bin first. It's "
+                        "the button beside + New notebook."
+                    ),
+                    _picture("bin", "The bin, with what was deleted this month"),
+                    _line(
+                        "Restore puts one back where it was, with its pictures, older versions and "
+                        "flashcards."
+                    ),
+                    _line(
+                        "After 30 days it's deleted for good. Settings > Storage has 7 days, 90 "
+                        "days and Never as well."
+                    ),
+                    _line(
+                        "A single row doesn't go to the bin. Use undo for that, or look in Version "
+                        "history. Notes of this guide don't go there either, because the guide "
+                        "starts again clean anyway."
                     ),
                 ),
             ),
@@ -1113,8 +1137,25 @@ def guide_notes(keys: Callable[[str], str], caps: Callable[[str], str]) -> list[
                         "there follows."
                     ),
                     _line(
-                        "It never measures anything. If an angle is 30°, you write the 30° "
-                        "yourself, and it doesn't have to look like 30° either."
+                        "Construct does what you'd do with a ruler and compass. It finds a "
+                        "midpoint, halves an angle, draws a parallel, a perpendicular or the "
+                        "tangents to a circle, and marks where two lines meet. The drawing tells "
+                        "you what to click."
+                    ),
+                    _picture("diagram-construct", "Two tangents to a circle, with their lengths"),
+                    _line(
+                        "All of that stays right when you drag the points it came from. The points "
+                        "it makes are small diamonds while you draw, and you can't drag those. If "
+                        "you want to, click one and choose Make free."
+                    ),
+                    _line(
+                        "Nothing is measured unless you ask. Click a line or an angle and turn on "
+                        "Measure, and its size stands beside it and changes as you drag. One "
+                        "square counts as 1."
+                    ),
+                    _line(
+                        "What you type yourself is never changed. If the question says 30°, write "
+                        "30°, and it doesn't have to look like 30° either."
                     ),
                     _line(
                         "For a report, switch from Drawing to LaTeX at the top. That gives you the "
@@ -1426,6 +1467,7 @@ def guide_notes(keys: Callable[[str], str], caps: Callable[[str], str]) -> list[
                         f"Leaving the board saves it, and so does {k('save')}. Older versions and "
                         "Export as Markdown… are in its ⋮ menu."
                     ),
+                    _line("A board you delete goes to the bin, like a note."),
                 ),
             ),
         ),
@@ -1450,8 +1492,42 @@ def guide_notes(keys: Callable[[str], str], caps: Callable[[str], str]) -> list[
                     _line(
                         "To draw only part of a curve, put 0 < x < 3 behind it in curly brackets."
                     ),
-                    _callout(Callout.NOTE, "Angles are in radians, so sin(pi) is 0."),
                     _line("When it can't read a line, it says why beside it."),
+                ),
+                _heading(
+                    "Radians or degrees",
+                    _callout(
+                        Callout.NOTE,
+                        "A new graph is in radians, so sin(pi) is 0 and sin(180) is not.",
+                    ),
+                    _line(
+                        "To change that, open Axes and grid, the gear on the graph itself, and "
+                        "choose Degrees. The angles you already typed change with it, so "
+                        "sin(pi/6) becomes sin(30) and its value stays the same."
+                    ),
+                    _line(
+                        "You can number an axis in multiples of π there too, or in degrees. Every "
+                        "graph keeps its own unit."
+                    ),
+                ),
+                _heading(
+                    "Inequalities",
+                    _line(
+                        "Type y < 2x + 1 and that side of the line is filled. The edge is dashed "
+                        "for < and >, and solid for <= and >=."
+                    ),
+                    _line(
+                        "With two or more, the part they share stands out. If they share nothing, "
+                        "it says so under the lines."
+                    ),
+                    _picture(
+                        "graph-region", "Three inequalities, and the corners of their overlap"
+                    ),
+                    _line(
+                        "For linear programming, go to Axes and grid and tick Mark the corners of "
+                        "the overlap. If your teacher shades the part that isn't wanted, there's a "
+                        "tick for that as well."
+                    ),
                 ),
                 _heading(
                     "Shade the area under a curve",
@@ -1471,13 +1547,45 @@ def guide_notes(keys: Callable[[str], str], caps: Callable[[str], str]) -> list[
                     ),
                     _line(
                         "Best fit, in the menu of their dot, draws the line through them, with its "
-                        "equation and r² if you want."
+                        "equation and r² if you want. If your points bend, try Quadratic or "
+                        "Exponential instead of Line."
                     ),
                     _picture("graph-fit", "Points from a table, and their line of best fit"),
+                ),
+                _heading(
+                    "Distributions",
                     _line(
-                        "For statistics there is Add normal curve, a bell curve with sliders for "
-                        "its middle and its spread."
+                        "Add distribution, under your lines, has the normal, binomial, Poisson, t "
+                        "and chi-squared ones. Each comes with sliders, so you can watch what n "
+                        "and p do."
                     ),
+                    _line(
+                        "For a probability, put the part you want behind it in curly brackets, "
+                        "like 4 <= x <= 6. That part is filled in, with its probability on the "
+                        "graph."
+                    ),
+                    _picture("graph-chance", "A binomial distribution, and one probability"),
+                    _line(
+                        "Binomial and Poisson are bars, so < and <= give different answers. x < 4 "
+                        "leaves out the bar at 4."
+                    ),
+                ),
+                _heading(
+                    "Complex numbers",
+                    _line(
+                        "Tick Complex plane in Axes and grid, and the axes become Re and Im. "
+                        "z = 3 + 4i is now an arrow from 0. Click the small arrow beside "
+                        "what you typed to show its modulus and argument."
+                    ),
+                    _line(
+                        "Leave z without a value and you can type a locus. |z - 2| = 3 is a "
+                        "circle, arg(z - 1) = pi/4 a half-line, and |z| < 2 a filled disc. z^3 = 8 "
+                        "marks all three roots."
+                    ),
+                    _picture(
+                        "graph-complex", "A number with its modulus and argument, and a locus"
+                    ),
+                    _line("Without the tick, i and z are letters like any other."),
                 ),
                 _heading(
                     "Look around",

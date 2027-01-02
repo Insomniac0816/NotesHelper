@@ -49,11 +49,12 @@ from PySide6.QtTest import QTest  # noqa: E402
 from PySide6.QtWidgets import QApplication, QMenu, QWidget  # noqa: E402
 
 from notes_helper.app import apply_theme  # noqa: E402
-from notes_helper.core import geometry_tikz  # noqa: E402
+from notes_helper.core import geometry, geometry_tikz  # noqa: E402
 from notes_helper.core.board import Arrow, Board, Card, Line  # noqa: E402
 from notes_helper.core.callout import Callout  # noqa: E402
 from notes_helper.core.chart import Chart, ChartKind  # noqa: E402
 from notes_helper.core.flashcards import Grade, Memory, Phase  # noqa: E402
+from notes_helper.core.geometry_rules import Made, Rule  # noqa: E402
 from notes_helper.core.graph import (  # noqa: E402
     FitLabel,
     Graph,
@@ -514,6 +515,31 @@ def take_home(studio: Studio) -> None:
     studio.shoot("search-all", QRect(60, 0, 1340, 420))
 
 
+@takes("bin")
+def take_bin(studio: Studio) -> None:
+    repo, window, now = studio.repo, studio.window, datetime.now(UTC)
+    old = repo.create_notebook("Chemistry, old notes").id
+    for title in ("Atoms", "Bonds", "Acids and bases"):
+        studio.write(old, title, heading("Summary"))
+    gone = studio.write(studio.biology, "Week 2, second try", heading("Cells"))
+    board = repo.create_board(studio.biology, "Energy in the cell").note_id
+    repo.save_board(board, Board("Energy in the cell", (Card(-1, 0, 0, text="ATP"),)))
+    repo.bin_notebook(old, now - timedelta(days=25))
+    repo.bin_note(board, now - timedelta(days=6))
+    repo.bin_note(gone, now)
+    home = window.notebooks_screen
+    assert home is not None
+    window.resize(960, 640)
+    window.show_notebooks()
+    home.reload()
+    studio.settle()
+    popup = home.open_bin()
+    assert popup is not None
+    studio.settle()
+    studio.shoot("bin", studio.box(popup, pad=8))
+    popup.reject()
+
+
 @takes("highlight", "search")
 def take_reading(studio: Studio) -> None:
     reader = studio.open(studio.enzymes)
@@ -666,7 +692,35 @@ TRIANGLE: Final = r"""
 """
 
 
-@takes("chart", "diagram", "graph-shade", "graph-fit")
+def tangents() -> geometry.Diagram:
+    """Two tangents from P, which follow it, with their lengths and the angle between them."""
+    touch = [
+        geometry.Point(name, 0, 0, name, made=Rule(Made.TANGENT, ("P", "O"), end, circle=0))
+        for name, end in (("A", 1), ("B", -1))
+    ]
+    points = (geometry.Point("O", -2, 0, "O"), geometry.Point("P", 3, 0, "P"), *touch)
+    measured = geometry.Edge(measured=True)
+    return geometry.Diagram(
+        points,
+        (
+            geometry.Circle("O", 2.5),
+            geometry.Line("P", "A", measured, colour="blue"),
+            geometry.Line("P", "B", measured, colour="blue"),
+            geometry.Angle("A", "P", "B", measured=True),
+        ),
+    )
+
+
+@takes(
+    "chart",
+    "diagram",
+    "diagram-construct",
+    "graph-shade",
+    "graph-fit",
+    "graph-region",
+    "graph-chance",
+    "graph-complex",
+)
 def take_drawings(studio: Studio) -> None:
     code = geometry_tikz.from_tikz(TRIANGLE)
     assert not code.problems, code.problems
@@ -676,12 +730,33 @@ def take_drawings(studio: Studio) -> None:
     )
     points = "(1, 2.2), (2, 3.9), (3, 6.4), (4, 7.7), (5, 10.4), (6, 11.8)"
     fitted = Graph((GraphLine(points, fit=FitLabel.R_SQUARED),), View(-1, 9, -1, 14))
+    region = Graph(
+        (
+            GraphLine("y <= -x + 6"),
+            GraphLine("y <= 2x", "green"),
+            GraphLine("y > 1", "yellow"),
+        ),
+        View(-2, 8, -1.5, 6.5),
+        corners=True,
+    )
+    chance = Graph(
+        (
+            GraphLine("y = binomial(n, p) {4 <= x <= 6}"),
+            GraphLine("n = 10", low=1, high=100),
+            GraphLine("p = 0.5", low=0, high=1),
+        ),
+        View(-1, 11, -0.03, 0.29),
+    )
+    plane = Graph(
+        (GraphLine("w = 3 + 4i", polar=True), GraphLine("|z - 2| = 3", "green")),
+        View(-5, 8, -4.5, 6),
+    ).in_complex(True)
     parent = studio.rows["What changes the rate"]
     ids = [
         studio.repo.add_node(
             studio.enzymes, NodeType.IMAGE, "", parent_id=parent, graph=source.to_json()
         ).id
-        for source in (CHART, code.diagram, shaded, fitted)
+        for source in (CHART, code.diagram, shaded, fitted, tangents(), region, chance, plane)
     ]
     studio.window.resize(960, 640)
     reader = studio.open(studio.enzymes, edit=True)
@@ -690,12 +765,19 @@ def take_drawings(studio: Studio) -> None:
     studio.shoot("chart", studio.box(chart, pad=8))
     chart.reject()
     studio.settle()
-    diagram = reader.drawings.edit_diagram(ids[1])
-    assert diagram is not None
-    studio.shoot("diagram", studio.box(diagram, pad=8))
-    diagram.reject()
-    studio.settle()
-    for name, node_id in (("graph-shade", ids[2]), ("graph-fit", ids[3])):
+    for name, node_id in (("diagram", ids[1]), ("diagram-construct", ids[4])):
+        diagram = reader.drawings.edit_diagram(node_id)
+        assert diagram is not None
+        studio.shoot(name, studio.box(diagram, pad=8))
+        diagram.reject()
+        studio.settle()
+    for name, node_id in (
+        ("graph-shade", ids[2]),
+        ("graph-fit", ids[3]),
+        ("graph-region", ids[5]),
+        ("graph-chance", ids[6]),
+        ("graph-complex", ids[7]),
+    ):
         graph = reader.drawings.edit_graph(node_id)
         assert graph is not None
         studio.shoot(name, studio.box(graph, pad=8))
