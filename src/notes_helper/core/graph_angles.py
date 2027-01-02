@@ -216,7 +216,6 @@ class _Unit:
     ticked: bool = False  # the x-axis has angles on it in the graph as it is
     axes: frozenset[str] = frozenset()
     letters: frozenset[str] = frozenset()
-    plane: bool = False  # a graph of the complex plane, where many numbers are no angle
 
     def value(self, tree: Expr) -> float:
         """Of an expression without letters, in the unit the graph is in now."""
@@ -456,12 +455,11 @@ class _Look(_Unit):
 
     def gives(self, tree: Expr) -> bool:
         # In ``d = 2c`` with no angle for d, c is not one just because it is being tried.
-        others = self.letters - {self.name} if self.plane else self.letters
-        return replace(self, letters=others).is_angle(tree)
+        return replace(self, letters=self.letters - {self.name}).is_angle(tree)
 
 
 def _only_angle(name: str, reads: tuple[Read, ...], unit: _Unit) -> bool:
-    look = _Look(unit.to_degrees, unit.ticked, unit.axes, unit.letters, unit.plane, name)
+    look = _Look(unit.to_degrees, unit.ticked, unit.axes, unit.letters, name)
     return not any(_MARK in look.line(said).uses() for said in reads)
 
 
@@ -532,7 +530,7 @@ def in_unit(graph: Graph, degrees: bool) -> Graph:
         return graph
     # What each line says with its angles not yet in a unit: ``sin``, never ``sin°``.
     reads = tuple(read_lines(replace(graph, degrees=False)))
-    unit = _Unit(degrees, ticked=graph.x_angle, plane=graph.complex)
+    unit = _Unit(degrees, ticked=graph.x_angle)
     if not graph.complex:  # Re and Im are never angles
         unit = replace(unit, axes=_axes(reads, unit))
     unit = replace(unit, letters=_letters(reads, unit))

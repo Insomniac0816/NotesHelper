@@ -243,6 +243,22 @@ def test_the_picture_is_the_same_in_the_other_unit(lines: list[str]) -> None:
         assert height(second, x * across) == pytest.approx(before * up, abs=1e-3, rel=1e-3)
 
 
+@pytest.mark.parametrize(
+    ("lines", "first"),
+    [
+        (("a = 3", "c = 2a"), "a = 3"),  # no angle anywhere
+        (("a = 3", "b = 2a", "c = 3b", "y = c x", "y = sin(x)"), "a = 3"),
+        (("a = pi/6", "c = 2a", "y = sin(x + c)"), "a = 30"),
+        (("a = pi/6", "c = 2a", "d = c", "y = sin(x) + sin(d)"), "a = 30"),
+    ],
+)
+def test_a_number_that_others_use_is_an_angle_only_if_they_are(
+    lines: tuple[str, ...], first: str
+) -> None:
+    there = in_unit(Graph(tuple(map(GraphLine, lines))), True)
+    assert [line.text for line in there.lines] == [first, *lines[1:]]
+
+
 def test_a_slider_that_is_an_angle_keeps_its_slider() -> None:
     lines = (GraphLine("y = sin(x + a)"), GraphLine("a = 30", low=0, high=90))
     start = replace(graph(degrees=True), lines=lines)
