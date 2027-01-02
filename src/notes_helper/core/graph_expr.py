@@ -14,8 +14,12 @@ What is understood:
 - the distributions of ``graph_stats``: ``binomial(n, p)``, ``poisson(m)``, ``tdist(v)`` and
   ``chi2(v)``. Before a bracket only: ``poisson`` alone is still seven letters, and
   ``letters_apart`` makes them letters there too
+- ``30°``: that angle, whatever the unit of the graph
 - typed symbols such as ``×``, ``−``, ``²``, ``π``, ``√``, and the full-width brackets and
   signs a Chinese keyboard types
+
+Angles are in radians. ``in_degrees`` gives the tree of a graph in degrees: the functions
+``sin°`` and so on, which are written back as ``sin``.
 
 With ``pgf=True`` it reads pgfplots' own spelling: whole words as names, ``deg()`` and
 ``rad()``, and numbers such as ``1e-3``.
@@ -139,6 +143,47 @@ FUNCTIONS: Final[Mapping[str, Callable[[float], float]]] = {
     "round": lambda v: float(math.floor(v + 0.5)),
     "sign": _sign,
 }
+DEGREE: Final = "\u00b0"  # 30° is a function too: the angle in radians
+
+
+# Exact where a student knows the value: the sine of 180 degrees is 0, not 1.2e-16.
+_SINES: Final[Mapping[float, float]] = {
+    0: 0.0,
+    30: 0.5,
+    90: 1.0,
+    150: 0.5,
+    180: 0.0,
+    210: -0.5,
+    270: -1.0,
+    330: -0.5,
+}
+
+
+def _sin_degrees(value: float) -> float:
+    turn = math.fmod(value, 360.0)
+    turn = turn + 360.0 if turn < 0 else turn
+    known = _SINES.get(turn)
+    return math.sin(math.radians(turn)) if known is None else known
+
+
+def _cos_degrees(value: float) -> float:
+    return _sin_degrees(math.fmod(value, 360.0) + 90.0)
+
+
+# What each function that takes or gives an angle is in a graph in degrees (task 10.8).
+_IN_DEGREES: Final[Mapping[str, Callable[[float], float]]] = {
+    "sin": _sin_degrees,
+    "cos": _cos_degrees,
+    "tan": lambda v: _sin_degrees(v) / _cos_degrees(v),  # none at 90: it divides by 0
+    "sec": lambda v: 1 / _cos_degrees(v),
+    "csc": lambda v: 1 / _sin_degrees(v),
+    "cot": lambda v: _cos_degrees(v) / _sin_degrees(v),
+    "arcsin": lambda v: math.degrees(math.asin(v)),
+    "arccos": lambda v: math.degrees(math.acos(v)),
+    "arctan": lambda v: math.degrees(math.atan(v)),
+    DEGREE: float,
+}
+_DEGREE_FUNCTIONS: Final = {name + DEGREE: f for name, f in _IN_DEGREES.items()}
 PAIR_FUNCTIONS: Final[Mapping[str, Callable[[float, float], float]]] = {
     "min": min,
     "max": max,
@@ -219,6 +264,8 @@ _TYPED: Final = str.maketrans(
         "⩾": ">=",
         "π": " pi ",
         "√": " sqrt ",
+        "\u00ba": DEGREE,  # the sign for 1º in Spanish, on some keyboards
+        "\u02da": DEGREE,
     }
 )
 _SUPERSCRIPTS: Final = str.maketrans("⁰¹²³⁴⁵⁶⁷⁸⁹⁻", "0123456789-")
@@ -311,7 +358,7 @@ def _tokens(text: str, pgf: bool) -> list[_Token]:
         elif char in _GREEK:
             tokens.append(_Token("name", char, spaced))
             at += 1
-        elif char in _SIGNS:
+        elif char in _SIGNS or (char == DEGREE and not pgf):
             if text.startswith("**", at):  # Python's power
                 tokens.append(_Token("^", "^", spaced))
                 at += 1
@@ -411,6 +458,9 @@ class _Parser:
 
     def power(self) -> Expr:
         base = self.atom()
+        while self.kind() == DEGREE:
+            self.take()
+            base = Call(DEGREE, (base,))
         if self.kind() == "^":
             self.take()
             return Bin("^", base, self._exponent())
@@ -638,6 +688,28 @@ def distributions(tree: Expr) -> tuple[tuple[str, tuple[Expr, ...]], ...]:
     return inside
 
 
+def in_degrees(tree: Expr) -> Expr:
+    """``tree`` in a graph whose angles are in degrees."""
+
+    def change(part: Expr) -> Expr:
+        if isinstance(part, Call) and part.name in _IN_DEGREES:
+            return Call(part.name + DEGREE, part.args)
+        return part
+
+    return rebuilt(tree, change)
+
+
+def spelt(name: str) -> str:
+    """A function's name as typed, whatever unit its angles are in."""
+    return name[:-1] if len(name) > 1 and name.endswith(DEGREE) else name
+
+
+def functions(tree: Expr) -> frozenset[str]:
+    """The functions used in ``tree``, as typed."""
+    own = frozenset({spelt(tree.name)}) if isinstance(tree, Call) else frozenset()
+    return own.union(*map(functions, children(tree)))
+
+
 type Function = Callable[[float, float], float]
 
 
@@ -693,9 +765,15 @@ def _build(tree: Expr, values: Mapping[str, float]) -> Function:
                 height = graph_stats.height(name, [constant(a, values) for a in args[1:]])
                 place = _closure(args[0], values)
                 return lambda x, y: height(place(x, y))
-            function = FUNCTIONS[name]
+            function = _function(name)
             argument = _closure(args[0], values)
             return lambda x, y: function(argument(x, y))
+
+
+def _function(name: str) -> Callable[[float], float]:
+    if name == DEGREE:
+        return math.radians
+    return _DEGREE_FUNCTIONS[name] if name in _DEGREE_FUNCTIONS else FUNCTIONS[name]
 
 
 def _safe(function: Function) -> Function:
@@ -771,8 +849,8 @@ def to_text(tree: Expr) -> str:
         case Neg(arg):
             return f"-{wrapped(arg, 2)}"
         case Bin("^", left, right):
-            if isinstance(left, Call) and left.name in TRIG and isinstance(right, Num):
-                return f"{left.name}^{wrapped(right, _ATOM)}({to_text(left.args[0])})"
+            if isinstance(left, Call) and spelt(left.name) in TRIG and isinstance(right, Num):
+                return f"{spelt(left.name)}^{wrapped(right, _ATOM)}({to_text(left.args[0])})"
             return f"{wrapped(left, _ATOM)}^{wrapped(right, _ATOM)}"
         case Bin("*", left, right):
             return _product_text(wrapped(left, 2), wrapped(right, 3), left)
@@ -784,8 +862,10 @@ def to_text(tree: Expr) -> str:
             return f"log_{to_text(base)}({to_text(arg)})"
         case Call(name, args) if name in NAMED:
             return f"{name}({', '.join(to_text(a) for a in args[1:])})"
+        case Call(name, (arg,)) if spelt(name) == DEGREE:
+            return f"{wrapped(arg, _ATOM)}{DEGREE}"
         case Call(name, args):
-            return f"{name}({', '.join(to_text(a) for a in args)})"
+            return f"{spelt(name)}({', '.join(to_text(a) for a in args)})"
 
 
 def _product_text(left: str, right: str, left_tree: Expr) -> str:
@@ -844,9 +924,9 @@ def to_latex(tree: Expr) -> str:
         case Neg(arg):
             return f"-{wrapped(arg, 2)}"
         case Bin("^", left, right):
-            if isinstance(left, Call) and left.name in TRIG:
+            if isinstance(left, Call) and spelt(left.name) in TRIG:
                 power, angle = to_latex(right), to_latex(left.args[0])
-                return rf"{_function_latex(left.name)}^{{{power}}}\left({angle}\right)"
+                return rf"{_function_latex(spelt(left.name))}^{{{power}}}\left({angle}\right)"
             return f"{{{wrapped(left, _ATOM)}}}^{{{to_latex(right)}}}"
         case Bin("*", left, right):
             second = wrapped(right, 3)
@@ -868,9 +948,11 @@ def to_latex(tree: Expr) -> str:
         case Call(name, args) if name in NAMED:
             inside = ", ".join(to_latex(a) for a in args[1:])
             return rf"{_function_latex(name)}\left({inside}\right)"
+        case Call(name, (arg,)) if spelt(name) == DEGREE:
+            return rf"{{{wrapped(arg, _ATOM)}}}^{{\circ}}"
         case Call(name, args):
             inside = ", ".join(to_latex(a) for a in args)
-            return rf"{_function_latex(name)}\left({inside}\right)"
+            return rf"{_function_latex(spelt(name))}\left({inside}\right)"
 
 
 def _starts_with_digit(tree: Expr) -> bool:
@@ -881,6 +963,8 @@ def _starts_with_digit(tree: Expr) -> bool:
             return True  # 2 · ½, not 2½
         case Bin(_, left, _):
             return _starts_with_digit(left)
+        case Call(name, (arg,)) if spelt(name) == DEGREE:
+            return _starts_with_digit(arg)
         case _:
             return False
 
@@ -893,6 +977,11 @@ def pgf_name(name: str) -> str:
     return name.replace("_", "")
 
 
+def pgf_function(name: str) -> str:
+    """A function's name in pgfplots."""
+    return _PGF_NAMES.get(name, name)
+
+
 def _logs_apart(tree: Expr) -> Expr:
     """``log_2(x)`` as ln(x) / ln(2): pgfplots has no logarithm with a base."""
     if isinstance(tree, Call) and tree.name == "logb":
@@ -902,7 +991,7 @@ def _logs_apart(tree: Expr) -> Expr:
 
 
 def to_pgf(tree: Expr) -> str:
-    """``tree`` as pgfplots reads it, angles in radians: ``a*sin(2*x) + 1``."""
+    """``tree`` as pgfplots reads it, angles in its own unit: ``a*sin(2*x) + 1``."""
     return _pgf(rebuilt(tree, _logs_apart))
 
 
@@ -926,5 +1015,10 @@ def _pgf(tree: Expr) -> str:
             return f"{wrapped(left, 1)} {op} {wrapped(right, 2)}"
         case Call("log", (arg,)):
             return f"log10({_pgf(arg)})"
+        case Call(name, (arg,)) if name == DEGREE:
+            return f"rad({_pgf(arg)})"
+        case Call(name, (arg,)) if spelt(name) == DEGREE:
+            return wrapped(arg, _ATOM)  # in degrees already
         case Call(name, args):
-            return f"{_PGF_NAMES.get(name, name)}({','.join(_pgf(a) for a in args)})"
+            name = spelt(name)
+            return f"{pgf_function(name)}({','.join(_pgf(a) for a in args)})"

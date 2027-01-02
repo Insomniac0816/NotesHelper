@@ -22,6 +22,9 @@ and may end with a part to draw: ``y = x {0 < x < 3}``. ``y = normal(m, s)`` is 
 curve. Bars, and ``y = tdist(v)`` and ``y = chi2(v)`` alone in their line, are drawn whole:
 their part is the one whose probability ``core.graph_chance`` works out.
 
+Angles are in radians, or in degrees if the graph says so (``Graph.degrees``, task 10.8):
+``core.graph_angles`` changes a graph from one to the other.
+
 ``read_graph`` says what each line is and what is wrong with it; ``draw`` gives the paths and
 points to paint, in graph coordinates, following a curve to its edge (ln x at 0) and never
 joining it across a gap (tan x, 1/x).
@@ -53,6 +56,7 @@ from notes_helper.core.graph_expr import (
     compiled,
     constant,
     distributions,
+    in_degrees,
     letters_apart,
     name_latex,
     names,
@@ -195,11 +199,12 @@ class View:
         extra = self.width * (shape / wanted - 1) / 2
         return replace(self, x_min=self.x_min - extra, x_max=self.x_max + extra)
 
-    def tidy(self) -> View:
-        """Its numbers rounded to a thousandth of what shows, to store and to read."""
+    def tidy(self, finer: int = 0) -> View:
+        """Its numbers rounded to a thousandth of what shows, to store and to read, or with
+        ``finer`` more digits."""
 
         def near(value: float, span: float) -> float:
-            digits = 3 - math.floor(math.log10(span))
+            digits = 3 + finer - math.floor(math.log10(span))
             return round(value, digits) + 0.0  # no -0
 
         return View(
@@ -219,6 +224,9 @@ class Graph:
     grid: bool = True
     unwanted: bool = False  # the regions' other side is filled, so the answer stays clear
     corners: bool = False  # where the edges of the regions' overlap meet is marked
+    degrees: bool = False  # the angles of sin, arctan and so on; else they are in radians
+    x_angle: bool = False  # the x-axis has multiples of pi or, in degrees, 90° and so on
+    y_angle: bool = False
 
     # Changing it
 
@@ -259,8 +267,9 @@ class Graph:
         return min(COLOURS, key=lambda c: (used.count(c), COLOURS.index(c)))
 
     def is_blank(self) -> bool:
-        """Nothing typed and nothing set: as a new graph is."""
+        """Nothing typed and nothing set: as a new graph is, in either unit."""
         bare = replace(self, lines=(), view=View(), unwanted=False, corners=False)
+        bare = replace(bare, degrees=False, x_angle=False, y_angle=False)
         return bare == Graph() and not any(line.text.strip() for line in self.lines)
 
     # Storing it
@@ -277,6 +286,11 @@ class Graph:
             data["unwanted"] = True
         if self.corners:
             data["corners"] = True
+        if self.degrees:
+            data["degrees"] = True
+        angles = [axis for axis, on in (("x", self.x_angle), ("y", self.y_angle)) if on]
+        if angles:
+            data["angles"] = angles  # the axes with an angle on them
         return json.dumps(data, ensure_ascii=False, sort_keys=True)
 
     @classmethod
@@ -292,6 +306,8 @@ class Graph:
         lines = data.get("lines")
         numbers = data.get("view")
         labels = data.get("labels")
+        angles = data.get("angles")
+        angles = angles if isinstance(angles, list) else []
         view = View()
         if isinstance(numbers, list) and len(numbers) == 4 and all(map(_is_number, numbers)):
             read = View(*(float(n) for n in numbers))
@@ -307,6 +323,9 @@ class Graph:
             data.get("grid") is not False,
             data.get("unwanted") is True,
             data.get("corners") is True,
+            data.get("degrees") is True,
+            "x" in angles,
+            "y" in angles,
         )
         kept = [i for i, line in enumerate(read_lines) if line is not None]
         return graph.arranged(kept[:MAX_LINES])
@@ -436,12 +455,8 @@ class Read:
 
     @cached_property
     def _uses(self) -> frozenset[str]:  # asked for often, and there may be 200 points
-        trees: list[Expr] = [self.tree] if self.tree is not None else []
-        trees += [value for point in self.points for value in point]
-        trees += [part for limit in self.limits for part in limit.parts]
-        trees += self.region.parts if self.region is not None else ()
         found: frozenset[str] = frozenset()
-        for tree in trees:
+        for tree in self.trees():
             found |= names(tree)
         return found - {"x", "y"}
 
@@ -455,6 +470,29 @@ class Read:
     def whole(self) -> Read:
         """What is drawn of it: a distribution without its part."""
         return replace(self, limits=()) if self.limits and self.distribution is not None else self
+
+    def trees(self) -> tuple[Expr, ...]:
+        """Every expression in the line."""
+        trees: list[Expr] = [self.tree] if self.tree is not None else []
+        trees += [value for point in self.points for value in point]
+        trees += [part for limit in self.limits for part in limit.parts]
+        trees += self.region.parts if self.region is not None else ()
+        return tuple(trees)
+
+    def changed(self, change: Callable[[Expr], Expr]) -> Read:
+        """The line with ``change`` done to every expression in it."""
+
+        def limit(one: Limit) -> Limit:
+            return replace(one, parts=tuple(map(change, one.parts)))
+
+        return replace(
+            self,
+            tree=change(self.tree) if self.tree is not None else None,
+            sides=(change(self.sides[0]), change(self.sides[1])) if self.sides else None,
+            points=tuple((change(x), change(y)) for x, y in self.points),
+            limits=tuple(map(limit, self.limits)),
+            region=limit(self.region) if self.region is not None else None,
+        )
 
     def drawn(self) -> bool:
         """Whether the line has something on the plane, and so a colour."""
@@ -502,23 +540,26 @@ def _error(message: str) -> Read:
 
 
 @lru_cache(maxsize=512)
-def read_line(text: str) -> Read:
-    """What the line says by itself. Names without a value are ``read_graph``'s to find."""
+def read_line(text: str, degrees: bool = False) -> Read:
+    """What the line says by itself, in a graph in ``degrees`` or in radians. Names without a
+    value are ``read_graph``'s to find."""
     try:
-        return _with_bars(_read_line(normalise(text)))
+        said = _with_bars(_read_line(normalise(text)))
     except ExprError as error:
         return _error(str(error))
+    return said.changed(in_degrees) if degrees else said
 
 
 @lru_cache(maxsize=512)
-def _as_letters(text: str) -> tuple[Read, frozenset[str]] | None:
+def _as_letters(text: str, degrees: bool) -> tuple[Read, frozenset[str]] | None:
     """What a line with the name of a distribution said when that was letters multiplied,
     and which letters; None for any other line."""
     apart, letters = letters_apart(normalise(text))
     if not letters:
         return None
     try:
-        return _read_line(apart), letters
+        said = _read_line(apart)
+        return said.changed(in_degrees) if degrees else said, letters
     except ExprError as error:
         return _error(str(error)), letters
 
@@ -691,11 +732,12 @@ class GraphRead:
 def read_lines(graph: Graph) -> list[Read]:
     """Each line by itself. In a graph with a value for every letter of ``poisson``, from
     before there were distributions, ``poisson(3)`` is still those letters multiplied."""
-    reads = [read_line(line.text) for line in graph.lines]
-    letters = {i: old for i, line in enumerate(graph.lines) if (old := _as_letters(line.text))}
+    reads = [read_line(line.text, graph.degrees) for line in graph.lines]
+    both = ((i, _as_letters(line.text, graph.degrees)) for i, line in enumerate(graph.lines))
+    letters = {i: old for i, old in both if old}
     if letters:
-        both = [*reads, *(said for said, _ in letters.values())]
-        valued = {r.name for r in both if r.kind in (LineKind.SLIDER, LineKind.VALUE)}
+        every = [*reads, *(said for said, _ in letters.values())]
+        valued = {r.name for r in every if r.kind in (LineKind.SLIDER, LineKind.VALUE)}
         for index, (said, used) in letters.items():
             if used <= valued and said.kind is not LineKind.ERROR:
                 reads[index] = said
@@ -839,7 +881,7 @@ def slider_text(name: str, value: float) -> str:
 
 def slider_step(low: float, high: float) -> float:
     """A round step that gives a slider about 100 places: 0.1 from -5 to 5."""
-    return _nice((high - low) / 150)
+    return nice((high - low) / 150)
 
 
 def slider_value(value: float, low: float, high: float) -> float:
@@ -848,7 +890,7 @@ def slider_value(value: float, low: float, high: float) -> float:
     return min(max(round(round(value / step) * step, 10), low), high) + 0.0
 
 
-def _nice(value: float) -> float:
+def nice(value: float) -> float:
     """The first of 1, 2, 5, 10, 20, 50... that is at least ``value``."""
     if value <= 0 or not math.isfinite(value):
         return 1.0
@@ -891,7 +933,7 @@ NUMBER_SPACE: Final = 60.0
 def ticks(low: float, high: float, pixels: float) -> Ticks:
     """Round places for the grid and the numbers of an axis ``pixels`` long."""
     unit = pixels / (high - low)
-    step = _nice(GRID_SPACE / unit)
+    step = nice(GRID_SPACE / unit)
     apart = step if step * unit >= NUMBER_SPACE else 2 * step
 
     def places(size: float) -> Iterator[float]:
@@ -1393,6 +1435,7 @@ __all__ = [
     "fit_of",
     "followed",
     "known",
+    "nice",
     "paths",
     "peaks",
     "places_of",

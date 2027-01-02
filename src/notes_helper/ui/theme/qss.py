@@ -935,6 +935,9 @@ QFrame#graphPanel QLabel#graphFit {
     color: $text;
     padding: 0 0 6px 0;
 }
+QFrame#graphPanel QLabel#graphUnit {
+    color: $text_muted;
+}
 QFrame#graphPanel QLabel#graphCount {
     background-color: $surface;
     color: $text_muted;

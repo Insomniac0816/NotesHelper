@@ -41,10 +41,10 @@ from notes_helper.core.graph import (
     View,
     fit_of,
     read_graph,
-    ticks,
 )
+from notes_helper.core.graph_angles import axis_label, axis_ticks
 from notes_helper.core.graph_chance import Bar, Bars, bars, shown
-from notes_helper.core.graph_expr import number_text
+from notes_helper.core.graph_expr import DEGREE, number_text
 from notes_helper.core.graph_fit import Pieces, equation, r_squared
 from notes_helper.core.graph_region import Corner, Region, corners, drawn, filled
 from notes_helper.core.graph_shade import Column, Shaded, shades, value_label
@@ -82,6 +82,7 @@ STRONG_OVERLAP: Final = 0.44
 STRONG_NOT_WANTED: Final = 0.30
 PICTURE_SCALE: Final = 2.5  # a picture file has this many pixels for each px
 MINUS: Final = "\u2212"
+IN_DEGREES: Final = "In degrees"
 
 # Dashes and gaps, in px, for a line 3 px wide.
 _DASHES: Final = {LineStyle.DASHED: (9.0, 7.0), LineStyle.DOTTED: (0.6, 7.4)}
@@ -266,7 +267,7 @@ def paint_graph(
     painter.save()
     painter.setClipPath(shape, Qt.ClipOperation.IntersectClip)
     if graph.grid:
-        _paint_grid(painter, places, look, detail)
+        _paint_grid(painter, places, graph, look, detail)
     regions = filled(graph, said, view, rect.width(), rect.height())
     shared = [one for one in regions if one.index is None]  # where all of them overlap
     painter.save()
@@ -289,8 +290,10 @@ def paint_graph(
     for one in there:
         width = line_width * (FOCUSED if one.index == focused else 1.0)
         _paint_bars(painter, places, one, look, width)
-    numbers = _paint_axes(painter, places, graph, look, detail, label_right, label_left, covered)
     lines = drawn(graph, said, view, rect.width(), rect.height())
+    numbers = _paint_axes(
+        painter, places, graph, look, detail, label_right, label_left, covered, lines
+    )
     for line in sorted(lines, key=lambda d: d.index == focused):
         width = line_width * (FOCUSED if line.index == focused else 1.0)
         painter.setPen(curve_pen(look.lines[line.colour], line.style, width))
@@ -328,10 +331,12 @@ def paint_graph(
     painter.restore()
 
 
-def _paint_grid(painter: QPainter, places: Places, look: GraphLook, detail: bool) -> None:
+def _paint_grid(
+    painter: QPainter, places: Places, graph: Graph, look: GraphLook, detail: bool
+) -> None:
     rect, view = places.rect, places.view
-    across = ticks(view.x_min, view.x_max, rect.width())
-    up = ticks(view.y_min, view.y_max, rect.height())
+    across = axis_ticks(graph, "x", view, rect.width())
+    up = axis_ticks(graph, "y", view, rect.height())
     painter.setPen(QPen(QColor(look.grid), 1))
     for value in across.grid if detail else across.numbers:
         x = places.x(value)
@@ -899,12 +904,14 @@ def _paint_axes(
     label_right: float,
     label_left: float,
     covered: Sequence[QRectF],
+    lines: Sequence[Drawn],
 ) -> list[QRectF]:
-    """Gives where the numbers are."""
+    """Gives where the numbers are. On an axis of angles one with a curve over it, as pi has
+    under sin x, goes beside the curve if there is room."""
     numbers: list[QRectF] = []
     rect, view = places.rect, places.view
-    across = ticks(view.x_min, view.x_max, rect.width())
-    up = ticks(view.y_min, view.y_max, rect.height())
+    across = axis_ticks(graph, "x", view, rect.width())
+    up = axis_ticks(graph, "y", view, rect.height())
     x_axis, y_axis = places.y(0), places.x(0)
     painter.setPen(QPen(QColor(look.axis), 1.5 if detail else 1.0))
     if rect.top() <= x_axis <= rect.bottom():
@@ -919,7 +926,11 @@ def _paint_axes(
     below = min(max(x_axis, rect.top() - 4), rect.bottom() - 28)
     font = maths_font(NUMBER_SIZE)
     metrics = QFontMetricsF(font)
-    widest = max((metrics.horizontalAdvance(number_label(v)) for v in up.numbers), default=0.0)
+    along, upward = (
+        [(v, axis_label(graph, axis, v).replace("-", MINUS)) for v in one.numbers]
+        for axis, one in (("x", across), ("y", up))
+    )
+    widest = max((metrics.horizontalAdvance(text) for _, text in upward), default=0.0)
     beside = min(max(y_axis, rect.left() + widest + 15), rect.right() + 2)
     # The labels: x at the right end of its axis, y at the top of its own.
     x_at = QPointF(rect.right() - label_right - x_label.width, below - 10)
@@ -938,33 +949,85 @@ def _paint_axes(
     ground = QColor(look.ground)
     ground.setAlphaF(HALO)
 
-    def number(value: float, x: float, baseline: float) -> None:
-        text = number_label(value)
-        width = metrics.horizontalAdvance(text)
-        box = QRectF(x - 3, baseline - 12, width + 6, 16)
+    def box_of(text: str, x: float, baseline: float) -> QRectF:
+        return QRectF(x - 3, baseline - 12, metrics.horizontalAdvance(text) + 6, 16)
+
+    def fits(box: QRectF, others: Sequence[QRectF]) -> bool:
         inside = rect.left() + 2 <= box.left() and box.right() <= rect.right() - 2
         if not inside or box.top() < rect.top() + 2 or box.bottom() > rect.bottom() - 2:
-            return
-        if any(box.intersects(other) for other in taken):
+            return False
+        return not any(box.intersects(other) for other in others)
+
+    def number(text: str, x: float, baseline: float, aside: Sequence[tuple[float, float]]) -> None:
+        box = box_of(text, x, baseline)
+        others = [*taken, *numbers] if aside else taken
+        if aside and _struck(box, strokes):
+            moved = (QRectF(box).translated(*by) for by in aside)
+            free = (one for one in moved if fits(one, others) and not _struck(one, strokes))
+            box = next(free, box)
+        if not fits(box, others):
             return
         numbers.append(box)
         painter.fillRect(box, ground)
         painter.setPen(QColor(look.number))
-        painter.drawText(QPointF(x, baseline), text)
+        painter.drawText(QPointF(box.left() + 3, box.top() + 12), text)
 
-    for value in across.numbers:
-        # A minus sign hangs out to the left, so the digits stand under their line.
-        width = metrics.horizontalAdvance(number_label(value))
+    strokes: list[tuple[QPointF, QPointF]] = []
+    if graph.x_angle:
+        strokes = _strokes(places, lines, QRectF(rect.left(), below + 7, rect.width(), 16))
+    for value, text in along:
+        # A minus sign hangs out to the left, so the digits stand under their line, and a
+        # degree sign to the right.
+        width = metrics.horizontalAdvance(text)
         lead = metrics.horizontalAdvance(MINUS) / 2 if value < 0 else 0.0
-        number(value, places.x(value) - width / 2 - lead, below + 19)
-    for value in up.numbers:
-        width = metrics.horizontalAdvance(number_label(value))
-        number(value, beside - 8 - width, places.y(value) + 5)
+        lead -= metrics.horizontalAdvance(DEGREE) / 2 if text.endswith(DEGREE) else 0.0
+        steps = [width / 2 + more for more in (3, 6, 9, 13)] if graph.x_angle else []
+        aside = [(way * step, 0.0) for step in steps for way in (-1, 1)]
+        number(text, places.x(value) - width / 2 - lead, below + 19, aside)
+    strokes = []
+    if graph.y_angle:
+        room = QRectF(beside - 11 - widest, rect.top(), 2 * widest + 30, rect.height())
+        strokes = _strokes(places, lines, room)
+    for value, text in upward:
+        width = metrics.horizontalAdvance(text)
+        aside = [(0.0, -12.0), (0.0, 12.0), (width + 16, 0.0)] if graph.y_angle else []
+        number(text, beside - 8 - width, places.y(value) + 5, aside)
     for label, at in ((x_label, x_at), (y_label, y_at)):
         if label.text:
             painter.fillRect(label.box(at.x(), at.y()), ground)
             label.paint(painter, at.x(), at.y())
     return numbers
+
+
+def _strokes(places: Places, lines: Sequence[Drawn], room: QRectF) -> list[tuple[QPointF, QPointF]]:
+    """The pieces of the curves that go through ``room``."""
+    found: list[tuple[QPointF, QPointF]] = []
+    for line in lines:
+        for path in line.paths:
+            there = [places.point(place) for place in path]
+            found += [(a, b) for a, b in pairwise(there) if _meets(room, a, b)]
+    return found
+
+
+def _struck(box: QRectF, strokes: Sequence[tuple[QPointF, QPointF]]) -> bool:
+    return any(_meets(box, a, b) for a, b in strokes)
+
+
+def _meets(box: QRectF, a: QPointF, b: QPointF) -> bool:
+    """Whether the line from ``a`` to ``b`` has a part in ``box``."""
+    first, last = 0.0, 1.0
+    for start, end, low, high in (
+        (a.x(), b.x(), box.left(), box.right()),
+        (a.y(), b.y(), box.top(), box.bottom()),
+    ):
+        way = end - start
+        if not way:
+            if not low <= start <= high:
+                return False
+            continue
+        one, other = (low - start) / way, (high - start) / way
+        first, last = max(first, min(one, other)), min(last, max(one, other))
+    return first <= last
 
 
 def _paint_points(

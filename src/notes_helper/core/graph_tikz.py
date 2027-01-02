@@ -26,9 +26,12 @@ r"""A graph as pgfplots code, and back (task 8.10). No Qt, and no TeX: we read i
 Anything else is not dropped silently: ``Problem`` names the line and what is wrong with it.
 The lines pgfplots cannot draw, such as ``x^2 + y^2 = 4``, are written as comments
 (``% line: x^2 + y^2 = 4 (yellow, dashed)``) and read back, so switching between Lines and
-LaTeX never loses one. So is the shade of such a line: ``% shade: A to B (Area)``. Angles are
-in radians in the app; pgfplots has them in degrees unless the axis says
-``trig format plots=rad``, and both are read.
+LaTeX never loses one. So is the shade of such a line: ``% shade: A to B (Area)``.
+
+Angles (task 10.8) are in the unit ``trig format plots`` says, ``rad`` or ``deg``. Without it
+they are in degrees, as pgfplots has them, if there is a sin or the like; where each of them
+has ``deg(...)`` in it, they are in radians. An axis with multiples of pi or degrees on it has
+them as ``xtick`` with ``xticklabels``, or as ``xtick distance`` with ``xticklabel``.
 """
 
 from __future__ import annotations
@@ -64,8 +67,10 @@ from notes_helper.core.graph import (
     read_lines,
     value_fault,
 )
+from notes_helper.core.graph_angles import angle_label, angle_ticks, degrees_apart
 from notes_helper.core.graph_chance import Bar, all_bars, chance
 from notes_helper.core.graph_expr import (
+    DEGREE,
     INVERSE_TRIG,
     NORMAL,
     TRIG,
@@ -77,10 +82,12 @@ from notes_helper.core.graph_expr import (
     Var,
     constant,
     distributions,
+    in_degrees,
     names,
     normals,
     number_text,
     parse,
+    pgf_function,
     pgf_name,
     rebuilt,
     to_pgf,
@@ -104,6 +111,7 @@ from notes_helper.core.graph_region_tikz import (
 
 MAX_LENGTH: Final = 100_000
 SAMPLES: Final = 201  # pgfplots takes 25 on its own, which shows as corners
+AXIS_PIXELS: Final = 350.0  # of the app's, for as many numbers as fit on an axis of pgfplots
 FAR: Final = 10  # how many views past its edges a place is held: see ``_far``
 FARTHEST: Final = 9e6  # and never past this: TeX fails from about 1e7
 
@@ -225,8 +233,11 @@ def to_tikz(graph: Graph) -> str:
         f"  domain={_domain(view.x_min, view.x_max)}, samples={SAMPLES},",
         f"  restrict x to domain*={_far(view.x_min, view.x_max)},"
         f" restrict y to domain*={_far(view.y_min, view.y_max)},",
-        "  trig format plots=rad,",
+        f"  trig format plots={'deg' if graph.degrees else 'rad'},",
     ]
+    for axis, on in (("x", graph.x_angle), ("y", graph.y_angle)):
+        if on:
+            options.append(_angles_on(axis, view, graph.degrees))
     drawn = [read.lines[i] for i in plotted]
     declaring = [said for said in read.lines if said.kind in _GIVEN]
     trees = [said.tree for said in (*drawn, *declaring) if said.tree is not None]
@@ -250,6 +261,19 @@ def _far(low: float, high: float) -> str:
     "Dimension too large". Held this far out, a steep line looks the same in the view."""
     past = FAR * (high - low)
     return _domain(max(low - past, -FARTHEST), min(high + past, FARTHEST))
+
+
+def _angles_on(axis: str, view: View, degrees: bool) -> str:
+    """The numbers of an axis of angles: every 90 degrees, or a list of multiples of pi."""
+    low, high = (view.x_min, view.x_max) if axis == "x" else (view.y_min, view.y_max)
+    if degrees:
+        apart = number_text(degrees_apart(low, high, AXIS_PIXELS))
+        label = r"{$\pgfmathprintnumber{\tick}^\circ$}"
+        return f"  {axis}tick distance={apart}, {axis}ticklabel={label},"
+    places = angle_ticks(low, high, AXIS_PIXELS, degrees=False).numbers
+    names = (angle_label(place, degrees=False).replace("\u03c0", r"\pi") for place in places)
+    at = ", ".join(number_text(round(place, 6)) for place in places)
+    return f"  {axis}tick={{{at}}},\n  {axis}ticklabels={{{', '.join(f'${n}$' for n in names)}}},"
 
 
 def _plain_name(name: str) -> bool:
@@ -592,6 +616,8 @@ _IGNORED: Final = frozenset(
         "clip",
         "xtick",
         "ytick",
+        "xtick distance",
+        "ytick distance",
         "ticks",
         "tick align",
         "xlabel style",
@@ -603,6 +629,14 @@ _IGNORED: Final = frozenset(
         "samples at",
     }
 )
+# Labels that make an axis one of angles: $-3\pi/2$ or \frac{\pi}{2}, and 90^\circ.
+_PI_LABEL: Final = re.compile(
+    r"\$?\s*-?\s*(?:\\[td]?frac\s*\{[\d.]*\s*(?:\\pi)?\}\s*\{\d+\}|[\d.]*\s*(?:\\pi)?(?:/\d+)?)\s*\$?"
+)
+_TICK_LABELS: Final = ("xticklabel", "yticklabel", "xticklabels", "yticklabels")
+_TRIG_KEY: Final = re.compile(r"\btrig format plots\s*=\s*(\w+)")
+_TRIG_NAMES: Final = "|".join(map(pgf_function, sorted({*TRIG, *INVERSE_TRIG})))
+_TRIG_CALL: Final = re.compile(rf"(\brad\s*\(\s*)?(?<![\\A-Za-z])({_TRIG_NAMES})\s*\(")
 _OTHER_COLOURS: Final = ("cyan", "magenta", "orange", "purple", "violet", "brown", "gray", "pink")
 _USE_COLOURS: Final = "Use blue, green, yellow, red or black."
 _NOT_DRAWN: Final = {
@@ -645,6 +679,34 @@ def _label_of(words: str | None) -> FitLabel:
     return known.get(" ".join((words or "").split()), FitLabel.R_SQUARED)
 
 
+def _has_angles(key: str, value: str) -> bool:
+    """Whether the labels of an axis are angles."""
+    value = value[1:-1] if value.startswith("{") and value.endswith("}") else value
+    if not key.endswith("s"):
+        return r"\circ" in value or r"\pi" in value
+    labels = [one.strip() for one in value.split(",")]
+    if r"\circ" in value:
+        return True
+    # Very close by, the multiples of pi give way to plain numbers, which we write as $0.1$.
+    written = all(one.startswith("$") for one in labels) or r"\pi" in value
+    return written and all(map(_PI_LABEL.fullmatch, labels))
+
+
+def _in_degrees(source: str) -> bool:
+    """Whether the graph in ``source`` has its angles in degrees: see the module notes."""
+    source = re.sub(r"(?<!\\)%.*", "", source)
+    if key := _TRIG_KEY.search(source):
+        return key[1] != "rad"
+    for call in _TRIG_CALL.finditer(source):
+        depth, end = 1, call.end()
+        while end < len(source) and depth:
+            depth += (source[end] == "(") - (source[end] == ")")
+            end += 1
+        if not call[1] and not re.search(r"\bdeg\s*\(", source[call.end() : end]):
+            return True
+    return False
+
+
 class _Reader:
     def __init__(self, source: str) -> None:
         self.source = source
@@ -661,7 +723,11 @@ class _Reader:
         self.unwanted = self.corners = False
         self.options: dict[str, tuple[int, str]] = {}
         self.ranges: list[tuple[int, float, float]] = []
-        self.degrees = True
+        self.degrees = _in_degrees(source)  # the graph's angles, and
+        self.plots_in_degrees = True  # pgfplots' own
+        if key := _TRIG_KEY.search(re.sub(r"(?<!\\)%.*", "", source)):
+            self.plots_in_degrees = key[1] != "rad"
+        self.angles: set[str] = set()  # the axes with angles on them
         self.begun: list[str] = []
         self.had_axis = False
 
@@ -908,7 +974,11 @@ class _Reader:
             elif key == "trig format plots":
                 if value not in ("rad", "deg"):
                     self.problem(at, "is not right: trig format plots is rad or deg")
-                self.degrees = value != "rad"
+            elif key in _TICK_LABELS:
+                if not _has_angles(key, value):
+                    self.problem(at, f"is not supported: {key}, but for multiples of pi or degrees")
+                    continue
+                self.angles.add(key[0])
             elif key == "grid":
                 if value not in ("major", "both", "none", "minor", ""):
                     self.problem(at, "is not right: grid is major, both or none")
@@ -936,7 +1006,7 @@ class _Reader:
                 continue
             try:
                 tree = parse(number, pgf=True)
-                text = f"{_app_name(name)} = {to_text(_app_names(tree))}"
+                text = f"{_app_name(name)} = {to_text(self._in_app(tree))}"
             except ExprError as error:
                 self.problem(at, f"is not right: {error}")
                 continue
@@ -979,7 +1049,7 @@ class _Reader:
     def _x(self, text: str) -> str:
         """The line ``x = 3`` at a place of the axis."""
         try:
-            tree = _app_names(self._radians(parse(text.strip("{} "), pgf=True)))
+            tree = self._in_app(parse(text.strip("{} "), pgf=True))
         except ExprError as error:
             raise _UnsupportedError(f"is not right: {error}") from None
         if names(tree) & {"x", "y"}:
@@ -1210,7 +1280,8 @@ class _Reader:
             if len(numbers) != 2:
                 raise _UnsupportedError("is not right: a point needs two numbers, such as (1,2)")
             try:
-                values = [constant(parse(n, pgf=True)) for n in numbers]
+                trees = [self._in_app(parse(n, pgf=True)) for n in numbers]
+                values = [constant(in_degrees(t) if self.degrees else t) for t in trees]
             except ExprError as error:
                 raise _UnsupportedError(f"is not right: {error}") from None
             points.append(f"({', '.join(number_text(v) for v in values)})")
@@ -1218,7 +1289,7 @@ class _Reader:
 
     def _expression(self, inside: str, domain: str | None) -> str:
         try:
-            tree = _app_names(self._radians(parse(" ".join(inside.split()), pgf=True)))
+            tree = self._in_app(parse(" ".join(inside.split()), pgf=True))
         except ExprError as error:
             raise _UnsupportedError(f"is not right: {error}") from None
         if "y" in names(tree):
@@ -1236,7 +1307,7 @@ class _Reader:
         if len(parts) != 2:
             return None
         try:
-            low, high = (_app_names(parse(p, pgf=True)) for p in parts)
+            low, high = (self._in_app(parse(p, pgf=True)) for p in parts)
             letters = names(low) | names(high)
             if letters and "x" not in letters and "y" not in letters:
                 return low, high  # a slider's: which end is less can change
@@ -1244,10 +1315,11 @@ class _Reader:
         except ExprError:
             return None
 
-    def _radians(self, tree: Expr) -> Expr:
-        """``tree`` with its angles in radians, whatever the axis has them in, and
-        logarithms as the app has them."""
+    def _in_app(self, tree: Expr) -> Expr:
+        """``tree`` with its angles in the unit of the graph, whatever pgfplots has them in,
+        and names and logarithms as the app has them."""
         half_turn = Num(180)
+        turned = self.plots_in_degrees and not self.degrees
 
         def change(part: Expr) -> Expr:
             match part:
@@ -1260,19 +1332,23 @@ class _Reader:
             if part.name == "log2":
                 return Call("logb", (Num(2), *part.args))
             inner = part.args[0]
-            if part.name in TRIG and self.degrees:
+            if part.name in TRIG and turned:
                 if isinstance(inner, Bin) and inner == _to_degrees(inner.left):
                     return Call(part.name, (inner.left,))
                 return Call(part.name, (Bin("/", Bin("*", inner, Var("pi")), half_turn),))
-            if part.name in INVERSE_TRIG and self.degrees:
+            if part.name in INVERSE_TRIG and turned:
                 return _to_degrees(part)
             if part.name == "deg":
                 return _to_degrees(inner)
             if part.name == "rad":
+                if isinstance(inner, Bin) and inner == _to_degrees(inner.left):
+                    return inner.left
+                if not self.degrees and not names(inner):
+                    return Call(DEGREE, (inner,))
                 return Bin("/", Bin("*", inner, Var("pi")), half_turn)
             return part
 
-        return rebuilt(tree, change)
+        return _app_names(rebuilt(tree, change))
 
     # The graph
 
@@ -1327,6 +1403,9 @@ class _Reader:
                 grid != "none",
                 self.unwanted,
                 self.corners,
+                self.degrees,
+                "x" in self.angles,
+                "y" in self.angles,
             ).arranged(range(min(len(lines), MAX_LINES)))
         )
 
@@ -1436,9 +1515,7 @@ def _as_typed(graph: Graph, before: Graph) -> Graph:
     values: list[tuple[int | None, int]] = []
     typed = list(graph.lines)
     for now, line in enumerate(graph.lines):
-        same = next(
-            (i for i in waiting if _same(line, before.lines[i], reads[i], graph.view)), None
-        )
+        same = next((i for i in waiting if _same(line, before.lines[i], reads[i], graph)), None)
         if same is not None:
             waiting.remove(same)
             line = replace(line, text=before.lines[same].text)
@@ -1470,15 +1547,18 @@ def _gives(line: GraphLine, name: str) -> bool:
     return said.kind in _GIVEN and said.name == name
 
 
-def _same(new: GraphLine, old: GraphLine, was: Read, view: View) -> bool:
-    """``was``: what ``old`` says in its graph."""
+def _same(new: GraphLine, old: GraphLine, was: Read, graph: Graph) -> bool:
+    """Whether ``new``, a line of ``graph``, is ``old``. ``was``: what ``old`` says in its."""
     if new.text == old.text:
         return True
-    said = read_line(new.text)
+    view = graph.view
+    said = read_line(new.text, graph.degrees)
+    if said.kind in _GIVEN and was.kind in _GIVEN:
+        assert said.tree is not None and was.tree is not None
+        # As code: a = 30° is no slider, and in degrees it is written as a = 30.
+        return said.name == was.name and to_pgf(said.tree) == to_pgf(was.tree)
     if said.kind is not was.kind or was.kind is LineKind.ERROR:
         return False
-    if said.kind in _GIVEN:
-        return said.name == was.name and said.tree == was.tree
     if said.kind is LineKind.REGION:
         plain = Graph(view=view)
         region = _region(replace(new, hidden=False), said, plain, None)
@@ -1547,4 +1627,8 @@ def with_view(source: str, old: View, new: View) -> str:
         assert place is not None
         added = f"{missing}, " if place[1] else f"[{missing}]"
         head = head[: place.end()] + added + head[place.end() :]
+    for side in "xy":  # the numbers of an axis of angles, if they are as we wrote them
+        for degrees in (False, True):
+            as_written = _angles_on(side, old, degrees)
+            head = head.replace(as_written, _angles_on(side, new, degrees))
     return head + tail

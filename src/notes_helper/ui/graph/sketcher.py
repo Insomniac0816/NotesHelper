@@ -70,6 +70,11 @@ def _shown(graph: Graph) -> Graph:
     return graph if graph.lines else graph.with_new_line()
 
 
+def _switches(graph: Graph) -> tuple[bool, ...]:
+    """What is on or off under Axes and grid, each a step of its own."""
+    return graph.unwanted, graph.corners, graph.degrees, graph.x_angle, graph.y_angle
+
+
 class GraphSketcher(QWidget):
     changed = Signal()  # the graph, its view, or which saved graph it is
     problem_changed = Signal()
@@ -428,21 +433,28 @@ class GraphSketcher(QWidget):
         if not isinstance(graph, Graph):
             return
         now = self.session.graph
-        switched = (now.unwanted, now.corners) != (graph.unwanted, graph.corners)
+        switched = _switches(now) != _switches(graph)
+        turned = now.degrees != graph.degrees  # its numbers are in the other unit now
         self._change(
             replace(
                 now,
+                lines=graph.lines if turned else now.lines,
                 view=graph.view,
                 x_label=graph.x_label,
                 y_label=graph.y_label,
                 grid=graph.grid,
                 unwanted=graph.unwanted,
                 corners=graph.corners,
+                degrees=graph.degrees,
+                x_angle=graph.x_angle,
+                y_angle=graph.y_angle,
             ),
             None if switched else "axes",
         )
         self.plane.set_start(graph.view)
         if self._latex:
+            if turned:
+                self._before = self.session.graph
             self.latex.put(to_tikz(self.session.graph))
             self._moved_code = False
             self._read_code(self.latex.text)

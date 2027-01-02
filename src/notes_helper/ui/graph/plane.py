@@ -27,6 +27,7 @@ from PySide6.QtWidgets import QLabel, QToolButton, QWidget
 
 from notes_helper.core import design_scale
 from notes_helper.core.graph import Graph, GraphRead, View, read_graph
+from notes_helper.core.graph_angles import usual_view
 from notes_helper.core.graph_region import meeting
 from notes_helper.core.graph_shade import description
 from notes_helper.ui.graph.painter import PLANE_LINE, GraphLook, paint_graph
@@ -199,7 +200,8 @@ class PlaneView(QWidget):
     @Slot()
     def go_to_start(self) -> None:
         """The view the graph was opened with; from there, the usual one around 0."""
-        self._go(View() if self._graph.view == self._start.tidy() else self._start)
+        at_start = self._graph.view == self._start.tidy()
+        self._go(usual_view(self._graph) if at_start else self._start)
 
     def keyPressEvent(self, event: QKeyEvent) -> None:
         held = event.modifiers() & ~(

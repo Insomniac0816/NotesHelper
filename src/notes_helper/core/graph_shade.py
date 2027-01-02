@@ -41,7 +41,16 @@ from notes_helper.core.graph import (
 )
 from notes_helper.core.graph_chance import EXAMPLE, NoValueError, bounds, chance
 from notes_helper.core.graph_chance import in_words as distribution_in_words
-from notes_helper.core.graph_expr import NORMAL, Call, Var, compiled, number_text
+from notes_helper.core.graph_expr import (
+    INVERSE_TRIG,
+    NORMAL,
+    TRIG,
+    Call,
+    Var,
+    compiled,
+    functions,
+    number_text,
+)
 from notes_helper.core.graph_fit import ABOUT, NO_FIT, equation, r_squared, short, text
 from notes_helper.core.graph_region import in_words
 from notes_helper.core.graph_stats import normal_between
@@ -431,7 +440,18 @@ def notes(graph: Graph, read: GraphRead) -> dict[int, str]:
                 said[index] = f"No {word} without limits. Add them, such as {EXAMPLE}"
             elif result.reason:
                 said[index] = f"No {word}: {result.reason}"
+            elif graph.degrees and (axis := _in_degrees(*here[1:3])):
+                said[index] = f"Measured with {axis} in degrees"
     return said
+
+
+def _in_degrees(*edges: Read | None) -> str:
+    """The axis an area is measured along or up in degrees, "" for none: it is far from the
+    same area in radians."""
+    used = [functions(one.tree) for one in edges if one is not None and one.tree is not None]
+    if any(one & TRIG for one in used):
+        return "x"
+    return "y" if any(one & INVERSE_TRIG.keys() for one in used) else ""
 
 
 # Drawing
@@ -594,9 +614,10 @@ def description(
         shown.append(regions)
     if not shown:
         return "Empty graph"
+    unit = ", angles in degrees" if graph.degrees else ""
     if len(shown) == 1:
-        return f"Graph of {shown[0]}"
-    return f"Graph of {', '.join(shown[:-1])} and {shown[-1]}"
+        return f"Graph of {shown[0]}{unit}"
+    return f"Graph of {', '.join(shown[:-1])} and {shown[-1]}{unit}"
 
 
 __all__ = [

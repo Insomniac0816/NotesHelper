@@ -1,7 +1,8 @@
 """The small pop-ups of the graph sketcher (task 8.10): how a line looks (its colour,
 solid, dashed or dotted, hidden) with the area it shades (task 9.23) or, for points, their
-line or curve of best fit (tasks 9.24 and 10.4), the axes (their ends and labels, the grid),
-and the distributions to add (task 10.4), whose list closes once one is picked.
+line or curve of best fit (tasks 9.24 and 10.4), the axes (their ends and labels, the grid,
+and the unit of the angles, task 10.8), and the distributions to add (task 10.4), whose list
+closes once one is picked.
 
 The others change the graph at once and stay open until Escape or a click outside, so a colour
 and a style can be picked together. ``closed`` then fires, for the sketcher to give the
@@ -11,7 +12,7 @@ focus back.
 from __future__ import annotations
 
 import math
-from dataclasses import replace
+from dataclasses import fields, replace
 from typing import Final
 
 from PySide6.QtCore import (
@@ -40,6 +41,7 @@ from PySide6.QtSvg import QSvgRenderer
 from PySide6.QtWidgets import (
     QAbstractButton,
     QApplication,
+    QButtonGroup,
     QCheckBox,
     QFrame,
     QGridLayout,
@@ -69,11 +71,21 @@ from notes_helper.core.graph import (
     View,
     read_graph,
 )
+from notes_helper.core.graph_angles import in_unit
 from notes_helper.core.graph_chance import PRESETS, Preset
-from notes_helper.core.graph_expr import ExprError, constant, number_text, parse, to_latex
+from notes_helper.core.graph_expr import (
+    DEGREE,
+    ExprError,
+    constant,
+    in_degrees,
+    number_text,
+    parse,
+    to_latex,
+)
 from notes_helper.core.graph_region import has_region
+from notes_helper.ui import motion
 from notes_helper.ui.colour_menu import ColourDot
-from notes_helper.ui.graph.painter import curve_pen, maths_font
+from notes_helper.ui.graph.painter import IN_DEGREES, curve_pen, maths_font
 from notes_helper.ui.icons import icon
 from notes_helper.ui.text_formats import math_font_file
 from notes_helper.ui.theme import current_tokens
@@ -118,6 +130,11 @@ OTHERS_SHOWN: Final = 5  # the curves to choose from without scrolling
 EDGE_TEXT: Final = "Dashed for < and >, solid for \u2264 and \u2265"
 UNWANTED_TEXT: Final = "Shade the part not wanted"
 CORNERS_TEXT: Final = "Mark the corners of the overlap"
+UNIT_TEXT: Final = "Angles in"
+UNITS: Final = ("Radians", "Degrees")
+PI_ON: Final = "Multiples of \u03c0 on the {axis}-axis"
+DEGREES_ON: Final = "Degrees on the {axis}-axis"
+SIGN_ROOM: Final = 12  # px, for the degree sign at the end of a field
 
 
 class _SmallPopup(QFrame):
@@ -736,8 +753,38 @@ ORDER_ERROR: Final = "“from” must be less than “to”"
 NUMBER_ERROR: Final = "Type a number, such as 10 or 2pi"
 
 
+class _AxisEnd(QLineEdit):
+    """An end of an axis, with a degree sign at its right on an axis in degrees."""
+
+    def __init__(self, text: str) -> None:
+        super().__init__(text)
+        self._degrees = False
+
+    @property
+    def in_degrees(self) -> bool:
+        return self._degrees
+
+    def show_degrees(self, on: bool) -> None:
+        self._degrees = on
+        self.setTextMargins(0, 0, SIGN_ROOM if on else 0, 0)
+        self.setAccessibleDescription(IN_DEGREES if on else "")
+        self.update()
+
+    def paintEvent(self, event: QPaintEvent) -> None:
+        super().paintEvent(event)
+        if self._degrees:
+            painter = QPainter(self)
+            painter.setFont(maths_font(16))
+            painter.setPen(QColor(current_tokens().text_muted))
+            place = self.rect().adjusted(0, 0, -SIGN_ROOM + 2, 0)
+            painter.drawText(
+                place, Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter, DEGREE
+            )
+
+
 class AxesMenu(_SmallPopup):
-    """The ends and labels of the axes, and the grid. ``changed(graph)`` fires for each
+    """The ends and labels of the axes, the grid, and the unit of the angles, which changes
+    the graph's numbers with it (``core.graph_angles``). ``changed(graph)`` fires for each
     change; an end that is not right is marked and changes nothing."""
 
     changed = Signal(object)  # a Graph
@@ -752,13 +799,14 @@ class AxesMenu(_SmallPopup):
         layout.setVerticalSpacing(12)
         view = graph.view
         ends = (("x", view.x_min, view.x_max), ("y", view.y_min, view.y_max))
-        self.ends: list[QLineEdit] = []
+        self.ends: list[_AxisEnd] = []
         for row, (axis, low, high) in enumerate(ends):
             letter = QLabel(axis)
             letter.setFont(maths_font(18, italic=True))
             layout.addWidget(letter, row, 0)
             for column, (word, value) in enumerate((("from", low), ("to", high))):
-                field = self._field(number_text(value), f"{axis} {word}", 84)
+                field = _AxisEnd(number_text(value))
+                self._dress(field, f"{axis} {word}", 84)
                 field.textEdited.connect(self._take_ends)
                 layout.addWidget(_small(word), row, 1 + 2 * column)
                 layout.addWidget(field, row, 2 + 2 * column)
@@ -770,11 +818,11 @@ class AxesMenu(_SmallPopup):
         layout.addWidget(self.error_label, 2, 0, 1, 5)
         self.x_label_edit = self._field(graph.x_label, "Label for x", 0)
         self.y_label_edit = self._field(graph.y_label, "Label for y", 0)
-        for row, field in ((3, self.x_label_edit), (4, self.y_label_edit)):
-            field.setMaxLength(MAX_LABEL)
-            field.textEdited.connect(self._take_labels)
-            layout.addWidget(_small(field.accessibleName()), row, 0, 1, 2)
-            layout.addWidget(field, row, 2, 1, 3)
+        for row, edit in ((3, self.x_label_edit), (4, self.y_label_edit)):
+            edit.setMaxLength(MAX_LABEL)
+            edit.textEdited.connect(self._take_labels)
+            layout.addWidget(_small(edit.accessibleName()), row, 0, 1, 2)
+            layout.addWidget(edit, row, 2, 1, 3)
         self.grid_check = _GridCheck("Show the grid")
         self.grid_check.setChecked(graph.grid)
         self.grid_check.toggled.connect(self._take_grid)
@@ -793,14 +841,84 @@ class AxesMenu(_SmallPopup):
             self.corners_check.setChecked(graph.corners)
             self.corners_check.toggled.connect(lambda on: self._take(corners=on))
             layout.addWidget(self.corners_check, 8, 0, 1, 5)
+        rule = QFrame()
+        rule.setProperty("role", "separator")
+        layout.addWidget(rule, 9, 0, 1, 5)
+        layout.addWidget(_small(UNIT_TEXT), 10, 0, 1, 2)
+        layout.addWidget(self._build_unit(), 10, 2, 1, 3)
+        self.x_check, self.y_check = _GridCheck(""), _GridCheck("")
+        self.x_check.toggled.connect(lambda on: self._take_ticks(x_angle=on))
+        self.y_check.toggled.connect(lambda on: self._take_ticks(y_angle=on))
+        layout.addWidget(self.x_check, 11, 0, 1, 5)
+        layout.addWidget(self.y_check, 12, 0, 1, 5)
+        self._show_unit()
+
+    def _build_unit(self) -> QFrame:
+        """Radians | Degrees: the arrows go from one to the other, as a click does."""
+        switch = QFrame()
+        switch.setObjectName("graphMode")
+        switch.setAccessibleName(UNIT_TEXT)
+        switch.setFixedHeight(40)
+        row = QHBoxLayout(switch)
+        row.setContentsMargins(3, 3, 3, 3)
+        row.setSpacing(0)
+        self._units = QButtonGroup(self)
+        self.radians_button, self.degrees_button = (QPushButton(text) for text in UNITS)
+        for button in (self.radians_button, self.degrees_button):
+            button.setObjectName("graphModeButton")
+            button.setCheckable(True)
+            button.setAutoDefault(False)
+            button.setFixedHeight(34)
+            button.setCursor(Qt.CursorShape.PointingHandCursor)
+            self._units.addButton(button)
+            row.addWidget(button, 1)
+        (self.degrees_button if self._graph.degrees else self.radians_button).setChecked(True)
+        self._pill = motion.SlidingPill(
+            switch, [self.radians_button, self.degrees_button], design_scale.pill(34)
+        )
+        self.degrees_button.toggled.connect(self._take_unit)
+        return switch
+
+    def _show_unit(self) -> None:
+        """What the unit changes here: the ends of an axis, and what the two ticks say."""
+        graph = self._graph
+        what = DEGREES_ON if graph.degrees else PI_ON
+        ticks = ((self.x_check, "x", graph.x_angle), (self.y_check, "y", graph.y_angle))
+        for at, (check, axis, on) in enumerate(ticks):
+            check.blockSignals(True)
+            check.setText(what.format(axis=axis))
+            check.setChecked(on)
+            check.blockSignals(False)
+            for field in self.ends[2 * at : 2 * at + 2]:
+                field.show_degrees(graph.degrees and on)
+
+    @Slot(bool)
+    def _take_unit(self, degrees: bool) -> None:
+        graph = in_unit(self._graph, degrees)
+        view = graph.view
+        ends = (view.x_min, view.x_max, view.y_min, view.y_max)
+        for field, value in zip(self.ends, ends, strict=True):
+            field.setText(number_text(value))
+            _mark(field, False)
+        self.error_label.hide()
+        self._take(**{one.name: getattr(graph, one.name) for one in fields(graph)})
+        self._show_unit()
+        self._fit()
+
+    def _take_ticks(self, **change: bool) -> None:
+        self._take(**change)
+        self._show_unit()
 
     def _field(self, text: str, name: str, width: int) -> QLineEdit:
         field = QLineEdit(text)
+        self._dress(field, name, width)
+        return field
+
+    def _dress(self, field: QLineEdit, name: str, width: int) -> None:
         field.setProperty("role", "field")
         field.setAccessibleName(name)
         if width:
             field.setFixedWidth(width)
-        return field
 
     def popup_at(self, point: QPoint) -> None:
         super().popup_at(point)
@@ -813,7 +931,7 @@ class AxesMenu(_SmallPopup):
 
     @Slot()
     def _take_ends(self) -> None:
-        values = [_number(field.text()) for field in self.ends]
+        values = [_number(field.text(), self._graph.degrees) for field in self.ends]
         error = ""
         for field, value in zip(self.ends, values, strict=True):
             _mark(field, value is None)
@@ -847,9 +965,10 @@ class AxesMenu(_SmallPopup):
         super().keyPressEvent(event)
 
 
-def _number(text: str) -> float | None:
+def _number(text: str, degrees: bool) -> float | None:
     try:
-        value = constant(parse(text))
+        tree = parse(text)
+        value = constant(in_degrees(tree) if degrees else tree)
     except ExprError:
         return None
     return value if math.isfinite(value) else None

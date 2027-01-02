@@ -75,15 +75,16 @@ from notes_helper.core.graph import (
     slider_step,
     slider_value,
 )
+from notes_helper.core.graph_angles import has_angles
 from notes_helper.core.graph_chance import PRESET_LINES, chance
 from notes_helper.core.graph_chance import shown as probability
-from notes_helper.core.graph_expr import ExprError, constant, number_text, parse
+from notes_helper.core.graph_expr import DEGREE, ExprError, constant, number_text, parse
 from notes_helper.core.graph_fit import Pieces, equation, r_squared
 from notes_helper.core.graph_paste import read_columns
 from notes_helper.core.graph_region import edge_style
 from notes_helper.core.graph_shade import notes, shaded
 from notes_helper.ui.graph.menus import COLOUR_NAMES, STYLE_NAMES
-from notes_helper.ui.graph.painter import MINUS, code_families, curve_pen, maths_font
+from notes_helper.ui.graph.painter import IN_DEGREES, MINUS, code_families, curve_pen, maths_font
 from notes_helper.ui.icons import icon
 from notes_helper.ui.text_formats import math_font_file
 from notes_helper.ui.theme import current_tokens
@@ -91,6 +92,7 @@ from notes_helper.ui.themed import set_icon, theme_signal
 
 MATHS_SIZE: Final = 19
 TYPED_SIZE: Final = 18
+UNIT_SIZE: Final = 17
 RIGHT: Final = Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter
 PLACEHOLDER: Final = "y = x^2"
 FIT_SIZE: Final = 16
@@ -553,7 +555,15 @@ class LineRow(QFrame):
         layout.setColumnMinimumWidth(0, 36)
         layout.setColumnStretch(1, 1)
         layout.addWidget(self.key_button, 0, 0)
-        layout.addWidget(self.field, 0, 1)
+        self.unit_label = QLabel(DEGREE)
+        self.unit_label.setObjectName("graphUnit")
+        self.unit_label.setFont(maths_font(UNIT_SIZE))
+        self.unit_label.setToolTip(IN_DEGREES)
+        typed = QHBoxLayout()
+        typed.setSpacing(6)
+        typed.addWidget(self.field, 1)
+        typed.addWidget(self.unit_label)
+        layout.addLayout(typed, 0, 1)
         layout.addWidget(self.remove_button, 0, 2, RIGHT)
         self.slider_box = QWidget()
         self.slider_box.setObjectName("graphClear")
@@ -589,10 +599,12 @@ class LineRow(QFrame):
         note: str = "",
         under: Sequence[Pieces] = (),
         parted: bool = False,
+        degrees: bool = False,
     ) -> None:
         """``value``: what a line such as ``b = 2a`` comes to. ``note``: why its shade has
         no number, or what a paste left out. ``under``: its best fit, or the probability of
-        its part, in numbers. ``parted``: a distribution with its part shaded."""
+        its part, in numbers. ``parted``: a distribution with its part shaded. ``degrees``:
+        its angles are in degrees, which a small sign at its end says."""
         self.line, self.read = line, read
         if self.field.text() != line.text:
             at = self.field.cursorPosition()
@@ -627,7 +639,9 @@ class LineRow(QFrame):
         self.show_focus()
         self.note_label.setText(note)
         self.note_label.setVisible(bool(note))
-        self.field.setAccessibleDescription(read.error or note)
+        self.unit_label.setVisible(degrees)
+        said = [read.error or note, IN_DEGREES if degrees else ""]
+        self.field.setAccessibleDescription(". ".join(filter(None, said)))
         self.update()
 
     def restyle(self) -> None:
@@ -780,7 +794,8 @@ class LinesPanel(QScrollArea):
                 under = [equation(fit), r_squared(fit)]
             part = chance(line, said, read.values)
             parted = part is not None and not part.reason
-            row.show_line(line, said, value, why.get(index, ""), under, parted)
+            degrees = graph.degrees and has_angles(said)
+            row.show_line(line, said, value, why.get(index, ""), under, parted, degrees)
         blank = graph.is_blank()
         if self.rows:
             self.rows[0].field.setPlaceholderText(PLACEHOLDER if blank else "")
