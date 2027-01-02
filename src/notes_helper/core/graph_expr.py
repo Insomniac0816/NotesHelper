@@ -21,6 +21,10 @@ What is understood:
 Angles are in radians. ``in_degrees`` gives the tree of a graph in degrees: the functions
 ``sin°`` and so on, which are written back as ``sin``.
 
+With ``plane=True``, for a graph of the complex plane (task 10.9), ``arg``, ``Re``, ``Im`` and
+``conj`` are functions too. ``i`` and ``z`` are letters here like any other:
+``core.graph_complex`` gives them their meaning.
+
 With ``pgf=True`` it reads pgfplots' own spelling: whole words as names, ``deg()`` and
 ``rad()``, and numbers such as ``1e-3``.
 """
@@ -184,10 +188,15 @@ _IN_DEGREES: Final[Mapping[str, Callable[[float], float]]] = {
     DEGREE: float,
 }
 _DEGREE_FUNCTIONS: Final = {name + DEGREE: f for name, f in _IN_DEGREES.items()}
+HYPOT: Final = "hypot"
+ANGLE: Final = "angle"
 PAIR_FUNCTIONS: Final[Mapping[str, Callable[[float, float], float]]] = {
     "min": min,
     "max": max,
     "logb": lambda base, v: math.log(v) / math.log(base),  # typed log_2(x)
+    # Never typed: what |z| and arg(z) are in x and y. 0 has no argument.
+    HYPOT: math.hypot,
+    ANGLE: lambda y, x: math.atan2(y + 0.0, x) if x or y else NAN,
 }
 TRIG: Final = frozenset({"sin", "cos", "tan", "sec", "csc", "cot"})
 INVERSE_TRIG: Final = {"arcsin": "sin", "arccos": "cos", "arctan": "tan"}
@@ -198,6 +207,7 @@ _SPELLINGS: Final[Mapping[str, str]] = {
     "atan": "arctan",
     "cosec": "csc",
     "sgn": "sign",
+    "Arg": "arg",  # a word in the complex plane only
 }
 _TYPED_PAIRS: Final = ("min", "max")
 # The normal curve (task 9.24), typed normal(m, s). Its first argument is always x, so it is a
@@ -215,8 +225,17 @@ _EXAMPLES: Final = {
 }
 _PGF_ONLY: Final = ("deg", "rad", "log10", "log2")
 _WORDS: Final = tuple(
-    sorted((*FUNCTIONS, *_TYPED_PAIRS, NORMAL, *_SPELLINGS, *CONSTANTS), key=len, reverse=True)
+    sorted(
+        {*FUNCTIONS, *_TYPED_PAIRS, NORMAL, *_SPELLINGS, *CONSTANTS} - {"Arg"},
+        key=lambda word: (-len(word), word),
+    )
 )
+
+ARG: Final = "arg"
+CONJ: Final = "conj"
+# The functions of the complex plane, in a graph that is one.
+PLANE_FUNCTIONS: Final = (ARG, "Re", "Im", CONJ)
+_PLANE_WORDS: Final = tuple(sorted((*_WORDS, *PLANE_FUNCTIONS, "Arg"), key=len, reverse=True))
 
 
 # Reading
@@ -303,12 +322,12 @@ _GREEK: Final = "αβγδθλμφωρστ"
 _SIGNS: Final = "+-*/^(),|"
 
 
-def _split_word(word: str) -> list[str]:
+def _split_word(word: str, words: tuple[str, ...]) -> list[str]:
     """A run of letters as names: ``xsin`` is x and sin, ``ab`` is a and b."""
     parts: list[str] = []
     at = 0
     while at < len(word):
-        known = next((w for w in _WORDS if word.startswith(w, at)), None)
+        known = next((w for w in words if word.startswith(w, at)), None)
         # "e" alone is a letter like any other, and longer names win over it.
         part = known if known is not None else word[at]
         parts.append(part)
@@ -316,7 +335,8 @@ def _split_word(word: str) -> list[str]:
     return parts
 
 
-def _tokens(text: str, pgf: bool) -> list[_Token]:
+def _tokens(text: str, pgf: bool, plane: bool = False) -> list[_Token]:
+    known_words = _PLANE_WORDS if plane else _WORDS
     tokens: list[_Token] = []
     at, spaced = 0, False
     number, letters = (_PGF_NUMBER, _PGF_WORD) if pgf else (_NUMBER, _WORD)
@@ -339,12 +359,13 @@ def _tokens(text: str, pgf: bool) -> list[_Token]:
                     tokens.append(_Token("func", named[1], spaced))
                     at, spaced = named.end(), False
                     continue
-            words = [text[at:end]] if pgf else _split_word(text[at:end])
+            words = [text[at:end]] if pgf else _split_word(text[at:end], known_words)
             at = end
             for word in words:
                 name = _SPELLINGS.get(word, word)
                 known = name in FUNCTIONS or name in (*_TYPED_PAIRS, NORMAL)
                 known = known or (pgf and name in _PGF_ONLY)
+                known = known or (plane and name in PLANE_FUNCTIONS)
                 tokens.append(_Token("func" if known else "name", name, spaced))
                 spaced = False
             if sub := _SUBSCRIPT.match(text, at):
@@ -623,11 +644,12 @@ class _Parser:
         return tree
 
 
-def parse(text: str, *, pgf: bool = False) -> Expr:
-    """``text`` as a tree. Raises ``ExprError`` when it is not an expression."""
+def parse(text: str, *, pgf: bool = False, plane: bool = False) -> Expr:
+    """``text`` as a tree; ``plane``: of a graph of the complex plane. Raises ``ExprError``
+    when it is not an expression."""
     if len(text) > MAX_LENGTH:
         raise ExprError(f"This line is too long (over {MAX_LENGTH} characters)")
-    tokens = _tokens(normalise(text), pgf)
+    tokens = _tokens(normalise(text), pgf, plane)
     if not tokens:
         raise ExprError("There is nothing here yet")
     return _Parser(tokens, pgf).whole()
@@ -692,7 +714,7 @@ def in_degrees(tree: Expr) -> Expr:
     """``tree`` in a graph whose angles are in degrees."""
 
     def change(part: Expr) -> Expr:
-        if isinstance(part, Call) and part.name in _IN_DEGREES:
+        if isinstance(part, Call) and (part.name in _IN_DEGREES or part.name == ARG):
             return Call(part.name + DEGREE, part.args)
         return part
 
@@ -765,12 +787,13 @@ def _build(tree: Expr, values: Mapping[str, float]) -> Function:
                 height = graph_stats.height(name, [constant(a, values) for a in args[1:]])
                 place = _closure(args[0], values)
                 return lambda x, y: height(place(x, y))
-            function = _function(name)
+            single = function(name)
             argument = _closure(args[0], values)
-            return lambda x, y: function(argument(x, y))
+            return lambda x, y: single(argument(x, y))
 
 
-def _function(name: str) -> Callable[[float], float]:
+def function(name: str) -> Callable[[float], float]:
+    """What a function of one number does, by its name in a tree."""
     if name == DEGREE:
         return math.radians
     return _DEGREE_FUNCTIONS[name] if name in _DEGREE_FUNCTIONS else FUNCTIONS[name]
@@ -901,7 +924,7 @@ def name_latex(name: str) -> str:
 
 
 def _function_latex(name: str) -> str:
-    if name in (*_LATEX_FUNCTIONS, *_TYPED_PAIRS):
+    if name in (*_LATEX_FUNCTIONS, *_TYPED_PAIRS, ARG):
         return rf"\{name}"
     # With a digit in it, as chi2 has, an operator's name is set as letters, in italics.
     return rf"\operatorname{{{name}}}" if name.isalpha() else rf"\mathrm{{{name}}}"
@@ -943,6 +966,8 @@ def to_latex(tree: Expr) -> str:
             return rf"\sqrt{{{to_latex(arg)}}}"
         case Call("abs", (arg,)):
             return rf"\left|{to_latex(arg)}\right|"
+        case Call(name, (Var() as arg,)) if name == CONJ:
+            return rf"\bar{{{to_latex(arg)}}}"
         case Call("logb", (base, arg)):
             return rf"\log_{{{to_latex(base)}}}\left({to_latex(arg)}\right)"
         case Call(name, args) if name in NAMED:

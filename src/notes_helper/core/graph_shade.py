@@ -41,6 +41,8 @@ from notes_helper.core.graph import (
 )
 from notes_helper.core.graph_chance import EXAMPLE, NoValueError, bounds, chance
 from notes_helper.core.graph_chance import in_words as distribution_in_words
+from notes_helper.core.graph_complex import in_words as plane_in_words
+from notes_helper.core.graph_complex import note
 from notes_helper.core.graph_expr import (
     INVERSE_TRIG,
     NORMAL,
@@ -410,8 +412,14 @@ def value_label(graph: Graph, read: GraphRead, index: int) -> tuple[str, str] | 
 
 
 def notes(graph: Graph, read: GraphRead) -> dict[int, str]:
-    """Why a line has no shade, no number, no best fit or no curve, for its row."""
+    """Why a line has no shade, no number, no best fit or no curve, for its row. In the
+    complex plane also how many roots there are, and that 0 has no argument."""
     said: dict[int, str] = {}
+    if graph.complex:
+        view = graph.as_drawn().view
+        for index, line in enumerate(graph.lines):
+            if why := note(line, read.lines[index], view, WIDTH, WIDTH * view.shape):
+                said[index] = why
     for index, line in enumerate(graph.lines):
         if not line.hidden and (fault := value_fault(read.lines[index], read.values)):
             said[index] = fault
@@ -584,6 +592,7 @@ def description(
     """The graph in words, for a screen reader: "Graph of y = x^2 and (1, 2)". Of regions it
     says whether they overlap in ``view``, on a picture of ``size``; None: the graph's own."""
     read = read_graph(graph)
+    graph = graph.as_drawn()
     seen = view or graph.view
     regions = in_words(graph, read, seen, *(size or (WIDTH, WIDTH * seen.shape)))
     shown: list[str] = []
@@ -594,6 +603,9 @@ def description(
             shown.append(distribution_in_words(line, said, read.values))
             continue
         name = line.text.strip()
+        if said.argand is not None:
+            shown.append(plane_in_words(line, said, graph.degrees))
+            continue
         if len(said.points) > POINTS_SHOWN:
             name = f"{len(said.points)} points"
         fit = fit_of(line, said, read.values)
@@ -613,11 +625,12 @@ def description(
     if regions:
         shown.append(regions)
     if not shown:
-        return "Empty graph"
+        return "Empty complex plane" if graph.complex else "Empty graph"
+    lead = "Complex plane with" if graph.complex else "Graph of"
     unit = ", angles in degrees" if graph.degrees else ""
     if len(shown) == 1:
-        return f"Graph of {shown[0]}{unit}"
-    return f"Graph of {', '.join(shown[:-1])} and {shown[-1]}{unit}"
+        return f"{lead} {shown[0]}{unit}"
+    return f"{lead} {', '.join(shown[:-1])} and {shown[-1]}{unit}"
 
 
 __all__ = [

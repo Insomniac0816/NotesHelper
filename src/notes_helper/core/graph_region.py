@@ -28,6 +28,7 @@ from itertools import combinations, pairwise
 from typing import Final
 
 from notes_helper.core.graph import (
+    Argand,
     Drawn,
     Graph,
     GraphRead,
@@ -37,6 +38,7 @@ from notes_helper.core.graph import (
     Path,
     Point,
     Read,
+    Relation,
     View,
     below,
     chains,
@@ -49,6 +51,7 @@ from notes_helper.core.graph import (
 )
 from notes_helper.core.graph_expr import Bin, Expr, Neg, Num, Var, compiled, constant, names
 from notes_helper.core.graph_fit import ABOUT, MINUS, short
+from notes_helper.core.graph_shapes import Ray
 
 type Values = tuple[tuple[str, float], ...]
 type Straight = tuple[float, float, float]  # a x + b y + c, above 0 on the side wanted
@@ -132,7 +135,7 @@ def _sum(terms: Sequence[tuple[float, Expr]]) -> Expr:
     return whole or Num(0)
 
 
-def _straight(tree: Expr, values: Mapping[str, float]) -> Straight | None:
+def linear(tree: Expr, values: Mapping[str, float]) -> Straight | None:
     """``tree`` as ``a x + b y + c``; None if it is anything else."""
     if not names(tree) & {"x", "y"}:
         value = constant(tree, values)
@@ -143,16 +146,16 @@ def _straight(tree: Expr, values: Mapping[str, float]) -> Straight | None:
         case Var("y"):
             return 0.0, 1.0, 0.0
         case Neg(arg):
-            one = _straight(arg, values)
+            one = linear(arg, values)
             return None if one is None else _times(one, -1)
         case Bin("+" | "-" as sign, left, right):
-            one, two = _straight(left, values), _straight(right, values)
+            one, two = linear(left, values), linear(right, values)
             if one is None or two is None:
                 return None
             two = two if sign == "+" else _times(two, -1)
             return one[0] + two[0], one[1] + two[1], one[2] + two[2]
         case Bin("*" | "/" as sign, left, right):
-            one, two = _straight(left, values), _straight(right, values)
+            one, two = linear(left, values), linear(right, values)
             if one is None or two is None:
                 return None
             if sign == "*" and one[:2] == (0, 0):
@@ -176,6 +179,7 @@ class Side:
     large: Expr
     strict: bool
     cut: bool = False
+    relation: Relation | None = None  # what it is in the complex plane
 
     @property
     def over(self) -> Expr:
@@ -198,6 +202,27 @@ class Side:
         pair = (self.small, self.large)
         return Read(LineKind.EQUATION, Bin("-", *pair), pair)
 
+    def edges(self) -> tuple[tuple[Read, bool], ...]:
+        """Its edges, each with whether the edge itself is in the region. One with a shape in
+        the complex plane is drawn as that. An argument has two: where it is the value, and
+        where it goes from pi to -pi."""
+        if self.relation is None or self.relation.shape is None:
+            return ((self.edge(), not self.strict),)
+        shape = self.relation.shape
+        found = [(shape, not self.strict)]
+        if isinstance(shape, Ray) and shape.cut is not None:
+            found.append((Ray(shape.start, shape.cut), shape.closed))
+        pair = (self.small, self.large)
+        line = Read(LineKind.EQUATION, Bin("-", *pair), pair)
+        said = Argand(Read(LineKind.EMPTY), relations=(self.relation,))
+        return tuple(
+            (
+                replace(line, argand=replace(said, relations=(replace(self.relation, shape=one),))),
+                closed,
+            )
+            for one, closed in found
+        )
+
     def limit(self) -> Limit:
         return Limit((self.small, self.large), ("<",))
 
@@ -205,6 +230,8 @@ class Side:
 @lru_cache(maxsize=512)
 def sides(read: Read) -> tuple[Side, ...]:
     """The sides of a region's line, its own first."""
+    if read.argand is not None and read.argand.relations:
+        return tuple(map(_side, read.argand.relations))
     found: list[Side] = []
     region = (read.region,) if read.region is not None else ()
     for limit in (*region, *read.limits):
@@ -212,6 +239,11 @@ def sides(read: Read) -> tuple[Side, ...]:
             small, large = (left, right) if sign[0] == "<" else (right, left)
             found.append(Side(small, large, len(sign) == 1, limit is not read.region))
     return tuple(found)
+
+
+def _side(one: Relation) -> Side:
+    small, large = (one.left, one.right) if one.sign[0] == "<" else (one.right, one.left)
+    return Side(small, large, len(one.sign) == 1, one.cut, one)
 
 
 def shown(graph: Graph, read: GraphRead) -> tuple[int, ...]:
@@ -250,9 +282,9 @@ def _edges(
         if not side.has_edge():
             continue
         others = tuple(other.limit() for other in every if other is not side)
-        edge = replace(side.edge(), limits=others)
-        kind = 2 if side.cut else 0 if side.strict else 1
-        found[kind].extend(paths(edge, values, view, width, height))
+        for edge, closed in side.edges():
+            kind = 2 if side.cut else 1 if closed else 0
+            found[kind].extend(paths(replace(edge, limits=others), values, view, width, height))
     return tuple(found[0]), tuple(found[1]), tuple(found[2])
 
 
@@ -342,7 +374,7 @@ def _between(
         if up not in names(side.small) | names(side.large):
             small, large = of(side.small), of(side.large)
             gates.append(lambda t, a=small, b=large: a(t) < b(t))  # type: ignore[misc]
-            line = _straight(side.over, values)
+            line = linear(side.over, values)
             slope = 0.0 if line is None else line[0] if along == "x" else line[1]
             if line is not None and slope:  # a strip may be narrower than a step
                 places.add(-line[2] / slope)
@@ -351,7 +383,7 @@ def _between(
         if bound is None:
             return None
         bounds.append((bound[0], of(bound[1])))
-        if _straight(bound[1], values) is None:
+        if linear(bound[1], values) is None:
             # Where the edge is steep, also the places it was drawn through.
             kind = LineKind.CURVE if up == "y" else LineKind.SIDEWAYS
             edge = Read(kind, bound[1])
@@ -492,7 +524,7 @@ def _filled(
 ) -> tuple[Path, ...]:
     """The outlines of where all of the sides hold, in and a little around the view."""
     given = dict(values)
-    lines = [_straight(side.over, given) for side in every]
+    lines = [linear(side.over, given) for side in every]
     if all(line is not None for line in lines):
         shape: list[Point] = list(_box(view))
         for line in lines:
@@ -589,7 +621,7 @@ def _whole(every: tuple[Side, ...], values: Values) -> _Overlap | None:
     given = dict(values)
     lines: list[tuple[Straight, bool]] = []
     for side in every:
-        line = _straight(side.over, given)
+        line = linear(side.over, given)
         if line is None:
             return None
         length = math.hypot(line[0], line[1])
@@ -797,6 +829,7 @@ __all__ = [
     "filled",
     "has_region",
     "in_words",
+    "linear",
     "meeting",
     "overlap",
     "shown",

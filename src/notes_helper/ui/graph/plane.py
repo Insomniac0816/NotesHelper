@@ -145,7 +145,7 @@ class PlaneView(QWidget):
 
     def shown_view(self) -> View:
         """The part of the plane that shows, which is at least the graph's own view."""
-        return self._graph.view.fitted(self.width(), self.height())
+        return self._graph.as_drawn().view.fitted(self.width(), self.height())
 
     def _describe(self) -> None:
         self.setAccessibleName("Graph plane")
@@ -166,8 +166,8 @@ class PlaneView(QWidget):
     def _base(self) -> View:
         """The view a move starts from: what shows, so that is what a note gets. A view
         with its own scales (x from 0 to 100, y from 0 to 1) keeps its shape."""
-        shown = self.shown_view()
-        return shown if self._graph.view.equal and shown.equal else self._graph.view
+        shown, view = self.shown_view(), self._graph.as_drawn().view
+        return shown if view.equal and shown.equal else view
 
     def _go(self, view: View) -> None:
         view = view.tidy()

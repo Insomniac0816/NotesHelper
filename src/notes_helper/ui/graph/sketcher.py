@@ -72,7 +72,8 @@ def _shown(graph: Graph) -> Graph:
 
 def _switches(graph: Graph) -> tuple[bool, ...]:
     """What is on or off under Axes and grid, each a step of its own."""
-    return graph.unwanted, graph.corners, graph.degrees, graph.x_angle, graph.y_angle
+    unit = graph.degrees, graph.x_angle, graph.y_angle
+    return graph.unwanted, graph.corners, graph.complex, *unit
 
 
 class GraphSketcher(QWidget):
@@ -376,6 +377,8 @@ class GraphSketcher(QWidget):
             points=kind is LineKind.POINTS,
             region=kind is LineKind.REGION,
             bars=kind is LineKind.BARS,
+            number=kind is LineKind.NUMBER,
+            roots=kind is LineKind.ROOTS,
             part=alone and bool(lines[index].limits),
             others=curves if kind is LineKind.CURVE and not alone else None,
             parent=self,
@@ -394,6 +397,7 @@ class GraphSketcher(QWidget):
         menu.shade_picked.connect(lambda shade: look(shade=shade))
         menu.fit_picked.connect(lambda fit, curve: look(fit=fit, fit_curve=curve))
         menu.number_picked.connect(lambda on: look(number=on))
+        menu.polar_picked.connect(lambda on: look(polar=on))
         menu.hide_toggled.connect(lambda: look(hidden=not self.session.graph.lines[index].hidden))
         menu.closed.connect(lambda: button.setFocus(Qt.FocusReason.PopupFocusReason))
         menu.popup_at(button.mapToGlobal(QPoint(-6, button.height() + 10)))
@@ -405,9 +409,10 @@ class GraphSketcher(QWidget):
     def _move(self, view: object) -> None:
         if not isinstance(view, View):
             return
-        old = self.session.graph.view
+        old = self.session.graph.as_drawn().view
         if not self.session.move(view):
             return
+        view = self.session.graph.as_drawn().view
         self.plane.set_graph(self.session.graph)
         self._show_meeting()
         if self._latex:
@@ -435,6 +440,7 @@ class GraphSketcher(QWidget):
         now = self.session.graph
         switched = _switches(now) != _switches(graph)
         turned = now.degrees != graph.degrees  # its numbers are in the other unit now
+        new_plane = now.complex != graph.complex
         self._change(
             replace(
                 now,
@@ -448,12 +454,13 @@ class GraphSketcher(QWidget):
                 degrees=graph.degrees,
                 x_angle=graph.x_angle,
                 y_angle=graph.y_angle,
+                complex=graph.complex,
             ),
             None if switched else "axes",
         )
         self.plane.set_start(graph.view)
         if self._latex:
-            if turned:
+            if turned or new_plane:
                 self._before = self.session.graph
             self.latex.put(to_tikz(self.session.graph))
             self._moved_code = False

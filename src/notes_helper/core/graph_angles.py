@@ -45,6 +45,7 @@ from notes_helper.core.graph import (
     ticks,
 )
 from notes_helper.core.graph_expr import (
+    ARG,
     DEGREE,
     INVERSE_TRIG,
     TRIG,
@@ -153,10 +154,10 @@ def axis_label(graph: Graph, axis: str, value: float) -> str:
 
 def has_angles(read: Read) -> bool:
     """Whether the unit of the graph matters to a line."""
-    return any(functions(tree) & _ANGLED for tree in read.trees())
+    return any(functions(tree) & _ANGLED for tree in read.typed.trees())
 
 
-_ANGLED: Final = frozenset({*TRIG, *INVERSE_TRIG})
+_ANGLED: Final = frozenset({*TRIG, *INVERSE_TRIG, ARG})
 
 
 # A number in the other unit
@@ -215,6 +216,7 @@ class _Unit:
     ticked: bool = False  # the x-axis has angles on it in the graph as it is
     axes: frozenset[str] = frozenset()
     letters: frozenset[str] = frozenset()
+    plane: bool = False  # a graph of the complex plane, where many numbers are no angle
 
     def value(self, tree: Expr) -> float:
         """Of an expression without letters, in the unit the graph is in now."""
@@ -258,7 +260,7 @@ class _Unit:
             case Bin("*", left, right):
                 return self.is_angle(left) != self.is_angle(right)
             case Call(name, _):
-                return name in INVERSE_TRIG or name == DEGREE
+                return name in INVERSE_TRIG or name in (DEGREE, ARG)
             case _:
                 return False
 
@@ -339,14 +341,26 @@ class _Unit:
             angle = (
                 (kind is LineKind.CURVE and self._on("y", tree))
                 or (kind is LineKind.SIDEWAYS and self._on("x", tree))
-                or (kind in _GIVEN and (said.name in self.letters or self.is_angle(tree)))
+                or (kind in _GIVEN and (said.name in self.letters or self.gives(tree)))
             )
             new = replace(new, tree=self.angle(tree) if angle else self.plain(tree))
         xs, ys = (self.angle if axis in self.axes else self.plain for axis in "xy")
         points = tuple((xs(x), ys(y)) for x, y in said.points)
         region = self.limit(said.region) if said.region is not None else None
         limits = tuple(map(self.limit, said.limits))
-        return replace(new, points=points, limits=limits, region=region)
+        new = replace(new, points=points, limits=limits, region=region)
+        if said.sides is not None and any(map(self.argued, said.sides)):  # arg(z) = pi/4
+            pair = (self.angle(said.sides[0]), self.angle(said.sides[1]))
+            new = replace(new, tree=Bin("-", *pair), sides=pair)
+        return new
+
+    def gives(self, tree: Expr) -> bool:
+        """Whether a letter with the value ``tree`` is an angle because of it."""
+        return self.is_angle(tree)
+
+    def argued(self, tree: Expr) -> bool:
+        """Whether ``tree`` is the argument of a complex number: ``arg(z - 1)``."""
+        return ARG in functions(tree) and self.is_angle(tree)
 
     def _on(self, axis: str, tree: Expr) -> bool:
         """Whether ``tree``, a place on ``axis``, is an angle."""
@@ -355,6 +369,7 @@ class _Unit:
     def limit(self, limit: Limit) -> Limit:
         """``0 < x < 180``: an angle on each side of an axis with angles."""
         beside = any(isinstance(part, Var) and part.name in self.axes for part in limit.parts)
+        beside = beside or any(map(self.argued, limit.parts))
         change = self.angle if beside else self.plain
         return replace(limit, parts=tuple(map(change, limit.parts)))
 
@@ -439,9 +454,14 @@ class _Look(_Unit):
     def angle(self, tree: Expr) -> Expr:
         return tree if tree == Var(self.name) else super().angle(tree)
 
+    def gives(self, tree: Expr) -> bool:
+        # In ``d = 2c`` with no angle for d, c is not one just because it is being tried.
+        others = self.letters - {self.name} if self.plane else self.letters
+        return replace(self, letters=others).is_angle(tree)
+
 
 def _only_angle(name: str, reads: tuple[Read, ...], unit: _Unit) -> bool:
-    look = _Look(unit.to_degrees, unit.ticked, unit.axes, unit.letters, name)
+    look = _Look(unit.to_degrees, unit.ticked, unit.axes, unit.letters, unit.plane, name)
     return not any(_MARK in look.line(said).uses() for said in reads)
 
 
@@ -457,8 +477,8 @@ def _text(line: GraphLine, said: Read) -> str:
             text = f"{before.strip() if said.name else 'y'} = {tree}" if equals else tree
         case LineKind.SIDEWAYS:
             text = f"x = {tree}"
-        case LineKind.SLIDER | LineKind.VALUE:
-            text = f"{said.name} = {tree}"
+        case LineKind.SLIDER | LineKind.VALUE | LineKind.NUMBER:
+            text = f"{said.name} = {tree}" if said.name else tree
         case LineKind.EQUATION if said.sides is not None:
             text = " = ".join(map(to_text, said.sides))
         case LineKind.REGION if said.region is not None:
@@ -501,6 +521,7 @@ def _view(view: View, axes: frozenset[str], to_degrees: bool) -> View:
 
 def usual_view(graph: Graph) -> View:
     """The view around 0 that a new graph has, in the unit of ``graph``."""
+    graph = graph.as_drawn()
     ticked = frozenset(axis for axis, on in (("x", graph.x_angle), ("y", graph.y_angle)) if on)
     return _view(View(), ticked, True) if graph.degrees else View()
 
@@ -511,8 +532,9 @@ def in_unit(graph: Graph, degrees: bool) -> Graph:
         return graph
     # What each line says with its angles not yet in a unit: ``sin``, never ``sin°``.
     reads = tuple(read_lines(replace(graph, degrees=False)))
-    unit = _Unit(degrees, ticked=graph.x_angle)
-    unit = replace(unit, axes=_axes(reads, unit))
+    unit = _Unit(degrees, ticked=graph.x_angle, plane=graph.complex)
+    if not graph.complex:  # Re and Im are never angles
+        unit = replace(unit, axes=_axes(reads, unit))
     unit = replace(unit, letters=_letters(reads, unit))
     lines: list[GraphLine] = []
     for line, said in zip(graph.lines, reads, strict=True):
@@ -521,7 +543,7 @@ def in_unit(graph: Graph, degrees: bool) -> Graph:
             line = _changed(line, said, new, unit)
         lines.append(line)
     empty = not any(said.drawn() for said in reads)
-    axes = frozenset({"x"}) if empty else unit.axes
+    axes = frozenset({"x"}) if empty and not graph.complex else unit.axes
     graph = replace(graph, lines=tuple(lines), view=_view(graph.view, axes, degrees))
     if degrees:  # going back keeps the ticks, now as multiples of pi
         graph = replace(

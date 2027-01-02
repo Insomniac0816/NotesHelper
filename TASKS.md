@@ -23,7 +23,7 @@ are done and released; their task lists are in Git history.
 - [x] 10.4 More statistics in the graph sketcher.
 - [x] 10.5 More geometry: constructions and measures.
 - [x] 10.8 Radians and degrees in the graph sketcher.
-- [ ] 10.9 Complex plane in the graph sketcher.
+- [x] 10.9 Complex plane in the graph sketcher.
 - [ ] 10.6 v1.4.1 Settings, guide and changelog.
 - [ ] 10.7 Release 1.4.1.
 

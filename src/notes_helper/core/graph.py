@@ -25,6 +25,11 @@ their part is the one whose probability ``core.graph_chance`` works out.
 Angles are in radians, or in degrees if the graph says so (``Graph.degrees``, task 10.8):
 ``core.graph_angles`` changes a graph from one to the other.
 
+In the complex plane (``Graph.complex``, task 10.9) ``i`` is the imaginary unit and ``z`` the
+point of the plane. A line may also be a number (``w = 3 + 4i``), a locus (``|z - 2| = 3``) or
+the roots of a number (``z^3 = 8``). ``core.graph_complex`` turns each of them into x and y, so
+what draws them here stays in real numbers. ``Graph.as_drawn`` is the graph to draw.
+
 ``read_graph`` says what each line is and what is wrong with it; ``draw`` gives the paths and
 points to paint, in graph coordinates, following a curve to its edge (ln x at 0) and never
 joining it across a gap (tan x, 1/x).
@@ -35,10 +40,10 @@ from __future__ import annotations
 import json
 import math
 import re
-from collections.abc import Callable, Iterator, Mapping, Sequence
+from collections.abc import Callable, Container, Iterator, Mapping, Sequence
 from dataclasses import dataclass, field, replace
 from enum import StrEnum
-from functools import cached_property, lru_cache
+from functools import cached_property, lru_cache, partial
 from itertools import pairwise
 from typing import Final
 
@@ -63,11 +68,12 @@ from notes_helper.core.graph_expr import (
     normalise,
     normals,
     number_text,
-    parse,
     to_latex,
     to_text,
 )
+from notes_helper.core.graph_expr import parse as parse_text
 from notes_helper.core.graph_fit import BestFit, FitCurve, best_fit
+from notes_helper.core.graph_shapes import PARTS, Circle, Path, Point, Shape, outline
 
 COLOURS: Final = ("blue", "green", "yellow", "red", "white")  # the note colours (Style)
 MAX_LINES: Final = 60
@@ -128,6 +134,7 @@ class GraphLine:
     fit: FitLabel | None = None  # the points' line of best fit, in ``style``
     fit_curve: FitCurve = FitCurve.LINE  # and what kind it is
     number: bool = True  # the probability of a distribution's part is shown
+    polar: bool = False  # the modulus and the argument of a complex number are
 
 
 # The part of the plane shown
@@ -167,6 +174,17 @@ class View:
             and self.width >= _NEAR
             and self.height >= _NEAR
         )
+
+    def even(self) -> View:
+        """This view where a unit has to be as long up as it is across, as in the complex
+        plane: with more of the plane on two sides if it is far too flat or too tall."""
+        if self.equal:
+            return self
+        if self.height < self.width:
+            extra = (self.width * 0.75 - self.height) / 2
+            return replace(self, y_min=self.y_min - extra, y_max=self.y_max + extra)
+        extra = (self.height / 0.75 - self.width) / 2
+        return replace(self, x_min=self.x_min - extra, x_max=self.x_max + extra)
 
     def moved(self, across: float, up: float) -> View:
         """Moved by a share of the view: 0.1 across is a tenth of its width."""
@@ -227,6 +245,13 @@ class Graph:
     degrees: bool = False  # the angles of sin, arctan and so on; else they are in radians
     x_angle: bool = False  # the x-axis has multiples of pi or, in degrees, 90° and so on
     y_angle: bool = False
+    complex: bool = False  # it is the complex plane: i is the imaginary unit
+
+    def as_drawn(self) -> Graph:
+        """The graph to draw: the complex plane has equal units, and no angles on its axes."""
+        if not self.complex:
+            return self
+        return replace(self, view=self.view.even(), x_angle=False, y_angle=False)
 
     # Changing it
 
@@ -261,15 +286,27 @@ class Graph:
         return longer.arranged([*range(at), count, *range(at, count)])
 
     def next_colour(self) -> str:
-        used = [
-            line.colour for line in self.lines if read_line(line.text).kind not in _WITHOUT_COLOUR
-        ]
+        # In the complex plane it takes all of the lines to know that w = 2u is a number there.
+        reads = read_graph(self).lines if self.complex else [read_line(x.text) for x in self.lines]
+        pairs = zip(self.lines, reads, strict=True)
+        used = [line.colour for line, said in pairs if said.kind not in _WITHOUT_COLOUR]
         return min(COLOURS, key=lambda c: (used.count(c), COLOURS.index(c)))
+
+    def in_complex(self, on: bool) -> Graph:
+        """This graph as the complex plane, or not. Its axes are Re and Im, or x and y again,
+        but a name the student gave one stays."""
+        if on == self.complex:
+            return self
+        plain, plane = ("x", "y"), ("Re", "Im")
+        names = dict(zip(*((plain, plane) if on else (plane, plain)), strict=True))
+        labels = (names.get(label, label) for label in (self.x_label, self.y_label))
+        x_label, y_label = labels
+        return replace(self, complex=on, x_label=x_label, y_label=y_label)
 
     def is_blank(self) -> bool:
         """Nothing typed and nothing set: as a new graph is, in either unit."""
         bare = replace(self, lines=(), view=View(), unwanted=False, corners=False)
-        bare = replace(bare, degrees=False, x_angle=False, y_angle=False)
+        bare = replace(bare, degrees=False, x_angle=False, y_angle=False).in_complex(False)
         return bare == Graph() and not any(line.text.strip() for line in self.lines)
 
     # Storing it
@@ -291,6 +328,8 @@ class Graph:
         angles = [axis for axis, on in (("x", self.x_angle), ("y", self.y_angle)) if on]
         if angles:
             data["angles"] = angles  # the axes with an angle on them
+        if self.complex:
+            data["complex"] = True
         return json.dumps(data, ensure_ascii=False, sort_keys=True)
 
     @classmethod
@@ -326,6 +365,7 @@ class Graph:
             data.get("degrees") is True,
             "x" in angles,
             "y" in angles,
+            data.get("complex") is True,
         )
         kept = [i for i, line in enumerate(read_lines) if line is not None]
         return graph.arranged(kept[:MAX_LINES])
@@ -352,6 +392,8 @@ def _line_data(line: GraphLine) -> dict[str, object]:
             data["curve"] = line.fit_curve.value
     if not line.number:
         data["number"] = False
+    if line.polar:
+        data["polar"] = True
     return data
 
 
@@ -391,6 +433,7 @@ def _line_from(data: object) -> GraphLine | None:
         FitLabel(fit) if isinstance(fit, str) and fit in set(FitLabel) else None,
         FitCurve(curve) if isinstance(curve, str) and curve in set(FitCurve) else FitCurve.LINE,
         data.get("number") is not False,
+        data.get("polar") is True,
     )
 
 
@@ -407,6 +450,8 @@ class LineKind(StrEnum):
     POINTS = "points"
     SLIDER = "slider"  # a = 2
     VALUE = "value"  # b = 2a
+    NUMBER = "number"  # w = 3 + 4i, in the complex plane
+    ROOTS = "roots"  # z^3 = 8
     ERROR = "error"
 
 
@@ -437,6 +482,33 @@ class Limit:
 
 
 @dataclass(frozen=True)
+class Relation:
+    """``left sign right`` of the complex plane, in x and y with plain numbers. ``shape``:
+    what its edge is, if it has a name."""
+
+    left: Expr
+    sign: str  # = < <= > >=
+    right: Expr
+    shape: Shape | None = None
+    cut: bool = False  # it is from the curly brackets
+    marks: tuple[complex, ...] = ()  # the centre, or the points it is measured from
+    open: tuple[complex, ...] = ()  # the ends that are not on it
+
+    def limit(self) -> Limit:
+        return Limit((self.left, self.right), (self.sign,))
+
+
+@dataclass(frozen=True)
+class Argand:
+    """What a line has more of in the complex plane. ``said``: the line as typed."""
+
+    said: Read
+    value: complex | None = None  # of a number
+    circle: Circle | None = None  # the roots are on
+    relations: tuple[Relation, ...] = ()  # a locus, or the sides of a region
+
+
+@dataclass(frozen=True)
 class Read:
     """What a line says. For an error only ``error`` is set."""
 
@@ -448,6 +520,12 @@ class Read:
     limits: tuple[Limit, ...] = ()
     error: str = ""
     region: Limit | None = None  # what a region's line says
+    argand: Argand | None = None  # in the complex plane, for a line that is not plain x and y
+
+    @property
+    def typed(self) -> Read:
+        """The line as typed: in the complex plane it may be read as something in x and y."""
+        return self.argand.said if self.argand is not None else self
 
     def uses(self) -> frozenset[str]:
         """The names the line needs a value for, other than x and y."""
@@ -500,6 +578,8 @@ class Read:
 
     def latex(self) -> str:
         """The line typeset, for the list."""
+        if self.argand is not None:
+            return self.argand.said.latex()
         text = ""
         match self.kind:
             case LineKind.CURVE | LineKind.BARS | LineKind.SIDEWAYS if self.tree is not None:
@@ -512,6 +592,9 @@ class Read:
                 text = self.region.inside()
             case LineKind.SLIDER | LineKind.VALUE if self.tree is not None:
                 text = f"{name_latex(self.name)} = {to_latex(self.tree)}"
+            case LineKind.NUMBER if self.tree is not None:
+                text = f"{name_latex(self.name)} = " if self.name else ""
+                text += to_latex(self.tree)
             case LineKind.POINTS:
                 many = len(self.points) > POINTS_SHOWN
                 shown = [
@@ -529,6 +612,8 @@ _DRAWN: Final = (
     LineKind.BARS,
     LineKind.REGION,
     LineKind.POINTS,
+    LineKind.NUMBER,
+    LineKind.ROOTS,
 )
 _LIMIT: Final = re.compile(r"\{([^{}]*)\}")
 _SIGN: Final = re.compile(r"<=|>=|<|>")
@@ -540,25 +625,28 @@ def _error(message: str) -> Read:
 
 
 @lru_cache(maxsize=512)
-def read_line(text: str, degrees: bool = False) -> Read:
+def read_line(text: str, degrees: bool = False, plane: bool = False) -> Read:
     """What the line says by itself, in a graph in ``degrees`` or in radians. Names without a
-    value are ``read_graph``'s to find."""
+    value are ``read_graph``'s to find. ``plane``: in the complex plane, where a line stays as
+    typed here, with ``i`` and ``z`` in it."""
     try:
-        said = _with_bars(_read_line(normalise(text)))
+        said = _with_bars(_read_line(normalise(text), plane))
     except ExprError as error:
         return _error(str(error))
     return said.changed(in_degrees) if degrees else said
 
 
 @lru_cache(maxsize=512)
-def _as_letters(text: str, degrees: bool) -> tuple[Read, frozenset[str]] | None:
+def _as_letters(
+    text: str, degrees: bool, plane: bool = False
+) -> tuple[Read, frozenset[str]] | None:
     """What a line with the name of a distribution said when that was letters multiplied,
     and which letters; None for any other line."""
     apart, letters = letters_apart(normalise(text))
     if not letters:
         return None
     try:
-        said = _read_line(apart)
+        said = _read_line(apart, plane)
         return said.changed(in_degrees) if degrees else said, letters
     except ExprError as error:
         return _error(str(error)), letters
@@ -578,14 +666,15 @@ def _with_bars(read: Read) -> Read:
     return replace(read, kind=LineKind.BARS)
 
 
-def _read_line(text: str) -> Read:
+def _read_line(text: str, plane: bool = False) -> Read:
+    parse = partial(parse_text, plane=plane)
     text = text.strip()
     if not text:
         return Read(LineKind.EMPTY)
     limits: list[Limit] = []
     if (start := text.find("{")) >= 0 and not text[:start].rstrip().endswith("_"):
         rest = text[start:]
-        limits = [_read_limit(match[1]) for match in _LIMIT.finditer(rest)]
+        limits = [_read_limit(match[1], plane) for match in _LIMIT.finditer(rest)]
         beside = _LIMIT.sub("", rest).strip()
         if beside.startswith("{"):
             raise ExprError("Add a closing } at the end")
@@ -595,17 +684,21 @@ def _read_line(text: str) -> Read:
         if not text:
             raise ExprError("Something is missing before the curly brackets")
     if "<" in text or ">" in text:
-        return _read_region(text, tuple(limits))
+        return _read_region(text, tuple(limits), plane)
     if text.count("=") > 1:
         raise ExprError("Use only one = in a line")
     ends = tuple(limits)
     if "=" not in text:
-        points = _read_points(text)
+        points = _read_points(text, plane)
         if points is not None:
             if ends:
                 raise ExprError("A point cannot have curly brackets after it")
             return Read(LineKind.POINTS, points=points)
         tree = parse(text)
+        if plane and not names(tree) & {"x", "y"}:
+            if ends:
+                raise ExprError("A number cannot have curly brackets after it")
+            return Read(LineKind.NUMBER, tree)
         if "y" in names(tree):
             raise ExprError("Add = and a value, such as x + y = 4")
         return Read(LineKind.CURVE, tree, limits=ends)
@@ -625,13 +718,13 @@ def _read_line(text: str) -> Read:
     if left == Var("x") and "x" not in names(right):
         return Read(LineKind.SIDEWAYS, right, limits=ends)
     if isinstance(left, Var) and left.name not in ("x", "y"):
-        return _read_value(left.name, right, ends)
-    if not (names(left) | names(right)) & {"x", "y"}:
+        return _read_value(left.name, right, ends, plane)
+    if not plane and not (names(left) | names(right)) & {"x", "y"}:
         raise ExprError("There is no x or y in this line, so there is nothing to draw")
     return Read(LineKind.EQUATION, Bin("-", left, right), (left, right), limits=ends)
 
 
-def _read_region(text: str, limits: tuple[Limit, ...]) -> Read:
+def _read_region(text: str, limits: tuple[Limit, ...], plane: bool) -> Read:
     text = text.replace("=<", "<=").replace("=>", ">=")
     signs = tuple(_SIGN.findall(text))
     sides = [side.strip() for side in _SIGN.split(text)]
@@ -643,13 +736,15 @@ def _read_region(text: str, limits: tuple[Limit, ...]) -> Read:
         if not side:
             missing = f"after {signs[at - 1]}" if at else f"before {signs[0]}"
             raise ExprError(f"Something is missing {missing}")
-    parts = tuple(map(parse, sides))
-    if not any(names(part) & {"x", "y"} for part in parts):
+    parts = tuple(parse_text(side, plane=plane) for side in sides)
+    if not plane and not any(names(part) & {"x", "y"} for part in parts):
         raise ExprError("There is no x or y in this line, so there is nothing to draw")
     return Read(LineKind.REGION, limits=limits, region=Limit(parts, signs))
 
 
-def _read_value(name: str, tree: Expr, limits: tuple[Limit, ...]) -> Read:
+def _read_value(name: str, tree: Expr, limits: tuple[Limit, ...], plane: bool) -> Read:
+    if plane and name == "i":
+        raise ExprError("i is the imaginary unit here. Use another letter")
     if name in CONSTANTS:
         raise ExprError(f"{name} is a number already. Use another letter")
     if names(tree) & {"x", "y"}:
@@ -658,19 +753,22 @@ def _read_value(name: str, tree: Expr, limits: tuple[Limit, ...]) -> Read:
         raise ExprError(f"The value of {name} cannot have curly brackets after it")
     plain = tree.arg if isinstance(tree, Neg) else tree
     kind = LineKind.SLIDER if isinstance(plain, Num) else LineKind.VALUE
+    if plane and name == "z":  # the point of the plane, also where it is a real number
+        kind = LineKind.NUMBER
     return Read(kind, tree, name=name)
 
 
-def _read_limit(text: str) -> Limit:
+def _read_limit(text: str, plane: bool) -> Limit:
     signs = tuple(_SIGN.findall(text))
     if not signs or "=" in _SIGN.sub("", text):
         raise ExprError("Write the part to draw as {0 < x < 3}")
     if len(signs) > 2:
         raise ExprError("Use at most two signs in curly brackets, such as {0 < x < 3}")
-    return Limit(tuple(parse(part) for part in _SIGN.split(text)), signs)
+    parts = tuple(parse_text(part, plane=plane) for part in _SIGN.split(text))
+    return Limit(parts, signs)
 
 
-def _read_points(text: str) -> tuple[tuple[Expr, Expr], ...] | None:
+def _read_points(text: str, plane: bool) -> tuple[tuple[Expr, Expr], ...] | None:
     """``(1, 2), (3, 4)`` as points; None if the line is not points (``(x + 1)(x - 1)``)."""
     if not text.startswith("("):
         return None
@@ -682,7 +780,7 @@ def _read_points(text: str) -> tuple[tuple[Expr, Expr], ...] | None:
             return None
         if len(parts) != 2 or not all(part.strip() for part in parts):
             raise ExprError("A point needs two numbers, such as (1, 2)")
-        x, y = parse(parts[0]), parse(parts[1])
+        x, y = (parse_text(part, plane=plane) for part in parts)
         if (names(x) | names(y)) & {"x", "y"}:
             raise ExprError("A point needs numbers, not x or y")
         points.append((x, y))
@@ -732,8 +830,9 @@ class GraphRead:
 def read_lines(graph: Graph) -> list[Read]:
     """Each line by itself. In a graph with a value for every letter of ``poisson``, from
     before there were distributions, ``poisson(3)`` is still those letters multiplied."""
-    reads = [read_line(line.text, graph.degrees) for line in graph.lines]
-    both = ((i, _as_letters(line.text, graph.degrees)) for i, line in enumerate(graph.lines))
+    unit, plane = graph.degrees, graph.complex
+    reads = [read_line(line.text, unit, plane) for line in graph.lines]
+    both = ((i, _as_letters(line.text, unit, plane)) for i, line in enumerate(graph.lines))
     letters = {i: old for i, old in both if old}
     if letters:
         every = [*reads, *(said for said, _ in letters.values())]
@@ -744,9 +843,28 @@ def read_lines(graph: Graph) -> list[Read]:
     return reads
 
 
+def no_value(read: Read, name: str, given: Container[str], waiting: Container[str]) -> Read:
+    """The error of a line that needs ``name``, which has no value. ``given``: the names with
+    a line of their own, and ``waiting`` those of them that cannot be worked out."""
+    if name in waiting:
+        around = read.name == name or read.name in waiting
+        return _error(
+            f"{name} needs its own value to work out"
+            if around
+            else f"{name} has no value: see its line"
+        )
+    if name in given:
+        return _error(f"{name} has no value: see its line")
+    return _error(f"Give “{name}” a value first: add the line {name} = 1")
+
+
 def read_graph(graph: Graph) -> GraphRead:
     """What every line says, with an error for a name that has no value."""
     reads = read_lines(graph)
+    if graph.complex:
+        from notes_helper.core.graph_complex import read_plane  # which needs this module
+
+        return read_plane(reads)
     given: dict[str, int] = {}
     for index, read in enumerate(reads):
         if read.kind in (LineKind.SLIDER, LineKind.VALUE):
@@ -772,18 +890,7 @@ def read_graph(graph: Graph) -> GraphRead:
         missing = sorted(read.uses() - values.keys())
         if not missing or read.kind is LineKind.ERROR:
             continue
-        name = missing[0]
-        if name in waiting:
-            around = read.name == name or read.name in waiting
-            reads[index] = _error(
-                f"{name} needs its own value to work out"
-                if around
-                else f"{name} has no value: see its line"
-            )
-        elif name in given:
-            reads[index] = _error(f"{name} has no value: see its line")
-        else:
-            reads[index] = _error(f"Give “{name}” a value first: add the line {name} = 1")
+        reads[index] = no_value(read, missing[0], given, waiting)
     return GraphRead(tuple(reads), values)
 
 
@@ -902,9 +1009,6 @@ def nice(value: float) -> float:
 
 
 # Drawing
-
-type Point = tuple[float, float]
-type Path = tuple[Point, ...]
 
 
 @dataclass(frozen=True)
@@ -1369,6 +1473,17 @@ def _limited(path: Path, allowed: Function) -> Iterator[Path]:
         yield tuple(part)
 
 
+def _shape(read: Read, shape: Shape, values: Mapping[str, float], view: View) -> tuple[Path, ...]:
+    """A line of the complex plane that is a circle, a straight line, or a part of one."""
+    across, up = view.width * 0.01, view.height * 0.01
+    box = (view.x_min - across, view.x_max + across, view.y_min - up, view.y_max + up)
+    allowed = _allowed(read.limits, values)
+    if allowed is None:
+        return outline(shape, box)
+    whole = outline(shape, box, parts=PARTS)
+    return tuple(part for path in whole for part in _limited(path, allowed))
+
+
 def _needed(tree: Expr, values: Mapping[str, float]) -> tuple[tuple[str, float], ...]:
     return tuple(sorted((name, values[name]) for name in names(tree) - {"x", "y"}))
 
@@ -1383,8 +1498,13 @@ def paths(
     read: Read, values: tuple[tuple[str, float], ...], view: View, width: float, height: float
 ) -> tuple[Path, ...]:
     """Where a curve or an equation goes, in graph coordinates."""
+    if read.argand is not None and read.argand.relations and read.argand.relations[0].shape:
+        return _shape(read, read.argand.relations[0].shape, dict(values), view)
     draw = _equation if read.kind is LineKind.EQUATION else _curve
     return draw(read, dict(values), view, width, height)
+
+
+_ELSEWHERE: Final = (LineKind.REGION, LineKind.BARS, LineKind.NUMBER, LineKind.ROOTS)
 
 
 def draw(
@@ -1392,10 +1512,11 @@ def draw(
 ) -> tuple[Drawn, ...]:
     """What ``graph`` shows in ``view`` on a picture ``width`` by ``height`` pixels: every
     line that says something and is not hidden, in order. Coordinates are the graph's. The
-    edges of a region are ``graph_region.drawn``'s, and bars are ``graph_chance.bars``'."""
+    edges of a region are ``graph_region.drawn``'s, bars are ``graph_chance.bars``', and
+    numbers and roots of the complex plane are ``graph_complex``'s."""
     drawn: list[Drawn] = []
     for index, (line, said) in enumerate(zip(graph.lines, read.lines, strict=True)):
-        if line.hidden or not said.drawn() or said.kind in (LineKind.REGION, LineKind.BARS):
+        if line.hidden or not said.drawn() or said.kind in _ELSEWHERE:
             continue
         if said.kind is LineKind.POINTS:
             fit = fit_of(line, said, read.values)
@@ -1411,6 +1532,7 @@ def draw(
 
 __all__ = [
     "COLOURS",
+    "Argand",
     "BestFit",
     "Drawn",
     "FitCurve",
@@ -1421,7 +1543,10 @@ __all__ = [
     "Limit",
     "LineKind",
     "LineStyle",
+    "Path",
+    "Point",
     "Read",
+    "Relation",
     "Shade",
     "ShadeValue",
     "Ticks",
@@ -1436,6 +1561,7 @@ __all__ = [
     "followed",
     "known",
     "nice",
+    "no_value",
     "paths",
     "peaks",
     "places_of",

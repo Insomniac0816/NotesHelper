@@ -30,7 +30,8 @@ LaTeX never loses one. So is the shade of such a line: ``% shade: A to B (Area)`
 
 Angles (task 10.8) are in the unit ``trig format plots`` says, ``rad`` or ``deg``. Without it
 they are in degrees, as pgfplots has them, if there is a sin or the like; where each of them
-has ``deg(...)`` in it, they are in radians. An axis with multiples of pi or degrees on it has
+has ``deg(...)`` in it, they are in radians. The complex plane (task 10.9) is in
+``graph_complex_tikz``. An axis with multiples of pi or degrees on it has
 them as ``xtick`` with ``xticklabels``, or as ``xtick distance`` with ``xticklabel``.
 """
 
@@ -69,6 +70,9 @@ from notes_helper.core.graph import (
 )
 from notes_helper.core.graph_angles import angle_label, angle_ticks, degrees_apart
 from notes_helper.core.graph_chance import Bar, all_bars, chance
+from notes_helper.core.graph_complex import POINT, UNIT
+from notes_helper.core.graph_complex_tikz import AFTER, ARROWS, EXTRA, IS_PLANE, PLANE, POLAR
+from notes_helper.core.graph_complex_tikz import drawn as plane_line
 from notes_helper.core.graph_expr import (
     DEGREE,
     INVERSE_TRIG,
@@ -169,6 +173,7 @@ class Code:
 def to_tikz(graph: Graph) -> str:
     """``graph`` as pgfplots code."""
     read = read_graph(graph)
+    graph = graph.as_drawn()
     view = graph.view
     declared: list[str] = []
     ranges: list[str] = []
@@ -178,7 +183,15 @@ def to_tikz(graph: Graph) -> str:
     filled: set[int] = set()
     if (kept := flags(graph)) is not None:
         body.append(kept)
+    if graph.complex:
+        body.insert(0, PLANE)
+    undeclared = _undeclared(read)
     for index, (line, said) in enumerate(zip(graph.lines, read.lines, strict=True)):
+        if said.argand is not None or said.uses() & undeclared:
+            colour = _TO_TEX[line.colour]
+            plot = None if index in named else plane_line(line, said, graph, colour)
+            body.append(plot or _comment(line, named.get(index, "")))
+            continue
         plain = all(map(_plain_name, (said.name, *said.uses())))
         if said.kind in _GIVEN and said.tree is not None and plain:
             declared.append(f"{pgf_name(said.name)}={to_pgf(said.tree)};")
@@ -239,7 +252,7 @@ def to_tikz(graph: Graph) -> str:
         if on:
             options.append(_angles_on(axis, view, graph.degrees))
     drawn = [read.lines[i] for i in plotted]
-    declaring = [said for said in read.lines if said.kind in _GIVEN]
+    declaring = [s for s in read.lines if s.kind in _GIVEN and s.argand is None]
     trees = [said.tree for said in (*drawn, *declaring) if said.tree is not None]
     trees += [tree for index in filled for tree in values_in(read.lines[index])]
     if any(map(normals, trees)):
@@ -248,6 +261,15 @@ def to_tikz(graph: Graph) -> str:
         options.append(f"  declare function={{{function}}},{ends}")
     rows = [r"\begin{tikzpicture}", r"\begin{axis}[", *options, "]", *body]
     return "\n".join([*rows, r"\end{axis}", r"\end{tikzpicture}"])
+
+
+def _undeclared(read: GraphRead) -> frozenset[str]:
+    """The values worked out from complex numbers, which pgfplots has not, such as |w|."""
+    given = [said for said in read.lines if said.kind in _GIVEN]
+    found = {said.name for said in given if said.argand is not None}
+    while more := {said.name for said in given if said.uses() & found} - found:
+        found |= more
+    return frozenset(found)
 
 
 def _domain(low: float, high: float) -> str:
@@ -372,6 +394,8 @@ def _plot(line: GraphLine, said: Read, view: View, name: str = "") -> str | None
     r"""The line as an ``\addplot``; None if pgfplots has no way to draw it. ``name``: of
     its path, for a shade."""
     if line.hidden or not all(_plain_name(name) for name in said.uses()):
+        return None
+    if said.argand is not None:  # what it says now is not what was typed
         return None
     look = [*([f"name path={name}"] if name else []), *_look(line)]
     if said.kind is LineKind.POINTS:
@@ -562,6 +586,8 @@ def _comment(line: GraphLine, name: str = "") -> str:
             look.append(f"curve: {line.fit_curve.value}")
     if not line.number:
         look.append(_NO_LABEL.strip(" ()"))
+    if line.polar:
+        look.append(POLAR)
     if name:
         look.append(f"path {name}")
     return f"% line: {line.text.strip()} ({', '.join(look)})"
@@ -710,6 +736,7 @@ def _in_degrees(source: str) -> bool:
 class _Reader:
     def __init__(self, source: str) -> None:
         self.source = source
+        self.complex = bool(IS_PLANE.search(source))  # the graph is the complex plane
         self.at = 0
         self.problems: list[Problem] = []
         self.kept: list[int] = []
@@ -730,6 +757,10 @@ class _Reader:
         self.angles: set[str] = set()  # the axes with angles on them
         self.begun: list[str] = []
         self.had_axis = False
+
+    def said(self, text: str) -> Read:
+        """What a line of the graph says by itself."""
+        return read_line(text, plane=self.complex)
 
     # Places
 
@@ -795,12 +826,14 @@ class _Reader:
                 line = replace(line, fit_curve=FitCurve(part[7:]))
             elif part == "no label":
                 line = replace(line, number=False)
+            elif part == POLAR:
+                line = replace(line, polar=True)
             elif part.startswith("path "):
                 name = part.removeprefix("path ").strip()
         if look and not known:  # the brackets are the line's own: (1, 2)
             line = replace(line, text=f"{text} ({look})".strip())
         if line.text:
-            if read_line(line.text).drawn() and not line.hidden:
+            if self.said(line.text).drawn() and not line.hidden:
                 self.kept.append(self.number(self.at))
             self.comments.add(self.at)
             if name:
@@ -810,7 +843,7 @@ class _Reader:
     def _read_distribution(self, text: str, number: bool) -> None:
         """The plots before this comment are this distribution: what they say was worked out
         from it, and only their look counts."""
-        tree = read_line(text).tree
+        tree = self.said(text).tree
         if tree is None or not distributions(tree):
             self.problem(self.at, "is not right: it names a distribution, as tdist(5)")
             return
@@ -823,7 +856,7 @@ class _Reader:
             look = self.lines.pop()
             self.bars.remove(look[0])
         plain = self.lines and self.lines[-1][0] not in (*self.comments, *self.worked_out)
-        if look is None and plain and read_line(self.lines[-1][1].text).kind is LineKind.CURVE:
+        if look is None and plain and self.said(self.lines[-1][1].text).kind is LineKind.CURVE:
             look = self.lines.pop()
             self.worked_out[look[0]] = look[1].text
         if look is None:
@@ -834,7 +867,7 @@ class _Reader:
 
     def _read_best_fit(self, label: FitLabel, curve: FitCurve, style: str | None) -> None:
         """The plot before this comment is the line of best fit of the points before it."""
-        kinds = [read_line(line.text).kind for _, line in self.lines[-2:]]
+        kinds = [self.said(line.text).kind for _, line in self.lines[-2:]]
         if not kinds or LineKind.POINTS not in (kinds[-1], kinds[0]):
             self.problem(self.at, "is not right: a best fit comes right after its points")
             return
@@ -856,7 +889,9 @@ class _Reader:
             if at in self.comments:  # not drawn by the app either
                 self.kept = [n for n in self.kept if n != self.number(at)]
                 continue
-            missing = sorted(read_line(line.text).uses() - read.values.keys())
+            there = {*read.values, *((UNIT, POINT) if self.complex else ())}
+            there |= {self.said(one.text).name for _, one in self.lines} if self.complex else set()
+            missing = sorted(self.said(line.text).uses() - there)
             if missing:
                 name = pgf_name(missing[0])
                 wanted = f"declare function={{{name}=1;}}"
@@ -1082,11 +1117,14 @@ class _Reader:
         if again := WORKED_OUT.match(self.source, start):  # from the regions, not from here
             self.at = again.end()
             return
+        if self.complex and (again := EXTRA.match(self.source, start)):
+            self.at = again.end()
+            return
         if self.source.startswith("+", self.at):
             self.at += 1
         self._spaces()
         look = GraphLine(colour="", text="")
-        marks, bars, domain = False, False, None
+        marks, bars, arrow, domain = False, False, False, None
         name, fill, drawn = "", None, True
         seen_opacity: int | None = None
         if self.source.startswith("[", self.at):
@@ -1111,6 +1149,8 @@ class _Reader:
                     marks = True
                 elif key == "ybar interval":
                     bars = True
+                elif key in ARROWS and self.complex:
+                    arrow = True
                 elif key == "mark":
                     marks = marks or value != "none"
                 elif key == "domain":
@@ -1123,6 +1163,8 @@ class _Reader:
         if between := _BETWEEN.match(self.source, self.at):
             self.at = between.end()
             self._between(start, look.colour if fill is None else fill)
+            return
+        if self.complex and fill is None and self._in_plane(start, look, arrow, marks):
             return
         if seen_opacity is not None and fill is None:
             self.problem(seen_opacity, "is not supported: opacity")
@@ -1175,6 +1217,57 @@ class _Reader:
         else:
             raise _UnsupportedError("is not right: it needs a ; at the end")
 
+    def _in_plane(self, start: int, look: GraphLine, arrow: bool, marks: bool) -> bool:
+        """A plot of the complex plane: an arrow, a curve given by two expressions, or the
+        roots of a number. What it is, is in the comment after it. False for another plot."""
+        curve = self.source.startswith("(", self.at)
+        if not (arrow or curve or marks):
+            return False
+        begin = self.at
+        while self.at < len(self.source) and self.source[self.at] != ";":
+            if self.source[self.at] == "{":
+                self.group("{", "}")
+            elif self.source[self.at] == "%":
+                self.at = self._line_end(self.at)
+            else:
+                self.at += 1
+        plot = self.source[begin : self.at]
+        self.at += 1
+        after = AFTER.match(self.source, self.at)
+        text = after[1] if after else ""
+        roots = self.said(text).kind is LineKind.EQUATION and POINT in text
+        if not (arrow or curve or roots):  # points like any other
+            self.at = begin
+            return False
+        if self.at > len(self.source):
+            raise _UnsupportedError("is not right: it needs a ; at the end")
+        if not text and arrow:
+            text = self._tip(plot)
+        elif not text:
+            raise _UnsupportedError(
+                "is not right: this curve needs a comment after it that says what it is,"
+                " such as % |z| = 2"
+            )
+        polar = after is not None and after[2] is not None
+        self.at = after.end() if after else self.at
+        self.lines.append((start, replace(look, text=text, polar=polar)))
+        return True
+
+    def _tip(self, plot: str) -> str:
+        """The number an arrow without a comment goes to."""
+        places = re.search(r"\{([^{}]*)\}", plot)
+        pairs = re.findall(r"\(([^(),]*),([^(),]*)\)", places[1]) if places else []
+        try:
+            if len(pairs) != 2 or any(constant(parse(one, pgf=True)) for one in pairs[0]):
+                raise ExprError("")
+            across, up = (constant(parse(one, pgf=True)) for one in pairs[1])
+        except ExprError:
+            raise _UnsupportedError(
+                "is not right: an arrow goes from 0, as coordinates {(0,0) (3,4)}"
+            ) from None
+        sign = "-" if up < 0 else "+"
+        return f"{number_text(across)} {sign} {number_text(abs(up))}i"
+
     def _fill_colour(self, at: int, value: str) -> str:
         mixed = _MIXED.match(value)
         colour = mixed[1] if mixed else value
@@ -1212,8 +1305,8 @@ class _Reader:
     def _shaded(self, lines: list[tuple[int, GraphLine]]) -> list[GraphLine]:
         """``lines``, in their order, with the shades the code gives them."""
         done = [line for _, line in lines]
-        reads = [read_line(line.text) for line in done]
-        drawn_as = [read_line(self.worked_out.get(at, line.text)) for at, line in lines]
+        reads = [self.said(line.text) for line in done]
+        drawn_as = [self.said(self.worked_out.get(at, line.text)) for at, line in lines]
         places = {at: index for index, (at, _) in enumerate(lines)}
 
         def named(name: str) -> int:
@@ -1230,7 +1323,7 @@ class _Reader:
 
         def of_plot(shade: _ShadeRead) -> int:
             assert shade.plot is not None
-            wanted = read_line(shade.plot)
+            wanted = self.said(shade.plot)
             same = [i for i, said in enumerate(drawn_as) if said == wanted and not done[i].hidden]
             free = [i for i in same if done[i].shade is None]
             alike = [i for i in free if done[i].colour in (shade.colour, "")]
@@ -1390,7 +1483,7 @@ class _Reader:
             elif any(names(end) for end in ends):
                 self.problem(at, "is not supported: letters in the domain of the axis")
             elif constant(ends[0]) > view.x_min or constant(ends[1]) < view.x_max:
-                lines = [_within(line, ends) for line in lines]
+                lines = [_within(line, ends, self.said(line.text)) for line in lines]
         if len(lines) > MAX_LINES:
             self.problem(len(self.source), f"is not supported: more than {MAX_LINES} lines")
         grid = self.options.get("grid", (0, "none"))[1]
@@ -1406,6 +1499,7 @@ class _Reader:
                 self.degrees,
                 "x" in self.angles,
                 "y" in self.angles,
+                self.complex,
             ).arranged(range(min(len(lines), MAX_LINES)))
         )
 
@@ -1414,9 +1508,8 @@ def _to_degrees(tree: Expr) -> Expr:
     return Bin("*", tree, Bin("/", Num(180), Var("pi")))
 
 
-def _within(line: GraphLine, ends: tuple[Expr, Expr]) -> GraphLine:
+def _within(line: GraphLine, ends: tuple[Expr, Expr], said: Read) -> GraphLine:
     """A curve with no domain of its own, in the axis' domain."""
-    said = read_line(line.text)
     if said.kind is not LineKind.CURVE or said.limits:
         return line
     return replace(line, text=f"{line.text} {{{to_text(ends[0])} < x < {to_text(ends[1])}}}")
@@ -1502,6 +1595,11 @@ def from_tikz(source: str, before: Graph | None = None) -> Code:
     problems = sorted(reader.problems, key=lambda p: p.line)
     if before is not None:
         graph = _as_typed(graph, before)
+    if before is not None and graph.complex and before.complex:
+        # What does not show in the complex plane, and would again in x and y.
+        graph = replace(graph, x_angle=before.x_angle, y_angle=before.y_angle)
+        if graph.view == before.as_drawn().view:
+            graph = replace(graph, view=before.view)
     return Code(graph, tuple(problems), tuple(sorted(reader.kept)))
 
 
@@ -1509,7 +1607,9 @@ def _as_typed(graph: Graph, before: Graph) -> Graph:
     """``graph`` with each line's text as it was in ``before``, where it says the same. The
     values, all at the start of the code, go back to their places between the lines."""
     waiting = list(range(len(before.lines)))
-    reads = read_lines(before)
+    # In the complex plane it takes all of the lines to know which of them are values.
+    reads = list(read_graph(before).lines) if before.complex else read_lines(before)
+    now_reads = read_graph(graph).lines if graph.complex else ()
     # Each with its index in ``before``, if it was there, and in ``graph``.
     lines: list[tuple[int | None, int]] = []
     values: list[tuple[int | None, int]] = []
@@ -1519,7 +1619,9 @@ def _as_typed(graph: Graph, before: Graph) -> Graph:
         if same is not None:
             waiting.remove(same)
             line = replace(line, text=before.lines[same].text)
-        said = read_line(line.text)
+        said = now_reads[now] if graph.complex else read_line(line.text)
+        if same is not None and said.kind is not LineKind.NUMBER:
+            line = replace(line, polar=before.lines[same].polar)
         if said.kind is LineKind.REGION and same is not None and not line.hidden:
             # What a region does not use, and would again as a curve or as points.
             line = replace(before.lines[same], colour=line.colour, shade=line.shade, hidden=False)
@@ -1549,10 +1651,12 @@ def _gives(line: GraphLine, name: str) -> bool:
 
 def _same(new: GraphLine, old: GraphLine, was: Read, graph: Graph) -> bool:
     """Whether ``new``, a line of ``graph``, is ``old``. ``was``: what ``old`` says in its."""
-    if new.text == old.text:
+    if new.text == old.text or (graph.complex and new.text.split() == old.text.split()):
         return True
+    if was.argand is not None:
+        return False
     view = graph.view
-    said = read_line(new.text, graph.degrees)
+    said = read_line(new.text, graph.degrees, graph.complex)
     if said.kind in _GIVEN and was.kind in _GIVEN:
         assert said.tree is not None and was.tree is not None
         # As code: a = 30° is no slider, and in degrees it is written as a = 30.

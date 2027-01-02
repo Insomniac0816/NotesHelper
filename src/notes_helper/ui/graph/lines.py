@@ -41,6 +41,7 @@ from PySide6.QtGui import (
     QPainterPath,
     QPaintEvent,
     QPen,
+    QPolygonF,
 )
 from PySide6.QtSvg import QSvgRenderer
 from PySide6.QtWidgets import (
@@ -78,8 +79,9 @@ from notes_helper.core.graph import (
 from notes_helper.core.graph_angles import has_angles
 from notes_helper.core.graph_chance import PRESET_LINES, chance
 from notes_helper.core.graph_chance import shown as probability
+from notes_helper.core.graph_complex import result
 from notes_helper.core.graph_expr import DEGREE, ExprError, constant, number_text, parse
-from notes_helper.core.graph_fit import Pieces, equation, r_squared
+from notes_helper.core.graph_fit import Piece, Pieces, equation, r_squared
 from notes_helper.core.graph_paste import read_columns
 from notes_helper.core.graph_region import edge_style
 from notes_helper.core.graph_shade import notes, shaded
@@ -106,6 +108,16 @@ EXAMPLES: Final = (
 )
 
 
+PLANE_PLACEHOLDER: Final = "z = 3 + 4i"  # in the complex plane, and
+PLANE_EXAMPLES: Final = (
+    ("a locus", "|z - 2| = 3"),
+    ("a half-line", "arg(z - 1) = pi/4"),
+    ("a region", "|z| < 2"),
+    ("roots", "z^3 = 8"),
+    ("a conjugate", "conj(z)"),
+)
+
+
 def rows_html(rows: Sequence[Pieces]) -> str:
     """The equation of a best fit and its r\u00b2, or a probability, for a label: on one row
     where they fit."""
@@ -121,6 +133,13 @@ def rows_html(rows: Sequence[Pieces]) -> str:
     return "&nbsp;&nbsp;&nbsp; ".join(html(row) for row in rows if row)
 
 
+def worked_out_pieces(text: str) -> Pieces:
+    """``= 3 + 4i``, with its i in italics."""
+    if not text.endswith("i"):
+        return (Piece(text),)
+    return Piece(text[:-1]), Piece("i", True)
+
+
 def _families(italic: bool) -> str:
     font = maths_font(FIT_SIZE, italic=italic)
     names = ", ".join(f"'{name}'" for name in font.families())
@@ -129,8 +148,8 @@ def _families(italic: bool) -> str:
 
 class KeyButton(QAbstractButton):
     """A line's colour and style as a short piece of it: a button for the pop-up that
-    changes them. A point shows as a point, a hidden line as a crossed eye, and a line
-    with something wrong as a warning."""
+    changes them. A point shows as a point, a complex number as an arrow, a hidden line as
+    a crossed eye, and a line with something wrong as a warning."""
 
     def __init__(self, parent: QWidget | None = None) -> None:
         super().__init__(parent)
@@ -142,6 +161,7 @@ class KeyButton(QAbstractButton):
         self._wrong = False
         self._shaded = False
         self._bars = False
+        self._arrow = False
         self._style = LineStyle.SOLID
 
     def show_line(
@@ -153,10 +173,11 @@ class KeyButton(QAbstractButton):
         shaded: bool = False,
         edge: LineStyle | None = None,
         bars: bool = False,
+        arrow: bool = False,
     ) -> None:
         """``edge``: of a region, whose sign sets its dash and not the line's style."""
         self._line, self._point, self._wrong, self._shaded = line, point, wrong, shaded
-        self._bars = bars
+        self._bars, self._arrow = bars, arrow
         self._style = edge or line.style
         look = COLOUR_NAMES[line.colour]
         if point and line.fit is not None:
@@ -164,6 +185,8 @@ class KeyButton(QAbstractButton):
             look += f", {STYLE_NAMES[line.style].lower()} {kind} of best fit"
         elif bars:
             look += ", bars"
+        elif arrow:
+            look += f", {STYLE_NAMES[line.style].lower()} arrow"
         elif edge is not None:
             look += f", region with a {STYLE_NAMES[edge].lower()} edge"
         elif not point:
@@ -213,6 +236,15 @@ class KeyButton(QAbstractButton):
             painter.setPen(Qt.PenStyle.NoPen)
             painter.setBrush(QColor(colour))
             painter.drawEllipse(middle, 6, 6)
+            return
+        if self._arrow:
+            pen = curve_pen(colour, LineStyle.SOLID, 3.5)
+            painter.setPen(pen)
+            painter.drawLine(middle + QPointF(-9, 8), middle + QPointF(4, -3.5))
+            painter.setPen(Qt.PenStyle.NoPen)
+            painter.setBrush(QColor(colour))
+            head = (QPointF(11, -10), QPointF(5.5, 2), QPointF(-1.5, -6))
+            painter.drawPolygon(QPolygonF([middle + place for place in head]))
             return
         if self._bars:
             painter.setPen(Qt.PenStyle.NoPen)
@@ -600,11 +632,13 @@ class LineRow(QFrame):
         under: Sequence[Pieces] = (),
         parted: bool = False,
         degrees: bool = False,
+        worked_out: str = "",
     ) -> None:
         """``value``: what a line such as ``b = 2a`` comes to. ``note``: why its shade has
         no number, or what a paste left out. ``under``: its best fit, or the probability of
         its part, in numbers. ``parted``: a distribution with its part shaded. ``degrees``:
-        its angles are in degrees, which a small sign at its end says."""
+        its angles are in degrees, which a small sign at its end says. ``worked_out``: what
+        a complex number comes to."""
         self.line, self.read = line, read
         if self.field.text() != line.text:
             at = self.field.cursorPosition()
@@ -615,11 +649,12 @@ class LineRow(QFrame):
         self.field.set_maths("" if wrong else read.latex() + value)
         self.key_button.show_line(
             line,
-            point=read.kind is LineKind.POINTS,
+            point=read.kind in (LineKind.POINTS, LineKind.ROOTS),
             wrong=wrong,
             shaded=shaded(line, read) is not None or read.kind is LineKind.REGION or parted,
             edge=edge_style(read),
             bars=read.kind is LineKind.BARS,
+            arrow=read.kind is LineKind.NUMBER,
         )
         # A slider has no colour; its place stays, so every line starts at the same one.
         given = read.kind in (LineKind.SLIDER, LineKind.VALUE)
@@ -632,15 +667,18 @@ class LineRow(QFrame):
             self.high_field.show_value(high)
         self.error_label.setText(read.error)
         self.error_label.setVisible(wrong)
+        if worked_out:
+            under = [worked_out_pieces(worked_out)]
         self.fit_label.setText(rows_html(under))
         self.fit_label.setVisible(any(under))
-        many = len(read.points) if len(read.points) > POINTS_SHOWN else 0
+        crowded = read.kind is LineKind.POINTS and len(read.points) > POINTS_SHOWN
+        many = len(read.points) if crowded else 0
         self.count_label.setText(f"{many} points" if many else "")
         self.show_focus()
         self.note_label.setText(note)
         self.note_label.setVisible(bool(note))
         self.unit_label.setVisible(degrees)
-        said = [read.error or note, IN_DEGREES if degrees else ""]
+        said = [read.error or note, worked_out, IN_DEGREES if degrees else ""]
         self.field.setAccessibleDescription(". ".join(filter(None, said)))
         self.update()
 
@@ -795,10 +833,14 @@ class LinesPanel(QScrollArea):
             part = chance(line, said, read.values)
             parted = part is not None and not part.reason
             degrees = graph.degrees and has_angles(said)
-            row.show_line(line, said, value, why.get(index, ""), under, parted, degrees)
+            row.show_line(
+                line, said, value, why.get(index, ""), under, parted, degrees, result(said)
+            )
         blank = graph.is_blank()
         if self.rows:
-            self.rows[0].field.setPlaceholderText(PLACEHOLDER if blank else "")
+            start = PLANE_PLACEHOLDER if graph.complex else PLACEHOLDER
+            self.rows[0].field.setPlaceholderText(start if blank else "")
+        self.examples.show_plane(graph.complex)
         self.examples.setVisible(blank)
         self.add_button.setEnabled(len(graph.lines) < MAX_LINES)
         self.distribution_button.setEnabled(len(graph.lines) <= MAX_LINES - PRESET_LINES)
@@ -906,8 +948,10 @@ class _Examples(QWidget):
         title = QLabel("You can also type")
         title.setObjectName("graphExamplesTitle")
         layout.addWidget(title, 0, 0, 1, 2)
-        for row, (what, text) in enumerate(EXAMPLES, start=1):
-            name, code = QLabel(what), QLabel(text)
+        self.pairs: list[tuple[QLabel, QLabel]] = []
+        for row in range(1, max(len(EXAMPLES), len(PLANE_EXAMPLES)) + 1):
+            name, code = QLabel(), QLabel()
+            self.pairs.append((name, code))
             font = code.font()
             font.setFamilies(code_families())
             code.setFont(font)
@@ -918,3 +962,14 @@ class _Examples(QWidget):
         for label in self.findChildren(QLabel):
             if not label.objectName():
                 label.setProperty("role", "muted")
+        self.show_plane(False)
+
+    def show_plane(self, on: bool) -> None:
+        """What to type in the complex plane, or in x and y."""
+        examples = PLANE_EXAMPLES if on else EXAMPLES
+        for at, pair in enumerate(self.pairs):
+            for label, text in zip(
+                pair, examples[at] if at < len(examples) else ("", ""), strict=True
+            ):
+                label.setText(text)
+                label.setHidden(not text)

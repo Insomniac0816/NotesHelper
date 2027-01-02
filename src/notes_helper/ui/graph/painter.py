@@ -40,14 +40,17 @@ from notes_helper.core.graph import (
     LineStyle,
     View,
     fit_of,
+    places_of,
     read_graph,
 )
 from notes_helper.core.graph_angles import axis_label, axis_ticks
 from notes_helper.core.graph_chance import Bar, Bars, bars, shown
+from notes_helper.core.graph_complex import Arrow, Marks, argument, arrows, marks
 from notes_helper.core.graph_expr import DEGREE, number_text
 from notes_helper.core.graph_fit import Pieces, equation, r_squared
 from notes_helper.core.graph_region import Corner, Region, corners, drawn, filled
 from notes_helper.core.graph_shade import Column, Shaded, shades, value_label
+from notes_helper.core.graph_shapes import outline as outline_of
 from notes_helper.ui.text_formats import (
     MATH_FAMILIES,
     MATH_ITALIC_FAMILIES,
@@ -125,7 +128,7 @@ class GraphLook:
 
 def note_size(graph: Graph, room: float) -> QSizeF:
     """The size of a graph in a note, ``room`` px wide at most, in the shape of its view."""
-    shape = graph.view.shape
+    shape = graph.as_drawn().view.shape
     width = min(room, NOTE_WIDTH, NOTE_HEIGHT / shape)
     return QSizeF(max(width, 1.0), max(width * shape, 1.0))
 
@@ -256,6 +259,7 @@ def paint_graph(
     label from the left. ``covered``: where the label of a line of best fit would be under
     something else."""
     said = read or read_graph(graph)
+    graph = graph.as_drawn()
     view = graph.view.fitted(rect.width(), rect.height())
     places = Places(view, rect)
     shape = QPainterPath()
@@ -291,8 +295,9 @@ def paint_graph(
         width = line_width * (FOCUSED if one.index == focused else 1.0)
         _paint_bars(painter, places, one, look, width)
     lines = drawn(graph, said, view, rect.width(), rect.height())
+    names: list[QRectF] = []
     numbers = _paint_axes(
-        painter, places, graph, look, detail, label_right, label_left, covered, lines
+        painter, places, graph, look, detail, label_right, label_left, covered, lines, names
     )
     for line in sorted(lines, key=lambda d: d.index == focused):
         width = line_width * (FOCUSED if line.index == focused else 1.0)
@@ -300,8 +305,15 @@ def paint_graph(
         painter.setBrush(Qt.BrushStyle.NoBrush)
         for path in line.paths:
             painter.drawPolyline(QPolygonF([places.point(p) for p in path]))
+    there_too = marks(graph, said)  # of the complex plane, as the arrows are
+    for mark in there_too:
+        _paint_marks(painter, places, mark, said, look, line_width, detail)
     for line in lines:
         _paint_points(painter, places, line, look, line_width, detail)
+    pointing = arrows(graph, said)
+    for arrow in sorted(pointing, key=lambda one: one.index == focused):
+        width = line_width * (FOCUSED if arrow.index == focused else 1.0)
+        _paint_arrow(painter, places, arrow, look, width, detail)
     taken: list[QRectF] = []
     for area in areas:
         if (label := value_label(graph, said, area.index)) is not None:
@@ -323,6 +335,10 @@ def paint_graph(
                 clear = [*taken, *covered]
                 beside = _paint_fit(painter, places, line, lines, rows, look, detail, clear)
                 taken += [beside] if beside is not None else []
+    if pointing and detail:
+        _paint_names(
+            painter, places, pointing, there_too, lines, look, [*taken, *names], covered, numbers
+        )
     painter.restore()
     if border:
         painter.setPen(QPen(QColor(look.border), 1))
@@ -738,6 +754,225 @@ def _paint_fit(
     return box
 
 
+# The complex plane: numbers as arrows, and what stands at a locus or at some roots
+
+HEAD: Final = 17.0  # the length of an arrow's head, and
+HEAD_TURN: Final = 0.4  # how far each side of it turns away (radians)
+ARC_RADIUS: Final = 44.0  # of the small arc of an argument; the next one is
+ARC_STEP: Final = 11.0  # this much larger
+MARK_RADIUS: Final = 3.5  # a dot at a centre
+RING_RADIUS: Final = 5.0  # an open end
+NAME_ROW: Final = 25.0
+TIP_GAP: Final = 12.0  # pixels between two places along an arrow a name stays clear of
+NAME_REACH: Final = 96.0  # how far from its arrow's tip a name may go, in
+NAME_STEPS: Final = 8  # this many steps
+
+
+def _inside(a: QPointF, b: QPointF, rect: QRectF) -> tuple[QPointF, QPointF] | None:
+    """The part of the line from ``a`` to ``b`` in ``rect``: a dashed line of a million
+    pixels takes a painter for ever."""
+    low, high = 0.0, 1.0
+    for start, step, least, most in (
+        (a.x(), b.x() - a.x(), rect.left(), rect.right()),
+        (a.y(), b.y() - a.y(), rect.top(), rect.bottom()),
+    ):
+        if step == 0:
+            if not least <= start <= most:
+                return None
+            continue
+        one, other = sorted(((least - start) / step, (most - start) / step))
+        low, high = max(low, one), min(high, other)
+    return (a + (b - a) * low, a + (b - a) * high) if low < high else None
+
+
+def _paint_arrow(
+    painter: QPainter, places: Places, arrow: Arrow, look: GraphLook, width: float, detail: bool
+) -> None:
+    """A number: an arrow from 0, and the arc of its argument if that is asked for. 0 is a
+    dot."""
+    colour = look.lines[arrow.colour]
+    start, tip = places.point((0, 0)), places.point((arrow.value.real, arrow.value.imag))
+    scale = 1.0 if detail else 0.6
+    if not arrow.value:
+        painter.setPen(QPen(QColor(look.ground), 2))
+        painter.setBrush(QColor(colour))
+        painter.drawEllipse(start, POINT_RADIUS * scale, POINT_RADIUS * scale)
+        return
+    way = tip - start
+    length = math.hypot(way.x(), way.y())
+    if arrow.polar and detail:
+        radius = min(ARC_RADIUS + ARC_STEP * (arrow.index % 4), length * 0.6)
+        turn = math.degrees(argument(arrow.value))
+        painter.setPen(curve_pen(colour, LineStyle.SOLID, 2))
+        painter.setBrush(Qt.BrushStyle.NoBrush)
+        box = QRectF(start.x() - radius, start.y() - radius, 2 * radius, 2 * radius)
+        painter.drawArc(box, 0, round(turn * 16))  # Qt counts in 16ths of a degree
+    head = min(HEAD * scale * max(width / PLANE_LINE, 1.0) ** 0.5, length)
+    neck = tip - way * (head * 0.85 / length) if length else tip
+    line = _inside(start, neck, places.rect.adjusted(-40, -40, 40, 40))
+    if line is not None:
+        painter.setPen(curve_pen(colour, arrow.style, width))
+        painter.drawLine(*line)
+    if not places.rect.adjusted(-40, -40, 40, 40).contains(tip):
+        return
+    out = math.atan2(way.y(), way.x())
+    sides = [
+        tip - QPointF(head * math.cos(out + turned), head * math.sin(out + turned))
+        for turned in (HEAD_TURN, -HEAD_TURN)
+    ]
+    painter.setPen(Qt.PenStyle.NoPen)
+    painter.setBrush(QColor(colour))
+    painter.drawPolygon(QPolygonF([tip, *sides]))
+
+
+def _paint_marks(
+    painter: QPainter,
+    places: Places,
+    mark: Marks,
+    said: GraphRead,
+    look: GraphLook,
+    line_width: float,
+    detail: bool,
+) -> None:
+    """Small dots where a locus is measured from, rings at its open ends, and roots as points
+    on their circle."""
+    colour = QColor(look.lines[mark.colour])
+    scale = line_width / PLANE_LINE if detail else 0.6
+    if mark.circle is not None:
+        view = places.view
+        box = (view.x_min, view.x_max, view.y_min, view.y_max)
+        pen = QPen(colour, 1.5 * scale)
+        pen.setDashPattern([3.0, 4.0])
+        painter.setPen(pen)
+        painter.setBrush(Qt.BrushStyle.NoBrush)
+        for path in outline_of(mark.circle, box):
+            painter.drawPolyline(QPolygonF([places.point(p) for p in path]))
+        points = places_of(said.lines[mark.index], {})
+        _paint_dots(painter, places, points, colour, look, POINT_RADIUS * scale)
+        return
+    painter.setPen(Qt.PenStyle.NoPen)
+    painter.setBrush(colour)
+    for dot in mark.dots:
+        painter.drawEllipse(places.point((dot.real, dot.imag)), *([MARK_RADIUS * scale] * 2))
+    painter.setPen(QPen(colour, 2.5 * scale))
+    painter.setBrush(QColor(look.ground))
+    for ring in mark.rings:
+        painter.drawEllipse(places.point((ring.real, ring.imag)), *([RING_RADIUS * scale] * 2))
+
+
+def _paint_dots(
+    painter: QPainter,
+    places: Places,
+    points: Sequence[tuple[float, float]],
+    colour: QColor,
+    look: GraphLook,
+    radius: float,
+) -> None:
+    painter.setPen(QPen(QColor(look.ground), 2))
+    painter.setBrush(colour)
+    for point in points:
+        painter.drawEllipse(places.point(point), radius, radius)
+
+
+def _paint_names(
+    painter: QPainter,
+    places: Places,
+    pointing: Sequence[Arrow],
+    there: Sequence[Marks],
+    lines: Sequence[Drawn],
+    look: GraphLook,
+    taken: Sequence[QRectF],
+    covered: Sequence[QRectF],
+    numbers: Sequence[QRectF],
+) -> None:
+    """The name of each number beside its arrow's tip, out from 0, and under it its modulus
+    and its argument: clear of the arrows, and if it can be of the curves and the numbers."""
+    start = places.point((0, 0))
+    room = places.rect.adjusted(6, 6, -6, -6)
+    tips = [places.point((one.value.real, one.value.imag)) for one in pointing]
+    spots = [places.point((p.real, p.imag)) for one in there for p in (*one.dots, *one.rings)]
+    for tip in tips:
+        if (line := _inside(start, tip, places.rect)) is not None:
+            a, b = line
+            count = max(int(math.hypot(b.x() - a.x(), b.y() - a.y()) / TIP_GAP), 1)
+            spots += [a + (b - a) * (k / count) for k in range(count + 1)]
+    crowd = [*spots, *_crowd(places, lines).values()]
+    clear = [*taken, *covered]
+    for arrow, tip in zip(pointing, tips, strict=True):
+        if not places.rect.contains(tip):
+            continue
+        # The two values beside each other, or under each other where that has more room.
+        layouts = [(arrow.name, *([arrow.polar_row()] if arrow.polar else []))]
+        if len(arrow.polar) > 1:
+            layouts.append((arrow.name, *arrow.polar))
+        box, rows = _name_place(tip, start, layouts, room, (clear, numbers), (crowd, spots, tips))
+        clear.append(box)
+        _paint_ground(painter, box, look, 1.0)
+        for index, row in enumerate(rows):  # lined up on the side of the tip
+            aside = box.width() - 14 - row.width if box.center().x() < tip.x() else 0.0
+            row.paint(painter, box.left() + 7 + aside, box.top() + 19 + NAME_ROW * index)
+
+
+def _name_place(
+    tip: QPointF,
+    start: QPointF,
+    layouts: Sequence[tuple[Pieces, ...]],
+    room: QRectF,
+    taken: tuple[Sequence[QRectF], Sequence[QRectF]],
+    near: tuple[Sequence[QPointF], ...],
+) -> tuple[QRectF, list[PieceRow]]:
+    """Where the name at ``tip`` goes, and its rows: at the tip, else the nearest place that
+    is free. ``taken``: what it never covers, and the axes' numbers, which it may if it must.
+    ``near``: points to keep clear of, each set with less than the one before."""
+    made = [
+        [PieceRow(one, POINT_LABEL_SIZE if at else LABEL_SIZE) for at, one in enumerate(rows)]
+        for rows in layouts
+    ]
+    sizes = [QSizeF(max(row.width for row in rows) + 14, NAME_ROW * len(rows) + 3) for rows in made]
+    clear, numbers = taken
+    box = QRectF()
+    for others, spots in (([*clear, *numbers], near[0]), (clear, near[1]), (clear, near[2])):
+        for find in (corner_place, _free_place):
+            for size, rows in zip(sizes, made, strict=True):
+                box = find(tip, start, size, room, others, spots)
+                if not any(box.intersects(other) for other in others) and not any(
+                    box.contains(spot) for spot in spots
+                ):
+                    return box, rows
+    return box, made[-1]
+
+
+def _free_place(
+    at: QPointF,
+    middle: QPointF,
+    size: QSizeF,
+    room: QRectF,
+    taken: Sequence[QRectF],
+    spots: Sequence[QPointF],
+) -> QRectF:
+    """The free place nearest to ``at``, up to ``NAME_REACH`` pixels away from it; if there is
+    none, the first one tried."""
+    steps = range(-NAME_STEPS, NAME_STEPS + 1)
+    found: list[tuple[float, float, float]] = []
+    for across in steps:
+        for down in steps:
+            x, y = across * NAME_REACH / NAME_STEPS, down * NAME_REACH / NAME_STEPS
+            # The box grows away from the tip, so these are the pixels between them.
+            left = at.x() + x - (size.width() if across < 0 else 0 if across else size.width() / 2)
+            top = at.y() + y - (size.height() if down < 0 else 0 if down else size.height() / 2)
+            found.append((math.hypot(x, y), left, top))
+    first = QRectF(0, 0, size.width(), size.height())
+    for _, left, top in sorted(found)[1:]:
+        box = first.translated(left, top)
+        if (
+            room.contains(box)
+            and not any(box.intersects(other) for other in taken)
+            and not any(box.contains(spot) for spot in spots)
+        ):
+            return box
+    return corner_place(at, middle, size, room, (), ())
+
+
 # Distributions: their bars, and the probability of a part
 
 BAR_SHARE: Final = 0.8  # of its place, for a bar; no gap where that would be
@@ -905,9 +1140,11 @@ def _paint_axes(
     label_left: float,
     covered: Sequence[QRectF],
     lines: Sequence[Drawn],
+    names: list[QRectF],
 ) -> list[QRectF]:
-    """Gives where the numbers are. On an axis of angles one with a curve over it, as pi has
-    under sin x, goes beside the curve if there is room."""
+    """Gives where the numbers are, and in ``names`` where the axes' names are. On an axis of
+    angles one with a curve over it, as pi has under sin x, goes beside the curve if there is
+    room."""
     numbers: list[QRectF] = []
     rect, view = places.rect, places.view
     across = axis_ticks(graph, "x", view, rect.width())
@@ -995,6 +1232,7 @@ def _paint_axes(
     for label, at in ((x_label, x_at), (y_label, y_at)):
         if label.text:
             painter.fillRect(label.box(at.x(), at.y()), ground)
+            names.append(label.box(at.x(), at.y()))
             label.paint(painter, at.x(), at.y())
     return numbers
 

@@ -17,6 +17,8 @@ from typing import Final
 
 from PySide6.QtCore import (
     QByteArray,
+    QEvent,
+    QObject,
     QPoint,
     QPointF,
     QRect,
@@ -25,6 +27,7 @@ from PySide6.QtCore import (
     QSizeF,
     Qt,
     Signal,
+    SignalInstance,
     Slot,
 )
 from PySide6.QtGui import (
@@ -118,12 +121,17 @@ FIT_CURVES: Final = {
 }
 NO_NUMBER: Final = "None"
 PROBABILITY: Final = "Probability"
+POLAR_TEXT: Final = "Modulus and argument"
+LINE_TEXT: Final = "Line"
+ARROW_TEXT: Final = "Arrow"
+COMPLEX_TEXT: Final = "Complex plane"
 FIT_NAMES: Final = {
     FitLabel.NONE: "None",
     FitLabel.EQUATION: "Equation",
     FitLabel.R_SQUARED: "With r\u00b2",
 }
 FIT_WIDTH: Final = 136  # two beside each other are as wide as three other choices
+POLAR_WIDTH: Final = 180  # as wide as two choices and the space between them
 OTHERS_SHOWN: Final = 5  # the curves to choose from without scrolling
 
 
@@ -394,16 +402,18 @@ class DistributionMenu(_SmallPopup):
 
 class LineLookMenu(_SmallPopup):
     """How one line looks. ``points``: it has no line to style but its line of best fit.
-    ``region``: nor has it, as its sign sets its edge, nor have ``bars``. ``part``: it is a
-    distribution with a part, whose probability can be shown. ``others``: the other curves of the
-    graph by their index, each with its maths, to shade to; None: this line cannot be
-    shaded."""
+    ``region``: nor has it, as its sign sets its edge, nor have ``bars`` and ``roots``.
+    ``number``: it is a complex number, an arrow, whose modulus and argument can be shown.
+    ``part``: it is a distribution with a part, whose probability can be shown. ``others``:
+    the other curves of the graph by their index, each with its maths, to shade to; None:
+    this line cannot be shaded."""
 
     colour_picked = Signal(str)
     style_picked = Signal(object)  # a LineStyle
     shade_picked = Signal(object)  # a Shade, or None
     fit_picked = Signal(object, object)  # a FitLabel, or None; and a FitCurve
     number_picked = Signal(bool)  # a distribution's probability is shown
+    polar_picked = Signal(bool)  # the modulus and the argument of a complex number are
     hide_toggled = Signal()
 
     def __init__(
@@ -414,6 +424,8 @@ class LineLookMenu(_SmallPopup):
         region: bool = False,
         bars: bool = False,
         part: bool = False,
+        number: bool = False,
+        roots: bool = False,
         others: dict[int, tuple[GraphLine, str]] | None = None,
         parent: QWidget | None = None,
     ) -> None:
@@ -448,11 +460,13 @@ class LineLookMenu(_SmallPopup):
             self.edge_label = QLabel(EDGE_TEXT)
             self.edge_label.setTextFormat(Qt.TextFormat.PlainText)
             layout.addWidget(self.edge_label)
-        elif not bars:
-            self._build_style(layout, line)
+        elif not bars and not roots:
+            self._build_style(layout, line, ARROW_TEXT if number else LINE_TEXT)
         self.number_buttons: dict[bool, _WordButton] = {}
         if part:
-            self._build_number(layout, line)
+            self._build_number(layout, PROBABILITY, line.number, self.number_picked)
+        elif number:
+            self._build_number(layout, POLAR_TEXT, line.polar, self.polar_picked)
         self.shade_buttons: dict[str, _WordButton] = {}
         self.curve_buttons: dict[int, _CurveButton] = {}
         self.value_buttons: dict[ShadeValue, _WordButton] = {}
@@ -471,8 +485,10 @@ class LineLookMenu(_SmallPopup):
         layout.addSpacing(4)
         layout.addWidget(rule)
         layout.addWidget(self.hide_button)
+        for button in self.findChildren(QAbstractButton):
+            button.installEventFilter(self)
 
-    def _build_style(self, layout: QVBoxLayout, line: GraphLine) -> None:
+    def _build_style(self, layout: QVBoxLayout, line: GraphLine, text: str = LINE_TEXT) -> None:
         row = QHBoxLayout()
         row.setSpacing(8)
         for style in LineStyle:
@@ -481,7 +497,7 @@ class LineLookMenu(_SmallPopup):
             button.clicked.connect(lambda _=False, s=style: self._pick_style(s))
             row.addWidget(button)
             self.style_buttons[style] = button
-        layout.addWidget(_small("Line"))
+        layout.addWidget(_small(text))
         layout.addLayout(row)
 
     def _build_fit(self, layout: QVBoxLayout, line: GraphLine) -> None:
@@ -540,23 +556,28 @@ class LineLookMenu(_SmallPopup):
         if changed:
             self.fit_picked.emit(label, curve)
 
-    def _build_number(self, layout: QVBoxLayout, line: GraphLine) -> None:
+    def _build_number(
+        self, layout: QVBoxLayout, text: str, shown: bool, picked: SignalInstance
+    ) -> None:
+        """Label: none, or ``text``, which is a number worked out from the line."""
         row = QHBoxLayout()
         row.setSpacing(8)
-        for on, name in ((False, NO_NUMBER), (True, PROBABILITY)):
+        for on, name in ((False, NO_NUMBER), (True, text)):
             button = _WordButton(name, "Label")
-            button.setChecked(on is line.number)
-            button.clicked.connect(lambda _=False, one=on: self._pick_number(one))
+            if name == POLAR_TEXT:
+                button.setFixedWidth(POLAR_WIDTH)
+            button.setChecked(on is shown)
+            button.clicked.connect(lambda _=False, one=on: self._pick_number(one, picked))
             row.addWidget(button)
             self.number_buttons[on] = button
         row.addStretch()
         layout.addWidget(_small("Label"))
         layout.addLayout(row)
 
-    def _pick_number(self, on: bool) -> None:
+    def _pick_number(self, on: bool, picked: SignalInstance) -> None:
         for one, button in self.number_buttons.items():
             button.setChecked(one is on)
-        self.number_picked.emit(on)
+        picked.emit(on)
 
     def _build_shade(self, layout: QVBoxLayout, others: dict[int, tuple[GraphLine, str]]) -> None:
         row = QHBoxLayout()
@@ -690,6 +711,15 @@ class LineLookMenu(_SmallPopup):
                 rows.append([b for b in self.value_buttons.values() if not b.isHidden()])
         return [*rows, [self.hide_button]]
 
+    def eventFilter(self, watched: QObject, event: QEvent) -> bool:
+        # A Qt button keeps the arrow keys for itself, so the menu would never see them.
+        if event.type() == QEvent.Type.KeyPress and isinstance(event, QKeyEvent):
+            arrows = (Qt.Key.Key_Left, Qt.Key.Key_Right, Qt.Key.Key_Up, Qt.Key.Key_Down)
+            if event.key() in arrows:
+                self.keyPressEvent(event)
+                return True
+        return super().eventFilter(watched, event)
+
     def keyPressEvent(self, event: QKeyEvent) -> None:
         rows = self._rows()
         focused = QApplication.focusWidget()
@@ -800,9 +830,10 @@ class AxesMenu(_SmallPopup):
         view = graph.view
         ends = (("x", view.x_min, view.x_max), ("y", view.y_min, view.y_max))
         self.ends: list[_AxisEnd] = []
+        self.letters: list[QLabel] = []
         for row, (axis, low, high) in enumerate(ends):
-            letter = QLabel(axis)
-            letter.setFont(maths_font(18, italic=True))
+            letter = QLabel()
+            self.letters.append(letter)
             layout.addWidget(letter, row, 0)
             for column, (word, value) in enumerate((("from", low), ("to", high))):
                 field = _AxisEnd(number_text(value))
@@ -816,12 +847,15 @@ class AxesMenu(_SmallPopup):
         self.error_label.setObjectName("graphMenuLabel")
         self.error_label.hide()
         layout.addWidget(self.error_label, 2, 0, 1, 5)
+        self.label_names: list[QLabel] = []
         self.x_label_edit = self._field(graph.x_label, "Label for x", 0)
         self.y_label_edit = self._field(graph.y_label, "Label for y", 0)
         for row, edit in ((3, self.x_label_edit), (4, self.y_label_edit)):
             edit.setMaxLength(MAX_LABEL)
             edit.textEdited.connect(self._take_labels)
-            layout.addWidget(_small(edit.accessibleName()), row, 0, 1, 2)
+            name = _small("")
+            self.label_names.append(name)
+            layout.addWidget(name, row, 0, 1, 2)
             layout.addWidget(edit, row, 2, 1, 3)
         self.grid_check = _GridCheck("Show the grid")
         self.grid_check.setChecked(graph.grid)
@@ -841,16 +875,22 @@ class AxesMenu(_SmallPopup):
             self.corners_check.setChecked(graph.corners)
             self.corners_check.toggled.connect(lambda on: self._take(corners=on))
             layout.addWidget(self.corners_check, 8, 0, 1, 5)
-        rule = QFrame()
-        rule.setProperty("role", "separator")
-        layout.addWidget(rule, 9, 0, 1, 5)
-        layout.addWidget(_small(UNIT_TEXT), 10, 0, 1, 2)
-        layout.addWidget(self._build_unit(), 10, 2, 1, 3)
+        for row in (9, 11):
+            rule = QFrame()
+            rule.setProperty("role", "separator")
+            layout.addWidget(rule, row, 0, 1, 5)
+        self.complex_check = _GridCheck(COMPLEX_TEXT)
+        self.complex_check.setChecked(graph.complex)
+        self.complex_check.toggled.connect(self._take_complex)
+        layout.addWidget(self.complex_check, 10, 0, 1, 5)
+        layout.addWidget(_small(UNIT_TEXT), 12, 0, 1, 2)
+        layout.addWidget(self._build_unit(), 12, 2, 1, 3)
         self.x_check, self.y_check = _GridCheck(""), _GridCheck("")
         self.x_check.toggled.connect(lambda on: self._take_ticks(x_angle=on))
         self.y_check.toggled.connect(lambda on: self._take_ticks(y_angle=on))
-        layout.addWidget(self.x_check, 11, 0, 1, 5)
-        layout.addWidget(self.y_check, 12, 0, 1, 5)
+        layout.addWidget(self.x_check, 13, 0, 1, 5)
+        layout.addWidget(self.y_check, 14, 0, 1, 5)
+        self._show_names()
         self._show_unit()
 
     def _build_unit(self) -> QFrame:
@@ -889,8 +929,33 @@ class AxesMenu(_SmallPopup):
             check.setText(what.format(axis=axis))
             check.setChecked(on)
             check.blockSignals(False)
+            check.setHidden(graph.complex)  # Re and Im are never angles
             for field in self.ends[2 * at : 2 * at + 2]:
-                field.show_degrees(graph.degrees and on)
+                field.show_degrees(graph.degrees and on and not graph.complex)
+
+    def _show_names(self) -> None:
+        """What the axes are called here: x and y, or Re and Im."""
+        plane = self._graph.complex
+        for at, axis in enumerate(("Re", "Im") if plane else ("x", "y")):
+            self.letters[at].setText(axis)
+            self.letters[at].setFont(maths_font(18, italic=not plane))
+            self.label_names[at].setText(f"Label for {axis}")
+            for field, word in zip(self.ends[2 * at : 2 * at + 2], ("from", "to"), strict=True):
+                field.setAccessibleName(f"{axis} {word}")
+        for name, edit in zip(
+            self.label_names, (self.x_label_edit, self.y_label_edit), strict=True
+        ):
+            edit.setAccessibleName(name.text())
+
+    @Slot(bool)
+    def _take_complex(self, on: bool) -> None:
+        graph = self._graph.in_complex(on)
+        self.x_label_edit.setText(graph.x_label)
+        self.y_label_edit.setText(graph.y_label)
+        self._take(complex=on, x_label=graph.x_label, y_label=graph.y_label)
+        self._show_names()
+        self._show_unit()
+        self._fit()
 
     @Slot(bool)
     def _take_unit(self, degrees: bool) -> None:

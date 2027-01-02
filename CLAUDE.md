@@ -52,6 +52,10 @@ Node: `id, note_id, parent_id, position, type, content, style, source_page, imag
 - A graph's angles are in radians, or in degrees if `Graph.degrees` is on; `x_angle` and `y_angle` put
   multiples of π or degrees on an axis (all three are written only when on). A typed number is in the graph's unit,
   and a switch changes those that are angles (`core/graph_angles.py`). Read a line with the graph's unit.
+- `Graph.complex` (written only when on) makes a graph the complex plane: `i` is the imaginary unit and
+  `z` the point x + yi. `core/graph_complex.py` turns each line into x and y for the drawing that is there
+  (`Read.argand` keeps the rest, `Read.typed` the line as typed). Draw with `Graph.as_drawn()`: one unit is as
+  long up as across. `GraphLine.polar` shows a number's modulus and argument.
 - A distribution alone in its line (`core/graph_stats.py` the numbers, `core/graph_chance.py` the rest)
   is drawn whole: its part (`{x > 2}`) is the one whose probability shows. `normal` is older: its part cuts
   it. Binomial and Poisson are lines of kind `BARS`. A graph that gives a value to every letter of a name such as
