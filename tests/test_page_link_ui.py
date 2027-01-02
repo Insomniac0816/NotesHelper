@@ -109,7 +109,9 @@ class App:
         self.widget.show()
         self.qtbot.waitExposed(self.widget)
         self.widget.activateWindow()
-        self.qtbot.waitUntil(self.widget.isActiveWindow)
+        # Not ``isActiveWindow``: Windows says so before Qt has heard of it, and a menu opened
+        # in between leaves no window active once it closes.
+        self.qtbot.waitUntil(lambda: QApplication.activeWindow() is self.widget)
         assert self.reader.show_notebook(self.book, self.note)
 
     def edit(self) -> App:
@@ -149,9 +151,11 @@ class App:
         waiting = [True]
 
         def act(tries: int = 50) -> None:
+            if not waiting[0]:
+                return  # left from a menu that never came: this one is another test's
             popup = QApplication.activePopupWidget()
             if not isinstance(popup, QMenu):
-                if tries and waiting[0]:
+                if tries:
                     QTimer.singleShot(20, lambda: act(tries - 1))
                 return
             seen.append({a.objectName(): a.text() for a in popup.actions() if a.objectName()})
@@ -163,8 +167,10 @@ class App:
             QTest.keyClick(popup, Key.Key_Return)
 
         QTimer.singleShot(0, act)
-        open_menu()
-        waiting[0] = False  # no menu came: do not wait for one into the next test
+        try:
+            open_menu()
+        finally:
+            waiting[0] = False
         assert len(seen) == 1 and (choose is None or choose in seen[0])
         return seen[0]
 
